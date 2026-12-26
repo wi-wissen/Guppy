@@ -7,7 +7,7 @@
 export type ProblemCode =
   | "encoding" | "empty_file" | "syntax" | "too_large" | "too_deep" | "version" | "unknown_key"
   | "missing_key" | "type" | "empty" | "value" | "example" | "duplicate" | "key_format"
-  | "missing_file" | "picture" | "unknown_file" | "needs_server";
+  | "missing_file" | "picture" | "unknown_file" | "needs_server" | "not_allowed";
 
 /** One problem in one file. Line 0 means the file as a whole. */
 export interface Problem {

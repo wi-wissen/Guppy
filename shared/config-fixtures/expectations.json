@@ -1901,6 +1901,24 @@
           "de": "Version 2 kennt dieses System nicht (es kennt Version 1)."
         }
       ]
+    },
+    {
+      "dir": "packages/admin-hashes",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json"
+      },
+      "wallpaper": null,
+      "ok": false,
+      "problems": [
+        {
+          "file": "admin.json",
+          "line": 3,
+          "code": "not_allowed",
+          "en": "a tablet needs the admin password itself, not its hash. It stores only its own hash of it.",
+          "de": "ein Tablet braucht das Admin-Passwort selbst, nicht den Hash. Es speichert davon nur einen eigenen Hash."
+        }
+      ]
     }
   ]
 }

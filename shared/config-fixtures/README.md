@@ -68,6 +68,7 @@ Keep the bytes: some files have a byte order mark, UTF-16 or CRLF line ends on p
 | `picture` | the picture is not JPEG or PNG |
 | `unknown_file` | the tablet does not take a file of this name |
 | `needs_server` | an app from the school server, but no `server.json` |
+| `not_allowed` | right for Goldfish OS, not usable on a tablet: `admin.json` with hashes |
 
 ## Changing them
 

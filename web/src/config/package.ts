@@ -63,7 +63,7 @@ export function wallpaperName(files: ConfigFiles): string | null {
 
 /**
  * The problems of all files together: each file, the required ones, the
- * picture named in desktop.json and apps from a school server.
+ * picture named in desktop.json, apps from a school server and a plain password.
  */
 export function checkPackage(files: ConfigFiles, picture: Uint8Array | null): Problem[] {
   const problems: Problem[] = [];
@@ -86,6 +86,13 @@ export function checkPackage(files: ConfigFiles, picture: Uint8Array | null): Pr
     problems.push(...own);
     if (own.length || !(doc.data instanceof Map)) continue;
     if (name === "desktop.json") problems.push(...checkPicture(doc, wallpaperName(files), picture));
+    if (name === "admin.json" && doc.data.has("password_hash")) {
+      problems.push({
+        file: name, line: doc.line(["password_hash"]), code: "not_allowed",
+        en: "a tablet needs the admin password itself, not its hash. It stores only its own hash of it.",
+        de: "ein Tablet braucht das Admin-Passwort selbst, nicht den Hash. Es speichert davon nur einen eigenen Hash.",
+      });
+    }
     if (name === "android.json" && !files.has("server.json")) problems.push(...appsWithoutServer(doc));
   }
   return problems;
