@@ -65,7 +65,7 @@ class AppUpdater(
             cache.listFiles { file -> file.name.endsWith(".apk") }?.forEach(File::delete)
             settings.android.apps.forEach { app -> guarded(app.packageName) { update(app) } }
             // Last, because Android ends this app when it is replaced.
-            guarded(ownPackage) { updateSelf(if (settings.device.updates == "testing") "testing" else "stable") }
+            guarded(ownPackage) { updateSelf(testing = settings.device.updates == "testing") }
         } finally {
             progress.update { it.copy(running = false) }
             single.unlock()
@@ -112,20 +112,29 @@ class AppUpdater(
         }
     }
 
-    private suspend fun updateSelf(channel: String): AppResult {
+    /** The site of the installer names the newest version of each channel, see scripts/site_releases.py. */
+    private suspend fun updateSelf(testing: Boolean): AppResult {
         if (updateBase.isEmpty()) return AppResult.CURRENT
+        val text = try {
+            downloads.text("$updateBase/releases.json")
+        } catch (e: HttpStatusException) {
+            if (e.status == 404) return AppResult.CURRENT // nothing is released yet
+            throw e
+        }
         val root = try {
-            JSONObject(downloads.text("$updateBase/$channel.json"))
+            JSONObject(text)
         } catch (_: JSONException) {
             return AppResult.DAMAGED
         }
-        val version = root.optLong("version_code")
+        // A release candidate that is older than the stable version is not in the list.
+        val release = (if (testing) root.optJSONObject("testing") else null) ?: root.optJSONObject("stable")
+            ?: return AppResult.CURRENT
+        val version = versionCode(release.optString("version")) ?: return AppResult.DAMAGED
         if (version <= ownVersion) return AppResult.CURRENT
-        val url = root.optString("url")
-        val hash = root.optString("sha256").lowercase()
-        if (!url.startsWith("https://") || hash.length != 64) return AppResult.DAMAGED
-        val installed = packages.installed(ownPackage)
-        return loadAndInstall(ownPackage, url, null, installed, null, hash).first
+        val file = release.optString("file")
+        val hash = release.optString("sha256").lowercase()
+        if (!FILE_NAME.matches(file) || hash.length != 64) return AppResult.DAMAGED
+        return loadAndInstall(ownPackage, "$updateBase/$file", null, packages.installed(ownPackage), null, hash).first
     }
 
     private suspend fun loadAndInstall(
@@ -201,5 +210,14 @@ class AppUpdater(
 
     companion object {
         const val MAX_WAIT_MS = 10 * 60_000L
+        private val FILE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]*\\.apk")
+        private val VERSION = Regex("(\\d{1,4})\\.(\\d{1,2})\\.(\\d{1,2})(?:-rc\\.(\\d{1,2}))?")
+
+        /** The same rule as scripts/release_version.py: 1.2.3 is 1020399, 1.2.3-rc.4 is 1020304. */
+        fun versionCode(name: String): Long? {
+            val (major, minor, patch, candidate) = VERSION.matchEntire(name)?.destructured ?: return null
+            return major.toLong() * 1_000_000 + minor.toLong() * 10_000 + patch.toLong() * 100 +
+                (candidate.ifEmpty { "99" }).toLong()
+        }
     }
 }
