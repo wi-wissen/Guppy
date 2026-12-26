@@ -21,6 +21,11 @@ android {
         targetSdk = 36
         versionCode = providers.gradleProperty("guppyVersionCode").get().toInt()
         versionName = providers.gradleProperty("guppyVersionName").get()
+
+
+        // <base>/stable.json and <base>/testing.json name the newest APK of each channel.
+        val updateBase = providers.gradleProperty("guppyUpdateBase").get()
+        buildConfigField("String", "UPDATE_BASE", "\"$updateBase\"")
     }
 
     androidResources {

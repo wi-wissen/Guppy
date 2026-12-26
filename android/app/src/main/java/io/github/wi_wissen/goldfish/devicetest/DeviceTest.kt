@@ -1,0 +1,95 @@
+package io.github.wi_wissen.goldfish.devicetest
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.UserManager
+import io.github.wi_wissen.goldfish.AppGraph
+import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
+import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.reset.ResetStepId
+import org.json.JSONException
+import org.json.JSONObject
+
+/** The list "Gerätetest vor Etappe 1" of the specification. */
+enum class TestItem(val manual: Boolean) {
+    DEVICE_OWNER(false),
+    CAPTURE(false),
+    ACCESSIBILITY(false),
+    CLEAR_APPS(false),
+    FACTORY_RESET(true),
+    LOCK_PAGE(true),
+    DESKTOP(true),
+}
+
+enum class TestVerdict { OPEN, OK, FAILED }
+
+/** [detail] is a short technical note such as package names, shown as it is. */
+data class TestResult(val verdict: TestVerdict, val detail: String = "")
+
+/** Runs what the app can check itself and remembers what the admin saw. */
+class DeviceTest(private val context: Context, private val graph: AppGraph) {
+    fun results(): Map<TestItem, TestResult> = parse(graph.state.deviceTest)
+
+    fun note(item: TestItem, ok: Boolean) =
+        store(results() + (item to TestResult(if (ok) TestVerdict.OK else TestVerdict.FAILED, hint(item))))
+
+    /** Takes some seconds; the screen flickers for a moment while the recording is tried. */
+    suspend fun run(): Map<TestItem, TestResult> {
+        val found = results().toMutableMap()
+        found[TestItem.DEVICE_OWNER] = verdict(graph.control.isDeviceOwner)
+        // Android connects the service itself after a restart; being switched on is not enough.
+        found[TestItem.ACCESSIBILITY] = verdict(GuppyAccessibilityService.instance.value != null)
+        found[TestItem.CAPTURE] = verdict(graph.capture.probe())
+        found[TestItem.CLEAR_APPS] = graph.state.resetReport?.steps?.find { it.step == ResetStepId.APPS }
+            ?.let { TestResult(if (it.ok) TestVerdict.OK else TestVerdict.FAILED, it.failures.joinToString()) }
+            ?: TestResult(TestVerdict.OPEN)
+        TestItem.entries.filter { it.manual }.forEach { item ->
+            found[item] = (found[item] ?: TestResult(TestVerdict.OPEN)).copy(detail = hint(item))
+        }
+        if (!graph.policies.isActive(UserManager.DISALLOW_FACTORY_RESET)) {
+            found[TestItem.FACTORY_RESET] = TestResult(TestVerdict.FAILED, "DISALLOW_FACTORY_RESET")
+        }
+        store(found)
+        return found
+    }
+
+    private fun hint(item: TestItem): String = when (item) {
+        TestItem.FACTORY_RESET -> when (graph.policies.factoryResetProtection) {
+            FactoryResetProtection.ACTIVE -> "FRP: active"
+            FactoryResetProtection.NO_ACCOUNTS -> "FRP: factory_reset_accounts = []"
+            FactoryResetProtection.UNSUPPORTED -> "FRP: unsupported"
+            null -> ""
+        }
+        TestItem.DESKTOP -> {
+            val windows = context.packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
+            "Android ${Build.VERSION.RELEASE}, freeform: ${if (windows) "yes" else "no"}"
+        }
+        else -> ""
+    }
+
+    private fun verdict(ok: Boolean) = TestResult(if (ok) TestVerdict.OK else TestVerdict.FAILED)
+
+    private fun store(results: Map<TestItem, TestResult>) {
+        val root = JSONObject()
+        results.forEach { (item, result) ->
+            root.put(item.name, JSONObject().put("verdict", result.verdict.name).put("detail", result.detail))
+        }
+        graph.state.deviceTest = root.toString()
+    }
+
+    companion object {
+        fun parse(text: String?): Map<TestItem, TestResult> = try {
+            val root = JSONObject(text ?: "{}")
+            TestItem.entries.associateWith { item ->
+                val entry = root.optJSONObject(item.name)
+                TestResult(
+                    TestVerdict.entries.find { it.name == entry?.optString("verdict") } ?: TestVerdict.OPEN,
+                    entry?.optString("detail").orEmpty(),
+                )
+            }
+        } catch (_: JSONException) {
+            TestItem.entries.associateWith { TestResult(TestVerdict.OPEN) }
+        }
+    }
+}

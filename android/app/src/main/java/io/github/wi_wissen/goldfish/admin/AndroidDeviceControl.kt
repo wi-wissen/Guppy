@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish.admin
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.app.WallpaperManager
 import android.app.admin.DevicePolicyManager
 import android.app.admin.FactoryResetProtectionPolicy
@@ -76,8 +77,32 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         dpm.setKeyguardDisabled(admin, disabled)
     }
 
+    @Suppress("DEPRECATION") // the replacement exists from Android 12 on
+    override fun setScreenLockRequired(required: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            dpm.requiredPasswordComplexity = if (required) {
+                DevicePolicyManager.PASSWORD_COMPLEXITY_LOW
+            } else {
+                DevicePolicyManager.PASSWORD_COMPLEXITY_NONE
+            }
+        } else {
+            dpm.setPasswordQuality(
+                admin,
+                if (required) {
+                    DevicePolicyManager.PASSWORD_QUALITY_SOMETHING
+                } else {
+                    DevicePolicyManager.PASSWORD_QUALITY_UNSPECIFIED
+                },
+            )
+        }
+    }
+
+    override val isScreenLockSet: Boolean
+        get() = context.getSystemService(KeyguardManager::class.java).isDeviceSecure
+
     override fun setLockTask(packages: Set<String>, features: Int) {
-        if (packages.isNotEmpty()) dpm.setLockTaskFeatures(admin, features)
+        if (packages.isNotEmpty() && dpm.getLockTaskFeatures(admin) != features) dpm.setLockTaskFeatures(admin, features)
+        if (dpm.getLockTaskPackages(admin).toSet() == packages) return
         dpm.setLockTaskPackages(admin, packages.toTypedArray())
     }
 

@@ -27,16 +27,16 @@ class ResetSteps(
     private val control: DeviceControl,
     private val settings: () -> DeviceSettings?,
     private val wallpaper: () -> File?,
-    private val browsers: () -> List<String>,
+    private val alsoEmptied: () -> List<String>,
     private val storage: SharedStorage,
     private val removeScreenLock: () -> Boolean,
     private val ownPackage: String,
 ) {
-    /** Listed apps, kiosk apps and every browser, each once. Never this app. */
+    /** Listed apps, kiosk apps and whatever else the start screen offers, each once. Never this app. */
     fun packagesToClear(): List<String> {
         val android = settings()?.android
         val listed = android?.apps?.map { it.packageName }.orEmpty() + android?.kiosk?.packages.orEmpty()
-        return (listed + browsers()).distinct().filter { it != ownPackage }
+        return (listed + alsoEmptied()).distinct().filter { it != ownPackage }
     }
 
     fun all(): List<ResetStep> = listOf(

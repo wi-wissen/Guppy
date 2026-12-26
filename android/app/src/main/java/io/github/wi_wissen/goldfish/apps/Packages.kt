@@ -1,0 +1,125 @@
+package io.github.wi_wissen.goldfish.apps
+
+import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
+import io.github.wi_wissen.goldfish.admin.PolicyManager
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+
+/** An installed app or an APK file. [signers] are SHA-256 hashes of the certificates, lower case. */
+data class PackageFacts(val packageName: String, val versionCode: Long, val versionName: String, val signers: Set<String>)
+
+/** What the updater needs from Android, replaceable in tests. */
+interface Packages {
+    fun installed(packageName: String): PackageFacts?
+
+    /** Null if the file is no complete, correctly signed APK. */
+    fun inspect(apk: File): PackageFacts?
+
+    /** Installs without asking. Throws [InstallException]. */
+    suspend fun install(apk: File, facts: PackageFacts)
+}
+
+class InstallException(val status: Int) : IOException("installation refused, status $status")
+
+class AndroidPackages(private val context: Context, private val policies: PolicyManager) : Packages {
+    private val manager = context.packageManager
+
+    override fun installed(packageName: String): PackageFacts? = try {
+        manager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES).facts()
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    }
+
+    // Older versions check the signature of a file only when the older flag is set as well.
+    @Suppress("DEPRECATION")
+    @SuppressLint("PackageManagerGetSignatures") // both are read, and Android checks again itself
+    override fun inspect(apk: File): PackageFacts? = manager
+        .getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES)
+        ?.facts()?.takeIf { it.signers.isNotEmpty() }
+
+    @Suppress("DEPRECATION")
+    private fun PackageInfo.facts(): PackageFacts {
+        val info = signingInfo
+        val certificates = when {
+            info == null -> signatures
+            info.hasMultipleSigners() -> info.apkContentsSigners
+            else -> info.signingCertificateHistory // the current one and those it replaced
+        }
+        return PackageFacts(
+            packageName = packageName,
+            versionCode = longVersionCode,
+            versionName = versionName.orEmpty(),
+            signers = certificates.orEmpty().map { sha256(it.toByteArray()) }.toSet(),
+        )
+    }
+
+    override suspend fun install(apk: File, facts: PackageFacts) = policies.whileInstallAllowed {
+        withContext(Dispatchers.IO) { session(apk, facts) }
+    }
+
+    private suspend fun session(apk: File, facts: PackageFacts) {
+        val installer = manager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+            setAppPackageName(facts.packageName)
+            setSize(apk.length())
+            setInstallReason(PackageManager.INSTALL_REASON_POLICY)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            }
+        }
+        val id = installer.createSession(params)
+        val result = CompletableDeferred<Int>()
+        val action = "${context.packageName}.INSTALLED.$id"
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                result.complete(intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE))
+            }
+        }
+        ContextCompat.registerReceiver(context, receiver, IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
+        try {
+            installer.openSession(id).use { session ->
+                session.openWrite("base.apk", 0, apk.length()).use { output ->
+                    apk.inputStream().use { it.copyTo(output) }
+                    session.fsync(output)
+                }
+                val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+                val done = PendingIntent.getBroadcast(
+                    context,
+                    id,
+                    Intent(action).setPackage(context.packageName),
+                    PendingIntent.FLAG_UPDATE_CURRENT or mutable,
+                )
+                session.commit(done.intentSender)
+            }
+            val status = withTimeout(INSTALL_TIMEOUT_MS) { result.await() }
+            if (status != PackageInstaller.STATUS_SUCCESS) throw InstallException(status)
+        } catch (e: Exception) {
+            runCatching { installer.abandonSession(id) }
+            throw e
+        } finally {
+            context.unregisterReceiver(receiver)
+        }
+    }
+
+    companion object {
+        private const val INSTALL_TIMEOUT_MS = 5 * 60_000L
+
+        fun sha256(bytes: ByteArray): String =
+            MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    }
+}

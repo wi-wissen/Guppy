@@ -7,6 +7,8 @@ import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.store.DeviceSettings
 import io.github.wi_wissen.goldfish.store.LocalState
 import io.github.wi_wissen.goldfish.store.SecretBox
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.security.SecureRandom
 import java.util.Base64
 
@@ -21,6 +23,8 @@ class PolicyManager(
     private val ownPackage: String,
     private val bootCount: () -> Int,
 ) {
+    private val installs = Mutex()
+
     @Volatile
     var factoryResetProtection: FactoryResetProtection? = null
         private set
@@ -40,10 +44,12 @@ class PolicyManager(
         failures.guarded("factory_reset_accounts") { applyFactoryResetProtection(settings.android) }
         failures.guarded("accessibility") { control.enableAccessibility() }
         if (settings.device.role == DeviceRole.PUPIL) {
+            failures.guarded("screen_lock_required") { control.setScreenLockRequired(false) }
             failures.guarded("keyguard") { control.setKeyguardDisabled(true) }
             failures.guarded("screen_lock_token") { ensureScreenLockToken() }
         } else {
             failures.guarded("keyguard") { control.setKeyguardDisabled(false) }
+            failures.guarded("screen_lock_required") { control.setScreenLockRequired(true) }
         }
         state.policyFailures = failures
         return failures
@@ -69,6 +75,16 @@ class PolicyManager(
         return failures
     }
 
+    /** Lets this app install something. Android refuses that even to the device owner otherwise. */
+    suspend fun <T> whileInstallAllowed(action: suspend () -> T): T = installs.withLock {
+        control.setRestriction(UserManager.DISALLOW_INSTALL_APPS, false)
+        try {
+            action()
+        } finally {
+            if (state.finished && !usbOpen) control.setRestriction(UserManager.DISALLOW_INSTALL_APPS, true)
+        }
+    }
+
     fun isActive(restriction: String): Boolean = try {
         control.isRestricted(restriction)
     } catch (_: RuntimeException) {
@@ -82,6 +98,7 @@ class PolicyManager(
         failures.guarded("lock_task") { control.setLockTask(emptySet(), 0) }
         failures.guarded("home") { control.setAsHome(false) }
         failures.guarded("keyguard") { control.setKeyguardDisabled(false) }
+        failures.guarded("screen_lock_required") { control.setScreenLockRequired(false) }
         failures.guarded("user_control") { control.setUserControlDisabled(emptyList()) }
         ALL.forEach { failures.guarded(it) { control.setRestriction(it, false) } }
         control.giveUpOwnership()
@@ -125,6 +142,7 @@ class PolicyManager(
             UserManager.DISALLOW_ADD_USER,
             UserManager.DISALLOW_MODIFY_ACCOUNTS,
             UserManager.DISALLOW_UNINSTALL_APPS,
+            UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES,
         )
 
         /** Set last, because the installer still talks to the tablet until then. */

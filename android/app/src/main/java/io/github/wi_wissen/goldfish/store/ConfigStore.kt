@@ -61,6 +61,23 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
 
     fun passwordHash(): String? = synchronized(lock) { passwordFile.readOrNull()?.decodeToString() }
 
+    /** The content of one file. Never show or log it. */
+    internal fun raw(file: ConfigFile): ByteArray? = synchronized(lock) {
+        val sealed = AtomicFile(sealedFile(file)).readOrNull() ?: return null
+        try {
+            box.open(sealed)
+        } catch (_: GeneralSecurityException) {
+            null
+        }
+    }
+
+    /** Replaces one file that was already checked. */
+    internal fun put(file: ConfigFile, content: ByteArray) = synchronized(lock) {
+        require(file != ConfigFile.ADMIN)
+        AtomicFile(sealedFile(file)).write(box.seal(content))
+        cached = null
+    }
+
     /** One checked file, null when it is missing or damaged. */
     fun model(file: ConfigFile): ConfigModel? = synchronized(lock) {
         val sealed = AtomicFile(sealedFile(file)).readOrNull() ?: return null

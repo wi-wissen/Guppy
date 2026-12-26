@@ -151,12 +151,12 @@
                 android:resource="@xml/accessibility_service" />
         </service>
         <activity
-            android:name=".capture.CaptureProbeActivity"
+            android:name=".capture.CapturePermissionActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:theme="@style/Theme.Guppy.Invisible" />
         <service
-            android:name=".capture.CaptureProbeService"
+            android:name=".capture.CaptureService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
     </application>

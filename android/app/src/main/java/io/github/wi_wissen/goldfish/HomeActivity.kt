@@ -1,0 +1,194 @@
+package io.github.wi_wissen.goldfish
+
+import android.app.admin.DevicePolicyManager
+import android.content.BroadcastReceiver
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.BitmapFactory
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.addCallback
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.kiosk.followScreenRule
+import io.github.wi_wissen.goldfish.reset.ResetState
+import io.github.wi_wissen.goldfish.ui.BrokenScreen
+import io.github.wi_wissen.goldfish.ui.CoverScreen
+import io.github.wi_wissen.goldfish.ui.GuppyTheme
+import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
+import io.github.wi_wissen.goldfish.ui.StartActions
+import io.github.wi_wissen.goldfish.ui.StartScreen
+import io.github.wi_wissen.goldfish.ui.StartState
+import io.github.wi_wissen.goldfish.ui.StartTile
+import io.github.wi_wissen.goldfish.ui.clockTime
+import io.github.wi_wissen.goldfish.ui.hideSystemBars
+import io.github.wi_wissen.goldfish.ui.longDate
+import io.github.wi_wissen.goldfish.ui.showSystemBars
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** The home screen of the tablet: start screen, cover while resetting, or "not set up yet". */
+class HomeActivity : ComponentActivity() {
+    private sealed interface Page {
+        data object Blank : Page
+        class SetupNeeded(val connected: Boolean) : Page
+        data object Broken : Page
+        class Start(val state: StartState) : Page
+    }
+
+    private val page = MutableStateFlow<Page>(Page.Blank)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val clear = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(clear, clear)
+        onBackPressedDispatcher.addCallback(this) { } // there is nothing behind the home screen
+        followScreenRule()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, changes()) { reset, _, _, _ -> reset }
+                    .collectLatest { if (it is ResetState.Idle) page.value = load() }
+            }
+        }
+        lifecycleScope.launch {
+            // What was copied must not reach the next pupil. Only the app in front may empty this.
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                graph.reset.status.first { it is ResetState.Running }
+                graph.reset.status.first { it is ResetState.Idle }
+                runCatching { getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
+            }
+        }
+        setContent {
+            val reset by graph.reset.status.collectAsStateWithLifecycle()
+            val current by page.collectAsStateWithLifecycle()
+            val covered = reset is ResetState.Running
+            LaunchedEffect(covered) { if (covered) hideSystemBars() else showSystemBars() }
+            GuppyTheme {
+                val shown = current
+                when {
+                    reset is ResetState.Running -> CoverScreen(reset as ResetState.Running)
+                    shown is Page.SetupNeeded -> SetupNeededScreen(BuildConfig.VERSION_NAME, shown.connected)
+                    shown is Page.Broken -> BrokenScreen(::openAdmin)
+                    shown is Page.Start -> StartScreen(shown.state, actions)
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        graph.onUnlocked()
+    }
+
+    private val actions = StartActions(
+        openApp = { if (!graph.catalog.open(it)) failed() },
+        openPage = { if (!graph.catalog.openPage(it)) failed() },
+        reset = { graph.reset.start() },
+        admin = ::openAdmin,
+        setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
+    )
+
+    private fun failed() = Toast.makeText(this, R.string.start_app_failed, Toast.LENGTH_SHORT).show()
+
+    private fun openAdmin() = startActivity(Intent(this, AdminActivity::class.java))
+
+    /** The minute, installed apps, and the first moment. */
+    private fun changes() = callbackFlow {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                trySend(Unit)
+            }
+        }
+        val packages = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        }
+        val clock = IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_TICK)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        registerReceiver(receiver, packages)
+        registerReceiver(receiver, clock)
+        send(Unit)
+        awaitClose { unregisterReceiver(receiver) }
+    }
+
+    private suspend fun load(): Page = withContext(Dispatchers.IO) {
+        if (!graph.state.finished) {
+            return@withContext Page.SetupNeeded(connected = graph.control.isDeviceOwner && graph.setupStore.hasFiles())
+        }
+        val settings = graph.config.settings() ?: return@withContext Page.Broken
+        val rule = graph.kiosk.screen.value
+        val kiosk = rule.kiosk
+        val apps = graph.catalog.startApps(
+            first = kiosk?.toList() ?: settings.android.apps.map { it.packageName },
+            only = kiosk != null,
+        )
+        val teacher = settings.device.role == DeviceRole.TEACHER
+        Page.Start(
+            StartState(
+                deviceName = settings.device.name,
+                teacher = teacher,
+                time = clockTime(this@HomeActivity),
+                date = longDate(),
+                apps = apps.map { app -> StartTile(app.packageName, app.label, icon(app.packageName) { app.icon.toBitmap(ICON, ICON) }) },
+                bookmarks = if (kiosk != null) emptyList() else settings.desktop?.bookmarks.orEmpty().map { StartTile(it.url, it.title, null) },
+                kiosk = kiosk != null,
+                kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
+                lockMissing = teacher && !graph.control.isScreenLockSet,
+                wallpaper = wallpaper(graph.config.wallpaper),
+            ),
+        )
+    }
+
+    private val icons = mutableMapOf<String, ImageBitmap>()
+
+    private fun icon(name: String, draw: () -> android.graphics.Bitmap): ImageBitmap =
+        icons.getOrPut(name) { draw().asImageBitmap() }
+
+    private var picture: Pair<Long, ImageBitmap?>? = null
+
+    /** Decoded once and no larger than the screen needs. */
+    private fun wallpaper(file: File): ImageBitmap? {
+        val stamp = file.lastModified()
+        picture?.let { if (it.first == stamp) return it.second }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        val metrics = resources.displayMetrics
+        val longest = maxOf(metrics.widthPixels, metrics.heightPixels)
+        var sample = 1
+        while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= longest) sample *= 2
+        val result = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+        picture = stamp to result
+        return result
+    }
+
+    private companion object {
+        const val ICON = 192
+    }
+}

@@ -2,6 +2,7 @@ package io.github.wi_wissen.goldfish.store
 
 import android.content.Context
 import androidx.core.content.edit
+import io.github.wi_wissen.goldfish.kiosk.TemporaryKiosk
 import io.github.wi_wissen.goldfish.reset.ResetReport
 
 /**
@@ -41,6 +42,10 @@ class LocalState(context: Context) {
     var usbOpenBoot: Int
         get() = prefs.getInt("usb_open_boot", -1)
         set(value) = prefs.edit(commit = true) { putInt("usb_open_boot", value) }
+
+    var temporaryKiosk: TemporaryKiosk?
+        get() = prefs.getString("temporary_kiosk", null)?.let(TemporaryKiosk::parse)
+        set(value) = prefs.edit(commit = true) { putString("temporary_kiosk", value?.toString()) }
 
     var screenLockToken: String?
         get() = prefs.getString("screen_lock_token", null)
