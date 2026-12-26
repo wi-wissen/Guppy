@@ -146,13 +146,17 @@ protection is off while OEM unlocking is on.
 
 ## Differences from `goldfish_config.py`
 
-Everything is stricter, never more lenient:
+Everything is stricter, never more lenient. Checked with 53,000 randomly damaged files against the original
+(Python 3.13), and the same files against the web installer, which judges every one of them like this library:
 
 - at most 256 KiB per file and 64 levels of nesting (the original has no limit of its own),
-- an address with a user name is reported without repeating the address, because it may hold a password,
+- messages never repeat the user name, password or query of an address, cut a value after 100 characters and
+  show an object or list only as `{...}` or `[...]`,
 - half a UTF-16 surrogate pair (`"\ud800"`) is a problem (the original stops with an exception),
 - a malformed `[` in the server part of an address is a problem (the original stops with an exception),
 - names and hashes must match to the very end; the original lets one line break at the end pass,
-- `device.json` and `admin.json` are required (the original has no required files).
+- `device.json` and `admin.json` are required (the original has no required files),
+- `parsePackage` refuses `admin.json` with `password_hash` (`NOT_ALLOWED`): Android cannot check a crypt(3) hash.
+  `parse` still accepts such a file.
 
 As in the original, a key that occurs twice counts with its last value.

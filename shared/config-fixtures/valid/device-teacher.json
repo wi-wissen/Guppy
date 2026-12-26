@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "room": " R204 ",
+  "number": "01",
+  "role": "teacher",
+  "login": "screen",
+  "cache": false,
+  "server": false,
+  "updates": "2026.12.20.1"
+}

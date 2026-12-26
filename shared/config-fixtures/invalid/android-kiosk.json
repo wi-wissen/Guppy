@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "kiosk": {
+    "packages": [
+      "org.example.a",
+      "org.example.a",
+      "x",
+      1
+    ]
+  },
+  "desktop_mode": "yes"
+}

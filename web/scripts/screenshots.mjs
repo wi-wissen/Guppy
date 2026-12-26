@@ -1,0 +1,65 @@
+/* Pictures of the built pages for docs/screenshots/web. Needs "npm run build" before. */
+import { mkdir, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { chromium } from "@playwright/test";
+import { preview } from "vite";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const target = fileURLToPath(new URL("../../docs/screenshots/web/", import.meta.url));
+const base = "http://127.0.0.1:4174/";
+const PHONE = { viewport: { width: 390, height: 844 } };
+
+const connect = (page) => page.getByTestId("connect").click();
+const start = (page) => page.getByTestId("start").click();
+const shots = [
+  { name: "start", path: "de/" },
+  { name: "start-dark", path: "de/", options: { colorScheme: "dark" }, visible: true },
+  { name: "start-phone", path: "de/", options: PHONE, visible: true },
+  { name: "installer", path: "de/install/" },
+  { name: "installer-running", path: "de/install/?demo", async act(page) {
+    await connect(page);
+    await start(page);
+    await page.locator('[data-testid=step-install][data-state=running] progress').waitFor();
+    await page.waitForTimeout(400);
+  } },
+  { name: "installer-done", path: "de/install/?demo&delay=5", async act(page) {
+    await connect(page);
+    await start(page);
+    await page.getByTestId("done").waitFor();
+  } },
+  { name: "installer-problem-phone", path: "de/install/?demo&delay=5", options: PHONE, async act(page) {
+    await page.locator("select").selectOption("account");
+    await connect(page);
+    await start(page);
+    await page.getByTestId("failure").waitFor();
+  } },
+];
+
+const server = await preview({ root, preview: { host: "127.0.0.1", port: 4174, strictPort: true }, logLevel: "error" });
+const browser = await chromium.launch();
+try {
+  await mkdir(target, { recursive: true });
+  await Promise.all(shots.map(async ({ name, path, options = {}, act, visible }) => {
+    const context = await browser.newContext({ locale: "de-DE", viewport: { width: 1280, height: 860 }, ...options });
+    const page = await context.newPage();
+    await page.goto(base + path);
+    await page.getByRole("heading", { level: 1 }).waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await act?.(page);
+    const png = await page.screenshot({ fullPage: !visible });
+    // The browser itself makes a small WebP of it, on an empty page without the site's policy.
+    const canvas = await context.newPage();
+    const webp = await canvas.evaluate(async (data) => {
+      const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const surface = new OffscreenCanvas(picture.width, picture.height);
+      surface.getContext("2d").drawImage(picture, 0, 0);
+      const blob = await surface.convertToBlob({ type: "image/webp", quality: 0.85 });
+      return btoa(Array.from(new Uint8Array(await blob.arrayBuffer()), (byte) => String.fromCharCode(byte)).join(""));
+    }, png.toString("base64"));
+    await writeFile(`${target}${name}.webp`, Buffer.from(webp, "base64"));
+    await context.close();
+  }));
+} finally {
+  await browser.close();
+  await server.close();
+}

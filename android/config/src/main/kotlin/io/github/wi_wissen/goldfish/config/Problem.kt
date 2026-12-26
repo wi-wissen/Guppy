@@ -21,6 +21,9 @@ public enum class ProblemCode(public val id: String) {
     PICTURE("picture"),
     UNKNOWN_FILE("unknown_file"),
     NEEDS_SERVER("needs_server"),
+
+    /** Right for Goldfish OS, but not usable on a tablet. */
+    NOT_ALLOWED("not_allowed"),
 }
 
 /**

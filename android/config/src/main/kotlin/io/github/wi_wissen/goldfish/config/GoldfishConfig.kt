@@ -29,7 +29,7 @@ public object GoldfishConfig {
 
     /**
      * Checks all files of a tablet together: each file, the required ones, the picture desktop.json names
-     * and server.json for apps from the school server.
+     * server.json for apps from the school server, and a plain admin password.
      */
     public fun parsePackage(files: Map<ConfigFile, ByteArray>, wallpaper: Wallpaper? = null): ConfigResult<ConfigPackage> {
         val problems = ArrayList<Problem>()
@@ -52,6 +52,7 @@ public object GoldfishConfig {
             if (model is DesktopConfig && model.wallpaper != null) {
                 problems += checkNamedWallpaper(root.entries.getValue("wallpaper").line, model.wallpaper, wallpaper)
             }
+            if (model is AdminConfig.Hashes) problems += hashedPassword(root)
             if (model is AndroidConfig && ConfigFile.SERVER !in files) problems += checkServerSources(root)
         }
         if (problems.isNotEmpty()) return Invalid(problems)
@@ -140,6 +141,13 @@ public object GoldfishConfig {
             else -> emptyList()
         }
     }
+
+    /** A crypt(3) hash of Goldfish OS cannot be checked on Android. */
+    private fun hashedPassword(root: Node.Obj) = Problem(
+        ConfigFile.ADMIN.fileName, root.entries.getValue("password_hash").line, ProblemCode.NOT_ALLOWED,
+        "a tablet needs the admin password itself, not its hash. It stores only its own hash of it.",
+        "ein Tablet braucht das Admin-Passwort selbst, nicht den Hash. Es speichert davon nur einen eigenen Hash.",
+    )
 
     /** Apps from the school server without server.json. */
     private fun checkServerSources(root: Node.Obj): List<Problem> =

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "wifi": {
+    "ssid": "Schule für alle",
+    "password": "example-wifi",
+    "hidden": true
+  }
+}

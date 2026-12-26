@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "services": [
+    {
+      "name": "A",
+      "domain": "a b",
+      "drives": []
+    },
+    {
+      "name": "A",
+      "drives": [
+        {
+          "name": "x",
+          "url": "smb://s/",
+          "personal": true
+        },
+        {
+          "name": "y",
+          "url": "smb://s/",
+          "personal": true
+        },
+        7
+      ]
+    },
+    {
+      "title": "B"
+    },
+    "C"
+  ]
+}

@@ -40,7 +40,7 @@ Keep the bytes: some files have a byte order mark, UTF-16 or CRLF line ends on p
 - `ok`: `true` exactly when `problems` is empty.
 - `problems`: in this order. `line` starts at 1; 0 means the file as a whole.
   `file`, `line` and `code` are binding. `en` and `de` are the texts of the Kotlin library, and for
-  `"goldfish": "same"` those of Goldfish OS too; the web installer should show the same texts.
+  `"goldfish": "same"` those of Goldfish OS too; the web installer shows the same texts.
 - `goldfish`: `same` (the original finds the same lines and texts), `stricter` (a deliberate difference,
   listed in `android/config/API.md`) or `none` (`android.json`, unknown there).
 - `packages`: several files together. `files` maps the name on the tablet to the file in `dir`.
@@ -68,6 +68,7 @@ Keep the bytes: some files have a byte order mark, UTF-16 or CRLF line ends on p
 | `picture` | the picture is not JPEG or PNG |
 | `unknown_file` | the tablet does not take a file of this name |
 | `needs_server` | an app from the school server, but no `server.json` |
+| `not_allowed` | right for Goldfish OS, not usable on a tablet: `admin.json` with hashes |
 
 ## Changing them
 
@@ -76,4 +77,5 @@ Edit or add files, add the entry by hand (line and code first), then:
 ```sh
 python3 scripts/crosscheck-config.py --goldfish ../goldfish-os   # shared files against the original
 cd android && ./gradlew :config:test                             # all files against the Kotlin library
+cd web && npm test                                               # all files against the web installer
 ```
