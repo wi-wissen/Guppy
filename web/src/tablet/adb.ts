@@ -80,7 +80,7 @@ class AdbTablet implements Tablet {
           permission: 0o644,
           file: new ReadableStream<Uint8Array>({
             pull(controller) {
-              onProgress(bytes.length ? at / bytes.length : 1);
+              onProgress(bytes.length ? Math.min(at / bytes.length, 1) : 1);
               if (at >= bytes.length) return controller.close();
               controller.enqueue(bytes.subarray(at, at + PUSH_CHUNK));
               at += PUSH_CHUNK;
