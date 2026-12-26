@@ -7,6 +7,7 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Vue components use the Options API.
 - 2026-12-27: No stop before stage 1. This replaces the stage gate in the specification ("Erst danach
   beginnt die nächste"): all stages are built and tested digitally, the real tablet comes at the end.
+- 2026-12-27: The coordinating session merges reviewed pull requests into `main` of this repository on its own. The pull request in `goldfish-os` stays a draft; only the maintainer merges it.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
