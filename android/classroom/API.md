@@ -57,7 +57,7 @@ enum class PictureState { OK, OFF, STARTING, NONE, PAUSED }          // of the o
 data class KioskApp(val packageName: String, val label: String)
 
 /** Settings of the web filter, always clean (WebfilterSettings.clean and .site drop what is not valid). */
-data class WebfilterSettings(val mode: Mode, val categories: Set<Category>, val block: List<String>, val allow: List<String>) {
+class WebfilterSettings(val mode: Mode, val categories: Set<Category>, val block: List<String>, val allow: List<String>) {
     enum class Mode { BLOCK, ALLOW }
     enum class Category { AI, GAMES }
     companion object {
@@ -69,10 +69,14 @@ data class WebfilterSettings(val mode: Mode, val categories: Set<Category>, val 
     fun toJson(): String
 }
 
-/** The values for Chrome's managed configuration (RestrictionsManager / setApplicationRestrictions). */
-class ChromePolicy(val urlBlocklist: List<String>, val urlAllowlist: List<String>, val incognitoModeAvailability: Int) {
+/** The values for Chrome's managed configuration (DevicePolicyManager.setApplicationRestrictions). */
+class ChromePolicy {
+    val urlBlocklist: List<String>             // URLBlocklist; Chrome takes a change at once
+    val urlAllowlist: List<String>             // URLAllowlist
+    val searchUrl: String?                     // DefaultSearchProviderSearchURL; null: leave the search alone
+    val incognitoModeAvailability: Int         // 1 = off. Chrome reads it at its start only: set it always
     companion object {
-        fun of(settings: WebfilterSettings, categories: CategoryLists): ChromePolicy
+        fun of(settings: WebfilterSettings, lists: CategoryLists = CategoryLists.BUNDLED): ChromePolicy
         val OFF: ChromePolicy
     }
 }
@@ -124,7 +128,7 @@ interface PupilDevice {
     /** Show a notice "Neustart in 60 Sekunden" (command of the school server); reboot() follows by itself. */
     fun notifyReboot(seconds: Int)
     fun checkForUpdates()
-    /** WebP (quality 60, 480 wide or less) of a picture that is already scaled. */
+    /** WebP of quality 60; the picture is already scaled (longer side 480). Called on a thread of its own. */
     fun encodeThumbnail(thumbnail: Frame): ByteArray?
     /** Input of a teacher who controls. Never called while locked or in ViewMode.WATCH. */
     fun input(event: RemoteInput)
@@ -156,7 +160,7 @@ class PupilService(config: PupilConfig, device: PupilDevice, jpeg: JpegCodec) : 
     fun setSign(sign: Sign?): Boolean          // false: no teacher is connected
     fun setUser(name: String)                  // "Meine Dateien"; "" = guest
     fun blockChanged(block: Block, on: Boolean)    // changed by something else than setBlock
-    fun kioskEnded()                           // the time is over
+    fun kioskEnded()                           // the time is over: the app ends the kiosk itself
     fun closeShownWindow()                     // the pupil closed the window
     fun networkChanged()                       // announce again (ConnectivityManager callback)
 }
@@ -177,7 +181,7 @@ class ShownPicture(val frame: Frame, val mode: ShowMode, val teacher: String)
 ```
 
 After a restart everything starts unlocked and unblocked: the app creates a new `PupilService` and undoes what the
-last one left (`setBlock(…, false, null)` is **not** called for that). When the app process alone was restarted, pass
+last one left (`setBlock(…, false, null)` is **not** called for that). `reset()` keeps the lock and the blocks. When the app process alone was restarted, pass
 what is in force with `blockChanged` before `start()`.
 
 A `PupilService` uses the multicast address 224.0.0.251: hold a `WifiManager.MulticastLock` while it runs.
@@ -228,6 +232,8 @@ class Classroom(settings: ClassroomSettings, jpeg: JpegCodec) : AutoCloseable {
     fun clearSigns(names: Collection<String>? = null)
 
     fun openView(name: String, mode: ViewMode): RemoteView
+    fun clearMark(name: String)
+    fun wake(names: Collection<String>? = null): List<String>      // Wake-on-LAN, Goldfish OS only
 }
 
 sealed interface RoomSwitch { data object Lock : RoomSwitch; data class Blocked(val block: Block) : RoomSwitch }
@@ -242,7 +248,8 @@ data class ClassroomState(
 )
 /** count: null while all connected devices agree with the switch, else "3 von 8". */
 data class SwitchState(val on: Boolean, val count: Count?) { data class Count(val on: Int, val of: Int) }
-data class KnownDevice(val name: String, val room: String, val seat: String)
+/** Goldfish devices that can be switched on; they keep a tile (GONE, canWake) while they are off. */
+data class KnownDevice(val name: String, val room: String, val seat: String, val macs: List<String>)
 
 data class ClassroomDevice(
     val name: String, val room: String, val seat: String,
@@ -255,6 +262,7 @@ data class ClassroomDevice(
     val picture: PictureState, val thumbnail: Thumbnail?,
     val shown: ShowMode?,                      // the device shows the teacher's screen
     val mark: Mark?,                           // NEW, RESTARTED until openView or clearMark
+    val canWake: Boolean,
 )
 /** WebP, PNG or JPEG; the size is read from the header and checked (at most 4096 x 4096, 2 MiB). */
 class Thumbnail(val bytes: ByteArray, val width: Int, val height: Int)
@@ -272,7 +280,7 @@ class RemoteView : AutoCloseable {
     val mode: ViewMode
     val frame: StateFlow<Frame?>               // null until the first complete picture
     val status: StateFlow<Status>              // CONNECTING, OPEN, CLOSED
-    // Only in ViewMode.CONTROL, else ignored. Coordinates in pixels of `frame`.
+    // Only in ViewMode.CONTROL, else ignored. Coordinates in pixels of `frame`. They send: not on the main thread.
     fun pointer(x: Int, y: Int, buttons: Set<Button> = emptySet())      // LEFT, MIDDLE, RIGHT held
     fun scroll(x: Int, y: Int, dx: Int, dy: Int)
     fun text(text: String)
@@ -292,7 +300,9 @@ class ScreenShow {
 ## Finding devices
 
 `PupilService` and `Classroom` bring their own mDNS (`_goldfish-classroom._tcp`, TXT `room`, `seat`, `boot`,
-`v=1`). They use every private IPv4 and link-local IPv6 address of the tablet.
+`v=1`), on every private IPv4 network of the tablet. Goldfish OS announces over IPv4 and IPv6 and looks for IPv4
+first, so IPv4 is enough. Both need a `WifiManager.MulticastLock` while they run. A name that somebody else has is
+tried again every 10 seconds, never changed: the host certificate is for this name.
 
 ## Additions to the protocol
 
@@ -312,5 +322,24 @@ have to type package names and could not see that a kiosk is on.
 ## Limits
 
 One line 64 KiB, data 8 MiB (as Goldfish OS), overview picture 2 MiB, JSON 32 levels, picture of the large view
-8192 x 8192 and 33 million pixels, 8 connections that have not signed in yet (20 seconds each), 16 that have.
+8192 on a side and 16.7 million pixels, 8 connections that have not signed in yet (20 seconds each), 16 that have.
 Every size from the network is checked before memory is reserved for it.
+
+## Differences from Goldfish OS
+
+- A connection that was opened with a certificate ends with the certificate, not only at the next sign-in.
+- Two capture demands instead of one: `OVERVIEW` may use less work than `FULL`.
+- With the category "AI", Chrome cannot lead `duckduckgo.com` to `noai.duckduckgo.com` as the Firefox extension does:
+  the first is blocked, and `searchUrl` makes the second the search of the address bar.
+
+## Tests
+
+`./gradlew :classroom:test` needs nothing but a JDK; what is missing for the interoperability tests is skipped. All of
+them, as `.github/workflows/classroom.yml` runs them:
+
+```sh
+# Ubuntu: avahi-daemon avahi-utils dbus openssh-server python3-gi python3-pil
+ssh-keygen -q -t ed25519 -N "" -f /tmp/key
+sudo android/classroom/src/test/goldfish/device.sh ../goldfish-os /tmp/key &   # a real pupil device of Goldfish OS
+GUPPY_INTEROP=required GUPPY_GOLDFISH_KEY=/tmp/key GOLDFISH_OS=$PWD/../goldfish-os ./gradlew :classroom:test
+```
