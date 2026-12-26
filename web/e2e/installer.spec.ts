@@ -1,0 +1,214 @@
+import { readFile } from "node:fs/promises";
+import { expect, type Page, test } from "@playwright/test";
+
+const file = (name: string, data: unknown) => ({
+  name, mimeType: "application/json", buffer: Buffer.from(typeof data === "string" ? data : JSON.stringify(data, null, 2)),
+});
+const ADMIN = file("admin.json", { version: 1, password: "example-secret" });
+
+/** Everything a page asks for, every message and error of its console. */
+function watch(page: Page) {
+  const seen = { requests: [] as string[], console: [] as string[] };
+  page.on("request", (it) => seen.requests.push(it.url()));
+  page.on("console", (it) => seen.console.push(it.text()));
+  page.on("pageerror", (it) => seen.console.push(String(it)));
+  return seen;
+}
+
+/** The browser's USB support is taken away or replaced, never asked for real devices. */
+const withoutUsb = (page: Page) => page.addInitScript(() => delete (Navigator.prototype as { usb?: unknown }).usb);
+
+test.describe("start page", () => {
+  test("has both languages, and links that exist", async ({ page, request, baseURL }) => {
+    for (const path of ["", "de/", "install/", "de/install/"]) {
+      const seen = watch(page);
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      for (const link of await page.locator("a[href], link[href]").all()) {
+        const url = new URL((await link.getAttribute("href"))!, page.url());
+        if (url.href.startsWith(baseURL!)) expect((await request.get(url.href)).status(), url.href).toBe(200);
+      }
+      expect(seen.console.filter((it) => !it.includes("404")), path).toEqual([]);
+      expect(seen.requests.filter((it) => !it.startsWith(baseURL!))).toEqual([]);
+    }
+  });
+
+  test("forwards German browsers once, and keeps a choice", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ locale: "de-DE", baseURL });
+    const page = await context.newPage();
+    await page.goto("");
+    await expect(page).toHaveURL(/\/guppy\/de\/$/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("vergisst");
+    await page.getByRole("link", { name: "English" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("forgets");
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("forgets");
+    await context.close();
+  });
+
+  test("does not scroll sideways on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    for (const path of ["de/", "de/install/?demo&delay=5", "de/install/"]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
+    }
+  });
+});
+
+test.describe("demo", () => {
+  test("sets up two tablets and offers the list", async ({ page }) => {
+    const seen = watch(page);
+    await page.goto("install/?demo&delay=5");
+    await expect(page.getByTestId("device-name")).toHaveText("r204-01");
+    for (const next of ["r204-02", "r204-03"]) {
+      await page.getByTestId("connect").click();
+      await expect(page.getByTestId("tablet")).toContainText("Android 16");
+      await page.getByTestId("start").click();
+      await expect(page.getByLabel("Room")).toBeDisabled();
+      await expect(page.getByTestId("done")).toBeVisible({ timeout: 15_000 });
+      for (const step of ["check", "install", "owner", "rights", "config", "finish"]) {
+        await expect(page.getByTestId(`step-${step}`)).toHaveAttribute("data-state", "done");
+      }
+      await page.getByTestId("next").click();
+      await expect(page.getByTestId("device-name")).toHaveText(next);
+    }
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "inventory.csv" }).click();
+    const saved = await download;
+    expect(saved.suggestedFilename()).toBe("inventory.csv");
+    const lines = (await readFile(await saved.path(), "utf8")).trim().split("\r\n");
+    expect(lines).toHaveLength(3);
+    expect(lines[2]).toMatch(/^"r204-02","Samsung SM-X210","R52DEMO0002","0\.1\.0","\d{4}-\d\d-\d\d \d\d:\d\d"$/);
+    expect(seen.console).toEqual([]);
+  });
+
+  test("goes on at the failed step", async ({ page }) => {
+    await page.goto("install/?demo&delay=5");
+    await page.getByLabel("What happens").selectOption("account");
+    await page.getByTestId("connect").click();
+    await page.getByTestId("start").click();
+    await expect(page.getByTestId("failure")).toHaveAttribute("data-code", "accounts");
+    await expect(page.getByTestId("step-check")).toHaveAttribute("data-state", "failed");
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByTestId("done")).toBeVisible({ timeout: 15_000 });
+  });
+
+  test("goes on after the cable was out", async ({ page }) => {
+    await page.goto("install/?demo&delay=5");
+    await page.getByLabel("What happens").selectOption("cable");
+    await page.getByTestId("connect").click();
+    await page.getByTestId("start").click();
+    await expect(page.getByTestId("failure")).toHaveAttribute("data-code", "disconnected", { timeout: 15_000 });
+    await expect(page.getByTestId("step-owner")).toHaveAttribute("data-state", "done");
+    await page.getByRole("button", { name: "Connect again" }).click();
+    await expect(page.getByTestId("done")).toBeVisible({ timeout: 15_000 });
+  });
+});
+
+test.describe("configuration", () => {
+  test("names the line of a problem, and takes the corrected file", async ({ page }) => {
+    await page.goto("install/?demo&delay=5");
+    await page.getByTestId("files").setInputFiles(file("network.json", '{\n  "version": 1,\n  "wifi": { "ssid": "School",\n    "password": "short" }\n}\n'));
+    const row = page.getByTestId("file-network.json");
+    await expect(row).toContainText("1 problem");
+    await expect(row).toContainText("Line 4: a WPA Wi-Fi password has 8 to 63 characters");
+    await page.getByTestId("connect").click();
+    await expect(page.getByTestId("missing")).toContainText("a complete configuration");
+    await expect(page.getByTestId("start")).toBeDisabled();
+    await page.getByTestId("files").setInputFiles(file("network.json", { version: 1, wifi: { ssid: "School", password: "long enough" } }));
+    await expect(row).toContainText("in order");
+    await expect(page.getByTestId("start")).toBeEnabled();
+    await row.getByRole("button", { name: "Remove network.json" }).click();
+    await expect(row).toHaveCount(0);
+    await page.getByTestId("file-admin.json").getByRole("button").click();
+    await expect(page.getByTestId("start")).toBeDisabled();
+  });
+
+  test("takes room and number from device.json, and other files by name", async ({ page }) => {
+    await page.goto("install/?demo&delay=5");
+    await page.getByTestId("files").setInputFiles([
+      file("device.json", { version: 1, room: "R7", number: "12", role: "teacher", updates: "nightly" }),
+      file("rooms.json", {}), file("notes.txt", "x"), file("broken.zip", "PK"),
+    ]);
+    await expect(page.getByTestId("device-name")).toHaveText("r7-12");
+    await expect(page.getByRole("radio", { name: "Teacher tablet" })).toBeChecked();
+    await expect(page.getByTestId("file-device.json")).toContainText('not "nightly"');
+    await expect(page.getByText("Not for tablets, left out: rooms.json")).toBeVisible();
+    await expect(page.getByText("Not a configuration file: notes.txt")).toBeVisible();
+    await expect(page.getByText("Cannot be unpacked: broken.zip")).toBeVisible();
+    await page.getByLabel("Room").fill("r 7");
+    await expect(page.getByLabel("Room")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByTestId("device-name")).toHaveCount(0);
+  });
+
+  test("needs the picture desktop.json names", async ({ page }) => {
+    await page.goto("install/?demo&delay=5");
+    await page.getByTestId("files").setInputFiles(file("desktop.json", { version: 1, wallpaper: "school.png" }));
+    await expect(page.getByTestId("file-desktop.json")).toContainText('the picture "school.png" is not next to desktop.json');
+    await page.getByTestId("files").setInputFiles({
+      name: "school.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    });
+    await expect(page.getByTestId("file-desktop.json")).toContainText("in order");
+  });
+
+  test("stays in the memory of the page", async ({ page, baseURL }) => {
+    const seen = watch(page);
+    await page.goto("install/?demo&delay=5");
+    await page.getByTestId("files").setInputFiles(ADMIN);
+    await page.getByTestId("connect").click();
+    await page.getByTestId("start").click();
+    await expect(page.getByTestId("done")).toBeVisible({ timeout: 15_000 });
+    const stored = await page.evaluate(async () => JSON.stringify([
+      { ...localStorage }, { ...sessionStorage }, document.cookie, location.href, history.state,
+      await indexedDB.databases(), await caches.keys(), document.documentElement.outerHTML,
+    ]));
+    expect(stored).not.toContain("example-secret");
+    expect(seen.console).toEqual([]);
+    expect(seen.requests.filter((it) => !it.startsWith(baseURL!) || it.includes("secret"))).toEqual([]);
+  });
+});
+
+test.describe("without the demo", () => {
+  test("explains a browser without USB", async ({ page }) => {
+    await withoutUsb(page);
+    await page.goto("install/");
+    await expect(page.getByTestId("unsupported")).toContainText("Chrome or Edge");
+    await expect(page.getByTestId("connect")).toBeDisabled();
+  });
+
+  test("offers the own APK as long as there is no release", async ({ page }) => {
+    await page.goto("install/");
+    await page.getByTestId("apk").setInputFiles({ name: "a.apk", mimeType: "", buffer: Buffer.from("<html>") });
+    await expect(page.getByText("This is not an APK file.")).toBeVisible();
+    await page.getByTestId("apk").setInputFiles({ name: "a.apk", mimeType: "", buffer: Buffer.from([0x50, 0x4b, 3, 4, 0]) });
+    await expect(page.getByText("a.apk")).toBeVisible();
+    await expect(page.getByTestId("missing")).not.toContainText("the app");
+  });
+
+  test("offers the released channels", async ({ page }) => {
+    const release = { version: "1.0.0", file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) };
+    await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { stable: release, testing: { ...release, version: "1.1.0" } } }));
+    await page.goto("de/install/");
+    await expect(page.getByLabel("Version")).toHaveValue("stable");
+    await expect(page.getByLabel("Version").locator("option")).toHaveText(["1.0.0 (stable)", "1.1.0 (testing)"]);
+  });
+
+  test("says when nobody chose a tablet, or USB fails", async ({ page }) => {
+    await page.addInitScript(() => {
+      const answers: (() => never)[] = [
+        () => { throw new DOMException("none", "NotFoundError"); },
+        () => { throw new DOMException("no", "SecurityError"); },
+      ];
+      Object.defineProperty(Navigator.prototype, "usb", {
+        value: { requestDevice: async () => answers.shift()!(), getDevices: async () => [], addEventListener: () => undefined },
+      });
+    });
+    await page.goto("install/");
+    await page.getByTestId("connect").click();
+    await expect(page.getByTestId("connect")).toBeEnabled();
+    await expect(page.getByTestId("connection-problem")).toHaveCount(0);
+    await page.getByTestId("connect").click();
+    await expect(page.getByTestId("connection-problem")).toContainText("does not give access");
+  });
+});

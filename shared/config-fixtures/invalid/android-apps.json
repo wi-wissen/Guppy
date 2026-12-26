@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "apps": [
+    {
+      "package": "localsend",
+      "source": "fdroid"
+    },
+    {
+      "package": "io.github.wi_wissen.goldfish",
+      "source": "fdroid"
+    },
+    {
+      "package": "org.example.a",
+      "source": "http://example.org/a.apk",
+      "signer": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
+    {
+      "package": "org.example.a",
+      "source": "https://teacher:example-secret@example.org/a.apk?token=example-secret",
+      "signer": "abc"
+    },
+    {
+      "package": "org.example.b",
+      "source": "https://example.org/b.apk"
+    },
+    {
+      "package": "org.example.c",
+      "source": "server"
+    },
+    {
+      "package": "org.example.d; reboot",
+      "source": "fdroid",
+      "name": "D"
+    },
+    5
+  ]
+}

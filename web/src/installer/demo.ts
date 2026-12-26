@@ -1,0 +1,57 @@
+/* The demo: a simulated tablet and made-up files. */
+import type { InputFile } from "../config/package";
+import { FakeConnector, FakeTablet } from "../tablet/fake";
+import type { TabletConnector } from "../tablet/tablet";
+
+export const SCENARIOS = ["ok", "account", "cable"] as const;
+export type Scenario = (typeof SCENARIOS)[number];
+
+const file = (name: string, data: object): InputFile => ({
+  name, bytes: new TextEncoder().encode(`${JSON.stringify(data, null, 2)}\n`),
+});
+
+export const demoFiles = (): InputFile[] => [
+  file("admin.json", { version: 1, password: "demo-password" }),
+  file("network.json", { version: 1, wifi: { ssid: "School", password: "demo-password" } }),
+  file("android.json", {
+    version: 1,
+    apps: [{ package: "org.localsend.localsend_app", source: "fdroid" }],
+    kiosk: { enabled: false, packages: [] },
+  }),
+];
+
+/** The start of a ZIP file and nothing more: the simulated tablet does not look into it. */
+export const demoApk = (): Uint8Array => Uint8Array.of(0x50, 0x4b, 3, 4);
+
+/** Each connection brings a new tablet, unless the scenario needs the same one again. */
+export function demoConnector(scenario: Scenario, delay: number): TabletConnector {
+  let waiting: FakeTablet | null = null;
+  return new FakeConnector((count) => {
+    if (waiting) {
+      const tablet = waiting;
+      waiting = null;
+      tablet.plugIn();
+      return tablet;
+    }
+    const tablet = new FakeTablet({ delay, info: { serial: `R52DEMO${String(count).padStart(4, "0")}` } });
+    if (scenario === "account") {
+      // The person removes the account after the first refusal.
+      tablet.options.accounts = ["com.google"];
+      tablet.options.override = (command, it) => {
+        if (command === "dpm list-owners") setTimeout(() => (it.options.accounts = []), delay);
+        return undefined;
+      };
+    }
+    if (scenario === "cable") {
+      waiting = tablet;
+      tablet.options.override = (command, it) => {
+        if (command.startsWith("cmd appops")) {
+          it.options.override = undefined;
+          it.unplug();
+        }
+        return undefined;
+      };
+    }
+    return tablet;
+  }, delay * 2);
+}

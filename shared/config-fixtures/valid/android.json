@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "apps": [
+    {
+      "package": "org.localsend.localsend_app",
+      "source": "fdroid"
+    },
+    {
+      "package": "org.example.app",
+      "source": "https://downloads.example.org:8443/app.apk?v=1",
+      "signer": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
+    {
+      "package": "org.example.School",
+      "source": "server",
+      "signer": "01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF"
+    }
+  ],
+  "kiosk": {
+    "enabled": true,
+    "packages": [
+      "org.example.app",
+      "com.android.chrome"
+    ]
+  },
+  "factory_reset_accounts": [
+    "100000000000000000001"
+  ],
+  "desktop_mode": false
+}
