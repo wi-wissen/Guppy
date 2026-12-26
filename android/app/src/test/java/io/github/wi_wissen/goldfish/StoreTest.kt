@@ -65,6 +65,13 @@ class StoreTest {
     }
 
     @Test
+    fun `a damaged file is no empty file`() {
+        store.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to """{"version": 1}""")
+        folder.root.resolve("config/android.json.sealed").writeBytes(ByteArray(40))
+        assertNull(ConfigStore(folder.root.resolve("config"), testBox()).settings())
+    }
+
+    @Test
     fun `admin password never enters the store`() {
         assertThrows(IllegalArgumentException::class.java) {
             store.fill(ConfigFile.ADMIN to ADMIN_JSON)

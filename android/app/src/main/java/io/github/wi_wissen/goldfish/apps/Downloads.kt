@@ -3,8 +3,10 @@ package io.github.wi_wissen.goldfish.apps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.coroutines.coroutineContext
@@ -30,7 +32,7 @@ class HttpDownloads(private val connectMs: Int = 15_000, private val readMs: Int
     override suspend fun text(url: String): String = withContext(Dispatchers.IO) {
         open(url) { connection ->
             connection.expect(HttpURLConnection.HTTP_OK)
-            val bytes = connection.inputStream.use { it.readNBytes(MAX_TEXT + 1) }
+            val bytes = connection.inputStream.use { it.readAtMost(MAX_TEXT + 1) }
             if (bytes.size > MAX_TEXT) throw IOException("answer too large")
             bytes.decodeToString()
         }
@@ -67,7 +69,7 @@ class HttpDownloads(private val connectMs: Int = 15_000, private val readMs: Int
         open(url, { setRequestProperty("Range", range) }) { connection ->
             if (connection.responseCode != HttpURLConnection.HTTP_PARTIAL) return@open null
             val match = CONTENT_RANGE.matchEntire(connection.getHeaderField("Content-Range").orEmpty()) ?: return@open null
-            val bytes = connection.inputStream.use { it.readNBytes(count) }
+            val bytes = connection.inputStream.use { it.readAtMost(count) }
             Downloads.Part(match.groupValues[1].toLong(), match.groupValues[2].toLong(), bytes)
         }
     }
@@ -100,6 +102,18 @@ class HttpDownloads(private val connectMs: Int = 15_000, private val readMs: Int
         const val MAX_FILE = 1024L * 1024 * 1024
         val CONTENT_RANGE = Regex("bytes (\\d+)-\\d+/(\\d+)")
     }
+}
+
+/** `readNBytes` exists from Android 13 on only. */
+private fun InputStream.readAtMost(count: Int): ByteArray {
+    val result = ByteArrayOutputStream()
+    val buffer = ByteArray(32 * 1024)
+    while (result.size() < count) {
+        val read = read(buffer, 0, minOf(buffer.size, count - result.size()))
+        if (read < 0) break
+        result.write(buffer, 0, read)
+    }
+    return result.toByteArray()
 }
 
 class HttpStatusException(val status: Int) : IOException("HTTP $status")

@@ -16,6 +16,7 @@ import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -110,7 +111,7 @@ class ResetTest {
     }
 
     @Test
-    fun `all steps in the order of the specification`() = runTest {
+    fun `all steps in the order of the specification`() = runBlocking { // real threads, real time
         val config = ConfigStore(folder.root.resolve("config"), testBox())
         config.fill(
             ConfigFile.DEVICE to DEVICE_JSON,
@@ -134,7 +135,7 @@ class ResetTest {
     }
 
     @Test
-    fun `shared storage is empty afterwards and links are not followed`() = runTest {
+    fun `shared storage is empty afterwards and links are not followed`() = runBlocking {
         val root = folder.newFolder("sdcard")
         val outside = File(folder.newFolder("outside"), "keep.txt").apply { writeText("x") }
         fun file(path: String) = File(root, path).apply { parentFile!!.mkdirs(); writeText("x") }

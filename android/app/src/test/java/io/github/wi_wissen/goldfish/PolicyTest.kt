@@ -41,7 +41,7 @@ class PolicyTest {
     fun `pupil tablet gets every protection of the specification`() {
         config.fill(
             ConfigFile.DEVICE to DEVICE_JSON,
-            ConfigFile.ANDROID to """{"version": 1, "factory_reset_accounts": ["123456789"]}""",
+            ConfigFile.ANDROID to """{"version": 1, "factory_reset_accounts": ["1234567890123"]}""",
         )
         assertEquals(emptyList<String>(), policies.apply(config.settings()!!))
         assertEquals(PolicyManager.ALL.toSet(), device.restrictions)
@@ -49,7 +49,7 @@ class PolicyTest {
             UserManager.DISALLOW_FACTORY_RESET, UserManager.DISALLOW_SAFE_BOOT, UserManager.DISALLOW_ADD_USER,
             UserManager.DISALLOW_MODIFY_ACCOUNTS, UserManager.DISALLOW_DEBUGGING_FEATURES,
         ).forEach { assertTrue(it, policies.isActive(it)) }
-        assertEquals(listOf("123456789"), device.factoryAccounts)
+        assertEquals(listOf("1234567890123"), device.factoryAccounts)
         assertEquals(FactoryResetProtection.ACTIVE, policies.factoryResetProtection)
         assertTrue("user_control [own]" in device.calls && "home true" in device.calls && "accessibility" in device.calls)
         assertTrue("keyguard_disabled true" in device.calls)
