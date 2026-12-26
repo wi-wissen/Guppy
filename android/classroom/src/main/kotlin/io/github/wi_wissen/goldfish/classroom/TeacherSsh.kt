@@ -61,6 +61,7 @@ public sealed interface TeacherPermission {
 internal class Outgoing(private val session: ClientSession, private val channel: ClientChannel) : AutoCloseable {
     val input: InputStream = channel.invertedOut
     val output: OutputStream = channel.invertedIn
+    val closed: Boolean get() = !channel.isOpen
 
     override fun close() {
         channel.close(true)
