@@ -1,0 +1,137 @@
+package io.github.wi_wissen.goldfish.admin
+
+import android.os.UserManager
+import android.util.Log
+import io.github.wi_wissen.goldfish.config.AndroidConfig
+import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.store.DeviceSettings
+import io.github.wi_wissen.goldfish.store.LocalState
+import io.github.wi_wissen.goldfish.store.SecretBox
+import java.security.SecureRandom
+import java.util.Base64
+
+/**
+ * The protections of the specification. All of them are applied again at every start, so a tablet
+ * repairs itself. A rule that fails is reported by name and does not stop the others.
+ */
+class PolicyManager(
+    private val control: DeviceControl,
+    private val state: LocalState,
+    private val box: SecretBox,
+    private val ownPackage: String,
+    private val bootCount: () -> Int,
+) {
+    @Volatile
+    var factoryResetProtection: FactoryResetProtection? = null
+        private set
+
+    /** The admin may open USB debugging until the next restart. */
+    val usbOpen: Boolean get() = state.usbOpenBoot == bootCount()
+
+    /** Returns the names of the rules that failed. */
+    fun apply(settings: DeviceSettings, lockUsb: Boolean = !usbOpen): List<String> {
+        val failures = mutableListOf<String>()
+        ALWAYS.forEach { failures.guarded(it) { control.setRestriction(it, true) } }
+        if (lockUsb) {
+            USB_LOCK.forEach { failures.guarded(it) { control.setRestriction(it, true) } }
+        }
+        failures.guarded("user_control") { control.setUserControlDisabled(listOf(ownPackage)) }
+        failures.guarded("home") { control.setAsHome(true) }
+        failures.guarded("factory_reset_accounts") { applyFactoryResetProtection(settings.android) }
+        failures.guarded("accessibility") { control.enableAccessibility() }
+        if (settings.device.role == DeviceRole.PUPIL) {
+            failures.guarded("keyguard") { control.setKeyguardDisabled(true) }
+            failures.guarded("screen_lock_token") { ensureScreenLockToken() }
+        } else {
+            failures.guarded("keyguard") { control.setKeyguardDisabled(false) }
+        }
+        state.policyFailures = failures
+        return failures
+    }
+
+    /** The last step of the setup: from here on nobody gets in over USB. */
+    fun lockUsb(): List<String> {
+        state.usbOpenBoot = -1
+        val failures = mutableListOf<String>()
+        USB_LOCK.forEach { failures.guarded(it) { control.setRestriction(it, true) } }
+        return failures
+    }
+
+    /**
+     * For the device test and for `adb install -r`. Android refuses every installation while
+     * DISALLOW_INSTALL_APPS is set, also by the shell and by the device owner itself.
+     */
+    fun openUsb(): List<String> {
+        state.usbOpenBoot = bootCount()
+        val failures = mutableListOf<String>()
+        USB_LOCK.forEach { failures.guarded(it) { control.setRestriction(it, false) } }
+        failures.guarded("adb") { control.setUsbDebugging(true) }
+        return failures
+    }
+
+    fun isActive(restriction: String): Boolean = try {
+        control.isRestricted(restriction)
+    } catch (_: RuntimeException) {
+        false
+    }
+
+    /** Undoes everything and gives the tablet back. Throws only if the ownership itself remains. */
+    fun removeManagement() {
+        val failures = mutableListOf<String>()
+        failures.guarded("factory_reset_accounts") { control.setFactoryResetAccounts(emptyList()) }
+        failures.guarded("lock_task") { control.setLockTask(emptySet(), 0) }
+        failures.guarded("home") { control.setAsHome(false) }
+        failures.guarded("keyguard") { control.setKeyguardDisabled(false) }
+        failures.guarded("user_control") { control.setUserControlDisabled(emptyList()) }
+        ALL.forEach { failures.guarded(it) { control.setRestriction(it, false) } }
+        control.giveUpOwnership()
+    }
+
+    private fun applyFactoryResetProtection(config: AndroidConfig) {
+        factoryResetProtection = control.setFactoryResetAccounts(config.factoryResetAccounts)
+    }
+
+    /** A pupil could set a PIN. The token removes it at the next reset, even before the unlock. */
+    private fun ensureScreenLockToken() {
+        val known = state.screenLockToken?.let {
+            runCatching { box.open(Base64.getDecoder().decode(it)) }.getOrNull()
+        }
+        // Registering again would make the token inactive while a screen lock is set.
+        if (known != null && control.isScreenLockTokenActive()) return
+        val token = known ?: ByteArray(32).also(SecureRandom()::nextBytes)
+        if (known == null) state.screenLockToken = Base64.getEncoder().encodeToString(box.seal(token))
+        check(control.registerScreenLockToken(token)) { "token refused" }
+    }
+
+    fun removeScreenLock(): Boolean {
+        val sealed = state.screenLockToken ?: return false
+        return control.removeScreenLock(box.open(Base64.getDecoder().decode(sealed)))
+    }
+
+    private inline fun MutableList<String>.guarded(name: String, action: () -> Unit) {
+        try {
+            action()
+        } catch (e: Exception) {
+            Log.w("Guppy", "policy $name failed: ${e.javaClass.simpleName}")
+            add(name)
+        }
+    }
+
+    companion object {
+        /** In force from the finish of the setup on. */
+        val ALWAYS = listOf(
+            UserManager.DISALLOW_FACTORY_RESET,
+            UserManager.DISALLOW_SAFE_BOOT,
+            UserManager.DISALLOW_ADD_USER,
+            UserManager.DISALLOW_MODIFY_ACCOUNTS,
+            UserManager.DISALLOW_UNINSTALL_APPS,
+        )
+
+        /** Set last, because the installer still talks to the tablet until then. */
+        val USB_LOCK = listOf(
+            UserManager.DISALLOW_INSTALL_APPS,
+            UserManager.DISALLOW_DEBUGGING_FEATURES,
+        )
+        val ALL = ALWAYS + USB_LOCK
+    }
+}

@@ -1,0 +1,107 @@
+package io.github.wi_wissen.goldfish.store
+
+import android.util.AtomicFile
+import io.github.wi_wissen.goldfish.config.AndroidConfig
+import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.ConfigModel
+import io.github.wi_wissen.goldfish.config.DesktopConfig
+import io.github.wi_wissen.goldfish.config.DeviceConfig
+import io.github.wi_wissen.goldfish.config.GoldfishConfig
+import io.github.wi_wissen.goldfish.config.NetworkConfig
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.security.GeneralSecurityException
+
+/** What the start screen, the reset and the policies need. Without passwords except [network]. */
+class DeviceSettings(
+    val device: DeviceConfig,
+    val android: AndroidConfig,
+    val network: NetworkConfig?,
+    val desktop: DesktopConfig?,
+)
+
+/**
+ * The configuration in force. Every file is encrypted, the wallpaper is a plain picture and the
+ * admin password exists only as a hash.
+ */
+class ConfigStore(private val dir: File, private val box: SecretBox) {
+    private val lock = Any()
+    private var cached: DeviceSettings? = null
+
+    val wallpaper: File get() = File(dir, "wallpaper")
+    private val passwordFile get() = AtomicFile(File(dir, "admin.hash"))
+
+    /** Replaces the whole configuration. [files] must not contain `admin.json`. */
+    fun replace(files: Map<ConfigFile, ByteArray>, wallpaperSource: File?, passwordHash: String) {
+        require(ConfigFile.ADMIN !in files) { "the admin password is stored as a hash only" }
+        synchronized(lock) {
+            dir.mkdirs()
+            cached = null
+            ConfigFile.entries.forEach { file ->
+                val target = AtomicFile(sealedFile(file))
+                val content = files[file]
+                if (content == null) target.delete() else target.write(box.seal(content))
+            }
+            if (wallpaperSource == null) {
+                wallpaper.delete()
+            } else {
+                val temporary = File(dir, "wallpaper.new")
+                wallpaperSource.copyTo(temporary, overwrite = true)
+                if (!temporary.renameTo(wallpaper)) throw IOException("wallpaper not replaced")
+            }
+            passwordFile.write(passwordHash.toByteArray())
+        }
+    }
+
+    fun clear() = synchronized(lock) {
+        cached = null
+        dir.deleteRecursively()
+    }
+
+    fun passwordHash(): String? = synchronized(lock) { passwordFile.readOrNull()?.decodeToString() }
+
+    /** One checked file, null when it is missing or damaged. */
+    fun model(file: ConfigFile): ConfigModel? = synchronized(lock) {
+        val sealed = AtomicFile(sealedFile(file)).readOrNull() ?: return null
+        try {
+            GoldfishConfig.parse(file, box.open(sealed)).getOrNull()
+        } catch (_: GeneralSecurityException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    /** Null while the tablet is not set up. */
+    fun settings(): DeviceSettings? = synchronized(lock) {
+        cached ?: run {
+            val device = model(ConfigFile.DEVICE) as? DeviceConfig ?: return null
+            DeviceSettings(
+                device = device,
+                android = model(ConfigFile.ANDROID) as? AndroidConfig ?: AndroidConfig(),
+                network = model(ConfigFile.NETWORK) as? NetworkConfig,
+                desktop = model(ConfigFile.DESKTOP) as? DesktopConfig,
+            ).also { cached = it }
+        }
+    }
+
+    private fun sealedFile(file: ConfigFile) = File(dir, file.fileName + ".sealed")
+}
+
+internal fun AtomicFile.write(content: ByteArray) {
+    val stream = startWrite()
+    try {
+        stream.write(content)
+        finishWrite(stream)
+    } catch (e: IOException) {
+        failWrite(stream)
+        throw e
+    }
+}
+
+internal fun AtomicFile.readOrNull(): ByteArray? = try {
+    openRead().use(InputStream::readBytes)
+} catch (_: IOException) {
+    null
+}

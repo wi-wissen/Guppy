@@ -1,0 +1,528 @@
+/*
+ * The rules for each configuration file. The shared files follow
+ * goldfish_config.py of Goldfish OS with the same words; android.json follows
+ * docs/SPEC.md and android/config/API.md. shared/config-fixtures holds the
+ * files that this check and the app's Kotlin check must judge alike.
+ */
+import {
+  type Document, type Json, type JsonObject, type Path, type Problem, type ProblemCode, HAS_SPACE, strip,
+} from "./json";
+import { KeyFormatError, parseSchoolKey } from "./school-key";
+
+/** The files a tablet takes, in the order they are written. */
+export const CONFIG_FILES = [
+  "device.json", "admin.json", "network.json", "classroom.json", "netdrives.json", "desktop.json",
+  "server.json", "android.json",
+] as const;
+export type ConfigFileName = (typeof CONFIG_FILES)[number];
+
+const NAME_PART = /^[a-z0-9]+$/;
+const UPDATE_VERSION = /^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[1-9][0-9]*$/;
+const WALLPAPER_ID = /^[a-z0-9][a-z0-9-]*$/;
+const PAIRING_KEY = /^[A-Za-z0-9+/]{43}=$/;
+const SERVER_NAME = /^[a-z0-9]+-[a-z0-9]+$/;
+const PASSWORD_HASH = /^\$(y|gy|7|2b|6|5)\$[./0-9A-Za-z$=]{8,400}$/;
+const BOOT_HASH = /^grub\.pbkdf2\.sha512\.[0-9]{1,7}\.[0-9A-F]{16,256}\.[0-9A-F]{16,256}$/;
+const DOMAIN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
+const ACCENTS = ["blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "slate"];
+const APP = "io.github.wi_wissen.goldfish";
+
+const TYPE_NAMES = {
+  string: ["a text in quotation marks", "ein Text in Anführungszeichen"],
+  boolean: ["true or false", "true oder false"],
+  list: ["a list [ ... ]", "eine Liste [ ... ]"],
+  object: ["an object { ... }", "ein Objekt { ... }"],
+  number: ["a number", "eine Zahl"],
+} as const;
+
+const codePoints = (text: string) => [...text].length;
+const normal = (text: string) => strip(text).toLowerCase();
+
+/** Collects the problems of one document. */
+class Checker {
+  readonly problems: Problem[] = [];
+  readonly doc: Document;
+  constructor(doc: Document) {
+    this.doc = doc;
+  }
+
+  add(path: Path, code: ProblemCode, en: string, de: string): void {
+    this.problems.push({ file: this.doc.file, line: this.doc.line(path), code, en, de });
+  }
+
+  #typed(path: Path, ok: boolean, kind: keyof typeof TYPE_NAMES): void {
+    if (ok) return;
+    const key = path.at(-1);
+    this.add(path, "type",
+      `${path.length ? `"${key}"` : "the file"} must be ${TYPE_NAMES[kind][0]}.`,
+      `${path.length ? `"${key}"` : "die Datei"} muss ${TYPE_NAMES[kind][1]} sein.`);
+  }
+  object(path: Path, value: Json | undefined): JsonObject | null {
+    const ok = value instanceof Map;
+    this.#typed(path, ok, "object");
+    return ok ? value : null;
+  }
+  list(path: Path, value: Json | undefined): Json[] | null {
+    const ok = Array.isArray(value);
+    this.#typed(path, ok, "list");
+    return ok ? value : null;
+  }
+  string(path: Path, value: Json | undefined): string | null {
+    const ok = typeof value === "string";
+    this.#typed(path, ok, "string");
+    if (!ok) return null;
+    if (!value.isWellFormed()) {
+      this.add(path, "value", `"${path.at(-1)}" contains half a character (\\ud800 to \\udfff).`,
+        `"${path.at(-1)}" enthält ein halbes Zeichen (\\ud800 bis \\udfff).`);
+      return null;
+    }
+    return value;
+  }
+
+  /** The boolean at a key, null if it is missing or not a boolean. */
+  flag(path: Path, obj: JsonObject, key: string): boolean | null {
+    if (!obj.has(key)) return null;
+    const value = obj.get(key);
+    this.#typed([...path, key], typeof value === "boolean", "boolean");
+    return typeof value === "boolean" ? value : null;
+  }
+  number(path: Path, obj: JsonObject, key: string): number | null {
+    if (!obj.has(key)) return null;
+    const value = obj.get(key);
+    this.#typed([...path, key], typeof value === "number", "number");
+    return typeof value === "number" ? value : null;
+  }
+  /** The text at a key, null if it is missing, wrong or (unless allowed) empty. */
+  text(path: Path, obj: JsonObject, key: string, allowEmpty = false): string | null {
+    if (!obj.has(key)) return null;
+    const value = this.string([...path, key], obj.get(key));
+    if (value !== null && !allowEmpty && !strip(value)) {
+      this.add([...path, key], "empty", `"${key}" is empty.`, `"${key}" ist leer.`);
+      return null;
+    }
+    return value;
+  }
+
+  keys(path: Path, obj: JsonObject, allowed: readonly string[], required: readonly string[] = []): void {
+    for (const key of obj.keys()) {
+      if (!allowed.includes(key)) {
+        this.add([...path, key], "unknown_key", `unknown key "${key}" (allowed: ${allowed.join(", ")}).`,
+          `unbekannter Schlüssel "${key}" (erlaubt: ${allowed.join(", ")}).`);
+      }
+    }
+    for (const key of required) {
+      if (!obj.has(key)) this.add(path, "missing_key", `"${key}" is missing.`, `"${key}" fehlt.`);
+    }
+  }
+
+  version(obj: JsonObject): void {
+    if (!obj.has("version")) {
+      this.add([], "version", '"version": 1 is missing.', '"version": 1 fehlt.');
+      return;
+    }
+    const version = obj.get("version")!;
+    if (version !== 1 && version !== true) {
+      this.add(["version"], "version",
+        `version ${repr(version)} is not known to this system (it knows version 1).`,
+        `Version ${repr(version)} kennt dieses System nicht (es kennt Version 1).`);
+    }
+  }
+
+  /** A text that must be one of a few words. */
+  choice(path: Path, obj: JsonObject, key: string, words: readonly string[], en: string, de: string): void {
+    const value = this.text(path, obj, key);
+    if (value !== null && !words.includes(value)) {
+      this.add([...path, key], "value", `"${key}" is ${en}, not "${value}".`, `"${key}" ist ${de}, nicht "${value}".`);
+    }
+  }
+}
+
+/** A value the way Python prints it, because Goldfish OS shows it so. */
+function repr(value: Json): string {
+  if (value === null) return "None";
+  if (typeof value === "boolean") return value ? "True" : "False";
+  if (typeof value === "string") {
+    const quote = value.includes("'") && !value.includes('"') ? '"' : "'";
+    return quote + value.replaceAll("\\", "\\\\").replaceAll(quote, `\\${quote}`) + quote;
+  }
+  if (Array.isArray(value)) return `[${value.map(repr).join(", ")}]`;
+  if (value instanceof Map) return `{${[...value].map(([k, v]) => `${repr(k)}: ${repr(v)}`).join(", ")}}`;
+  return String(value);
+}
+
+// --- Addresses ---------------------------------------------------------------------
+
+interface Address {
+  scheme: string;
+  netloc: string;
+  host: string;
+  /** null: no port, NaN: not a port number */
+  port: number | null;
+  query: string;
+  fragment: string;
+}
+
+/** The parts of an address as Python's urlsplit sees them, null if it refuses the address. */
+function splitAddress(address: string): Address | null {
+  const match = /^(?:([A-Za-z][A-Za-z0-9+.-]*):)?(?:\/\/([^/?#]*))?[^?#]*(?:\?([^#]*))?(?:#(.*))?$/s.exec(address);
+  if (!match) return null;
+  const netloc = match[2] ?? "";
+  const hostAndPort = netloc.slice(netloc.lastIndexOf("@") + 1);
+  const bracket = /^\[([0-9A-Fa-f:.]+)\](?::(.*))?$/.exec(hostAndPort);
+  if (!bracket && /[[\]]/.test(netloc)) return null;
+  const colon = hostAndPort.indexOf(":");
+  const host = bracket ? bracket[1]! : colon < 0 ? hostAndPort : hostAndPort.slice(0, colon);
+  const port = bracket ? (bracket[2] ?? "") : colon < 0 ? "" : hostAndPort.slice(colon + 1);
+  const number = /^[0-9]+$/.test(port) && Number(port) <= 65535 ? Number(port) : NaN;
+  return {
+    scheme: (match[1] ?? "").toLowerCase(),
+    netloc,
+    host: host.toLowerCase(),
+    port: port === "" ? null : number,
+    query: match[3] ?? "",
+    fragment: match[4] ?? "",
+  };
+}
+
+// --- The files -----------------------------------------------------------------------
+
+function checkDevice(c: Checker, obj: JsonObject): void {
+  c.keys([], obj, ["version", "room", "number", "role", "login", "cache", "server", "updates"], ["room", "number"]);
+  c.flag([], obj, "cache");
+  c.flag([], obj, "server");
+  c.choice([], obj, "role", ["teacher", "pupil"], '"teacher" or "pupil"', '"teacher" oder "pupil"');
+  c.choice([], obj, "login", ["automatic", "screen"], '"automatic" or "screen"', '"automatic" oder "screen"');
+  const updates = c.text([], obj, "updates");
+  if (updates !== null && !["stable", "testing"].includes(updates) && !UPDATE_VERSION.test(updates)) {
+    c.add(["updates"], "value",
+      `"updates" is "stable", "testing" or a version such as 2026.12.20.1, not "${updates}".`,
+      `"updates" ist "stable", "testing" oder eine Version wie 2026.12.20.1, nicht "${updates}".`);
+  }
+  for (const key of ["room", "number"]) {
+    const value = c.text([], obj, key);
+    if (value !== null && !NAME_PART.test(normal(value))) {
+      c.add([key], "value", `"${key}" may only contain letters a-z and digits.`,
+        `"${key}" darf nur Buchstaben a-z und Ziffern enthalten.`);
+    }
+  }
+  const [room, number] = [obj.get("room"), obj.get("number")];
+  if (typeof room === "string" && typeof number === "string" &&
+      codePoints(strip(room)) + codePoints(strip(number)) > 62) {
+    c.add([], "value", "the device name <room>-<number> is longer than 63 characters.",
+      "der Gerätename <Raum>-<Nummer> ist länger als 63 Zeichen.");
+  }
+}
+
+function checkNetwork(c: Checker, obj: JsonObject): void {
+  c.keys([], obj, ["version", "wifi"]);
+  if (!obj.has("wifi")) return;
+  const wifi = c.object(["wifi"], obj.get("wifi"));
+  if (!wifi) return;
+  c.keys(["wifi"], wifi, ["ssid", "password", "hidden"], ["ssid"]);
+  const ssid = c.text(["wifi"], wifi, "ssid");
+  if (ssid !== null && new TextEncoder().encode(ssid).length > 32) {
+    c.add(["wifi", "ssid"], "value", "the Wi-Fi name is longer than 32 bytes.",
+      "der WLAN-Name ist länger als 32 Byte.");
+  }
+  const password = c.text(["wifi"], wifi, "password", true);
+  if (password && (codePoints(password) < 8 || codePoints(password) > 63)) {
+    c.add(["wifi", "password"], "value",
+      'a WPA Wi-Fi password has 8 to 63 characters ("" for an open network).',
+      'ein WPA-WLAN-Passwort hat 8 bis 63 Zeichen ("" für ein offenes Netz).');
+  }
+  c.flag(["wifi"], wifi, "hidden");
+}
+
+function checkAdmin(c: Checker, obj: JsonObject): void {
+  if (obj.has("password_hash") && !obj.has("password")) {
+    // The form a school server hands out: hashes instead of the password.
+    c.keys([], obj, ["version", "password_hash", "boot_hash"], ["password_hash"]);
+    const hash = c.text([], obj, "password_hash");
+    if (hash !== null && !PASSWORD_HASH.test(hash)) {
+      c.add(["password_hash"], "value", '"password_hash" is not a password hash.',
+        '"password_hash" ist kein Passwort-Hash.');
+    }
+    const boot = c.text([], obj, "boot_hash");
+    if (boot !== null && !BOOT_HASH.test(boot)) {
+      c.add(["boot_hash"], "value", '"boot_hash" is not a boot menu password hash.',
+        '"boot_hash" ist kein Hash eines Startmenü-Passworts.');
+    }
+    return;
+  }
+  c.keys([], obj, ["version", "password"], ["password"]);
+  if (c.text([], obj, "password") === "change-me") {
+    c.add(["password"], "example", '"password" is still the example value "change-me".',
+      '"password" ist noch der Beispielwert "change-me".');
+  }
+}
+
+function checkClassroom(c: Checker, obj: JsonObject): void {
+  c.keys([], obj, ["version", "private_key"], ["private_key"]);
+  const key = c.text([], obj, "private_key");
+  if (key === null) return;
+  if (strip(key) === "generate-me") {
+    c.add(["private_key"], "example",
+      '"private_key" is still the example value. Generate the school key with the configuration editor ("Generate key").',
+      '"private_key" ist noch der Beispielwert. Den Schulschlüssel mit dem Konfigurationseditor erzeugen ("Schlüssel erzeugen").');
+    return;
+  }
+  try {
+    parseSchoolKey(key);
+  } catch (error) {
+    if (!(error instanceof KeyFormatError)) throw error;
+    c.add(["private_key"], "key_format", `"private_key": ${error.en}`, `"private_key": ${error.de}`);
+  }
+}
+
+function checkServer(c: Checker, obj: JsonObject): void {
+  c.keys([], obj, ["version", "key", "server"], ["key"]);
+  const key = c.text([], obj, "key");
+  if (key !== null && strip(key) === "generate-me") {
+    c.add(["key"], "example",
+      '"key" is still the example value. Generate the school\'s pairing key with the configuration editor ("Generate key").',
+      '"key" ist noch der Beispielwert. Den Verbindungsschlüssel der Schule mit dem Konfigurationseditor erzeugen ("Schlüssel erzeugen").');
+  } else if (key !== null && !PAIRING_KEY.test(strip(key))) {
+    c.add(["key"], "value",
+      '"key" is the school\'s pairing key: 32 random bytes in base64 (44 characters), from the configuration editor or "openssl rand -base64 32".',
+      '"key" ist der Verbindungsschlüssel der Schule: 32 Zufallsbytes in Base64 (44 Zeichen), aus dem Konfigurationseditor oder von "openssl rand -base64 32".');
+  }
+  const server = c.text([], obj, "server");
+  if (server !== null && !SERVER_NAME.test(normal(server))) {
+    c.add(["server"], "value", '"server" is the device name of the school server, for example r12-01.',
+      '"server" ist der Gerätename des Schulservers, zum Beispiel r12-01.');
+  }
+}
+
+function checkDesktop(c: Checker, obj: JsonObject): void {
+  c.keys([], obj, ["version", "bookmarks", "wallpaper", "pointer", "layout", "appearance"]);
+  const marks = obj.has("bookmarks") ? c.list(["bookmarks"], obj.get("bookmarks")) : null;
+  marks?.forEach((entry, index) => {
+    const path = ["bookmarks", index];
+    const mark = c.object(path, entry);
+    if (!mark) return;
+    c.keys(path, mark, ["title", "url"], ["title", "url"]);
+    c.text(path, mark, "title");
+    const url = c.text(path, mark, "url");
+    if (url !== null && (!/^https?:\/\/./s.test(url) || HAS_SPACE.test(url))) {
+      c.add([...path, "url"], "value", `"${url}" is not an http:// or https:// address.`,
+        `"${url}" ist keine http://- oder https://-Adresse.`);
+    }
+  });
+  const picture = c.text([], obj, "wallpaper");
+  if (picture !== null && (/[/\\]/.test(picture) || picture.startsWith("."))) {
+    c.add(["wallpaper"], "value",
+      '"wallpaper" is the file name of a picture next to desktop.json, without a folder.',
+      '"wallpaper" ist der Dateiname eines Bildes neben desktop.json, ohne Ordner.');
+  }
+  const pointer = obj.has("pointer") ? c.object(["pointer"], obj.get("pointer")) : null;
+  if (pointer) {
+    c.keys(["pointer"], pointer, ["touchpad_speed", "mouse_speed"]);
+    for (const key of ["touchpad_speed", "mouse_speed"]) {
+      const speed = c.number(["pointer"], pointer, key);
+      if (speed !== null && !(speed >= -1 && speed <= 1)) {
+        c.add(["pointer", key], "value", `"${key}" is a number from -1.0 to 1.0.`,
+          `"${key}" ist eine Zahl von -1.0 bis 1.0.`);
+      }
+    }
+  }
+  c.choice([], obj, "layout", ["taskbar", "dock"], '"taskbar" or "dock"', '"taskbar" oder "dock"');
+  const look = obj.has("appearance") ? c.object(["appearance"], obj.get("appearance")) : null;
+  if (look) {
+    c.keys(["appearance"], look, ["style", "accent", "wallpaper"]);
+    c.choice(["appearance"], look, "style", ["light", "dark"], '"light" or "dark"', '"light" oder "dark"');
+    c.choice(["appearance"], look, "accent", ACCENTS, `one of ${ACCENTS.join(", ")}`, `eine von ${ACCENTS.join(", ")}`);
+    const name = c.text(["appearance"], look, "wallpaper");
+    if (name !== null && !WALLPAPER_ID.test(name)) {
+      c.add(["appearance", "wallpaper"], "value",
+        `"wallpaper" is the name of a picture of the selection (for example "beach"), not "${name}".`,
+        `"wallpaper" ist der Name eines Bildes der Auswahl (zum Beispiel "beach"), nicht "${name}".`);
+    }
+  }
+}
+
+function checkDriveAddress(c: Checker, path: Path, url: string): void {
+  const add = (en: string, de: string) => c.add(path, "value", en, de);
+  if (HAS_SPACE.test(url)) {
+    return add(`"${url}" contains a space (write it as %20).`, `"${url}" enthält ein Leerzeichen (als %20 schreiben).`);
+  }
+  if (/[{}]/.test(url.replaceAll("{user}", ""))) {
+    return add(`"${url}": only the placeholder {user} is allowed.`,
+      `"${url}": nur der Platzhalter {user} ist erlaubt.`);
+  }
+  const parts = splitAddress(url.replaceAll("{user}", "user"));
+  if (parts?.netloc.includes("@")) {
+    // Not repeated here: it may hold a password.
+    return add("the address contains a user name (use {user} in the path).",
+      "die Adresse enthält einen Benutzernamen ({user} im Pfad verwenden).");
+  }
+  if (!parts || !["smb", "dav", "davs"].includes(parts.scheme) || !parts.host) {
+    return add(`"${url}" is not an smb://, dav:// or davs:// address with a server.`,
+      `"${url}" ist keine smb://-, dav://- oder davs://-Adresse mit Server.`);
+  }
+  if (parts.query || parts.fragment) {
+    return add(`"${url}" must not contain ? or #.`, `"${url}" darf kein ? und kein # enthalten.`);
+  }
+  if (Number.isNaN(parts.port)) {
+    add(`"${url}": the port is not a number.`, `"${url}": der Port ist keine Zahl.`);
+  }
+}
+
+function checkServices(c: Checker, root: Path, services: Json[]): void {
+  if (!services.length) {
+    c.add(root, "empty",
+      `${root.length ? '"services"' : "the list"} is empty (leave the file out for no network drives).`,
+      `${root.length ? '"services"' : "die Liste"} ist leer (ohne Netzlaufwerke die Datei weglassen).`);
+  }
+  const names = new Set<string>();
+  const personal: Path[] = [];
+  services.forEach((entry, index) => {
+    const path = [...root, index];
+    const service = c.object(path, entry);
+    if (!service) return;
+    c.keys(path, service, ["name", "domain", "drives"], ["name", "drives"]);
+    const name = c.text(path, service, "name");
+    if (name !== null) {
+      if (names.has(name)) {
+        c.add([...path, "name"], "duplicate", `the service "${name}" is listed twice.`,
+          `der Dienst "${name}" steht doppelt in der Liste.`);
+      }
+      names.add(name);
+    }
+    const domain = c.text(path, service, "domain");
+    if (domain !== null && !DOMAIN.test(domain)) {
+      c.add([...path, "domain"], "value", `"${domain}" is not a domain name (letters, digits, ".", "-").`,
+        `"${domain}" ist kein Domänenname (Buchstaben, Ziffern, ".", "-").`);
+    }
+    const drives = service.has("drives") ? c.list([...path, "drives"], service.get("drives")) : null;
+    if (drives?.length === 0) c.add([...path, "drives"], "empty", '"drives" is empty.', '"drives" ist leer.');
+    drives?.forEach((item, number) => {
+      const at = [...path, "drives", number];
+      const drive = c.object(at, item);
+      if (!drive) return;
+      c.keys(at, drive, ["name", "url", "personal"], ["name", "url"]);
+      c.text(at, drive, "name");
+      const url = c.text(at, drive, "url");
+      if (url !== null) checkDriveAddress(c, [...at, "url"], url);
+      if (c.flag(at, drive, "personal")) personal.push([...at, "personal"]);
+    });
+  });
+  for (const path of personal.slice(1)) {
+    c.add(path, "duplicate", 'only one drive can be the personal one ("personal": true).',
+      'nur ein Laufwerk kann das persönliche sein ("personal": true).');
+  }
+}
+
+function checkNetdrives(c: Checker, obj: JsonObject): void {
+  c.keys([], obj, ["version", "services"], ["services"]);
+  const services = obj.has("services") ? c.list(["services"], obj.get("services")) : null;
+  if (services) checkServices(c, ["services"], services);
+}
+
+function checkPackageName(c: Checker, path: Path, name: string, seen: Set<string>): void {
+  if (!PACKAGE.test(name) || name.length > 223) {
+    c.add(path, "value", `"${name}" is not an Android app ID (for example org.mozilla.firefox).`,
+      `"${name}" ist keine Android-App-ID (zum Beispiel org.mozilla.firefox).`);
+  } else if (seen.has(name)) {
+    c.add(path, "duplicate", `the app "${name}" is listed twice.`, `die App "${name}" steht doppelt in der Liste.`);
+  }
+  seen.add(name);
+}
+
+function checkAndroid(c: Checker, obj: JsonObject): void {
+  c.keys([], obj, ["version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode"]);
+  const names = new Set<string>();
+  const apps = obj.has("apps") ? c.list(["apps"], obj.get("apps")) : null;
+  apps?.forEach((entry, index) => {
+    const path = ["apps", index];
+    const app = c.object(path, entry);
+    if (!app) return;
+    c.keys(path, app, ["package", "source", "signer"], ["package", "source"]);
+    const name = c.text(path, app, "package");
+    if (name === APP) {
+      c.add([...path, "package"], "value", "Guppy updates itself and does not belong into the list.",
+        "Guppy aktualisiert sich selbst und gehört nicht in die Liste.");
+    } else if (name !== null) checkPackageName(c, [...path, "package"], name, names);
+    const source = c.text(path, app, "source");
+    if (source !== null && source !== "fdroid" && source !== "server") {
+      const parts = HAS_SPACE.test(source) ? null : splitAddress(source);
+      if (parts?.netloc.includes("@")) {
+        c.add([...path, "source"], "value", "the address contains a user name.",
+          "die Adresse enthält einen Benutzernamen.");
+      } else if (parts?.scheme !== "https" || !parts.host || parts.fragment || Number.isNaN(parts.port)) {
+        c.add([...path, "source"], "value", '"source" is "fdroid", "server" or an https:// address.',
+          '"source" ist "fdroid", "server" oder eine https://-Adresse.');
+      }
+    }
+    const signer = c.text(path, app, "signer");
+    if (signer !== null && !/^([0-9a-f]{64}|[0-9a-f]{2}(:[0-9a-f]{2}){31})$/i.test(signer)) {
+      c.add([...path, "signer"], "value",
+        '"signer" is the SHA-256 of the signing certificate (64 characters 0-9 and a-f, with or without colons).',
+        '"signer" ist der SHA-256 des Signatur-Zertifikats (64 Zeichen 0-9 und a-f, mit oder ohne Doppelpunkte).');
+    }
+    if (!app.has("signer") && source !== null && source !== "fdroid") {
+      c.add(path, "missing_key", '"signer" is missing (only apps from F-Droid can leave it out).',
+        '"signer" fehlt (nur Apps von F-Droid kommen ohne aus).');
+    }
+  });
+
+  const kiosk = obj.has("kiosk") ? c.object(["kiosk"], obj.get("kiosk")) : null;
+  if (kiosk) {
+    c.keys(["kiosk"], kiosk, ["enabled", "packages"]);
+    const enabled = c.flag(["kiosk"], kiosk, "enabled");
+    const packages = kiosk.has("packages") ? c.list(["kiosk", "packages"], kiosk.get("packages")) : null;
+    const seen = new Set<string>();
+    packages?.forEach((entry, index) => {
+      const path = ["kiosk", "packages", index];
+      const name = c.string(path, entry);
+      if (name !== null) checkPackageName(c, path, name, seen);
+    });
+    if (enabled && (!kiosk.has("packages") || packages?.length === 0)) {
+      c.add(["kiosk", kiosk.has("packages") ? "packages" : "enabled"], "empty",
+        '"packages" is empty: a kiosk needs at least one app.', '"packages" ist leer: Ein Kiosk braucht mindestens eine App.');
+    }
+  }
+
+  const accounts = obj.has("factory_reset_accounts")
+    ? c.list(["factory_reset_accounts"], obj.get("factory_reset_accounts")) : null;
+  const ids = new Set<string>();
+  accounts?.forEach((entry, index) => {
+    const path = ["factory_reset_accounts", index];
+    const id = c.string(path, entry);
+    if (id === null) return;
+    if (!/^[0-9]+$/.test(id)) {
+      c.add(path, "value", "an account is a Google account ID (digits only), not an e-mail address.",
+        "ein Konto ist eine Google-Konto-ID (nur Ziffern), keine E-Mail-Adresse.");
+    } else if (ids.has(id)) {
+      c.add(path, "duplicate", "the account is listed twice.", "das Konto steht doppelt in der Liste.");
+    }
+    ids.add(id);
+  });
+  c.flag([], obj, "desktop_mode");
+}
+
+const CHECKS: Record<ConfigFileName, (c: Checker, obj: JsonObject) => void> = {
+  "device.json": checkDevice,
+  "admin.json": checkAdmin,
+  "network.json": checkNetwork,
+  "classroom.json": checkClassroom,
+  "netdrives.json": checkNetdrives,
+  "desktop.json": checkDesktop,
+  "server.json": checkServer,
+  "android.json": checkAndroid,
+};
+
+export function checkDocument(name: ConfigFileName, doc: Document): Problem[] {
+  const c = new Checker(doc);
+  if (name === "netdrives.json" && Array.isArray(doc.data)) {
+    // The form before "version": the list of services alone.
+    checkServices(c, [], doc.data);
+  } else {
+    const obj = c.object([], doc.data);
+    if (obj) {
+      c.version(obj);
+      CHECKS[name](c, obj);
+    }
+  }
+  return c.problems;
+}

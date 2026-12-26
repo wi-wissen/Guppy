@@ -1,0 +1,70 @@
+package io.github.wi_wissen.goldfish.store
+
+import android.content.Context
+import androidx.core.content.edit
+import io.github.wi_wissen.goldfish.reset.ResetReport
+
+/**
+ * Small facts that must be readable before the user storage is unlocked, so they lie in the
+ * device protected storage. Nothing here is secret; the screen lock token is encrypted.
+ */
+class LocalState(context: Context) {
+    private val prefs = context.createDeviceProtectedStorageContext()
+        .getSharedPreferences("state", Context.MODE_PRIVATE)
+
+    /** The setup over USB is done, its interface is closed. */
+    var finished: Boolean
+        get() = prefs.getBoolean("finished", false)
+        set(value) = prefs.edit(commit = true) { putBoolean("finished", value) }
+
+    /** Set at the finish, cleared when the policies are in force. Survives a crash in between. */
+    var policiesPending: Boolean
+        get() = prefs.getBoolean("policies_pending", false)
+        set(value) = prefs.edit(commit = true) { putBoolean("policies_pending", value) }
+
+    /** Pupil tablets are emptied at every start, teacher tablets are not. */
+    var resetsAtBoot: Boolean
+        get() = prefs.getBoolean("resets_at_boot", false)
+        set(value) = prefs.edit(commit = true) { putBoolean("resets_at_boot", value) }
+
+    /** `Settings.Global.BOOT_COUNT` of the last completed reset. */
+    var lastResetBoot: Int
+        get() = prefs.getInt("last_reset_boot", -1)
+        set(value) = prefs.edit(commit = true) { putInt("last_reset_boot", value) }
+
+    /** Resets begun but not completed, so that a crash cannot keep the tablet behind the cover. */
+    var resetAttempts: Int
+        get() = prefs.getInt("reset_attempts", 0)
+        set(value) = prefs.edit(commit = true) { putInt("reset_attempts", value) }
+
+    /** The boot for which the admin lifted the USB debugging lock. The next restart ends it. */
+    var usbOpenBoot: Int
+        get() = prefs.getInt("usb_open_boot", -1)
+        set(value) = prefs.edit(commit = true) { putInt("usb_open_boot", value) }
+
+    var screenLockToken: String?
+        get() = prefs.getString("screen_lock_token", null)
+        set(value) = prefs.edit(commit = true) { putString("screen_lock_token", value) }
+
+    var resetReport: ResetReport?
+        get() = prefs.getString("reset_report", null)?.let(ResetReport::parse)
+        set(value) = prefs.edit(commit = true) { putString("reset_report", value?.toJson()) }
+
+    var policyFailures: List<String>
+        get() = prefs.getString("policy_failures", null)?.split(',')?.filter(String::isNotEmpty).orEmpty()
+        set(value) = prefs.edit(commit = true) { putString("policy_failures", value.joinToString(",")) }
+
+    var failedLogins: Int
+        get() = prefs.getInt("failed_logins", 0)
+        set(value) = prefs.edit(commit = true) { putInt("failed_logins", value) }
+
+    var loginBlockedUntil: Long
+        get() = prefs.getLong("login_blocked_until", 0)
+        set(value) = prefs.edit(commit = true) { putLong("login_blocked_until", value) }
+
+    var deviceTest: String?
+        get() = prefs.getString("device_test", null)
+        set(value) = prefs.edit(commit = true) { putString("device_test", value) }
+
+    fun clear() = prefs.edit(commit = true) { clear() }
+}

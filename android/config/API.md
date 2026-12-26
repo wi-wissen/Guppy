@@ -1,0 +1,158 @@
+# `:config` – public API
+
+Package `io.github.wi_wissen.goldfish.config`. Pure JVM, no dependencies besides the Kotlin standard
+library, safe to call from any thread, never throws for bad input. The shared files follow
+`goldfish_config.py` of Goldfish OS; `android.json` follows `docs/SPEC.md`.
+
+## Entry points
+
+```kotlin
+object GoldfishConfig {
+    const val MAX_JSON_BYTES = 256 * 1024
+    const val MAX_WALLPAPER_BYTES = 20 * 1024 * 1024
+
+    /** Checks one file. Use this for every staged file. Does not look at other files. */
+    fun parse(fileName: String, bytes: ByteArray): ConfigResult<ConfigModel>
+    fun parse(file: ConfigFile, bytes: ByteArray): ConfigResult<ConfigModel>
+
+    /** Checks all files together: required files, the wallpaper, "server" sources. Use this at the finish. */
+    fun parsePackage(files: Map<ConfigFile, ByteArray>, wallpaper: Wallpaper? = null): ConfigResult<ConfigPackage>
+
+    /** The problems of the staged picture, for the status before the finish. */
+    fun checkWallpaper(wallpaper: Wallpaper, name: String = "wallpaper"): List<Problem>
+}
+
+enum class ConfigFile(val fileName: String, val required: Boolean, val secret: Boolean) {
+    DEVICE, ADMIN, NETWORK, CLASSROOM, NETDRIVES, DESKTOP, SERVER, ANDROID;
+    companion object { fun of(fileName: String): ConfigFile? }   // exact name, null: refuse the file
+}
+
+sealed interface ConfigResult<out T> {
+    data class Ok<T>(val value: T) : ConfigResult<T>
+    data class Invalid(val problems: List<Problem>) : ConfigResult<Nothing>   // never empty
+    fun getOrNull(): T?
+    val problemsOrEmpty: List<Problem>
+}
+
+/** line: 1-based, 0 = the file as a whole. en/de are sentences for people. */
+data class Problem(val file: String, val line: Int, val code: ProblemCode, val en: String, val de: String) {
+    fun text(german: Boolean): String     // "network.json, line 3: …"
+}
+
+enum class ProblemCode(val id: String)    // ids: see shared/config-fixtures/README.md
+
+/** Only the size and the first bytes (8 or more) of the picture; no need to load 20 MiB. */
+class Wallpaper(val sizeBytes: Long, val head: ByteArray)
+```
+
+`ConfigResult.Ok(value)` with a `when` on the model, or the typed helpers:
+
+```kotlin
+val device = GoldfishConfig.parse("device.json", bytes).getOrNull() as? DeviceConfig
+```
+
+Mapping to `docs/SETUP-PROTOCOL.md`: a problem with `code == ProblemCode.MISSING_FILE` is `missing_file`,
+every other problem is `invalid_file`; `file`, `line`, `en`, `de` are copied as they are.
+
+An unknown file name gives `Invalid` with `UNKNOWN_FILE`.
+
+## Models
+
+```kotlin
+sealed interface ConfigModel { val file: ConfigFile }
+
+data class DeviceConfig(room: String, number: String, role: DeviceRole, updates: String?) {
+    val name: String            // "r204-07"; room and number are trimmed and lower case
+}                               // "login", "cache" and "server" are checked but mean nothing on a tablet
+enum class DeviceRole { PUPIL, TEACHER }     // missing = PUPIL
+// updates: null, "stable", "testing" or a Goldfish OS version such as 2026.12.20.1 (treat as null)
+
+sealed interface AdminConfig {
+    class PlainPassword(val password: String)                              // from the installer: hash it, then drop it
+    class Hashes(val passwordHash: String, val bootHash: String?)          // from a school server: crypt(3), GRUB
+}
+
+data class NetworkConfig(val wifi: Wifi?)    // null: no Wi-Fi configured
+class Wifi(val ssid: String, val password: String?, val hidden: Boolean)   // null password: open network
+//   (Wifi.passwordStripped: true where the file names no password key at all, as in a stored copy)
+
+class ClassroomConfig(val schoolKey: SchoolKey)
+class SchoolKey {
+    val privateKeyPem: String                // OpenSSH format, "\n" line ends
+    val seed: ByteArray                      // 32 bytes (copy)
+    val publicKey: ByteArray                 // 32 bytes (copy)
+    val publicBlob: ByteArray                // SSH wire format (copy)
+    fun publicKeyLine(comment: String = "goldfish-classroom"): String
+    fun fingerprint(): String                // "SHA256:…" as ssh-keygen -l
+    companion object { fun parse(text: String): SchoolKey? }
+}
+
+data class NetdrivesConfig(val services: List<NetdriveService>)
+data class NetdriveService(val name: String, val domain: String?, val drives: List<Netdrive>)
+data class Netdrive(val name: String, val url: String, val personal: Boolean)
+//   url: smb://, dav:// or davs://, server in lower case, may contain {user} (percent-encode the name)
+
+data class DesktopConfig(bookmarks: List<Bookmark>, wallpaper: String?, pointer: Pointer?,
+                         layout: DesktopLayout?, appearance: Appearance?)
+data class Bookmark(val title: String, val url: String)
+data class Pointer(val touchpadSpeed: Double?, val mouseSpeed: Double?)
+enum class DesktopLayout { TASKBAR, DOCK }
+data class Appearance(val style: Style?, val accent: Accent?, val wallpaper: String?)
+enum class Style { LIGHT, DARK }
+enum class Accent { BLUE, TEAL, GREEN, YELLOW, ORANGE, RED, PINK, PURPLE, SLATE }
+
+class ServerConfig(val pairingKey: String, val server: String?)   // server: "r12-01", lower case
+
+data class AndroidConfig(apps: List<AndroidApp> = emptyList(), kiosk: Kiosk = Kiosk(false, emptyList()),
+                         factoryResetAccounts: List<String> = emptyList(), desktopMode: Boolean = true)
+data class AndroidApp(val packageName: String, val source: AppSource, val signer: String?)
+//   signer: 64 lower-case hex digits without colons; null only for FDroid
+sealed interface AppSource { data object FDroid; data object SchoolServer; data class Https(val url: String) }
+data class Kiosk(val enabled: Boolean, val packages: List<String>)
+
+class ConfigPackage(
+    val device: DeviceConfig, val admin: AdminConfig, val network: NetworkConfig?, val classroom: ClassroomConfig?,
+    val netdrives: NetdrivesConfig?, val desktop: DesktopConfig?, val server: ServerConfig?,
+    val android: AndroidConfig,          // the defaults where android.json is missing
+)
+```
+
+## Secrets
+
+`toString()` of `AdminConfig`, `Wifi`, `SchoolKey`, `ServerConfig`, `AppSource.Https` (query) and everything
+that contains them prints `<hidden>`. A `Problem` never contains a password, a key, the user part of an
+address or an address' query.
+
+## android.json
+
+Every key except `version` is optional. Unknown keys are refused, as in the other files.
+
+| Key | Rule |
+| --- | --- |
+| `apps[].package` | Android application ID, at most 223 characters, not twice, not Guppy itself |
+| `apps[].source` | `"fdroid"`, `"server"` (the school server; needs `server.json`) or an `https://` address without user name and `#` |
+| `apps[].signer` | SHA-256 of the signing certificate, 64 hex digits, with or without colons. Required unless the source is `fdroid` |
+| `kiosk.enabled` | `true` needs at least one entry in `kiosk.packages` |
+| `kiosk.packages` | application IDs, not twice; they need not be in `apps` (preinstalled apps are fine) |
+| `factory_reset_accounts` | Google account IDs (digits only), **not** e-mail addresses, not twice |
+| `desktop_mode` | `true` or `false` |
+
+Android hands these strings to the FRP management agent, that is Google Play services. Google documents the
+`userId` of `people.get` with `people/me`, `people/<userId>`, "as an integer string". The app must
+also send `com.google.android.gms.auth.FRP_CONFIG_CHANGED` to `com.google.android.gms` after
+`setFactoryResetProtectionPolicy`. Google also says that new accounts may need 72 hours, and that the
+protection is off while OEM unlocking is on.
+<https://developer.android.com/work/dpc/security#enable_enterprise_frp>
+
+## Differences from `goldfish_config.py`
+
+Everything is stricter, never more lenient:
+
+- at most 256 KiB per file and 64 levels of nesting (the original has no limit of its own),
+- an address with a user name is reported without repeating the address, because it may hold a password,
+- half a UTF-16 surrogate pair (`"\ud800"`) is a problem (the original stops with an exception),
+- a malformed `[` in the server part of an address is a problem (the original stops with an exception),
+- names and hashes must match to the very end; the original lets one line break at the end pass,
+- `device.json` and `admin.json` are required (the original has no required files).
+
+As in the original, a key that occurs twice counts with its last value.

@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.wi_wissen.goldfish.config
+
+import io.github.wi_wissen.goldfish.config.ConfigResult.Invalid
+import io.github.wi_wissen.goldfish.config.ConfigResult.Ok
+
+/** Reads and checks configuration files. The input is untrusted; no function throws because of it. */
+public object GoldfishConfig {
+    public const val MAX_JSON_BYTES: Int = 256 * 1024
+    public const val MAX_WALLPAPER_BYTES: Int = 20 * 1024 * 1024
+
+    private class Parsed(val root: Node?, val result: ConfigResult<ConfigModel>)
+
+    /** Checks one file by its name; other files are not looked at. */
+    public fun parse(fileName: String, bytes: ByteArray): ConfigResult<ConfigModel> {
+        val file = ConfigFile.of(fileName) ?: return Invalid(
+            listOf(
+                Problem(
+                    echo(fileName), 0, ProblemCode.UNKNOWN_FILE,
+                    "a tablet does not take a file of this name.",
+                    "eine Datei mit diesem Namen nimmt das Tablet nicht an.",
+                ),
+            ),
+        )
+        return parse(file, bytes)
+    }
+
+    public fun parse(file: ConfigFile, bytes: ByteArray): ConfigResult<ConfigModel> = read(file, bytes).result
+
+    /**
+     * Checks all files of a tablet together: each file, the required ones, the picture desktop.json names
+     * and server.json for apps from the school server.
+     */
+    public fun parsePackage(files: Map<ConfigFile, ByteArray>, wallpaper: Wallpaper? = null): ConfigResult<ConfigPackage> {
+        val problems = ArrayList<Problem>()
+        val models = HashMap<ConfigFile, ConfigModel>()
+        for (file in ConfigFile.entries) {
+            val bytes = files[file]
+            if (bytes == null) {
+                if (file.required) {
+                    problems += Problem(
+                        file.fileName, 0, ProblemCode.MISSING_FILE, "the file is missing.", "die Datei fehlt.",
+                    )
+                }
+                continue
+            }
+            val parsed = read(file, bytes)
+            problems += parsed.result.problemsOrEmpty
+            val model = parsed.result.getOrNull() ?: continue
+            models[file] = model
+            val root = parsed.root as? Node.Obj ?: continue
+            if (model is DesktopConfig && model.wallpaper != null) {
+                problems += checkNamedWallpaper(root.entries.getValue("wallpaper").line, model.wallpaper, wallpaper)
+            }
+            if (model is AndroidConfig && ConfigFile.SERVER !in files) problems += checkServerSources(root)
+        }
+        if (problems.isNotEmpty()) return Invalid(problems)
+        return Ok(
+            ConfigPackage(
+                device = models.getValue(ConfigFile.DEVICE) as DeviceConfig,
+                admin = models.getValue(ConfigFile.ADMIN) as AdminConfig,
+                network = models[ConfigFile.NETWORK] as NetworkConfig?,
+                classroom = models[ConfigFile.CLASSROOM] as ClassroomConfig?,
+                netdrives = models[ConfigFile.NETDRIVES] as NetdrivesConfig?,
+                desktop = models[ConfigFile.DESKTOP] as DesktopConfig?,
+                server = models[ConfigFile.SERVER] as ServerConfig?,
+                android = models[ConfigFile.ANDROID] as AndroidConfig? ?: AndroidConfig(),
+            ),
+        )
+    }
+
+    /** The problems of the picture alone. [name] is the name the texts call it. */
+    public fun checkWallpaper(wallpaper: Wallpaper, name: String = "wallpaper"): List<Problem> =
+        checkPicture("wallpaper", 0, name, wallpaper)
+
+    private fun read(file: ConfigFile, bytes: ByteArray): Parsed {
+        val name = file.fileName
+        if (bytes.size > MAX_JSON_BYTES) {
+            val problem = Problem(
+                name, 0, ProblemCode.TOO_LARGE,
+                "the file is larger than 256 KiB.", "die Datei ist größer als 256 KiB.",
+            )
+            return Parsed(null, Invalid(listOf(problem)))
+        }
+        val root = try {
+            JsonParser.parse(name, bytes)
+        } catch (error: ProblemException) {
+            return Parsed(null, Invalid(listOf(error.problem)))
+        }
+        val checker = Checker(name)
+        val model = if (file == ConfigFile.NETDRIVES) {
+            checkNetdrives(checker, root)
+        } else {
+            checker.asObject(null, root)?.let { obj ->
+                checker.version(obj)
+                when (file) {
+                    ConfigFile.DEVICE -> checkDevice(checker, obj)
+                    ConfigFile.ADMIN -> checkAdmin(checker, obj)
+                    ConfigFile.NETWORK -> checkNetwork(checker, obj)
+                    ConfigFile.CLASSROOM -> checkClassroom(checker, obj)
+                    ConfigFile.DESKTOP -> checkDesktop(checker, obj)
+                    ConfigFile.SERVER -> checkServer(checker, obj)
+                    ConfigFile.ANDROID -> checkAndroid(checker, obj)
+                    ConfigFile.NETDRIVES -> null
+                }
+            }
+        }
+        if (checker.problems.isNotEmpty() || model == null) return Parsed(root, Invalid(checker.problems))
+        return Parsed(root, Ok(model))
+    }
+
+    private fun checkNamedWallpaper(line: Int, name: String, wallpaper: Wallpaper?): List<Problem> {
+        if (wallpaper != null) return checkPicture(ConfigFile.DESKTOP.fileName, line, name, wallpaper)
+        return listOf(
+            Problem(
+                ConfigFile.DESKTOP.fileName, line, ProblemCode.MISSING_FILE,
+                "the picture \"${echo(name)}\" is not next to desktop.json.",
+                "das Bild \"${echo(name)}\" liegt nicht neben desktop.json.",
+            ),
+        )
+    }
+
+    private fun checkPicture(file: String, line: Int, name: String, wallpaper: Wallpaper): List<Problem> {
+        val shown = echo(name)
+        fun starts(vararg bytes: Int) = wallpaper.head.size >= bytes.size &&
+            bytes.indices.all { wallpaper.head[it].toInt() and 0xff == bytes[it] }
+        return when {
+            wallpaper.sizeBytes > MAX_WALLPAPER_BYTES -> listOf(
+                Problem(
+                    file, line, ProblemCode.TOO_LARGE,
+                    "the picture \"$shown\" is larger than 20 MB.", "das Bild \"$shown\" ist größer als 20 MB.",
+                ),
+            )
+            !starts(0xff, 0xd8, 0xff) && !starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a) -> listOf(
+                Problem(
+                    file, line, ProblemCode.PICTURE,
+                    "\"$shown\" is not a JPEG or PNG picture.", "\"$shown\" ist kein JPEG- oder PNG-Bild.",
+                ),
+            )
+            else -> emptyList()
+        }
+    }
+
+    /** Apps from the school server without server.json. */
+    private fun checkServerSources(root: Node.Obj): List<Problem> =
+        (root.entries["apps"] as? Node.Arr)?.items.orEmpty()
+            .mapNotNull { (it as? Node.Obj)?.entries?.get("source") }
+            .filter { it is Node.Str && it.value == "server" }
+            .take(MAX_PROBLEMS)
+            .map {
+                Problem(
+                    ConfigFile.ANDROID.fileName, it.line, ProblemCode.NEEDS_SERVER,
+                    "the source \"server\" needs server.json.", "die Quelle \"server\" braucht server.json.",
+                )
+            }
+}

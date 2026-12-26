@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.wi_wissen.goldfish.config
+
+private const val HIDDEN = "<hidden>"
+
+/** The configuration files a tablet takes, in the order they are checked. */
+public enum class ConfigFile(
+    public val fileName: String,
+    /** The setup cannot finish without it. */
+    public val required: Boolean = false,
+    /** Holds a password or key: never log it, store it encrypted. */
+    public val secret: Boolean = false,
+) {
+    DEVICE("device.json", required = true),
+    ADMIN("admin.json", required = true, secret = true),
+    NETWORK("network.json", secret = true),
+    CLASSROOM("classroom.json", secret = true),
+    NETDRIVES("netdrives.json"),
+    DESKTOP("desktop.json"),
+    SERVER("server.json", secret = true),
+    ANDROID("android.json"),
+    ;
+
+    public companion object {
+        /** The file of exactly this name, or null: such a file is refused. */
+        public fun of(fileName: String): ConfigFile? = entries.firstOrNull { it.fileName == fileName }
+    }
+}
+
+/** The checked content of one file. */
+public sealed interface ConfigModel {
+    public val file: ConfigFile
+}
+
+// --- device.json
+
+public enum class DeviceRole { PUPIL, TEACHER }
+
+/** [room] and [number] are trimmed and in lower case. */
+public data class DeviceConfig(
+    val room: String,
+    val number: String,
+    val role: DeviceRole = DeviceRole.PUPIL,
+    /** "stable", "testing", a version of Goldfish OS, or null. */
+    val updates: String? = null,
+) : ConfigModel {
+    override val file: ConfigFile get() = ConfigFile.DEVICE
+
+    /** The device name, for example r204-07. */
+    val name: String get() = "$room-$number"
+}
+
+// --- admin.json
+
+public sealed interface AdminConfig : ConfigModel {
+    override val file: ConfigFile get() = ConfigFile.ADMIN
+
+    /** As the maintainer writes it. Hash it, store the hash, forget the password. */
+    public class PlainPassword(public val password: String) : AdminConfig {
+        override fun toString(): String = "PlainPassword($HIDDEN)"
+    }
+
+    /** As a school server hands it out: a crypt(3) hash and GRUB's hash of the boot menu. */
+    public class Hashes(public val passwordHash: String, public val bootHash: String?) : AdminConfig {
+        override fun toString(): String = "Hashes($HIDDEN)"
+    }
+}
+
+// --- network.json
+
+/** [wifi] is null where the file configures no Wi-Fi. */
+public data class NetworkConfig(val wifi: Wifi?) : ConfigModel {
+    override val file: ConfigFile get() = ConfigFile.NETWORK
+}
+
+public class Wifi(
+    public val ssid: String,
+    /** null for an open network, and where [passwordStripped]. */
+    public val password: String?,
+    public val hidden: Boolean = false,
+    /** The file has no password key at all, as a copy stored without its password. */
+    public val passwordStripped: Boolean = false,
+) {
+    override fun toString(): String = "Wifi(ssid=$ssid, password=$HIDDEN, hidden=$hidden)"
+}
+
+// --- classroom.json
+
+public class ClassroomConfig(public val schoolKey: SchoolKey) : ConfigModel {
+    override val file: ConfigFile get() = ConfigFile.CLASSROOM
+
+    override fun toString(): String = "ClassroomConfig($schoolKey)"
+}
+
+// --- netdrives.json
+
+public data class NetdrivesConfig(val services: List<NetdriveService>) : ConfigModel {
+    override val file: ConfigFile get() = ConfigFile.NETDRIVES
+}
+
+public data class NetdriveService(val name: String, val domain: String?, val drives: List<Netdrive>)
+
+/** [url] is smb://, dav:// or davs:// with the server in lower case; it may contain {user}. */
+public data class Netdrive(val name: String, val url: String, val personal: Boolean = false)
+
+// --- desktop.json
+
+public data class DesktopConfig(
+    val bookmarks: List<Bookmark> = emptyList(),
+    /** The file name of the picture next to desktop.json. */
+    val wallpaper: String? = null,
+    val pointer: Pointer? = null,
+    val layout: DesktopLayout? = null,
+    val appearance: Appearance? = null,
+) : ConfigModel {
+    override val file: ConfigFile get() = ConfigFile.DESKTOP
+}
+
+public data class Bookmark(val title: String, val url: String)
+
+/** Speeds from -1.0 to 1.0. */
+public data class Pointer(val touchpadSpeed: Double?, val mouseSpeed: Double?)
+
+public enum class DesktopLayout { TASKBAR, DOCK }
+
+/** [wallpaper] is the name of a picture of the selection in Goldfish OS, for example "beach". */
+public data class Appearance(val style: Style?, val accent: Accent?, val wallpaper: String?)
+
+public enum class Style { LIGHT, DARK }
+
+public enum class Accent { BLUE, TEAL, GREEN, YELLOW, ORANGE, RED, PINK, PURPLE, SLATE }
+
+// --- server.json
+
+/** [server] is the device name of the school server in lower case, or null. */
+public class ServerConfig(public val pairingKey: String, public val server: String?) : ConfigModel {
+    override val file: ConfigFile get() = ConfigFile.SERVER
+
+    override fun toString(): String = "ServerConfig(pairingKey=$HIDDEN, server=$server)"
+}
+
+// --- android.json
+
+public data class AndroidConfig(
+    val apps: List<AndroidApp> = emptyList(),
+    val kiosk: Kiosk = Kiosk(),
+    /** Google account IDs (digits), for FactoryResetProtectionPolicy. */
+    val factoryResetAccounts: List<String> = emptyList(),
+    val desktopMode: Boolean = true,
+) : ConfigModel {
+    override val file: ConfigFile get() = ConfigFile.ANDROID
+}
+
+public data class AndroidApp(
+    val packageName: String,
+    val source: AppSource,
+    /** SHA-256 of the signing certificate, 64 lower-case hex digits; null only for F-Droid. */
+    val signer: String?,
+)
+
+public sealed interface AppSource {
+    public data object FDroid : AppSource
+
+    public data object SchoolServer : AppSource
+
+    public data class Https(val url: String) : AppSource {
+        override fun toString(): String = "Https(${redactAddress(url)})"
+    }
+}
+
+public data class Kiosk(val enabled: Boolean = false, val packages: List<String> = emptyList())
+
+// --- all files
+
+/** A complete, checked configuration. A null topic had no file. */
+public class ConfigPackage(
+    public val device: DeviceConfig,
+    public val admin: AdminConfig,
+    public val network: NetworkConfig?,
+    public val classroom: ClassroomConfig?,
+    public val netdrives: NetdrivesConfig?,
+    public val desktop: DesktopConfig?,
+    public val server: ServerConfig?,
+    /** The defaults where android.json is missing. */
+    public val android: AndroidConfig,
+) {
+    override fun toString(): String =
+        "ConfigPackage($device, $admin, $network, $classroom, $netdrives, $desktop, $server, $android)"
+}
+
+/** The picture staged as "wallpaper": its size and its first bytes (at least 8). */
+public class Wallpaper(public val sizeBytes: Long, public val head: ByteArray)

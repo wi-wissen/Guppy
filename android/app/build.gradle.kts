@@ -1,0 +1,105 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.roborazzi)
+}
+
+val signingNames = listOf("GUPPY_KEYSTORE", "GUPPY_KEYSTORE_PASSWORD", "GUPPY_KEY_ALIAS", "GUPPY_KEY_PASSWORD")
+val signingValues = signingNames.associateWith { providers.environmentVariable(it).orNull?.takeIf(String::isNotEmpty) }
+val signingMissing = signingValues.filterValues { it == null }.keys
+if (signingMissing.isNotEmpty() && signingMissing.size < signingNames.size) {
+    throw GradleException("The release signature is incomplete, missing: ${signingMissing.joinToString()}")
+}
+
+android {
+    namespace = "io.github.wi_wissen.goldfish"
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "io.github.wi_wissen.goldfish"
+        minSdk = 30
+        targetSdk = 36
+        versionCode = providers.gradleProperty("guppyVersionCode").get().toInt()
+        versionName = providers.gradleProperty("guppyVersionName").get()
+    }
+
+    androidResources {
+        localeFilters += listOf("en", "de")
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    signingConfigs {
+        if (signingMissing.isEmpty()) {
+            create("release") {
+                storeFile = file(signingValues.getValue("GUPPY_KEYSTORE")!!)
+                storePassword = signingValues.getValue("GUPPY_KEYSTORE_PASSWORD")
+                keyAlias = signingValues.getValue("GUPPY_KEY_ALIAS")
+                keyPassword = signingValues.getValue("GUPPY_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // Without the environment variables the result is app-release-unsigned.apk, which no
+            // device installs. A debug signature would be a trap: it can never be updated.
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError = true
+        warningsAsErrors = false
+        checkDependencies = true
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                it.maxHeapSize = "2g"
+                it.systemProperty("robolectric.graphicsMode", "NATIVE")
+                it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+            }
+        }
+    }
+}
+
+roborazzi {
+    outputDir = layout.buildDirectory.dir("outputs/screenshots")
+}
+
+dependencies {
+    implementation(project(":config"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.material.icons.core)
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.kotlinx.coroutines.android)
+
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    debugImplementation(libs.compose.ui.test.manifest)
+}

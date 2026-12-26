@@ -1,0 +1,58 @@
+package io.github.wi_wissen.goldfish.admin
+
+import io.github.wi_wissen.goldfish.config.Wifi
+import java.io.File
+
+/**
+ * Everything the app asks of Android with its special rights. The rules and sequences are written
+ * against this interface, so they are testable without a tablet. Every call may throw.
+ */
+interface DeviceControl {
+    val isDeviceOwner: Boolean
+
+    fun setRestriction(key: String, active: Boolean)
+    fun isRestricted(key: String): Boolean
+
+    /** These apps cannot be stopped or emptied in the settings. */
+    fun setUserControlDisabled(packages: List<String>)
+
+    /** An empty list removes the policy. */
+    fun setFactoryResetAccounts(accounts: List<String>): FactoryResetProtection
+
+    fun setAsHome(active: Boolean)
+    fun setKeyguardDisabled(disabled: Boolean)
+
+    /** An empty list ends lock task mode. */
+    fun setLockTask(packages: Set<String>, features: Int)
+
+    fun isInstalled(packageName: String): Boolean
+
+    /** Empties one app and waits for the result. */
+    suspend fun clearAppData(packageName: String): Boolean
+
+    fun setBrightness(percent: Int)
+    fun setVolume(percent: Int)
+
+    /** Null brings back the picture of the manufacturer. */
+    fun setWallpaper(picture: File?)
+
+    /** Makes [wifi] the only saved network and turns Wi-Fi on. */
+    fun setOnlyWifi(wifi: Wifi)
+
+    /** Prepares [removeScreenLock]. Works at once while no screen lock is set. */
+    fun isScreenLockTokenActive(): Boolean
+    fun registerScreenLockToken(token: ByteArray): Boolean
+    fun removeScreenLock(token: ByteArray): Boolean
+
+    /** Turns the accessibility service on. Returns whether it already was. */
+    fun enableAccessibility(): Boolean
+    fun isAccessibilityEnabled(): Boolean
+
+    fun setUsbDebugging(active: Boolean)
+    fun reboot()
+
+    /** Gives up being device owner. Everything set before must be undone first. */
+    fun giveUpOwnership()
+}
+
+enum class FactoryResetProtection { ACTIVE, NO_ACCOUNTS, UNSUPPORTED }

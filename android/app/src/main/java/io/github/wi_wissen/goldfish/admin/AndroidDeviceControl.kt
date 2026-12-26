@@ -1,0 +1,211 @@
+package io.github.wi_wissen.goldfish.admin
+
+import android.annotation.SuppressLint
+import android.app.WallpaperManager
+import android.app.admin.DevicePolicyManager
+import android.app.admin.FactoryResetProtectionPolicy
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.net.wifi.WifiConfiguration
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.UserManager
+import android.provider.Settings
+import io.github.wi_wissen.goldfish.HomeActivity
+import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.config.Wifi
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.File
+import java.util.concurrent.Executor
+import kotlin.coroutines.resume
+
+class AndroidDeviceControl(private val context: Context) : DeviceControl {
+    private val dpm = context.getSystemService(DevicePolicyManager::class.java)
+    private val admin = ComponentName(context, AdminReceiver::class.java)
+
+    override val isDeviceOwner: Boolean get() = dpm.isDeviceOwnerApp(context.packageName)
+
+    override fun setRestriction(key: String, active: Boolean) {
+        if (active) dpm.addUserRestriction(admin, key) else dpm.clearUserRestriction(admin, key)
+    }
+
+    override fun isRestricted(key: String): Boolean =
+        context.getSystemService(UserManager::class.java).hasUserRestriction(key)
+
+    override fun setUserControlDisabled(packages: List<String>) =
+        dpm.setUserControlDisabledPackages(admin, packages)
+
+    override fun setFactoryResetAccounts(accounts: List<String>): FactoryResetProtection {
+        val policy = if (accounts.isEmpty()) {
+            null
+        } else {
+            FactoryResetProtectionPolicy.Builder()
+                .setFactoryResetProtectionAccounts(accounts)
+                .setFactoryResetProtectionEnabled(true)
+                .build()
+        }
+        try {
+            dpm.setFactoryResetProtectionPolicy(admin, policy)
+        } catch (_: UnsupportedOperationException) {
+            return FactoryResetProtection.UNSUPPORTED
+        }
+        // Google Play services keep the accounts and must be told, see
+        // https://developer.android.com/work/dpc/security#enable_enterprise_frp
+        context.sendBroadcast(
+            Intent("com.google.android.gms.auth.FRP_CONFIG_CHANGED").setPackage("com.google.android.gms"),
+        )
+        return if (policy == null) FactoryResetProtection.NO_ACCOUNTS else FactoryResetProtection.ACTIVE
+    }
+
+    override fun setAsHome(active: Boolean) {
+        dpm.clearPackagePersistentPreferredActivities(admin, context.packageName)
+        if (!active) return
+        val filter = IntentFilter(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+            addCategory(Intent.CATEGORY_DEFAULT)
+        }
+        dpm.addPersistentPreferredActivity(admin, filter, ComponentName(context, HomeActivity::class.java))
+    }
+
+    override fun setKeyguardDisabled(disabled: Boolean) {
+        // Returns false while a PIN is set; the next reset removes the PIN and tries again.
+        dpm.setKeyguardDisabled(admin, disabled)
+    }
+
+    override fun setLockTask(packages: Set<String>, features: Int) {
+        if (packages.isNotEmpty()) dpm.setLockTaskFeatures(admin, features)
+        dpm.setLockTaskPackages(admin, packages.toTypedArray())
+    }
+
+    override fun isInstalled(packageName: String): Boolean = try {
+        context.packageManager.getApplicationInfo(packageName, 0)
+        true
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    override suspend fun clearAppData(packageName: String): Boolean = suspendCancellableCoroutine { waiting ->
+        dpm.clearApplicationUserData(admin, packageName, Executor(Runnable::run)) { _, succeeded ->
+            if (waiting.isActive) waiting.resume(succeeded)
+        }
+    }
+
+    override fun setBrightness(percent: Int) {
+        dpm.setSystemSetting(admin, Settings.System.SCREEN_BRIGHTNESS, (percent * 255 / 100).toString())
+        dpm.setSystemSetting(
+            admin,
+            Settings.System.SCREEN_BRIGHTNESS_MODE,
+            Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC.toString(),
+        )
+    }
+
+    override fun setVolume(percent: Int) {
+        val audio = context.getSystemService(AudioManager::class.java)
+        dpm.setMasterVolumeMuted(admin, false)
+        val refused = listOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_RING, AudioManager.STREAM_NOTIFICATION)
+            .filter { stream ->
+                try {
+                    audio.setStreamVolume(stream, audio.getStreamMaxVolume(stream) * percent / 100, 0)
+                    false
+                } catch (_: SecurityException) {
+                    true // "Do not disturb" protects ringer and notifications
+                }
+            }
+        check(AudioManager.STREAM_MUSIC !in refused) { "volume refused" }
+    }
+
+    override fun setWallpaper(picture: File?) {
+        val manager = WallpaperManager.getInstance(context)
+        val both = WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
+        if (picture == null) {
+            manager.clear(both)
+        } else {
+            picture.inputStream().use { manager.setStream(it, null, false, both) }
+        }
+    }
+
+    // The replacements for apps without special rights only suggest networks. A device owner still
+    // manages the saved networks through this interface.
+    @Suppress("DEPRECATION")
+    @SuppressLint("MissingPermission")
+    override fun setOnlyWifi(wifi: Wifi) {
+        val manager = context.getSystemService(WifiManager::class.java)
+        if (!manager.isWifiEnabled) manager.isWifiEnabled = true
+        val config = WifiConfiguration().apply {
+            SSID = "\"${wifi.ssid}\""
+            hiddenSSID = wifi.hidden
+            val password = wifi.password
+            if (password == null) {
+                setSecurityParams(WifiConfiguration.SECURITY_TYPE_OPEN)
+            } else {
+                setSecurityParams(WifiConfiguration.SECURITY_TYPE_PSK)
+                preSharedKey = if (HEX_KEY.matches(password)) password else "\"$password\""
+            }
+        }
+        // First add, then remove: a failure must not leave the tablet without any network.
+        val id = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            manager.addNetworkPrivileged(config).networkId
+        } else {
+            manager.addNetwork(config)
+        }
+        check(id >= 0) { "network refused" }
+        val saved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            manager.removeNonCallerConfiguredNetworks()
+            manager.callerConfiguredNetworks
+        } else {
+            manager.configuredNetworks
+        }
+        saved.filter { it.networkId != id }.forEach { manager.removeNetwork(it.networkId) }
+        manager.enableNetwork(id, false)
+    }
+
+    override fun isScreenLockTokenActive(): Boolean = dpm.isResetPasswordTokenActive(admin)
+
+    override fun registerScreenLockToken(token: ByteArray): Boolean = dpm.setResetPasswordToken(admin, token)
+
+    override fun removeScreenLock(token: ByteArray): Boolean = dpm.resetPasswordWithToken(admin, "", token, 0)
+
+    override fun isAccessibilityEnabled(): Boolean = SERVICE in enabledServices()
+
+    override fun enableAccessibility(): Boolean {
+        val services = enabledServices()
+        val before = SERVICE in services
+        val resolver = context.contentResolver
+        if (!before) {
+            Settings.Secure.putString(
+                resolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                (services + SERVICE).joinToString(":"),
+            )
+        }
+        Settings.Secure.putInt(resolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+        return before
+    }
+
+    private fun enabledServices(): List<String> = Settings.Secure
+        .getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        ?.split(':')?.filter(String::isNotEmpty).orEmpty()
+        .map { ComponentName.unflattenFromString(it)?.flattenToString() ?: it }
+
+    override fun setUsbDebugging(active: Boolean) {
+        val value = if (active) "1" else "0"
+        Settings.Global.putString(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, value)
+        dpm.setGlobalSetting(admin, Settings.Global.ADB_ENABLED, value)
+    }
+
+    override fun reboot() = dpm.reboot(admin)
+
+    @Suppress("DEPRECATION") // the only way without erasing the tablet
+    override fun giveUpOwnership() = dpm.clearDeviceOwnerApp(context.packageName)
+
+    private companion object {
+        val HEX_KEY = Regex("[0-9A-Fa-f]{64}")
+        val SERVICE: String =
+            ComponentName(io.github.wi_wissen.goldfish.BuildConfig.APPLICATION_ID, GuppyAccessibilityService::class.java.name)
+                .flattenToString()
+    }
+}

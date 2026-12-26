@@ -1,0 +1,46 @@
+package io.github.wi_wissen.goldfish.reset
+
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+enum class ResetStepId { APPS, STORAGE, SCREEN_LOCK, WALLPAPER, BRIGHTNESS, VOLUME, WIFI }
+
+/** [failures] names packages, folders or a short reason, never contents of the configuration. */
+data class StepResult(val step: ResetStepId, val failures: List<String> = emptyList()) {
+    val ok: Boolean get() = failures.isEmpty()
+}
+
+data class ResetReport(val time: Long, val steps: List<StepResult>) {
+    val ok: Boolean get() = steps.all(StepResult::ok)
+
+    fun toJson(): String = JSONObject()
+        .put("time", time)
+        .put(
+            "steps",
+            JSONArray(steps.map { JSONObject().put("step", it.step.name).put("failures", JSONArray(it.failures)) }),
+        )
+        .toString()
+
+    companion object {
+        fun parse(text: String): ResetReport? = try {
+            val root = JSONObject(text)
+            val steps = root.getJSONArray("steps")
+            ResetReport(
+                root.getLong("time"),
+                (0 until steps.length()).map { index ->
+                    val step = steps.getJSONObject(index)
+                    val failures = step.getJSONArray("failures")
+                    StepResult(
+                        ResetStepId.valueOf(step.getString("step")),
+                        (0 until failures.length()).map(failures::getString),
+                    )
+                },
+            )
+        } catch (_: JSONException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+}

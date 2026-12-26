@@ -1,0 +1,178 @@
+/*
+ * The set of files a person loads into the page: what each one is, what is
+ * wrong with it, and what goes to the tablet.
+ */
+import { type ConfigFileName, CONFIG_FILES, checkDocument } from "./checks";
+import { ConfigError, decode, type Document, type Problem, parseDocument, strip } from "./json";
+import { readZip } from "./zip";
+
+export const MAX_WALLPAPER_BYTES = 20 * 1024 * 1024;
+
+/** Files of Goldfish OS that mean nothing on a tablet. */
+const GOLDFISH_ONLY = ["apps.json", "rooms.json", "inventory.csv"];
+
+export interface InputFile {
+  name: string;
+  bytes: Uint8Array;
+}
+
+export type FileKind =
+  | { kind: "config"; target: ConfigFileName }
+  | { kind: "picture" }
+  | { kind: "goldfish" }
+  | { kind: "unknown" };
+
+/** What a file is, by its name. Windows hides ".txt", so "device.json.txt" counts as device.json. */
+export function fileKind(name: string): FileKind {
+  const plain = name.toLowerCase().replace(/\.json\.txt$/, ".json");
+  const target = CONFIG_FILES.find((file) => file === plain);
+  if (target) return { kind: "config", target };
+  if (/\.(jpe?g|png)$/.test(plain)) return { kind: "picture" };
+  return { kind: GOLDFISH_ONLY.includes(plain) ? "goldfish" : "unknown" };
+}
+
+function tryParse(name: string, bytes: Uint8Array): Document | Problem {
+  try {
+    return parseDocument(name, bytes);
+  } catch (error) {
+    if (error instanceof ConfigError) return error.problem;
+    throw error;
+  }
+}
+
+/** The problems of one file on its own. */
+export function checkFile(name: ConfigFileName, bytes: Uint8Array): Problem[] {
+  const doc = tryParse(name, bytes);
+  return "data" in doc ? checkDocument(name, doc) : [doc];
+}
+
+function isPicture(bytes: Uint8Array): boolean {
+  const starts = (head: number[]) => head.every((value, i) => bytes[i] === value);
+  return starts([0xff, 0xd8, 0xff]) || starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+}
+
+export type ConfigFiles = ReadonlyMap<ConfigFileName, Uint8Array>;
+
+/** The name of the picture desktop.json asks for, or null. */
+export function wallpaperName(files: ConfigFiles): string | null {
+  const bytes = files.get("desktop.json");
+  const doc = bytes && tryParse("desktop.json", bytes);
+  const name = doc && "data" in doc && doc.data instanceof Map ? doc.data.get("wallpaper") : null;
+  return typeof name === "string" && strip(name) ? name : null;
+}
+
+/**
+ * The problems of all files together: each file, the required ones, the
+ * picture named in desktop.json and apps from a school server.
+ */
+export function checkPackage(files: ConfigFiles, picture: Uint8Array | null): Problem[] {
+  const problems: Problem[] = [];
+  for (const name of CONFIG_FILES) {
+    const bytes = files.get(name);
+    if (!bytes) {
+      if (name === "device.json" || name === "admin.json") {
+        problems.push({
+          file: name, line: 0, code: "missing_file", en: "the file is missing.", de: "die Datei fehlt.",
+        });
+      }
+      continue;
+    }
+    const doc = tryParse(name, bytes);
+    if (!("data" in doc)) {
+      problems.push(doc);
+      continue;
+    }
+    const own = checkDocument(name, doc);
+    problems.push(...own);
+    if (own.length || !(doc.data instanceof Map)) continue;
+    if (name === "desktop.json") problems.push(...checkPicture(doc, wallpaperName(files), picture));
+    if (name === "android.json" && !files.has("server.json")) problems.push(...appsWithoutServer(doc));
+  }
+  return problems;
+}
+
+function checkPicture(doc: Document, name: string | null, picture: Uint8Array | null): Problem[] {
+  if (name === null) return [];
+  const base = { file: doc.file, line: doc.line(["wallpaper"]) };
+  if (!picture) {
+    return [{
+      ...base, code: "missing_file",
+      en: `the picture "${name}" is not next to desktop.json.`,
+      de: `das Bild "${name}" liegt nicht neben desktop.json.`,
+    }];
+  }
+  if (picture.length > MAX_WALLPAPER_BYTES) {
+    return [{
+      ...base, code: "too_large",
+      en: `the picture "${name}" is larger than 20 MB.`, de: `das Bild "${name}" ist größer als 20 MB.`,
+    }];
+  }
+  return isPicture(picture) ? [] : [{
+    ...base, code: "picture",
+    en: `"${name}" is not a JPEG or PNG picture.`, de: `"${name}" ist kein JPEG- oder PNG-Bild.`,
+  }];
+}
+
+function appsWithoutServer(doc: Document): Problem[] {
+  const apps = doc.data instanceof Map ? doc.data.get("apps") : null;
+  if (!Array.isArray(apps)) return [];
+  return apps.flatMap((app, index): Problem[] =>
+    app instanceof Map && app.get("source") === "server" ? [{
+      file: doc.file, line: doc.line(["apps", index, "source"]), code: "needs_server",
+      en: 'the source "server" needs server.json.', de: 'die Quelle "server" braucht server.json.',
+    }] : []);
+}
+
+// --- What goes to the tablet -------------------------------------------------------
+
+export type Role = "pupil" | "teacher";
+export interface DeviceIdentity {
+  room: string;
+  number: string;
+  role: Role;
+}
+
+/** Room, number and role of a loaded device.json, as far as they are usable. */
+export function identityFrom(bytes: Uint8Array): Partial<DeviceIdentity> {
+  const doc = tryParse("device.json", bytes);
+  if (!("data" in doc) || !(doc.data instanceof Map)) return {};
+  const text = (key: string) => {
+    const value = (doc.data as Map<string, unknown>).get(key);
+    return typeof value === "string" ? strip(value).toLowerCase() : undefined;
+  };
+  const role = text("role");
+  return {
+    ...(text("room") ? { room: text("room")! } : {}),
+    ...(text("number") ? { number: text("number")! } : {}),
+    ...(role === "teacher" || role === "pupil" ? { role } : {}),
+  };
+}
+
+/** device.json for one tablet. Other keys of a loaded device.json stay. */
+export function deviceFile(identity: DeviceIdentity, loaded?: Uint8Array): Uint8Array {
+  const doc = loaded && tryParse("device.json", loaded);
+  const base = doc && "data" in doc && doc.data instanceof Map ? Object.fromEntries(doc.data) : {};
+  const data = {
+    ...base,
+    version: 1,
+    room: strip(identity.room).toLowerCase(),
+    number: strip(identity.number).toLowerCase(),
+    role: identity.role,
+  };
+  return new TextEncoder().encode(`${JSON.stringify(data, null, 2)}\n`);
+}
+
+export const deviceName = (identity: DeviceIdentity): string =>
+  `${strip(identity.room).toLowerCase()}-${strip(identity.number).toLowerCase()}`;
+
+/** The file as plain UTF-8, whatever encoding it was saved in. Lines stay where they are. */
+export function toUtf8(name: ConfigFileName, bytes: Uint8Array): Uint8Array {
+  return new TextEncoder().encode(decode(name, bytes));
+}
+
+/** Unpacks ZIP files (the configuration editor of Goldfish OS makes one). */
+export async function unpack(files: InputFile[]): Promise<InputFile[]> {
+  const lists = await Promise.all(files.map(async (file) =>
+    /\.zip$/i.test(file.name) ? (await readZip(file.bytes)) ?? [file] : [file]));
+  return lists.flat();
+}

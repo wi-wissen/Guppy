@@ -1,7 +1,7 @@
 # Guppy – Goldfish for Android tablets
 
 The specification is `docs/SPEC.md` (German); it is the source of truth for scope and behaviour.
-Current state and decisions: `docs/STATUS.md`. The interface between the web installer and the
+Current state and decisions: `docs/STATUS.md`. Who builds what: `docs/WORK-PLAN.md`. The interface between the web installer and the
 app: `docs/SETUP-PROTOCOL.md`. Change it there first, then in both parts.
 
 ## Rules

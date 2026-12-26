@@ -1,0 +1,61 @@
+# Work plan
+
+Three Claude Code sessions build Guppy in parallel, each on its own machine; a coordinating session
+reviews and merges. Scope is `docs/SPEC.md`, all stages, without stopping before stage 1. Everything is
+tested digitally; the real tablet comes at the end.
+
+## Working together
+
+- Each session owns the paths below. Need a change elsewhere? Ask the owner's session or the coordinator.
+- Branch from `main`, small pull requests (draft until its tests pass), each leaving `main` buildable.
+  Rebase on `main` often. The coordinator merges into `main`.
+- Public Kotlin interfaces between modules are written first, in an `API.md` in the module.
+- The code committed as "work in progress" was not finished and not tested. Check it before building on it.
+- Automated tests are part of every piece. Screenshots of new screens (German, look at them, fix the
+  visuals) are uploaded by CI as artifacts and committed small (WebP or PNG, under 300 KB each) in
+  `docs/screenshots/<area>/` for the maintainer's status page.
+- Never claim something works on a real tablet. List what only a real one can show in the pull request.
+- Look into `goldfish-os` for names, colours, texts, formats and behaviour at any time.
+
+## Tracks
+
+### A: app (`android/app`, `android/e2e`, Gradle files)
+
+1. Stage 0 and 1: device owner, protections, setup provider and finish per `SETUP-PROTOCOL.md`, reset at
+   boot and on demand, lock task and kiosk (permanent and for some minutes), silent app installation and
+   updates with signer check, "Geräte-Einrichtung" behind the admin password, device test page, start
+   screen. Material 3, large-screen layout, light and dark, Goldfish colours, German and English.
+2. `android/e2e/run.sh`: on an emulator (API 30 and 36, run by CI with KVM) as real device owner through the
+   exact commands of the setup protocol: data gone after reset and reboot, protections, kiosk, lock page,
+   capture and accessibility after a reboot, update without data loss.
+3. Stages 2 to 4, Android side, on top of track C's modules: capture, encoding, input, overlay "Fernansicht
+   aktiv", all switches of the comparison table, messages, show screen, teacher tablet UI.
+4. Stage 6: desktop mode, teacher sign-in, settings from the server. Stage 7: QR setup, updates in the
+   school network.
+
+### B: installer, configuration, CI (`web`, `android/config`, `shared`, `.github`, `scripts`, README, docs)
+
+1. `:config` with its fixtures, cross-checked against the original `goldfish_config.py`; both parts use the
+   same fixtures.
+2. CI first in a minimal form (it helps everyone): Gradle wrapper validation, Android lint and unit tests,
+   web tests, then the emulator job for `android/e2e/run.sh` (API 30 and 36). `release.yml` with a protected
+   environment for `stable`, `scripts/create-signing-key.sh`, `docs/RELEASING.md`, `docs/DEVICE-TEST.md`.
+3. Web installer: Vue 3 Options API (no `setup`), Tailwind 4, TypeScript, Tango. German and English with the
+   structure of the Goldfish OS site (English at the root, German under `de/`), Material 3 look, landing
+   page plus installer, demo with a simulated tablet, retry at the failed step, `inventory.csv`.
+   End-to-end tests with Playwright.
+4. Stage 5 in a new pure JVM module `android/drives`: SMB (smbj) and WebDAV (OkHttp), tested against local
+   Samba and WebDAV servers, afterwards the DocumentsProvider and "Meine Dateien" UI together with track A.
+5. Stage 7: device list, QR code page, load test.
+
+### C: classroom (`android/classroom`, pull request in `goldfish-os`)
+
+1. Pure JVM module: messages, limits, SSH server and client (Apache MINA SSHD, Ed25519, OpenSSH
+   certificates, principal, host certificate signed by the school key), RFB 3.8 both ways, mDNS, webfilter
+   rules. The code in `goldfish-os/classroom/` is authoritative.
+2. Interoperability tests against that Python code and OpenSSH, in both directions, in CI.
+3. `goldfish-os`: the fields `platform` and `features` and the commands `reset` and `kiosk`, backward
+   compatible, with tests, as a draft pull request. Never merged by a session: the maintainer decides.
+4. Teacher logic: rooms, tiles, connections, showing the own screen encoded once for many receivers,
+   permissions until midnight. Then the school server client (pairing, sign-in, certificate, settings)
+   against the server code of `goldfish-os`, and a load test with up to 800 simulated devices.

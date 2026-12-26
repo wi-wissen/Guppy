@@ -26,5 +26,5 @@ hardware, behaviour of the manufacturer's Android, Samsung DeX, a week of lesson
 
 | Stage | State |
 | --- | --- |
-| 0, 1 | in progress |
+| 0, 1 | in progress, see `docs/WORK-PLAN.md` |
 | 2 to 7 | open |
