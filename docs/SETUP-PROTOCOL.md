@@ -10,6 +10,8 @@ The commands of the specification, in this order: `dumpsys account`, `pm list us
 `cmd appops set APP PROJECT_MEDIA allow`; `cmd appops set APP MANAGE_EXTERNAL_STORAGE allow`;
 `pm grant APP android.permission.WRITE_SECURE_SETTINGS`.
 A retry must accept a step that is already done (APP is already device owner).
+For some seconds after a start, Android 16 refuses `dpm set-device-owner` with "there are already some accounts"
+although `dumpsys account` lists none (seen on an emulator, API 36). Repeat the command for up to 30 seconds.
 
 ## Configuration
 

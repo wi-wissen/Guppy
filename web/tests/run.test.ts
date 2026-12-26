@@ -21,7 +21,7 @@ function input(more: Partial<Record<ConfigFileName, Uint8Array>> = {}, wallpaper
 function start(options: FakeOptions = {}, given = input()) {
   const tablet = new FakeTablet(options);
   const events: StepEvent[] = [];
-  const run = new SetupRun(tablet, given, (event) => events.push(event));
+  const run = new SetupRun(tablet, given, (event) => events.push(event), 0);
   const failure = () => {
     const last = events.at(-1)!;
     return last.state === "failed" ? [last.step, last.failure!.code] : null;
@@ -138,6 +138,24 @@ describe("what stops the setup", () => {
     await run.run();
     expect(failure()).toEqual(["finish", "refused"]);
     expect(events.at(-1)!.failure!.problems).toEqual([problem]);
+  });
+});
+
+describe("accounts that are none", () => {
+  const refusal = { stderr: "Not allowed to set the device owner because there are already some accounts on the device" };
+
+  it("waits while Android has not looked yet", async () => {
+    let left = 3;
+    const { run, count } = start({ override: (it) => (it.startsWith("dpm set-device-owner") && left-- > 0 ? refusal : undefined) });
+    expect(await run.run()).toBe(true);
+    expect(count("dpm set-device-owner")).toBe(4);
+  });
+
+  it("gives up some time", async () => {
+    const { run, failure, count } = start({ override: (it) => (it.startsWith("dpm set-device-owner") ? refusal : undefined) });
+    expect(await run.run()).toBe(false);
+    expect(failure()).toEqual(["owner", "accounts"]);
+    expect(count("dpm set-device-owner")).toBe(10);
   });
 });
 

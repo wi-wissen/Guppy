@@ -74,20 +74,14 @@ describe("the texts of this Android", () => {
     expect(parsePolicyDump(dump)).toEqual([]);
   });
 
-  it("DIAGNOSE", async () => {
-    const show = async (command: string) => console.log(`$ ${command}\n${allOutput(await tablet.shell(["sh", "-c", command])).slice(0, 6000)}`);
-    await show("uptime; getprop sys.boot_completed; dumpsys account | head -60");
-    await show("dumpsys device_policy | grep -iE 'account|provision|setup' | head -30; settings get secure user_setup_complete; settings get global device_provisioned");
-    for (let i = 0; i < 16; i++) {
-      const result = allOutput(await tablet.shell(["dpm", "set-device-owner", "org.example.missing/.Admin"]));
-      console.log(i * 4, "s", parseSetOwner({ stdout: result, stderr: "", exitCode: 1 }), result.split("\n").find((it) => /Exception:|Error/.test(it)));
-      await new Promise((resolve) => setTimeout(resolve, 4000));
-    }
-    await show("logcat -d | grep -iE 'DevicePolicyManager|incompatibleAcc|AccountManagerService' | tail -60");
-  }, 120_000);
-
   it("refuses what the installer expects it to refuse", async () => {
-    const owner = await tablet.shell(["dpm", "set-device-owner", "org.example.missing/.Admin"]);
+    const setOwner = () => tablet.shell(["dpm", "set-device-owner", "org.example.missing/.Admin"]);
+    let owner = await setOwner();
+    // Android 16 says "accounts" for a few seconds after the start (see run.ts).
+    for (let i = 0; i < 10 && parseSetOwner(owner) === "accounts"; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      owner = await setOwner();
+    }
     expect(parseSetOwner(owner), allOutput(owner)).toBe("unknownAdmin");
     const install = await tablet.shell(["pm", "install", "-r", FILE]);
     expect(parseInstall(install), allOutput(install)).not.toBeNull();
