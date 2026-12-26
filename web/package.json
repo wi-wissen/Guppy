@@ -14,8 +14,9 @@
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
+    "test:emulator": "vitest run --config vitest.emulator.config.ts",
     "e2e": "playwright test --trace off",
-    "screenshots": "playwright test --trace off --config playwright.screenshots.config.ts"
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
     "@yume-chan/adb": "2.6.4",

@@ -1,0 +1,96 @@
+<script lang="ts">
+import { defineComponent, type PropType } from "vue";
+import type { IconName } from "../../assets/icons";
+import type { ConfigFileName } from "../../config/checks";
+import type { Problem } from "../../config/json";
+import AppIcon from "../AppIcon.vue";
+
+export interface LoadedRow {
+  key: string;
+  name: string;
+  /** Null: a picture. */
+  target: ConfigFileName | null;
+  problems: Problem[];
+}
+
+const ICONS: Record<ConfigFileName, IconName> = {
+  "device.json": "badge", "admin.json": "key", "network.json": "wifi", "classroom.json": "school",
+  "netdrives.json": "folder_shared", "desktop.json": "bookmark", "server.json": "dns", "android.json": "apps",
+};
+
+/** Loads the configuration files and shows what is wrong with them. */
+export default defineComponent({
+  name: "FilesCard",
+  components: { AppIcon },
+  props: {
+    rows: { type: Array as PropType<LoadedRow[]>, required: true },
+    notes: { type: Array as PropType<string[]>, required: true },
+    disabled: Boolean,
+  },
+  emits: { add: (files: File[]) => files.length > 0, remove: (key: string) => key.length > 0 },
+  data: () => ({ dragging: false }),
+  methods: {
+    icon: (row: LoadedRow): IconName => (row.target ? ICONS[row.target] : "image"),
+    choose(): void {
+      (this.$refs.input as HTMLInputElement).click();
+    },
+    chosen(event: Event): void {
+      const input = event.target as HTMLInputElement;
+      const files = [...(input.files ?? [])];
+      // Empty again, so that the same corrected file can be chosen once more.
+      input.value = "";
+      if (files.length) this.$emit("add", files);
+    },
+    dropped(event: DragEvent): void {
+      this.dragging = false;
+      const files = [...(event.dataTransfer?.files ?? [])];
+      if (files.length && !this.disabled) this.$emit("add", files);
+    },
+  },
+});
+</script>
+
+<template>
+  <section class="card" aria-labelledby="files-title">
+    <h2 id="files-title" class="mb-4 text-xl">{{ $t.install.files }}</h2>
+    <div
+      class="rounded-2xl border-2 border-dashed p-5 text-center"
+      :class="dragging ? 'border-primary bg-primary-container text-on-primary-container' : 'border-outline-variant'"
+      @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="dropped"
+    >
+      <p class="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+        <span class="max-sm:hidden">{{ $t.install.filesDrop }}</span>
+        <button type="button" class="btn-tonal" :disabled="disabled" @click="choose"><AppIcon name="upload_file" />{{ $t.install.filesChoose }}</button>
+      </p>
+      <input ref="input" type="file" multiple hidden accept=".json,.zip,.jpg,.jpeg,.png,.txt" data-testid="files" @change="chosen">
+      <p class="mt-3 text-sm text-on-surface-variant">{{ $t.install.filesHint }}</p>
+    </div>
+
+    <ul v-if="rows.length" class="mt-4 grid gap-2">
+      <li v-for="row in rows" :key="row.key" class="rounded-2xl bg-surface p-3" :data-testid="`file-${row.key}`">
+        <div class="flex items-center gap-3">
+          <AppIcon :name="icon(row)" class="text-on-surface-variant" />
+          <div class="min-w-0 grow">
+            <p class="truncate font-semibold">{{ row.target ? $t.install.fileNames[row.target] : $t.install.picture }}</p>
+            <p class="truncate text-sm text-on-surface-variant">{{ row.name }}</p>
+          </div>
+          <span class="flex items-center gap-1 text-sm font-semibold" :class="row.problems.length ? 'text-error' : 'text-success'">
+            <AppIcon :name="row.problems.length ? 'error' : 'check_circle'" class="size-5" />
+            <span class="max-sm:sr-only">{{ row.problems.length ? $t.install.fileProblems(row.problems.length) : $t.install.fileOk }}</span>
+          </span>
+          <button
+            type="button" class="grid size-12 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-surface-high disabled:opacity-40"
+            :aria-label="$t.install.remove(row.name)" :disabled="disabled" @click="$emit('remove', row.key)"
+          ><AppIcon name="close" /></button>
+        </div>
+        <ul v-if="row.problems.length" class="mt-2 grid gap-1 pl-9 text-sm">
+          <li v-for="(problem, index) in row.problems" :key="index">
+            <strong v-if="problem.line">{{ $t.install.line(problem.line) }}</strong>{{ $lang === "de" ? problem.de : problem.en }}
+          </li>
+        </ul>
+      </li>
+    </ul>
+    <p v-for="note in notes" :key="note" class="mt-3 flex items-start gap-2 text-sm text-on-surface-variant"><AppIcon name="info" class="size-5" />{{ note }}</p>
+    <p class="mt-4 text-sm"><a class="link" :href="$t.install.editorUrl" target="_blank" rel="noopener">{{ $t.install.editor }}</a></p>
+  </section>
+</template>

@@ -156,6 +156,23 @@ export function identityFrom(bytes: Uint8Array): Partial<DeviceIdentity> {
   };
 }
 
+/**
+ * The problems of a loaded device.json, without those of room, number and role: the page asks for these
+ * itself. A file that cannot be read at all keeps its problem.
+ */
+export function templateProblems(loaded: Uint8Array): Problem[] {
+  const own = checkFile("device.json", loaded);
+  if ("data" in tryParse("device.json", loaded)) {
+    const filled = checkFile("device.json", deviceFile({ room: "a", number: "1", role: "pupil" }, loaded));
+    return own.filter((it) => it.code === "version" || filled.some((other) => other.en === it.en));
+  }
+  return own;
+}
+
+const NAME_PART = /^[a-z0-9]+$/;
+export const isNamePart = (text: string): boolean => NAME_PART.test(strip(text).toLowerCase());
+export const isDeviceNameShort = (identity: DeviceIdentity): boolean => deviceName(identity).length <= 63;
+
 /** device.json for one tablet. Other keys of a loaded device.json stay. */
 export function deviceFile(identity: DeviceIdentity, loaded?: Uint8Array): Uint8Array {
   const doc = loaded && tryParse("device.json", loaded);
