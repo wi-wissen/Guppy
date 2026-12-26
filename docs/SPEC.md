@@ -1,0 +1,296 @@
+# Guppy – Spezifikation
+
+27. Dez. 2026 · @Julian Dorn
+
+Guppy ist Goldfish für Android-Tablets. Die App macht aus Tablets gemeinsam genutzte Schulgeräte: Nach jedem Neustart ist alles zurückgesetzt, und die Tablets arbeiten mit Goldfish OS im selben Klassenraum zusammen.
+
+## Ziel und Grundsätze
+
+Der erste Ausbau reicht für 16 Tablets, der Aufbau trägt bis 800 an einer Schule.
+
+- **Vergisst alles:** Ein gemeinsames Gastkonto, das bei jedem Start geleert wird, wie `schule` in Goldfish OS.
+- **Läuft allein:** Regeln, Apps und WLAN liegen auf dem Tablet. Ein Schulserver ergänzt Funktionen, vorausgesetzt wird er nie.
+- **Eine App, zwei Rollen:** Schülergerät oder Lehrertablet, festgelegt bei der Einrichtung.
+- **Ein Klassenraum:** Android und Goldfish OS nutzen dasselbe Protokoll und denselben Schulschlüssel.
+- **Sichtbar:** Wer beobachtet wird, sieht „Fernansicht aktiv“, bei Steuerung „Fernsteuerung aktiv“.
+- **Eingaben prüfen:** Dateien, die Schüler:innen ändern können, gelten als unsicher und werden vollständig geprüft.
+
+## Aufbau
+
+```text
+Web-Installer (Chrome, WebUSB)
+        |  einmalig per USB: APK, Rechte, Konfiguration
+        v
++--------------- Android-App (Kotlin) ----------------+
+| Gerätemanager | Klassenraum | Meine Dateien | Start |
++-----------------------------------------------------+
+        ^  mDNS + SSH + RFB, Port 47100
+        v
+Goldfish-Geräte, Lehrerrechner und andere Tablets
+        :
+        :  freiwillig: HTTPS, Port 47110
+Schulserver (Konten, Rechte, Einstellungen)
+```
+
+| Baustein | Festlegung |
+| --- | --- |
+| Repository | Name Guppy, Unterzeile „Goldfish für Android-Tablets“; Repo `wi-wissen/guppy`; Code, Kommentare und README auf Englisch |
+| App-ID | `io.github.wi_wissen.goldfish`, unabhängig vom Produktnamen und dauerhaft gleich |
+| Sprache und Oberfläche | Kotlin, Jetpack Compose, Deutsch und Englisch |
+| Android-Version | ab Android 11 (API 30) |
+| SSH | Apache MINA SSHD, Ed25519 und OpenSSH-Zertifikate |
+| Netzlaufwerke | smbj für SMB 2 und 3, OkHttp für WebDAV |
+| Installer | statische Seite, TypeScript, Tango (`@yume-chan/adb`) |
+| Lizenz | GPL-3.0-or-later, wie Goldfish OS |
+
+## Gerätemanager
+
+Die App ist Device Owner und Startbildschirm des Tablets. Diese Teile entstehen zuerst.
+
+### Zurücksetzen beim Start
+
+1. Eine Abdeckung zeigt „Tablet wird vorbereitet“.
+2. `clearApplicationUserData` leert jede App der App-Liste, einschließlich Browser.
+3. Der gemeinsame Speicher wird geleert: Downloads, Bilder, Dokumente.
+4. Hintergrundbild, Helligkeit, Lautstärke und WLAN gehen auf die Vorgabe der Schule zurück.
+5. Die Abdeckung verschwindet, der Startbildschirm erscheint.
+
+Derselbe Ablauf startet auch ohne Neustart: über „Zurücksetzen“ auf dem Startbildschirm und aus dem Klassenraum. Die App selbst und ihre Konfiguration bleiben erhalten.
+
+### Schutz
+
+| Schutz | Umsetzung |
+| --- | --- |
+| Zurücksetzen über die Einstellungen | `DISALLOW_FACTORY_RESET` |
+| Zurücksetzen über das Recovery-Menü | Geräteschutz (FRP): nur die Google-Konten aus `android.json` schalten das Tablet wieder frei |
+| Abgesicherter Modus, neue Benutzer, neue Konten | `DISALLOW_SAFE_BOOT`, `DISALLOW_ADD_USER`, `DISALLOW_MODIFY_ACCOUNTS` |
+| USB-Debugging | nach der Einrichtung durch `DISALLOW_DEBUGGING_FEATURES` gesperrt |
+| Apps installieren oder entfernen | nur durch die App selbst |
+| App beenden | `setUserControlDisabledPackages` |
+
+### Kiosk
+
+Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzelne App oder eine Auswahl lässt sich dauerhaft in `android.json` oder für eine Stunde aus dem Klassenraum festlegen.
+
+### Apps
+
+- `android.json` nennt jede App mit Paketname, Quelle und Signatur (SHA-256 des Zertifikats).
+- Quellen sind F-Droid, eine feste Adresse des Herstellers oder der Schulserver.
+- Installation und Updates laufen still. Eine APK mit anderer Signatur wird abgelehnt.
+- Updates starten nach dem Hochfahren mit zufälliger Wartezeit, damit nicht alle Tablets zugleich laden.
+
+### Verwaltung am Gerät
+
+„Geräte-Einrichtung“ öffnet sich mit dem Admin-Passwort. Dort stehen Raum, Nummer, Rolle, WLAN, Apps, Kiosk, Version, Update-Suche und „Aus der Verwaltung entfernen“.
+
+### Konfiguration
+
+Die App liest die vorhandenen Dateien von Goldfish OS. Neu ist nur `android.json`.
+
+| Datei | Inhalt auf dem Tablet |
+| --- | --- |
+| `device.json` | Raum, Nummer, Rolle (`"role": "teacher"`) |
+| `admin.json` | Admin-Passwort, gespeichert nur als Hash |
+| `network.json` | WLAN |
+| `classroom.json` | Schulschlüssel, verschlüsselt mit dem Android Keystore |
+| `netdrives.json` | Dienste für „Meine Dateien“ |
+| `desktop.json` | Lesezeichen und Hintergrundbild |
+| `server.json` | Kopplung mit dem Schulserver |
+| `android.json` | Apps, Kiosk, Konten für den Geräteschutz, Desktop-Modus |
+
+```json
+{
+  "version": 1,
+  "apps": [
+    { "package": "org.localsend.localsend_app", "source": "fdroid" },
+    {
+      "package": "org.example.app",
+      "source": "https://downloads.example.org/app.apk",
+      "signer": "SHA-256 des Zertifikats"
+    }
+  ],
+  "kiosk": { "enabled": false, "packages": [] },
+  "factory_reset_accounts": [],
+  "desktop_mode": true
+}
+```
+
+## Web-Installer
+
+Eine statische Seite richtet Tablets über USB ein. Sie läuft in Chrome und Edge auf Windows, macOS, Linux und ChromeOS sowie in Chrome auf Android.
+
+### Ablauf für die Schule
+
+1. Tablet zurücksetzen und den Assistenten ohne Google-Konto abschließen.
+2. USB-Debugging einschalten und das Tablet anstecken.
+3. Auf der Seite „Tablet verbinden“ wählen und am Tablet „Zulassen“ antippen.
+4. Konfigurationsdateien auswählen, Raum und Nummer eintragen.
+5. „Einrichten“ klicken. Die Seite zeigt jeden Schritt mit Ergebnis.
+6. Nächstes Tablet anstecken. Die Nummer zählt hoch, die Dateien bleiben bis zum Schließen der Seite geladen.
+
+Zum Schluss bietet die Seite `inventory.csv` mit Name, Modell, Seriennummer, Version und Datum an. Die Konfiguration verlässt den Browser nur über das USB-Kabel.
+
+### Schritte des Installers
+
+`APP` steht für `io.github.wi_wissen.goldfish`.
+
+```sh
+# 1. Voraussetzungen: keine Konten, ein Benutzer, kein Device Owner
+dumpsys account
+pm list users
+dpm list-owners
+
+# 2. Die APK wird über Tango installiert, danach:
+dpm set-device-owner APP/.admin.AdminReceiver
+
+# 3. Rechte
+cmd appops set APP PROJECT_MEDIA allow
+cmd appops set APP MANAGE_EXTERNAL_STORAGE allow
+pm grant APP android.permission.WRITE_SECURE_SETTINGS
+
+# 4. Konfiguration, einmal je Datei, Inhalt über die Standardeingabe
+content write --uri content://APP.setup/device.json
+
+# 5. Abschluss: prüfen, zurücksetzen, USB-Debugging sperren
+am broadcast -n APP/.setup.FinishReceiver
+```
+
+- Den Bedienungshilfen-Dienst für Fernsteuerung und Ersatz-Bildschirmbild schaltet die App mit `WRITE_SECURE_SETTINGS` selbst ein.
+- `content://APP.setup` und `FinishReceiver` nehmen nur Aufrufe der ADB-Shell an und schließen nach der Einrichtung.
+- Jeder Schritt prüft sein Ergebnis. Bei einem Fehler nennt die Seite Ursache und Abhilfe, ein neuer Versuch setzt am selben Schritt an.
+
+## APK und Veröffentlichung
+
+- **Bau:** GitHub Actions baut und testet jeden Push. Ein Release-Tag erzeugt die signierte APK.
+- **Signatur:** Ein dauerhafter Schlüssel liegt als GitHub Secret und als verschlüsselte Offline-Kopie beim Maintainer. Alle Updates tragen dieselbe Signatur.
+- **Bezug:** GitHub Release mit `SHA256SUMS`. Der Installer liefert dieselbe APK von seiner eigenen Adresse.
+- **Kanäle:** `stable` und `testing`, wie bei Goldfish OS. Eine stabile Version gibt nur der Maintainer frei.
+- **QR-Einrichtung:** Die Aktivitäten für `GET_PROVISIONING_MODE` und `ADMIN_POLICY_COMPLIANCE` sind von Anfang an enthalten. Der Antrag auf Googles Freigabeliste nutzt die erste signierte Version.
+
+## Klassenraum in beide Richtungen
+
+Jedes Lehrergerät sieht und steuert jedes Schülergerät, gleich ob Android oder Goldfish OS.
+
+| Lehrergerät | Schüler: Goldfish OS | Schüler: Android |
+| --- | --- | --- |
+| Goldfish OS | vorhanden | Etappe 2 und 3 |
+| Android | Etappe 4 | Etappe 4 |
+
+### Protokoll
+
+Maßgeblich ist der Code in `goldfish-os/classroom/`, vor allem `goldfish_classroom.py` und `goldfish_rfb.py`.
+
+| Teil | Festlegung |
+| --- | --- |
+| Finden | mDNS `_goldfish-classroom._tcp`, TXT `room`, `seat`, `boot` |
+| Verbindung | SSH auf Port 47100, Benutzer `goldfish-classroom`, nur Ed25519 |
+| Anmeldung | Schulschlüssel oder Zertifikat mit Principal `goldfish-classroom` |
+| Gerät ausweisen | Host-Zertifikat auf den Gerätenamen, signiert mit dem Schulschlüssel |
+| Steuerkanal | SSH ohne Befehl: eine JSON-Zeile, danach `size` Bytes Daten |
+| Große Ansicht | SSH-Befehl `view watch` oder `view control`, danach RFB 3.8 |
+| Lehrerbild | SSH-Befehl `view show`, danach RFB in Gegenrichtung |
+
+Android-Geräte ergänzen ihre `state`-Nachricht um zwei Felder. Die Klassenraum-App von Goldfish OS blendet damit aus, was ein Gerät nicht anbietet; fehlen die Felder, gilt der bisherige Umfang.
+
+```json
+{ "platform": "android", "features": ["lock", "internet", "webfilter", "drives", "localsend", "storage", "media", "reboot", "reset", "kiosk", "sign", "show", "control"] }
+```
+
+Neu sind zwei Befehle: `{"cmd": "reset"}` und `{"cmd": "kiosk", "packages": ["…"], "minutes": 60}`.
+
+### Bildschirmbild auf Android
+
+- **Aufnahme:** MediaProjection, freigegeben durch den Installer. Der Bedienungshilfen-Dienst liefert Einzelbilder, wenn die Aufnahme nicht läuft.
+- **Übersicht:** WebP mit 480 Pixeln Breite, höchstens ein Bild pro Sekunde und nur bei Änderungen.
+- **Große Ansicht:** volle Auflösung, höchstens 5 Bilder pro Sekunde, etwa 1 Mbit/s.
+- **Steuern:** Tippen, Wischen und Text über den Bedienungshilfen-Dienst. Rechtsklick entspricht langem Drücken, `Esc` entspricht Zurück.
+- Ohne verbundenes Lehrergerät läuft keine Aufnahme.
+
+### Funktionsvergleich
+
+| Funktion | Goldfish OS | Android | Umsetzung auf Android |
+| --- | --- | --- | --- |
+| Kachel, Ansehen, Steuern | ja | ja | siehe oben |
+| Bildschirm sperren | ja | ja | Sperrseite im Lock Task Mode |
+| Internet sperren | ja | ja | lokaler VPN-Dienst, Schulnetz bleibt erreichbar |
+| Webfilter | ja | ja | Chrome-Richtlinien `URLBlocklist` und `URLAllowlist`, kein Inkognito |
+| Netzlaufwerke sperren | ja | ja | „Meine Dateien“ trennt und verweigert die Anmeldung |
+| LocalSend sperren | ja | ja | App wird ausgesetzt |
+| USB-Speicher und Mediengeräte sperren | ja | ja | `DISALLOW_MOUNT_PHYSICAL_MEDIA`, `DISALLOW_USB_FILE_TRANSFER` |
+| Meldungen (Frage, Fertig, …) | ja | ja | Tippen auf „Fernansicht aktiv“ |
+| Bildschirm zeigen | ja | ja | Vollbild oder Fenster |
+| Neu starten | ja | ja | `DevicePolicyManager.reboot` |
+| Zurücksetzen ohne Neustart | nein | ja | neuer Befehl `reset` |
+| Kiosk aus dem Klassenraum | nein | ja | neuer Befehl `kiosk` |
+| Ausschalten, Einschalten | ja | nein | Bildschirm sperren ersetzt das Ausschalten |
+
+### Lehrertablet
+
+- **Übersicht:** Kacheln nach Platz, große Ansicht, „Alle Geräte“ mit denselben Schaltern und Bezeichnungen wie in Goldfish OS.
+- **Eigenen Bildschirm zeigen:** Die Lehrkraft bestätigt die Android-Abfrage. Das Bild wird einmal kodiert und geht an alle Geräte, höchstens 2 Mbit/s pro Gerät.
+- **Rechte:** Ein festes Lehrertablet nutzt den Schulschlüssel. Andere Tablets erhalten nach der Anmeldung am Schulserver ein Zertifikat, das um Mitternacht endet.
+- **Schutz:** Das Lehrertablet verlangt eine Bildschirmsperre und wird nicht beim Start geleert.
+
+## Meine Dateien
+
+Die Anmeldung verbindet Laufwerke in der laufenden Gastsitzung. Das Konto auf dem Tablet wechselt dabei nicht.
+
+- **Anmelden:** Dienst wählen, Benutzername und Passwort eingeben oder „Ohne Anmeldung weiter“. Der Startbildschirm zeigt danach den Namen oder „Gast“.
+- **Laufwerke:** SMB und WebDAV aus `netdrives.json`, darunter Schulserver, Windows-Freigaben, Nextcloud und LernSax.
+- **In den Apps:** Ein `DocumentsProvider` zeigt jedes Laufwerk im Dateidialog von Android, zum Öffnen und Speichern. Für Apps ohne diesen Dialog gibt es „In Meine Dateien speichern“ im Teilen-Menü.
+- **Passwort:** bleibt nur im Arbeitsspeicher und wird nach einem Fehler nicht an weiteren Laufwerken probiert.
+- **Abmelden:** wartet laufende Übertragungen ab, trennt die Laufwerke und bietet das Zurücksetzen des Tablets an. Ein Neustart meldet immer ab.
+- **Darstellung:** Hell oder dunkel und Hintergrundbild kommen aus `.goldfish.json` im persönlichen Laufwerk, mit denselben Prüfregeln wie in Goldfish OS.
+
+## Desktop-Modus
+
+Mit Tastatur, Maus oder Bildschirm arbeitet das Tablet wie ein kleiner Schulrechner.
+
+- **Technik:** die Fensteransicht von Android ab Version 16 oder Samsung DeX. Die App nutzt, was das Tablet mitbringt.
+- **Anordnung:** Taskleiste unten und Startmenü in der Reihenfolge von Goldfish OS.
+- **Umschalten:** automatisch beim Anschließen oder von Hand auf dem Startbildschirm. `desktop_mode` in `android.json` schaltet die Funktion ab.
+- **Klassenraum:** Übersicht und große Ansicht zeigen den Bildschirm, auf dem gerade gearbeitet wird. Die Sperre deckt alle Bildschirme ab.
+- **Lehrertablet:** Die Klassenraum-Ansicht ordnet Kacheln und Leiste im Fenster wie auf dem Lehrerrechner an.
+
+## Etappen
+
+Eine Etappe ist fertig, wenn ihre Abnahme auf einem echten Tablet gelingt. Erst danach beginnt die nächste.
+
+| Etappe | Inhalt | Abnahme |
+| --- | --- | --- |
+| 0. APK-Grundlage | Repo, App-ID, Signatur, GitHub Actions, Device-Owner-Gerüst, QR-Aktivitäten | Eine signierte APK aus dem Release wird per ADB Device Owner und aktualisiert sich ohne Datenverlust |
+| 1. Gerätemanager und Web-Installer | Zurücksetzen, Schutz, Kiosk, Apps, Geräte-Einrichtung, Installer | Ein zurückgesetztes Tablet ist über Chrome eingerichtet; nach dem Neustart sind Testdateien, Browserverlauf und App-Daten weg; alles läuft ohne Server |
+| 2. Schülergerät | mDNS, SSH, Übersicht, Ansehen, Steuern, Sperren, Meldungen | Das Tablet erscheint als Kachel in der Klassenraum-App von Goldfish OS und lässt sich ansehen, steuern und sperren, auch nach einem Neustart |
+| 3. Lehrerbild und Sperren | Bildschirm empfangen, Internet, Webfilter, LocalSend, USB | Der Lehrerrechner zeigt sein Bild gleichzeitig auf Laptop und Tablet; jeder Schalter wirkt und endet beim Neustart |
+| 4. Lehrertablet | Übersicht, Ansehen, Steuern, Sperren, eigenen Bildschirm zeigen | Das Lehrertablet steuert ein Goldfish-Gerät und ein Tablet und zeigt beiden sein Bild |
+| 5. Meine Dateien | SMB, WebDAV, Dateidialog, Teilen-Menü, Darstellung | Eine Datei wird auf dem Laptop gespeichert, auf dem Tablet bearbeitet und liegt danach auf dem Laufwerk; nach dem Abmelden ist nichts mehr auf dem Tablet |
+| 6. Schulserver und Desktop-Modus | Kopplung, Lehreranmeldung, Einstellungen vom Server, Fensteransicht | Eine Lehrkraft steuert nach der Anmeldung bis Mitternacht; ein Tablet am Monitor zeigt Taskleiste und Fenster |
+| 7. Große Zahl | QR-Einrichtung, APK-Verteilung im Schulnetz, Geräteliste | 16 Tablets laufen eine Woche im Unterricht; danach Ausbau in Stufen |
+
+## Gerätetest vor Etappe 1
+
+Dieser Test entscheidet, welches Tabletmodell gekauft wird. Er läuft an einem einzelnen Gerät.
+
+- [ ] Device Owner lässt sich per ADB setzen
+- [ ] Bildschirmaufnahme startet nach einem Neustart ohne Abfrage
+- [ ] Bedienungshilfen-Dienst bleibt nach einem Neustart aktiv
+- [ ] Alle Apps der Liste lassen sich leeren
+- [ ] Reset-Sperre wirkt in den Einstellungen und über das Recovery-Menü
+- [ ] Sperrseite lässt sich nicht verlassen
+- [ ] Desktop-Modus startet am Monitor oder mit Tastatur
+
+## Arbeitsregeln für die Umsetzung
+
+- Etappen der Reihe nach umsetzen und die Abnahme mit Protokoll oder Screenshot zeigen.
+- Techniken vor dem Einbau an der aktuellen Dokumentation prüfen. Funktioniert etwas nicht, Befund und Alternative vorlegen.
+- Änderungen am Klassenraum-Protokoll gehen zuerst in `goldfish-os`, abwärtskompatibel und mit Test.
+- Schlüssel, Passwörter und WLAN-Daten kommen nie ins Repo oder in Protokolle.
+- Bezeichnungen, Farben und Symbole stammen aus Goldfish OS.
+- Antworten an den Maintainer auf Deutsch, kurz und konkret.
+
+## Grundlagen
+
+- [Goldfish OS](https://github.com/wi-wissen/goldfish-os), Stand 24. Dezember 2026
+- [Android: Lock Task Mode](https://developer.android.com/work/dpc/dedicated-devices/lock-task-mode) und [Geräteschutz nach Reset](https://developer.android.com/work/dpc/security)
+- [Tango](https://tango-adb.github.io/docs/), ADB im Browser
+- [droidVNC-NG](https://github.com/bk138/droidVNC-NG), Vorbild für Bildschirmfreigabe und Fernsteuerung

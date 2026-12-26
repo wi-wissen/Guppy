@@ -1,0 +1,26 @@
+# Guppy – Goldfish for Android tablets
+
+The specification is `docs/SPEC.md` (German); it is the source of truth for scope and behaviour.
+Current state and decisions: `docs/STATUS.md`. The interface between the web installer and the
+app: `docs/SETUP-PROTOCOL.md`. Change it there first, then in both parts.
+
+## Rules
+
+- Implement the stages in order. A stage is finished only when its acceptance succeeds on a real
+  tablet and is shown with a log or screenshot. Only then does the next stage begin.
+- Check a technique against current documentation before building on it. If something does not
+  work as specified, report the finding and an alternative; do not silently change scope.
+- Changes to the classroom protocol go to `goldfish-os` first, backward compatible, with a test.
+- Keys, passwords and Wi-Fi data never go into the repository or into logs.
+- Names, colours and icons come from Goldfish OS (orange #F5821F, amber #FFB000, navy #1B2B4B,
+  light #F2F4F8).
+- Code, comments, README and commit messages are English. Answer the maintainer in German,
+  short and concrete. The UI is German and English.
+- Only the maintainer releases a stable version.
+
+## Layout
+
+- `android/` Gradle project: `:app` (Compose app), `:config` (pure JVM: parsing and checks)
+- `web/` web installer: Vite, Vue 3, Tailwind 4, TypeScript, Tango
+- `shared/config-fixtures/` valid and invalid configuration files both parts are tested against
+- `branding/` logo
