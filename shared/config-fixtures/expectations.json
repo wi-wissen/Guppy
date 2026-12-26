@@ -1,0 +1,1906 @@
+{
+  "format": 1,
+  "files": [
+    {
+      "file": "valid/device.json",
+      "as": "device.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/device-teacher.json",
+      "as": "device.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/device-longest-name.json",
+      "as": "device.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/device-bom.json",
+      "as": "device.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/device-utf16le-crlf.json",
+      "as": "device.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/device-utf16be.json",
+      "as": "device.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/device-key-twice.json",
+      "as": "device.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/admin.json",
+      "as": "admin.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/admin-hashes.json",
+      "as": "admin.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/network.json",
+      "as": "network.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/network-open.json",
+      "as": "network.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/network-stored.json",
+      "as": "network.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/network-none.json",
+      "as": "network.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/classroom-test-only-key.json",
+      "as": "classroom.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/classroom-crlf-test-only-key.json",
+      "as": "classroom.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/netdrives.json",
+      "as": "netdrives.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/netdrives-bare-list.json",
+      "as": "netdrives.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/desktop.json",
+      "as": "desktop.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/desktop-empty.json",
+      "as": "desktop.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/server.json",
+      "as": "server.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/android.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "valid/android-defaults.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "valid/android-kiosk-off.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "valid/android-ipv6.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/encoding-latin1.json",
+      "as": "network.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "encoding",
+          "en": "the file is not saved as UTF-8. Save it again with the encoding UTF-8.",
+          "de": "die Datei ist nicht als UTF-8 gespeichert. Bitte mit der Codierung UTF-8 neu speichern."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/encoding-utf16-no-bom.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 0,
+          "code": "encoding",
+          "en": "the file is saved as UTF-16 without a byte order mark. Open it in an editor and save it again with the encoding UTF-8.",
+          "de": "die Datei ist als UTF-16 ohne Byte-Order-Mark gespeichert. Bitte im Editor öffnen und mit der Codierung UTF-8 neu speichern."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/encoding-utf16-damaged.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "encoding",
+          "en": "the file is saved as UTF-16 but is damaged. Save it again with the encoding UTF-8.",
+          "de": "die Datei ist als UTF-16 gespeichert, aber beschädigt. Bitte mit der Codierung UTF-8 neu speichern."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/encoding-utf32.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 0,
+          "code": "encoding",
+          "en": "the file is not saved as UTF-8. Save it again with the encoding UTF-8.",
+          "de": "die Datei ist nicht als UTF-8 gespeichert. Bitte mit der Codierung UTF-8 neu speichern."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/encoding-overlong.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 1,
+          "code": "encoding",
+          "en": "the file is not saved as UTF-8. Save it again with the encoding UTF-8.",
+          "de": "die Datei ist nicht als UTF-8 gespeichert. Bitte mit der Codierung UTF-8 neu speichern."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/empty.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 0,
+          "code": "empty_file",
+          "en": "the file is empty.",
+          "de": "die Datei ist leer."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/only-spaces.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 0,
+          "code": "empty_file",
+          "en": "the file is empty.",
+          "de": "die Datei ist leer."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-trailing-comma.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 15: a comma too many before } or ].",
+          "de": "das JSON ist in Spalte 15 ungültig: ein Komma zu viel vor } oder ]."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-trailing-comma-list.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 4: a comma too many before } or ].",
+          "de": "das JSON ist in Spalte 4 ungültig: ein Komma zu viel vor } oder ]."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-two-commas.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 16: expected a name in quotation marks (a comma too many?).",
+          "de": "das JSON ist in Spalte 16 ungültig: hier fehlt ein Name in Anführungszeichen (ein Komma zu viel?)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-no-value.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 11: expected a value (a comma too many, or a value missing?).",
+          "de": "das JSON ist in Spalte 11 ungültig: hier fehlt ein Wert (ein Komma zu viel oder ein fehlender Wert?)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-no-comma.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 3: expected a comma (a comma or a quotation mark missing?).",
+          "de": "das JSON ist in Spalte 3 ungültig: hier fehlt ein Komma (ein fehlendes Komma oder Anführungszeichen?)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-no-colon.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 13: expected a colon after the name.",
+          "de": "das JSON ist in Spalte 13 ungültig: hier fehlt ein Doppelpunkt nach dem Namen."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-single-quotes.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 3: expected a name in quotation marks (a comma too many?).",
+          "de": "das JSON ist in Spalte 3 ungültig: hier fehlt ein Name in Anführungszeichen (ein Komma zu viel?)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-open-text.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 11: a text without closing quotation mark.",
+          "de": "das JSON ist in Spalte 11 ungültig: ein Text ohne schließendes Anführungszeichen."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-line-break-in-text.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 14: a line break or tab inside a text.",
+          "de": "das JSON ist in Spalte 14 ungültig: ein Zeilenumbruch oder Tabulator innerhalb eines Textes."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-tab-in-text.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 11: a line break or tab inside a text.",
+          "de": "das JSON ist in Spalte 11 ungültig: ein Zeilenumbruch oder Tabulator innerhalb eines Textes."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-backslash.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 18: a backslash \\ inside a text (write \\\\).",
+          "de": "das JSON ist in Spalte 18 ungültig: ein Backslash \\ innerhalb eines Textes (\\\\ schreiben)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-short-unicode-escape.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 10: Invalid \\uXXXX escape.",
+          "de": "das JSON ist in Spalte 10 ungültig: Invalid \\uXXXX escape."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-text-after-end.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 4,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 1: more text after the end of the JSON (a { or [ too many?).",
+          "de": "das JSON ist in Spalte 1 ungültig: weiterer Text nach dem Ende des JSON (ein { oder [ zu viel?)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-comment.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 1,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 1: expected a value (a comma too many, or a value missing?).",
+          "de": "das JSON ist in Spalte 1 ungültig: hier fehlt ein Wert (ein Komma zu viel oder ein fehlender Wert?)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-leading-zero.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 15: expected a comma (a comma or a quotation mark missing?).",
+          "de": "das JSON ist in Spalte 15 ungültig: hier fehlt ein Komma (ein fehlendes Komma oder Anführungszeichen?)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-plus-sign.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 14: expected a value (a comma too many, or a value missing?).",
+          "de": "das JSON ist in Spalte 14 ungültig: hier fehlt ein Wert (ein Komma zu viel oder ein fehlender Wert?)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-cut-off.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 16: expected a name in quotation marks (a comma too many?).",
+          "de": "das JSON ist in Spalte 16 ungültig: hier fehlt ein Name in Anführungszeichen (ein Komma zu viel?)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-form-feed.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 1: expected a name in quotation marks (a comma too many?).",
+          "de": "das JSON ist in Spalte 1 ungültig: hier fehlt ein Name in Anführungszeichen (ein Komma zu viel?)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-word.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 8: expected a value (a comma too many, or a value missing?).",
+          "de": "das JSON ist in Spalte 8 ungültig: hier fehlt ein Wert (ein Komma zu viel oder ein fehlender Wert?)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/syntax-half-character-pair.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "syntax",
+          "en": "the JSON is not valid in column 16: half of a \\u character pair.",
+          "de": "das JSON ist in Spalte 16 ungültig: die Hälfte eines \\u-Zeichenpaars."
+        }
+      ],
+      "goldfish": "stricter"
+    },
+    {
+      "file": "invalid/too-deep.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 65,
+          "code": "too_deep",
+          "en": "more than 64 objects and lists inside each other.",
+          "de": "mehr als 64 ineinander verschachtelte Objekte und Listen."
+        }
+      ],
+      "goldfish": "stricter"
+    },
+    {
+      "file": "invalid/not-an-object.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 1,
+          "code": "type",
+          "en": "the file must be an object { ... }.",
+          "de": "die Datei muss ein Objekt { ... } sein."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/text-only.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "type",
+          "en": "the file must be an object { ... }.",
+          "de": "die Datei muss ein Objekt { ... } sein."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/version-missing.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "version",
+          "en": "\"version\": 1 is missing.",
+          "de": "\"version\": 1 fehlt."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/version-2.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "version",
+          "en": "version 2 is not known to this system (it knows version 1).",
+          "de": "Version 2 kennt dieses System nicht (es kennt Version 1)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/version-text.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "version",
+          "en": "version \"it's\" is not known to this system (it knows version 1).",
+          "de": "Version \"it's\" kennt dieses System nicht (es kennt Version 1)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/version-null.json",
+      "as": "network.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "version",
+          "en": "version None is not known to this system (it knows version 1).",
+          "de": "Version None kennt dieses System nicht (es kennt Version 1)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/device-wrong-values.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 8,
+          "code": "unknown_key",
+          "en": "unknown key \"colour\" (allowed: version, room, number, role, login, cache, server, updates).",
+          "de": "unbekannter Schlüssel \"colour\" (erlaubt: version, room, number, role, login, cache, server, updates)."
+        },
+        {
+          "line": 5,
+          "code": "value",
+          "en": "\"role\" is \"teacher\" or \"pupil\", not \"admin\".",
+          "de": "\"role\" ist \"teacher\" oder \"pupil\", nicht \"admin\"."
+        },
+        {
+          "line": 6,
+          "code": "value",
+          "en": "\"login\" is \"automatic\" or \"screen\", not \"x\".",
+          "de": "\"login\" ist \"automatic\" oder \"screen\", nicht \"x\"."
+        },
+        {
+          "line": 7,
+          "code": "value",
+          "en": "\"updates\" is \"stable\", \"testing\" or a version such as 2026.12.20.1, not \"2026.1.1\".",
+          "de": "\"updates\" ist \"stable\", \"testing\" oder eine Version wie 2026.12.20.1, nicht \"2026.1.1\"."
+        },
+        {
+          "line": 3,
+          "code": "value",
+          "en": "\"room\" may only contain letters a-z and digits.",
+          "de": "\"room\" darf nur Buchstaben a-z und Ziffern enthalten."
+        },
+        {
+          "line": 4,
+          "code": "value",
+          "en": "\"number\" may only contain letters a-z and digits.",
+          "de": "\"number\" darf nur Buchstaben a-z und Ziffern enthalten."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/device-wrong-types.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 6,
+          "code": "type",
+          "en": "\"cache\" must be true or false.",
+          "de": "\"cache\" muss true oder false sein."
+        },
+        {
+          "line": 7,
+          "code": "type",
+          "en": "\"server\" must be true or false.",
+          "de": "\"server\" muss true oder false sein."
+        },
+        {
+          "line": 5,
+          "code": "type",
+          "en": "\"role\" must be a text in quotation marks.",
+          "de": "\"role\" muss ein Text in Anführungszeichen sein."
+        },
+        {
+          "line": 3,
+          "code": "type",
+          "en": "\"room\" must be a text in quotation marks.",
+          "de": "\"room\" muss ein Text in Anführungszeichen sein."
+        },
+        {
+          "line": 4,
+          "code": "type",
+          "en": "\"number\" must be a text in quotation marks.",
+          "de": "\"number\" muss ein Text in Anführungszeichen sein."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/device-missing-keys.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 1,
+          "code": "missing_key",
+          "en": "\"room\" is missing.",
+          "de": "\"room\" fehlt."
+        },
+        {
+          "line": 1,
+          "code": "missing_key",
+          "en": "\"number\" is missing.",
+          "de": "\"number\" fehlt."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/device-empty.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "empty",
+          "en": "\"room\" is empty.",
+          "de": "\"room\" ist leer."
+        },
+        {
+          "line": 4,
+          "code": "empty",
+          "en": "\"number\" is empty.",
+          "de": "\"number\" ist leer."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/device-long-name.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 1,
+          "code": "value",
+          "en": "the device name <room>-<number> is longer than 63 characters.",
+          "de": "der Gerätename <Raum>-<Nummer> ist länger als 63 Zeichen."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/device-line-break.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "value",
+          "en": "\"updates\" is \"stable\", \"testing\" or a version such as 2026.12.20.1, not \"2026.12.20.1 \".",
+          "de": "\"updates\" ist \"stable\", \"testing\" oder eine Version wie 2026.12.20.1, nicht \"2026.12.20.1 \"."
+        }
+      ],
+      "goldfish": "stricter"
+    },
+    {
+      "file": "invalid/admin-example.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "example",
+          "en": "\"password\" is still the example value \"change-me\".",
+          "de": "\"password\" ist noch der Beispielwert \"change-me\"."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/admin-empty.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "empty",
+          "en": "\"password\" is empty.",
+          "de": "\"password\" ist leer."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/admin-missing.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 1,
+          "code": "missing_key",
+          "en": "\"password\" is missing.",
+          "de": "\"password\" fehlt."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/admin-hash-and-password.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 4,
+          "code": "unknown_key",
+          "en": "unknown key \"password_hash\" (allowed: version, password).",
+          "de": "unbekannter Schlüssel \"password_hash\" (erlaubt: version, password)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/admin-wrong-hashes.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "value",
+          "en": "\"password_hash\" is not a password hash.",
+          "de": "\"password_hash\" ist kein Passwort-Hash."
+        },
+        {
+          "line": 4,
+          "code": "value",
+          "en": "\"boot_hash\" is not a boot menu password hash.",
+          "de": "\"boot_hash\" ist kein Hash eines Startmenü-Passworts."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/network-short-password.json",
+      "as": "network.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 5,
+          "code": "value",
+          "en": "a WPA Wi-Fi password has 8 to 63 characters (\"\" for an open network).",
+          "de": "ein WPA-WLAN-Passwort hat 8 bis 63 Zeichen (\"\" für ein offenes Netz)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/network-long.json",
+      "as": "network.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 4,
+          "code": "value",
+          "en": "the Wi-Fi name is longer than 32 bytes.",
+          "de": "der WLAN-Name ist länger als 32 Byte."
+        },
+        {
+          "line": 5,
+          "code": "value",
+          "en": "a WPA Wi-Fi password has 8 to 63 characters (\"\" for an open network).",
+          "de": "ein WPA-WLAN-Passwort hat 8 bis 63 Zeichen (\"\" für ein offenes Netz)."
+        },
+        {
+          "line": 6,
+          "code": "type",
+          "en": "\"hidden\" must be true or false.",
+          "de": "\"hidden\" muss true oder false sein."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/network-no-ssid.json",
+      "as": "network.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 4,
+          "code": "unknown_key",
+          "en": "unknown key \"name\" (allowed: ssid, password, hidden).",
+          "de": "unbekannter Schlüssel \"name\" (erlaubt: ssid, password, hidden)."
+        },
+        {
+          "line": 3,
+          "code": "missing_key",
+          "en": "\"ssid\" is missing.",
+          "de": "\"ssid\" fehlt."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/network-wifi-text.json",
+      "as": "network.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "type",
+          "en": "\"wifi\" must be an object { ... }.",
+          "de": "\"wifi\" muss ein Objekt { ... } sein."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-example.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "example",
+          "en": "\"private_key\" is still the example value. Generate the school key with the configuration editor (\"Generate key\").",
+          "de": "\"private_key\" ist noch der Beispielwert. Den Schulschlüssel mit dem Konfigurationseditor erzeugen (\"Schlüssel erzeugen\")."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-empty.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "empty",
+          "en": "\"private_key\" is empty.",
+          "de": "\"private_key\" ist leer."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-text.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "key_format",
+          "en": "\"private_key\": the key must start with -----BEGIN OPENSSH PRIVATE KEY----- and end with -----END OPENSSH PRIVATE KEY-----.",
+          "de": "\"private_key\": der Schlüssel muss mit -----BEGIN OPENSSH PRIVATE KEY----- beginnen und mit -----END OPENSSH PRIVATE KEY----- enden."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-passphrase-test-only-key.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "key_format",
+          "en": "\"private_key\": the key is protected with a passphrase. Create it without one (the configuration editor does, or ssh-keygen -N \"\").",
+          "de": "\"private_key\": der Schlüssel ist mit einer Passphrase geschützt. Bitte ohne erzeugen (der Konfigurationseditor tut das, oder ssh-keygen -N \"\")."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-rsa-test-only-key.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "key_format",
+          "en": "\"private_key\": the key is not an Ed25519 key (ssh-keygen -t ed25519).",
+          "de": "\"private_key\": der Schlüssel ist kein Ed25519-Schlüssel (ssh-keygen -t ed25519)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-one-line-missing-test-only-key.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "key_format",
+          "en": "\"private_key\": the key contains characters that do not belong to it (copied completely?).",
+          "de": "\"private_key\": der Schlüssel enthält Zeichen, die nicht dazugehören (vollständig kopiert?)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-foreign-characters-test-only-key.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "key_format",
+          "en": "\"private_key\": the key contains characters that do not belong to it (copied completely?).",
+          "de": "\"private_key\": der Schlüssel enthält Zeichen, die nicht dazugehören (vollständig kopiert?)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-no-end-test-only-key.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "key_format",
+          "en": "\"private_key\": the key must start with -----BEGIN OPENSSH PRIVATE KEY----- and end with -----END OPENSSH PRIVATE KEY-----.",
+          "de": "\"private_key\": der Schlüssel muss mit -----BEGIN OPENSSH PRIVATE KEY----- beginnen und mit -----END OPENSSH PRIVATE KEY----- enden."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-not-openssh.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "key_format",
+          "en": "\"private_key\": this is not an OpenSSH private key.",
+          "de": "\"private_key\": das ist kein privater OpenSSH-Schlüssel."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-two-keys-test-only-key.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "key_format",
+          "en": "\"private_key\": the file must hold exactly one key.",
+          "de": "\"private_key\": die Datei muss genau einen Schlüssel enthalten."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-cut-off-test-only-key.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "key_format",
+          "en": "\"private_key\": the key is cut off.",
+          "de": "\"private_key\": der Schlüssel ist abgeschnitten."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-damaged-test-only-key.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "key_format",
+          "en": "\"private_key\": the key is damaged.",
+          "de": "\"private_key\": der Schlüssel ist beschädigt."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-trailing-bytes-test-only-key.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "key_format",
+          "en": "\"private_key\": the key is damaged.",
+          "de": "\"private_key\": der Schlüssel ist beschädigt."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/netdrives-addresses.json",
+      "as": "netdrives.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "value",
+          "en": "\"smb://server/a b\" contains a space (write it as %20).",
+          "de": "\"smb://server/a b\" enthält ein Leerzeichen (als %20 schreiben)."
+        },
+        {
+          "line": 3,
+          "code": "value",
+          "en": "\"smb://server/{name}\": only the placeholder {user} is allowed.",
+          "de": "\"smb://server/{name}\": nur der Platzhalter {user} ist erlaubt."
+        },
+        {
+          "line": 4,
+          "code": "value",
+          "en": "\"ftp://server/\" is not an smb://, dav:// or davs:// address with a server.",
+          "de": "\"ftp://server/\" ist keine smb://-, dav://- oder davs://-Adresse mit Server."
+        },
+        {
+          "line": 5,
+          "code": "value",
+          "en": "\"//server/share\" is not an smb://, dav:// or davs:// address with a server.",
+          "de": "\"//server/share\" ist keine smb://-, dav://- oder davs://-Adresse mit Server."
+        },
+        {
+          "line": 6,
+          "code": "value",
+          "en": "\"smb://\" is not an smb://, dav:// or davs:// address with a server.",
+          "de": "\"smb://\" ist keine smb://-, dav://- oder davs://-Adresse mit Server."
+        },
+        {
+          "line": 7,
+          "code": "value",
+          "en": "\"dav://server:80a/\": the port is not a number.",
+          "de": "\"dav://server:80a/\": der Port ist keine Zahl."
+        },
+        {
+          "line": 8,
+          "code": "value",
+          "en": "\"dav://server:65536/\": the port is not a number.",
+          "de": "\"dav://server:65536/\": der Port ist keine Zahl."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/netdrives-query.json",
+      "as": "netdrives.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "value",
+          "en": "\"davs://server/?…\" must not contain ? or #.",
+          "de": "\"davs://server/?…\" darf kein ? und kein # enthalten."
+        },
+        {
+          "line": 3,
+          "code": "value",
+          "en": "\"dav://server/#…\" must not contain ? or #.",
+          "de": "\"dav://server/#…\" darf kein ? und kein # enthalten."
+        }
+      ],
+      "goldfish": "stricter"
+    },
+    {
+      "file": "invalid/netdrives-user-name.json",
+      "as": "netdrives.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "value",
+          "en": "\"smb://…@server/a\" contains a user name (use {user} in the path).",
+          "de": "\"smb://…@server/a\" enthält einen Benutzernamen ({user} im Pfad verwenden)."
+        }
+      ],
+      "goldfish": "stricter"
+    },
+    {
+      "file": "invalid/netdrives-bracket.json",
+      "as": "netdrives.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "value",
+          "en": "\"dav://[server/a\" is not an smb://, dav:// or davs:// address with a server.",
+          "de": "\"dav://[server/a\" ist keine smb://-, dav://- oder davs://-Adresse mit Server."
+        }
+      ],
+      "goldfish": "stricter"
+    },
+    {
+      "file": "invalid/netdrives-structure.json",
+      "as": "netdrives.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 6,
+          "code": "value",
+          "en": "\"a b\" is not a domain name (letters, digits, \".\", \"-\").",
+          "de": "\"a b\" ist kein Domänenname (Buchstaben, Ziffern, \".\", \"-\")."
+        },
+        {
+          "line": 7,
+          "code": "empty",
+          "en": "\"drives\" is empty.",
+          "de": "\"drives\" ist leer."
+        },
+        {
+          "line": 10,
+          "code": "duplicate",
+          "en": "the service \"A\" is listed twice.",
+          "de": "der Dienst \"A\" steht doppelt in der Liste."
+        },
+        {
+          "line": 22,
+          "code": "type",
+          "en": "\"2\" must be an object { ... }.",
+          "de": "\"2\" muss ein Objekt { ... } sein."
+        },
+        {
+          "line": 26,
+          "code": "unknown_key",
+          "en": "unknown key \"title\" (allowed: name, domain, drives).",
+          "de": "unbekannter Schlüssel \"title\" (erlaubt: name, domain, drives)."
+        },
+        {
+          "line": 25,
+          "code": "missing_key",
+          "en": "\"name\" is missing.",
+          "de": "\"name\" fehlt."
+        },
+        {
+          "line": 25,
+          "code": "missing_key",
+          "en": "\"drives\" is missing.",
+          "de": "\"drives\" fehlt."
+        },
+        {
+          "line": 28,
+          "code": "type",
+          "en": "\"3\" must be an object { ... }.",
+          "de": "\"3\" muss ein Objekt { ... } sein."
+        },
+        {
+          "line": 20,
+          "code": "duplicate",
+          "en": "only one drive can be the personal one (\"personal\": true).",
+          "de": "nur ein Laufwerk kann das persönliche sein (\"personal\": true)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/netdrives-empty.json",
+      "as": "netdrives.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "empty",
+          "en": "\"services\" is empty (leave the file out for no network drives).",
+          "de": "\"services\" ist leer (ohne Netzlaufwerke die Datei weglassen)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/netdrives-empty-list.json",
+      "as": "netdrives.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 1,
+          "code": "empty",
+          "en": "the list is empty (leave the file out for no network drives).",
+          "de": "die Liste ist leer (ohne Netzlaufwerke die Datei weglassen)."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/netdrives-no-services.json",
+      "as": "netdrives.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 1,
+          "code": "missing_key",
+          "en": "\"services\" is missing.",
+          "de": "\"services\" fehlt."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/desktop-values.json",
+      "as": "desktop.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 5,
+          "code": "empty",
+          "en": "\"title\" is empty.",
+          "de": "\"title\" ist leer."
+        },
+        {
+          "line": 6,
+          "code": "value",
+          "en": "\"example.org\" is not an http:// or https:// address.",
+          "de": "\"example.org\" ist keine http://- oder https://-Adresse."
+        },
+        {
+          "line": 8,
+          "code": "missing_key",
+          "en": "\"title\" is missing.",
+          "de": "\"title\" fehlt."
+        },
+        {
+          "line": 9,
+          "code": "value",
+          "en": "\"https://a b\" is not an http:// or https:// address.",
+          "de": "\"https://a b\" ist keine http://- oder https://-Adresse."
+        },
+        {
+          "line": 11,
+          "code": "type",
+          "en": "\"2\" must be an object { ... }.",
+          "de": "\"2\" muss ein Objekt { ... } sein."
+        },
+        {
+          "line": 13,
+          "code": "value",
+          "en": "\"wallpaper\" is the file name of a picture next to desktop.json, without a folder.",
+          "de": "\"wallpaper\" ist der Dateiname eines Bildes neben desktop.json, ohne Ordner."
+        },
+        {
+          "line": 17,
+          "code": "unknown_key",
+          "en": "unknown key \"wheel\" (allowed: touchpad_speed, mouse_speed).",
+          "de": "unbekannter Schlüssel \"wheel\" (erlaubt: touchpad_speed, mouse_speed)."
+        },
+        {
+          "line": 15,
+          "code": "value",
+          "en": "\"touchpad_speed\" is a number from -1.0 to 1.0.",
+          "de": "\"touchpad_speed\" ist eine Zahl von -1.0 bis 1.0."
+        },
+        {
+          "line": 16,
+          "code": "type",
+          "en": "\"mouse_speed\" must be a number.",
+          "de": "\"mouse_speed\" muss eine Zahl sein."
+        },
+        {
+          "line": 19,
+          "code": "value",
+          "en": "\"layout\" is \"taskbar\" or \"dock\", not \"windows\".",
+          "de": "\"layout\" ist \"taskbar\" oder \"dock\", nicht \"windows\"."
+        },
+        {
+          "line": 21,
+          "code": "value",
+          "en": "\"style\" is \"light\" or \"dark\", not \"grey\".",
+          "de": "\"style\" ist \"light\" oder \"dark\", nicht \"grey\"."
+        },
+        {
+          "line": 22,
+          "code": "value",
+          "en": "\"accent\" is one of blue, teal, green, yellow, orange, red, pink, purple, slate, not \"brown\".",
+          "de": "\"accent\" ist eine von blue, teal, green, yellow, orange, red, pink, purple, slate, nicht \"brown\"."
+        },
+        {
+          "line": 23,
+          "code": "value",
+          "en": "\"wallpaper\" is the name of a picture of the selection (for example \"beach\"), not \"Beach.jpg\".",
+          "de": "\"wallpaper\" ist der Name eines Bildes der Auswahl (zum Beispiel \"beach\"), nicht \"Beach.jpg\"."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/desktop-not-a-number.json",
+      "as": "desktop.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "value",
+          "en": "\"touchpad_speed\" is a number from -1.0 to 1.0.",
+          "de": "\"touchpad_speed\" ist eine Zahl von -1.0 bis 1.0."
+        },
+        {
+          "line": 3,
+          "code": "value",
+          "en": "\"mouse_speed\" is a number from -1.0 to 1.0.",
+          "de": "\"mouse_speed\" ist eine Zahl von -1.0 bis 1.0."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/desktop-hidden-picture.json",
+      "as": "desktop.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "value",
+          "en": "\"wallpaper\" is the file name of a picture next to desktop.json, without a folder.",
+          "de": "\"wallpaper\" ist der Dateiname eines Bildes neben desktop.json, ohne Ordner."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/desktop-secret-address.json",
+      "as": "desktop.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 6,
+          "code": "value",
+          "en": "\"ftp://…@server/?…\" is not an http:// or https:// address.",
+          "de": "\"ftp://…@server/?…\" ist keine http://- oder https://-Adresse."
+        }
+      ],
+      "goldfish": "stricter"
+    },
+    {
+      "file": "invalid/server-example.json",
+      "as": "server.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "example",
+          "en": "\"key\" is still the example value. Generate the school's pairing key with the configuration editor (\"Generate key\").",
+          "de": "\"key\" ist noch der Beispielwert. Den Verbindungsschlüssel der Schule mit dem Konfigurationseditor erzeugen (\"Schlüssel erzeugen\")."
+        },
+        {
+          "line": 4,
+          "code": "value",
+          "en": "\"server\" is the device name of the school server, for example r12-01.",
+          "de": "\"server\" ist der Gerätename des Schulservers, zum Beispiel r12-01."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/server-key.json",
+      "as": "server.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "key_format",
+          "en": "\"key\" is the school's pairing key: 32 random bytes in base64 (44 characters), from the configuration editor or \"openssl rand -base64 32\".",
+          "de": "\"key\" ist der Verbindungsschlüssel der Schule: 32 Zufallsbytes in Base64 (44 Zeichen), aus dem Konfigurationseditor oder von \"openssl rand -base64 32\"."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/android-apps.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 5,
+          "code": "value",
+          "en": "\"localsend\" is not the package name of an Android app (for example org.example.app).",
+          "de": "\"localsend\" ist kein Paketname einer Android-App (zum Beispiel org.example.app)."
+        },
+        {
+          "line": 9,
+          "code": "value",
+          "en": "Guppy updates itself; leave it out of \"apps\".",
+          "de": "Guppy aktualisiert sich selbst und gehört nicht in \"apps\"."
+        },
+        {
+          "line": 14,
+          "code": "value",
+          "en": "\"http://example.org/a.apk\" is not \"fdroid\", \"server\" or an https:// address without a user name and without #.",
+          "de": "\"http://example.org/a.apk\" ist nicht \"fdroid\", \"server\" oder eine https://-Adresse ohne Benutzernamen und ohne #."
+        },
+        {
+          "line": 18,
+          "code": "duplicate",
+          "en": "the app \"org.example.a\" is listed twice.",
+          "de": "die App \"org.example.a\" steht doppelt in der Liste."
+        },
+        {
+          "line": 19,
+          "code": "value",
+          "en": "\"https://…@example.org/a.apk?…\" is not \"fdroid\", \"server\" or an https:// address without a user name and without #.",
+          "de": "\"https://…@example.org/a.apk?…\" ist nicht \"fdroid\", \"server\" oder eine https://-Adresse ohne Benutzernamen und ohne #."
+        },
+        {
+          "line": 20,
+          "code": "value",
+          "en": "\"signer\" is the SHA-256 fingerprint of the signing certificate: 64 digits 0-9 and a-f, with or without colons.",
+          "de": "\"signer\" ist der SHA-256-Fingerabdruck des Signaturzertifikats: 64 Zeichen 0-9 und a-f, mit oder ohne Doppelpunkte."
+        },
+        {
+          "line": 22,
+          "code": "missing_key",
+          "en": "\"signer\" is missing (only apps from \"fdroid\" do without it).",
+          "de": "\"signer\" fehlt (nur Apps von \"fdroid\" brauchen es nicht)."
+        },
+        {
+          "line": 26,
+          "code": "missing_key",
+          "en": "\"signer\" is missing (only apps from \"fdroid\" do without it).",
+          "de": "\"signer\" fehlt (nur Apps von \"fdroid\" brauchen es nicht)."
+        },
+        {
+          "line": 33,
+          "code": "unknown_key",
+          "en": "unknown key \"name\" (allowed: package, source, signer).",
+          "de": "unbekannter Schlüssel \"name\" (erlaubt: package, source, signer)."
+        },
+        {
+          "line": 31,
+          "code": "value",
+          "en": "\"org.example.d; reboot\" is not the package name of an Android app (for example org.example.app).",
+          "de": "\"org.example.d; reboot\" ist kein Paketname einer Android-App (zum Beispiel org.example.app)."
+        },
+        {
+          "line": 35,
+          "code": "type",
+          "en": "\"7\" must be an object { ... }.",
+          "de": "\"7\" muss ein Objekt { ... } sein."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-kiosk-empty.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 5,
+          "code": "empty",
+          "en": "the kiosk is enabled, but \"packages\" names no app.",
+          "de": "der Kiosk ist eingeschaltet, aber \"packages\" nennt keine App."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-kiosk-no-packages.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "empty",
+          "en": "the kiosk is enabled, but \"packages\" names no app.",
+          "de": "der Kiosk ist eingeschaltet, aber \"packages\" nennt keine App."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-kiosk.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "missing_key",
+          "en": "\"enabled\" is missing.",
+          "de": "\"enabled\" fehlt."
+        },
+        {
+          "line": 6,
+          "code": "duplicate",
+          "en": "the app \"org.example.a\" is listed twice.",
+          "de": "die App \"org.example.a\" steht doppelt in der Liste."
+        },
+        {
+          "line": 7,
+          "code": "value",
+          "en": "\"x\" is not the package name of an Android app (for example org.example.app).",
+          "de": "\"x\" ist kein Paketname einer Android-App (zum Beispiel org.example.app)."
+        },
+        {
+          "line": 8,
+          "code": "type",
+          "en": "\"3\" must be a text in quotation marks.",
+          "de": "\"3\" muss ein Text in Anführungszeichen sein."
+        },
+        {
+          "line": 11,
+          "code": "type",
+          "en": "\"desktop_mode\" must be true or false.",
+          "de": "\"desktop_mode\" muss true oder false sein."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-accounts.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 4,
+          "code": "value",
+          "en": "Android needs the numeric Google account ID here, not the e-mail address. The account's owner finds it with \"people.get\" for people/me in Google's People API: the digits after \"people/\".",
+          "de": "Android braucht hier die Nummer des Google-Kontos (Google-Konto-ID), nicht die E-Mail-Adresse. Wer das Konto besitzt, findet sie mit \"people.get\" für people/me in Googles People API: die Ziffern hinter \"people/\"."
+        },
+        {
+          "line": 5,
+          "code": "value",
+          "en": "a Google account ID has only digits (usually 21), without \"people/\".",
+          "de": "eine Google-Konto-ID besteht nur aus Ziffern (meist 21), ohne \"people/\"."
+        },
+        {
+          "line": 6,
+          "code": "example",
+          "en": "the Google account ID is still an example value.",
+          "de": "die Google-Konto-ID ist noch ein Beispielwert."
+        },
+        {
+          "line": 8,
+          "code": "duplicate",
+          "en": "this Google account ID is listed twice.",
+          "de": "diese Google-Konto-ID steht doppelt in der Liste."
+        },
+        {
+          "line": 9,
+          "code": "type",
+          "en": "\"5\" must be a text in quotation marks.",
+          "de": "\"5\" muss ein Text in Anführungszeichen sein."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-addresses.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "value",
+          "en": "\"https://\" is not \"fdroid\", \"server\" or an https:// address without a user name and without #.",
+          "de": "\"https://\" ist nicht \"fdroid\", \"server\" oder eine https://-Adresse ohne Benutzernamen und ohne #."
+        },
+        {
+          "line": 3,
+          "code": "value",
+          "en": "\"https://exam ple.org/a.apk\" is not \"fdroid\", \"server\" or an https:// address without a user name and without #.",
+          "de": "\"https://exam ple.org/a.apk\" ist nicht \"fdroid\", \"server\" oder eine https://-Adresse ohne Benutzernamen und ohne #."
+        },
+        {
+          "line": 4,
+          "code": "value",
+          "en": "\"https://example.org/a.apk#…\" is not \"fdroid\", \"server\" or an https:// address without a user name and without #.",
+          "de": "\"https://example.org/a.apk#…\" ist nicht \"fdroid\", \"server\" oder eine https://-Adresse ohne Benutzernamen und ohne #."
+        },
+        {
+          "line": 5,
+          "code": "value",
+          "en": "\"https://-example.org/\" is not \"fdroid\", \"server\" or an https:// address without a user name and without #.",
+          "de": "\"https://-example.org/\" ist nicht \"fdroid\", \"server\" oder eine https://-Adresse ohne Benutzernamen und ohne #."
+        },
+        {
+          "line": 6,
+          "code": "value",
+          "en": "\"https://example.org:99999/\" is not \"fdroid\", \"server\" or an https:// address without a user name and without #.",
+          "de": "\"https://example.org:99999/\" ist nicht \"fdroid\", \"server\" oder eine https://-Adresse ohne Benutzernamen und ohne #."
+        },
+        {
+          "line": 7,
+          "code": "value",
+          "en": "\"https://exämple.org/\" is not \"fdroid\", \"server\" or an https:// address without a user name and without #.",
+          "de": "\"https://exämple.org/\" ist nicht \"fdroid\", \"server\" oder eine https://-Adresse ohne Benutzernamen und ohne #."
+        },
+        {
+          "line": 8,
+          "code": "value",
+          "en": "\"FDROID\" is not \"fdroid\", \"server\" or an https:// address without a user name and without #.",
+          "de": "\"FDROID\" ist nicht \"fdroid\", \"server\" oder eine https://-Adresse ohne Benutzernamen und ohne #."
+        },
+        {
+          "line": 9,
+          "code": "value",
+          "en": "\"file:///sdcard/a.apk\" is not \"fdroid\", \"server\" or an https:// address without a user name and without #.",
+          "de": "\"file:///sdcard/a.apk\" ist nicht \"fdroid\", \"server\" oder eine https://-Adresse ohne Benutzernamen und ohne #."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/unknown-file.json",
+      "as": "apps.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 0,
+          "code": "unknown_file",
+          "en": "a tablet does not take a file of this name.",
+          "de": "eine Datei mit diesem Namen nimmt das Tablet nicht an."
+        }
+      ],
+      "goldfish": "stricter"
+    }
+  ],
+  "packages": [
+    {
+      "dir": "packages/minimal",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json"
+      },
+      "wallpaper": null,
+      "ok": true,
+      "problems": []
+    },
+    {
+      "dir": "packages/full",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "network.json": "network.json",
+        "classroom.json": "classroom.json",
+        "netdrives.json": "netdrives.json",
+        "desktop.json": "desktop.json",
+        "server.json": "server.json",
+        "android.json": "android.json"
+      },
+      "wallpaper": "school.png",
+      "ok": true,
+      "problems": []
+    },
+    {
+      "dir": "packages/empty",
+      "files": {},
+      "wallpaper": null,
+      "ok": false,
+      "problems": [
+        {
+          "file": "device.json",
+          "line": 0,
+          "code": "missing_file",
+          "en": "the file is missing.",
+          "de": "die Datei fehlt."
+        },
+        {
+          "file": "admin.json",
+          "line": 0,
+          "code": "missing_file",
+          "en": "the file is missing.",
+          "de": "die Datei fehlt."
+        }
+      ]
+    },
+    {
+      "dir": "packages/no-admin",
+      "files": {
+        "device.json": "device.json"
+      },
+      "wallpaper": null,
+      "ok": false,
+      "problems": [
+        {
+          "file": "admin.json",
+          "line": 0,
+          "code": "missing_file",
+          "en": "the file is missing.",
+          "de": "die Datei fehlt."
+        }
+      ]
+    },
+    {
+      "dir": "packages/no-picture",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "desktop.json": "desktop.json"
+      },
+      "wallpaper": null,
+      "ok": false,
+      "problems": [
+        {
+          "file": "desktop.json",
+          "line": 3,
+          "code": "missing_file",
+          "en": "the picture \"school.png\" is not next to desktop.json.",
+          "de": "das Bild \"school.png\" liegt nicht neben desktop.json."
+        }
+      ]
+    },
+    {
+      "dir": "packages/wrong-picture",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "desktop.json": "desktop.json"
+      },
+      "wallpaper": "school.png",
+      "ok": false,
+      "problems": [
+        {
+          "file": "desktop.json",
+          "line": 3,
+          "code": "picture",
+          "en": "\"school.png\" is not a JPEG or PNG picture.",
+          "de": "\"school.png\" ist kein JPEG- oder PNG-Bild."
+        }
+      ]
+    },
+    {
+      "dir": "packages/no-server",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "android.json": "android.json"
+      },
+      "wallpaper": null,
+      "ok": false,
+      "problems": [
+        {
+          "file": "android.json",
+          "line": 6,
+          "code": "needs_server",
+          "en": "the source \"server\" needs server.json.",
+          "de": "die Quelle \"server\" braucht server.json."
+        }
+      ]
+    },
+    {
+      "dir": "packages/several-problems",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "android.json": "android.json"
+      },
+      "wallpaper": null,
+      "ok": false,
+      "problems": [
+        {
+          "file": "device.json",
+          "line": 1,
+          "code": "missing_key",
+          "en": "\"number\" is missing.",
+          "de": "\"number\" fehlt."
+        },
+        {
+          "file": "admin.json",
+          "line": 3,
+          "code": "example",
+          "en": "\"password\" is still the example value \"change-me\".",
+          "de": "\"password\" ist noch der Beispielwert \"change-me\"."
+        },
+        {
+          "file": "android.json",
+          "line": 2,
+          "code": "version",
+          "en": "version 2 is not known to this system (it knows version 1).",
+          "de": "Version 2 kennt dieses System nicht (es kennt Version 1)."
+        }
+      ]
+    }
+  ]
+}

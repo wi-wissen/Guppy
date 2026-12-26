@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "bookmarks": [
+    {
+      "title": "",
+      "url": "example.org"
+    },
+    {
+      "url": "https://a b"
+    },
+    "x"
+  ],
+  "wallpaper": "../a.jpg",
+  "pointer": {
+    "touchpad_speed": 1.5,
+    "mouse_speed": "fast",
+    "wheel": 1
+  },
+  "layout": "windows",
+  "appearance": {
+    "style": "grey",
+    "accent": "brown",
+    "wallpaper": "Beach.jpg"
+  }
+}

@@ -153,6 +153,7 @@ const SYNTAX = {
   control: ["a line break or tab inside a text", "ein Zeilenumbruch oder Tabulator innerhalb eines Textes"],
   escape: ["a backslash \\ inside a text (write \\\\)", "ein Backslash \\ innerhalb eines Textes (\\\\ schreiben)"],
   unicode: ["Invalid \\uXXXX escape", "Invalid \\uXXXX escape"],
+  halfPair: ["half of a \\u character pair", "die Hälfte eines \\u-Zeichenpaars"],
   extra: ["more text after the end of the JSON (a { or [ too many?)",
     "weiterer Text nach dem Ende des JSON (ein { oder [ zu viel?)"],
 } as const;
@@ -166,12 +167,26 @@ class TooDeep extends Error {
 }
 
 const NUMBER = /-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?/y;
+// Python's json takes the last three as numbers.
+const CONSTANTS: readonly (readonly [string, Json])[] = [
+  ["null", null], ["true", true], ["false", false], ["NaN", NaN], ["Infinity", Infinity], ["-Infinity", -Infinity],
+];
+const PYTHON_NUMBERS: Record<string, string> = { NaN: "nan", Infinity: "inf", "-Infinity": "-inf" };
 const ESCAPES: Record<string, string> = {
   '"': '"', "\\": "\\", "/": "/", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t",
 };
 
-function parseJson(text: string): { data: Json; lines: Map<string, number> } {
+interface Parsed {
+  data: Json;
+  /** The line of every value, by its path as JSON. */
+  lines: Map<string, number>;
+  /** How the numbers are written. */
+  numbers: Map<string, string>;
+}
+
+function parseJson(text: string): Parsed {
   const lines = new Map<string, number>();
+  const numbers = new Map<string, string>();
   const lineAt = lineFinder(text);
   let pos = 0;
 
@@ -207,7 +222,17 @@ function parseJson(text: string): { data: Json; lines: Map<string, number> } {
       if (e === "u") {
         const code = hex4(pos + 2);
         if (code < 0) stop("unicode", pos + 1);
+        const backslash = pos;
+        pos += 6;
         out += String.fromCharCode(code);
+        if (code < 0xd800 || code > 0xdfff) continue;
+        let second = -1;
+        if (code < 0xdc00 && text.startsWith("\\u", pos)) {
+          second = hex4(pos + 2);
+          if (second < 0) stop("unicode", pos + 1);
+        }
+        if (second < 0xdc00 || second > 0xdfff) stop("halfPair", backslash);
+        out += String.fromCharCode(second);
         pos += 6;
       } else {
         if (!Object.hasOwn(ESCAPES, e!)) stop("escape");
@@ -225,9 +250,10 @@ function parseJson(text: string): { data: Json; lines: Map<string, number> } {
       if (path.length >= MAX_DEPTH) throw new TooDeep(pos);
       return c === "{" ? object(path) : array(path);
     }
-    for (const [word, constant] of [["null", null], ["true", true], ["false", false]] as const) {
+    for (const [word, constant] of CONSTANTS) {
       if (text.startsWith(word, pos)) {
         pos += word.length;
+        if (typeof constant === "number") numbers.set(JSON.stringify(path), PYTHON_NUMBERS[word]!);
         return constant;
       }
     }
@@ -235,6 +261,7 @@ function parseJson(text: string): { data: Json; lines: Map<string, number> } {
     const match = NUMBER.exec(text);
     if (!match) return stop("value");
     pos += match[0].length;
+    numbers.set(JSON.stringify(path), match[0]);
     return Number(match[0]);
   }
 
@@ -289,7 +316,7 @@ function parseJson(text: string): { data: Json; lines: Map<string, number> } {
   const data = value([]);
   skip();
   if (pos < text.length) stop("extra");
-  return { data, lines };
+  return { data, lines, numbers };
 }
 
 function lineFinder(text: string): (pos: number) => number {
@@ -312,11 +339,18 @@ export class Document {
   readonly file: string;
   readonly data: Json;
   readonly #lines: Map<string, number>;
+  readonly #numbers: Map<string, string>;
 
-  constructor(file: string, data: Json, lines: Map<string, number>) {
+  constructor(file: string, parsed: Parsed) {
     this.file = file;
-    this.data = data;
-    this.#lines = lines;
+    this.data = parsed.data;
+    this.#lines = parsed.lines;
+    this.#numbers = parsed.numbers;
+  }
+
+  /** A number as it is written in the file. */
+  numberText(path: Path): string {
+    return this.#numbers.get(JSON.stringify(path)) ?? "";
   }
 
   /** The line of a value, or of its nearest parent that exists. */
@@ -337,12 +371,11 @@ export function parseDocument(file: string, bytes: Uint8Array): Document {
   const text = decode(file, bytes).replaceAll("\r\n", "\n");
   if (!strip(text)) fail(file, "empty_file", "the file is empty.", "die Datei ist leer.");
   try {
-    const { data, lines } = parseJson(text);
-    return new Document(file, data, lines);
+    return new Document(file, parseJson(text));
   } catch (error) {
     if (error instanceof TooDeep) {
-      return fail(file, "too_deep", `the JSON is nested more than ${MAX_DEPTH} levels deep.`,
-        `das JSON ist tiefer als ${MAX_DEPTH} Ebenen verschachtelt.`, lineFinder(text)(error.at));
+      return fail(file, "too_deep", `more than ${MAX_DEPTH} objects and lists inside each other.`,
+        `mehr als ${MAX_DEPTH} ineinander verschachtelte Objekte und Listen.`, lineFinder(text)(error.at));
     }
     if (!(error instanceof SyntaxProblem)) throw error;
     const before = text.slice(0, error.at);

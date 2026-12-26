@@ -1,0 +1,10 @@
+{"version": 1, "apps": [
+{"package": "org.example.a0", "signer": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "source": "https://"},
+{"package": "org.example.a1", "signer": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "source": "https://exam ple.org/a.apk"},
+{"package": "org.example.a2", "signer": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "source": "https://example.org/a.apk#x"},
+{"package": "org.example.a3", "signer": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "source": "https://-example.org/"},
+{"package": "org.example.a4", "signer": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "source": "https://example.org:99999/"},
+{"package": "org.example.a5", "signer": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "source": "https://ex\u00e4mple.org/"},
+{"package": "org.example.a6", "signer": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "source": "FDROID"},
+{"package": "org.example.a7", "signer": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "source": "file:///sdcard/a.apk"}
+]}

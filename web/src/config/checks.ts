@@ -7,6 +7,7 @@
 import {
   type Document, type Json, type JsonObject, type Path, type Problem, type ProblemCode, HAS_SPACE, strip,
 } from "./json";
+import { redactAddress, splitAddress } from "./address";
 import { KeyFormatError, parseSchoolKey } from "./school-key";
 
 /** The files a tablet takes, in the order they are written. */
@@ -39,6 +40,16 @@ const TYPE_NAMES = {
 const codePoints = (text: string) => [...text].length;
 const normal = (text: string) => strip(text).toLowerCase();
 
+/** A file with more problems than this is not worth a longer list. */
+const MAX_PROBLEMS = 100;
+const MAX_ECHO = 100;
+
+/** A value from a file as it may appear in a message: one line, not endless. */
+export function echo(value: string): string {
+  const short = value.length <= MAX_ECHO ? value : `${value.slice(0, MAX_ECHO).replace(/[\ud800-\udbff]$/, "")}…`;
+  return short.replace(/[\0-\x1f\x7f-\x9f]/g, " ");
+}
+
 /** Collects the problems of one document. */
 class Checker {
   readonly problems: Problem[] = [];
@@ -48,12 +59,12 @@ class Checker {
   }
 
   add(path: Path, code: ProblemCode, en: string, de: string): void {
-    this.problems.push({ file: this.doc.file, line: this.doc.line(path), code, en, de });
+    if (this.problems.length < MAX_PROBLEMS) this.problems.push({ file: this.doc.file, line: this.doc.line(path), code, en, de });
   }
 
   #typed(path: Path, ok: boolean, kind: keyof typeof TYPE_NAMES): void {
     if (ok) return;
-    const key = path.at(-1);
+    const key = echo(String(path.at(-1)));
     this.add(path, "type",
       `${path.length ? `"${key}"` : "the file"} must be ${TYPE_NAMES[kind][0]}.`,
       `${path.length ? `"${key}"` : "die Datei"} muss ${TYPE_NAMES[kind][1]} sein.`);
@@ -71,13 +82,7 @@ class Checker {
   string(path: Path, value: Json | undefined): string | null {
     const ok = typeof value === "string";
     this.#typed(path, ok, "string");
-    if (!ok) return null;
-    if (!value.isWellFormed()) {
-      this.add(path, "value", `"${path.at(-1)}" contains half a character (\\ud800 to \\udfff).`,
-        `"${path.at(-1)}" enthält ein halbes Zeichen (\\ud800 bis \\udfff).`);
-      return null;
-    }
-    return value;
+    return ok ? value : null;
   }
 
   /** The boolean at a key, null if it is missing or not a boolean. */
@@ -107,8 +112,8 @@ class Checker {
   keys(path: Path, obj: JsonObject, allowed: readonly string[], required: readonly string[] = []): void {
     for (const key of obj.keys()) {
       if (!allowed.includes(key)) {
-        this.add([...path, key], "unknown_key", `unknown key "${key}" (allowed: ${allowed.join(", ")}).`,
-          `unbekannter Schlüssel "${key}" (erlaubt: ${allowed.join(", ")}).`);
+        this.add([...path, key], "unknown_key", `unknown key "${echo(key)}" (allowed: ${allowed.join(", ")}).`,
+          `unbekannter Schlüssel "${echo(key)}" (erlaubt: ${allowed.join(", ")}).`);
       }
     }
     for (const key of required) {
@@ -123,9 +128,10 @@ class Checker {
     }
     const version = obj.get("version")!;
     if (version !== 1 && version !== true) {
+      const shown = typeof version === "number" ? echo(this.doc.numberText(["version"])) : repr(version);
       this.add(["version"], "version",
-        `version ${repr(version)} is not known to this system (it knows version 1).`,
-        `Version ${repr(version)} kennt dieses System nicht (es kennt Version 1).`);
+        `version ${shown} is not known to this system (it knows version 1).`,
+        `Version ${shown} kennt dieses System nicht (es kennt Version 1).`);
     }
   }
 
@@ -133,56 +139,22 @@ class Checker {
   choice(path: Path, obj: JsonObject, key: string, words: readonly string[], en: string, de: string): void {
     const value = this.text(path, obj, key);
     if (value !== null && !words.includes(value)) {
-      this.add([...path, key], "value", `"${key}" is ${en}, not "${value}".`, `"${key}" ist ${de}, nicht "${value}".`);
+      this.add([...path, key], "value", `"${key}" is ${en}, not "${echo(value)}".`,
+        `"${key}" ist ${de}, nicht "${echo(value)}".`);
     }
   }
 }
 
 /** A value the way Python prints it, because Goldfish OS shows it so. */
-function repr(value: Json): string {
+function repr(value: Exclude<Json, number>): string {
   if (value === null) return "None";
   if (typeof value === "boolean") return value ? "True" : "False";
   if (typeof value === "string") {
-    const quote = value.includes("'") && !value.includes('"') ? '"' : "'";
-    return quote + value.replaceAll("\\", "\\\\").replaceAll(quote, `\\${quote}`) + quote;
+    const text = echo(value);
+    return text.includes("'") && !text.includes('"') ? `"${text}"` : `'${text.replaceAll("'", "\\'")}'`;
   }
-  if (Array.isArray(value)) return `[${value.map(repr).join(", ")}]`;
-  if (value instanceof Map) return `{${[...value].map(([k, v]) => `${repr(k)}: ${repr(v)}`).join(", ")}}`;
-  return String(value);
-}
-
-// --- Addresses ---------------------------------------------------------------------
-
-interface Address {
-  scheme: string;
-  netloc: string;
-  host: string;
-  /** null: no port, NaN: not a port number */
-  port: number | null;
-  query: string;
-  fragment: string;
-}
-
-/** The parts of an address as Python's urlsplit sees them, null if it refuses the address. */
-function splitAddress(address: string): Address | null {
-  const match = /^(?:([A-Za-z][A-Za-z0-9+.-]*):)?(?:\/\/([^/?#]*))?[^?#]*(?:\?([^#]*))?(?:#(.*))?$/s.exec(address);
-  if (!match) return null;
-  const netloc = match[2] ?? "";
-  const hostAndPort = netloc.slice(netloc.lastIndexOf("@") + 1);
-  const bracket = /^\[([0-9A-Fa-f:.]+)\](?::(.*))?$/.exec(hostAndPort);
-  if (!bracket && /[[\]]/.test(netloc)) return null;
-  const colon = hostAndPort.indexOf(":");
-  const host = bracket ? bracket[1]! : colon < 0 ? hostAndPort : hostAndPort.slice(0, colon);
-  const port = bracket ? (bracket[2] ?? "") : colon < 0 ? "" : hostAndPort.slice(colon + 1);
-  const number = /^[0-9]+$/.test(port) && Number(port) <= 65535 ? Number(port) : NaN;
-  return {
-    scheme: (match[1] ?? "").toLowerCase(),
-    netloc,
-    host: host.toLowerCase(),
-    port: port === "" ? null : number,
-    query: match[3] ?? "",
-    fragment: match[4] ?? "",
-  };
+  if (Array.isArray(value)) return "[...]";
+  return "{...}";
 }
 
 // --- The files -----------------------------------------------------------------------
@@ -196,8 +168,8 @@ function checkDevice(c: Checker, obj: JsonObject): void {
   const updates = c.text([], obj, "updates");
   if (updates !== null && !["stable", "testing"].includes(updates) && !UPDATE_VERSION.test(updates)) {
     c.add(["updates"], "value",
-      `"updates" is "stable", "testing" or a version such as 2026.12.20.1, not "${updates}".`,
-      `"updates" ist "stable", "testing" oder eine Version wie 2026.12.20.1, nicht "${updates}".`);
+      `"updates" is "stable", "testing" or a version such as 2026.12.20.1, not "${echo(updates)}".`,
+      `"updates" ist "stable", "testing" oder eine Version wie 2026.12.20.1, nicht "${echo(updates)}".`);
   }
   for (const key of ["room", "number"]) {
     const value = c.text([], obj, key);
@@ -283,7 +255,7 @@ function checkServer(c: Checker, obj: JsonObject): void {
       '"key" is still the example value. Generate the school\'s pairing key with the configuration editor ("Generate key").',
       '"key" ist noch der Beispielwert. Den Verbindungsschlüssel der Schule mit dem Konfigurationseditor erzeugen ("Schlüssel erzeugen").');
   } else if (key !== null && !PAIRING_KEY.test(strip(key))) {
-    c.add(["key"], "value",
+    c.add(["key"], "key_format",
       '"key" is the school\'s pairing key: 32 random bytes in base64 (44 characters), from the configuration editor or "openssl rand -base64 32".',
       '"key" ist der Verbindungsschlüssel der Schule: 32 Zufallsbytes in Base64 (44 Zeichen), aus dem Konfigurationseditor oder von "openssl rand -base64 32".');
   }
@@ -305,8 +277,9 @@ function checkDesktop(c: Checker, obj: JsonObject): void {
     c.text(path, mark, "title");
     const url = c.text(path, mark, "url");
     if (url !== null && (!/^https?:\/\/./s.test(url) || HAS_SPACE.test(url))) {
-      c.add([...path, "url"], "value", `"${url}" is not an http:// or https:// address.`,
-        `"${url}" ist keine http://- oder https://-Adresse.`);
+      const shown = echo(redactAddress(url));
+      c.add([...path, "url"], "value", `"${shown}" is not an http:// or https:// address.`,
+        `"${shown}" ist keine http://- oder https://-Adresse.`);
     }
   });
   const picture = c.text([], obj, "wallpaper");
@@ -335,36 +308,29 @@ function checkDesktop(c: Checker, obj: JsonObject): void {
     const name = c.text(["appearance"], look, "wallpaper");
     if (name !== null && !WALLPAPER_ID.test(name)) {
       c.add(["appearance", "wallpaper"], "value",
-        `"wallpaper" is the name of a picture of the selection (for example "beach"), not "${name}".`,
-        `"wallpaper" ist der Name eines Bildes der Auswahl (zum Beispiel "beach"), nicht "${name}".`);
+        `"wallpaper" is the name of a picture of the selection (for example "beach"), not "${echo(name)}".`,
+        `"wallpaper" ist der Name eines Bildes der Auswahl (zum Beispiel "beach"), nicht "${echo(name)}".`);
     }
   }
 }
 
 function checkDriveAddress(c: Checker, path: Path, url: string): void {
-  const add = (en: string, de: string) => c.add(path, "value", en, de);
-  if (HAS_SPACE.test(url)) {
-    return add(`"${url}" contains a space (write it as %20).`, `"${url}" enthält ein Leerzeichen (als %20 schreiben).`);
-  }
+  const shown = echo(redactAddress(url));
+  const bad = (en: string, de: string) => c.add(path, "value", `"${shown}"${en}`, `"${shown}"${de}`);
+  if (HAS_SPACE.test(url)) return bad(" contains a space (write it as %20).", " enthält ein Leerzeichen (als %20 schreiben).");
   if (/[{}]/.test(url.replaceAll("{user}", ""))) {
-    return add(`"${url}": only the placeholder {user} is allowed.`,
-      `"${url}": nur der Platzhalter {user} ist erlaubt.`);
+    return bad(": only the placeholder {user} is allowed.", ": nur der Platzhalter {user} ist erlaubt.");
   }
   const parts = splitAddress(url.replaceAll("{user}", "user"));
-  if (parts?.netloc.includes("@")) {
-    // Not repeated here: it may hold a password.
-    return add("the address contains a user name (use {user} in the path).",
-      "die Adresse enthält einen Benutzernamen ({user} im Pfad verwenden).");
-  }
   if (!parts || !["smb", "dav", "davs"].includes(parts.scheme) || !parts.host) {
-    return add(`"${url}" is not an smb://, dav:// or davs:// address with a server.`,
-      `"${url}" ist keine smb://-, dav://- oder davs://-Adresse mit Server.`);
-  }
-  if (parts.query || parts.fragment) {
-    return add(`"${url}" must not contain ? or #.`, `"${url}" darf kein ? und kein # enthalten.`);
-  }
-  if (Number.isNaN(parts.port)) {
-    add(`"${url}": the port is not a number.`, `"${url}": der Port ist keine Zahl.`);
+    bad(" is not an smb://, dav:// or davs:// address with a server.",
+      " ist keine smb://-, dav://- oder davs://-Adresse mit Server.");
+  } else if (parts.authority.includes("@")) {
+    bad(" contains a user name (use {user} in the path).", " enthält einen Benutzernamen ({user} im Pfad verwenden).");
+  } else if (parts.query || parts.fragment) {
+    bad(" must not contain ? or #.", " darf kein ? und kein # enthalten.");
+  } else if (!parts.portOk) {
+    bad(": the port is not a number.", ": der Port ist keine Zahl.");
   }
 }
 
@@ -384,15 +350,15 @@ function checkServices(c: Checker, root: Path, services: Json[]): void {
     const name = c.text(path, service, "name");
     if (name !== null) {
       if (names.has(name)) {
-        c.add([...path, "name"], "duplicate", `the service "${name}" is listed twice.`,
-          `der Dienst "${name}" steht doppelt in der Liste.`);
+        c.add([...path, "name"], "duplicate", `the service "${echo(name)}" is listed twice.`,
+          `der Dienst "${echo(name)}" steht doppelt in der Liste.`);
       }
       names.add(name);
     }
     const domain = c.text(path, service, "domain");
     if (domain !== null && !DOMAIN.test(domain)) {
-      c.add([...path, "domain"], "value", `"${domain}" is not a domain name (letters, digits, ".", "-").`,
-        `"${domain}" ist kein Domänenname (Buchstaben, Ziffern, ".", "-").`);
+      c.add([...path, "domain"], "value", `"${echo(domain)}" is not a domain name (letters, digits, ".", "-").`,
+        `"${echo(domain)}" ist kein Domänenname (Buchstaben, Ziffern, ".", "-").`);
     }
     const drives = service.has("drives") ? c.list([...path, "drives"], service.get("drives")) : null;
     if (drives?.length === 0) c.add([...path, "drives"], "empty", '"drives" is empty.', '"drives" ist leer.');
@@ -419,14 +385,88 @@ function checkNetdrives(c: Checker, obj: JsonObject): void {
   if (services) checkServices(c, ["services"], services);
 }
 
-function checkPackageName(c: Checker, path: Path, name: string, seen: Set<string>): void {
+/** True for a package name that was not listed before. */
+function checkPackageName(c: Checker, path: Path, name: string, seen: Set<string>): boolean {
   if (!PACKAGE.test(name) || name.length > 223) {
-    c.add(path, "value", `"${name}" is not an Android app ID (for example org.mozilla.firefox).`,
-      `"${name}" ist keine Android-App-ID (zum Beispiel org.mozilla.firefox).`);
-  } else if (seen.has(name)) {
-    c.add(path, "duplicate", `the app "${name}" is listed twice.`, `die App "${name}" steht doppelt in der Liste.`);
+    c.add(path, "value", `"${echo(name)}" is not the package name of an Android app (for example org.example.app).`,
+      `"${echo(name)}" ist kein Paketname einer Android-App (zum Beispiel org.example.app).`);
+    return false;
+  }
+  if (seen.has(name)) {
+    c.add(path, "duplicate", `the app "${echo(name)}" is listed twice.`,
+      `die App "${echo(name)}" steht doppelt in der Liste.`);
+    return false;
   }
   seen.add(name);
+  return true;
+}
+
+/** True for "fdroid", "server" and usable https:// addresses. */
+function isAppSource(source: string): boolean {
+  if (source === "fdroid" || source === "server") return true;
+  const parts = HAS_SPACE.test(source) || source.includes("#") ? null : splitAddress(source);
+  return parts !== null && parts.scheme === "https" && parts.portOk && !parts.authority.includes("@") &&
+    (parts.host.includes(":") || /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(parts.host));
+}
+
+function checkApp(c: Checker, path: Path, app: JsonObject, names: Set<string>): void {
+  c.keys(path, app, ["package", "source", "signer"], ["package", "source"]);
+  const name = c.text(path, app, "package");
+  if (name !== null && checkPackageName(c, [...path, "package"], name, names) && name === APP) {
+    c.add([...path, "package"], "value", 'Guppy updates itself; leave it out of "apps".',
+      'Guppy aktualisiert sich selbst und gehört nicht in "apps".');
+  }
+  const source = c.text(path, app, "source");
+  const usable = source !== null && isAppSource(source);
+  if (source !== null && !usable) {
+    const shown = echo(redactAddress(source));
+    c.add([...path, "source"], "value",
+      `"${shown}" is not "fdroid", "server" or an https:// address without a user name and without #.`,
+      `"${shown}" ist nicht "fdroid", "server" oder eine https://-Adresse ohne Benutzernamen und ohne #.`);
+  }
+  const signer = c.text(path, app, "signer");
+  if (signer !== null && !/^([0-9a-f]{64}|([0-9a-f]{2}:){31}[0-9a-f]{2})$/i.test(signer)) {
+    c.add([...path, "signer"], "value",
+      '"signer" is the SHA-256 fingerprint of the signing certificate: 64 digits 0-9 and a-f, with or without colons.',
+      '"signer" ist der SHA-256-Fingerabdruck des Signaturzertifikats: 64 Zeichen 0-9 und a-f, mit oder ohne Doppelpunkte.');
+  }
+  if (!app.has("signer") && usable && source !== "fdroid") {
+    c.add(path, "missing_key", '"signer" is missing (only apps from "fdroid" do without it).',
+      '"signer" fehlt (nur Apps von "fdroid" brauchen es nicht).');
+  }
+}
+
+function checkKiosk(c: Checker, kiosk: JsonObject): void {
+  c.keys(["kiosk"], kiosk, ["enabled", "packages"], ["enabled"]);
+  const enabled = c.flag(["kiosk"], kiosk, "enabled");
+  const list = kiosk.has("packages") ? c.list(["kiosk", "packages"], kiosk.get("packages")) : null;
+  const seen = new Set<string>();
+  list?.forEach((entry, index) => {
+    const path = ["kiosk", "packages", index];
+    const name = c.string(path, entry);
+    if (name !== null) checkPackageName(c, path, name, seen);
+  });
+  if (enabled && (!kiosk.has("packages") || list?.length === 0)) {
+    c.add(list ? ["kiosk", "packages"] : ["kiosk"], "empty", 'the kiosk is enabled, but "packages" names no app.',
+      'der Kiosk ist eingeschaltet, aber "packages" nennt keine App.');
+  }
+}
+
+function checkAccount(c: Checker, path: Path, account: string, seen: Set<string>): void {
+  if (account.includes("@")) {
+    c.add(path, "value",
+      'Android needs the numeric Google account ID here, not the e-mail address. The account\'s owner finds it with "people.get" for people/me in Google\'s People API: the digits after "people/".',
+      'Android braucht hier die Nummer des Google-Kontos (Google-Konto-ID), nicht die E-Mail-Adresse. Wer das Konto besitzt, findet sie mit "people.get" für people/me in Googles People API: die Ziffern hinter "people/".');
+  } else if (!/^[0-9]{10,30}$/.test(account)) {
+    c.add(path, "value", 'a Google account ID has only digits (usually 21), without "people/".',
+      'eine Google-Konto-ID besteht nur aus Ziffern (meist 21), ohne "people/".');
+  } else if (/^0+$/.test(account)) {
+    c.add(path, "example", "the Google account ID is still an example value.",
+      "die Google-Konto-ID ist noch ein Beispielwert.");
+  } else if (seen.has(account)) {
+    c.add(path, "duplicate", "this Google account ID is listed twice.",
+      "diese Google-Konto-ID steht doppelt in der Liste.");
+  } else seen.add(account);
 }
 
 function checkAndroid(c: Checker, obj: JsonObject): void {
@@ -434,69 +474,18 @@ function checkAndroid(c: Checker, obj: JsonObject): void {
   const names = new Set<string>();
   const apps = obj.has("apps") ? c.list(["apps"], obj.get("apps")) : null;
   apps?.forEach((entry, index) => {
-    const path = ["apps", index];
-    const app = c.object(path, entry);
-    if (!app) return;
-    c.keys(path, app, ["package", "source", "signer"], ["package", "source"]);
-    const name = c.text(path, app, "package");
-    if (name === APP) {
-      c.add([...path, "package"], "value", "Guppy updates itself and does not belong into the list.",
-        "Guppy aktualisiert sich selbst und gehört nicht in die Liste.");
-    } else if (name !== null) checkPackageName(c, [...path, "package"], name, names);
-    const source = c.text(path, app, "source");
-    if (source !== null && source !== "fdroid" && source !== "server") {
-      const parts = HAS_SPACE.test(source) ? null : splitAddress(source);
-      if (parts?.netloc.includes("@")) {
-        c.add([...path, "source"], "value", "the address contains a user name.",
-          "die Adresse enthält einen Benutzernamen.");
-      } else if (parts?.scheme !== "https" || !parts.host || parts.fragment || Number.isNaN(parts.port)) {
-        c.add([...path, "source"], "value", '"source" is "fdroid", "server" or an https:// address.',
-          '"source" ist "fdroid", "server" oder eine https://-Adresse.');
-      }
-    }
-    const signer = c.text(path, app, "signer");
-    if (signer !== null && !/^([0-9a-f]{64}|[0-9a-f]{2}(:[0-9a-f]{2}){31})$/i.test(signer)) {
-      c.add([...path, "signer"], "value",
-        '"signer" is the SHA-256 of the signing certificate (64 characters 0-9 and a-f, with or without colons).',
-        '"signer" ist der SHA-256 des Signatur-Zertifikats (64 Zeichen 0-9 und a-f, mit oder ohne Doppelpunkte).');
-    }
-    if (!app.has("signer") && source !== null && source !== "fdroid") {
-      c.add(path, "missing_key", '"signer" is missing (only apps from F-Droid can leave it out).',
-        '"signer" fehlt (nur Apps von F-Droid kommen ohne aus).');
-    }
+    const app = c.object(["apps", index], entry);
+    if (app) checkApp(c, ["apps", index], app, names);
   });
-
   const kiosk = obj.has("kiosk") ? c.object(["kiosk"], obj.get("kiosk")) : null;
-  if (kiosk) {
-    c.keys(["kiosk"], kiosk, ["enabled", "packages"]);
-    const enabled = c.flag(["kiosk"], kiosk, "enabled");
-    const packages = kiosk.has("packages") ? c.list(["kiosk", "packages"], kiosk.get("packages")) : null;
-    const seen = new Set<string>();
-    packages?.forEach((entry, index) => {
-      const path = ["kiosk", "packages", index];
-      const name = c.string(path, entry);
-      if (name !== null) checkPackageName(c, path, name, seen);
-    });
-    if (enabled && (!kiosk.has("packages") || packages?.length === 0)) {
-      c.add(["kiosk", kiosk.has("packages") ? "packages" : "enabled"], "empty",
-        '"packages" is empty: a kiosk needs at least one app.', '"packages" ist leer: Ein Kiosk braucht mindestens eine App.');
-    }
-  }
-
+  if (kiosk) checkKiosk(c, kiosk);
   const accounts = obj.has("factory_reset_accounts")
     ? c.list(["factory_reset_accounts"], obj.get("factory_reset_accounts")) : null;
-  const ids = new Set<string>();
+  const seen = new Set<string>();
   accounts?.forEach((entry, index) => {
     const path = ["factory_reset_accounts", index];
-    const id = c.string(path, entry);
-    if (id === null) return;
-    if (!/^[0-9]+$/.test(id)) {
-      c.add(path, "value", "an account is a Google account ID (digits only), not an e-mail address.",
-        "ein Konto ist eine Google-Konto-ID (nur Ziffern), keine E-Mail-Adresse.");
-    } else if (ids.has(id)) {
-      c.add(path, "duplicate", "the account is listed twice.", "das Konto steht doppelt in der Liste.");
-    }
-    ids.add(id);
+    const account = c.string(path, entry);
+    if (account !== null) checkAccount(c, path, account, seen);
   });
   c.flag([], obj, "desktop_mode");
 }

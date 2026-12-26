@@ -1,0 +1,11 @@
+[
+  {
+    "name": "LernSax",
+    "drives": [
+      {
+        "name": "Dateien",
+        "url": "davs://www.example.org/webdav.php/"
+      }
+    ]
+  }
+]

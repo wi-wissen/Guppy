@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "apps": [
+    {
+      "package": "A.b1_",
+      "source": "https://[2001:db8::1]/a.apk",
+      "signer": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    }
+  ]
+}

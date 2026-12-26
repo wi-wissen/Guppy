@@ -2,7 +2,7 @@
  * The set of files a person loads into the page: what each one is, what is
  * wrong with it, and what goes to the tablet.
  */
-import { type ConfigFileName, CONFIG_FILES, checkDocument } from "./checks";
+import { type ConfigFileName, CONFIG_FILES, checkDocument, echo } from "./checks";
 import { ConfigError, decode, type Document, type Problem, parseDocument, strip } from "./json";
 import { readZip } from "./zip";
 
@@ -94,22 +94,23 @@ export function checkPackage(files: ConfigFiles, picture: Uint8Array | null): Pr
 function checkPicture(doc: Document, name: string | null, picture: Uint8Array | null): Problem[] {
   if (name === null) return [];
   const base = { file: doc.file, line: doc.line(["wallpaper"]) };
+  const shown = echo(name);
   if (!picture) {
     return [{
       ...base, code: "missing_file",
-      en: `the picture "${name}" is not next to desktop.json.`,
-      de: `das Bild "${name}" liegt nicht neben desktop.json.`,
+      en: `the picture "${shown}" is not next to desktop.json.`,
+      de: `das Bild "${shown}" liegt nicht neben desktop.json.`,
     }];
   }
   if (picture.length > MAX_WALLPAPER_BYTES) {
     return [{
       ...base, code: "too_large",
-      en: `the picture "${name}" is larger than 20 MB.`, de: `das Bild "${name}" ist größer als 20 MB.`,
+      en: `the picture "${shown}" is larger than 20 MB.`, de: `das Bild "${shown}" ist größer als 20 MB.`,
     }];
   }
   return isPicture(picture) ? [] : [{
     ...base, code: "picture",
-    en: `"${name}" is not a JPEG or PNG picture.`, de: `"${name}" ist kein JPEG- oder PNG-Bild.`,
+    en: `"${shown}" is not a JPEG or PNG picture.`, de: `"${shown}" ist kein JPEG- oder PNG-Bild.`,
   }];
 }
 

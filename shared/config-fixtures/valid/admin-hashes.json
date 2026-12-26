@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "password_hash": "$6$examplesalt$example/example/example/example/example/example/example/example/example/example/",
+  "boot_hash": "grub.pbkdf2.sha512.10000.0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A.1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B"
+}
