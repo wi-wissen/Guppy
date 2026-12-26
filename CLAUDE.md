@@ -6,8 +6,10 @@ app: `docs/SETUP-PROTOCOL.md`. Change it there first, then in both parts.
 
 ## Rules
 
-- Implement the stages in order. A stage is finished only when its acceptance succeeds on a real
-  tablet and is shown with a log or screenshot. Only then does the next stage begin.
+- Implement the stages in order, without waiting for a real tablet: the maintainer decided on
+  2026-12-27 that everything is built and tested digitally first (unit, screenshot, emulator and
+  interoperability tests). The acceptance on a real tablet comes at the end. Until then a stage is
+  "built", never "accepted".
 - Check a technique against current documentation before building on it. If something does not
   work as specified, report the finding and an alternative; do not silently change scope.
 - Changes to the classroom protocol go to `goldfish-os` first, backward compatible, with a test.
@@ -21,6 +23,6 @@ app: `docs/SETUP-PROTOCOL.md`. Change it there first, then in both parts.
 ## Layout
 
 - `android/` Gradle project: `:app` (Compose app), `:config` (pure JVM: parsing and checks)
-- `web/` web installer: Vite, Vue 3, Tailwind 4, TypeScript, Tango
+- `web/` web installer: Vite, Vue 3 (Options API, no `setup`), Tailwind 4, TypeScript, Tango
 - `shared/config-fixtures/` valid and invalid configuration files both parts are tested against
 - `branding/` logo

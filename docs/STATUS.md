@@ -1,0 +1,30 @@
+# Status
+
+Nothing has been tested on a real tablet yet.
+
+## Decisions of the maintainer
+
+- 2026-12-27: Vue components use the Options API.
+- 2026-12-27: No stop before stage 1. This replaces the stage gate in the specification ("Erst danach
+  beginnt die nächste"): all stages are built and tested digitally, the real tablet comes at the end.
+- The permanent signing key is created by the maintainer, never by an agent.
+
+## How the stages are tested without a tablet
+
+| Stage | Digital test |
+| --- | --- |
+| 0, 1 | Unit and screenshot tests; Android emulator in CI as real device owner, including reboots; installer against a simulated tablet |
+| 2, 3, 4 | The protocol as a pure JVM module, tested against the Python code of `goldfish-os`; emulator in CI |
+| 5 | Local SMB and WebDAV servers |
+| 6 | The server code of `goldfish-os`; the desktop mode on an emulator |
+| 7 | Load test with simulated devices |
+
+Only a real tablet can show: factory reset protection in the recovery menu, WebUSB with real
+hardware, behaviour of the manufacturer's Android, Samsung DeX, a week of lessons.
+
+## Stages
+
+| Stage | State |
+| --- | --- |
+| 0, 1 | in progress |
+| 2 to 7 | open |
