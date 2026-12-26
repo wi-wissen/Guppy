@@ -1,0 +1,91 @@
+package io.github.wi_wissen.goldfish
+
+import io.github.wi_wissen.goldfish.admin.DeviceControl
+import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
+import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.Wifi
+import io.github.wi_wissen.goldfish.store.AesGcmBox
+import io.github.wi_wissen.goldfish.store.ConfigStore
+import java.io.File
+import javax.crypto.spec.SecretKeySpec
+
+/** A tablet that remembers what was asked of it. */
+class FakeDevice : DeviceControl {
+    val calls = mutableListOf<String>()
+    val restrictions = mutableSetOf<String>()
+    val broken = mutableSetOf<String>()
+    var lockTask: Pair<Set<String>, Int> = emptySet<String>() to 0
+    var installed = mutableSetOf<String>()
+    val cleared = mutableListOf<String>()
+    val notClearable = mutableSetOf<String>()
+    var tokenActive = false
+    var factoryAccounts: List<String>? = null
+
+    private fun call(name: String) {
+        calls += name
+        if (name in broken) throw SecurityException(name)
+    }
+
+    override var isDeviceOwner = true
+    override fun setRestriction(key: String, active: Boolean) {
+        call("restriction $key")
+        if (active) restrictions += key else restrictions -= key
+    }
+    override fun isRestricted(key: String) = key in restrictions
+    override fun setUserControlDisabled(packages: List<String>) = call("user_control $packages")
+    override fun setFactoryResetAccounts(accounts: List<String>): FactoryResetProtection {
+        call("factory_reset_accounts")
+        factoryAccounts = accounts
+        return if (accounts.isEmpty()) FactoryResetProtection.NO_ACCOUNTS else FactoryResetProtection.ACTIVE
+    }
+    override fun setAsHome(active: Boolean) = call("home $active")
+    override fun setKeyguardDisabled(disabled: Boolean) = call("keyguard_disabled $disabled")
+    override fun setScreenLockRequired(required: Boolean) = call("screen_lock_required $required")
+    override val isScreenLockSet = false
+    override fun setLockTask(packages: Set<String>, features: Int) {
+        call("lock_task")
+        lockTask = packages to features
+    }
+    override fun isInstalled(packageName: String) = packageName in installed
+    override suspend fun clearAppData(packageName: String): Boolean {
+        cleared += packageName
+        return packageName !in notClearable
+    }
+    override fun setBrightness(percent: Int) = call("brightness $percent")
+    override fun setVolume(percent: Int) = call("volume $percent")
+    override fun setWallpaper(picture: File?) = call("wallpaper ${picture?.name}")
+    override fun setOnlyWifi(wifi: Wifi) = call("wifi ${wifi.ssid}")
+    override fun isScreenLockTokenActive() = tokenActive
+    override fun registerScreenLockToken(token: ByteArray): Boolean {
+        call("token_registered")
+        tokenActive = true
+        return true
+    }
+    override fun removeScreenLock(token: ByteArray): Boolean {
+        call("screen_lock_removed ${token.size}")
+        return tokenActive
+    }
+    override fun enableAccessibility(): Boolean {
+        call("accessibility")
+        return true
+    }
+    override fun isAccessibilityEnabled() = true
+    override fun setUsbDebugging(active: Boolean) = call("usb $active")
+    override fun reboot() = call("reboot")
+    override fun giveUpOwnership() {
+        call("give_up")
+        isDeviceOwner = false
+    }
+}
+
+/** The Android Keystore does not exist on a PC; the encryption is the same. */
+fun testBox() = AesGcmBox { SecretKeySpec(ByteArray(32) { 7 }, "AES") }
+
+const val DEVICE_JSON = """{"version": 1, "room": "R204", "number": "07"}"""
+const val TEACHER_JSON = """{"version": 1, "room": "r204", "number": "00", "role": "teacher"}"""
+const val ADMIN_JSON = """{"version": 1, "password": "correct horse"}"""
+const val NETWORK_JSON = """{"version": 1, "wifi": {"ssid": "School", "password": "wifi-secret-1"}}"""
+val SIGNER = "ab".repeat(32)
+
+fun ConfigStore.fill(vararg files: Pair<ConfigFile, String>, hash: String = "hash") =
+    replace(files.associate { it.first to it.second.toByteArray() }, null, hash)

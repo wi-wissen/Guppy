@@ -13,7 +13,9 @@ if (signingMissing.isNotEmpty() && signingMissing.size < signingNames.size) {
 
 android {
     namespace = "io.github.wi_wissen.goldfish"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "io.github.wi_wissen.goldfish"

@@ -1,0 +1,128 @@
+package io.github.wi_wissen.goldfish
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.store.AdminAuth
+import io.github.wi_wissen.goldfish.store.ConfigEditor
+import io.github.wi_wissen.goldfish.store.ConfigStore
+import io.github.wi_wissen.goldfish.store.LocalState
+import io.github.wi_wissen.goldfish.store.PasswordHash
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import java.security.GeneralSecurityException
+
+@RunWith(AndroidJUnit4::class)
+class StoreTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val state = LocalState(ApplicationProvider.getApplicationContext<Context>())
+    private val store by lazy { ConfigStore(folder.root.resolve("config"), testBox()) }
+
+    @Test
+    fun `password hash accepts only the password`() {
+        val hash = PasswordHash.create("Schlüssel", iterations = 1000)
+        assertTrue(PasswordHash.verify("Schlüssel", hash))
+        assertTrue("decomposed umlaut", PasswordHash.verify("Schlu\u0308ssel", hash))
+        assertFalse(PasswordHash.verify("schlüssel", hash))
+        assertFalse(hash.contains("Schl"))
+        listOf("", "x", "a\$b\$c\$d", hash.dropLast(5), hash.replace("pbkdf2-sha256", "none")).forEach {
+            assertFalse(it, PasswordHash.verify("Schlüssel", it))
+        }
+        assertNotEquals("salted", hash, PasswordHash.create("Schlüssel", iterations = 1000))
+    }
+
+    @Test
+    fun `box notices every change`() {
+        val sealed = testBox().seal("secret".toByteArray())
+        assertArrayEquals("secret".toByteArray(), testBox().open(sealed))
+        sealed[sealed.size - 1] = (sealed.last() + 1).toByte()
+        assertThrows(GeneralSecurityException::class.java) { testBox().open(sealed) }
+    }
+
+    @Test
+    fun `configuration is encrypted and complete`() {
+        store.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.NETWORK to NETWORK_JSON)
+        val again = ConfigStore(folder.root.resolve("config"), testBox()).settings()!!
+        assertEquals("r204-07", again.device.name)
+        assertEquals("School", again.network?.wifi?.ssid)
+        folder.root.walk().filter { it.isFile }.forEach {
+            val text = it.readBytes().toString(Charsets.ISO_8859_1)
+            assertFalse(it.name, text.contains("wifi-secret-1") || text.contains("School"))
+        }
+        store.fill(ConfigFile.DEVICE to DEVICE_JSON)
+        assertNull("a file that is no longer sent is gone", store.settings()!!.network)
+    }
+
+    @Test
+    fun `admin password never enters the store`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            store.fill(ConfigFile.ADMIN to ADMIN_JSON)
+        }
+    }
+
+    @Test
+    fun `editor keeps unknown parts and refuses bad values`() {
+        store.fill(
+            ConfigFile.DEVICE to """{"version": 1, "room": "r1", "number": "1", "updates": "testing", "cache": true}""",
+            ConfigFile.NETWORK to NETWORK_JSON,
+        )
+        val editor = ConfigEditor(store)
+        assertTrue(editor.setDevice(" R204 ", "09", teacher = true).isEmpty())
+        val device = store.settings()!!.device
+        assertEquals("r204-09", device.name)
+        assertEquals(DeviceRole.TEACHER, device.role)
+        assertEquals("testing", device.updates)
+        assertTrue(editor.setDevice("r204", "09", teacher = false).isEmpty())
+        assertEquals(DeviceRole.PUPIL, store.settings()!!.device.role)
+
+        assertTrue(editor.setDevice("not a room", "09", teacher = false).isNotEmpty())
+        assertEquals("nothing changed", "r204-09", store.settings()!!.device.name)
+    }
+
+    @Test
+    fun `editor changes wifi`() {
+        store.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.NETWORK to NETWORK_JSON)
+        val editor = ConfigEditor(store)
+        fun wifi() = store.settings()!!.network!!.wifi!!
+        assertTrue(editor.setWifi("School", null, hidden = true).isEmpty())
+        assertEquals("wifi-secret-1", wifi().password)
+        assertTrue(wifi().hidden)
+        assertTrue(editor.setWifi("Other", "", hidden = false).isEmpty())
+        assertNull(wifi().password)
+        assertTrue("too short", editor.setWifi("Other", "short", hidden = false).isNotEmpty())
+        assertTrue(editor.setKiosk(true, listOf("org.example.app")).isEmpty())
+        assertTrue(store.settings()!!.android.kiosk.enabled)
+        assertTrue("no app", editor.setKiosk(true, emptyList()).isNotEmpty())
+    }
+
+    @Test
+    fun `guessing the password gets slow and survives a restart`() {
+        var now = 1_000_000L
+        val hash = PasswordHash.create("right", iterations = 1000)
+        fun auth() = AdminAuth(state, { hash }, { now })
+        repeat(AdminAuth.FREE_ATTEMPTS - 1) { assertEquals(AdminAuth.Result.Wrong, auth().check("wrong")) }
+        assertEquals(AdminAuth.Result.Wait(30), auth().check("wrong"))
+        assertEquals("also with the right one", AdminAuth.Result.Wait(30), auth().check("right"))
+        now += 30_000
+        assertEquals(AdminAuth.Result.Wait(60), auth().check("wrong"))
+        now += 60_000
+        assertEquals(AdminAuth.Result.Ok, auth().check("right"))
+        assertEquals(AdminAuth.Result.Wrong, auth().check("wrong"))
+    }
+
+    @Test
+    fun `without a stored password nobody gets in`() {
+        assertEquals(AdminAuth.Result.Wrong, AdminAuth(state, { null }).check(""))
+    }
+}

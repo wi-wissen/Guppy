@@ -52,7 +52,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** Builds the parts of the app once per process and connects them. */
 class AppGraph(
-    private val context: Context,
+    val context: Context,
     val control: DeviceControl = AndroidDeviceControl(context),
     box: SecretBox = AesGcmBox.androidKeystore("guppy"),
 ) {
@@ -137,6 +137,7 @@ class AppGraph(
     fun applySettings() {
         val settings = config.settings() ?: return
         policies.apply(settings)
+        BuildHooks.onUsbLocked(this)
         kiosk.setPermanent(settings.android.kiosk)
     }
 
@@ -152,6 +153,7 @@ class AppGraph(
             reset.start()
             delay(USB_LOCK_DELAY_MS) // the installer still has to read the answer
             policies.lockUsb()
+            BuildHooks.onUsbLocked(this@AppGraph)
             state.policiesPending = false
             updater.runAtStart(immediately = true)
         }

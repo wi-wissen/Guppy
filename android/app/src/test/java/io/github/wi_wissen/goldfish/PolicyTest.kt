@@ -1,0 +1,173 @@
+package io.github.wi_wissen.goldfish
+
+import android.app.admin.DevicePolicyManager
+import android.content.Context
+import android.os.UserManager
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
+import io.github.wi_wissen.goldfish.admin.PolicyManager
+import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.Kiosk
+import io.github.wi_wissen.goldfish.kiosk.KioskController
+import io.github.wi_wissen.goldfish.store.ConfigStore
+import io.github.wi_wissen.goldfish.store.LocalState
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class PolicyTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val state = LocalState(ApplicationProvider.getApplicationContext<Context>())
+    private val device = FakeDevice()
+    private val config by lazy { ConfigStore(folder.root.resolve("config"), testBox()) }
+    private var boot = 1
+    private val policies = PolicyManager(device, state, testBox(), "own", { boot })
+
+    @Test
+    fun `pupil tablet gets every protection of the specification`() {
+        config.fill(
+            ConfigFile.DEVICE to DEVICE_JSON,
+            ConfigFile.ANDROID to """{"version": 1, "factory_reset_accounts": ["123456789"]}""",
+        )
+        assertEquals(emptyList<String>(), policies.apply(config.settings()!!))
+        assertEquals(PolicyManager.ALL.toSet(), device.restrictions)
+        listOf(
+            UserManager.DISALLOW_FACTORY_RESET, UserManager.DISALLOW_SAFE_BOOT, UserManager.DISALLOW_ADD_USER,
+            UserManager.DISALLOW_MODIFY_ACCOUNTS, UserManager.DISALLOW_DEBUGGING_FEATURES,
+        ).forEach { assertTrue(it, policies.isActive(it)) }
+        assertEquals(listOf("123456789"), device.factoryAccounts)
+        assertEquals(FactoryResetProtection.ACTIVE, policies.factoryResetProtection)
+        assertTrue("user_control [own]" in device.calls && "home true" in device.calls && "accessibility" in device.calls)
+        assertTrue("keyguard_disabled true" in device.calls)
+        assertTrue(policies.removeScreenLock())
+        policies.apply(config.settings()!!)
+        assertEquals("registering again would disarm it", 1, device.calls.count { it == "token_registered" })
+    }
+
+    @Test
+    fun `teacher tablet keeps its screen lock`() {
+        config.fill(ConfigFile.DEVICE to TEACHER_JSON)
+        policies.apply(config.settings()!!)
+        assertTrue("screen_lock_required true" in device.calls && "keyguard_disabled false" in device.calls)
+        assertFalse("token_registered" in device.calls)
+    }
+
+    @Test
+    fun `one refused rule does not stop the others`() {
+        config.fill(ConfigFile.DEVICE to DEVICE_JSON)
+        device.broken += "restriction ${UserManager.DISALLOW_SAFE_BOOT}"
+        assertEquals(listOf(UserManager.DISALLOW_SAFE_BOOT), policies.apply(config.settings()!!))
+        assertEquals(PolicyManager.ALL.toSet() - UserManager.DISALLOW_SAFE_BOOT, device.restrictions)
+        assertEquals(listOf(UserManager.DISALLOW_SAFE_BOOT), state.policyFailures)
+    }
+
+    @Test
+    fun `usb debugging opened by the admin ends with the restart`() {
+        config.fill(ConfigFile.DEVICE to DEVICE_JSON)
+        policies.apply(config.settings()!!)
+        policies.openUsb()
+        policies.apply(config.settings()!!)
+        assertFalse(policies.isActive(UserManager.DISALLOW_DEBUGGING_FEATURES))
+        boot++
+        policies.apply(config.settings()!!)
+        assertTrue(policies.isActive(UserManager.DISALLOW_DEBUGGING_FEATURES))
+    }
+
+    @Test
+    fun `installing lifts the rule only for that moment`() = runTest {
+        state.finished = true
+        config.fill(ConfigFile.DEVICE to DEVICE_JSON)
+        policies.apply(config.settings()!!)
+        policies.whileInstallAllowed { assertFalse(UserManager.DISALLOW_INSTALL_APPS in device.restrictions) }
+        assertTrue(UserManager.DISALLOW_INSTALL_APPS in device.restrictions)
+        runCatching { policies.whileInstallAllowed { error("broken file") } }
+        assertTrue(UserManager.DISALLOW_INSTALL_APPS in device.restrictions)
+        assertTrue(UserManager.DISALLOW_DEBUGGING_FEATURES in device.restrictions)
+    }
+
+    @Test
+    fun `removing the management undoes everything first`() {
+        config.fill(ConfigFile.DEVICE to DEVICE_JSON)
+        policies.apply(config.settings()!!)
+        policies.removeManagement()
+        assertTrue(device.restrictions.isEmpty())
+        assertEquals(emptyList<String>(), device.factoryAccounts)
+        assertEquals("give_up", device.calls.last())
+    }
+
+    private fun TestScope.kiosk() = KioskController(device, state, "own", { boot }, { currentTime }, this) { it.startsWith("org.") }
+
+    @Test
+    fun `kiosk, lock page and cover`() = runTest {
+        val kiosk = kiosk()
+        kiosk.setPermanent(Kiosk(true, listOf("org.a", "org.b")))
+        assertTrue(kiosk.screen.value.pinned)
+        assertEquals(setOf("own", "org.a", "org.b") to KioskController.KIOSK_FEATURES, device.lockTask)
+
+        kiosk.setScreenLocked(true)
+        assertEquals("no way out, apps stay open", setOf("own", "org.a", "org.b"), device.lockTask.first)
+        assertEquals(DevicePolicyManager.LOCK_TASK_FEATURE_NONE, device.lockTask.second)
+        kiosk.setCovered(true)
+        kiosk.setScreenLocked(false)
+        assertEquals("still covered", DevicePolicyManager.LOCK_TASK_FEATURE_NONE, device.lockTask.second)
+        kiosk.setCovered(false)
+        assertEquals(KioskController.KIOSK_FEATURES, device.lockTask.second)
+
+        kiosk.setPermanent(Kiosk(false, listOf("org.a")))
+        assertFalse(kiosk.screen.value.pinned)
+        assertEquals("this app always stays", setOf("own"), device.lockTask.first)
+    }
+
+    @Test
+    fun `kiosk for one hour ends by itself`() = runTest {
+        val kiosk = kiosk()
+        kiosk.setPermanent(Kiosk(false, emptyList()))
+        kiosk.startTemporary(listOf("org.a"), 60)
+        runCurrent()
+        advanceTimeBy(59 * 60_000L)
+        assertEquals(setOf("org.a"), kiosk.screen.value.kiosk)
+
+        // The app dies and comes back.
+        val again = kiosk()
+        again.setPermanent(Kiosk(false, emptyList()))
+        assertEquals(setOf("org.a"), again.screen.value.kiosk)
+        advanceTimeBy(61_000)
+        assertNull(kiosk.screen.value.kiosk)
+        assertNull(again.screen.value.kiosk)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `kiosk for one hour ends with a restart and then the permanent one returns`() = runTest {
+        kiosk().run {
+            setPermanent(Kiosk(true, listOf("org.a")))
+            startTemporary(listOf("org.b"), 60)
+            assertEquals(setOf("org.b"), screen.value.kiosk)
+        }
+        boot++
+        val next = kiosk()
+        next.setPermanent(Kiosk(true, listOf("org.a")))
+        assertEquals(setOf("org.a"), next.screen.value.kiosk)
+    }
+
+    @Test
+    fun `a kiosk without any installed app is refused`() = runTest {
+        assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("com.missing", "own"), 60) }
+        assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 0) }
+        assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 100_000) }
+    }
+}
