@@ -2,7 +2,7 @@
  * The set of files a person loads into the page: what each one is, what is
  * wrong with it, and what goes to the tablet.
  */
-import { type ConfigFileName, CONFIG_FILES, checkDocument } from "./checks";
+import { type ConfigFileName, CONFIG_FILES, checkDocument, echo } from "./checks";
 import { ConfigError, decode, type Document, type Problem, parseDocument, strip } from "./json";
 import { readZip } from "./zip";
 
@@ -63,7 +63,7 @@ export function wallpaperName(files: ConfigFiles): string | null {
 
 /**
  * The problems of all files together: each file, the required ones, the
- * picture named in desktop.json and apps from a school server.
+ * picture named in desktop.json, apps from a school server and a plain password.
  */
 export function checkPackage(files: ConfigFiles, picture: Uint8Array | null): Problem[] {
   const problems: Problem[] = [];
@@ -86,6 +86,13 @@ export function checkPackage(files: ConfigFiles, picture: Uint8Array | null): Pr
     problems.push(...own);
     if (own.length || !(doc.data instanceof Map)) continue;
     if (name === "desktop.json") problems.push(...checkPicture(doc, wallpaperName(files), picture));
+    if (name === "admin.json" && doc.data.has("password_hash")) {
+      problems.push({
+        file: name, line: doc.line(["password_hash"]), code: "not_allowed",
+        en: "a tablet needs the admin password itself, not its hash. It stores only its own hash of it.",
+        de: "ein Tablet braucht das Admin-Passwort selbst, nicht den Hash. Es speichert davon nur einen eigenen Hash.",
+      });
+    }
     if (name === "android.json" && !files.has("server.json")) problems.push(...appsWithoutServer(doc));
   }
   return problems;
@@ -94,22 +101,23 @@ export function checkPackage(files: ConfigFiles, picture: Uint8Array | null): Pr
 function checkPicture(doc: Document, name: string | null, picture: Uint8Array | null): Problem[] {
   if (name === null) return [];
   const base = { file: doc.file, line: doc.line(["wallpaper"]) };
+  const shown = echo(name);
   if (!picture) {
     return [{
       ...base, code: "missing_file",
-      en: `the picture "${name}" is not next to desktop.json.`,
-      de: `das Bild "${name}" liegt nicht neben desktop.json.`,
+      en: `the picture "${shown}" is not next to desktop.json.`,
+      de: `das Bild "${shown}" liegt nicht neben desktop.json.`,
     }];
   }
   if (picture.length > MAX_WALLPAPER_BYTES) {
     return [{
       ...base, code: "too_large",
-      en: `the picture "${name}" is larger than 20 MB.`, de: `das Bild "${name}" ist größer als 20 MB.`,
+      en: `the picture "${shown}" is larger than 20 MB.`, de: `das Bild "${shown}" ist größer als 20 MB.`,
     }];
   }
   return isPicture(picture) ? [] : [{
     ...base, code: "picture",
-    en: `"${name}" is not a JPEG or PNG picture.`, de: `"${name}" ist kein JPEG- oder PNG-Bild.`,
+    en: `"${shown}" is not a JPEG or PNG picture.`, de: `"${shown}" ist kein JPEG- oder PNG-Bild.`,
   }];
 }
 
@@ -147,6 +155,23 @@ export function identityFrom(bytes: Uint8Array): Partial<DeviceIdentity> {
     ...(role === "teacher" || role === "pupil" ? { role } : {}),
   };
 }
+
+/**
+ * The problems of a loaded device.json, without those of room, number and role: the page asks for these
+ * itself. A file that cannot be read at all keeps its problem.
+ */
+export function templateProblems(loaded: Uint8Array): Problem[] {
+  const own = checkFile("device.json", loaded);
+  if ("data" in tryParse("device.json", loaded)) {
+    const filled = checkFile("device.json", deviceFile({ room: "a", number: "1", role: "pupil" }, loaded));
+    return own.filter((it) => it.code === "version" || filled.some((other) => other.en === it.en));
+  }
+  return own;
+}
+
+const NAME_PART = /^[a-z0-9]+$/;
+export const isNamePart = (text: string): boolean => NAME_PART.test(strip(text).toLowerCase());
+export const isDeviceNameShort = (identity: DeviceIdentity): boolean => deviceName(identity).length <= 63;
 
 /** device.json for one tablet. Other keys of a loaded device.json stay. */
 export function deviceFile(identity: DeviceIdentity, loaded?: Uint8Array): Uint8Array {

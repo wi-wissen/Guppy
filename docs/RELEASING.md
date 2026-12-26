@@ -1,0 +1,65 @@
+# Releasing Guppy
+
+Only the maintainer releases a stable version. Everything here is prepared; the parts marked **once** wait for
+the maintainer.
+
+## Once: the signing key
+
+Android accepts an update only with the signature of the installed app. If the key is lost, every tablet has
+to be reset; if it leaks, others can publish updates. No Claude session and no workflow ever creates it.
+
+On your own computer, with a JDK installed:
+
+```sh
+scripts/create-signing-key.sh ~/guppy-key
+```
+
+1. The script asks for a password (at least 16 characters) and writes `~/guppy-key/guppy-signing.p12`,
+   encrypted with it, and `android/signer.sha256`, the public fingerprint.
+2. Copy `guppy-signing.p12` to two offline media in different places. Put the password into your password
+   manager, not next to the file. Try the copy: `keytool -list -keystore guppy-signing.p12`.
+3. Commit `android/signer.sha256`.
+
+A second run refuses to make another key.
+
+## Once: GitHub
+
+1. Settings → Environments: create `stable` and `testing`.
+   - `stable`: required reviewer: you. Deployment branches and tags: only tags `v*`.
+   - `testing`: only tags `v*`.
+2. Settings → Rules → Rulesets: a tag ruleset for `v*` that lets only you create, move and delete tags.
+3. `scripts/create-signing-key.sh --upload ~/guppy-key` (needs `gh auth login`) stores the key as secrets of
+   both environments: `GUPPY_KEYSTORE_BASE64` and `GUPPY_KEYSTORE_PASSWORD`.
+4. Settings → Pages → Source: GitHub Actions. The website is published with the next change on `main`; until
+   then the workflow only builds it. A custom domain goes there too.
+
+## A release
+
+| Channel | Tag | Version code |
+| --- | --- | --- |
+| `testing` | `v1.2.3-rc.1` | 1020301 |
+| `stable` | `v1.2.3` | 1020399 |
+
+```sh
+git switch main && git pull
+git tag -a v0.1.0-rc.1 -m "Guppy 0.1.0-rc.1" && git push origin v0.1.0-rc.1
+```
+
+The workflow *Release*:
+
+1. checks that the tag is on `main`, runs the tests and builds the APK **without** the key;
+2. for `stable`, waits until you approve the environment;
+3. signs the APK, refuses any key but the one in `android/signer.sha256`, and creates the GitHub release with
+   the APK, `SHA256SUMS` and a proof of origin;
+4. publishes the website, which delivers the same APK from its own address.
+
+Check a download with `sha256sum -c SHA256SUMS` or
+`gh attestation verify guppy-0.1.0.apk --repo wi-wissen/guppy`.
+
+A bad release is not replaced: fix it and release the next number. Android does not install a lower version.
+
+## Without a release
+
+`cd android && ./gradlew :app:assembleDebug` builds an APK with the debug signature of your computer. The
+website offers "Choose APK file" as long as there is no release. Such a tablet has to be reset before it can
+take a released version.

@@ -1,1 +1,47 @@
 # Guppy
+
+Goldfish for Android tablets. Guppy turns tablets into shared devices of a school: after every restart they
+are tidy again. It reads the same configuration files as [Goldfish OS](https://goldfish-os.de/), and both are
+being built to work together in one classroom.
+
+> **Status: preview.** Tested on simulated tablets and emulators only, not yet on a real one. There is no
+> release. [docs/STATUS.md](docs/STATUS.md) says where the project stands.
+
+- **Forgets everything.** One shared guest account; downloads, photos, browser history and app data are gone
+  after a restart.
+- **Works alone.** Rules, apps and Wi-Fi are on the tablet. A school server is never required.
+- **Set up in the browser.** Plug in the USB cable, choose the files, click once. Chrome or Edge is enough.
+
+## Requirements
+
+Tablets with Android 11 or later, a computer with Chrome or
+Edge (or an Android device with Chrome), and a USB cable that carries data.
+
+## Setting up a tablet
+
+1. Reset the tablet and finish the assistant without a Google account.
+2. Turn on USB debugging and connect the tablet.
+3. Open the web installer, choose the configuration files, enter room and number, click "Set up".
+
+The files are those of Goldfish OS (`device.json`, `admin.json`, `network.json`, `classroom.json`,
+`netdrives.json`, `desktop.json`, `server.json`), made with its
+[configuration editor](https://goldfish-os.de/config/), plus `android.json` for apps, kiosk and reset
+protection ([rules](android/config/API.md#androidjson)). They stay in the browser tab and leave it only
+through the cable. The installer has a demo that needs no tablet.
+
+## Building
+
+| Part | Commands |
+| --- | --- |
+| `android/` app and modules (JDK 21, Android SDK) | `./gradlew test :app:assembleDebug` |
+| `web/` web installer (Node 22) | `npm ci`, `npm run dev`, `npm test`, `npm run build`, `npm run e2e` |
+| `shared/config-fixtures/` files both parts are tested against | `python3 scripts/crosscheck-config.py --goldfish ../goldfish-os` |
+
+Specification: [docs/SPEC.md](docs/SPEC.md) (German). Interface between installer and app:
+[docs/SETUP-PROTOCOL.md](docs/SETUP-PROTOCOL.md). Releases: [docs/RELEASING.md](docs/RELEASING.md). Test of a
+tablet model before buying: [docs/DEVICE-TEST.md](docs/DEVICE-TEST.md) (German).
+
+## Licence
+
+GPL-3.0-or-later, see [LICENSE](LICENSE). The web installer contains the font Google Sans Flex (OFL) and
+Material Symbols (Apache 2.0).

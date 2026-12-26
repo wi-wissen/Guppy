@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "apps": [],
+  "kiosk": {
+    "enabled": false,
+    "packages": []
+  },
+  "factory_reset_accounts": [],
+  "desktop_mode": true
+}

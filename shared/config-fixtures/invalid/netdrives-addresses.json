@@ -1,0 +1,9 @@
+[{"name": "a", "drives": [
+{"name": "b", "url": "smb://server/a b"},
+{"name": "b", "url": "smb://server/{name}"},
+{"name": "b", "url": "ftp://server/"},
+{"name": "b", "url": "//server/share"},
+{"name": "b", "url": "smb://"},
+{"name": "b", "url": "dav://server:80a/"},
+{"name": "b", "url": "dav://server:65536/"}
+]}]

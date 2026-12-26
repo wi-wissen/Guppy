@@ -1,0 +1,130 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Google Sans Flex";
+  src: url("./fonts/google-sans-flex-latin-rond-normal.woff2") format("woff2");
+  font-weight: 1 1000;
+  font-display: swap;
+}
+
+/* Material 3 colour roles in the colours of Goldfish OS: orange #F5821F, amber #FFB000, navy #1B2B4B,
+   light #F2F4F8. "brand" is the plain orange with navy text on it. */
+:root {
+  color-scheme: light dark;
+  --primary: #994700;
+  --brand: #f5821f;
+  --on-brand: #1b2b4b;
+  --primary-container: #ffdcc3;
+  --on-primary-container: #321200;
+  --surface: #f2f4f8;
+  --surface-low: #ffffff;
+  --surface-high: #e6eaf2;
+  --on-surface: #1b2b4b;
+  --on-surface-variant: #4a5878;
+  --outline: #6f7b96;
+  --outline-variant: #ccd3e1;
+  --error: #b3261e;
+  --error-container: #fbe0dd;
+  --on-error-container: #5c1410;
+  --success: #1f6b3a;
+  --success-container: #d5f0dc;
+  --on-success-container: #0c3a1c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --primary: #ffb780;
+    --primary-container: #6d3700;
+    --on-primary-container: #ffdcc3;
+    --surface: #0f1a30;
+    --surface-low: #18264a;
+    --surface-high: #24355e;
+    --on-surface: #f2f4f8;
+    --on-surface-variant: #b7c1d6;
+    --outline: #8f9bb6;
+    --outline-variant: #34456d;
+    --error: #ffb4ab;
+    --error-container: #7a1d18;
+    --on-error-container: #ffdad6;
+    --success: #8fd9a5;
+    --success-container: #1c4d2c;
+    --on-success-container: #c9f2d3;
+  }
+}
+
+@theme inline {
+  --font-sans: "Google Sans Flex", "Google Sans", Roboto, system-ui, sans-serif;
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-navy: #1b2b4b;
+  --color-amber: #ffb000;
+  --color-light: #f2f4f8;
+  --color-mist: #c4cde0;
+  --color-primary: var(--primary);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+  --color-surface: var(--surface);
+  --color-surface-low: var(--surface-low);
+  --color-surface-high: var(--surface-high);
+  --color-on-surface: var(--on-surface);
+  --color-on-surface-variant: var(--on-surface-variant);
+  --color-outline: var(--outline);
+  --color-outline-variant: var(--outline-variant);
+  --color-error: var(--error);
+  --color-error-container: var(--error-container);
+  --color-on-error-container: var(--on-error-container);
+  --color-success: var(--success);
+  --color-success-container: var(--success-container);
+  --color-on-success-container: var(--on-success-container);
+}
+
+@layer base {
+  body {
+    @apply bg-surface text-on-surface font-sans leading-relaxed wrap-break-word antialiased;
+  }
+  h1, h2, h3 {
+    @apply leading-tight font-semibold text-balance;
+  }
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-primary;
+  }
+  .on-navy :focus-visible {
+    @apply outline-amber;
+  }
+}
+
+@utility wrap-page {
+  @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
+}
+@utility card {
+  @apply rounded-3xl bg-surface-low p-5 sm:p-6;
+}
+/* The buttons of Material 3: 40 px high, 48 px to touch, fully round. */
+@utility btn {
+  @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-2 text-center font-semibold no-underline transition-[background-color,box-shadow,filter] duration-150 hover:brightness-95 active:brightness-90 disabled:cursor-default disabled:bg-surface-high disabled:text-on-surface-variant disabled:brightness-100;
+}
+@utility btn-filled {
+  @apply btn bg-brand text-on-brand;
+}
+@utility btn-tonal {
+  @apply btn bg-surface-high text-on-surface;
+}
+@utility btn-outlined {
+  @apply btn border border-outline bg-transparent text-on-surface;
+}
+@utility link {
+  @apply text-primary underline underline-offset-3 hover:decoration-2;
+}
+/* An outlined text field. */
+@utility field {
+  @apply min-h-14 w-full rounded-lg border border-outline bg-transparent px-4 text-base text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary aria-invalid:border-error aria-invalid:focus:ring-error disabled:opacity-60;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

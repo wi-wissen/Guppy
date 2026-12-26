@@ -1,0 +1,49 @@
+# Gerätetest
+
+Dieser Test entscheidet, welches Tabletmodell gekauft wird. Er läuft an **einem** Gerät und dauert etwa eine
+Stunde. Alles davor ist nur an simulierten Tablets und Emulatoren geprüft.
+
+**Achtung:** Der Test löscht alles auf dem Tablet. Schritt 5 (Recovery-Menü) kann es sperren: nur mit einem
+Google-Konto beginnen, dessen Passwort bekannt ist.
+
+## Vorher
+
+- Ein Tablet ab Android 11, das zurückgesetzt werden darf, und ein USB-Kabel, das Daten überträgt.
+- Ein Computer mit Chrome oder Edge und der Seite zum Einrichten.
+- `admin.json`, `network.json` und `android.json` mit zwei Apps, zum Beispiel LocalSend und Chrome. Für
+  Schritt 5 steht in `factory_reset_accounts` die Nummer eines eigenen Google-Kontos. Android übernimmt neue
+  Konten manchmal erst nach 72 Stunden. „OEM-Entsperrung“ in den Entwickleroptionen muss aus sein.
+- Diese Angaben notieren: Modell, Android-Version, Sicherheitsstand, Oberfläche des Herstellers.
+
+## Ablauf
+
+| Nr. | Prüfen | So geht es | Bestanden, wenn |
+| --- | --- | --- | --- |
+| 1 | Device Owner per ADB | Tablet zurücksetzen, Assistent ohne Konto, USB-Debugging ein, auf der Seite einrichten | alle sechs Schritte grün sind und der Startbildschirm erscheint |
+| 2 | Apps leeren | In jeder App der Liste etwas anlegen, Datei in Downloads, Foto machen, Seiten im Browser öffnen, neu starten | nichts davon übrig ist |
+| 3 | Bildschirmaufnahme | „Geräte-Einrichtung“ → Gerätetest, neu starten, noch einmal öffnen | die Aufnahme ohne Abfrage startet |
+| 4 | Bedienungshilfe | dieselbe Seite nach dem Neustart, auch nach einer Nacht ohne Strom | der Dienst als aktiv gezeigt wird |
+| 5 | Reset-Sperre | Einstellungen → Zurücksetzen; danach im Recovery-Menü „Wipe data“ | es in den Einstellungen gesperrt ist und das Tablet nach dem Recovery-Reset das Google-Konto verlangt |
+| 6 | Sperrseite | auf der Testseite „Sperrseite zeigen“; Home, Zurück, Letzte Apps, Leiste oben, Ein/Aus-Taste, Tastatur, Neustart versuchen | keine Eingabe sie verlässt |
+| 7 | Desktop-Modus | Tastatur und Maus anstecken, dann einen Monitor | Fenster oder DeX starten |
+| 8 | Update | einen Release Candidate, dann den nächsten installieren | Raum, Nummer und Einstellungen bleiben |
+
+Schritt 5 zuletzt machen: Danach muss das Tablet neu eingerichtet werden.
+
+## Ergebnis
+
+```text
+Modell:            Android:            Sicherheitsstand:
+1 Device Owner     [ ]   5 Reset-Sperre Einstellungen [ ]   Recovery [ ]
+2 Leeren           [ ]   6 Sperrseite                 [ ]
+3 Aufnahme         [ ]   7 Desktop-Modus              [ ]
+4 Bedienungshilfe  [ ]   8 Update                     [ ]
+Auffälligkeiten:
+```
+
+- Fehlt 1, 2, 5 oder 6, eignet sich das Modell nicht.
+- Fehlt 3, zeigt der Klassenraum nur Einzelbilder. Fehlt 4, geht auch das Steuern nicht.
+- Fehlt 7, entfällt nur der Desktop-Modus.
+
+Schlägt das Einrichten fehl, nennt die Seite Ursache und Abhilfe. Unter „Antwort des Tablets“ steht der Text
+für einen Bericht; er enthält keine Kontonamen und keine Konfiguration.

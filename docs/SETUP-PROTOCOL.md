@@ -21,6 +21,10 @@ Files: `device.json` and `admin.json` (required), `network.json`, `classroom.jso
 Limits: 256 KiB per JSON file, 20 MiB for the wallpaper. Files are staged and take effect with the finish.
 Writing a file again replaces the staged one.
 
+`content delete --uri content://APP.setup/files` removes everything that is staged. The installer calls it
+before it writes, so that a second try with fewer files leaves nothing behind. An app that does not know the
+call answers without an error; the installer then finds the old file in the status and stops.
+
 `content write` cannot report a refused content, so the installer reads the status afterwards.
 
 ## Status

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "apps": [
+    {
+      "package": "org.example.a",
+      "source": "server",
+      "signer": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    }
+  ]
+}

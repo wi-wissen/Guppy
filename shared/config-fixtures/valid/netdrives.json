@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "services": [
+    {
+      "name": "Schulserver",
+      "domain": "SCHULE",
+      "drives": [
+        {
+          "name": "Eigene Dateien",
+          "url": "smb://Server.example.org/{user}",
+          "personal": true
+        },
+        {
+          "name": "Tausch",
+          "url": "smb://server.example.org/tausch/Klasse%207a"
+        }
+      ]
+    },
+    {
+      "name": "Nextcloud",
+      "drives": [
+        {
+          "name": "Cloud",
+          "url": "davs://cloud.example.org:8443/remote.php/dav/files/{user}/"
+        },
+        {
+          "name": "IPv6",
+          "url": "dav://[2001:db8::1]:8080/",
+          "personal": false
+        }
+      ]
+    }
+  ]
+}
