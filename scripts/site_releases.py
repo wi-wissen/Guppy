@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Puts the released app next to the pages of the web installer.
+
+Asks GitHub (through "gh") for the newest stable release and the newest release candidate, downloads the
+APK files, compares them with SHA256SUMS of the release and writes apk/releases.json, which
+web/src/installer/release.ts reads. A candidate that is older than the stable version is left out.
+
+    site_releases.py --repo wi-wissen/guppy --site web/dist
+"""
+
+import argparse
+import hashlib
+import json
+import pathlib
+import subprocess
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import release_version  # noqa: E402
+
+
+def gh(*args):
+    return subprocess.run(["gh", *args], check=True, stdout=subprocess.PIPE).stdout
+
+
+def newest(releases):
+    """{channel: (code, version, release)} of the releases that have a valid tag and are published."""
+    best = {}
+    for release in releases:
+        if release["draft"]:
+            continue
+        try:
+            name, code, channel = release_version.parse(release["tag_name"])
+        except ValueError:
+            continue
+        if channel == "stable" and release["prerelease"]:
+            continue  # not yet released by the maintainer
+        if channel not in best or code > best[channel][0]:
+            best[channel] = (code, name, release)
+    if "stable" in best and "testing" in best and best["testing"][0] < best["stable"][0]:
+        del best["testing"]
+    return best
+
+
+def checksums(text):
+    """{file name: sha256} of a SHA256SUMS file."""
+    sums = {}
+    for line in text.splitlines():
+        digest, _, name = line.partition("  ")
+        sums[name.strip()] = digest.strip().lower()
+    return sums
+
+
+def fetch(repo, release, version, target, download):
+    """Writes the APK of RELEASE to TARGET and returns its entry for releases.json."""
+    file = f"guppy-{version}.apk"
+    assets = {asset["name"]: asset["id"] for asset in release["assets"]}
+    for name in (file, "SHA256SUMS"):
+        if name not in assets:
+            raise SystemExit(f"{release['tag_name']} has no {name}")
+    data = download(repo, assets[file])
+    digest = hashlib.sha256(data).hexdigest()
+    if checksums(download(repo, assets["SHA256SUMS"]).decode()).get(file) != digest:
+        raise SystemExit(f"{file} does not match SHA256SUMS")
+    (target / file).write_bytes(data)
+    return {"version": version, "file": file, "size": len(data), "sha256": digest}
+
+
+def download_asset(repo, asset):
+    return gh("api", "-H", "Accept: application/octet-stream", f"repos/{repo}/releases/assets/{asset}")
+
+
+def build(repo, site, releases, download=download_asset):
+    target = site / "apk"
+    target.mkdir(parents=True, exist_ok=True)
+    result = {channel: fetch(repo, release, version, target, download)
+              for channel, (_, version, release) in sorted(newest(releases).items())}
+    (target / "releases.json").write_text(json.dumps(result, indent=2) + "\n")
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--repo", required=True)
+    parser.add_argument("--site", required=True, type=pathlib.Path)
+    args = parser.parse_args()
+    releases = json.loads(gh("api", f"repos/{args.repo}/releases?per_page=100"))
+    print(json.dumps(build(args.repo, args.site, releases), indent=2))
+
+
+if __name__ == "__main__":
+    main()

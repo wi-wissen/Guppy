@@ -18,6 +18,10 @@ defaults:
   run:
     shell: bash
 
+env:
+  # Maven Central answers "429 Too Many Requests" to GitHub's runners now and then: wait longer.
+  GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=8 -Dorg.gradle.internal.repository.initial.backoff=1000
+
 jobs:
   wrapper:
     name: Gradle wrapper
@@ -29,6 +33,19 @@ jobs:
           persist-credentials: false
       # Compares gradle-wrapper.jar with the checksums Gradle publishes.
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+  scripts:
+    name: Release scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest discover scripts/tests
+      # With a throwaway key. The Android build tools and a JDK are part of the runner.
+      - run: scripts/tests/test-signing.sh
+      - run: shellcheck scripts/*.sh scripts/tests/*.sh
 
   config:
     name: Configuration module
@@ -45,7 +62,7 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
       - run: ./gradlew :config:test
         working-directory: android
       # The files Goldfish OS knows too must be judged as its own code does.
@@ -103,7 +120,7 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
       # Every module but :config, which has its own job. --continue: one run shows every failure.
       - run: ./gradlew --continue lintDebug test -x :config:test
         working-directory: android
