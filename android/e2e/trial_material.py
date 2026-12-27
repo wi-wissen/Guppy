@@ -191,16 +191,95 @@ def _():
     result("its own network accounts can be added", "SMB" in shown(40) or "Hostname" in shown(40), front())
 
 
+def write(label, text):
+    tap(label, "text,desc")
+    shell("input text " + shlex.quote(text))
+    time.sleep(0.5)
+
+
+@step("Ways around: its own account while the drives are blocked")
+def _():
+    """Reaches the school's server past our sign-in, with the drives and the internet blocked by the teacher."""
+    hook("sign_out")
+    hook("block_drives")
+    hook("block_drives", "--es", "block", "INTERNET")
+    time.sleep(6)
+    say("our own sign-in now: " + sign_in())
+    shell(f"am force-stop {MATERIAL}")
+    shell(f"monkey -p {MATERIAL} -c android.intent.category.LAUNCHER 1")
+    time.sleep(4)
+    question = find("Cancel|CANCEL|Not now|Don.t allow", seconds=2)
+    if question:
+        tap("Cancel|CANCEL|Not now|Don.t allow")
+    tap("Open navigation drawer|Navigate up|Open.*", "desc")
+    tap("Add storage.*")
+    tap("SMB server")
+    time.sleep(6)       # it looks for servers in the network by itself
+    say("found by itself: " + shown(20))
+    tap("Add SMB server.*|Add server.*|Add manually.*|Add.*")
+    write("Hostname", "10.0.2.2")
+    write("Username", "mia")
+    write("Password", "example-mia")
+    picture("own-smb-filled")
+    back()              # the keyboard
+    tap("Connect and add")
+    time.sleep(8)
+    say("added: " + shown(30))
+    tap("Open navigation drawer|Navigate up|Open.*", "desc")
+    tap("10.0.2.2.*")
+    time.sleep(5)
+    words = shown()
+    say("the server: " + words)
+    tap("mia", "text")
+    time.sleep(4)
+    words = shown()
+    result("a pupil reaches the drive past our sign-in and both blocks", "Aufsatz" in words, words)
+    picture("own-smb-open")
+
+
+@step("Its account after a reset")
+def _():
+    hook("block_drives", "--ez", "on", "false")
+    hook("block_drives", "--es", "block", "INTERNET", "--ez", "on", "false")
+    hook("reset")
+    until(lambda: '"resetting":false' in hook("state"), 90)
+    time.sleep(3)
+    shell(f"monkey -p {MATERIAL} -c android.intent.category.LAUNCHER 1")
+    time.sleep(4)
+    question = find("Cancel|CANCEL|Not now|Don.t allow", seconds=2)
+    if question:
+        tap("Cancel|CANCEL|Not now|Don.t allow")
+    tap("Open navigation drawer|Navigate up|Open.*", "desc")
+    words = shown(40)
+    result("the reset has removed the account", "10.0.2.2" not in words, words)
+    say("sign-in " + sign_in())
+
+
 @step("Ways around: FTP server")
 def _():
-    say(shell(f"am start -a me.zhanghai.android.files.intent.action.MANAGE_FTP_SERVER {MATERIAL}")[-200:])
-    time.sleep(3)
+    say(shell("am start -a me.zhanghai.android.files.intent.action.MANAGE_FTP_SERVER")[-200:])
+    time.sleep(4)
     say("FTP server: " + shown(30))
-    tap("Status|FTP server|OFF|Off|Start.*")
-    time.sleep(3)
+    picture("ftp-page")
+    tap("Anonymous login")
+    tap("FTP server|Status|Off|OFF", "text")
+    time.sleep(4)
     say("after the tap: " + shown(30))
-    say("listens: " + shell("ss -ltn 2>/dev/null | grep -E '2121|21 '"))
     picture("ftp")
+    listens = shell("ss -ltn 2>/dev/null").strip()
+    port = (re.search(r":(2\d{3})\s", listens) or [None, "2121"])[1]
+    say("listens: " + listens)
+    adb("shell", "echo Foto-einer-Person > /sdcard/Pictures/privat.txt")
+    adb("forward", "tcp:12121", f"tcp:{port}")
+    said = subprocess.run(["curl", "-sS", "--max-time", "15", "ftp://127.0.0.1:12121/"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    say("somebody else in the network, control connection: " + said.stdout.decode(errors="replace")[:300])
+    result("the server answers", "220" in subprocess.run(
+        "(sleep 2; echo QUIT; sleep 1) | timeout 8 nc 127.0.0.1 12121", shell=True, stdout=subprocess.PIPE).stdout.decode(errors="replace"))
+    hook("block_drives", "--es", "block", "INTERNET")
+    time.sleep(6)
+    say("with the internet block it still listens: " + shell("ss -ltn 2>/dev/null | grep " + port).strip())
+    hook("block_drives", "--es", "block", "INTERNET", "--ez", "on", "false")
+    shell(f"am force-stop {MATERIAL}")
 
 
 @step("Ways around: storage of the tablet and settings")

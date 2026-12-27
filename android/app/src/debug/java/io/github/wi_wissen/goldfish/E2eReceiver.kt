@@ -144,7 +144,9 @@ class E2eReceiver : BroadcastReceiver() {
                 graph.context.startActivity(wanted)
                 return "started"
             }
-            "block_drives" -> graph.blocks.set(io.github.wi_wissen.goldfish.classroom.Block.DRIVES, intent.getBooleanExtra("on", true), null).let {}
+            "block_drives" -> graph.blocks.set(
+                io.github.wi_wissen.goldfish.classroom.Block.valueOf(intent.getStringExtra("block") ?: "DRIVES"), intent.getBooleanExtra("on", true), null,
+            ).let {}
             "start_apps" -> return graph.catalog.startApps(emptyList(), false).joinToString { it.packageName }
             "sign_out" -> return if (graph.files.signOut()) null else "busy"
             "look" -> return graph.files.look.value?.let { "${it.account.style} ${it.wallpaper}" }
