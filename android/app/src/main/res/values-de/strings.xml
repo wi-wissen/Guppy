@@ -64,7 +64,7 @@
     <string name="device_number">Nummer</string>
     <string name="device_name">Gerätename</string>
     <string name="device_teacher">Lehrergerät</string>
-    <string name="device_teacher_hint">Es verlangt eine Bildschirmsperre und wird nicht beim Start geleert.</string>
+    <string name="device_teacher_hint">Es verlangt eine Bildschirmsperre.</string>
     <string name="device_school_key">Schulschlüssel</string>
     <string name="device_school_key_missing">Nicht eingerichtet: keine classroom.json.</string>
     <string name="device_model">Modell</string>

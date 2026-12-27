@@ -88,20 +88,23 @@ import org.robolectric.annotation.GraphicsMode
 class ClassroomScreenTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun desktop(color: Int, width: Int = 480, height: Int = 300) = Frame(
+    /** The screen of a tablet with an app in full: a head in [color], a picture and lines of text. */
+    private fun app(color: Int, width: Int = 480, height: Int = 300) = Frame(
         IntArray(width * height) { i ->
-            val x = i % width
-            val y = i / width
+            val x = i % width * 480 / width
+            val y = i / width * 300 / height
             when {
-                y > height - 20 -> 0xFF1B2B4B.toInt()
-                x in width / 6..width * 5 / 6 && y in height / 8..height * 3 / 4 -> if (y < height / 8 + 14) 0xFFDDE3EE.toInt() else -1
-                else -> color
+                y < 48 -> color
+                x in 40..190 && y in 80..200 -> 0xFFDDE3EE.toInt()
+                x in 220..(if (y > 170) 360 else 440) && y in 80..190 && (y - 80) % 24 < 9 -> 0xFFC4CCDA.toInt()
+                x in 40..(if (y > 240) 300 else 440) && y in 224..260 && (y - 224) % 24 < 9 -> 0xFFC4CCDA.toInt()
+                else -> 0xFFF2F4F8.toInt()
             }
         },
         width, height,
     )
 
-    private val pictures = listOf(0xFF3B78E7, 0xFF009688, 0xFF6557D2, 0xFFF5821F, 0xFF2E7D32).map { desktop(it.toInt()).toBitmap().asImageBitmap() }
+    private val pictures = listOf(0xFF3B78E7, 0xFF009688, 0xFF6557D2, 0xFFF5821F, 0xFF2E7D32).map { app(it.toInt()).toBitmap().asImageBitmap() }
     private val android = Feature.ANDROID
     private fun device(seat: Int, change: ClassroomDevice.() -> ClassroomDevice = { this }) = ClassroomDevice(
         "r204-%02d".format(seat), "r204", "%02d".format(seat), Connection.CONNECTED, "android", android, picture = PictureState.OK,
@@ -357,9 +360,9 @@ class ClassroomScreenTest {
         assertEquals(listOf("example.org/a"), settings.block)
     }
 
-    private val view = LargeViewState("r204-02", "02", ViewMode.CONTROL, desktop(0xFF3B78E7.toInt(), 1280, 800))
+    private val view = LargeViewState("r204-02", "02", ViewMode.CONTROL, app(0xFF3B78E7.toInt(), 1280, 800))
 
-    @Test fun privateView() = shot("teacher-view-private") { LargeView(view.copy(secluded = true, frame = desktop(0xFF1B2B4B.toInt(), 1280, 800)), object : LargeViewActions {}) }
+    @Test fun privateView() = shot("teacher-view-private") { LargeView(view.copy(secluded = true, frame = app(0xFF1B2B4B.toInt(), 1280, 800)), object : LargeViewActions {}) }
 
     @Test fun largeView() = shot("teacher-view-control") { LargeView(view, object : LargeViewActions {}) }
 

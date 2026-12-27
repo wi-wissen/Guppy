@@ -65,7 +65,7 @@
     <string name="device_number">Number</string>
     <string name="device_name">Device name</string>
     <string name="device_teacher">Teacher device</string>
-    <string name="device_teacher_hint">It needs a screen lock and is not emptied at the start.</string>
+    <string name="device_teacher_hint">It needs a screen lock.</string>
     <string name="device_school_key">School key</string>
     <string name="device_school_key_missing">Not set up: no classroom.json.</string>
     <string name="device_model">Model</string>
