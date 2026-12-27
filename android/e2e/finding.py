@@ -96,7 +96,7 @@ say("Many changes of the network")
 pid = shell(f"pidof {APP}").strip()
 answers = []
 for _ in range(20):
-    answers.append(hook("networks", times="500"))
+    answers.append(hook("networks", "--es times 500"))
     if shell(f"pidof {APP}").strip() != pid:
         break
 time.sleep(3)
