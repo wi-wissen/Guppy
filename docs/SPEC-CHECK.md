@@ -86,7 +86,7 @@ dem Zurücksetzen etwas und sucht es danach.
 | Gespeicherte WLANs | alle außer dem der Schule, wenn `network.json` eines nennt; sonst bleiben sie | Spur, nur mit `network.json` |
 | Wecker | gehen mit den Daten der Uhr, wenn sie auf dem Startbildschirm angeboten wird | nein |
 | Mailbox-Nachrichten | liegen bei der Anrufliste | nein |
-| Was die Tastatur gelernt hat | jede eingeschaltete Tastatur wird geleert und öffnet sich einmal hinter der Abdeckung, damit danach niemand wartet; Auswahl und Sprachen bleiben | Spur, mit Googles Tastatur; Samsungs erst am echten Tablet |
+| Was die Tastatur gelernt hat | jede eingeschaltete Tastatur wird geleert und öffnet sich einmal hinter der Abdeckung, damit danach niemand wartet; Auswahl und Sprachen bleiben | Spur, mit Googles Tastatur; ihre Sprache danach nur auf Android 16 gemessen, Android 11 nennt sie nicht; Samsungs erst am echten Tablet |
 | **Gekoppelte Bluetooth-Geräte** | **bleiben**, dafür gibt es keinen Schritt | – |
 | **Empfangene SMS** | **bleiben** auf einem Gerät mit SIM-Karte; senden und anrufen sind verboten | Verbot: `run.sh` |
 | Druckaufträge | kein Schritt | nein |
