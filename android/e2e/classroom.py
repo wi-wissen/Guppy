@@ -195,12 +195,12 @@ last_answer = ""
 
 
 def reaches(address, port):
-    # As an ordinary user: the VPN of Android does not apply to root. Any answer counts.
-    scheme = "https" if port == 443 else "http"
-    # 3003 is the group "inet", which the change of the user would drop.
+    # As an ordinary user: the VPN of Android does not apply to root. Any answer of a web server counts.
+    # 3003 is the group "inet", which the change of the user would drop. The emulator has nc, but no curl.
     global last_answer
-    last_answer = shell(f"su 2000,2000,3003 sh -c 'curl -sSk -m 6 -o /dev/null {scheme}://{address}:{port}/ && echo yes' 2>&1")
-    return "yes" in last_answer
+    request = 'printf "GET / HTTP/1.0\\r\\n\\r\\n"'
+    last_answer = shell(f"su 2000,2000,3003 sh -c '{request} | timeout 8 nc -w 4 {address} {port}' 2>&1 | head -c 300")
+    return "HTTP/1" in last_answer
 
 
 control = Control()
@@ -226,20 +226,20 @@ check("unlock", until(lambda: not inside("locked_page")) and control.becomes("lo
 neighbour = http.server.ThreadingHTTPServer(("0.0.0.0", 0), http.server.BaseHTTPRequestHandler)
 threading.Thread(target=neighbour.serve_forever, daemon=True).start()
 NEIGHBOUR = ("10.0.2.2", neighbour.server_port)  # this computer, as the emulator sees it
-check("the school network answers", until(lambda: reaches(*NEIGHBOUR), 20), last_answer + shell("ip route; ls -l /system/bin/curl"))
-outside = until(lambda: reaches("1.1.1.1", 443), 10)
+check("the school network answers", until(lambda: reaches(*NEIGHBOUR), 20), last_answer + shell("ip route"))
+outside = until(lambda: reaches("1.1.1.1", 80), 10)
 print(f"note  the emulator reaches the internet: {outside}")
 control.send(cmd="internet", on=True)
 if check("internet blocked", control.becomes("internet", True), control.state):
     if outside:
-        check("no way out", not reaches("1.1.1.1", 443))
+        check("no way out", not reaches("1.1.1.1", 80))
     else:
         print("note  NOT CHECKED: no way out, because this emulator has no internet")
     check("the school network stays", reaches(*NEIGHBOUR))
 control.send(cmd="internet", on=False)
 check("internet back", control.becomes("internet", False), control.state)
 if outside:
-    check("reaches the internet again", until(lambda: reaches("1.1.1.1", 443), 20))
+    check("reaches the internet again", until(lambda: reaches("1.1.1.1", 80), 20))
 for block in ("webfilter", "localsend", "storage", "media"):
     control.send(cmd=block, on=True)
     good = control.becomes(block, True)
