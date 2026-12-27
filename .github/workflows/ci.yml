@@ -331,6 +331,8 @@ jobs:
             sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          # adb forwards this port of the classroom. It lies in the range from which Linux takes ports for connections.
+          sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=47100
           mkdir -p "$GUPPY_OUT"
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -513,6 +515,8 @@ jobs:
             sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          # adb forwards this port of the classroom. It lies in the range from which Linux takes ports for connections.
+          sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=47100
           mkdir -p "$GUPPY_OUT"
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
