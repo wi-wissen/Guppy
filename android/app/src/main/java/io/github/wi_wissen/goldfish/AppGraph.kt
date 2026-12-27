@@ -326,21 +326,24 @@ class AppGraph(
         ownVersion = checkNotNull(packages.installed(context.packageName)).versionCode,
         updateBase = BuildConfig.UPDATE_BASE,
         channel = { server.channel },
-        onInstalled = {
-            appSettings.apply()
-            blocks.onInstalled()
-            scope.launch { chooseBrowser() }
-        },
+        onInstalled = ::afterInstallation,
         school = downloads,
     )
     val nightlyLook = NightlyLook(context, state)
+
+    /** An app has just come, at a start, at night, or because a teacher or an admin wanted it. */
+    internal fun afterInstallation() {
+        appSettings.apply()
+        blocks.onInstalled()
+        applyKiosk() // it may be the only one that is allowed
+        applyNotifications()
+        scope.launch { chooseBrowser() }
+    }
 
     /** Settings of the school server first, they may change the list of apps. False: nothing could be reached. */
     suspend fun lookForNews(): Boolean {
         server.run()
         updater.run()
-        applyKiosk() // its app may just have come
-        applyNotifications()
         return updater.hasReached
     }
 
@@ -459,8 +462,6 @@ class AppGraph(
             server.run()
             updater.runAtStart(immediately = afterSetup)
             if (updater.hasReached) nightlyLook.done()
-            applyKiosk() // its app may just have come
-            applyNotifications()
         }
     }
 
@@ -551,8 +552,6 @@ class AppGraph(
             applyNotifications()
             updater.runAtStart(immediately = true)
             if (updater.hasReached) nightlyLook.done()
-            applyKiosk() // its app may just have come
-            applyNotifications()
         }
     }
 
