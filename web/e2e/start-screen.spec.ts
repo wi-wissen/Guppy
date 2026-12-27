@@ -254,3 +254,48 @@ test("the QR code leaves a large start screen to the school server", async ({ pa
   await expect(page.getByTestId("qr")).toBeVisible();
   await expect(page.getByTestId("layout-left-out")).toContainText("from the school server");
 });
+
+const arrangement = (home: unknown, more = {}) => json("guppy-startseite.json", { version: 1, home, ...more });
+
+test("takes over the arrangement of a tablet, after a look at it", async ({ page }) => {
+  await drag(page, tile(page, "Krita"), page.getByTestId("grid"));
+  const take = page.getByTestId("take-file");
+  await take.setInputFiles(arrangement({
+    dock: ["https://moodle.example.org"], grid: ["com.android.camera2", { folder: "Mathe", items: [IDS[0], IDS[1]] }, "https://fremd.example.org"], all_apps: false,
+  }));
+  const proposal = page.getByTestId("proposal");
+  await expect(proposal.getByText("This is how the tablet is arranged.")).toBeFocused();
+  await expect(page.getByTestId("changes")).toContainText("No longer there: Krita");
+  await expect(page.getByTestId("changes")).toContainText("New folders: Mathe");
+  await expect(page.getByTestId("changes")).toContainText("is turned off");
+  const strangers = page.getByTestId("strangers").getByRole("checkbox");
+  await expect(strangers).toHaveCount(2);
+  await expect(page.getByTestId("grid").locator("[data-key]")).toHaveCount(3);
+  await page.getByTestId("strangers").getByLabel(/fremd\.example\.org/).uncheck();
+  await expect(page.getByTestId("grid").locator("[data-key]")).toHaveCount(2);
+  await page.getByTestId("accept").click();
+  await expect(page.getByTestId("layout-message")).toHaveText("Arrangement taken over.");
+  expect(await save(page)).toEqual({
+    ...APPS, home: { dock: ["https://moodle.example.org"], grid: ["com.android.camera2", { folder: "Mathe", items: [IDS[0], IDS[1]] }], all_apps: false },
+  });
+  await page.getByTestId("undo").click();
+  expect(await labels(page.getByTestId("grid"))).toEqual(["Krita"]);
+});
+
+test("says why an arrangement is not taken over", async ({ page }) => {
+  const take = page.getByTestId("take-file");
+  // Loaded here, android.json of the school would lose its apps.
+  await take.setInputFiles(json("android.json", { ...APPS, home: { grid: [IDS[0]] } }));
+  await expect(page.getByTestId("take-problems")).toContainText('it contains "apps"');
+  await expect(page.getByTestId("proposal")).toBeHidden();
+  await take.setInputFiles(json("guppy-startseite.json", { version: 1 }));
+  await expect(page.getByTestId("take-problems")).toBeHidden();
+  await expect(page.getByText("Nobody has arranged anything on that tablet yet.")).toBeVisible();
+  // Discarded, nothing has changed. Without any tile and without "all apps" it cannot be accepted.
+  await take.setInputFiles(arrangement({ grid: ["com.android.camera2"], all_apps: false }));
+  await page.getByTestId("strangers").getByRole("checkbox").uncheck();
+  await expect(page.getByTestId("accept")).toBeDisabled();
+  await page.getByTestId("discard").click();
+  await expect(page.getByTestId("grid").locator("[data-key]")).toHaveCount(0);
+  await expect(page.getByTestId("undo")).toBeDisabled();
+});

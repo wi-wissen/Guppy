@@ -135,3 +135,23 @@ Output: `Broadcast completed: result=<code>, data="<json>"`.
 - `result=0`: the receiver did not run, or the setup is already finished (then `status` fails too).
 
 After a successful finish the provider and the receiver are disabled.
+
+## The arrangement of a tablet
+
+An admin can arrange the start screen on one tablet and take it over into the editor of the website. The tablet hands out exactly
+
+```json
+{ "version": 1, "home": { "dock": [], "grid": [], "all_apps": true } }
+```
+
+UTF-8, at most 256 KiB, `home` with the rules of `android.json`. Any other key is refused. "Classroom", "My files" and "Settings" are left
+out: they stand there by themselves. If nobody has arranged anything by hand, it is `{ "version": 1 }`. `all_apps` is the value in force.
+Gaps between tiles are not in the format: `grid` is one list, and where a page ends depends on the size of the tablet.
+
+- **As a file:** `guppy-startseite.json`. It never counts as `android.json`, which would replace the apps of the school.
+- **Over USB:** `content read --uri content://io.github.wi_wissen.goldfish.home/layout`. It answers the shell only, and only while an admin
+  has allowed USB debugging in "Device setup".
+
+The website shows it as a proposal, names the apps and bookmarks the school does not list, and changes nothing but `home`.
+
+Built: the file on the website. Not built yet: both ways out of the tablet, and the cable on the website.

@@ -55,6 +55,17 @@ const shots = [
     await loadApps(page);
     await page.getByTestId("grid").getByRole("button", { name: /Mathe/ }).click();
   } },
+  { name: "start-screen-tablet", path: "de/start-screen/", async act(page) {
+    await loadApps(page);
+    await page.getByTestId("take-file").setInputFiles([{ name: "guppy-startseite.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({
+      version: 1, home: {
+        dock: ["com.brave.browser", "https://moodle.example.org", "org.krita"],
+        grid: ["https://plan.example.org", { folder: "Mathe und Natur", items: ["org.geogebra.android", "de.rwth_aachen.phyphox"] }, "com.solocode.anton", "com.android.deskclock"],
+        all_apps: true,
+      },
+    })) }]);
+    await page.getByTestId("strangers").waitFor();
+  } },
   { name: "start-screen-phone", path: "de/start-screen/", options: PHONE, act: loadApps },
   { name: "qr", path: "de/qr/", release: true, async act(page) {
     await page.locator("#room").fill("r204");
