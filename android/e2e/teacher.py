@@ -219,11 +219,11 @@ if check("the picture arrives", until(lambda: shown().get("pictures", 0) > 0, 30
         now = Picture()
         print("on the screen: " + ", ".join(f"{x},{y}=" + "%02x%02x%02x" % now.at(now.width * x // 8, now.height * y // 8)
                                             for x in (1, 4, 7) for y in (1, 4, 7)))
-        print("recorded:      " + hook("recorded"))
+        print("recorded:      " + hook("last_picture"))
         shot("teacher-5-stands-still")
         shell("cmd statusbar expand-notifications")
         time.sleep(4)
-        print("after another change:", shown(), hook("recorded"))
+        print("after another change:", shown(), hook("last_picture"))
         shell("cmd statusbar collapse")
         print(shell("dumpsys activity activities | grep ResumedActivity; dumpsys media_projection; "
                     f"logcat -d -v time --pid=$(pidof {APP}) | tail -30"), log_of_device())
