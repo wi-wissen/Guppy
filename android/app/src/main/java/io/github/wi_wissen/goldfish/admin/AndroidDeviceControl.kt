@@ -331,19 +331,14 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         check(kept == values.keys) { "not kept" }
     }
 
-    override fun setAsBrowser(packageName: String, active: Boolean) {
-        dpm.clearPackagePersistentPreferredActivities(admin, packageName)
-        if (!active) return
-        // Links on pages and in other apps come with the category BROWSABLE, others without.
-        val page = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(packageName)
-        val target = context.packageManager.resolveActivity(page, 0)?.activityInfo ?: return
-        val filter = IntentFilter(Intent.ACTION_VIEW).apply {
-            addCategory(Intent.CATEGORY_DEFAULT)
-            addCategory(Intent.CATEGORY_BROWSABLE)
-            addDataScheme("http")
-            addDataScheme("https")
-        }
-        dpm.addPersistentPreferredActivity(admin, filter, ComponentName(target.packageName, target.name))
+    override fun defaultBrowser(): String? {
+        val page = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")).addCategory(Intent.CATEGORY_BROWSABLE)
+        // Where Android would ask, this is a window of Android itself.
+        return context.packageManager.resolveActivity(page, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName?.takeIf { it != "android" }
+    }
+
+    override fun setHidden(packages: List<String>, hidden: Boolean) {
+        packages.filter { it != context.packageName }.forEach { dpm.setApplicationHidden(admin, it, hidden) }
     }
 
     override fun setUsbDebugging(active: Boolean) {

@@ -95,6 +95,11 @@ def result():
     return None if now.get("running") is not False else now.get("results", {}).get(BRAVE)
 
 
+def opens_links():
+    found = re.search(r"packageName=(\S+)", shell("cmd package resolve-activity -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d https://example.org"))
+    return found and found[1]
+
+
 def suspended(package):
     return "suspended=true" in shell(f"dumpsys package {package} | grep -m1 'suspended='")
 
@@ -128,6 +133,10 @@ set_up(FILES, os.environ["GUPPY_APK"])
 check("the search for updates ends", until(result, 600), shell("logcat -d -s Guppy:* | tail -20"))
 check("Brave is there", (result(), version()) == ("UPDATED", now), (result(), version()))
 check("the reset ran", until(reset_done, 180), state())
+until(lambda: opens_links() == BRAVE, 60)
+check("Android opens links in Brave", opens_links() == BRAVE, opens_links())
+hidden = shell("pm list packages -u --user 0 | sort > /sdcard/a; pm list packages --user 0 | sort > /sdcard/b; diff /sdcard/a /sdcard/b")
+check("no other browser stays hidden", CHROME not in hidden, hidden)
 
 say("The settings of the school")
 shell("input keyevent HOME")

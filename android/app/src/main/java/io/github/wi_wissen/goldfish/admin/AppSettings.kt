@@ -4,6 +4,10 @@ import android.util.Log
 import io.github.wi_wissen.goldfish.classroom.ChromePolicy
 import io.github.wi_wissen.goldfish.config.AndroidApp
 import io.github.wi_wissen.goldfish.store.LocalState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * What Android hands to other apps as their managed settings: the "settings" of `android.json`, and on top of them, as
@@ -15,7 +19,11 @@ class AppSettings(
     private val state: LocalState,
     private val listed: () -> List<AndroidApp>,
     private val isInstalled: (String) -> Boolean,
+    private val browsers: () -> List<String>,
+    /** Not while the tablet is being emptied. */
+    private val mayHide: () -> Boolean,
 ) {
+    private val choosing = Mutex()
     private var filter: ChromePolicy? = null
 
     /** Writes everything again: after a change of the configuration, at every start, and when an app was installed. */
@@ -28,7 +36,6 @@ class AppSettings(
         state.settledApps = before + wanted
         val failed = (before + wanted + FILTERED).filterNot { name -> settle(name, school[name].orEmpty()) }
         state.settledApps = wanted + failed.filter { it in before }
-        chooseBrowser(listed().map { it.packageName }.firstOrNull { it in FILTERED && isInstalled(it) })
     }
 
     /** [policy] null: no filter. Throws if an installed browser does not take it; another gets it with its installation. */
@@ -47,7 +54,7 @@ class AppSettings(
         filter = null
         (state.settledApps + FILTERED).forEach { name -> runCatching { control.setAppPolicy(name, emptyMap()) } }
         state.settledApps = emptySet()
-        chooseBrowser(null)
+        showBrowsers()
     }
 
     private fun settle(name: String, school: Map<String, Any>): Boolean = try {
@@ -58,17 +65,50 @@ class AppSettings(
         false
     }
 
-    /** Links open in the browser the school has chosen, without a question. */
-    private fun chooseBrowser(packageName: String?) {
+    /**
+     * Links open in the first browser of the list that is known here. Android lets no device owner say so. But if there
+     * is only one browser, Android makes it the default by itself, and it stays that when the others are back: so they
+     * hide for a moment. Without it the browser would also ask every pupil whether it may become the default.
+     */
+    suspend fun chooseBrowser() = choosing.withLock {
+        showBrowsers()
+        val wanted = listed().map { it.packageName }.firstOrNull { it in FILTERED && isInstalled(it) } ?: return@withLock
+        if (control.defaultBrowser() == wanted) return@withLock
+        val others = browsers().filter { it != wanted }
         try {
-            (FILTERED - setOfNotNull(packageName)).forEach { control.setAsBrowser(it, false) }
-            packageName?.let { control.setAsBrowser(it, true) }
+            if (hide(others)) withTimeoutOrNull(CHOICE_MS) { while (control.defaultBrowser() != wanted) delay(LOOK_MS) }
         } catch (e: RuntimeException) {
             Log.w("Guppy", "browser not chosen: ${e.javaClass.simpleName}")
+        } finally {
+            showBrowsers()
+        }
+        if (control.defaultBrowser() != wanted) Log.w("Guppy", "$wanted is not the default browser")
+    }
+
+    @Synchronized
+    private fun hide(packages: List<String>): Boolean {
+        if (!mayHide()) return false
+        state.hiddenApps = packages.toSet() // first written down: after a crash the next start shows them again
+        control.setHidden(packages, true)
+        return true
+    }
+
+    /** Ends the moment of [chooseBrowser] at once: a reset empties only what it sees. */
+    @Synchronized
+    fun showBrowsers() {
+        val hidden = state.hiddenApps
+        if (hidden.isEmpty()) return
+        try {
+            control.setHidden(hidden.toList(), false)
+            state.hiddenApps = emptySet()
+        } catch (e: RuntimeException) {
+            Log.e("Guppy", "browsers stay hidden: ${e.javaClass.simpleName}")
         }
     }
 
     companion object {
+        private const val CHOICE_MS = 30_000L
+        private const val LOOK_MS = 500L
         const val CHROME = "com.android.chrome"
         const val BRAVE = "com.brave.browser"
 

@@ -348,7 +348,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           current=$(gh api repos/brave/brave-browser/releases/latest --jq .tag_name)
-          address=$(gh api "repos/brave/brave-browser/releases?per_page=100" --jq "[.[] | select((.prerelease or .draft | not) and .tag_name != \"$current\") | .assets[] | select(.name == \"BraveMonox64.apk\") | .browser_download_url][0]")
+          # shellcheck disable=SC2016  # $tag is a word of jq
+          # Nightly versions have the same file name but are another app. "Release" stands in the title of the others.
+          address=$(gh api "repos/brave/brave-browser/releases?per_page=100" --jq '.[] | select((.name // "") | startswith("Release")) | .tag_name as $tag | .assets[] | select(.name == "BraveMonox64.apk") | "\($tag) \(.browser_download_url)"' |
+            sort -V | awk -v current="$current" '$1 == current { exit } { last = $2 } END { print last }')
           echo "$current after $address"
           curl -fsSL --retry 5 -o "$RUNNER_TEMP/brave.apk" "$address"
           echo "BRAVE_BEFORE=$RUNNER_TEMP/brave.apk" >> "$GITHUB_ENV"
