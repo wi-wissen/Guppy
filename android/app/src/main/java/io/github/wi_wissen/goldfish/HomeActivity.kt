@@ -103,7 +103,7 @@ open class HomeActivity : ComponentActivity() {
         if (!onMonitor) lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 launch(Dispatchers.Default) { graph.look.onAndroidChanged() }
-                launch(Dispatchers.Default) { graph.settingsGuard.close() } // an admin may have opened them
+                launch(Dispatchers.Default) { graph.closeSettings() }
                 graph.stopWaitingForHelp()
                 graph.rights.refresh() // a screen lock may have been set
                 graph.switches.check()

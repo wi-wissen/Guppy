@@ -68,6 +68,7 @@ import io.github.wi_wissen.goldfish.reset.NewDay
 import io.github.wi_wissen.goldfish.reset.NewDayReceiver
 import io.github.wi_wissen.goldfish.look.LookController
 import io.github.wi_wissen.goldfish.network.SchoolSockets
+import io.github.wi_wissen.goldfish.projector.OnePage
 import io.github.wi_wissen.goldfish.projector.Projector
 import io.github.wi_wissen.goldfish.reset.MediaList
 import io.github.wi_wissen.goldfish.reset.ResetController
@@ -104,12 +105,16 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -238,6 +243,12 @@ class AppGraph(
     @Volatile
     var adminInFront = false
 
+    /** The start screen is in front: what an admin or the choice of a projector has opened closes again. */
+    fun closeSettings() {
+        projectorPage.onHome()
+        if (!settingsGuard.onePage) settingsGuard.close()
+    }
+
     /** Somebody may lay the tablet aside while the settings are open. Until then the start screen closes them. */
     @Synchronized
     fun openSettingsForAdmin() {
@@ -347,6 +358,7 @@ class AppGraph(
         prepare = {
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome() // covers everything, then there is time for the last files
+            projectorPage.end()
             projector.disconnect() // or the next person is on it; the files may take half a minute
             files.leave()
             forgetBefore()
@@ -413,10 +425,18 @@ class AppGraph(
     val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
     val desktop = DesktopController(context, this)
-    val projector = Projector(
+    val projectorPage: OnePage = OnePage(
+        scope, settingsGuard, catalog::settingsPackage,
+        isWatched = GuppyAccessibilityService.instance.map { it != null }
+            .stateIn(scope, SharingStarted.Eagerly, GuppyAccessibilityService.instance.value != null),
+        projector = flow { emitAll(projector.connected) },
+        showHome = ::showHome,
+        clock = SystemClock::elapsedRealtime,
+    )
+    val projector: Projector = Projector(
         context, scope, desktop.state,
         mayOffer = { rights.teacher.value && !kiosk.screen.value.pinned },
-        closed = { if (settingsGuard.isClosed) catalog.settingsPackage() else null },
+        pages = projectorPage,
     )
 
     /** For everything that goes to a computer of the school. */
@@ -466,9 +486,13 @@ class AppGraph(
         onUnlocked()
         desktop.start()
         projector.start()
+        scope.launch { kiosk.screen.map { it.pinned }.distinctUntilChanged().collect { if (it) projectorPage.leave() } }
         scope.launch { // the first value also puts right what a crash left
             rights.teacher.collect { teacher ->
-                if (!teacher) projector.disconnect() // the next person must not be on it
+                if (!teacher) {
+                    projectorPage.leave()
+                    projector.disconnect() // the next person must not be on it
+                }
                 if (state.finished) config.settings()?.let { policies.applyProjector(it.device.role) }
             }
         }
@@ -829,7 +853,10 @@ class AppGraph(
      * goes, the app from before comes back.
      */
     fun setScreenLocked(locked: Boolean) {
-        if (locked) projector.disconnect()
+        if (locked) {
+            projectorPage.end()
+            projector.disconnect()
+        }
         if (locked) rememberApp()
         kiosk.setScreenLocked(locked)
         if (locked) showHome()

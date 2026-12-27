@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
+import io.github.wi_wissen.goldfish.projector.Projector
 import io.github.wi_wissen.goldfish.apps.AppResult
 import io.github.wi_wissen.goldfish.devicetest.TestItem
 import io.github.wi_wissen.goldfish.devicetest.TestResult
@@ -133,6 +134,7 @@ data class AdminState(
     val recovery: FactoryResetProtection? = null,
     /** Null on a teacher tablet without one: Android's settings are open there. */
     val settingsGaps: List<String>? = null,
+    val projector: Projector.State = Projector.State.READY,
     val usbOpen: Boolean = false,
     /** Time of the last reset and what it could not do. */
     val lastReset: Pair<String, String?>? = null,
@@ -381,6 +383,16 @@ private fun DevicePage(state: AdminState, actions: AdminActions, messages: Snack
         InfoRow(stringResource(R.string.device_model), state.model)
         InfoRow(stringResource(R.string.device_android), state.androidVersion)
         InfoRow(stringResource(R.string.device_version), state.version)
+        InfoRow(
+            stringResource(R.string.device_projector),
+            stringResource(
+                when (state.projector) {
+                    Projector.State.READY -> R.string.device_projector_ready
+                    Projector.State.NO_PAGE -> R.string.device_projector_none
+                    Projector.State.NO_HELP -> R.string.device_projector_help
+                },
+            ),
+        )
         InfoRow(
             stringResource(R.string.device_updates),
             stringResource(if (state.testingChannel) R.string.channel_testing else R.string.channel_stable),

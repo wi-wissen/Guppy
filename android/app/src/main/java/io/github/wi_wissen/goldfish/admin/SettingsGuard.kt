@@ -32,10 +32,14 @@ class SettingsGuard(
     @Volatile
     private var state = State.UNKNOWN
 
-    private enum class State { UNKNOWN, OPEN, SUSPENDED, LED_AWAY }
+    private enum class State { UNKNOWN, OPEN, SUSPENDED, LED_AWAY, ONE_PAGE }
+
+    /** In [State.ONE_PAGE]: the class of that page, and how the settings were closed before. */
+    private var page = ""
+    private var before = State.LED_AWAY
 
     /** The accessibility service has to lead away from the settings. */
-    val leadsAway: Boolean get() = state == State.LED_AWAY
+    val leadsAway: Boolean get() = state == State.LED_AWAY || state == State.ONE_PAGE
 
     private val statusBar = MutableStateFlow(false)
 
@@ -50,7 +54,32 @@ class SettingsGuard(
     var statusBarRefused = false
         private set
 
-    val isClosed: Boolean get() = state == State.SUSPENDED || state == State.LED_AWAY
+    /** Also while one page of them is open. */
+    val isClosed: Boolean get() = state == State.SUSPENDED || leadsAway
+
+    val onePage: Boolean get() = state == State.ONE_PAGE
+
+    /** A window of the settings that needs no leading away: the open page, or a dialog, which has no name of its own. */
+    fun isOnPage(window: String): Boolean = onePage && (window == page || window.startsWith("android.") || window.startsWith("androidx."))
+
+    /** Everything else stays closed, and the rules hold. The caller sees to it that somebody leads away. */
+    @Synchronized
+    fun openPage(name: String): Boolean {
+        if (!isClosed) return false
+        if (state == State.SUSPENDED && attempt("suspend") { control.setSuspended(listOf(settingsPackage()), false) } == null) return false
+        if (state != State.ONE_PAGE) before = state
+        page = name
+        state = State.ONE_PAGE
+        return true
+    }
+
+    /** False: no page was open. */
+    @Synchronized
+    fun closePage(): Boolean {
+        if (state != State.ONE_PAGE) return false
+        if (before == State.SUSPENDED) suspendSettings() else state = before
+        return true
+    }
 
     @Synchronized
     fun close() {
@@ -64,6 +93,10 @@ class SettingsGuard(
         if (!mayClose()) return openSettings()
         if (isClosed) return
         rules().forEach { attempt(it) { control.setRestriction(it, true) } }
+        suspendSettings()
+    }
+
+    private fun suspendSettings() {
         val suspended = attempt("suspend") { control.setSuspended(listOf(settingsPackage()), true).isEmpty() } == true
         state = if (suspended) State.SUSPENDED else State.LED_AWAY
     }

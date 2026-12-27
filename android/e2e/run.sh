@@ -344,6 +344,35 @@ no_shade "the quick settings stay closed on the start screen"
 sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null; until_ 20 on_top "$VICTIM"
 no_shade "and in an app"
 sh_ input keyevent HOME; sleep 1
+
+say "One page of the settings for the choice of a projector"
+note() { sh_ "logcat -d -s Guppy:I GuppyE2e:I | tail -5" | sed 's/^/      > /'; }
+echo "      this tablet: $(sh_ cmd package resolve-activity --brief -a android.settings.CAST_SETTINGS | tail -1), Guppy: $(do_ projector)"
+sleep 3; echo "      in front: $(top)"; shot projector-page; sh_ input keyevent HOME; sleep 4
+# An emulator has no projector and need not have the page, so the one for the display stands in for it.
+one_page() { do_ one_page --es text android.settings.DISPLAY_SETTINGS; }
+page_open() { top | grep -qE 'DisplaySettings|SettingsHomepage'; }
+opened=$(one_page); has "the one page is allowed" "$opened" 'true$'
+check "and opens" until_ 10 page_open; shot projector-one
+sleep 5; check "and stays" page_open || note
+for page in WIFI_SETTINGS SETTINGS; do
+    [ "$page" = WIFI_SETTINGS ] || { one_page >/dev/null; until_ 10 page_open; sleep 4; }
+    sh_ am start -a android.settings.$page >/dev/null 2>&1
+    check "$page beside it leads back" until_ 10 led_back
+    sleep 2; check "and stays closed" no_settings
+    sh_ input keyevent HOME; sleep 1
+    sh_ am start -a android.settings.DISPLAY_SETTINGS >/dev/null 2>&1; sleep 1
+    check "and the page is closed with it" until_ 10 led_back
+    sleep 2; check "and stays closed" no_settings
+    sh_ input keyevent HOME; sleep 1
+done
+for way in HOME "another app"; do
+    one_page >/dev/null; until_ 10 page_open; sleep 4
+    if [ "$way" = HOME ]; then sh_ input keyevent HOME; else sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null; until_ 20 on_top "$VICTIM"; fi
+    sleep 2; sh_ am start -a android.settings.DISPLAY_SETTINGS >/dev/null 2>&1; sleep 2
+    check "closed after: $way" until_ 10 no_settings
+    sh_ input keyevent HOME; sleep 1
+done
 # On the start screen Guppy's own come instead, also from the very edge, where Android's status bar lies.
 words() { sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml"; }
 # Seen by its window: uiautomator would end Guppy's service, and the sheet with it.
