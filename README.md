@@ -29,6 +29,11 @@ The files are those of Goldfish OS (`device.json`, `admin.json`, `network.json`,
 protection ([rules](android/config/API.md#androidjson), [example with Brave](web/public/android.json)). They stay in the browser tab and leave it only
 through the cable. The installer has a demo that needs no tablet.
 
+"Arrange the start screen" on the same site sorts apps and bookmarks into dock, pages and folders, by dragging or by
+keyboard, and makes the app sets for lessons. The result is an `android.json` for the cable, the QR code or the school
+server. A start screen of 40 apps adds about 220 bytes to the QR code. If the code gets too fine with it (over 1500
+bytes with a school server, 2900 without), the page leaves it out and says so.
+
 ## What closing the quick settings costs
 
 On pupil tablets Android's quick settings and notifications are closed, otherwise a pupil could switch the Wi-Fi

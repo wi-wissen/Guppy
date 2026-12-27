@@ -26,6 +26,8 @@ export default defineComponent({
     rows: { type: Array as PropType<LoadedRow[]>, required: true },
     notes: { type: Array as PropType<string[]>, required: true },
     disabled: Boolean,
+    /** Which files this page takes, if not all. */
+    hint: { type: String, default: "" },
   },
   emits: { add: (files: File[]) => files.length > 0, remove: (key: string) => key.length > 0 },
   data: () => ({ dragging: false }),
@@ -75,11 +77,11 @@ export default defineComponent({
         <button ref="choose" type="button" class="btn-tonal" :disabled="disabled" @click="choose"><AppIcon name="upload_file" />{{ $t.install.filesChoose }}</button>
       </p>
       <input ref="input" type="file" multiple hidden accept=".json,.zip,.jpg,.jpeg,.png,.txt" data-testid="files" @change="chosen">
-      <p class="mt-3 text-sm text-on-surface-variant">{{ $t.install.filesHint }}</p>
+      <p class="mt-3 text-sm text-on-surface-variant">{{ hint || $t.install.filesHint }}</p>
     </div>
 
     <p class="sr-only" role="status" data-testid="summary">{{ summary }}</p>
-    <ul v-if="rows.length" class="mt-4 grid gap-2">
+    <ul v-if="rows.length" class="mt-4 grid grid-cols-1 gap-2">
       <li v-for="row in rows" :key="row.key" class="rounded-2xl bg-surface p-3" :data-testid="`file-${row.key}`">
         <div class="flex items-center gap-3">
           <AppIcon :name="icon(row)" class="text-on-surface-variant" />

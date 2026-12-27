@@ -93,7 +93,7 @@ class FilesController(
     init {
         uploads.clearLeftovers(graph.bootCount())
         graph.scope.launch {
-            graph.blocks.active.collect { if (Block.DRIVES in it) end() }
+            graph.blocks.active.collect { if (Block.DRIVES in it) endAndTell() }
         }
     }
 
@@ -203,7 +203,7 @@ class FilesController(
     )
 
     /**
-     * Waits for running transfers. False: they need longer, nothing was disconnected. Whoever asked may close the page
+     * Waits for running transfers. False: they need longer or were refused, nothing was disconnected. Whoever asked may close the page
      * meanwhile. The person has said that they are leaving, so then it ends in any case.
      */
     suspend fun signOut(): Boolean {
@@ -214,7 +214,8 @@ class FilesController(
         }
         val work = graph.scope.async(Dispatchers.IO) {
             graph.look.flush(waitMs)
-            (uploads.awaitAll(waitMs) && open.signOut(waitMs)).also { if (it) end(open) }
+            uploads.retry()
+            (uploads.awaitAll(waitMs) && uploads.unsaved.value.count == 0 && open.signOut(waitMs)).also { if (it) end(open) }
         }
         try {
             return work.await()
@@ -226,7 +227,26 @@ class FilesController(
 
     internal var waitMs = 30_000L
 
-    /** At once: the teacher has locked the drives, the tablet is reset, or "Trotzdem trennen". */
+    /**
+     * Before every reset, under its cover: what apps have saved gets one more chance. A drive that does not answer must
+     * not hold up the class, so it ends in any case.
+     */
+    suspend fun leave() {
+        if (uploads.unsaved.value.count > 0) {
+            uploads.retry()
+            uploads.awaitSent(waitMs)
+        }
+        endAndTell()
+    }
+
+    /** The next start screen says it if files were lost. */
+    private fun endAndTell() {
+        val left = uploads.unsaved.value.count > 0
+        end()
+        if (left) uploads.markLost()
+    }
+
+    /** At once: "Trotzdem trennen", or nothing is open. */
     fun end() {
         end(null)
     }
