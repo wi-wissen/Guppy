@@ -13,7 +13,6 @@ night() { local what=$1; shift; echo "  $what $*: $(sh_ am broadcast -n $APP/.E2
 look() {
     sleep 4
     echo "  -> $1: $(sh_ cmd uimode night) | setting $(sh_ settings get secure ui_night_mode) | config $(sh_ dumpsys activity activities | grep -oE '(night|notnight)' | sort | uniq -c | tr '\n' ' ') | $(sh_ dumpsys uimode | grep -E 'mCarMode|mNightMode=|mAttention|mNightModeLocked|mComputedNight' | tr -s ' \n' ' ')"
-    sh_ dumpsys notification | grep -E 'mZenMode=|mInterruptionFilter|pkg=android ' | head -4 | sed 's/^ */     /'
 }
 page() { sh_ am start -a android.intent.action.VIEW -d "http://10.0.2.2:8099/dark.html" >/dev/null; sleep 9; shot "$1-browser"; sh_ am start -a android.intent.action.OPEN_DOCUMENT -c android.intent.category.OPENABLE -t '*/*' >/dev/null; sleep 4; shot "$1-files"; sh_ input keyevent HOME; sleep 2; shot "$1-home"; }
 mkdir -p /tmp/page; cat > /tmp/page/dark.html <<'H'
@@ -34,9 +33,12 @@ sh_ dumpsys notification --noredact | grep -iE 'NotificationRecord.*(android|car
 night secure --ez on false; night car; look "and light again"
 echo "== 2c the setting, and a restart"; night secure; timeout 30 adb reboot; sleep 20; booted; sleep 20; look "after the restart"; shot 2c-restart
 night secure --ez on false; night car; look "light"
-if [ "$(sh_ getprop ro.build.version.sdk)" -ge 35 ]; then
-    echo "== 3 a rule of Android's modes with the dark theme"; shot 3-before; night zen; look "after the rule"; shot 3-after; page 3-dark
-    sh_ dumpsys statusbar | grep -iE 'zen|dnd|mode' | head -5; sh_ dumpsys notification | grep -A12 -i 'dark theme' | head -14
-    night zen --ez on false; look "rule off"; shot 3-off
-fi
+echo "== 3 what somebody notices while another app is open"
+sh_ am start -a android.intent.action.VIEW -d "http://10.0.2.2:8099/dark.html" >/dev/null; sleep 8
+for on in true false; do
+    sh_ logcat -b all -c; night secure --ez on $on; night car; for n in 1 2 3; do shot 3-$on-$n; done; sleep 4
+    sh_ dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'
+    echo "  notifications, relaunches and car mode:"; sh_ "logcat -b events,main,system -d -v time" | grep -E 'notification_enqueue|wm_relaunch|am_relaunch|CAR_MODE|CarMode|UiModeManager|wm_create_activity' | cut -c1-220 | head -30 | sed 's/^/     /'
+done
+echo "== 4 a car mode of the user or another app stays"; sh_ cmd uimode car yes; night secure; night car; sh_ dumpsys uimode | grep -E 'mCarModeEnabled'; sh_ cmd uimode car no; look "end"
 exit 0
