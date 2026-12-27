@@ -76,7 +76,7 @@ internal fun FullScreen(@DrawableRes picture: Int, title: String, text: String?,
 fun CoverScreen(state: ResetState.Running, saving: Boolean = false) {
     val text = when (state.step) {
         ResetStepId.APPS, ResetStepId.WEB_APPS, null -> if (saving) R.string.files_signing_out else R.string.cover_apps
-        ResetStepId.STORAGE -> R.string.cover_storage
+        ResetStepId.STORAGE, ResetStepId.MEDIA_LIST -> R.string.cover_storage
         else -> R.string.cover_settings
     }
     FullScreen(R.drawable.mark_dark, stringResource(R.string.cover_title), stringResource(text)) {

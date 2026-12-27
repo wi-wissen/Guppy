@@ -7,6 +7,8 @@ import kotlin.math.abs
 
 /** What a teacher does who controls the tablet. Coordinates: pixels of the frame offered last. */
 public sealed interface RemoteInput {
+    /** The left button went down: nothing to carry out yet, but time to look what is there. What it becomes follows. */
+    public data class Press(val x: Int, val y: Int) : RemoteInput
     public data class Tap(val x: Int, val y: Int) : RemoteInput
 
     /** Long press; also the right button. */
@@ -121,6 +123,7 @@ internal class InputTranslator(
             slop = 0
             points.clear()
             points += RemoteInput.Swipe.Point(x, y, 0)
+            emit(RemoteInput.Press(x, y))
         } else if (points.isNotEmpty()) {
             val first = points[0]
             slop = maxOf(slop, abs(x - first.x), abs(y - first.y))
