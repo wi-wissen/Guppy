@@ -299,7 +299,14 @@ control.send(cmd="show", mode="fullscreen")
 control.becomes("shown", "fullscreen")
 shown = show(25)
 if check("the teacher's screen covers this one", until(held, 20), control.state):
-    check("with the right picture", until(lambda: max(abs(a - b) for a, b in zip(middle_pixel(), (0xF5, 0x82, 0x1F))) < 12, 15), middle_pixel())
+    if not check("with the right picture", until(lambda: max(abs(a - b) for a, b in zip(middle_pixel(), (0xF5, 0x82, 0x1F))) < 12, 15), middle_pixel()):
+        print(f"      state {control.state}, sender {'alive' if shown.poll() is None else 'ended'}")
+        for line in shell("dumpsys power | grep -E 'mWakefulness=|mScreenOffTimeout'; dumpsys window | grep -E 'mCurrentFocus|mObscuringWindow';"
+                          "dumpsys SurfaceFlinger --list | grep -iE 'goldfish|settings' | head; uiautomator dump /sdcard/ui.xml >/dev/null;"
+                          "grep -oE '(text|content-desc)=\"[^\"]+\"' /sdcard/ui.xml | head -12; rm -f /sdcard/ui.xml").splitlines():
+            print("      | " + line.strip()[:200])
+        time.sleep(3)
+        print(f"      three seconds later: {middle_pixel()}")
 shown.kill()
 control.send(cmd="show", mode="")
 check("and goes away", until(lambda: not inside("locked_page"), 30), control.state)
