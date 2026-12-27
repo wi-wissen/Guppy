@@ -43,6 +43,7 @@ public class Main extends Activity {
             case "image": wanted = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"); break;
             case "pick": wanted = new Intent("android.provider.action.PICK_IMAGES"); break;
             case "gallery": wanted = new Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI); break;
+            case "photo": wanted = new Intent("android.media.action.IMAGE_CAPTURE"); break;
             case "drive": wanted = new Intent(Intent.ACTION_VIEW).setDataAndType(
                 Uri.parse("content://com.android.externalstorage.documents/root/primary"), "vnd.android.document/root"); break;
             default: wanted = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "exam"); break;
@@ -180,6 +181,18 @@ shell(f"am start -n {APP}/.FilesActivity")
 time.sleep(3)
 check("nor by the page of Guppy", not on_top("FilesActivity"), front())
 
+say("An exam with one app and the camera")
+camera = re.search(r"^([\w.]+)/", shell("cmd package resolve-activity --brief -a android.media.action.IMAGE_CAPTURE | tail -1"), re.M)
+if check("this Android has a camera app", camera):
+    kiosk(EXAM, camera.group(1))
+    ask("photo")
+    check("the app can take a picture", until(lambda: camera.group(1) in front(), 15), front())
+    time.sleep(5)
+    check("and the camera stays", camera.group(1) in front(), front())
+    shot("exam-camera")
+    ask("image")
+    check("but still no pictures from the tablet", not elsewhere(), front())
+
 say('A kiosk that names "Meine Dateien"')
 kiosk(EXAM, APP)
 shell("input keyevent HOME")
@@ -190,6 +203,11 @@ if check("with the files of the tablet", tablet_files, said()):
     tap(tablet_files[0])
     check("in Android's file app", files_open(20), front())
     shot("exam-with-files")
+ask("open")
+check("and the app of the exam opens files as always", files_open(20), front())
+time.sleep(5)
+check("nobody closes them", files_open(1), front())
+shell("input keyevent HOME")
 hook("kiosk_end")
 time.sleep(3)
 check("afterwards nothing is stopped", until(lambda: not stopped(), 10))
