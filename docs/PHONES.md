@@ -66,7 +66,7 @@ allowed under the same condition **[P]**. Which app: GeoGebra recommends the *Ca
 - **Other servers:** the page also calls `www.googletagmanager.com`, `firebase.googleapis.com`, `firebaseinstallations.googleapis.com` and `cmp.inmobi.com` (consent to
   advertising). **With all four blocked it works, and no question about cookies appeared [M].** So the web filter should allow `www.geogebra.org` only.
 - **Small screen:** plane, input and tools are usable in the pictures; the last tab of the bar is cut off **[M]**.
-- Not tried: Guppy's own window for bookmarks (#48) and Android's WebView.
+- Guppy's own window for bookmarks (#48) was tried by track F, see [Website or app?](#website-or-app).
 
 ### GeoGebra's exam mode in the web app
 
@@ -79,6 +79,20 @@ allowed under the same condition **[P]**. Which app: GeoGebra recommends the *Ca
   GeoGebra's exam as well, and the work is gone.
 - **The Android app** has the exam mode too: it [asks for the flight mode](https://help.geogebra.org/hc/en-us/articles/10469645779229-Exam-Mode) and pins itself to the screen **[S]**. Whether that works inside
   Guppy's restriction is open: pinning and Android's kiosk are the same mechanism **[?]**. It could not be tried without a legal copy.
+
+### Website or app?
+
+Compared by track F on 27 December 2026. The website was tried on emulators with a tablet's screen, not a phone's. GeoGebra's help and the Play Store could not be opened, so everything about the app
+comes from excerpts of a search **[S]**, and nobody has tried it.
+
+| | Website in Guppy's own window (#48, not merged) | GeoGebra's Android app |
+| --- | --- | --- |
+| **Without a network** | `/calculator` works after one visit **[M]**. The exam address `?examMode=mms` never does **[M]**. After a reset neither does **[M]** | the main tools work once installed; signing in, searching and saving online need the network ([download page](https://www.geogebra.org/download), [Play Store](https://play.google.com/store/apps/details?id=org.geogebra.android.calculator.suite)) **[S]** |
+| **Exam mode** | the address opens it on Android 11 and 16; started on 16 it shows the green bar, "MMS Abitur" and the clock **[M]** | from the menu; asks for the flight mode ([help](https://help.geogebra.org/hc/en-us/articles/10469645779229-Exam-Mode), [blog of 2017](https://blog.geogebra.org/2017/09/exam-phones/)) **[S]**. Whether it offers MMS is open **[?]** |
+| **Saving** | "Save to your computer" did nothing **[M, Android 16]**; #110 is to close that gap, its emulator run is pending. "Save online" is being measured | on the device without an account, online with one **[S]** |
+
+**What follows for an exam:** the website needs the network at the start of every exam, because a pupil's phone is emptied at every start, and again if the page is loaded anew. For an exam in a room with poor
+Wi-Fi only the app would do, and for that GeoGebra's permission is missing (see the letter below).
 
 ## An exam with Guppy: what is closed
 
