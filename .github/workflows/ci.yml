@@ -20,7 +20,7 @@ on:
       # Before a merge: the tests the change concerns and those that were red lately.
       tests:
         description: >-
-          Or only these several times, the others once: emulator, apps, pupil, blocks, teacher, finding.
+          Or only these several times, the others once: emulator, pupil, blocks, teacher, finding, school_apps.
           Name what the change concerns and what was red lately
         type: string
         default: ""
@@ -202,13 +202,17 @@ jobs:
     name: What is needed
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
+      draft: ${{ steps.look.outputs.draft }}
       app: ${{ steps.look.outputs.app }}
       e2e: ${{ steps.look.outputs.e2e }}
       apis: ${{ steps.look.outputs.apis }}
       try_emulator: ${{ steps.look.outputs.try_emulator }}
-      try_apps: ${{ steps.look.outputs.try_apps }}
       try_finding: ${{ steps.look.outputs.try_finding }}
+      try_school_apps: ${{ steps.look.outputs.try_school_apps }}
       try_teacher: ${{ steps.look.outputs.try_teacher }}
       try_pupil: ${{ steps.look.outputs.try_pupil }}
       pupil_leaves_out: ${{ steps.look.outputs.pupil_leaves_out }}
@@ -220,11 +224,19 @@ jobs:
       - id: look
         env:
           EVENT: ${{ github.event_name }}
-          DRAFT: ${{ github.event.pull_request.draft }}
+          PULL: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
           OFTEN: ${{ inputs.often }}
           TESTS: ${{ inputs.tests }}
           TIMES: ${{ inputs.times }}
-        run: scripts/ci-parts.sh "$EVENT" "$DRAFT" "$OFTEN" "$TESTS" "$TIMES" | tee -a "$GITHUB_OUTPUT"
+        # Is it a draft now? The event only knows what was true when it happened: a push seconds before "ready for review"
+        # may start the later run, which would replace the full one. Without an answer it counts as ready.
+        run: |
+          draft=false
+          if [ -n "$PULL" ]; then
+            draft=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL" --jq .draft) || { draft=false; echo "::warning::GitHub did not say whether this is a draft, so everything runs"; }
+          fi
+          scripts/ci-parts.sh "$EVENT" "$draft" "$OFTEN" "$TESTS" "$TIMES" | tee -a "$GITHUB_OUTPUT"
 
   # The emulators wait for this job only, not for the tests of the next one.
   app:
@@ -287,7 +299,7 @@ jobs:
         working-directory: android
       # R8 removes what looks unused; a release that does not build is found here. The app for the emulators is shrunk
       # the same way, so a draft can do without.
-      - if: github.event.pull_request.draft != true
+      - if: needs.parts.outputs.draft != 'true'
         run: ./gradlew :app:assembleRelease
         working-directory: android
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -445,7 +457,6 @@ jobs:
 
   # The page "Classroom" of a teacher tablet with a pupil device of Goldfish OS on the runner: the real code of
   # goldfish-os behind OpenSSH and Avahi, with a stand-in for its desktop. The tablet has to find it by itself.
-  # two_networks.py: the same with a second network that Android prefers, and with a network drive.
   teacher:
     name: Teacher tablet, ${{ matrix.test }} (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
     needs: [parts, app]
@@ -656,7 +667,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
-        try: ${{ fromJSON(needs.parts.outputs.try_apps) }}
+        try: ${{ fromJSON(needs.parts.outputs.try_school_apps) }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Prints what the workflow "CI" has to do, as lines for $GITHUB_OUTPUT.
+# Prints what the workflow "CI" has to do, as lines for $GITHUB_OUTPUT, and says in one line of the run's summary
+# ($GITHUB_STEP_SUMMARY) how much that is: nobody should take the run of a draft for a full one.
 #
 #   ci-parts.sh EVENT DRAFT [OFTEN [TESTS [TIMES]]]      (in a checkout of the merge commit of a pull request with its first parent)
 #
@@ -11,6 +12,7 @@
 # with spaces or commas): only these, TIMES times each (3 to 5, default 3); the others run once.
 set -euo pipefail
 event=$1 draft=${2:-false} often=${3:-false} tests=${4:-} named=${5:-3}
+[ "$event" = pull_request ] || draft=false
 app=true e2e=true apis='[30, 36]'
 
 if [ "$event" = pull_request ]; then
@@ -24,8 +26,9 @@ if [ "$event" = pull_request ]; then
   if [ "$draft" = true ]; then apis='[36]'; fi
 fi
 
-# How often each emulator test runs, and how often at night.
-declare -A night=([emulator]=5 [apps]=5 [finding]=3 [teacher]=3 [blocks]=3 [pupil]=3) times=()
+# How often each emulator test runs, and how often at night. A new one needs its name here, a line "try_..." in the job
+# "parts" of ci.yml and that in its matrix.
+declare -A night=([emulator]=5 [finding]=3 [teacher]=3 [blocks]=3 [pupil]=3 [school_apps]=5) times=()
 for name in "${!night[@]}"; do
   times[$name]=1
   if [ "$event" = schedule ] || [ "$often" = true ]; then times[$name]=${night[$name]}; fi
@@ -44,9 +47,17 @@ for name in blocks pupil; do
   for ((try = times[$name] + 1; try <= most; try++)); do leave_out+="${leave_out:+,}{\"test\":\"$name\",\"try\":$try}"; done
 done
 
+on="both versions, Android 11 and 16"
+if [ "$draft" = true ]; then on="Android 16 only"; fi
+if [ "$draft" = true ]; then said="Draft: $on"; else said="Full: $on"; fi
+if [ "$e2e" = false ]; then said="Website only, without the tests of the app; the installer on $on"; fi
+if [ "$app" = false ]; then said="Documentation only: no app, no emulator"; fi
+echo "**$said**" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+echo "draft=$draft"
 echo "app=$app"
 echo "e2e=$e2e"
 echo "apis=$apis"
-for name in emulator apps finding teacher; do echo "try_$name=$(count "${times[$name]}")"; done
+for name in emulator finding school_apps teacher; do echo "try_$name=$(count "${times[$name]}")"; done
 echo "try_pupil=$(count "$most")"
 echo "pupil_leaves_out=[$leave_out]"
