@@ -315,9 +315,10 @@ sh_ input keyevent HOME; sleep 1
 
 if [ "${GUPPY_TRIAL:-}" = record ]; then
     adb forward tcp:47100 tcp:47100 >/dev/null
-    for old in 1 2; do
+    for old in 1 2 3; do
         say "Trial, as before: no, $old"
         timeout 1500 python3 "$(dirname "$0")/classroom.py" "$KEYS/school" e2e-01 "$VICTIM" race
+        echo "note  process $(pid)"; sh_ "logcat -d -b crash -v time | tail -40; dumpsys activity exit-info $APP | grep -E 'timestamp|reason|description' | head -12; logcat -d -v time | grep -E 'GuppyClass|sshd|W/Guppy|E/Guppy|has died|lowmemory|am_kill|Killing [0-9]+:io.github|FATAL|SIG' | tail -40" | cut -c1-240 | sed 's/^/      > /'
     done
     complete=yes
     exit

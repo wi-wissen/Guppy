@@ -39,8 +39,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 36]
-        animations: [0, 1]
+        api: [30]
+        animations: [0, 1, 2]
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_TRIAL: record
