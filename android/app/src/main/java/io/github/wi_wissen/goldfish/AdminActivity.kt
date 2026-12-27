@@ -140,7 +140,7 @@ class AdminActivity : ComponentActivity() {
         val report = graph.state.resetReport
         val kiosk = settings?.android?.kiosk
         val listed = settings?.android?.apps.orEmpty()
-        val installed = graph.catalog.startApps(listed.map { it.packageName } + kiosk?.packages.orEmpty(), only = false)
+        val installed = graph.catalog.kioskApps(listed.map { it.packageName } + kiosk?.packages.orEmpty(), graph.files.services.isNotEmpty())
         val labels = installed.associate { it.packageName to it.label }
         AdminState(
             name = settings?.device?.name.orEmpty(),

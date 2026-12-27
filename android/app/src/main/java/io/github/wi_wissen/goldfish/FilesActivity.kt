@@ -84,6 +84,8 @@ open class FilesActivity : ComponentActivity() {
             return
         }
         setContent { SchoolTheme { Content() } }
+        // Also when another app comes here through the share menu.
+        lifecycleScope.launch { graph.kiosk.screen.collect { if (!graph.kiosk.filesAllowed) finish() } }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 delay(maxOf(SEEN_MS, STARTING_MS - SystemClock.elapsedRealtime()))
