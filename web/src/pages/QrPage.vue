@@ -164,7 +164,7 @@ export default defineComponent({
 
     <div class="wrap-page mt-6 grid grid-cols-1 gap-4">
       <div class="grid gap-2 rounded-3xl bg-primary-container p-5 text-on-primary-container print:hidden">
-        <p v-for="text in [$t.qr.limits, $t.qr.allFiles, $t.qr.playProtect]" :key="text" class="flex items-start gap-3"><AppIcon name="info" />{{ text }}</p>
+        <p v-for="text in [$t.qr.limits, $t.qr.playProtect]" :key="text" class="flex items-start gap-3"><AppIcon name="info" />{{ text }}</p>
         <p v-if="list && !released" class="flex items-start gap-3 font-semibold" data-testid="no-release"><AppIcon name="warning" />{{ $t.qr.noRelease }}</p>
         <p v-if="releaseFailed" class="flex items-start gap-3 font-semibold" role="alert"><AppIcon name="warning" />{{ $t.install.releaseError }}</p>
       </div>
