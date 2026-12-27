@@ -81,12 +81,14 @@ open class FilesActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 delay(maxOf(SEEN_MS, STARTING_MS - SystemClock.elapsedRealtime()))
+                android.util.Log.i("GuppyE2e", "T files: seen")
                 graph.newSession.value = false
             }
         }
     }
 
     override fun onUserInteraction() {
+        android.util.Log.i("GuppyE2e", "T files: touched")
         graph.newSession.value = false
     }
 

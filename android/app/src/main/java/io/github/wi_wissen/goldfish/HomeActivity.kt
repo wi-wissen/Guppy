@@ -104,12 +104,16 @@ open class HomeActivity : ComponentActivity() {
         if (!onMonitor) lifecycleScope.launch {
             // What was copied must not reach the next pupil. Only the app in front may empty this.
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                android.util.Log.i("GuppyE2e", "T home ${System.identityHashCode(this@HomeActivity)} watches")
                 graph.newSession.collect { isNew ->
+                    android.util.Log.i("GuppyE2e", "T home sees $isNew rule=${graph.kiosk.screen.value}")
                     if (!isNew) return@collect
                     runCatching { getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
                     // A new session begins as in Goldfish OS: with the sign-in, which can be skipped.
                     val rule = graph.kiosk.screen.first { !it.covered }
+                    android.util.Log.i("GuppyE2e", "T uncovered $rule")
                     delay(300) // lock task mode ends first
+                    android.util.Log.i("GuppyE2e", "T waited, services=${graph.files.services.size} pinned=${rule.pinned}")
                     if (graph.files.services.isEmpty() || rule.pinned) {
                         graph.newSession.value = false
                     } else {
@@ -165,6 +169,9 @@ open class HomeActivity : ComponentActivity() {
     /** Opened by hand from the app list before the setup, it is an ordinary window and gives way afterwards. */
     private val isHome get() = intent.hasCategory(Intent.CATEGORY_HOME)
 
+    override fun onResume() { super.onResume(); android.util.Log.i("GuppyE2e", "T home ${System.identityHashCode(this)} onResume") }
+    override fun onPause() { super.onPause(); android.util.Log.i("GuppyE2e", "T home ${System.identityHashCode(this)} onPause") }
+    override fun onStop() { super.onStop(); android.util.Log.i("GuppyE2e", "T home ${System.identityHashCode(this)} onStop") }
     override fun onStart() {
         super.onStart()
         graph.onUnlocked()

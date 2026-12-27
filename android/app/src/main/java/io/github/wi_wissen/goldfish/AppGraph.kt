@@ -115,7 +115,7 @@ class AppGraph(
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome()
         },
-        afterwards = { newSession.value = true },
+        afterwards = { android.util.Log.i("GuppyE2e", "T newSession true"); newSession.value = true },
     )
     val packages = AndroidPackages(context, policies)
     val updater = AppUpdater(
