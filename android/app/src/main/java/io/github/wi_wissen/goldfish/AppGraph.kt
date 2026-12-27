@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.app.AppOpsManager
 import android.content.ComponentName
@@ -51,6 +52,10 @@ import io.github.wi_wissen.goldfish.store.ConfigEditor
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import io.github.wi_wissen.goldfish.store.SecretBox
+import io.github.wi_wissen.goldfish.webapp.SiteIcons
+import io.github.wi_wissen.goldfish.webapp.StartPage
+import io.github.wi_wissen.goldfish.webapp.StartPages
+import io.github.wi_wissen.goldfish.webapp.WebAppWindows
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +97,9 @@ class AppGraph(
 
     val blocks = Blocks(control, state, ::bootCount, catalog::browsers, context.packageName, scope)
 
+    val windows = WebAppWindows(context)
+    val icons = SiteIcons(context, NetworkWait(context))
+
     private val resetSteps = ResetSteps(
         control = control,
         settings = config::settings,
@@ -100,6 +108,7 @@ class AppGraph(
         storage = SharedStorage(Environment.getExternalStorageDirectory()) {
             Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED && Environment.isExternalStorageManager()
         },
+        forgetWebApps = windows::forget,
         removeScreenLock = policies::removeScreenLock,
         ownPackage = context.packageName,
     )
@@ -147,6 +156,10 @@ class AppGraph(
         scope.launch {
             reset.status.map { it !is ResetState.Idle }.distinctUntilChanged().collect(kiosk::setCovered)
         }
+        // In the kiosk no window stays open that does not belong to it.
+        scope.launch {
+            kiosk.screen.map { it.kiosk }.distinctUntilChanged().collect { if (it != null) windows.close(startPages()) }
+        }
         onUnlocked()
         desktop.start()
     }
@@ -193,6 +206,29 @@ class AppGraph(
         desktop.refresh()
         look.start()
         look.refresh()
+        followPages()
+    }
+
+    /** The websites on the start screen, in the kiosk only those that belong to it. */
+    fun startPages(): List<StartPage> {
+        val settings = config.settings() ?: return emptyList()
+        val all = StartPages.of(settings)
+        return kiosk.screen.value.kiosk?.let { StartPages.inKiosk(all, it) } ?: all
+    }
+
+    private var pages: List<StartPage>? = null
+
+    /** An open window would keep the rules it was opened with, so it closes when they change. */
+    @Synchronized
+    private fun followPages() {
+        val settings = config.settings() ?: return
+        val all = StartPages.of(settings)
+        if (all == pages) return
+        val kept = pages?.intersect(all.toSet()) ?: all
+        pages = all
+        windows.close(kept.toList())
+        val shown = all + StartPages.inKiosk(all, settings.android.kiosk.webApps.toSet())
+        scope.launch { icons.refresh(shown.distinctBy { it.key }) }
     }
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */
@@ -210,6 +246,7 @@ class AppGraph(
             policies.lockUsb()
             BuildHooks.onUsbLocked(this@AppGraph)
             state.policiesPending = false
+            followPages()
             pupil.refresh()
             server.run()
             updater.runAtStart(immediately = true)
@@ -239,6 +276,9 @@ class AppGraph(
         pupil.stop()
         teacher.end()
         files.end()
+        scope.launch { windows.forget() }
+        icons.clear()
+        pages = null
         blocks.liftAll()
         kiosk.stop()
         reset.forget()
@@ -322,15 +362,21 @@ class AppGraph(
 
     private var appBefore: String? = null
 
+    /** The windows of websites belong to this app, so its name alone would not lead back to them. */
+    private var windowBefore: ActivityManager.AppTask? = null
+
     private fun rememberApp() {
-        if (!kiosk.screen.value.held) appBefore = GuppyAccessibilityService.instance.value?.appInFront()
+        if (kiosk.screen.value.held) return
+        appBefore = GuppyAccessibilityService.instance.value?.appInFront()
+        windowBefore = if (appBefore == context.packageName) windows.inFront() else null
     }
 
     /** Called by the home screen as soon as nothing holds the pupil there any more. */
     fun returnToApp() {
         val app = appBefore ?: return
         appBefore = null
-        if (app != context.packageName) catalog.open(app)
+        if (app != context.packageName) catalog.open(app) else windowBefore?.let { runCatching(it::moveToFront) }
+        windowBefore = null
     }
 
     /** The teacher's screen covers this one, or no longer. */

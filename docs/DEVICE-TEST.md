@@ -27,6 +27,7 @@ Google-Konto beginnen, dessen Passwort bekannt ist.
 | 6 | Sperrseite | auf der Testseite „Sperrseite zeigen“; Home, Zurück, Letzte Apps, Leiste oben, Ein/Aus-Taste, Tastatur, Neustart versuchen | keine Eingabe sie verlässt |
 | 7 | Desktop-Modus | Tastatur und Maus anstecken, dann einen Monitor | Fenster oder DeX starten |
 | 8 | Update | einen Release Candidate, dann den nächsten installieren | Raum, Nummer und Einstellungen bleiben |
+| 9 | Websites | Gerätetest: Zeile „Android System WebView“; ein Lesezeichen öffnen, anmelden, eine Datei hochladen und eine laden | die Version mindestens 120 ist und alles klappt |
 
 Schritt 5 zuletzt machen: Danach muss das Tablet neu eingerichtet werden.
 
@@ -38,12 +39,15 @@ Modell:            Android:            Sicherheitsstand:
 2 Leeren           [ ]   6 Sperrseite                 [ ]
 3 Aufnahme         [ ]   7 Desktop-Modus              [ ]
 4 Bedienungshilfe  [ ]   8 Update                     [ ]
+9 Websites         [ ]   WebView-Version:
 Auffälligkeiten:
 ```
 
 - Fehlt 1, 2, 5 oder 6, eignet sich das Modell nicht.
 - Fehlt 3, zeigt der Klassenraum nur Einzelbilder. Fehlt 4, geht auch das Steuern nicht.
 - Fehlt 7, entfällt nur der Desktop-Modus.
+- Fehlt 9, ist meist WebView veraltet. Der Play Store aktualisiert es, ohne Google-Konto vielleicht niemand. Die Regeln
+  der Schule gelten auch mit einer alten Version, aber neuere Websites können streiken und Sicherheitslücken bleiben offen.
 
 Schlägt das Einrichten fehl, nennt die Seite Ursache und Abhilfe. Unter „Antwort des Tablets“ steht der Text
 für einen Bericht; er enthält keine Kontonamen und keine Konfiguration.

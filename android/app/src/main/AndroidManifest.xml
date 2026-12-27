@@ -125,6 +125,22 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+        <!-- Websites in windows of their own. The process is ended and its data deleted at every reset. -->
+        <activity
+            android:name=".webapp.WebAppActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density|fontScale"
+            android:documentLaunchMode="intoExisting"
+            android:exported="false"
+            android:process=":web"
+            android:taskAffinity="io.github.wi_wissen.goldfish.web"
+            android:theme="@style/Theme.Guppy.Website"
+            android:windowSoftInputMode="adjustResize" />
+        <!-- Pictures from the web are decoded without any rights. -->
+        <service
+            android:name=".webapp.IconDecoder"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":icons" />
         <provider
             android:name=".files.DriveDocumentsProvider"
             android:authorities="io.github.wi_wissen.goldfish.files"

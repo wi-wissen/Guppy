@@ -19,6 +19,7 @@ import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
+import io.github.wi_wissen.goldfish.webapp.StartPages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -196,7 +197,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
 
     private fun PupilService.follow(rule: ScreenRule) {
         lockChanged(rule.screenLocked)
-        kioskChanged(if (rule.kioskUntil == null) emptyList() else rule.kiosk.orEmpty().toList())
+        kioskChanged(if (rule.kioskUntil == null) emptyList() else rule.kiosk.orEmpty().filterNot(StartPages::isAddress))
     }
 
     private suspend fun start(pupil: PupilService) {

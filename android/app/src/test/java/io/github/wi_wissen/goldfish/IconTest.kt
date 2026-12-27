@@ -34,6 +34,8 @@ import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StartTile
+import io.github.wi_wissen.goldfish.webapp.IconPicture
+import io.github.wi_wissen.goldfish.webapp.SiteRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -74,6 +76,10 @@ class IconTest {
     private fun tile(app: App, name: String = app.packageName, icon: Drawable = app.icon) =
         maker.of(name, icon).let { StartTile(app.packageName, app.label, it.icon.asImageBitmap(), it.mark?.asImageBitmap()) }
 
+    /** As HomeActivity does it, here with a letter because nothing is loaded. */
+    private fun site(name: String, url: String) = maker.of(SiteRules.hostOf(url)!!, BitmapDrawable(context.resources, IconPicture.letter(name, url)))
+        .let { StartTile(url, name, it.icon.asImageBitmap(), it.mark?.asImageBitmap()) }
+
     private fun save(name: String) {
         compose.waitForIdle()
         captureScreenRoboImage("build/outputs/screenshots/$name.png")
@@ -82,7 +88,7 @@ class IconTest {
     private val start by lazy {
         StartState(
             deviceName = "r204-07", time = "09:41", date = "Montag, 28. Dezember", files = true, desktop = true, settings = true, user = "mia.muster", pinned = 6,
-            apps = apps.map(::tile), bookmarks = listOf(StartTile("https://a", "Schulwebsite", null), StartTile("https://b", "LernSax", null)),
+            apps = apps.map(::tile), bookmarks = listOf(site("Schulwebsite", "https://schule.example/"), site("LernSax", "https://www.lernsax.de/"), site("ANTON", "https://anton.app/")),
         )
     }
 

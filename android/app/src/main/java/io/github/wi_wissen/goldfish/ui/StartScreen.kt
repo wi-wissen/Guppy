@@ -111,6 +111,13 @@ data class StartState(
     val themedIcons: Boolean = false,
 )
 
+/** First the school's apps in its order, then apps and websites together by name. True: a website, which looks no different. */
+fun StartState.inOrder(): List<Pair<StartTile, Boolean>> {
+    val collator = Collator.getInstance()
+    val others = apps.drop(first).map { it to false } + bookmarks.map { it to true }
+    return apps.take(first).map { it to false } + others.sortedWith { a, b -> collator.compare(a.first.label, b.first.label) }
+}
+
 class StartActions(
     val openApp: (String) -> Unit = {},
     val openPage: (String) -> Unit = {},
@@ -259,15 +266,12 @@ private class Place(val tile: StartTile, val symbol: Int, val open: () -> Unit) 
 private fun Places(state: StartState, actions: StartActions, modifier: Modifier) {
     val files = stringResource(R.string.files_title)
     val classroom = stringResource(R.string.classroom)
-    val apps = state.apps.map { app -> Place(app, R.drawable.ic_apps) { actions.openApp(app.id) } }
-    val pages = state.bookmarks.map { page -> Place(page, R.drawable.ic_web) { actions.openPage(page.id) } }
     val places = buildList {
         if (state.classroom) add(Place(classroom, R.drawable.ic_tablet, actions.classroom))
         if (state.files) add(Place(files, R.drawable.ic_folder, actions.files))
-        addAll(apps.take(state.first))
-        // A page of the school is found like an app, by its name.
-        val collator = Collator.getInstance()
-        addAll((apps.drop(state.first) + pages).sortedWith { a, b -> collator.compare(a.tile.label, b.tile.label) })
+        state.inOrder().forEach { (tile, website) ->
+            add(Place(tile, if (website) R.drawable.ic_web else R.drawable.ic_apps) { if (website) actions.openPage(tile.id) else actions.openApp(tile.id) })
+        }
     }
     val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
     val all = places.size + if (settings == null) 0 else 1

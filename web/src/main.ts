@@ -13,7 +13,8 @@ if (language === "en" && isHome && prefersGerman()) {
   const app = createApp(
     isHome ? HomePage
       : document.body.dataset.page === "qr" ? defineAsyncComponent(() => import("./pages/QrPage.vue"))
-        : defineAsyncComponent(() => import("./pages/InstallPage.vue")));
+        : document.body.dataset.page === "websites" ? defineAsyncComponent(() => import("./pages/WebsitesPage.vue"))
+          : defineAsyncComponent(() => import("./pages/InstallPage.vue")));
   installTexts(app, language);
   app.mount("#app");
 }

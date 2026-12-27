@@ -111,6 +111,8 @@ class StoreTest {
         assertTrue(editor.setKiosk(true, listOf("org.example.app")).isEmpty())
         assertTrue(store.settings()!!.android.kiosk.enabled)
         assertTrue("no app", editor.setKiosk(true, emptyList()).isNotEmpty())
+        assertTrue(editor.setKiosk(true, listOf("https://anton.app/")).isEmpty())
+        assertEquals(listOf("https://anton.app/"), store.settings()!!.android.kiosk.webApps)
     }
 
     @Test

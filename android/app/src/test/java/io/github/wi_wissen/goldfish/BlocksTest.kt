@@ -79,7 +79,7 @@ class BlocksTest {
         Block.entries.forEach { assertFalse(it.id, blocks.set(it, false, null)) }
         assertTrue(blocks.active.value.isEmpty() && device.suspended.isEmpty() && device.restrictions.isEmpty())
         assertFalse(device.internetBlocked)
-        assertTrue(device.appPolicies.getValue(Blocks.CHROME).isEmpty())
+        assertTrue(device.appPolicies.getValue(Blocks.CHROME).isEmpty() && device.appPolicies.getValue("own").isEmpty())
     }
 
     @Test
@@ -91,6 +91,9 @@ class BlocksTest {
         assertTrue(policy["URLAllowlist"].toString().contains("example.org"))
         assertEquals("a Chrome before 86 knows only the old names", policy["URLBlocklist"], policy["URLBlacklist"])
         assertEquals(policy["URLAllowlist"], policy["URLWhitelist"])
+        val windows = device.appPolicies.getValue("own")
+        assertEquals("the windows of websites follow the same lists", policy["URLBlocklist"], windows["com.android.browser:URLBlocklist"])
+        assertEquals(policy["URLAllowlist"], windows["com.android.browser:URLAllowlist"])
     }
 
     @Test

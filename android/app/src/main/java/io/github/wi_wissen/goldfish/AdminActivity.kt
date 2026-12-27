@@ -22,6 +22,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.WebAddress
+import io.github.wi_wissen.goldfish.webapp.StartPages
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.Problem
 import io.github.wi_wissen.goldfish.devicetest.TestItem
@@ -136,6 +138,9 @@ class AdminActivity : ComponentActivity() {
         val listed = settings?.android?.apps.orEmpty()
         val installed = graph.catalog.startApps(listed.map { it.packageName } + kiosk?.packages.orEmpty(), only = false)
         val labels = installed.associate { it.packageName to it.label }
+        val pages = settings?.let(StartPages::of).orEmpty().filter { !it.inBrowser }
+        // An address can be written in several ways; the one of the start screen counts here.
+        val kioskPages = kiosk?.webApps.orEmpty().map { url -> pages.find { it.key == WebAddress.key(url) }?.url ?: url }
         AdminState(
             name = settings?.device?.name.orEmpty(),
             room = settings?.device?.room.orEmpty(),
@@ -160,9 +165,10 @@ class AdminActivity : ComponentActivity() {
             updating = updates.running,
             selfUpdate = updates.results[packageName],
             kioskEnabled = kiosk?.enabled ?: false,
-            kioskPackages = kiosk?.packages.orEmpty().toSet(),
+            kioskPackages = (kiosk?.packages.orEmpty() + kioskPages).toSet(),
             kioskChoices = installed.map { KioskChoice(it.packageName, it.label) } +
-                kiosk?.packages.orEmpty().filter { it !in labels }.map { KioskChoice(it, it) },
+                kiosk?.packages.orEmpty().filter { it !in labels }.map { KioskChoice(it, it) } +
+                (pages.map { KioskChoice(it.url, it.name) } + kioskPages.map { KioskChoice(it, WebAddress.host(it) ?: it) }).distinctBy { it.packageName },
             kioskUntil = rule.kioskUntil?.let { clockTime(this@AdminActivity, inMs = it - SystemClock.elapsedRealtime()) },
             rules = RULES.map { (key, text) -> text to graph.policies.isActive(key) },
             recovery = graph.policies.factoryResetProtection,
