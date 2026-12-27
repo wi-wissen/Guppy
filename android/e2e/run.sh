@@ -296,6 +296,8 @@ sh_ input keyevent HOME; sleep 1
 # On the start screen Guppy's own come instead, also from the very edge, where Android's status bar lies.
 words() { sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml"; }
 own_panel() { words | grep -q 'Dark theme'; }
+# As slow as a finger. The tool waits for the app after every step, so a short swipe on a slow emulator has only few.
+swipe_up() { sh_ input swipe 1280 1000 1280 200 900; }
 all_apps() { words | grep -q 'Search apps'; }
 no_panel() { ! own_panel; }
 no_all_apps() { ! all_apps; }
@@ -305,8 +307,10 @@ check "a swipe from the edge opens Guppy's quick settings" until_ 10 own_panel
 shot 03-quick; sh_ input keyevent HOME; check "home closes them" until_ 10 no_panel
 sh_ input tap 1900 10; check "a touch on the status bar opens them too" until_ 10 own_panel
 sh_ input keyevent BACK; check "back closes them" until_ 10 no_panel
-sh_ input swipe 1280 1000 1280 200 300; check "a swipe up shows all apps" until_ 10 all_apps
+swipe_up; check "a swipe up shows all apps" until_ 10 all_apps
 shot 03-all-apps; sh_ input keyevent HOME; check "home closes them" until_ 10 no_all_apps
+no_keyboard() { [ -z "$(sh_ "dumpsys input_method | grep -m1 mInputShown=true")" ]; }
+check "and the keyboard goes with them" until_ 10 no_keyboard
 # The finger may turn back half way.
 finger() { sh_ input motionevent "$@"; }
 finger DOWN 1280 1300; for y in 1200 1100 1000 900 800; do finger MOVE 1280 $y; done; shot 03-motion-1-half-way
@@ -314,7 +318,7 @@ for y in 900 1000 1100 1200 1290; do finger MOVE 1280 $y; done; finger UP 1280 1
 check "turned back, they stay closed" until_ 10 no_all_apps
 # The way of the gesture "back" shows where it leads (Android 13 and later).
 if [ "$API" -ge 33 ]; then
-    sh_ input swipe 1280 1000 1280 200 300; until_ 10 all_apps
+    swipe_up; until_ 10 all_apps
     finger DOWN 2 800; for x in 40 120 240 400 560; do finger MOVE $x 800; done; shot 03-motion-2-back
     finger UP 560 800; check "the gesture back closes them" until_ 10 no_all_apps
     sh_ input keyevent HOME
