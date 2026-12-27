@@ -58,7 +58,7 @@ data class Choice(val account: AccountLook = AccountLook(), val guppy: GuppyLook
     /** An id, [AccountLook.SCHOOL_WALLPAPER], or null: nothing chosen. */
     val wallpaper: String? get() = guppy.wallpaper ?: account.wallpaper
 
-    fun with(style: Style?) = copy(account = account.copy(style = style))
+    fun with(style: Style) = copy(account = account.copy(style = style))
 
     /** Null: the colour of the school. */
     fun with(accent: Accent?) = Choice(account.copy(accent = accent), guppy.copy(color = null))
@@ -74,8 +74,7 @@ data class Choice(val account: AccountLook = AccountLook(), val guppy: GuppyLook
 
 /** What holds for the tablet now. */
 data class Look(
-    /** Null: as Android has it. */
-    val style: Style? = null,
+    val style: Style = Style.LIGHT,
     /** Null: the colours of Goldfish. */
     val color: LookColor? = null,
     val picture: Picture = Picture.Collection(Wallpapers.DEFAULT),
@@ -88,7 +87,7 @@ data class Look(
         fun of(choice: Choice, appearance: Appearance?, own: Picture.School?): Look {
             val color = choice.color ?: appearance?.accent?.let { LookColor.Seed(it.rgb) }
             return Look(
-                style = choice.account.style ?: appearance?.style,
+                style = choice.account.style ?: appearance?.style ?: Style.LIGHT,
                 color = color,
                 picture = choice.wallpaper?.takeIf { it in Wallpapers.IDS }?.let(Picture::Collection) ?: ofSchool(appearance, own),
                 seed = (color as? LookColor.Seed)?.rgb,
