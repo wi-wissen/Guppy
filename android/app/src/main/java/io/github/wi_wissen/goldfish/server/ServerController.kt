@@ -77,7 +77,7 @@ class ServerController(private val context: Context, private val graph: AppGraph
 
     private fun sync(): ServerSync {
         val name = checkNotNull(graph.config.settings()).device.name
-        return ServerSync(DeviceIdentity(graph.state.deviceId, name), ::find)
+        return ServerSync(DeviceIdentity(graph.state.deviceId, name), graph.schoolConnections, ::find)
     }
 
     private fun show(problem: ServerProblem? = null) {
@@ -139,7 +139,7 @@ class ServerController(private val context: Context, private val graph: AppGraph
     /** Caches and uploaded apps of the school, as far as they answer now. Empty without a pairing. */
     suspend fun appSources(): SchoolNetwork = withContext(Dispatchers.IO) {
         val paired = pairing ?: return@withContext SchoolNetwork()
-        val apps = SchoolApps(paired, ::find)
+        val apps = SchoolApps(paired, graph.schoolConnections, ::find)
         val room = checkNotNull(graph.config.settings()).device.room
         try {
             val caches = apps.caches()

@@ -5,6 +5,7 @@ import android.os.UserManager
 import android.util.Log
 import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.notices.Notices
 import io.github.wi_wissen.goldfish.store.DeviceSettings
 import io.github.wi_wissen.goldfish.store.LocalState
 import io.github.wi_wissen.goldfish.store.SecretBox
@@ -58,6 +59,19 @@ class PolicyManager(
         }
         state.policyFailures = failures
         return failures
+    }
+
+    /**
+     * On a pupil tablet only the allowed apps notify, and [clocks], whose alarm would be silent without the right.
+     * Repeated after every installation.
+     */
+    fun applyNotifications(settings: DeviceSettings, apps: List<String>, clocks: Set<String>) {
+        val pupil = settings.device.role == DeviceRole.PUPIL
+        val allowed = Notices.allowedApps(settings)
+        val failed = apps.filter { app ->
+            mutableListOf<String>().also { it.guarded("notifications of an app") { control.setMayNotify(app, if (pupil) app in allowed || app in clocks else null) } }.isNotEmpty()
+        }
+        if (failed.isNotEmpty()) Log.w("Guppy", "notifications not set for ${failed.size} apps")
     }
 
     /** Takes the rights Guppy may give itself, looks whether they hold, and returns those that do not. */

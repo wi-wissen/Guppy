@@ -14,6 +14,7 @@ import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.HttpStatusException
 import io.github.wi_wissen.goldfish.apps.InstallException
 import io.github.wi_wissen.goldfish.apps.NetworkGate
+import io.github.wi_wissen.goldfish.apps.NetworkWait.Companion.awaitSteady
 import io.github.wi_wissen.goldfish.apps.PackageFacts
 import io.github.wi_wissen.goldfish.apps.Packages
 import io.github.wi_wissen.goldfish.apps.SchoolDownloads
@@ -30,6 +31,9 @@ import io.github.wi_wissen.goldfish.server.UploadedApp
 import io.github.wi_wissen.goldfish.server.keepRules
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
@@ -56,7 +60,7 @@ import kotlin.random.Random
 class UpdaterTest {
     @get:Rule val folder = TemporaryFolder()
 
-    /** The "APK" is a line: package, version, signer. */
+    /** The "APK" is a line: package, version, signer, processors. */
     private class FakePackages : Packages {
         val present = mutableMapOf<String, PackageFacts>()
         val installs = mutableListOf<String>()
@@ -64,7 +68,7 @@ class UpdaterTest {
         override fun installed(packageName: String) = present[packageName]
         override fun inspect(apk: File): PackageFacts? {
             val parts = apk.readText().split(' ')
-            return if (parts.size == 3) PackageFacts(parts[0], parts[1].toLong(), parts[1], setOf(parts[2])) else null
+            return if (parts.size >= 3) PackageFacts(parts[0], parts[1].toLong(), parts[1], setOf(parts[2]), parts.drop(3).toSet()) else null
         }
         override suspend fun install(apk: File, facts: PackageFacts) {
             if (refuse) throw InstallException(1)
@@ -83,8 +87,22 @@ class UpdaterTest {
 
     private class FakeDownloads(val files: MutableMap<String, String> = mutableMapOf()) : Downloads {
         val loaded = mutableListOf<String>()
-        override suspend fun text(url: String) = files[url] ?: throw HttpStatusException(404)
+        /** So many requests from now on find no network. */
+        var broken = 0
+        var asked = 0
+        private fun connect() {
+            asked++
+            if (broken > 0) {
+                broken--
+                throw IOException()
+            }
+        }
+        override suspend fun text(url: String): String {
+            connect()
+            return files[url] ?: throw HttpStatusException(404)
+        }
         override suspend fun file(url: String, target: File, etag: String?): String? {
+            connect()
             val content = files[url] ?: throw HttpStatusException(404)
             if (etag == "mark $content") return null
             loaded += url
@@ -104,10 +122,11 @@ class UpdaterTest {
         config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to """{"version": 1, "apps": [$android]}""")
         return AppUpdater(
             packages, web, {}, folder.root.resolve("apk"), config::settings, "own", 5, "https://example.org/guppy",
-            FDroid(web, listOf("arm64-v8a")), Random(1),
+            FDroid(web, listOf("arm64-v8a")), Random(1), onInstalled = { told++ }, abis = listOf("arm64-v8a"),
         )
     }
 
+    private var told = 0
     /** A cache that has loaded [files] from the internet, or something else. */
     private class FakeCache(val files: MutableMap<String, String>) : AppCache {
         override val name = "r1-1"
@@ -133,7 +152,7 @@ class UpdaterTest {
         val school = SchoolDownloads(web, { network })
         return AppUpdater(
             packages, school, gate, folder.root.resolve("apk"), config::settings, "own", 5, "https://example.org/guppy",
-            FDroid(school, listOf("arm64-v8a")), Random(1), school = school,
+            FDroid(school, listOf("arm64-v8a")), Random(1), school = school, abis = listOf("arm64-v8a"),
         )
     }
 
@@ -155,6 +174,17 @@ class UpdaterTest {
         cache.files.clear()
         updater.run()
         assertEquals(AppResult.CURRENT, updater.result())
+        assertTrue(web.loaded.isEmpty())
+    }
+
+    @Test
+    fun `a file for other processors is not loaded from the internet once more`() = runTest {
+        web.files[url] = "org.example.app 1 $SIGNER armeabi-v7a x86"
+        val updater = throughCache(listed, FakeCache(web.files.toMutableMap()))
+        repeat(2) {
+            updater.run()
+            assertEquals(AppResult.WRONG_PROCESSOR, updater.result())
+        }
         assertTrue(web.loaded.isEmpty())
     }
 
@@ -208,6 +238,44 @@ class UpdaterTest {
         updater.runAtStart(immediately = true) // starts although the internet never comes
         assertEquals(AppResult.WRONG_SIGNER, updater.result())
         assertTrue(packages.installs.isEmpty())
+    }
+
+    @Test
+    fun `what a start could not reach is tried again`() = runTest {
+        web.files[url] = "org.example.app 1 $SIGNER"
+        web.broken = 4 // the app and Guppy itself, twice
+        val updater = updater(listed)
+        updater.runAtStart(immediately = true)
+        assertEquals(AppResult.UPDATED, updater.result())
+        assertEquals("nothing is released", AppResult.CURRENT, updater.result("own"))
+        assertEquals(75_000L, testScheduler.currentTime)
+
+        web.broken = 1 // only the app
+        val asked = web.asked
+        updater.runAtStart(immediately = true)
+        assertEquals(AppResult.CURRENT, updater.result())
+        assertEquals("the app twice, Guppy itself once", 3, web.asked - asked)
+        assertEquals(AppResult.CURRENT, updater.result("own"))
+        assertEquals(90_000L, testScheduler.currentTime)
+
+        web.broken = 100
+        updater.runAtStart(immediately = true)
+        assertEquals("not for ever", 90, web.broken)
+    }
+
+    @Test
+    fun `waits until the network has stopped changing`() = runTest {
+        suspend fun wait(vararg changes: Pair<Long, Set<Int>>): Long {
+            val networks = MutableStateFlow(emptySet<Int>())
+            val start = testScheduler.currentTime
+            val changing = backgroundScope.launch { changes.forEach { (after, now) -> delay(after); networks.value = now } }
+            networks.awaitSteady()
+            changing.cancel()
+            return testScheduler.currentTime - start
+        }
+        assertEquals(6_000L, wait(1_000L to setOf(1)))
+        assertEquals("another one", 13_000L, wait(0L to setOf(1), 2_000L to emptySet(), 6_000L to setOf(2)))
+        assertEquals("one that never rests", 30_000L, wait(*Array(100) { (if (it == 0) 0L else 1_000L) to setOf(it) }))
     }
 
     @Test
@@ -387,6 +455,21 @@ class UpdaterTest {
         assertEquals(listOf("org.example.app 1", "org.example.app 2"), packages.installs)
         assertFalse(updater.status.value.running)
         assertTrue("no APK left", folder.root.resolve("apk").listFiles()!!.none { it.name.endsWith(".apk") })
+    }
+
+    @Test
+    fun `a file for other processors is refused, and loaded again only when it changes`() = runTest {
+        val updater = updater(listed)
+        web.files[url] = "org.example.app 1 $SIGNER armeabi-v7a x86"
+        repeat(2) {
+            updater.run()
+            assertEquals(AppResult.WRONG_PROCESSOR, updater.result())
+        }
+        assertEquals(listOf(1, 0, 0), listOf(web.loaded.size, packages.installs.size, told))
+        web.files[url] = "org.example.app 1 $SIGNER armeabi-v7a arm64-v8a"
+        updater.run()
+        assertEquals(AppResult.UPDATED, updater.result())
+        assertEquals("the rest of the app hears of it", 1, told)
     }
 
     @Test

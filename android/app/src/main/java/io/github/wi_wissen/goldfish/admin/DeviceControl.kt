@@ -31,6 +31,9 @@ interface DeviceControl {
     /** From Android 13 on an app needs a permission for that. */
     fun allowOwnNotifications()
 
+    /** Whether an app may notify, from Android 13 on; null leaves it to the person. Nobody can change it otherwise. */
+    fun setMayNotify(packageName: String, allowed: Boolean?)
+
     fun setAsHome(active: Boolean)
     fun setKeyguardDisabled(disabled: Boolean)
 
@@ -100,8 +103,14 @@ interface DeviceControl {
     /** Pauses apps or lets them go on. Returns the installed ones for which Android refused. */
     fun setSuspended(packages: List<String>, suspended: Boolean): List<String>
 
-    /** The managed configuration of an app: Boolean, Int, String or a list of String. */
+    /** The managed configuration of an app: Boolean, Int, String or a list of String. Throws if Android does not keep it. */
     fun setAppPolicy(packageName: String, values: Map<String, Any>)
+
+    /** The app that opens web addresses without a question; null if Android would ask. */
+    fun defaultBrowser(): String?
+
+    /** Hidden apps are as good as not installed, but keep their data. This app and the WebView of Android stay. */
+    fun setHidden(packages: List<String>, hidden: Boolean)
 
     fun setUsbDebugging(active: Boolean)
     fun reboot()

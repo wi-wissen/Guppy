@@ -44,6 +44,13 @@ const shots = [
     await start(page);
     await page.getByTestId("failure").waitFor();
   } },
+  { name: "websites", path: "de/websites/", async act(page) {
+    await page.getByTestId("files").setInputFiles([
+      ["desktop.json", { version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }, { title: "Schulwebsite", url: "https://www.schule.example/" }] }],
+      ["android.json", { version: 1, web_apps: [{ url: "https://www.schule.example/", hosts: ["login.example.org"] }] }],
+    ].map(([name, data]) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) })));
+    await page.getByTestId("site").nth(1).waitFor();
+  } },
   { name: "start-screen", path: "de/start-screen/", async act(page) {
     await loadApps(page);
     await page.getByTestId("grid").getByRole("button", { name: /Mathe/ }).click();

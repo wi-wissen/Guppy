@@ -13,9 +13,12 @@ import org.junit.Test
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.Socket
 import java.nio.file.Files
 import java.security.KeyStore
+import javax.net.SocketFactory
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 
@@ -74,6 +77,42 @@ class HostileServerTest {
         assertEquals(ServerProblem.WRONG_CERTIFICATE, sync.run(state("0".repeat(64)), null, inventory).problem?.problem)
         assertEquals(ServerProblem.WRONG_CERTIFICATE, problem { SchoolAccount(state("0".repeat(64)).pairing!!).signIn("a", "b".toCharArray()) })
         assertEquals(emptyList<String>(), requests)
+    }
+
+    /** On a tablet they choose the network. One connection beside them would go out over mobile data. */
+    @Test
+    fun everyConnectionIsMadeByTheGivenSockets() {
+        var asked = 0
+        val none = object : SocketFactory() {
+            override fun createSocket(): Socket { asked++; throw IOException("none") }
+            override fun createSocket(host: String, port: Int): Socket = createSocket()
+            override fun createSocket(host: String, port: Int, from: InetAddress?, fromPort: Int): Socket = createSocket()
+            override fun createSocket(host: InetAddress, port: Int): Socket = createSocket()
+            override fun createSocket(host: InetAddress, port: Int, from: InetAddress?, fromPort: Int): Socket = createSocket()
+        }
+        val sync = ServerSync(DeviceIdentity("abc", "r1-1"), Connections(none)) { listOf(FoundServer("x-1", listOf(ADDRESS), setOf("server"))) }
+        assertEquals(ServerProblem.UNREACHABLE, problem { sync.inspect(ADDRESS) })
+        assertEquals(1, asked)
+        assertEquals(ServerProblem.UNREACHABLE, sync.run(state(), null, inventory).problem?.problem)
+        assertTrue(asked > 1)
+        val before = asked
+        assertEquals(ServerProblem.UNREACHABLE, problem { SchoolAccount(state().pairing!!, Connections(none)).signIn("a", "b".toCharArray()) })
+        val apps = SchoolApps(state().pairing!!, Connections(none)) { emptyList() }
+        assertEquals(ServerProblem.UNREACHABLE, problem { apps.caches() })
+        assertEquals(emptyList<AppCache>(), apps.reach(listOf(KnownCache("x-1", ADDRESS, "0".repeat(64), "x")), "x"))
+        assertTrue(asked > before)
+        assertEquals(emptyList<String>(), requests)
+    }
+
+    @Test
+    fun namesAreLookedUpWhereTheAppSays() {
+        val names = ArrayList<String>()
+        val school = Connections(lookup = { names += it; listOf(InetAddress.getByName(ADDRESS)) })
+        assertEquals(fingerprint, ServerSync(DeviceIdentity("abc", "r1-1"), school) { emptyList() }.inspect("server.schule.test").fingerprint)
+        val pairing = Pairing("server.schule.test", fingerprint, "x-1", "t".repeat(43))
+        problem { SchoolAccount(pairing, school).signIn("a", "b".toCharArray()) }
+        assertEquals(listOf("server.schule.test", "server.schule.test"), names)
+        assertEquals(1, requests.size)
     }
 
     @Test

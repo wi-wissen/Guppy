@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -20,7 +21,7 @@ const withoutUsb = (page: Page) => page.addInitScript(() => delete (Navigator.pr
 
 test.describe("start page", () => {
   test("has both languages, and links that exist", async ({ page, request, baseURL }) => {
-    for (const path of ["", "de/", "install/", "de/install/", "qr/", "de/qr/", "start-screen/", "de/start-screen/"]) {
+    for (const path of ["", "de/", "install/", "de/install/", "qr/", "de/qr/", "start-screen/", "de/start-screen/", "websites/", "de/websites/"]) {
       const seen = watch(page);
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -258,6 +259,18 @@ test.describe("without the demo", () => {
     await expect(page.getByTestId("connect")).toBeDisabled();
   });
 
+  for (const path of ["install/", "de/install/"]) {
+    test(`offers an example of android.json that it accepts: ${path}`, async ({ page }) => {
+      await page.goto(path);
+      const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "android.json" }).click()]);
+      expect(download.suggestedFilename()).toBe("android.json");
+      await page.getByTestId("files").setInputFiles({
+        name: "android.json", mimeType: "application/json", buffer: readFileSync(await download.path()),
+      });
+      await expect(page.getByTestId("file-android.json")).toContainText(path === "install/" ? "in order" : "in Ordnung");
+    });
+  }
+
   test("offers the own APK as long as there is no release", async ({ page }) => {
     await page.goto("install/");
     await page.getByTestId("apk").setInputFiles({ name: "a.apk", mimeType: "", buffer: Buffer.from("<html>") });
@@ -292,4 +305,29 @@ test.describe("without the demo", () => {
     await page.getByTestId("connect").click();
     await expect(page.getByTestId("connection-problem")).toContainText("does not give access");
   });
+});
+
+test("websites: the page writes android.json", async ({ page }) => {
+  const seen = watch(page);
+  await page.goto("websites/");
+  await page.getByTestId("files").setInputFiles([
+    file("desktop.json", { version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }] }),
+    file("android.json", { version: 1, desktop_mode: false }),
+  ]);
+  await expect(page.getByTestId("site")).toHaveCount(1);
+  await page.getByLabel("Also allowed").fill("https://login.example.org/start");
+  await page.getByLabel("In the kiosk").check();
+  await page.getByTestId("kiosk").check();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("save").click()]);
+  expect(download.suggestedFilename()).toBe("android.json");
+  expect(JSON.parse(await readFile(await download.path(), "utf8"))).toEqual({
+    version: 1,
+    desktop_mode: false,
+    web_apps: [{ url: "https://anton.app/", hosts: ["login.example.org"] }],
+    kiosk: { enabled: true, packages: [], web_apps: ["https://anton.app/"] },
+  });
+  await page.getByTestId("add").click();
+  await expect(page.getByRole("alert")).toContainText("is not an http:// or https:// address");
+  await expect(page.getByTestId("save")).toBeDisabled();
+  expect(seen.console).toEqual([]);
 });
