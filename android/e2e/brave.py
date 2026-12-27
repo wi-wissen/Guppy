@@ -40,9 +40,10 @@ with open(key, encoding="utf-8") as file:
         "android.json": {"apps": [brave]},
     }
 
+# With a type, because without one Android asks first whether it should be a photo.
 PAGES = {
     "/upload": "<style>input{position:fixed;inset:0;width:100%;height:100%;background:#fc0}</style>"
-               "<input type=file onchange=\"fetch('/chosen/'+this.files[0].name)\">",
+               "<input type=file accept=text/plain onchange=\"fetch('/chosen/'+this.files[0].name)\">",
     "/save": "<style>a{position:fixed;inset:0;background:#0cf}</style><a href=/paper.pdf download>save</a>",
 }
 
