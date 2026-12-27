@@ -50,9 +50,12 @@ import goldfish_update as gu  # noqa: E402
 
 ADMIN_PASSWORD = "example-admin 'ä'"
 state, configuration = root / "state", root / "config"
-# "avahi" too: the server would create it itself, but another of its threads sets the umask of the whole process to 0177
-# for a moment. A folder created just then cannot be entered. That is no matter for root, but it is here.
-for folder in (state, configuration, root / "run", root / "avahi"):
+# Several threads of the server change the umask of the whole process for a moment, and one can put back what another has
+# set. A folder created with 0177 cannot be entered, and the cache then never starts. That is no matter for root, but it
+# is here.
+os.umask(0o022)
+os.umask = lambda _mask: 0o022
+for folder in (state, configuration, root / "run"):
     folder.mkdir(parents=True, exist_ok=True)
 
 for key, value in {
