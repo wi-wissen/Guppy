@@ -26,6 +26,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -209,13 +210,14 @@ open class HomeActivity : ComponentActivity() {
 
     private val topTouched = MutableStateFlow(0)
 
-    /** Only while this page is in front. */
+    /** Only while this page is in front, and gone as soon as a dialog of Android has the focus. */
     @Composable
     private fun TouchesAtTheTop() {
         val service by GuppyAccessibilityService.instance.collectAsStateWithLifecycle()
         val height = WindowInsets.statusBars.getTop(LocalDensity.current)
-        LifecycleResumeEffect(service, height) {
-            service?.topStrip?.show(height) { topTouched.value++ }
+        val focused = LocalWindowInfo.current.isWindowFocused
+        LifecycleResumeEffect(service, height, focused) {
+            if (focused) service?.topStrip?.show(height) { topTouched.value++ }
             onPauseOrDispose { service?.topStrip?.hide() }
         }
     }
