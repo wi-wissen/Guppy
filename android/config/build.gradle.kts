@@ -22,6 +22,8 @@ dependencies {
 }
 
 tasks.test {
+    // The hashes of Linux, see CryptHashTest.kt.
+    for (name in listOf("GUPPY_PYTHON", "GUPPY_INTEROP")) inputs.property(name, providers.environmentVariable(name).orElse(""))
     // The fixtures are shared with the web installer.
     val fixtures = rootProject.layout.projectDirectory.dir("../shared/config-fixtures")
     inputs.dir(fixtures).withPropertyName("fixtures").withPathSensitivity(PathSensitivity.RELATIVE)

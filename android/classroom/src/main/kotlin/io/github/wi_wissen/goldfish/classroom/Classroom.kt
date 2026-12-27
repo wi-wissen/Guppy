@@ -43,7 +43,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     private val loop = ScheduledThreadPoolExecutor(1) { Thread(it, "classroom").apply { isDaemon = true } }
         .apply { removeOnCancelPolicy = true; executeExistingDelayedTasksAfterShutdownPolicy = false }
     private val connecting = Semaphore(8)
-    private lateinit var finder: Finder
+    private lateinit var finder: ServiceFinder
 
     private val mutableState = MutableStateFlow(
         ClassroomState(settings.room, rooms(settings.rooms + settings.room), webfilter = settings.webfilter, known = settings.known),

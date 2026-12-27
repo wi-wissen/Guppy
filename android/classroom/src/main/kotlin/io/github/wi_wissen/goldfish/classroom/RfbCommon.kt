@@ -43,6 +43,7 @@ internal class Bytes : ByteArrayOutputStream() {
     fun u8(value: Int) = apply { write(value) }
     fun u16(value: Int) = apply { write(value ushr 8); write(value) }
     fun s32(value: Int) = apply { u16(value ushr 16); u16(value) }
+    fun setU16(at: Int, value: Int) { buf[at] = (value ushr 8).toByte(); buf[at + 1] = value.toByte() }
     fun raw(data: ByteArray) = apply { write(data, 0, data.size) }
     fun rgb(pixel: Int) = apply { write(pixel ushr 16); write(pixel ushr 8); write(pixel) }
 
