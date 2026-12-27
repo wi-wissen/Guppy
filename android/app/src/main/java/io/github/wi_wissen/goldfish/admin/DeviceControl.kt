@@ -53,6 +53,9 @@ interface DeviceControl {
 
     /** Turns the accessibility service on. Returns whether it already was. */
     fun enableAccessibility(): Boolean
+
+    /** Android's notice "Viewing full screen" would lie over the lock page and over the teacher's picture. */
+    fun hideFullScreenNotice()
     fun isAccessibilityEnabled(): Boolean
 
     /** Leads everything outside the school network into nothing. Waits until that is in force. */

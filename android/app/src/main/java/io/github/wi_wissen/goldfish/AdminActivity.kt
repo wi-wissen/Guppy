@@ -4,7 +4,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.os.UserManager
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -52,7 +51,6 @@ class AdminActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) // no recording shows it
         enableEdgeToEdge()
         followScreenRule()
         lifecycleScope.launch {
@@ -71,7 +69,8 @@ class AdminActivity : ComponentActivity() {
     }
 
     override fun onStart() {
-        graph.pupil.setPrivate(true) // before anything is drawn
+        // Before anything is drawn. FLAG_SECURE is no way: on Android 16 every later recording stays black.
+        graph.pupil.setPrivate(true)
         super.onStart()
     }
 
@@ -81,12 +80,7 @@ class AdminActivity : ComponentActivity() {
         // The device test and the lock page put another window in front for a moment.
         if (!testing && !isChangingConfigurations) {
             open.value = false
-            // Not at once: Android is still moving this page away. Ending it in the middle leaves the black picture
-            // that stands for a protected page on the screen (seen on Android 16).
-            lifecycleScope.launch {
-                delay(FINISH_MS)
-                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) finish()
-            }
+            finish()
         }
     }
 
@@ -269,7 +263,6 @@ class AdminActivity : ComponentActivity() {
     }
 
     private companion object {
-        const val FINISH_MS = 2_000L
         const val LOCK_TEST_MS = 15_000L
         val RULES = listOf(
             UserManager.DISALLOW_FACTORY_RESET to R.string.rule_factory_reset,

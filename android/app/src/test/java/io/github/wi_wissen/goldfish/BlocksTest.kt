@@ -123,6 +123,7 @@ class BlocksTest {
     fun `an internet block that falls away is not claimed and comes back`() {
         val blocks = blocks()
         assertTrue(blocks.set(Block.INTERNET, true, null))
+        Thread.sleep(300) // the guard has looked once and pauses
         device.blockFails = true
         device.loseInternetBlock()
         assertFalse("at once", Block.INTERNET in blocks.active.value)
