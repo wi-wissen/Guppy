@@ -684,6 +684,7 @@ private fun TestItem.text(): Int = when (this) {
     TestItem.SETTINGS -> R.string.test_settings
     TestItem.NETWORK -> R.string.test_network
     TestItem.CLEAR_APPS -> R.string.test_clear_apps
+    TestItem.WEB_VIEW -> R.string.test_web_view
     TestItem.FACTORY_RESET -> R.string.test_factory_reset
     TestItem.LOCK_PAGE -> R.string.test_lock_page
     TestItem.DESKTOP -> R.string.test_desktop

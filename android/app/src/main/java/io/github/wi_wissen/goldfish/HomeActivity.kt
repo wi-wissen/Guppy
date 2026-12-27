@@ -11,7 +11,6 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
-import android.net.Uri
 import android.os.Bundle
 import android.view.Display
 import android.view.WindowManager
@@ -30,6 +29,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.core.graphics.drawable.toDrawable
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.ShowMode
@@ -45,7 +45,6 @@ import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.kiosk.isPinned
 import io.github.wi_wissen.goldfish.look.AppIcon
 import io.github.wi_wissen.goldfish.look.AppIcons
-import io.github.wi_wissen.goldfish.look.letterPicture
 import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.notices.Notices
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -69,6 +68,8 @@ import io.github.wi_wissen.goldfish.ui.clockTime
 import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.longDate
 import io.github.wi_wissen.goldfish.ui.showSystemBars
+import io.github.wi_wissen.goldfish.webapp.SiteRules
+import io.github.wi_wissen.goldfish.webapp.StartPages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -126,7 +127,7 @@ open class HomeActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.server.teacherPass, graph.switches.missing), changes()) { reset, _, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.server.teacherPass, graph.switches.missing, graph.icons.version), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest {
                         if (graph.state.finished && !isHome && !onMonitor) {
                             graph.showHome()
@@ -165,16 +166,16 @@ open class HomeActivity : ComponentActivity() {
         if (isHome && !onMonitor) lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 graph.kiosk.screen.map { rule -> rule.kiosk?.takeIf { !rule.held && !rule.covered } }.distinctUntilChanged().collectLatest { kiosk ->
-                    val only = withContext(Dispatchers.IO) { graph.catalog.startApps(kiosk.orEmpty().toList(), only = true) }.singleOrNull()
-                    if (kiosk == null || only == null) return@collectLatest
+                    if (kiosk == null) return@collectLatest
+                    val open = withContext(Dispatchers.IO) { onlyThing(kiosk) } ?: return@collectLatest
                     while (!isPinned()) delay(100) // otherwise the app would run outside of the kiosk
                     delay(300) // this page itself was perhaps just called to the front
                     if (!graph.kiosk.opensByItself(kiosk)) return@collectLatest
-                    graph.catalog.open(only.packageName, options())
+                    open()
                     // Seen once on Android 16: the start got lost while the app from before was closing. This page ends
                     // the wait as soon as it is covered, so a crash of the app does not come here.
                     delay(OPENED_MS)
-                    if (hasWindowFocus()) graph.catalog.open(only.packageName, options())
+                    if (hasWindowFocus()) open()
                 }
             }
         }
@@ -264,7 +265,7 @@ open class HomeActivity : ComponentActivity() {
 
     private val actions by lazy { StartActions(
         openApp = { if (graph.catalog.open(it, options())) tellAbout(it) else failed() },
-        openPage = { if (!graph.catalog.openPage(it, options())) failed() },
+        openPage = { if (!openPage(it)) failed() },
         openShortcut = { if (!graph.shortcuts.open(it.packageName, it.id, origin, options())) failed() },
         reset = { graph.reset.start() },
         admin = ::openAdmin,
@@ -288,6 +289,21 @@ open class HomeActivity : ComponentActivity() {
         },
         panel = { side -> GuppyAccessibilityService.instance.value?.topPanel?.open(side) == true },
     ) }
+
+    /** Opens the one app or website of a kiosk that has nothing else. Counted is what this tablet really has. */
+    private fun onlyThing(kiosk: Set<String>): (() -> Unit)? {
+        val apps = graph.catalog.startApps(kiosk.filterNot(StartPages::isAddress), only = true)
+        val pages = graph.startPages()
+        if (apps.size + pages.size != 1) return null
+        return { apps.singleOrNull()?.let { graph.catalog.open(it.packageName, options()) } ?: openPage(pages.single().url) }
+    }
+
+    private fun openPage(url: String): Boolean {
+        val page = graph.startPages().find { it.url == url } ?: return false
+        if (page.inBrowser) return graph.catalog.openPage(url, options())
+        startActivity(graph.windows.intent(page, dark = graph.look.current.value.isDark(), seed = graph.look.current.value.seed), options())
+        return true
+    }
 
     /** The icon that was touched last. */
     private var origin: Rect? = null
@@ -385,9 +401,11 @@ open class HomeActivity : ComponentActivity() {
                     val icon = icons.getOrPut(app.packageName) { maker.of(app.packageName, app.icon) }
                     StartTile(app.packageName, app.label, icon, shortcuts[app.packageName].orEmpty())
                 },
-                bookmarks = if (kiosk != null) emptyList() else settings.desktop?.bookmarks.orEmpty().filter { allApps || WebAddress.key(it.url) in named }.map { page ->
-                    val host = Uri.parse(page.url).host.orEmpty()
-                    StartTile(page.url, page.title, icons.getOrPut("${page.url} ${page.title}") { maker.of(host, letterPicture(resources, page.title, host)) })
+                bookmarks = graph.startPages().filter { allApps || WebAddress.key(it.url) in named }.map { page ->
+                    val icon = icons.getOrPut("${page.url} ${page.name} ${graph.icons.version.value}") {
+                        maker.of(SiteRules.hostOf(page.url).orEmpty(), graph.icons.picture(page).toDrawable(resources))
+                    }
+                    StartTile(page.url, page.name, icon)
                 },
                 kiosk = kiosk != null,
                 home = home,
