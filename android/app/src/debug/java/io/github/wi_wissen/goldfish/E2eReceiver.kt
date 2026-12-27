@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.SystemClock
+import android.os.Build
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
@@ -16,11 +18,11 @@ import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.reset.ResetAttempts
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetState
+import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 
 /** Lets android/e2e/run.sh look inside and do what the classroom will do later. Debug build only. */
 class E2eReceiver : BroadcastReceiver() {
@@ -60,6 +62,7 @@ class E2eReceiver : BroadcastReceiver() {
             }
             "display_pixel" -> return GuppyAccessibilityService.instance.value?.takePicture(intent.getIntExtra("display", 0))
                 ?.let { "%08x".format(it.pixels[it.height / 2 * it.width + it.width / 8]) }
+            "desktop" -> graph.desktop.choose(intent.getBooleanExtra("on", true)) // an emulator has a keyboard
             "aids" -> {
                 intent.getStringExtra("scale")?.let { graph.control.setFontScale(it.toFloat()) }
                 graph.control.setMagnification(intent.getBooleanExtra("magnify", false))
@@ -86,12 +89,19 @@ class E2eReceiver : BroadcastReceiver() {
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()
+            "day_before" -> graph.state.sessionBegan = graph.bootCount() to SystemClock.elapsedRealtime() - 86_400_000L
             "crashed_resets" -> { // as if the app had died in every reset since the start
                 graph.state.resetAttempts = ResetAttempts(graph.bootCount(), ResetController.MAX_ATTEMPTS)
                 graph.state.lastResetBoot = -1
             }
             "kiosk" -> {
                 graph.kiosk.startTemporary(intent.getStringExtra("package")!!.split(','), intent.getIntExtra("minutes", 5))
+                graph.showHome()
+            }
+            "kiosk_always" -> { // as an admin does; without packages it ends
+                val packages = intent.getStringExtra("package")?.split(',').orEmpty()
+                check(graph.editor.setKiosk(packages.isNotEmpty(), packages).isEmpty())
+                graph.applySettings()
                 graph.showHome()
             }
             "kiosk_end" -> {
@@ -105,7 +115,12 @@ class E2eReceiver : BroadcastReceiver() {
             ).let { if (it is SignInAnswer.Refused) graph.context.resources.getResourceEntryName(it.text) else null }
             "sign_out" -> return if (graph.files.signOut()) null else "busy"
             "unsaved" -> return graph.files.uploads.unsaved.value.let { "${it.waiting} ${it.failed} ${it.problem} lost=${graph.files.uploads.lost.value}" }
-            "look" -> return graph.files.look.value?.let { "${it.style} ${it.wallpaper}" }
+            "look" -> return graph.files.look.value?.let { "${it.account.style} ${it.wallpaper}" }
+            "settings" -> graph.context.startActivity(Intent(graph.context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "choose_picture" -> graph.look.change { it.withWallpaper(intent.getStringExtra("id")!!) }
+            // The picture behind the apps, and the colour Android takes from it for them (from Android 12 on).
+            "theme" -> return "${graph.state.systemWallpaper} " +
+                if (Build.VERSION.SDK_INT >= 31) "%08x".format(graph.context.getColor(android.R.color.system_accent1_500)) else "-"
             "install" -> {
                 val apk = File(intent.getStringExtra("file")!!)
                 graph.packages.install(apk, graph.packages.inspect(apk) ?: return "not an APK")
@@ -126,6 +141,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("version", BuildConfig.VERSION_CODE)
             .put("owner", graph.control.isDeviceOwner)
             .put("finished", graph.state.finished)
+            .put("missing_switches", JSONArray(graph.switches.check().map { it.id }))
             .put("name", graph.config.settings()?.device?.name)
             .put("boot", graph.bootCount())
             .put("reset_boot", graph.state.lastResetBoot)

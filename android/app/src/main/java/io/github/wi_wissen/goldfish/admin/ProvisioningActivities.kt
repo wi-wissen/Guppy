@@ -15,12 +15,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.core.content.IntentCompat
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
-import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.graph
 import io.github.wi_wissen.goldfish.setup.qr.QrActions
 import io.github.wi_wissen.goldfish.setup.qr.QrInput
@@ -28,7 +26,6 @@ import io.github.wi_wissen.goldfish.setup.qr.QrSetupFlow
 import io.github.wi_wissen.goldfish.setup.qr.QrSetupScreen
 import io.github.wi_wissen.goldfish.setup.qr.QrState
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -75,20 +72,11 @@ class PolicyComplianceActivity : ComponentActivity() {
             confirm = { model.viewModelScope.launch { flow.confirm() } },
             change = { model.viewModelScope.launch { flow.change() } },
             openFilesPage = ::openFilesPage,
-            openHelpPage = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-            skipHelp = { model.viewModelScope.launch { flow.skipHelp() } },
             useUsb = { model.viewModelScope.launch { flow.useUsbInstead() } },
         )
         lifecycleScope.launch {
             flow.state.first { it == QrState.Done }
             end()
-        }
-        lifecycleScope.launch {
-            GuppyAccessibilityService.instance.filterNotNull().collect {
-                if (flow.state.value !is QrState.Help) return@collect
-                // Closes Android's page above this one. From here on [onResume] goes on, never below that page.
-                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) model.viewModelScope.launch { flow.returned() } else comeBack()
-            }
         }
         setContent {
             val state by flow.state.collectAsStateWithLifecycle()
@@ -100,11 +88,6 @@ class PolicyComplianceActivity : ComponentActivity() {
         super.onResume()
         model.flow?.let { model.viewModelScope.launch { it.returned() } }
     }
-
-    private fun comeBack() = startActivity(
-        Intent(this, PolicyComplianceActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-    )
 
     private fun end() {
         setResult(RESULT_OK)

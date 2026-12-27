@@ -21,6 +21,7 @@ import shutil
 import socket
 import ssl
 import subprocess
+import struct
 import sys
 import tempfile
 import threading
@@ -28,6 +29,7 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 
 APP = "io.github.wi_wissen.goldfish"
 PORT = 8766
@@ -75,15 +77,34 @@ def sign(source, store):
     return target.read_bytes()
 
 
-def app(package, version, store, abi=None):
-    """An app without code; [abi]: as if it had code for this processor only."""
+def round_icon(size=192):
+    """A PNG as apps had it before Android 8: a circle, clear around it."""
+    lines = b"".join(b"\0" + b"".join(b"\x2e\x7d\x32\xff" if (x - size / 2) ** 2 + (y - size / 2) ** 2 < (size * 0.46) ** 2 else bytes(4)
+                                      for x in range(size)) for y in range(size))
+    def part(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return (b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
+            + part(b"IDAT", zlib.compress(lines)) + part(b"IEND", b""))
+
+
+def app(package, version, store, abi=None, icon=None):
+    """An app without code; [abi]: as if it had code for this processor only; [icon]: on the start screen, with this PNG."""
     folder = pathlib.Path(tempfile.mkdtemp(dir=work))
+    look, page, more = "", "", []
+    if icon:
+        (folder / "res/drawable").mkdir(parents=True)
+        (folder / "res/drawable/icon.png").write_bytes(icon)
+        run(newest("build-tools/*/aapt2"), "compile", "-o", folder / "res.zip", "--dir", folder / "res")
+        more = [folder / "res.zip"]
+        look = 'android:icon="@drawable/icon" '
+        page = ('<activity android:name="android.app.Activity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/>'
+                '<category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>')
     (folder / "AndroidManifest.xml").write_text(
         f'<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}">'
-        '<application android:label="E2E" android:hasCode="false" android:extractNativeLibs="true"/></manifest>')
+        f'<application {look}android:label="E2E" android:hasCode="false" android:extractNativeLibs="true">{page}</application></manifest>')
     run(newest("build-tools/*/aapt2"), "link", "-o", folder / "raw.apk", "-I", newest("platforms/android-*/android.jar"),
         "--manifest", folder / "AndroidManifest.xml", "--min-sdk-version", "30", "--target-sdk-version", "35",
-        "--version-code", version, "--version-name", f"{version}.0")
+        "--version-code", version, "--version-name", f"{version}.0", *more)
     with zipfile.ZipFile(folder / "raw.apk", "a") as apk:
         apk.writestr("assets/filler", os.urandom(200_000))
         if abi:
@@ -95,6 +116,9 @@ def app(package, version, store, abi=None):
 # --- The servers
 
 files, log, cut = {}, [], set()      # address → contents; (address, answer); addresses whose answer breaks off
+agents = []                          # (program, address, answer): "Guppy" is the tablet, "goldfish-os" a cache
+offline = threading.Event()          # the internet is off
+pause = [0]                          # seconds before an APK is sent
 
 
 class Site(http.server.BaseHTTPRequestHandler):
@@ -109,6 +133,8 @@ class Site(http.server.BaseHTTPRequestHandler):
         data = files.get(address)
         if data is None:
             return self.answer(address, 404, b"")
+        if self.path.endswith(".apk"):
+            time.sleep(pause[0])
         mark = '"' + hashlib.sha256(data).hexdigest()[:16] + '"'
         if self.headers.get("If-None-Match") == mark:
             return self.answer(address, 304, b"", ETag=mark)
@@ -121,6 +147,7 @@ class Site(http.server.BaseHTTPRequestHandler):
 
     def answer(self, address, code, body, **headers):
         log.append((address, code))
+        agents.append((self.headers.get("User-Agent"), address, code))
         self.send_response(code)
         for name, value in headers.items():
             self.send_header(name.replace("_", "-"), value)
@@ -137,6 +164,9 @@ class Proxy(http.server.BaseHTTPRequestHandler):
 
     def do_CONNECT(self):
         host, port = self.path.rsplit(":", 1)
+        if offline.is_set():
+            self.close_connection = True
+            return self.send_error(502)
         if host in contexts:
             self.send_response(200)
             self.end_headers()
@@ -173,6 +203,8 @@ class Proxy(http.server.BaseHTTPRequestHandler):
                         return
 
     def do_GET(self):
+        if offline.is_set():
+            return self.send_error(502)
         try:
             with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(self.path, timeout=15) as page:
                 code, body = page.status, page.read()
@@ -309,8 +341,8 @@ free = "org.example.e2e.free"
 HOST = "https://downloads.example.org"
 
 
-def tests():
-    # The tablet as the web installer leaves it.
+def set_up(apps, room="apps", **more):
+    """The tablet as the web installer leaves it, with [more] in its android.json."""
     adb("wait-for-device")
     adb("root")
     time.sleep(2)
@@ -320,11 +352,11 @@ def tests():
         adb("uninstall", package)
     answer = adb("install", "-r", APK, timeout=180)
     if not check("Guppy is installed", "Success" in answer, answer):
-        return
+        return False
     said = []
     owner = until(lambda: said.append(shell(f"dpm set-device-owner {APP}/.admin.AdminReceiver")) or "Success" in said[-1], 60)
     if not check("device owner", owner, said[-1:]):
-        return
+        return False
     for right in ("PROJECT_MEDIA", "MANAGE_EXTERNAL_STORAGE"):
         shell(f"cmd appops set {APP} {right} allow")
     shell(f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS")
@@ -332,21 +364,25 @@ def tests():
     answer = hook("E2eAppsReceiver", "trust", certificate=authorities)
     check("the test build accepts the test server", answer == "ok", answer)
     shell(f"settings put global http_proxy 10.0.2.2:{PORT}")
-    fixed = [{"package": it, "source": f"{HOST}/{it}.apk", "signer": maker_signer} for it in (good, forged, damaged, renamed, missing, broken)]
-    fixed.append({"package": unknown, "source": f"https://untrusted.example.org/{unknown}.apk", "signer": maker_signer})
     for name, content in {
-        "device.json": {"version": 1, "room": "apps", "number": "01"},
+        "device.json": {"version": 1, "room": room, "number": "01"},
         "admin.json": {"version": 1, "password": "e2e-password"},
         "network.json": {"version": 1, "wifi": {"ssid": "AndroidWifi", "password": ""}},
-        "android.json": {"version": 1, "apps": [*fixed, {"package": free, "source": "fdroid"}]},
+        "android.json": {"version": 1, "apps": apps, **more},
     }.items():
         adb("shell", f"content write --uri content://{APP}.setup/{name}", input=json.dumps(content).encode())
     hook("E2eReceiver", "keep_usb")
     answer = shell(f"am broadcast -n {APP}/.setup.FinishReceiver")
     if not check("the setup is accepted", "result=1" in answer, answer):
-        return
+        return False
     time.sleep(13)
-    if not reconnected():
+    return reconnected()
+
+
+def tests():
+    fixed = [{"package": it, "source": f"{HOST}/{it}.apk", "signer": maker_signer} for it in (good, forged, damaged, renamed, missing, broken)]
+    fixed.append({"package": unknown, "source": f"https://untrusted.example.org/{unknown}.apk", "signer": maker_signer})
+    if not set_up([*fixed, {"package": free, "source": "fdroid"}]):
         return
 
     print("\n== Apps, right after the setup", flush=True)
@@ -363,6 +399,11 @@ def tests():
     }, 300)
     top = shell("dumpsys activity activities | grep -E 'ResumedActivity' | head -3")
     check("without a question on the screen", APP in top and "packageinstaller" not in top, top)
+
+    # One of them has a round icon from before Android 8, the others are those of the image.
+    shapes = asked("E2eAppsReceiver", "icons")
+    check("the app with a round icon is on the start screen", good in shapes, shapes)
+    check("every app has the same outline there", len(shapes) > 3 and all(count <= 150 for count in shapes.values()), shapes)
 
     print("\n== Nothing new", flush=True)
     search()
@@ -416,45 +457,63 @@ def tests():
     check("the app has not crashed", "wi_wissen" not in crash, crash[max(0, crash.find("wi_wissen") - 600):])
 
 
-print("\n== Installing apps", flush=True)
-out = pathlib.Path(os.environ.get("GUPPY_OUT", work))
-complete = False
-try:
+def internet():
+    """The sites of this test and the proxy that leads to them."""
     authority("trusted")
     authority("stranger")
     contexts.update({it: site(it, "trusted") for it in ("downloads.example.org", "f-droid.org", UPDATES[1])})
     contexts["untrusted.example.org"] = site("untrusted.example.org", "stranger")
-    files[f"{HOST}/{good}.apk"] = app(good, 1, maker)
-    files[f"{HOST}/{forged}.apk"] = app(forged, 1, other)
-    changed = bytearray(app(damaged, 1, maker))
-    changed[len(changed) // 2] ^= 1
-    files[f"{HOST}/{damaged}.apk"] = bytes(changed)
-    files[f"{HOST}/{renamed}.apk"] = app(f"{renamed}.other", 1, maker)
-    files[f"{HOST}/{broken}.apk"] = app(broken, 1, maker)
-    cut.add(f"{HOST}/{broken}.apk")
-    files[f"https://untrusted.example.org/{unknown}.apk"] = app(unknown, 1, maker)
-    # Two builds of one version: the one with the higher number is for another processor.
-    publish("2.0", free, 3, {3: app(free, 3, maker, "mips64"), 2: app(free, 2, maker, "x86_64")})
     http.server.ThreadingHTTPServer.daemon_threads = True
     proxy = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Proxy)
     threading.Thread(target=proxy.serve_forever, daemon=True).start()
-    if "--serve" in sys.argv:       # for a look with curl
-        print(work, flush=True)
-        time.sleep(3600)
-    tests()
-    complete = True
-finally:
-    if "--serve" not in sys.argv:
-        shell("settings put global http_proxy :0")
-        (out / "logcat-apps.txt").write_text(adb("logcat", "-d", timeout=180))
-        if failed:
-            print("".join(f"      > {line}\n" for line in (out / "logcat-apps.txt").read_text().splitlines()
-                          if any(it in line for it in ("Guppy", "AndroidRuntime", "PackageInstaller")))[-5000:])
-            print("      requests:", log[-30:])
-        hook("E2eReceiver", "remove")
-        time.sleep(3)
-        for package in (good, free):
-            adb("uninstall", package)
-    shutil.rmtree(work, ignore_errors=True)
-    print(f"\nInstalling apps: {passed} checks passed, {failed} failed" + ("" if complete else "\nFAIL  the test did not get to its end"), flush=True)
-sys.exit(0 if complete and not failed else 1)
+
+
+def end(title, name, complete):
+    """Gives the tablet back and says how it went."""
+    shell("settings put global http_proxy :0")
+    (out / name).write_text(adb("logcat", "-d", timeout=180))
+    if failed:
+        print("".join(f"      > {line}\n" for line in (out / name).read_text().splitlines()
+                      if any(it in line for it in ("Guppy", "AndroidRuntime", "PackageInstaller")))[-5000:])
+        print("      requests:", agents[-30:])
+    hook("E2eReceiver", "remove")
+    time.sleep(3)
+    for package in (good, free):
+        adb("uninstall", package)
+    print(f"\n{title}: {passed} checks passed, {failed} failed" + ("" if complete else "\nFAIL  the test did not get to its end"), flush=True)
+    return 0 if complete and not failed else 1
+
+
+out = pathlib.Path(os.environ.get("GUPPY_OUT", work))
+
+
+def main():
+    print("\n== Installing apps", flush=True)
+    complete, status = False, 1
+    try:
+        internet()
+        files[f"{HOST}/{good}.apk"] = app(good, 1, maker, icon=round_icon())
+        files[f"{HOST}/{forged}.apk"] = app(forged, 1, other)
+        changed = bytearray(app(damaged, 1, maker))
+        changed[len(changed) // 2] ^= 1
+        files[f"{HOST}/{damaged}.apk"] = bytes(changed)
+        files[f"{HOST}/{renamed}.apk"] = app(f"{renamed}.other", 1, maker)
+        files[f"{HOST}/{broken}.apk"] = app(broken, 1, maker)
+        cut.add(f"{HOST}/{broken}.apk")
+        files[f"https://untrusted.example.org/{unknown}.apk"] = app(unknown, 1, maker)
+        # Two builds of one version: the one with the higher number is for another processor.
+        publish("2.0", free, 3, {3: app(free, 3, maker, "mips64"), 2: app(free, 2, maker, "x86_64")})
+        if "--serve" in sys.argv:       # for a look with curl
+            print(work, flush=True)
+            time.sleep(3600)
+        tests()
+        complete = True
+    finally:
+        if "--serve" not in sys.argv:
+            status = end("Installing apps", "logcat-apps.txt", complete)
+        shutil.rmtree(work, ignore_errors=True)
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())

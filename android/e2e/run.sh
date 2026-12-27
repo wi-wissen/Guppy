@@ -241,6 +241,14 @@ again() { local now; now=$(pid); [ -n "$now" ] && [ "$now" != "$before" ] && on_
 crash
 check "comes back after a crash" until_ 60 again
 
+say "Start screen"
+do_ desktop --ez on false >/dev/null; sleep 2; shot 03-home
+words() { sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml"; }
+all_apps() { words | grep -q 'Search apps'; }
+no_all_apps() { ! all_apps; }
+sh_ input swipe 1280 700 1280 200 300; check "a swipe up shows all apps" until_ 10 all_apps
+shot 03-all-apps; sh_ input keyevent HOME; check "home closes them" until_ 10 no_all_apps
+do_ desktop --ez on true >/dev/null; sleep 1
 say "Android's settings are not for pupils"
 # tap_desc <beginning of a description>: touches the middle of that element
 tap_desc() {
@@ -414,6 +422,27 @@ to_start_screen
 
 no_crash "before the restart"
 
+say "Restart into a kiosk, while an app is opened again and again"
+do_ kiosk_always --es package "$VICTIM" >/dev/null
+check "the kiosk is on" until_ 20 kiosk_on
+sleep 2
+timeout 60 adb reboot
+sleep 15
+timeout 300 adb wait-for-device
+while sleep 1; do timeout 5 adb shell am start -a android.media.action.STILL_IMAGE_CAMERA; done >/dev/null 2>&1 &
+pushy=$!
+until_ 240 booted
+until_ 120 answers
+wait_after_lock "restart into a kiosk"
+check "the reset ran" until_ 240 reset_done
+check "the kiosk begins all the same" until_ 20 kiosk_on
+sleep 5
+check "and stays" kiosk_on
+hasnot "without the other app" "$(top)" 'amera'
+kill $pushy; wait $pushy 2>/dev/null
+do_ kiosk_always >/dev/null
+check "the kiosk ends" until_ 20 kiosk_off
+
 say "Restart"
 traces
 sleep 2
@@ -468,6 +497,10 @@ until_ 60 reset_done
 
 say "Desktop mode, and a monitor that repeats the tablet"
 with_python desktop.py "$KEYS/school" e2e-01 "$VICTIM"
+until_ 60 reset_done
+
+say "A new day"
+with_python new_day.py "$VICTIM"
 until_ 60 reset_done
 
 no_crash "after the restart"

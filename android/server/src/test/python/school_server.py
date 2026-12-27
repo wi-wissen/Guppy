@@ -8,20 +8,31 @@ It serves on port 47110 of ADDRESS (127.0.0.1, 127.0.0.2, …) with its state in
 when it is ready and runs until its standard input ends. Replaced are only the paths, the commands of the system
 (firewall, Samba, Avahi, containers) and the address; protocol, accounts and certificates are the original. The
 settings are the files in DIRECTORY/config, the switches DIRECTORY/state/settings.json and change.json.
+
+GUPPY_CACHE=files or internet: it is a cache for the apps of the tablets as well (goldfish_android_cache.py), with the
+original nginx.conf in the nginx of this computer on port 47111. With "files" the internet is the directory
+DIRECTORY/web, where the contents of an address lie under its SHA-256; with "internet" it is the internet, or whatever
+https_proxy and SSL_CERT_FILE make of it. A line of JSON on the standard input is a request of the page "Tablets"
+(goldfish_android.Admin); its answer is printed.
 """
 
+import email.message
 import errno
 import faulthandler
+import hashlib
 import importlib.machinery
 import importlib.util
+import io
 import json
 import os
 import pathlib
+import socket
 import subprocess
 import sys
 import threading
 import time
 import traceback
+import urllib.response
 from unittest import mock
 
 goldfish, directory, address, pairing_key, school_key_file, name = sys.argv[1:]
@@ -87,6 +98,62 @@ ga.AUDIT_LOG, ga.USAGE = str(root / "audit.log"), str(root / "usage.json")
 ga.Store.ensure_folders = lambda _: None
 ga.STATE_DIR = str(state)
 
+cache = os.environ.get("GUPPY_CACHE")
+try:
+    import goldfish_android as tablets
+    import goldfish_android_cache as apps
+except ImportError:  # an older goldfish-os
+    tablets = apps = None
+if apps:
+    tablets.STORE, tablets.APPS = str(state / "android.json"), str(state / "android")
+    apps.SOURCES = str(state / "android-sources.json")
+if cache:
+    caching, kept = service.gc, root / "cache"
+    for key, value in {"CACHE_STATE": state / "cache", "CACHE_TLS": state / "tls", "CACHE_CERT": state / "tls/cache.crt",
+                       "CACHE_KEY": state / "tls/cache.key", "CACHE_DATA": kept, "APPS_DATA": kept / "apps",
+                       "IMAGE_DATA": kept / "image", "EXTRA_DATA": kept / "extra-data", "ANDROID_DATA": kept / "android",
+                       "CACHE_STATUS": state / "cache-status.json", "CACHES_ON_SERVER": state / "caches.json"}.items():
+        setattr(caching, key, str(value))
+    caching.public_host = lambda _host: True  # the names of the test exist nowhere
+    if cache == "files":
+        def open_url(url, headers):
+            path = root / "web" / hashlib.sha256(url.encode()).hexdigest()
+            with open(root / "asked", "a", encoding="ascii") as asked:
+                asked.write(url + "\n")
+            if not path.exists():
+                raise apps.Gone()
+            data = path.read_bytes()
+            etag = '"' + hashlib.sha256(data).hexdigest()[:16] + '"'
+            if headers.get("If-None-Match") == etag:
+                return None
+            answer = email.message.Message()
+            answer["ETag"], status = etag, 200
+            part = tablets.byte_range(headers.get("Range"), len(data))
+            if part:
+                answer["Content-Range"], status = f"bytes {part[0]}-{part[1]}/{len(data)}", 206
+                data = data[part[0]:part[1] + 1]
+            answer["Content-Length"] = str(len(data))
+            return urllib.response.addinfourl(io.BytesIO(data), answer, url, status)
+        apps.open_url = open_url
+
+    def start_cache(_log):
+        """gc.start without systemd and containers."""
+        caching.ensure_cache_certificate()
+        with mock.patch.object(caching.os, "chown"):
+            caching.write_configs(str(goldfish / "server/cache"))
+        text = (state / "cache/nginx.conf").read_text()
+        for old, new in (("/tmp/", f"{root}/"), ("/var/cache/nginx/", f"{kept}/"), ("/tls/", f"{state}/tls/"),
+                         ("user nginx;", "user root;" if os.geteuid() == 0 else ""),
+                         ("access_log /dev/stdout", f"access_log {root}/access.log"), ("error_log stderr", f"error_log {root}/error.log")):
+            text = text.replace(old, new)
+        (root / "nginx.conf").write_text(text)
+        global nginx
+        nginx = subprocess.Popen(["nginx", "-c", str(root / "nginx.conf")], stdin=subprocess.DEVNULL, stdout=sys.stderr)
+    caching.start = start_cache
+    device = json.loads((configuration / "device.json").read_text())
+    (configuration / "device.json").write_text(json.dumps({**device, "cache": True}))
+nginx = None
+
 original = config.load_applied
 config.load_applied = lambda topic, directory=str(configuration): original(topic, directory)
 
@@ -142,9 +209,23 @@ with mock.patch.object(service.signal, "signal"):
             if time.monotonic() > end:
                 sys.exit(f"The server does not answer: {error}")
             time.sleep(0.1)
+    while cache:  # nginx, and the answers behind it
+        try:
+            gs.fetch_certificate(address, port=47111, timeout=5)
+            socket.create_connection(("127.0.0.1", apps.PORT), 5).close()
+            break
+        except (gs.ServerError, OSError) as error:
+            if time.monotonic() > end:
+                sys.exit(f"The cache does not answer: {error}")
+            time.sleep(0.1)
 faulthandler.cancel_dump_traceback_later()
 fingerprint = (state / "fingerprint").read_text().strip()
 print(json.dumps({"fingerprint": fingerprint, "code": gs.short_code(fingerprint), "admin_password": ADMIN_PASSWORD,
                   "people": people}), flush=True)
-sys.stdin.read()
+page = tablets.Admin() if tablets else None
+for line in sys.stdin:
+    print(json.dumps(page.answer(json.loads(line))), flush=True)
+if nginx:
+    nginx.terminate()
+    nginx.wait(10)
 os._exit(0)

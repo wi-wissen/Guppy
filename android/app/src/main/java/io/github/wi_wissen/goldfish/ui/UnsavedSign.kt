@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ButtonDefaults
@@ -36,7 +35,7 @@ fun UnsavedSign(unsaved: Unsaved, again: () -> Unit, modifier: Modifier = Modifi
         val names = unsaved.failed.take(NAMES).joinToString() + if (more > 0) " " + pluralStringResource(R.plurals.files_more, more, more) else ""
         Sign(stringResource(R.string.files_not_saved), listOfNotNull(names, unsaved.problem?.let { stringResource(it.text()) }), stringResource(R.string.files_again), again, modifier)
     } else if (unsaved.waiting > 0) {
-        Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(16.dp)) {
+        Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.extraLarge) {
             Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 Text(pluralStringResource(R.plurals.files_waiting, unsaved.waiting, unsaved.waiting), Modifier.padding(start = 16.dp))
@@ -56,14 +55,14 @@ fun CutOffSign(signIn: () -> Unit, modifier: Modifier = Modifier) =
 
 @Composable
 private fun Sign(title: String, lines: List<String>, button: String, onClick: () -> Unit, modifier: Modifier) {
-    Surface(modifier.fillMaxWidth(), color = Brand.Amber, contentColor = Brand.DeepNavy, shape = RoundedCornerShape(16.dp)) {
+    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer, shape = MaterialTheme.shapes.extraLarge) {
         Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Warning, null, Modifier.size(20.dp))
             Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                 Text(title, fontWeight = FontWeight.Medium)
                 lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
-            TextButton(onClick, colors = ButtonDefaults.textButtonColors(contentColor = Brand.DeepNavy)) { Text(button) }
+            TextButton(onClick, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onTertiaryContainer)) { Text(button) }
         }
     }
 }
