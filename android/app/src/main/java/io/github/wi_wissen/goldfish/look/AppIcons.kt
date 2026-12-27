@@ -40,11 +40,12 @@ private const val STEPS = 240
  * background, a computed drawing as the last way) follows Launcher3 of Android, iconloaderlib, Apache License 2.0.
  */
 class AppIcons(private val context: Context, private val size: Int = 192) {
-    fun of(packageName: String, drawable: Drawable): AppIcon {
+    /** [name]: the package of the app, or the host of a website. */
+    fun of(name: String, drawable: Drawable): AppIcon {
         val layers = (drawable as? AdaptiveIconDrawable)?.let(::Adaptive) ?: old(drawable)
         val full = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         Canvas(full).withClip(iconOutline(size.toFloat())) { layers.draw(this) }
-        return AppIcon(full, own(drawable) ?: drawn(packageName) ?: computed(layers))
+        return AppIcon(full, own(drawable) ?: drawn(name) ?: computed(layers))
     }
 
     private interface Layers {
@@ -122,8 +123,8 @@ class AppIcons(private val context: Context, private val size: Int = 192) {
         return mark { layer.drawLayer(it) }
     }
 
-    /** Somebody has drawn one for this app. */
-    private fun drawn(packageName: String): Bitmap? = AppDrawings.OF[packageName]?.let(context::getDrawable)?.let { drawing ->
+    /** Somebody has drawn one for this app or website. */
+    private fun drawn(name: String): Bitmap? = AppDrawings.find(name)?.let(context::getDrawable)?.let { drawing ->
         val margin = (size * (1 - DRAWING) / 2).roundToInt()
         drawing.setBounds(margin, margin, size - margin, size - margin)
         mark(drawing::draw)

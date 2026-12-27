@@ -106,4 +106,13 @@ object AppDrawings {
         "org.wikipedia" to R.drawable.app_drawing_wikipedia,
         "us.zoom.videomeetings" to R.drawable.app_drawing_zoom,
     )
+
+    private val SITES: Map<String, Int> = mapOf(
+        "geogebra.org" to R.drawable.app_drawing_geogebra,
+        "lernsax.de" to R.drawable.app_drawing_lernsax,
+        "wikipedia.org" to R.drawable.app_drawing_wikipedia,
+    )
+
+    /** [name]: the package of an app, or the host of a website, which also counts for every name below it. */
+    fun find(name: String): Int? = OF[name] ?: SITES.entries.firstOrNull { name == it.key || name.endsWith("." + it.key) }?.value
 }

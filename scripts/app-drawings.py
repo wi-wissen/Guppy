@@ -40,6 +40,9 @@ us.zoom.videomeetings com.simpleclub.android de.ard.audiothek de.swr.avp.ard
 org.telegram.messenger org.thoughtcrime.securesms im.vector.app
 """.split()
 
+# Websites, for bookmarks: the domain and the name of the drawing in Lawnicons.
+SITES = {"geogebra.org": "geogebra", "lernsax.de": "lernsax", "wikipedia.org": "wikipedia"}
+
 NS = "{http://www.w3.org/2000/svg}"
 APP = pathlib.Path(__file__).resolve().parent.parent / "android/app/src/main"
 KNOWN = {"fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "fill-rule", "transform", "d", "cx", "cy",
@@ -137,8 +140,8 @@ def main():
     for package, drawable in re.findall(r'component="ComponentInfo\{([^/}]+)/[^}]*\}"\s+drawable="([^"]+)"', (source / "app/assets/appfilter.xml").read_text()):
         names.setdefault(package, drawable)
     found, drawings = {}, {}
-    for package in PACKAGES:
-        name = names.get(package)
+    for package in PACKAGES + sorted(SITES):
+        name = SITES.get(package) or names.get(package)
         if not name:
             print(f"not in Lawnicons: {package}")
             continue
@@ -160,7 +163,8 @@ def main():
         old.unlink()
     for name, text in drawings.items():
         (APP / f"res/drawable/app_drawing_{name}.xml").write_text(text)
-    entries = "\n".join(f'        "{p}" to R.drawable.app_drawing_{n},' for p, n in sorted(found.items()))
+    entries = "\n".join(f'        "{p}" to R.drawable.app_drawing_{n},' for p, n in sorted(found.items()) if p not in SITES)
+    sites = "\n".join(f'        "{p}" to R.drawable.app_drawing_{n},' for p, n in sorted(found.items()) if p in SITES)
     (APP / "java/io/github/wi_wissen/goldfish/look/AppDrawings.kt").write_text(f"""package io.github.wi_wissen.goldfish.look
 
 import io.github.wi_wissen.goldfish.R
@@ -174,9 +178,16 @@ object AppDrawings {{
     val OF: Map<String, Int> = mapOf(
 {entries}
     )
+
+    private val SITES: Map<String, Int> = mapOf(
+{sites}
+    )
+
+    /** [name]: the package of an app, or the host of a website, which also counts for every name below it. */
+    fun find(name: String): Int? = OF[name] ?: SITES.entries.firstOrNull {{ name == it.key || name.endsWith("." + it.key) }}?.value
 }}
 """)
-    print(f"{len(found)} apps, {len(drawings)} drawings, {sum(map(len, drawings.values())) // 1024} KiB")
+    print(f"{len(found)} apps and websites, {len(drawings)} drawings, {sum(map(len, drawings.values())) // 1024} KiB")
 
 
 if __name__ == "__main__":

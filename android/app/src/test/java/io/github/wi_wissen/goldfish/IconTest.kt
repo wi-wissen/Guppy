@@ -163,6 +163,12 @@ class IconTest {
     }
 
     @Test
+    fun `a website is found by its host`() {
+        for (host in listOf("wikipedia.org", "de.wikipedia.org", "www.lernsax.de")) assertNotNull(host, AppDrawings.find(host))
+        for (host in listOf("wikipedia.org.example.com", "notwikipedia.org", "org", "")) assertNull(host, AppDrawings.find(host))
+    }
+
+    @Test
     @Config(sdk = [30])
     fun `Android 11 knows no drawings of the apps themselves`() {
         val icon = AdaptiveIconDrawable(white, layer("localsend-foreground"))
