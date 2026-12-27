@@ -67,6 +67,7 @@ Derselbe Ablauf startet auch ohne Neustart: über „Zurücksetzen“ auf dem St
 | USB-Debugging | nach der Einrichtung durch `DISALLOW_DEBUGGING_FEATURES` gesperrt |
 | Apps installieren oder entfernen | nur durch die App selbst |
 | App beenden | `setUserControlDisabledPackages` |
+| Schnelleinstellungen und Benachrichtigungen | auf Schülertablets durch `setStatusBarDisabled` geschlossen; auf Lehrertablets und solange ein Admin die Einstellungen von Android geöffnet hat offen. `"quick_settings": "open"` in `android.json` lässt sie den Schülern |
 
 ### Kiosk
 
@@ -99,7 +100,7 @@ Die App liest die vorhandenen Dateien von Goldfish OS. Neu ist nur `android.json
 | `netdrives.json` | Dienste für „Meine Dateien“ |
 | `desktop.json` | Lesezeichen und Hintergrundbild |
 | `server.json` | Kopplung mit dem Schulserver |
-| `android.json` | Apps, Kiosk, Konten für den Geräteschutz, Desktop-Modus |
+| `android.json` | Apps, Kiosk, Konten für den Geräteschutz, Desktop-Modus, Schnelleinstellungen |
 
 ```json
 {
@@ -247,7 +248,8 @@ Die Anmeldung verbindet Laufwerke in der laufenden Gastsitzung. Das Konto auf de
 - **Abmelden:** wartet laufende Übertragungen ab, trennt die Laufwerke und bietet das Zurücksetzen des Tablets an. Ein Neustart meldet immer ab.
 - **Darstellung:** Hell oder dunkel, Akzentfarbe und Hintergrundbild kommen aus `.goldfish.json` im persönlichen Laufwerk, mit denselben Prüfregeln wie in Goldfish OS. Was es nur auf Android gibt (eigene Hintergründe, freie Farbe, Farbe aus dem Bild, Icons in der Farbe), steht daneben in `.guppy.json`. Es gilt zuerst `.guppy.json`, dann `.goldfish.json`, dann `desktop.json` der Schule.
 - **App-Icons:** die echten Icons der Apps, alle in derselben Form. Auf Wunsch als Zeichnung in der Farbe: zuerst die der App, dann die von Lawnicons, dann eine berechnete, sonst bleibt das Original.
-- **Einstellungen:** ein Icon unter den Apps öffnet die Seite für alle: Konto, Darstellung, Desktop, Zurücksetzen, Über dieses Tablet und, mit Admin-Passwort, die Geräte-Einrichtung. Im Kiosk fehlt das Icon; dort führt die Marke „Kiosk“ zu Zurücksetzen und Geräte-Einrichtung.
+- **Einstellungen:** ein Icon unter den Apps öffnet die Seite für alle: Konto, Ton und Helligkeit, Darstellung, Desktop, Zurücksetzen, Über dieses Tablet und, mit Admin-Passwort, die Geräte-Einrichtung. Im Kiosk fehlt das Icon; dort führt die Marke „Kiosk“ zu Zurücksetzen und Geräte-Einrichtung.
+- **Ton und Helligkeit:** Lautstärke, Helligkeit und das Mitdrehen des Bildes; WLAN und Akku werden nur angezeigt. Dieselben Regler stehen im Desktop-Modus an der Uhr. Das Zurücksetzen stellt alles auf die Vorgabe. Der Schalter für das Mitdrehen fehlt, solange die App die Systemeinstellungen nicht ändern darf.
 - **Darstellung:** in den Einstellungen. Die Wahl eines Gastes gilt bis zum Zurücksetzen, die eines Lehrertablets bleibt auf dem Gerät.
 
 ## Desktop-Modus

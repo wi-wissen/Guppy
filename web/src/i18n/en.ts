@@ -124,6 +124,7 @@ const en = {
     editorUrl: "https://goldfish-os.de/config/",
     example: "Example of android.json with LocalSend and Brave",
     exampleHint: "Brave is a browser that blocks ads and takes settings from Guppy: no private tabs, no AI chat, no wallet, no news. Tablets with a 32-bit processor need BraveMonoarm.apk at the end of the address.",
+    quickHint: `On pupil tablets Android's quick settings are closed, so that nobody switches the Wi-Fi off. Notifications are missing there too, for example about downloads or files from LocalSend. With "quick_settings": "open" in android.json both stay open.`,
     remove: (name: string) => `Remove ${name}`,
     fileOk: "in order",
     fileProblems: (count: number) => (count === 1 ? "1 problem" : `${count} problems`),
