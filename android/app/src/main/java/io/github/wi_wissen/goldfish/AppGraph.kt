@@ -60,6 +60,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
@@ -93,7 +94,10 @@ class AppGraph(
         catalog.isInstalled(it)
     }
 
-    val appSettings = AppSettings(control, state, { config.settings()?.android?.apps.orEmpty() }, catalog::isInstalled)
+    val appSettings = AppSettings(
+        control, state, { config.settings()?.android?.apps.orEmpty() }, catalog::isInstalled, catalog::browsers,
+        mayHide = { reset.status.value is ResetState.Idle },
+    )
     val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
 
     private val resetSteps = ResetSteps(
@@ -109,12 +113,13 @@ class AppGraph(
     )
     /** The tablet was emptied. The start screen begins the new session, even if it opens only after the reset. */
     val newSession = MutableStateFlow(false)
-    val reset = ResetController(
+    val reset: ResetController = ResetController(
         scope = scope,
         state = state,
         runner = ResetRunner(resetSteps.all()),
         bootCount = ::bootCount,
         prepare = {
+            appSettings.showBrowsers()
             files.end()
             desktop.choose(null)
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
@@ -136,6 +141,7 @@ class AppGraph(
         onInstalled = {
             appSettings.apply()
             blocks.onInstalled()
+            scope.launch { chooseBrowser() }
         },
     )
     val capture = ScreenCapture(context) { rights().projectMedia }
@@ -197,6 +203,13 @@ class AppGraph(
         kiosk.setPermanent(settings.android.kiosk)
         pupil.refresh()
         desktop.refresh()
+        scope.launch { chooseBrowser() }
+    }
+
+    private suspend fun chooseBrowser() {
+        reset.status.first { it is ResetState.Idle }
+        appSettings.chooseBrowser()
+        blocks.onInstalled() // while they were hidden, Android could not pause them
     }
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */

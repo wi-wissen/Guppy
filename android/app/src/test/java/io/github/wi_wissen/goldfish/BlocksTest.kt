@@ -20,6 +20,7 @@ import io.github.wi_wissen.goldfish.store.LocalState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,8 +41,9 @@ class BlocksTest {
     private val device = FakeDevice().apply { installed = mutableSetOf(Blocks.LOCALSEND) }
     private var boot = 1
     private var listed = emptyList<AndroidApp>()
+    private var mayHide = true
     private val others = mutableListOf("org.mozilla.firefox")
-    private fun settings() = AppSettings(device, state, { listed }, { it in device.installed })
+    private fun settings() = AppSettings(device, state, { listed }, { it in device.installed }, { device.browsers }, { mayHide })
     private fun blocks(apps: AppSettings = settings()) =
         Blocks(device, state, { boot }, apps, { listOf(CHROME, BRAVE, "own") + others }, "own", scope)
     private fun app(name: String, vararg settings: Pair<String, Any>) = AndroidApp(name, AppSource.FDroid, null, mapOf(*settings))
@@ -185,18 +187,39 @@ class BlocksTest {
     }
 
     @Test
-    fun `apps that are no longer listed lose their settings, and the school's browser opens the links`() {
-        listed = listOf(app("org.example.app", "x" to 1), app(BRAVE))
+    fun `apps that are no longer listed lose their settings`() {
+        listed = listOf(app("org.example.app", "x" to 1))
         settings().apply()
-        assertNull("not installed yet", device.browser)
-        device.installed += BRAVE
-        settings().apply()
-        assertEquals(BRAVE, device.browser)
         listed = emptyList()
         settings().apply()
         assertTrue(device.appPolicies.getValue("org.example.app").isEmpty())
-        assertNull(device.browser)
         assertTrue(state.settledApps.isEmpty())
+    }
+
+    @Test
+    fun `the browser of the school opens the links`() = runTest {
+        device.browsers += listOf(CHROME, BRAVE)
+        device.browser = CHROME
+        listed = listOf(app("org.example.app"), app(BRAVE))
+        settings().chooseBrowser()
+        assertEquals("not installed yet", CHROME, device.browser)
+        device.installed += BRAVE
+        mayHide = false
+        settings().chooseBrowser()
+        assertEquals("not during a reset, which would not see the others", CHROME, device.browser)
+        mayHide = true
+        settings().chooseBrowser()
+        assertEquals(BRAVE, device.browser)
+        assertTrue("the others are back", device.hidden.isEmpty() && state.hiddenApps.isEmpty())
+        val calls = device.calls.size
+        settings().chooseBrowser()
+        assertEquals("nothing left to do", calls, device.calls.size)
+
+        // The app ended in that moment.
+        device.hidden += CHROME
+        state.hiddenApps = setOf(CHROME)
+        settings().chooseBrowser()
+        assertTrue(device.hidden.isEmpty() && state.hiddenApps.isEmpty())
     }
 
     @Test
