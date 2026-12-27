@@ -210,7 +210,9 @@ class Teacher:
         with tempfile.NamedTemporaryFile("w", suffix=".known_hosts", delete=False) as known, open(key + ".pub", encoding="utf-8") as public:
             known.write("@cert-authority * " + public.read())
         self.state = {}
+        self.icons = {}  # package or address: pixels
         self.pictures = 0
+        self.asleep = False
         self.process = subprocess.Popen(
             ["ssh", "-T", "-p", "47100", "-i", key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
              "-o", f"HostKeyAlias={device}", "-o", f"UserKnownHostsFile={known.name}", "-o", "GlobalKnownHostsFile=/dev/null",
@@ -222,11 +224,15 @@ class Teacher:
     def read(self):
         while line := self.process.stdout.readline():
             header = json.loads(line)
-            self.process.stdout.read(header.get("size", 0))
+            data = self.process.stdout.read(header.get("size", 0))
             if header.get("type") == "frame":
                 self.pictures += 1
+            if header.get("type") == "sleep":
+                self.asleep = True
             if header.get("type") == "state":
                 self.state = header
+            if header.get("type") == "icon":
+                self.icons[header.get("package") or header.get("address")] = data
 
     def send(self, **message):
         self.process.stdin.write(json.dumps(message).encode() + b"\n")
