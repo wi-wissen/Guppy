@@ -91,6 +91,9 @@ Nothing has been tested on a real tablet yet.
   cured since by #121.
 - 2026-12-27, word of the maintainer: nothing of Guppy is in use yet, so no backward compatibility with an old address or an old format of our own before the
   first release. Compatibility with `goldfish-os` stays, it is in use.
+- 2026-12-27: The reset also empties pupils' keyboards and the storage that apps share, and pupils' devices make no calls (#83 with #77). Emulator and school
+  server three times on Android 11 and 16; red were known faults (#97, #121) and once Brave on Android 11, green when repeated, not explained (track F). The
+  freeze seen once after a reset did not come back in six runs, its cause is unknown. The merged state has only unit tests until the run of `main`.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
