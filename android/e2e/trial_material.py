@@ -22,10 +22,6 @@ def material(how="path", drive=0):
     return answer
 
 
-def select(name):
-    tap(re.escape(name), "text", hold=True)
-
-
 # Before the setup is finished: afterwards nobody may install anything.
 adb("wait-for-device")
 say(adb("install", os.environ["MATERIAL_APK"], timeout=180).strip())
@@ -120,7 +116,7 @@ def _():
     picture("several")
     tap("Delete", "desc,text")
     say("question: " + shown(20))
-    tap("OK|Delete")
+    press("OK", "DELETE", "Delete")
     result("three deleted on the drive", until(lambda: not [it for it in files_in(share) if it.startswith("weg")], 30), files_in(share))
 
 
@@ -158,7 +154,7 @@ def _():
     material("path", 1)
     select("Arbeitsblatt.txt")
     tap("Delete", "desc,text")
-    tap("OK|Delete")
+    press("OK", "DELETE", "Delete")
     time.sleep(3)
     say("after the try: " + shown(20))
     picture("read-only")

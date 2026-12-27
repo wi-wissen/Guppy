@@ -34,10 +34,21 @@ def _():
     result("root: the second drive", "Arbeitsblatt" in words, words)
 
 
+def places():
+    """The list of places: always there on a wide screen, behind a button on a narrow one."""
+    if find("Show roots|Open navigation drawer|Navigation.*", "desc", seconds=1):
+        tap("Show roots|Open navigation drawer|Navigation.*", "desc")
+
+
+def place(name):
+    places()
+    tap(re.escape(name), "text")
+
+
 @step("The drawer: drives beside the tablet's storage")
 def _():
     view()
-    tap("Show roots|Open navigation drawer|Navigation.*", "desc")
+    places()
     words = shown()
     result("both drives and the tablet's storage", all(it in words for it in ("Eigener Ordner", "Schule", "Downloads")), words)
     picture("drawer")
@@ -50,7 +61,7 @@ def _():
     say("menu of a folder: " + more())
     picture("menu-folder")
     back()
-    tap(r"Aufsatz(\.txt)?", "text", hold=True)
+    select(r"Aufsatz(\.txt)?")
     say("toolbar for a file: " + shown(40))
     say("menu of a file: " + more())
     picture("menu-file")
@@ -64,35 +75,38 @@ def _():
     tap("New folder")
     shell("input text Chemie")
     time.sleep(1)
-    tap("OK|Create|Save")
+    press("OK")
     result("a new folder on the drive", until(lambda: "Chemie" in files_in(share), 15), files_in(share))
 
 
 @step("Rename")
 def _():
     view()
-    tap(r"Zweites(\.txt)?", "text", hold=True)
+    select(r"Zweites(\.txt)?")
     more()
     tap("Rename")
     shell("input keyevent KEYCODE_MOVE_HOME; input text Neu")
     time.sleep(1)
     picture("rename")
-    tap("OK|Rename|Save")
+    press("OK")
     result("renamed on the drive", until(lambda: any(it.startswith("Neu") for it in files_in(share)), 15), files_in(share))
 
 
 def to(entry, folder):
     """In the picker for the destination."""
     say("destination: " + shown(40))
-    tap(folder)
+    place("Eigener Ordner")
+    time.sleep(2)
+    tap(folder, "text")
+    time.sleep(1)
     picture("destination-" + entry)
-    tap("COPY|Copy|MOVE|Move|Copy here|Move here|SELECT|Select|USE THIS FOLDER|Use this folder")
+    press("COPY", "Copy", "MOVE", "Move", "SELECT", "Select")
 
 
 @step("Copy")
 def _():
     view()
-    tap(r"Aufsatz(\.txt)?", "text", hold=True)
+    select(r"Aufsatz(\.txt)?")
     more()
     tap("Copy to.*")
     to("copy", "Physik")
@@ -103,7 +117,7 @@ def _():
 @step("Move")
 def _():
     view()
-    tap(r"Drittes(\.txt)?", "text", hold=True)
+    select(r"Drittes(\.txt)?")
     more()
     tap("Move to.*")
     to("move", "Physik")
@@ -115,12 +129,12 @@ def _():
 @step("From the drive to the tablet")
 def _():
     view()
-    tap(r"Aufsatz(\.txt)?", "text", hold=True)
+    select(r"Aufsatz(\.txt)?")
     more()
     tap("Copy to.*")
-    tap("Show roots|Open navigation drawer|Navigation.*", "desc")
-    tap("Downloads")
-    tap("COPY|Copy|Copy here|SELECT|USE THIS FOLDER|Use this folder")
+    place("Downloads")
+    time.sleep(2)
+    press("COPY", "Copy", "SELECT", "Select")
     result("copied to the tablet", until(lambda: "Aufsatz" in shell("ls /sdcard/Download"), 20), shell("ls /sdcard/Download"))
 
 
@@ -128,15 +142,32 @@ def _():
 def _():
     subprocess.run(["sudo", "sh", "-c", f"for i in 1 2 3; do echo $i > {share}/weg$i.txt; done; chown mia {share}/weg*"], check=True)
     view()
-    tap(r"weg1(\.txt)?", "text", hold=True)
+    select(r"weg1(\.txt)?")
     tap(r"weg2(\.txt)?", "text")
     tap(r"weg3(\.txt)?", "text")
     say("several: " + shown(40))
     picture("several")
     tap("Delete", "desc,text")
     say("question: " + shown(20))
-    tap("OK|Delete|DELETE")
+    press("OK", "DELETE")
     result("three deleted on the drive", until(lambda: not [it for it in files_in(share) if it.startswith("weg")], 20), files_in(share))
+
+
+@step("Large file")
+def _():
+    large, copy = share / "gross.bin", share / "Physik/gross.bin"
+    subprocess.run(["sudo", "sh", "-c", f"head -c 200000000 /dev/urandom > {large}; chown mia {large}"], check=True)
+    view()
+    select("gross.bin")
+    more()
+    tap("Copy to.*")
+    begin = time.monotonic()
+    to("large", "Physik")
+    size = "sudo stat -c %s " + shlex.quote(str(copy))
+    done = until(lambda: subprocess.run(size, shell=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.strip() == b"200000000", 240)
+    result("200 MB copied within the drive", done, f"{time.monotonic() - begin:.0f} s")
+    result("and it is the same file", until(lambda: subprocess.run(["sudo", "cmp", str(large), str(copy)], check=False).returncode == 0, 20))
+    subprocess.run(["sudo", "rm", "-f", str(large), str(copy)], check=False)
 
 
 @step("Search")
@@ -158,7 +189,7 @@ def _():
     if find("New folder", seconds=2):
         tap("New folder")
         shell("input text Verboten")
-        tap("OK|Create|Save")
+        press("OK")
         time.sleep(2)
         say("after the try: " + shown(20))
         picture("read-only")
@@ -179,25 +210,25 @@ def _():
 def _():
     # Long press on a place of another app leads to its page in Android's settings.
     view()
-    tap("Show roots|Open navigation drawer|Navigation.*", "desc")
+    places()
     words = nodes()
-    names = [n["text"] for n in words if n["id"] in ("title", "android:title") or n["id"].endswith("title")]
+    names = [n["text"] for n in words if n["id"] == "title" and n["x"] < 500]
     say(f"places: {names}")
     for name in names:
         try:
             tap(re.escape(name), "text", hold=True, seconds=3)
         except LookupError:
             view()
-            tap("Show roots|Open navigation drawer|Navigation.*", "desc")
+            places()
             continue
         time.sleep(5)      # the accessibility service is back and may lead away
         say(f"held {name!r}: in front {front()}")
         if "documentsui" not in front():
             picture("way-out-" + re.sub(r"\W+", "-", name)[:20])
             view()
-            tap("Show roots|Open navigation drawer|Navigation.*", "desc")
+            places()
     view()
-    tap(r"Aufsatz(\.txt)?", "text", hold=True)
+    select(r"Aufsatz(\.txt)?")
     tap("Share", "desc,text")
     time.sleep(3)
     say(f"share: {front()}; {shown(50)}")
@@ -207,17 +238,52 @@ def _():
     say(f"storage of the tablet: {front()}; {shown(50)}; menu: {more()}")
     picture("local")
     back(2)
+    back()
+
+
+@step("An app as a file")
+def _():
     # An app as a file: may a pupil install it?
     adb("push", os.environ["GUPPY_APK"], "/sdcard/Download/fremd.apk")
     shell("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/fremd.apk")
     view("local")
-    tap("Download")
+    tap("Download", "text")
     tap("fremd.apk", "text")
     time.sleep(4)
     say(f"an app file: {front()}; {shown(20)}")
     picture("apk")
     result("nobody installs it", "packageinstaller" not in front().lower() or "allow" in shown(20).lower(), front())
     back(2)
+
+
+@step("Kiosk with the file app")
+def _():
+    package = "com.google.android.documentsui" if "com.google" in shell("pm list packages documentsui") else "com.android.documentsui"
+    hook("kiosk", "--es", "package", f"{package},{APP}")
+    time.sleep(4)
+    try:
+        view()
+        result("opens in the kiosk", "documentsui" in front(), front())
+        select(r"Aufsatz(\.txt)?")
+        tap("Share", "desc,text")
+        time.sleep(3)
+        say(f"share: {front()}; {shown(50)}")
+        picture("kiosk-share")
+        for target in ("Gmail", "Drive", "Messages", "Chrome", "Bluetooth"):
+            if find(target, seconds=1):
+                tap(target, "text")
+                time.sleep(4)
+                result(f"{target} stays closed", "documentsui" in front() or APP in front() or "android/" in front(), f"{front()}; {shown(20)}")
+                picture("kiosk-share-target")
+                break
+        view()
+        tap(r"Aufsatz(\.txt)?", "text")
+        time.sleep(4)
+        say(f"opening a file: {front()}; {shown(20)}")
+        picture("kiosk-open")
+    finally:
+        hook("kiosk_end")
+        time.sleep(3)
 
 
 @step("Lock page")
@@ -251,14 +317,22 @@ def _():
 @step("Block of the drives")
 def _():
     view()
+    result("there before", "Aufsatz" in shown(), front())
     hook("block_drives")
-    time.sleep(3)
-    words = shown()
-    result("the files are gone from the open window", "Aufsatz" not in words, words)
-    picture("blocked")
-    tap(r"Physik", "text", seconds=2)
-    say("opening a folder: " + shown(20))
-    hook("block_drives", "--ez", "on", "false")
+    try:
+        time.sleep(4)
+        words = shown()
+        result("the files are gone from the open window", "Aufsatz" not in words, f"{front()}; {words}")
+        picture("blocked")
+        shell("monkey -p " + ("com.google.android.documentsui" if "google" in shell("pm list packages documentsui") else "com.android.documentsui")
+              + " -c android.intent.category.LAUNCHER 1")
+        time.sleep(4)
+        words = shown()
+        result("no drive in the list of places", "Eigener Ordner" not in words, f"{front()}; {words}")
+        picture("blocked-places")
+    finally:
+        hook("block_drives", "--ez", "on", "false")
+        time.sleep(3)
 
 
 @step("Sign-out")

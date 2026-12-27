@@ -118,6 +118,34 @@ def tap(pattern, key="text,desc", hold=False, seconds=8):
     return node
 
 
+def press(*names):
+    """The first of these buttons, in this order: "OK" goes before "Rename", which is also the title of the question."""
+    there = nodes()
+    for name in names:
+        for node in there:
+            if name in (node["text"], node["desc"]):
+                shell(f"input tap {node['x']} {node['y']}")
+                time.sleep(1.5)
+                return name
+    raise LookupError(f"none of {names}; there: {shown()}")
+
+
+def select(pattern):
+    """Selects a file by holding it. Not every Android takes the same gesture from the shell for a long press."""
+    before = shown()
+    for hold in ("input swipe {x} {y} {x} {y} 900", "input motionevent DOWN {x} {y}; sleep 1.2; input motionevent UP {x} {y}",
+                 "input swipe {x} {y} {x} {y} 2500"):
+        node = find(pattern, "text")
+        if node is None:
+            raise LookupError(f"not on the screen: {pattern}; there: {shown()}")
+        shell(hold.format(**node))
+        time.sleep(1.5)
+        if re.search(r"\b1 selected|\| 1 \||\(Cancel\)|\(Close\)|\(Delete\)", shown()) and shown() != before:
+            return
+        say(f"nothing selected by: {hold.split()[1]}")
+    raise LookupError(f"not selected: {pattern}; there: {shown()}")
+
+
 def more():
     tap("More options", "desc")
     words = shown(30)
@@ -131,6 +159,8 @@ def back(times=1):
 
 
 def view(how="root", drive=0):
+    for name in ("com.android.documentsui", "com.google.android.documentsui"):
+        shell(f"am force-stop {name}")      # no question of the step before
     answer = hook("file_app", "--es", "how", how, "--ei", "drive", str(drive))
     time.sleep(4)
     return answer
