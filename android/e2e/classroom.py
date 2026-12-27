@@ -466,6 +466,38 @@ if CRASH:
         crash_while_blocked()
     sys.exit(0)
 
+if sys.argv[4:] == ["race"]:
+    shell("logcat -c")
+    failed, shown_cause = [], 0
+    for number in range(40):
+        control.send(cmd="pictures", on=False)
+        if not until(lambda: not inside("recording"), 20):
+            print("note  still recording", flush=True)
+        shell("input keyevent HOME; sleep 1")
+        delay = (number % 8) * 0.12 - 0.3
+        opener = threading.Timer(max(0, -delay) if delay < 0 else 0, lambda: None)
+        def app():
+            subprocess.run(["adb", "shell", f"monkey -p {TEST_APP} -c android.intent.category.LAUNCHER 1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        thread = threading.Thread(target=app)
+        if delay < 0:
+            thread.start(); time.sleep(-delay); control.send(cmd="pictures", on=True)
+        else:
+            control.send(cmd="pictures", on=True); time.sleep(delay); thread.start()
+        start = time.monotonic()
+        good = until(lambda: inside("recording"), 14)
+        took = round(time.monotonic() - start, 1)
+        thread.join()
+        top = shell("dumpsys activity activities | grep -m1 ResumedActivity").strip()[-90:]
+        if not good or took > 4:
+            print(f"note  round {number}, app {delay:+.2f} s: recording {good} after {took} s; {top}", flush=True)
+        if not good:
+            failed.append(number)
+            if shown_cause < 2:
+                why_no_recording(); shown_cause += 1
+            shell("input keyevent HOME")
+    print(f"note  {len(failed)} of 40 without a recording: {failed}", flush=True)
+    sys.exit(0)
+
 state = control.state
 check("it says that it is Android", state.get("platform") == "android", state)
 check("room and seat", (state.get("room"), state.get("seat")) == ("e2e", "01"), state)
