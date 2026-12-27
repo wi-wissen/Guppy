@@ -5,8 +5,8 @@
 #   GUPPY_API                  API level of the emulator (default: asked from it)
 #   GUPPY_OUT                  directory for screenshots and logs (default: e2e-out)
 #   GUPPY_PART                 only one of the two parts that CI runs side by side, each on a tablet of its own:
-#                              "rules" (what a pupil can and cannot do, resets, monitors, update) or "lessons" (a real
-#                              restart, "Meine Dateien", the classroom). Without it everything, one after the other.
+#                              "rules" (what a pupil can and cannot do, resets, desktop mode, a new day, update) or "lessons"
+#                              (real restarts, "Meine Dateien", the classroom, a monitor). Without it everything, one after the other.
 #   GUPPY_ONLY=internet-block  after the setup only the long measurement of internet_block.py, GUPPY_ROUNDS rounds
 #
 # Needs a fresh emulator without accounts and with "adb root" (images "default" or "google_apis").
@@ -501,6 +501,11 @@ with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM"
 shot 07-after-classroom
 until_ 60 reset_done
 
+say "A monitor"
+with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" monitor
+shot 08-after-monitor
+until_ 60 reset_done
+
 no_crash "after the restart"
 
 fi
@@ -508,10 +513,6 @@ if part rules; then
 
 alive_since
 adb forward tcp:47100 tcp:47100 >/dev/null
-say "A monitor"
-with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" monitor
-shot 08-after-monitor
-until_ 60 reset_done
 
 say "Desktop mode, and a monitor that repeats the tablet"
 with_python desktop.py "$KEYS/school" e2e-01 "$VICTIM"
@@ -521,7 +522,7 @@ say "A new day"
 with_python new_day.py "$VICTIM"
 until_ 60 reset_done
 
-no_crash "after the monitors and the new day"
+no_crash "after the desktop mode and the new day"
 
 say "The app dies while the internet is blocked"
 with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" crash
