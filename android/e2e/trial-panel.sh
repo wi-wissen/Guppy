@@ -34,43 +34,34 @@ tap_part() { # touches the first element whose description or text begins like t
     local at; at=$(sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml" | grep -oE '<node [^>]*>' | grep -iE -m1 "(content-desc|text)=\"$1" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ')
     [ -n "$at" ] && { set -- $at; sh_ input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
 }
-timer() {
-    sh_ am start -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 6 --ez android.intent.extra.alarm.SKIP_UI true >/dev/null
-    sleep 1; sh_ input keyevent HOME; sleep 9; echo "note  $1, a timer rang: $(top)"; picture "$2-timer" 0 0 1000 1000 800
-    sh_ am force-stop com.google.android.deskclock; sh_ am force-stop com.android.deskclock; sh_ input keyevent HOME; sleep 2
-}
 
-ui() { sh_ "dumpsys activity service com.android.systemui/.SystemUIService" | grep -iE 'panelsEnabled|isShadeEnabled|isQsEnabled|shadeEnabled|qsEnabled|mDisabled|disabled1|disabled2|userSetup|provisioned|isDeviceEntered|expansionEnabled|qsExpansionEnabled' | sort | uniq | head -40 | cut -c1-200 | sed 's/^/      ~ /'; }
-opens() { sh_ cmd statusbar expand-settings; sleep 2; echo "note  $1: $(sh_ dumpsys window | grep mCurrentFocus | tr -s ' ' | tr '\n' ' ')"; sh_ cmd statusbar collapse; sleep 1; }
-camera() { echo "note  $1, camera opened: $(do_ camera --ez on true)"; sleep 5; sh_ dumpsys media.camera | grep -E 'Client Package Name|Device .* is (open|closed)|Active Camera' | head -4; picture "$2" 0 0 1000 120 1400; do_ camera --ez on false >/dev/null; sleep 2; }
-sh_ pm grant $APP android.permission.CAMERA
+do_ panel --ez closed true >/dev/null
 sh_ input keyevent HOME; sleep 2
-say "A: open"; opens "at first"; camera open a-camera
-do_ panel --ez closed true >/dev/null; sleep 2
-say "B: closed"; opens closed; camera closed b-camera; timer closed b
-timer_app() { sh_ am start -a android.intent.action.SHOW_TIMERS >/dev/null; sleep 4; echo "note  the clock: $(top)"; picture b-clock 0 0 1000 1000 800; sh_ input keyevent HOME; sleep 2; }
-sh_ am start -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 5 --ez android.intent.extra.alarm.SKIP_UI true >/dev/null; sleep 1; sh_ input keyevent HOME; sleep 7; timer_app
-sh_ am force-stop com.google.android.deskclock
-sh_ input keyevent VOLUME_UP; sleep 1; picture b-vol 0 0 1000 1000 500
-if [ "$API" -ge 34 ]; then sh_ input tap 2473 1055; else sh_ input tap 2473 1023; fi; sleep 4
-echo "note  more in the volume panel: $(top)"; descs; picture b-vol-more 0 0 1000 1000 900
-sh_ input keyevent HOME; sleep 2
+sounding() { sh_ dumpsys audio | grep -E 'state:started' | grep -iE 'ALARM' | head -2 | cut -c1-200; }
+say "Timer"
+sh_ am start -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 6 --ez android.intent.extra.alarm.SKIP_UI true >/dev/null; sleep 1; sh_ input keyevent HOME; sleep 10
+echo "note  in front when it ended: $(top)"
+echo "note  ringing: [$(sounding)]"; sh_ dumpsys audio | grep -E 'state:' | head -8 | cut -c1-200 | sed 's/^/      . /'
+picture t-ended 0 0 1000 1000 700
+sh_ input keyevent HOME; sleep 2; echo "note  after home: ringing [$(sounding)]"
+clock=com.google.android.deskclock; sh_ pm path $clock | grep -q package: || clock=com.android.deskclock
+sh_ monkey -p $clock -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 6
+echo "note  the clock from its icon: $(top)"; descs; picture t-clock 0 0 1000 1000 800
+tap_part 'Stop|Pause|Dismiss'; sleep 3
+echo "note  after its button: ringing [$(sounding)]"; picture t-stopped 0 0 1000 1000 600
+sh_ am force-stop $clock; sh_ input keyevent HOME; sleep 2
 
-say "Restart while closed"
-do_ keep_usb >/dev/null
-timeout 60 adb reboot; sleep 15; timeout 300 adb wait-for-device; until_ 240 booted; root; until_ 150 answers; until_ 240 reset_done; sleep 5
-opens "closed after the restart"
-do_ panel --ez closed false >/dev/null; sleep 2; flags; ui
-for n in 1 2 3; do opens "opened after the restart, try $n"; sleep 4; done
-sh_ input tap 20 400; sleep 1; sh_ input keyevent HOME; sleep 3; opens "after a touch and home"
-picture c-home 0 0 1000 500 900; ui
-sh_ input keyevent SLEEP; sleep 3; sh_ input keyevent WAKEUP; sleep 3; opens "after waking"
-do_ panel --ez closed true >/dev/null; sleep 2; do_ panel --ez closed false >/dev/null; sleep 2; opens "after closing and opening once more"
-sh_ 'kill -9 $(pidof com.android.systemui)'; sleep 15; opens "after a new status bar"
-
-say "Restart while open"
-do_ keep_usb >/dev/null
-timeout 60 adb reboot; sleep 15; timeout 300 adb wait-for-device; until_ 240 booted; root; until_ 150 answers; until_ 240 reset_done; sleep 5
-flags; opens "open all the time, after the restart"; ui
-sh_ input tap 20 400; sleep 1; sh_ input keyevent HOME; sleep 3; opens "after a touch and home"
+say "A download in the browser"
+mkdir -p "$OUT/web"; printf '<a href=paper.pdf download style="position:fixed;inset:0;background:#0cf">save</a>' > "$OUT/web/index.html"; printf '%%PDF-1.4 e2e' > "$OUT/web/paper.pdf"
+(cd "$OUT/web" && exec python3 -m http.server 8099 >/dev/null 2>&1) & server=$!
+sleep 2
+sh_ "echo '_ --disable-fre --no-first-run' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome; am force-stop com.android.chrome"
+sh_ pm grant com.android.chrome android.permission.WRITE_EXTERNAL_STORAGE >/dev/null 2>&1
+sh_ am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d http://10.0.2.2:8099/ com.android.chrome >/dev/null; sleep 20
+picture d-page 0 0 1000 1000 600
+sh_ input tap 1280 800; sleep 1; picture d-1 0 0 1000 1000 800; sleep 2; descs; picture d-3 0 0 1000 1000 800
+tap_part 'Download|Allow|Continue' && { sleep 2; descs; picture d-asked 0 0 1000 1000 800; }
+sleep 3; echo "note  file: $(sh_ ls /sdcard/Download | tr '\n' ' ')"
+sh_ input keyevent HOME; sleep 3; picture d-home 0 0 1000 1000 500
+kill $server
 ok "the trial is over"
