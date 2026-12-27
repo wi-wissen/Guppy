@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "app_sets": [
+    { "name": "Klassenarbeit", "items": ["org.example.a", "org.example.a"] },
+    { "name": "KLASSENARBEIT", "items": ["https://anton.app", "https://anton.app/"] },
+    { "name": "", "items": [] },
+    { "items": ["org.example.a"], "apps": [] },
+    { "name": "Ordner", "items": [{ "folder": "Mathe", "items": ["org.example.a"] }] },
+    "Lesezeit"
+  ],
+  "home": ["org.example.a"]
+}

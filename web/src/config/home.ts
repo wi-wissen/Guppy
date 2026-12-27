@@ -1,0 +1,95 @@
+/*
+ * "home" and "app_sets" of android.json: what stands where on the start screen, and which apps belong together.
+ * The same rules as HomeTopic.kt in android/config.
+ */
+import { addressKey, redactAddress, splitWebAddress } from "./address";
+import { checkPackageName, echo, type Checker } from "./checks";
+import { strip, type Json, type JsonObject, type Path } from "./json";
+
+/** So many fit on the screen. The other limits only guard against broken files. */
+const MAX_DOCK = 4;
+const MAX_GRID = 200;
+const MAX_ITEMS = 200;
+const MAX_SETS = 100;
+const MAX_NAME = 40;
+
+export function checkHome(c: Checker, home: JsonObject): void {
+  c.keys(["home"], home, ["dock", "grid", "all_apps"]);
+  const seen = new Set<string>();
+  const names = new Set<string>();
+  const dock = home.has("dock") ? c.list(["home", "dock"], home.get("dock")) : null;
+  dock?.forEach((item, at) => checkItem(c, ["home", "dock", at], item, seen));
+  if (dock) atMost(c, ["home", "dock"], dock, MAX_DOCK);
+  const grid = home.has("grid") ? c.list(["home", "grid"], home.get("grid")) : null;
+  grid?.forEach((item, at) => {
+    const path = ["home", "grid", at];
+    if (!(item instanceof Map)) return checkItem(c, path, item, seen);
+    c.keys(path, item, ["folder", "items"], ["folder", "items"]);
+    checkName(c, path, item, "folder", names, "the folder", "der Ordner");
+    checkItems(c, path, item, seen);
+  });
+  if (grid) atMost(c, ["home", "grid"], grid, MAX_GRID);
+  if (c.flag(["home"], home, "all_apps") === false && !dock?.length && !grid?.length) {
+    c.add(["home", "all_apps"], "empty",
+      'without "all_apps", "dock" or "grid" must name something, or no app could be opened.',
+      'ohne "all_apps" muss in "dock" oder "grid" etwas stehen, sonst ließe sich keine App öffnen.');
+  }
+}
+
+export function checkAppSets(c: Checker, sets: Json[]): void {
+  atMost(c, ["app_sets"], sets, MAX_SETS);
+  const names = new Set<string>();
+  sets.forEach((entry, at) => {
+    const path = ["app_sets", at];
+    const set = c.object(path, entry);
+    if (!set) return;
+    c.keys(path, set, ["name", "items"], ["name", "items"]);
+    checkName(c, path, set, "name", names, "the app set", "die App-Auswahl");
+    checkItems(c, path, set, new Set());
+  });
+}
+
+function checkName(c: Checker, path: Path, obj: JsonObject, key: string, seen: Set<string>, en: string, de: string): void {
+  const text = c.text(path, obj, key);
+  if (text === null) return;
+  const name = strip(text);
+  if (name.length > MAX_NAME || /[\0-\x1f\x7f-\x9f]/.test(name)) {
+    c.add([...path, key], "value", `"${key}" is a name of at most ${MAX_NAME} characters in one line.`,
+      `"${key}" ist ein Name mit höchstens ${MAX_NAME} Zeichen in einer Zeile.`);
+  } else if (seen.has(name.toLowerCase())) {
+    c.add([...path, key], "duplicate", `${en} "${echo(name)}" is listed twice.`, `${de} "${echo(name)}" steht doppelt in der Liste.`);
+  } else seen.add(name.toLowerCase());
+}
+
+function checkItems(c: Checker, path: Path, obj: JsonObject, seen: Set<string>): void {
+  const items = obj.has("items") ? c.list([...path, "items"], obj.get("items")) : null;
+  if (!items) return;
+  if (!items.length) c.add([...path, "items"], "empty", '"items" is empty.', '"items" ist leer.');
+  atMost(c, [...path, "items"], items, MAX_ITEMS);
+  items.forEach((item, at) => checkItem(c, [...path, "items", at], item, seen));
+}
+
+/** An app or the address of a bookmark, which was not listed before. */
+function checkItem(c: Checker, path: Path, value: Json, seen: Set<string>): void {
+  const item = c.string(path, value);
+  if (item === null) return;
+  if (!item.includes("://")) {
+    checkPackageName(c, path, item, seen);
+    return;
+  }
+  const address = splitWebAddress(item);
+  const shown = echo(redactAddress(item));
+  if (!address?.host || !address.portOk || address.authority.includes("@")) {
+    c.add(path, "value", `"${shown}" is not an http:// or https:// address without a user name.`,
+      `"${shown}" ist keine http://- oder https://-Adresse ohne Benutzernamen.`);
+  } else if (seen.has(addressKey(item))) {
+    c.add(path, "duplicate", `"${shown}" is listed twice.`, `"${shown}" steht doppelt in der Liste.`);
+  } else seen.add(addressKey(item));
+}
+
+function atMost(c: Checker, path: Path, list: Json[], most: number): void {
+  if (list.length > most) {
+    c.add(path, "value", `"${String(path.at(-1))}" can have at most ${most} entries.`,
+      `"${String(path.at(-1))}" kann höchstens ${most} Einträge haben.`);
+  }
+}
