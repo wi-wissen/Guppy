@@ -12,6 +12,7 @@ import android.os.SystemClock
 import android.os.Build
 import io.github.wi_wissen.goldfish.store.Arranged
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
+import io.github.wi_wissen.goldfish.config.toJson
 import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
@@ -142,6 +143,7 @@ class E2eReceiver : BroadcastReceiver() {
                 Thread.getAllStackTraces().filterValues { calls -> calls.any { "goldfish" in it.className } }.entries
                     .joinToString(" # ") { (thread, calls) -> "${thread.name} ${thread.state}: " + calls.take(9).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" } }
             "choose_color" -> graph.look.change { it.with(LookColor.Seed(intent.getStringExtra("color")!!.toInt(16))) }
+            "home" -> return graph.config.arranged(Arranged.IN_FORCE)?.toJson() ?: "school"
             // As the arranging page stores it. Without "home": back to the school's.
             "arrange" -> {
                 val home = intent.getStringExtra("home")?.let { json ->
