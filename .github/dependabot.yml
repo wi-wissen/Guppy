@@ -14,6 +14,8 @@ updates:
       # vue-tsc needs the JavaScript version of the compiler; the types follow the Node version in use.
       - { dependency-name: typescript, update-types: ["version-update:semver-major"] }
       - { dependency-name: "@types/node", update-types: ["version-update:semver-major"] }
+      # Must match the browser that is preinstalled where the tests are written; raise it together with that one.
+      - { dependency-name: "@playwright/test" }
   - package-ecosystem: gradle
     directory: /android
     schedule: { interval: monthly }

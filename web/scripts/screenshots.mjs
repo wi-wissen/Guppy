@@ -60,7 +60,13 @@ try {
     await page.getByRole("heading", { level: 1 }).waitFor();
     await page.evaluate(() => document.fonts.ready);
     await act?.(page);
-    const png = await page.screenshot({ fullPage: !visible });
+    if (!visible) {
+      // A window as tall as the page: a sticky card would otherwise be caught in the middle of its way.
+      const height = await page.evaluate(() => document.documentElement.scrollHeight);
+      await page.setViewportSize({ width: page.viewportSize().width, height });
+      await page.evaluate(() => scrollTo(0, 0));
+    }
+    const png = await page.screenshot();
     // The browser itself makes a small WebP of it, on an empty page without the site's policy.
     const canvas = await context.newPage();
     const webp = await canvas.evaluate(async (data) => {

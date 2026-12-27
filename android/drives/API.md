@@ -36,7 +36,8 @@ session.abort()                   // at once: drives locked by the teacher, or t
 - A file is stored completely or not at all: SMB writes `.~guppy-<uuid>` and renames it, WebDAV sends one PUT
   with its length and `If-Match` or `If-None-Match`.
 - WebDAV signs in with Basic and follows redirects on the same server only, so the password goes nowhere else.
-  `dav://` sends it readable for everyone in the network, as in Goldfish OS. On Android, `dav://` also needs
+  `dav://` sends it readable for everyone in the network, as in Goldfish OS. Show a hint at the sign-in when a
+  drive of the chosen service has `url.startsWith("dav:")`; the installer warns too. On Android, `dav://` also needs
   `usesCleartextTraffic`.
 - Not supported: WebDAV with Digest, Kerberos, DFS links to other servers.
 

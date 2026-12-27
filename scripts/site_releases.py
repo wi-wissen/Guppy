@@ -6,7 +6,10 @@ Asks GitHub (through "gh") for the newest stable release and the newest release 
 APK files, compares them with SHA256SUMS of the release and writes apk/releases.json, which
 web/src/installer/release.ts reads. A candidate that is older than the stable version is left out.
 
-    site_releases.py --repo wi-wissen/guppy --site web/dist
+For the updates of the app it also writes app/stable.json and app/testing.json (android/app/API.md). A tablet
+on "testing" gets the stable version when that is newer.
+
+    site_releases.py --repo wi-wissen/guppy --site web/dist --url https://wi-wissen.github.io/Guppy/
 """
 
 import argparse
@@ -77,11 +80,24 @@ def download_asset(repo, asset):
     return gh("api", "-H", "Accept: application/octet-stream", f"repos/{repo}/releases/assets/{asset}")
 
 
-def build(repo, site, releases, download=download_asset, signer=SIGNER):
+def write_updates(site, url, best, entries):
+    """app/<channel>.json: the newest version a tablet of the channel may install."""
+    (site / "app").mkdir(exist_ok=True)
+    for channel, sources in (("stable", ["stable"]), ("testing", ["testing", "stable"])):
+        source = next((name for name in sources if name in best), None)
+        if source:
+            update = {"version_name": best[source][1], "version_code": best[source][0],
+                      "url": f"{url.rstrip('/')}/apk/{entries[source]['file']}", "sha256": entries[source]["sha256"]}
+            (site / "app" / f"{channel}.json").write_text(json.dumps(update, indent=2) + "\n")
+
+
+def build(repo, site, releases, url, download=download_asset, signer=SIGNER):
     target = site / "apk"
     target.mkdir(parents=True, exist_ok=True)
+    best = newest(releases)
     result = {channel: fetch(repo, release, channel, version, target, download)
-              for channel, (_, version, release) in sorted(newest(releases).items())}
+              for channel, (_, version, release) in sorted(best.items())}
+    write_updates(site, url, best, result)
     if result and signer.exists():
         # Public: the fingerprint every APK here is signed with.
         result["signer"] = signer.read_text().strip()
@@ -92,10 +108,11 @@ def build(repo, site, releases, download=download_asset, signer=SIGNER):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--repo", required=True)
+    parser.add_argument("--url", required=True, help="the address the site will have")
     parser.add_argument("--site", required=True, type=pathlib.Path)
     args = parser.parse_args()
     releases = json.loads(gh("api", f"repos/{args.repo}/releases?per_page=100"))
-    print(json.dumps(build(args.repo, args.site, releases), indent=2))
+    print(json.dumps(build(args.repo, args.site, releases, args.url), indent=2))
 
 
 if __name__ == "__main__":

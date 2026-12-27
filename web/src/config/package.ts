@@ -195,6 +195,20 @@ export function toUtf8(name: ConfigFileName, bytes: Uint8Array): Uint8Array {
   return new TextEncoder().encode(decode(name, bytes));
 }
 
+/** The names of drives with dav:// addresses: they send the password readable. Allowed, but worth a word. */
+export function openDrives(bytes: Uint8Array): string[] {
+  const doc = tryParse("netdrives.json", bytes);
+  if (!("data" in doc)) return [];
+  const services = doc.data instanceof Map ? doc.data.get("services") : doc.data;
+  return (Array.isArray(services) ? services : []).flatMap((service) => {
+    const drives = service instanceof Map ? service.get("drives") : null;
+    return (Array.isArray(drives) ? drives : []).flatMap((drive) => {
+      const [name, url] = drive instanceof Map ? [drive.get("name"), drive.get("url")] : [];
+      return typeof name === "string" && typeof url === "string" && /^dav:/i.test(url) ? [name] : [];
+    });
+  });
+}
+
 /** What a person has chosen, sorted by what it is. Later files of the same name win. */
 export interface SortedFiles {
   config: Map<ConfigFileName, InputFile>;
