@@ -300,6 +300,9 @@ sleep 1; hasnot "and it changes" "$(sh_ settings get system screen_brightness)" 
 sh_ input keyevent HOME; sleep 1
 # A school may keep them.
 do_ quick_settings --es value open --es package "$VICTIM" >/dev/null; sleep 1
+# Android 16: a swipe on the closed bar leaves the status bar waiting for an opening that never comes
+# (mInstantExpanding in NotificationPanelViewController). It ends when the screen goes off.
+sh_ input keyevent SLEEP; sleep 2; sh_ input keyevent WAKEUP; sleep 2
 sh_ cmd statusbar expand-settings; sleep 3
 check "there is a gear" tap_desc 'Open settings'
 sleep 2; check "the gear leads nowhere" until_ 10 led_back

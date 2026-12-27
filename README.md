@@ -29,6 +29,19 @@ The files are those of Goldfish OS (`device.json`, `admin.json`, `network.json`,
 protection ([rules](android/config/API.md#androidjson), [example with Brave](web/public/android.json)). They stay in the browser tab and leave it only
 through the cable. The installer has a demo that needs no tablet.
 
+## What closing the quick settings costs
+
+On pupil tablets Android's quick settings and notifications are closed, otherwise a pupil could switch the Wi-Fi
+off. Sound, brightness and rotation are in Guppy's own settings instead. `"quick_settings": "open"` in
+`android.json` keeps Android's. Seen on emulators with Android 11 and 16:
+
+- No notifications: LocalSend is only noticed while it is open. For a finished download the browser may show a message of its own.
+- A finished timer rings. On Android 16 nothing appears on the screen; opening the clock shows it.
+- Android's sign for a running camera still appears. Android 16 hides its red sign for a screen
+  recording; Guppy's own note "Remote view active" stays.
+- When an admin has opened Android's settings on Android 16, the quick settings may stay closed until the
+  screen has been off once.
+
 ## What "Block internet" covers
 
 Every public address, for all apps. Private addresses stay open, so that the classroom and the school's
