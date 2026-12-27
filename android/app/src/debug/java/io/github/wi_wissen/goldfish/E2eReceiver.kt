@@ -75,6 +75,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("missing_rules", JSONArray(PolicyManager.ALL.filterNot(graph.policies::isActive)))
             .put("accessibility", GuppyAccessibilityService.instance.value != null)
             .put("lock_task", lockTask)
+            .put("locked_page", graph.kiosk.screen.value.held)
             .put("usb", prefs(graph.context).getString("usb_evidence", ""))
             .toString()
     }

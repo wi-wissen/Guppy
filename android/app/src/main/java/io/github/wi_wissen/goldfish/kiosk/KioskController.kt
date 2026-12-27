@@ -25,7 +25,10 @@ data class ScreenRule(
     val covered: Boolean = false,
 ) {
     /** Android's lock task mode must be on. */
-    val pinned: Boolean get() = kiosk != null || screenLocked || covered
+    val pinned: Boolean get() = kiosk != null || held || covered
+
+    /** The home screen shows a page that must not be left. */
+    val held: Boolean get() = screenLocked
 }
 
 /**
@@ -104,7 +107,7 @@ class KioskController(
         // This app always stays on the list: Android closes the screens of an app it takes off.
         val packages = next.kiosk.orEmpty() + ownPackage
         val features = when {
-            next.screenLocked || next.covered -> DevicePolicyManager.LOCK_TASK_FEATURE_NONE
+            next.held || next.covered -> DevicePolicyManager.LOCK_TASK_FEATURE_NONE
             else -> KIOSK_FEATURES
         }
         try {

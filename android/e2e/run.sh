@@ -23,7 +23,7 @@ check() { local name=$1; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else b
 # What was in front and what the app wrote, because nobody can look at the emulator afterwards.
 explain() {
     sh_ dumpsys activity activities | grep -E 'ResumedActivity|mLockTask|LockTaskController|mFocusedApp' | head -8 | sed 's/^ */      | /'
-    sh_ "logcat -d -v time -s Guppy:* GuppyE2e:* AndroidRuntime:E LockTaskController:* WifiService:* WifiConfigManager:*" | tail -12 | cut -c1-260 | sed 's/^/      > /'
+    sh_ "logcat -d -v time -s Guppy:* GuppyE2e:* AndroidRuntime:E ActivityTaskManager:W LockTaskController:* MediaProjectionManagerService:* MediaProjectionPermissionActivity:* WifiConfigManager:E" | tail -25 | cut -c1-260 | sed 's/^/      > /'
 }
 # has <name> <text> <regular expression>
 has() { if grep -Eq -- "$3" <<<"$2"; then ok "$1"; else bad "$1" "no match for /$3/ in: $(head -c 600 <<<"$2")"; fi; }
@@ -186,16 +186,27 @@ check "comes back after a stop" until_ 60 answers
 
 say "Lock page"
 do_ lock >/dev/null
-check "lock page in front" until_ 20 on_top LockActivity
+locked() { [ "$(field "$(state)" locked_page)" = True ] && on_top HomeActivity; }
+check "lock page in front" until_ 20 locked
 sleep 2; shot 04-lock
 sh_ input keyevent HOME; sh_ input keyevent BACK; sh_ input keyevent APP_SWITCH
 sh_ am start -a android.settings.SETTINGS >/dev/null
 sleep 3
-check "still in front after home, back, overview and settings" on_top LockActivity
+check "still in front after home, back, overview and settings" locked
 has "lock task mode" "$(field "$(state)" lock_task)" '^1$'
 do_ unlock >/dev/null
-check "lifted" until_ 20 on_top HomeActivity
+unlocked() { [ "$(field "$(state)" locked_page)" = False ] && [ "$(field "$(state)" lock_task)" = 0 ]; }
+check "lifted" until_ 20 unlocked
 has "lock task mode ended" "$(field "$(state)" lock_task)" '^0$'
+
+say "Lock while an app is open"
+sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null
+until_ 20 on_top "$VICTIM"; sleep 2
+do_ lock >/dev/null
+check "lock page in front of the app" until_ 20 locked
+sleep 2; do_ unlock >/dev/null
+check "the app comes back" until_ 20 on_top "$VICTIM"
+sh_ input keyevent HOME
 
 say "Kiosk"
 do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null
@@ -239,7 +250,9 @@ accessible() { [ "$(field "$(state)" accessibility)" = True ]; }
 check "accessibility service is connected without a touch" until_ 60 accessible
 check "start screen in front" until_ 30 on_top HomeActivity
 sleep 2; shot 06-after-restart
-has "a picture of the screen without a question" "$(do_ capture)" '^true$'
+taken=$(do_ capture)
+has "a picture of the screen without a question" "$taken" '^true$'
+[ "$taken" = true ] || { shot 06-capture; explain; sh_ dumpsys media_projection | head -30; }
 sleep 2
 check "start screen in front again" until_ 20 on_top HomeActivity
 

@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.BitmapFactory
 import android.os.Bundle
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -29,6 +30,7 @@ import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
+import io.github.wi_wissen.goldfish.ui.LockScreen
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
 import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
@@ -39,12 +41,15 @@ import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.longDate
 import io.github.wi_wissen.goldfish.ui.showSystemBars
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -80,15 +85,30 @@ class HomeActivity : ComponentActivity() {
                 runCatching { getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
             }
         }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                graph.kiosk.screen.map { it.held }.distinctUntilChanged().collect { held ->
+                    if (held) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        delay(300) // lock task mode ends first, otherwise Android refuses the app
+                        graph.returnToApp()
+                    }
+                }
+            }
+        }
         setContent {
             val reset by graph.reset.status.collectAsStateWithLifecycle()
             val current by page.collectAsStateWithLifecycle()
-            val covered = reset is ResetState.Running
+            val rule by graph.kiosk.screen.collectAsStateWithLifecycle()
+            val covered = reset is ResetState.Running || rule.held
             LaunchedEffect(covered) { if (covered) hideSystemBars() else showSystemBars() }
             GuppyTheme {
                 val shown = current
                 when {
                     reset is ResetState.Running -> CoverScreen(reset as ResetState.Running)
+                    rule.screenLocked -> LockScreen()
                     shown is Page.SetupNeeded -> SetupNeededScreen(BuildConfig.VERSION_NAME, shown.connected)
                     shown is Page.Broken -> BrokenScreen(::openAdmin)
                     shown is Page.Start -> StartScreen(shown.state, actions)

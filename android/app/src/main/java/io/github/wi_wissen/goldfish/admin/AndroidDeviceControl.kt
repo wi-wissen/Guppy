@@ -160,8 +160,12 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     override fun setOnlyWifi(wifi: Wifi) {
         val manager = context.getSystemService(WifiManager::class.java)
         if (!manager.isWifiEnabled) manager.isWifiEnabled = true
-        val config = WifiConfiguration().apply {
-            SSID = "\"${wifi.ssid}\""
+        val name = "\"${wifi.ssid}\""
+        // Android 11 refuses a second entry for a network that the setup wizard has stored, because it
+        // would change the wizard's choice of the hardware address. So its own entry is changed.
+        val known = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) manager.configuredNetworks?.find { it.SSID == name } else null
+        val config = (known ?: WifiConfiguration()).apply {
+            SSID = name
             hiddenSSID = wifi.hidden
             val password = wifi.password
             if (password == null) {
