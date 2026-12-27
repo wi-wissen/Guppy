@@ -106,6 +106,28 @@ class PupilServiceTest {
     }
 
     @Test
+    fun `lock and kiosk that the app changed itself`() {
+        // The app started its service anew while the lock page and a kiosk were there.
+        service.lockChanged(true)
+        service.kioskChanged(listOf("org.example.maths"))
+        val teacher = Teacher()
+        val state = teacher.state("locked", true)
+        assertEquals(listOf("org.example.maths"), state["kiosk"])
+        teacher.say("""{"cmd":"unlock"}""")
+        assertEquals("locked false", device.next())
+        teacher.state("locked", false)
+        // Locked, then opened by the tablet: the switch works at once.
+        teacher.say("""{"cmd":"lock"}""")
+        assertEquals("locked true", device.next())
+        teacher.state("locked", true)
+        service.lockChanged(false)
+        teacher.state("locked", false)
+        teacher.say("""{"cmd":"lock"}""")
+        assertEquals("locked true", device.next())
+        teacher.state("locked", true)
+    }
+
+    @Test
     fun `reset, kiosk and restart`() {
         val teacher = Teacher()
         teacher.say("""{"cmd":"reset"}""")
@@ -194,6 +216,18 @@ class PupilServiceTest {
         assertEquals("locked false", device.next())
         client.key(true, 'x'.code)
         assertEquals("Text(text=x)", device.next())
+        // The teacher's screen in full screen takes the input away like the lock, as on Goldfish OS.
+        teacher.say("""{"cmd":"show","mode":"fullscreen"}""")
+        teacher.state("shown", "fullscreen")
+        assertFalse(service.state.value.controlled)
+        client.key(true, 'y'.code)
+        client.pointer(1, 100, 200)
+        client.pointer(0, 100, 200)
+        Thread.sleep(1000)
+        teacher.say("""{"cmd":"show","mode":"off"}""")
+        teacher.state("shown", "")
+        client.key(true, 'z'.code)
+        assertEquals("Text(text=z)", device.next())
         connection.close()
         eventually("no view") { service.state.value.takeIf { !it.controlled && it.capture != CaptureDemand.FULL } }
     }
