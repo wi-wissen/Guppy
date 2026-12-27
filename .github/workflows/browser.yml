@@ -1,4 +1,4 @@
-name: Browser trial
+name: Browser trial 2
 on:
   push:
     branches: [claude/web-tmp-starts]
@@ -44,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ["30", "36", "37.2"]
+        image: ["30", "36"]
         try: [1]
     env:
       GUPPY_API: 37

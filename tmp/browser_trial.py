@@ -9,8 +9,8 @@ def adb(*a, t=600):
 sh = lambda c, t=90: adb("shell", c, t=t)
 say = lambda *a: print(*a, flush=True)
 hits, cookies, ads = [], [], {}
-AD = {"doubleclick": "https://securepubads.g.doubleclick.net/tag/js/gpt.js", "googlesyndication": "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js",
-      "control": "https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"}
+AD = {"doubleclick": "https://securepubads.g.doubleclick.net/tag/js/gpt.js", "criteo": "https://static.criteo.net/js/ld/ld.js", "outbrain": "https://widgets.outbrain.com/outbrain.js",
+      "taboola": "https://cdn.taboola.com/libtrc/unip/1/tfa.js", "twitter": "https://static.ads-twitter.com/uwt.js", "control": "https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"}
 class Site(http.server.BaseHTTPRequestHandler):
     def log_message(self, *_): pass
     def do_GET(self):
@@ -21,6 +21,8 @@ class Site(http.server.BaseHTTPRequestHandler):
         body = f"<title>page {self.path}</title><h1>Hello</h1>"
         if self.path.startswith("/ads"):
             body += "".join(f'<script src="{u}" onload="fetch(\'/report?{k}=loaded\')" onerror="fetch(\'/report?{k}=blocked\')"></script>' for k, u in AD.items())
+            # a blocker may answer with an empty stand-in; the real one knows its version
+            body += "<script>setTimeout(()=>{let v='none';try{v=''+googletag.getVersion()}catch(e){}fetch('/report?gptversion='+(v||'empty'))},6000)</script>"
         self.send_response(200); self.send_header("Content-Type", "text/html"); self.send_header("Set-Cookie", "pupil=mia; Max-Age=99999"); self.end_headers(); self.wfile.write(body.encode())
 threading.Thread(target=http.server.ThreadingHTTPServer(("0.0.0.0", 8800), Site).serve_forever, daemon=True).start()
 HOST = "http://10.0.2.2:8800"
@@ -50,15 +52,17 @@ class Page:
         self.base = "http://127.0.0.1:9333"
     def text(self, url, wait=6):
         try:
-            r = urllib.request.Request(f"{self.base}/json/new?{url}", method="PUT"); t = json.load(urllib.request.urlopen(r, timeout=20))
-            time.sleep(wait); ws = websocket.create_connection(t["webSocketDebuggerUrl"], timeout=20, suppress_origin=True)
+            pages = [t for t in json.load(urllib.request.urlopen(f"{self.base}/json/list", timeout=20)) if t.get("type") == "page"]
+            ws = websocket.create_connection(pages[0]["webSocketDebuggerUrl"], timeout=25, suppress_origin=True); n = [0]
+            def call(method, **params):
+                n[0] += 1; ws.send(json.dumps({"id": n[0], "method": method, "params": params}))
+                while True:
+                    m = json.loads(ws.recv())
+                    if m.get("id") == n[0]: return m
+            call("Page.enable"); nav = call("Page.navigate", url=url); time.sleep(wait)
             js = "(()=>{const w=n=>{let s='';if(n.nodeType==3)s+=n.textContent;if(n.shadowRoot)n.shadowRoot.childNodes.forEach(c=>s+=w(c));if(!['STYLE','SCRIPT'].includes(n.nodeName))n.childNodes.forEach(c=>s+=w(c));return s+' '};return document.title+' | '+location.href+' | '+w(document.documentElement)})()"
-            ws.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": js, "returnByValue": True}}))
-            while True:
-                m = json.loads(ws.recv())
-                if m.get("id") == 1: break
-            ws.close(); urllib.request.urlopen(f"{self.base}/json/close/{t['id']}", timeout=10)
-            return re.sub(r"\s+", " ", str(m["result"]["result"].get("value")))
+            m = call("Runtime.evaluate", expression=js, returnByValue=True); ws.close()
+            return re.sub(r"\s+", " ", str(m.get("result", {}).get("result", {}).get("value"))) + ((" / navigate: " + nav["result"]["errorText"]) if nav.get("result", {}).get("errorText") else "")
         except Exception as e: return "no answer: " + repr(e)[:200]
 def keys(package):
     path = sh(f"pm path {package}").split("package:")
@@ -85,7 +89,7 @@ ONLY_BRAVE = {"BraveAIChatEnabled": False, "BraveWalletDisabled": True, "BraveRe
 def ad_test(package):
     for turn in range(4):
         ads.clear(); go(package, f"/ads{turn}{int(time.time())}", 15)
-        if ads.get("doubleclick") == "blocked": break
+        if "blocked" in ads.values(): break
         time.sleep(20)
     say("  ads", dict(ads), "after tries", turn + 1)
 def look(package, title, values):
@@ -101,7 +105,7 @@ def look(package, title, values):
     say("  allowed page:", go(package, "/allowed-x")); say("  blocked page reached the server:", go(package, "/blocked")); say("  shows:", texts()[:14])
     ad_test(package)
     say("  menu:", menu(package))
-    page = Page(package)
+    go(package, "/allowed-for-tools"); page = Page(package)
     pol = page.text("chrome://policy", 8); say("  policy page:", pol[:200])
     for k in values:
         at = pol.find(k + " "); say("    ", k, "->", pol[at:at + 130] if at >= 0 else "not listed")
@@ -109,6 +113,9 @@ def look(package, title, values):
     sh(f"am start -n {package}/com.google.android.apps.chrome.Main -d chrome-native://newtab/"); time.sleep(6); say("  new tab:", texts()[:45])
     sh("input keyevent HOME"); say("  clear:", sh(f"pm clear {package}").strip()); cookies.clear()
     go(package, "/allowed-after-clear", 25); say("  after clearing: cookie", cookies, "top", top(), texts()[:12])
+    if values:
+        restrict(package, {**values, "URLBlocklist": ["*"], "URLAllowlist": ["10.0.2.2:8800/allowed-only"]}); time.sleep(8)
+        say("  everything blocked but one address: it opens", go(package, "/allowed-only", 15), "another reaches the server", go(package, "/other", 10))
     crash = sh("logcat -d -b crash -v brief"); say("  crashes:", len(re.findall("FATAL EXCEPTION", crash)), crash[:300])
 adb("wait-for-device"); adb("root"); time.sleep(3); adb("wait-for-device")
 say("install Guppy", adb("install", "-r", os.environ["GUPPY_APK"]).strip()[-40:])
