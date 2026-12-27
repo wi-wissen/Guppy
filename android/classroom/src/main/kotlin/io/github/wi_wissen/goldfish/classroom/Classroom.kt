@@ -115,7 +115,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     internal fun post(block: () -> Unit) { after(0, block) }
 
     internal fun after(millis: Long, block: () -> Unit): ScheduledFuture<*>? = try {
-        loop.schedule({ try { block() } catch (error: Exception) { log.warn("classroom", error) } }, millis, TimeUnit.MILLISECONDS)
+        loop.schedule({ try { block() } catch (error: Throwable) { log.error("classroom", error) } }, millis, TimeUnit.MILLISECONDS)
     } catch (_: RejectedExecutionException) {
         null                                     // closed
     }

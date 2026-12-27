@@ -78,7 +78,7 @@ public class SchoolApps(private val pairing: Pairing, private val finder: Server
             val addresses = when {
                 cache.fingerprint == pairing.fingerprint -> listOf(pairing.address)
                 IP.matches(cache.address) -> listOf(cache.address)
-                else -> found.filter { it.name == cache.name }.flatMap { it.addresses } + cache.address
+                else -> found.filter { it.name.equals(cache.name, ignoreCase = true) }.flatMap { it.addresses } + cache.address
             }
             addresses.distinct().take(MAX_ADDRESSES).firstNotNullOfOrNull { address -> reach(cache, address) }
         }
