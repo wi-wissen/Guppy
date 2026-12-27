@@ -25,7 +25,7 @@ Edge (or an Android device with Chrome), and a USB cable that carries data.
 
 The files are those of Goldfish OS (`device.json`, `admin.json`, `network.json`, `classroom.json`,
 `netdrives.json`, `desktop.json`, `server.json`), made with its
-[configuration editor](https://goldfish-os.de/config/), plus `android.json` for apps, kiosk and reset
+[configuration editor](https://goldfish-os.de/config/), plus `android.json` for apps, kiosk, websites and reset
 protection ([rules](android/config/API.md#androidjson), [example with Brave](web/public/android.json)). They stay in the browser tab and leave it only
 through the cable. The installer has a demo that needs no tablet.
 
@@ -48,6 +48,12 @@ off. Sound, brightness and rotation are in Guppy's own settings instead. Seen on
 - When an admin has opened Android's settings on Android 16, the quick settings may stay closed until the
   screen has been off once.
 
+## Bookmarks
+
+A bookmark opens like an app, in a window of its own without an address bar. Pupils can use the website and get no
+further into the web. The page "Websites as apps" of the web installer says what works there, and writes the rules
+for websites that sign in elsewhere or need the browser.
+
 ## What "Block internet" covers
 
 Every public address, for all apps. Private addresses stay open, so that the classroom and the school's
@@ -57,7 +63,7 @@ such as in Firefox, cannot be seen by Guppy: schools with a proxy should block t
 
 ## Notifications
 
-The status bar of pupil tablets is closed, so Guppy shows notifications itself: only those of the apps with
+Android's status bar is closed, so Guppy shows notifications itself: only those of the apps with
 `"notifications": true` in `android.json`, as a card at the top with a short sound. LocalSend receives only while it is
 open, and says nothing about a waiting request ([why](docs/LOCALSEND.md)).
 

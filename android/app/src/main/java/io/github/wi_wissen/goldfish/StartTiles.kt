@@ -1,14 +1,13 @@
 package io.github.wi_wissen.goldfish
 
 import android.content.Context
-import android.net.Uri
 import android.os.SystemClock
+import androidx.core.graphics.drawable.toDrawable
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.WebAddress
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.look.AppIcon
 import io.github.wi_wissen.goldfish.look.AppIcons
-import io.github.wi_wissen.goldfish.look.letterPicture
 import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.notices.Notices
 import io.github.wi_wissen.goldfish.store.DeviceSettings
@@ -16,6 +15,8 @@ import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StartTile
 import io.github.wi_wissen.goldfish.ui.clockTime
 import io.github.wi_wissen.goldfish.ui.longDate
+import io.github.wi_wissen.goldfish.webapp.SiteRules
+import io.github.wi_wissen.goldfish.webapp.StartPages
 
 /** What stands on the start screen now. Takes a moment: not on the main thread. */
 class StartTiles(private val context: Context) {
@@ -46,9 +47,11 @@ class StartTiles(private val context: Context) {
                 val icon = icons.getOrPut(app.packageName) { maker.of(app.packageName, app.icon) }
                 StartTile(app.packageName, app.label, icon, shortcuts[app.packageName].orEmpty())
             },
-            bookmarks = if (kiosk != null) emptyList() else settings.desktop?.bookmarks.orEmpty().filter { allApps || WebAddress.key(it.url) in named }.map { page ->
-                val host = Uri.parse(page.url).host.orEmpty()
-                StartTile(page.url, page.title, icons.getOrPut("${page.url} ${page.title}") { maker.of(host, letterPicture(context.resources, page.title, host)) })
+            bookmarks = (if (all) StartPages.of(settings) else graph.startPages()).filter { allApps || WebAddress.key(it.url) in named }.map { page ->
+                val icon = icons.getOrPut("${page.url} ${page.name} ${graph.icons.version.value}") {
+                    maker.of(SiteRules.hostOf(page.url).orEmpty(), graph.icons.picture(page).toDrawable(context.resources))
+                }
+                StartTile(page.url, page.name, icon)
             },
             kiosk = kiosk != null,
             home = home,

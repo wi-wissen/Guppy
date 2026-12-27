@@ -58,6 +58,7 @@ import io.github.wi_wissen.goldfish.ui.SwitchesScreen
 import io.github.wi_wissen.goldfish.ui.actions
 import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.showSystemBars
+import io.github.wi_wissen.goldfish.webapp.StartPages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -115,7 +116,7 @@ open class HomeActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.server.teacherPass, graph.switches.missing), changes()) { reset, _, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.server.teacherPass, graph.switches.missing, graph.icons.version), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest {
                         if (graph.state.finished && !isHome && !onMonitor) {
                             graph.showHome()
@@ -154,16 +155,16 @@ open class HomeActivity : ComponentActivity() {
         if (isHome && !onMonitor) lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 graph.kiosk.screen.map { rule -> rule.kiosk?.takeIf { !rule.held && !rule.covered } }.distinctUntilChanged().collectLatest { kiosk ->
-                    val only = withContext(Dispatchers.IO) { graph.catalog.startApps(kiosk.orEmpty().toList(), only = true) }.singleOrNull()
-                    if (kiosk == null || only == null) return@collectLatest
+                    if (kiosk == null) return@collectLatest
+                    val open = withContext(Dispatchers.IO) { onlyThing(kiosk) } ?: return@collectLatest
                     while (!isPinned()) delay(100) // otherwise the app would run outside of the kiosk
                     delay(300) // this page itself was perhaps just called to the front
                     if (!graph.kiosk.opensByItself(kiosk)) return@collectLatest
-                    graph.catalog.open(only.packageName, options())
+                    open()
                     // Seen once on Android 16: the start got lost while the app from before was closing. This page ends
                     // the wait as soon as it is covered, so a crash of the app does not come here.
                     delay(OPENED_MS)
-                    if (hasWindowFocus()) graph.catalog.open(only.packageName, options())
+                    if (hasWindowFocus()) open()
                 }
             }
         }
@@ -253,7 +254,7 @@ open class HomeActivity : ComponentActivity() {
 
     private val actions by lazy { StartActions(
         openApp = { if (graph.catalog.open(it, options())) tellAbout(it) else failed() },
-        openPage = { if (!graph.catalog.openPage(it, options())) failed() },
+        openPage = { if (!openPage(it)) failed() },
         openShortcut = { if (!graph.shortcuts.open(it.packageName, it.id, origin, options())) failed() },
         reset = { graph.reset.start() },
         admin = ::openAdmin,
@@ -277,6 +278,21 @@ open class HomeActivity : ComponentActivity() {
         },
         panel = { side -> GuppyAccessibilityService.instance.value?.topPanel?.open(side) == true },
     ) }
+
+    /** Opens the one app or website of a kiosk that has nothing else. Counted is what this tablet really has. */
+    private fun onlyThing(kiosk: Set<String>): (() -> Unit)? {
+        val apps = graph.catalog.startApps(kiosk.filterNot(StartPages::isAddress), only = true)
+        val pages = graph.startPages()
+        if (apps.size + pages.size != 1) return null
+        return { apps.singleOrNull()?.let { graph.catalog.open(it.packageName, options()) } ?: openPage(pages.single().url) }
+    }
+
+    private fun openPage(url: String): Boolean {
+        val page = graph.startPages().find { it.url == url } ?: return false
+        if (page.inBrowser) return graph.catalog.openPage(url, options())
+        startActivity(graph.windows.intent(page, dark = graph.look.current.value.isDark(), seed = graph.look.current.value.seed), options())
+        return true
+    }
 
     /** The icon that was touched last. */
     private var origin: Rect? = null

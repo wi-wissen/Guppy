@@ -41,3 +41,6 @@ fun ComponentActivity.backdrop(look: Look): Backdrop? {
     }
     return found
 }
+
+/** The same choice at this moment, for a window in another process. Null: as the tablet. */
+fun ComponentActivity.schoolStyle(): Style? = graph.look.current.value.style

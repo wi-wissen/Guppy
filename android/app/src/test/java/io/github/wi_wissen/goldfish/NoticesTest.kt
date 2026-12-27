@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -46,7 +47,7 @@ class NoticesTest {
         val notices = notices()
         assertEquals(listOf(true, false, true, true), listOf("org.chat" to null, "org.game" to "msg", "org.game" to "call", "org.game" to "alarm").map { (app, kind) -> notices.mayComeForward(app, kind) })
         notices.follow(settings("teacher"))
-        assertTrue("a teacher's tablet is as Android has it", notices.mayComeForward("org.game", null))
+        assertFalse("on a teacher's tablet too", notices.mayComeForward("org.game", null))
     }
 
     @Test
