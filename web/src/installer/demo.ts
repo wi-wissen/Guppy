@@ -3,7 +3,7 @@ import type { InputFile } from "../config/package";
 import { FakeConnector, FakeTablet } from "../tablet/fake";
 import type { TabletConnector } from "../tablet/tablet";
 
-export const SCENARIOS = ["ok", "account", "cable"] as const;
+export const SCENARIOS = ["ok", "account", "cable", "switch"] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
 const file = (name: string, data: object): InputFile => ({
@@ -34,6 +34,7 @@ export function demoConnector(scenario: Scenario, delay: number): TabletConnecto
       return tablet;
     }
     const tablet = new FakeTablet({ delay, info: { serial: `R52DEMO${String(count).padStart(4, "0")}` } });
+    if (scenario === "switch") tablet.options.missingSwitches = ["remote_control"];
     if (scenario === "account") {
       // The person removes the account after the first refusal.
       tablet.options.accounts = ["com.google"];
