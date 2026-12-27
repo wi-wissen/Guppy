@@ -1,0 +1,33 @@
+package io.github.wi_wissen.goldfish
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.hardware.display.DisplayManager
+import io.github.wi_wissen.goldfish.config.ConfigFile
+import org.json.JSONObject
+
+/** For android/e2e/desktop.py: what the taskbar on a monitor and a changed android.json do. */
+class E2eDesktopReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val graph = context.graph
+        val answer = when (intent.getStringExtra("do")) {
+            // As a tap on an app in the start menu of the monitor.
+            "open" -> {
+                val monitor = graph.desktop.state.value.monitor ?: return setResult(1, "no monitor", null)
+                val display = context.getSystemService(DisplayManager::class.java).getDisplay(monitor)
+                graph.catalog.open(intent.getStringExtra("package")!!, graph.desktop.options(display)).toString()
+            }
+            "android_json" -> {
+                graph.config.take(mapOf(ConfigFile.ANDROID to intent.getStringExtra("content")!!.toByteArray()), null, null)
+                graph.applySettings()
+                "ok"
+            }
+            else -> {
+                val state = graph.desktop.state.value
+                JSONObject().put("allowed", state.allowed).put("active", state.active).put("monitor", state.monitor ?: -1).toString()
+            }
+        }
+        setResult(1, answer, null)
+    }
+}

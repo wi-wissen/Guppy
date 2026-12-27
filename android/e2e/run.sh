@@ -370,6 +370,10 @@ say "The app dies while the internet is blocked"
 with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" crash
 until_ 60 answers
 
+say "Desktop mode with a monitor"
+with_python desktop.py "$KEYS/school" e2e-01 "$VICTIM"
+until_ 60 reset_done
+
 say "Update without data loss"
 timeout 60 adb push "$GUPPY_APK_NEXT" /sdcard/Download/next.apk >/dev/null 2>&1
 do_ install --es file /sdcard/Download/next.apk >/dev/null
