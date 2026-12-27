@@ -7,7 +7,7 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
-import android.os.Looper
+import android.os.HandlerThread
 import android.view.Display
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -19,7 +19,9 @@ import java.util.ArrayDeque
 
 /** Carries out what a teacher does who controls the tablet, through the accessibility service. */
 class InputInjector(private val service: AccessibilityService) {
-    private val main = Handler(Looper.getMainLooper())
+    /** Not the main thread: an app in front that does not answer may hold up a question to it for seconds. */
+    private val thread = HandlerThread("remote-input").apply { start() }
+    private val hand = Handler(thread.looper)
 
     // Android runs one gesture at a time and cancels the running one when the next arrives.
     private val waiting = ArrayDeque<GestureDescription>()
@@ -30,7 +32,7 @@ class InputInjector(private val service: AccessibilityService) {
     var display: Int = Display.DEFAULT_DISPLAY
 
     fun input(event: RemoteInput) {
-        main.post {
+        hand.post {
             when (event) {
                 is RemoteInput.Tap -> gesture(listOf(event.x to event.y), TAP_MS)
                 is RemoteInput.LongPress -> gesture(listOf(event.x to event.y), LONG_PRESS_MS)
@@ -64,13 +66,13 @@ class InputInjector(private val service: AccessibilityService) {
                 val shown = node.refresh() && node.content().length == length
                 if (shown || SystemClock.uptimeMillis() >= end) {
                     // The app may still have to draw what Enter then sends.
-                    main.postDelayed({ settling = false; nextKey() }, FRAME_MS)
+                    hand.postDelayed({ settling = false; nextKey() }, FRAME_MS)
                 } else {
-                    main.postDelayed(this, FRAME_MS)
+                    hand.postDelayed(this, FRAME_MS)
                 }
             }
         }
-        main.post(look)
+        hand.post(look)
     }
 
     private fun gesture(points: List<Pair<Int, Int>>, durationMs: Long) {
@@ -94,7 +96,7 @@ class InputInjector(private val service: AccessibilityService) {
             override fun onCompleted(description: GestureDescription?) = finished()
             override fun onCancelled(description: GestureDescription?) = finished()
         }
-        if (!service.dispatchGesture(gesture, done, main)) finished()
+        if (!service.dispatchGesture(gesture, done, hand)) finished()
     }
 
     private fun finished() {
@@ -192,11 +194,15 @@ class InputInjector(private val service: AccessibilityService) {
 
     /** The teacher has stopped controlling the tablet: what still waits would go to whatever is in front now. */
     fun forget() {
-        main.post {
+        hand.post {
             typed = null
             keys.clear()
             waiting.clear()
         }
+    }
+
+    fun close() {
+        thread.quitSafely()
     }
 
     /** The hint of an empty field is not its content. */
