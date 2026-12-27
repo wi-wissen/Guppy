@@ -30,6 +30,7 @@
         <item quantity="other">Ordner %1$s, %2$d Einträge</item>
     </plurals>
     <string name="start_limited">Von der Lehrkraft eingeschränkt</string>
+    <string name="start_limited_until">Von der Lehrkraft eingeschränkt bis %1$s</string>
     <string name="start_guest">Gast</string>
     <string name="start_teacher">Lehrertablet</string>
     <string name="start_reset">Zurücksetzen</string>
@@ -80,6 +81,9 @@
     <string name="wifi_hint">Das Tablet kennt nur dieses Netz. Speichern verbindet sofort.</string>
     <string name="apps_check">Nach Updates suchen</string>
     <string name="apps_checking">Suche läuft …</string>
+    <string name="apps_home">Auf dem Startbildschirm der Schule, aber nicht hier</string>
+    <string name="apps_home_app">nicht installiert oder nicht erlaubt</string>
+    <string name="apps_home_page">steht nicht in den Lesezeichen</string>
     <string name="apps_none">In der android.json stehen keine Apps.</string>
     <string name="app_current">Aktuell</string>
     <string name="app_updated">Aktualisiert</string>

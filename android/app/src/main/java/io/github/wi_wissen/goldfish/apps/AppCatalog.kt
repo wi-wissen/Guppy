@@ -47,7 +47,8 @@ class AppCatalog(private val context: Context) {
         Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")).addCategory(Intent.CATEGORY_BROWSABLE),
     ).filter { it !in notOffered }
 
-    private fun offered(): List<String> =
+    /** What anybody finds on a start screen without a layout of the school. */
+    fun offered(): List<String> =
         query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it !in hidden() }
 
     /** The settings, the app store and the keyboard are not for pupils and must not be emptied. */

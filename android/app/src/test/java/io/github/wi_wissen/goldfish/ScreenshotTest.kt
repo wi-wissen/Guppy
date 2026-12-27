@@ -111,6 +111,7 @@ class ScreenshotTest {
             AppRow("org.example.app", "org.example.app", null, AppResult.WRONG_SIGNER),
         ),
         updating = true, selfUpdate = AppResult.CURRENT,
+        homeWithout = listOf("org.example.other", "https://old.example.org"),
         kioskPackages = setOf("a"), kioskEnabled = true,
         kioskChoices = listOf(KioskChoice("a", "LocalSend"), KioskChoice("c", "Chrome"), KioskChoice("b", "GeoGebra")),
         rules = listOf(

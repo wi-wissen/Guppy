@@ -22,6 +22,7 @@ import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.admin.SchoolBrowser
+import io.github.wi_wissen.goldfish.admin.SchoolHome
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppCatalog
@@ -72,8 +73,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 /** Builds the parts of the app once per process and connects them. */
@@ -99,7 +102,7 @@ class AppGraph(
     val policies = PolicyManager(control, state, box, context.packageName, ::bootCount)
     val catalog = AppCatalog(context)
     val shortcuts = Shortcuts(context)
-    val kiosk = KioskController(control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope) {
+    val kiosk: KioskController = KioskController(control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope, { schoolHome.apply(alsoOpen = it) }) {
         catalog.isInstalled(it)
     }
 
@@ -170,6 +173,13 @@ class AppGraph(
         mayHide = { reset.status.value is ResetState.Idle },
     )
     val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
+    private val schoolHome: SchoolHome = SchoolHome(
+        control, state,
+        { config.settings()?.takeIf { it.device?.role == DeviceRole.PUPIL }?.android?.home },
+        catalog::offered, catalog::browsers,
+        kiosk = { kiosk.screen.value.kiosk.orEmpty() },
+        pausedElsewhere = { blocks.paused() },
+    )
 
     private val resetSteps = ResetSteps(
         control = control,
@@ -219,6 +229,7 @@ class AppGraph(
         onInstalled = {
             appSettings.apply()
             blocks.onInstalled()
+            schoolHome.apply()
             scope.launch { chooseBrowser() }
         },
     )
@@ -266,6 +277,7 @@ class AppGraph(
         keepAccessibility()
         scope.launch {
             blocks.restore()
+            launch { merge(blocks.active, kiosk.screen.map { it.kiosk }.distinctUntilChanged()).drop(1).collect { schoolHome.apply() } }
             val afterSetup = state.policiesPending
             applySettings()
             state.policiesPending = false
@@ -296,6 +308,7 @@ class AppGraph(
         settingsGuard.close() // or open them, for example after the change to a teacher tablet
         appSettings.apply()
         kiosk.setPermanent(settings.android.kiosk)
+        schoolHome.apply()
         pupil.refresh()
         desktop.refresh()
         look.start()
@@ -326,6 +339,7 @@ class AppGraph(
             showHome()
             appSettings.apply()
             kiosk.setPermanent(settings.android.kiosk)
+            schoolHome.apply()
             reset.start()
             delay(USB_LOCK_DELAY_MS) // the installer still has to read the answer
             policies.lockUsb()
@@ -361,6 +375,7 @@ class AppGraph(
         teacher.end()
         files.end()
         blocks.liftAll()
+        schoolHome.releaseAll()
         appSettings.clear()
         browser.showAll()
         kiosk.stop()

@@ -116,6 +116,8 @@ data class AdminState(
     val wifiOpen: Boolean = false,
     val wifiHidden: Boolean = false,
     val apps: List<AppRow> = emptyList(),
+    /** What android.json puts on the start screen and this tablet leaves out. */
+    val homeWithout: List<String> = emptyList(),
     val updating: Boolean = false,
     val selfUpdate: AppResult? = null,
     val kioskEnabled: Boolean = false,
@@ -423,6 +425,10 @@ private fun AppsPage(state: AdminState, actions: AdminActions) {
                 ?: stringResource(if (app.version == null) R.string.app_missing else R.string.app_installed)
             StatusRow(app.label, listOfNotNull(app.version, text).joinToString(" · "), app.result?.ok ?: (app.version != null))
         }
+    }
+    if (state.homeWithout.isNotEmpty()) {
+        Text(stringResource(R.string.apps_home), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
+        Group { state.homeWithout.forEach { StatusRow(it, stringResource(if ("://" in it) R.string.apps_home_page else R.string.apps_home_app), false) } }
     }
     Group {
         StatusRow(

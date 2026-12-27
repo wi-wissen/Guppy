@@ -45,6 +45,8 @@ class KioskController(
     private val bootCount: () -> Int,
     private val now: () -> Long,
     private val scope: CoroutineScope,
+    /** Before these apps open: some may be paused. */
+    private val beforeOpen: (Set<String>) -> Unit = { },
     private val isInstalled: (String) -> Boolean,
 ) {
     private val rule = MutableStateFlow(ScreenRule())
@@ -110,6 +112,7 @@ class KioskController(
 
     private fun update(next: ScreenRule) {
         // This app always stays on the list: Android closes the screens of an app it takes off.
+        if (next.kiosk != null && next.kiosk != rule.value.kiosk) beforeOpen(next.kiosk)
         val packages = next.kiosk.orEmpty() + ownPackage
         val features = if (next.held || next.covered) HELD_FEATURES else KIOSK_FEATURES
         try {

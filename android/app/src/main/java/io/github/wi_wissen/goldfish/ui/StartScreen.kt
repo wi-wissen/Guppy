@@ -165,10 +165,10 @@ data class StartState(
     val home: HomeLayout? = null,
     /** False: there is nothing but the start screen. */
     val allApps: Boolean = true,
-    /** A teacher has limited the tablet to what is here. */
-    val limited: Boolean = false,
+    /** The kiosk comes from a teacher in the classroom, for now. */
+    val byTeacher: Boolean = false,
 ) {
-    val hasDrawer get() = allApps && !kiosk && !limited
+    val hasDrawer get() = allApps && !kiosk
 }
 
 class StartActions(
@@ -393,8 +393,7 @@ private fun Glance(state: StartState, actions: StartActions, margin: Dp, reset: 
                 FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val who = state.user ?: stringResource(if (state.teacher) R.string.start_teacher else R.string.start_guest)
                     Text(stringResource(R.string.start_who_where, who, state.deviceName), color = color, style = MaterialTheme.typography.bodyLarge)
-                    if (state.limited) Text(stringResource(R.string.start_limited), color = color, style = MaterialTheme.typography.bodyLarge)
-                    if (state.kiosk) KioskMark(state.kioskUntil, actions, reset)
+                    if (state.kiosk) KioskMark(state.byTeacher, state.kioskUntil, actions, reset)
                     BlockMarks(state.blocks, color)
                 }
             }
@@ -404,7 +403,7 @@ private fun Glance(state: StartState, actions: StartActions, margin: Dp, reset: 
 
 /** In the kiosk there are no settings. What an admin needs is behind this mark. */
 @Composable
-private fun KioskMark(until: String?, actions: StartActions, reset: () -> Unit) {
+private fun KioskMark(byTeacher: Boolean, until: String?, actions: StartActions, reset: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         Surface(
@@ -416,7 +415,12 @@ private fun KioskMark(until: String?, actions: StartActions, reset: () -> Unit) 
             Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Lock, null, Modifier.size(16.dp))
                 Text(
-                    if (until == null) stringResource(R.string.start_kiosk) else stringResource(R.string.start_kiosk_until, until),
+                    when {
+                        byTeacher && until != null -> stringResource(R.string.start_limited_until, until)
+                        byTeacher -> stringResource(R.string.start_limited)
+                        until != null -> stringResource(R.string.start_kiosk_until, until)
+                        else -> stringResource(R.string.start_kiosk)
+                    },
                     Modifier.padding(start = 6.dp),
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -468,7 +472,7 @@ private fun Grid(places: List<Place>, settings: Place?, state: StartState, actio
         val pager = rememberPagerState { pages.size }
         // A few stand at the bottom, within reach. Full pages all begin at the same height.
         Column(Modifier.fillMaxSize(), Arrangement.Bottom, Alignment.CenterHorizontally) {
-            if (state.apps.isEmpty() && state.bookmarks.isEmpty() && !state.limited) {
+            if (state.apps.isEmpty() && state.bookmarks.isEmpty()) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Text(
                         stringResource(R.string.start_no_apps),

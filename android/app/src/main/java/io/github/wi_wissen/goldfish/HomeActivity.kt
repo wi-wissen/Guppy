@@ -40,6 +40,7 @@ import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.Style
+import io.github.wi_wissen.goldfish.config.WebAddress
 import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.kiosk.followScreenRule
@@ -334,21 +335,27 @@ open class HomeActivity : ComponentActivity() {
             only = kiosk != null,
         )
         val teacher = settings.device.role == DeviceRole.TEACHER
+        // The start page itself may be what a kiosk allows. It keeps its folders then.
+        val home = settings.android.home?.takeIf { kiosk == null || kiosk == it.items.toSet() }
+        val allApps = home?.allApps != false || teacher
+        val named = home?.items?.mapTo(HashSet(), WebAddress::key).orEmpty()
         Page.Start(
             StartState(
                 deviceName = settings.device.name,
                 teacher = teacher,
                 time = clockTime(this@HomeActivity),
                 date = longDate(),
-                apps = apps.map { app ->
+                apps = apps.filter { allApps || it.packageName in named }.map { app ->
                     val icon = icons.getOrPut(app.packageName) { maker.of(app.packageName, app.icon) }
                     StartTile(app.packageName, app.label, icon, shortcuts[app.packageName].orEmpty())
                 },
-                bookmarks = if (kiosk != null) emptyList() else settings.desktop?.bookmarks.orEmpty().map { page ->
+                bookmarks = if (kiosk != null) emptyList() else settings.desktop?.bookmarks.orEmpty().filter { allApps || WebAddress.key(it.url) in named }.map { page ->
                     val host = Uri.parse(page.url).host.orEmpty()
                     StartTile(page.url, page.title, icons.getOrPut("${page.url} ${page.title}") { maker.of(host, letterPicture(resources, page.title, host)) })
                 },
                 kiosk = kiosk != null,
+                home = home,
+                allApps = allApps,
                 kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
                 lockMissing = teacher && !graph.control.isScreenLockSet,
                 classroom = graph.teacher.isAvailable,

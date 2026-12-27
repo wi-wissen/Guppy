@@ -162,6 +162,7 @@ class AdminActivity : ComponentActivity() {
                     updates.results[app.packageName],
                 )
             },
+            homeWithout = settings?.android?.home?.missing(labels.keys, settings.desktop?.bookmarks.orEmpty().map { it.url }).orEmpty(),
             updating = updates.running,
             selfUpdate = updates.results[packageName],
             kioskEnabled = kiosk?.enabled ?: false,

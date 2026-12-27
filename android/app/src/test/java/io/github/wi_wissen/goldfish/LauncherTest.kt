@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -23,13 +24,17 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.apps.Shortcut
 import io.github.wi_wissen.goldfish.apps.Shortcuts
+import io.github.wi_wissen.goldfish.config.HomeEntry
+import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.look.Look
 import io.github.wi_wissen.goldfish.look.Pictures
+import io.github.wi_wissen.goldfish.ui.DesktopScreen
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.LocalOrigin
 import io.github.wi_wissen.goldfish.ui.StartActions
@@ -223,6 +228,126 @@ class LauncherTest {
         val icon = origin!!
         assertEquals(60f, icon.width, 0.5f)
         assertEquals(60f, icon.height, 0.5f)
+    }
+
+    private fun app(label: String) = samples.apps.first { it.label == label }.packageName
+
+    private val layout = HomeLayout(
+        dock = listOf(app("Kiwix"), "https://LernSax.example.org/"),
+        grid = listOf(
+            HomeEntry.Folder("Physik und Medien", listOf(app("phyphox"), app("VLC"), "org.example.not.here", app("Wikipedia"), "https://schulwebsite.example.org", app("LocalSend"))),
+            HomeEntry.Item(app("AnkiDroid")),
+            HomeEntry.Folder("Nichts davon ist hier", listOf("org.example.not.here")),
+            HomeEntry.Item("https://nowhere.example.org"),
+        ),
+    )
+    private val school = start.copy(home = layout)
+
+    @Test
+    fun `the school puts apps and folders where it likes`() {
+        live(school)
+        listOf("Meine Dateien", "Kiwix", "LernSax").forEach { compose.onNodeWithContentDescription(it).assertIsDisplayed() }
+        listOf("Physik und Medien", "AnkiDroid", "Einstellungen").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.onNodeWithText("Nichts davon ist hier").assertDoesNotExist()
+        compose.onNodeWithText("VLC").assertDoesNotExist()
+        save("look-home")
+        drag(-450f)
+        compose.onNodeWithText("VLC").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a folder opens in place`() {
+        live(school)
+        val folder = compose.onNodeWithContentDescription("Ordner Physik und Medien, 5 Einträge")
+        folder.performClick()
+        compose.waitForIdle()
+        save("look-home-folder")
+        compose.onNodeWithText("AnkiDroid").assertDoesNotExist() // TalkBack stays inside
+        compose.onNodeWithText("Physik und Medien").assertIsDisplayed()
+        compose.onNodeWithText("Schulwebsite").performClick()
+        assertEquals(listOf("https://schulwebsite.example.org"), opened)
+        back()
+        compose.waitForIdle()
+        compose.onNodeWithText("VLC").assertDoesNotExist()
+        folder.performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("VLC").performTouchInput { longClick() }
+        compose.onNodeWithText("Audio").performClick()
+        assertEquals("org.videolan.vlc audio", opened.last())
+        home++
+        compose.waitForIdle()
+        compose.onNodeWithText("VLC").assertDoesNotExist()
+        folder.performClick()
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput { click(Offset(1200f, 100f)) } // beside it
+        compose.waitForIdle()
+        compose.onNodeWithText("VLC").assertDoesNotExist()
+        compose.onNodeWithText("AnkiDroid").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "de-w1280dp-h800dp-land-night-mdpi")
+    fun `a folder in the dark`() {
+        compose.setContent { GuppyTheme(true) { StartScreen(school.copy(backdrop = pictures.backdrop(Look().picture, true)), StartActions(), helped = false) } }
+        compose.onNodeWithText("Physik und Medien").performClick()
+        compose.waitForIdle()
+        save("look-home-folder-dark")
+    }
+
+    @Test
+    @Config(qualifiers = "de-w600dp-h960dp-port-mdpi", fontScale = 2f)
+    fun `a folder with large text`() {
+        live(school)
+        save("look-home-large-text")
+        compose.onNodeWithText("Physik und Medien").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("phyphox").assertIsDisplayed()
+        save("look-home-folder-large-text")
+    }
+
+    @Test
+    fun `a full folder has pages`() {
+        val all = many.apps.map { it.id }
+        live(many.copy(home = HomeLayout(grid = listOf(HomeEntry.Folder("Alles", all)))))
+        compose.onNodeWithText("Alles").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Anton").assertIsDisplayed()
+        save("look-home-folder-pages")
+        compose.onNodeWithText("Bettermarks").performTouchInput { swipeLeft(startX = 80f, endX = -180f) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Anton").assertIsNotDisplayed()
+        compose.onNodeWithText("Internet").assertIsDisplayed()
+    }
+
+    @Test
+    fun `without all apps there is nothing but the start screen`() {
+        live(school.copy(allApps = false), helped = true)
+        compose.onNodeWithContentDescription("Alle Apps").assertDoesNotExist()
+        drag(-450f)
+        search.assertDoesNotExist()
+        compose.onNodeWithText("AnkiDroid").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a teacher limits the tablet for a while`() {
+        live(start.copy(kiosk = true, byTeacher = true, kioskUntil = "10:30", settings = false, files = false, bookmarks = emptyList(), apps = start.apps.take(3)))
+        compose.onNodeWithText("Von der Lehrkraft eingeschränkt bis 10:30").assertIsDisplayed()
+        save("look-home-limited")
+        drag(-450f)
+        search.assertDoesNotExist()
+    }
+
+    @Test
+    fun `folders in the start menu of the desktop`() {
+        compose.setContent { GuppyTheme { DesktopScreen(school.copy(desktop = true, time = "09:41"), StartActions({ opened += it }), menuOpen = true) } }
+        compose.onNodeWithText("Kiwix").assertIsDisplayed()
+        compose.onNodeWithText("Physik und Medien").assertIsDisplayed()
+        save("desktop-menu-home")
+        compose.onNodeWithText("Physik und Medien").performClick()
+        compose.onNodeWithText("Kiwix").assertDoesNotExist()
+        save("desktop-menu-folder")
+        compose.onNodeWithText("phyphox").performClick()
+        assertEquals(listOf(app("phyphox")), opened)
     }
 
     @Test

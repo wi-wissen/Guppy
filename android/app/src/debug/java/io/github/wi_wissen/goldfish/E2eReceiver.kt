@@ -72,6 +72,14 @@ class E2eReceiver : BroadcastReceiver() {
                 graph.config.take(mapOf(ConfigFile.ANDROID to content.toString().toByteArray()), null, null)
                 graph.settingsGuard.close()
             }
+            "home" -> { // a folder with this app and nothing else, or without an app the start screen as before
+                val app = intent.getStringExtra("package")
+                val folder = JSONObject().put("folder", "E2E").put("items", JSONArray(listOf(app)))
+                val content = JSONObject().put("version", 1).put("kiosk", JSONObject().put("enabled", false).put("packages", JSONArray(listOfNotNull(app))))
+                if (app != null) content.put("home", JSONObject().put("grid", JSONArray(listOf(folder))).put("all_apps", false))
+                graph.config.take(mapOf(ConfigFile.ANDROID to content.toString().toByteArray()), null, null)
+                graph.applySettings()
+            }
             "desktop" -> graph.desktop.choose(intent.getBooleanExtra("on", true)) // an emulator has a keyboard
             "gaps" -> return graph.settingsGaps().toString()
             "label" -> return graph.context.packageManager.let { it.getApplicationInfo(intent.getStringExtra("package")!!, 0).loadLabel(it).toString() }

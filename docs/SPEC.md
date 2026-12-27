@@ -75,7 +75,7 @@ Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzel
 
 ### Startbildschirm der Schule
 
-`home` in `android.json` legt den Startbildschirm für alle Tablets der Schule fest: `dock` für die Leiste unten, `grid` für die Seiten, darin auch Ordner. Ein Eintrag ist eine App oder ein Lesezeichen. Was installiert ist, aber dort fehlt, steht nur in „Alle Apps“. Mit `"all_apps": false` gibt es „Alle Apps“ nicht, und nur die genannten Apps lassen sich öffnen. Was auf einem Tablet fehlt oder nicht erlaubt ist, entfällt dort und steht in der „Geräte-Einrichtung“.
+`home` in `android.json` legt den Startbildschirm für alle Tablets der Schule fest: `dock` für die Leiste unten, `grid` für die Seiten, darin auch Ordner. Ein Eintrag ist eine App oder ein Lesezeichen. Was installiert ist, aber dort fehlt, steht nur in „Alle Apps“. Mit `"all_apps": false` gibt es „Alle Apps“ nicht, und auf Schülertablets lassen sich nur die genannten Apps öffnen, auch nicht über Links. Steht ein Lesezeichen auf dem Startbildschirm, bleibt der Browser dafür offen. Was auf einem Tablet fehlt oder nicht erlaubt ist, entfällt dort und steht in der „Geräte-Einrichtung“.
 
 `app_sets` nennt Auswahlen wie „Klassenarbeit“, auf die eine Lehrkraft die Tablets aus dem Klassenraum beschränken kann. Die Regeln stehen in `android/config/API.md`.
 

@@ -416,6 +416,32 @@ sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 1
 check "afterwards they are closed again" until_ 10 led_back
 sh_ input keyevent HOME; sleep 1
 
+say "The start screen of the school"
+# Another app than the one in the folder, that the start screen offers too.
+other=$(tr ';' '\n' <<<"$offered" | cut -d= -f1 | grep -vxF "$VICTIM" | head -1)
+paused() { sh_ dumpsys package "$1" | grep -q 'suspended=true'; }
+runs() { ! paused "$1"; }
+do_ home --es package "$VICTIM" >/dev/null
+[ -z "$other" ] || check "what is not on it pauses ($other)" until_ 20 paused "$other"
+check "what is on it does not" runs "$VICTIM"
+do_ desktop --ez on false >/dev/null; sh_ input keyevent HOME
+folder() { words | grep -q 'Folder E2E'; }
+check "it has a folder" until_ 15 folder; shot 03-school
+sh_ input swipe 1280 700 1280 200 300; sleep 2; check "and no way to all apps" no_all_apps
+at=$(middle_of E2E); label=$(do_ label --es package "$VICTIM")
+# shellcheck disable=SC2086 # two numbers
+[ -z "$at" ] || sh_ input tap $at
+inside() { [ -n "$(middle_of "$label")" ]; }
+check "the folder opens" until_ 10 inside; shot 03-folder
+at=$(middle_of "$label")
+# shellcheck disable=SC2086 # two numbers
+[ -z "$at" ] || sh_ input tap $at
+check "and the app in it" until_ 20 on_top "$VICTIM"
+sh_ input keyevent HOME; sleep 1; check "home leads back, the folder is closed" until_ 10 folder
+do_ home >/dev/null
+[ -z "$other" ] || check "without a layout every app opens again" until_ 20 runs "$other"
+do_ desktop --ez on true >/dev/null; sleep 1
+
 say "Lock page"
 do_ lock >/dev/null
 locked() { [ "$(field "$(state)" locked_page)" = True ] && on_top HomeActivity; }

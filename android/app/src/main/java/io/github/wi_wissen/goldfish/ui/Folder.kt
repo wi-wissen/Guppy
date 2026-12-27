@@ -103,7 +103,7 @@ internal fun OpenFolder(folder: Place, from: Rect, closing: Boolean, state: Star
 @Composable
 private fun Inside(folder: Place, state: StartState, actions: StartActions, modifier: Modifier) {
     val scale = LocalDensity.current.fontScale
-    val cell = 108.dp * scale.coerceIn(1f, 1.5f)
+    val cell = 108.dp * scale.coerceIn(1f, 1.7f)
     val line = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() } * 2 + 60.dp + 24.dp
     BoxWithConstraints(
         modifier.semantics { paneTitle = folder.tile.label }.focusGroup()

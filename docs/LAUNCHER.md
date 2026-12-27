@@ -26,6 +26,8 @@ Google's own additions are not open; those lines are from general knowledge and 
 | Back in all apps | the sheet shrinks to 90 % with the finger | the same from Android 13 on | Android 11 and 12 have no such gesture |
 | Long press on an app | its shortcuts, at most four; app info, widgets, uninstall | its shortcuts, at most four | nothing may be changed; not in the kiosk |
 | Long press on the empty screen | wallpaper and style, widgets, home settings | "Hintergrund und Stil", which opens "Darstellung" | |
+| Folder | ground in the shape of the icons, the first four inside; opens in place with 3 × 3, name below | the same; two columns with large text | |
+| Folder on the screen | made by dragging | given by the school in `android.json` | |
 | Moving, removing, widgets | yes | none | the school arranges the screen, the same for everyone |
 | Opening | the app grows out of its icon | the same, with the motion Launcher3 uses without rights of the system | |
 | Closing | the app shrinks into its icon | Android's own motion for closing | needs `CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS`, which only the system's launcher gets |

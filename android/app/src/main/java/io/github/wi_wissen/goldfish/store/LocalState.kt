@@ -76,6 +76,11 @@ class LocalState(context: Context) {
         get() = prefs.getStringSet("hidden_apps", null)?.toSet().orEmpty()
         set(value) = prefs.edit(commit = true) { putStringSet("hidden_apps", value) }
 
+    /** The apps that SchoolHome has paused. */
+    var pausedApps: Set<String>
+        get() = prefs.getStringSet("paused_apps", null)?.toSet().orEmpty()
+        set(value) = prefs.edit(commit = true) { putStringSet("paused_apps", value) }
+
     /** The apps that have managed settings from here. */
     var settledApps: Set<String>
         get() = prefs.getStringSet("settled_apps", null)?.toSet().orEmpty()
