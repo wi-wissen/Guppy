@@ -76,7 +76,12 @@ private inline fun strictDecode(raw: ByteArray, offset: Int, charset: Charset, o
  * A JSON parser that knows the line of every value and reports the same errors at the same places as
  * Python's json module, which Goldfish OS uses. Recursion is limited by [MAX_DEPTH].
  */
-internal class JsonParser private constructor(private val file: String, private val text: String) {
+internal class JsonParser private constructor(
+    private val file: String,
+    private val text: String,
+    /** No key twice, no NaN or Infinity. */
+    private val strict: Boolean,
+) {
     private var pos = 0
     private var lineOfScanned = 1
     private var scanned = 0
@@ -85,14 +90,14 @@ internal class JsonParser private constructor(private val file: String, private 
         const val MAX_DEPTH = 64
 
         /** Throws [ProblemException]. */
-        fun parse(file: String, raw: ByteArray): Node {
+        fun parse(file: String, raw: ByteArray, strict: Boolean = false): Node {
             val text = decodeText(file, raw).replace("\r\n", "\n")
             if (text.all(::isPythonSpace)) {
                 throw ProblemException(
                     Problem(file, 0, ProblemCode.EMPTY_FILE, "the file is empty.", "die Datei ist leer."),
                 )
             }
-            val parser = JsonParser(file, text)
+            val parser = JsonParser(file, text, strict)
             parser.skipSpace()
             val root = parser.value(1)
             parser.skipSpace()
@@ -183,7 +188,9 @@ internal class JsonParser private constructor(private val file: String, private 
                         "hier fehlt ein Name in Anführungszeichen (ein Komma zu viel?)",
                     )
                 }
+                val keyAt = pos
                 val key = string()
+                if (strict && key in entries) fail(keyAt, "a name twice", "ein Name doppelt")
                 skipSpace()
                 if (!at(':')) {
                     fail(pos, "expected a colon after the name", "hier fehlt ein Doppelpunkt nach dem Namen")
@@ -228,6 +235,7 @@ internal class JsonParser private constructor(private val file: String, private 
             take("true") -> Node.Bool(line, true)
             take("false") -> Node.Bool(line, false)
             take("null") -> Node.Null(line)
+            strict -> null
             // Python's json takes these three as numbers too.
             take("NaN") -> Node.Num(line, "nan", Double.NaN)
             take("Infinity") -> Node.Num(line, "inf", Double.POSITIVE_INFINITY)
