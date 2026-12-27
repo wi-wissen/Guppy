@@ -203,6 +203,8 @@ only_the_website("one website")
 shot("blocks-2-website")
 teacher.send(cmd="kiosk", set="Only lessons", minutes=5)
 check("a list of one website", teacher.becomes("kiosk_set", "Only lessons") and teacher.state.get("kiosk_addresses") == [PAGE], teacher.state)
+# The window of before is closed, so the website has to load once more.
+shell(f"am broadcast -n {APP}/.E2eWebReceiver --ez close true")
 Web.asked.clear()
 only_the_website("the list")
 teacher.send(cmd="kiosk", packages=[])
