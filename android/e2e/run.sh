@@ -23,8 +23,8 @@ bad() { failed=$((failed + 1)); printf 'FAIL  %s\n' "$1"; [ -z "${2:-}" ] || pri
 check() { local name=$1; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else bad "$name" "$*"; explain; fi; }
 # What was in front and what the app wrote, because nobody can look at the emulator afterwards.
 explain() {
-    sh_ dumpsys activity activities | grep -E -A2 'ResumedActivity|LockTaskController|mLockTaskModeTasks' | grep -v rootWasReset | head -14 | sed 's/^ */      | /'
-    sh_ "logcat -d -v time -s Guppy:* GuppyE2e:* AndroidRuntime:E ActivityTaskManager:E LockTaskController:* MediaProjectionManagerService:* MediaProjectionPermissionActivity:* WifiConfigManager:E" | tail -25 | cut -c1-260 | sed 's/^/      > /'
+    sh_ dumpsys activity activities | grep -E -A2 'ResumedActivity|mLockTaskModeTasks' | grep -v rootWasReset | head -9 | sed 's/^ */      | /'
+    sh_ "logcat -d -v time -s Guppy:* GuppyE2e:* AndroidRuntime:E ActivityTaskManager:E LockTaskController:* MediaProjectionManagerService:* MediaProjectionPermissionActivity:* ActivityManager:I" | grep -vE "ActivityManager.*(Start proc|Background|Slow|START|Flag|Displayed)" | grep -vE "beginning of" | tail -40 | cut -c1-260 | sed 's/^/      > /'
 }
 # has <name> <text> <regular expression>
 has() { if grep -Eq -- "$3" <<<"$2"; then ok "$1"; else bad "$1" "no match for /$3/ in: $(head -c 600 <<<"$2")"; fi; }
@@ -87,6 +87,8 @@ finish_logs() {
     printf '\n%d checks passed, %d failed (API %s)\n' "$passed" "$failed" "${API:-?}" | tee "$OUT/summary.txt"
 }
 trap finish_logs EXIT
+# A process that crashed and came back must not stay unnoticed.
+no_crash() { hasnot "$1: the app has not crashed" "$(sh_ "logcat -d -b crash -v brief" | grep -A12 wi_wissen)" 'FATAL'; }
 
 timeout 180 adb wait-for-device
 until_ 180 booted
@@ -244,6 +246,8 @@ check "ran" until_ 180 reset_again
 traces_gone "on demand"
 to_start_screen
 
+no_crash "before the restart"
+
 say "Restart"
 traces
 sleep 2
@@ -289,6 +293,8 @@ adb forward tcp:47100 tcp:47100 >/dev/null
 with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM"
 shot 07-after-classroom
 until_ 60 reset_done
+
+no_crash "after the restart"
 
 say "Update without data loss"
 timeout 60 adb push "$GUPPY_APK_NEXT" /sdcard/Download/next.apk >/dev/null 2>&1

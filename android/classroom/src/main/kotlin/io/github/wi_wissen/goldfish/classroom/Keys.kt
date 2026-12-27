@@ -2,36 +2,52 @@
 package io.github.wi_wissen.goldfish.classroom
 
 import io.github.wi_wissen.goldfish.config.SchoolKey
-import org.apache.sshd.certificate.OpenSshCertificateBuilder
-import org.apache.sshd.common.config.keys.KeyUtils
-import org.apache.sshd.common.config.keys.OpenSshCertificate
-import org.apache.sshd.common.config.keys.PublicKeyEntry
-import org.apache.sshd.common.signature.BuiltinSignatures
-import org.apache.sshd.common.util.buffer.ByteArrayBuffer
-import org.apache.sshd.common.util.security.SecurityUtils
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
-import org.bouncycastle.jce.provider.BouncyCastleProvider
+import java.io.File
 import java.security.KeyPair
 import java.security.PublicKey
 import java.security.SecureRandom
 import java.security.Security
 import java.time.Instant
 import java.util.Base64
+import org.apache.sshd.certificate.OpenSshCertificateBuilder
+import org.apache.sshd.common.config.keys.KeyUtils
+import org.apache.sshd.common.config.keys.OpenSshCertificate
+import org.apache.sshd.common.config.keys.PublicKeyEntry
+import org.apache.sshd.common.signature.BuiltinSignatures
+import org.apache.sshd.common.util.OsUtils
+import org.apache.sshd.common.util.buffer.ByteArrayBuffer
+import org.apache.sshd.common.util.io.PathUtils
+import org.apache.sshd.common.util.security.SecurityUtils
+import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
+import org.bouncycastle.jce.provider.BouncyCastleProvider
 
 /** The cryptography of this module: Bouncy Castle, complete. */
 public object ClassroomCrypto {
     /**
      * Call once, before the first [PupilService] or [Classroom]. Android's own provider "BC" is a cut-down
      * one without Ed25519; this puts the complete Bouncy Castle in its place, in this process.
+     *
+     * [home]: a folder of the app. Android has no home folder, and Apache MINA SSHD does not start without one
+     * although nothing is ever read from it. Null keeps the one of the system, for tests on a PC.
      */
     @Synchronized
-    public fun install() {
+    @JvmOverloads
+    public fun install(home: File? = null) {
+        if (home != null) {
+            val path = home.toPath()
+            OsUtils.setAndroid(true)
+            OsUtils.setCurrentUser(ANDROID_USER)
+            OsUtils.setCurrentWorkingDirectoryResolver { path }
+            PathUtils.setUserHomeFolderResolver { path }
+        }
         val present = Security.getProvider(BouncyCastleProvider.PROVIDER_NAME)
         if (present is BouncyCastleProvider) return
         val position = Security.getProviders().indexOf(present) + 1
         if (present != null) Security.removeProvider(BouncyCastleProvider.PROVIDER_NAME)
         if (position > 0) Security.insertProviderAt(BouncyCastleProvider(), position) else Security.addProvider(BouncyCastleProvider())
     }
+
+    private const val ANDROID_USER = "guppy"
 }
 
 /** An Ed25519 key of this tablet. Make it once and keep [seed] encrypted. */

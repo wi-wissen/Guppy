@@ -2,6 +2,7 @@
 package io.github.wi_wissen.goldfish.server
 
 import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.CryptHash
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.config.NetworkConfig
 import io.github.wi_wissen.goldfish.config.ServerConfig
@@ -131,7 +132,9 @@ class SchoolServerTest {
             assertNull(first.problem)
             assertEquals("testing", first.updates)
             val update = first.settings!!
-            // Neither the hashes of the admin password nor what tablets do not have.
+            assertTrue(CryptHash.verify(server.adminPassword, update.adminPasswordHash!!))
+            assertFalse(update.adminPasswordHash in update.toString())
+            // Not what tablets do not have.
             assertEquals(setOf(ConfigFile.NETWORK, ConfigFile.CLASSROOM), update.files.keys)
             val network = GoldfishConfig.parse(ConfigFile.NETWORK, update.files.getValue(ConfigFile.NETWORK)).getOrNull() as NetworkConfig
             assertEquals("Schüler \"A\"" to "example WLAN 1", network.wifi?.ssid to network.wifi?.password)
@@ -145,6 +148,7 @@ class SchoolServerTest {
             File(server.directory, "config/wallpaper.jpg").writeBytes(picture)
             server.config("desktop.json", """{"version":1,"wallpaper":"own.jpg"}""")
             val second = sync.run(state, null, inventory).settings!!
+            assertNull("the same password is not offered again", second.adminPasswordHash)
             assertEquals(setOf(ConfigFile.DESKTOP), second.files.keys)
             assertArrayEquals(picture, second.wallpaper)
             state = state.applied(second)
@@ -159,6 +163,38 @@ class SchoolServerTest {
             val broken = sync.run(state, null, inventory)
             assertEquals(ServerProblem.BAD_SETTINGS, broken.problem?.problem)
             assertNull(broken.settings)
+        }
+    }
+
+    @Test
+    fun takesOverAChangedAdminPassword() {
+        SchoolServerProcess().use { server ->
+            server.state("settings.json", """{"distribute":true}""")
+            fun shadow(hash: String) = File(server.directory, "shadow").writeText("admin:$hash:1:0:99999:7:::\n")
+            val first = sync.run(paired(server), null, inventory)
+            val state = first.state.applied(first.settings!!)
+
+            shadow(YESCRYPT)
+            val changed = sync.run(state, null, inventory).settings!!
+            assertTrue(changed.files.isEmpty())
+            assertTrue(CryptHash.verify("geheim", changed.adminPasswordHash!!))
+            assertEquals("not applied: offered again", YESCRYPT, sync.run(state, null, inventory).settings?.adminPasswordHash)
+
+            // A kind the tablet cannot check: it keeps the password it has, everything else goes on.
+            shadow("\$2b\$12\$" + "a".repeat(53))
+            server.config("network.json", """{"version":1}""")
+            val unknown = sync.run(state.applied(changed), null, inventory)
+            assertNull(unknown.problem)
+            assertNull(unknown.settings!!.adminPasswordHash)
+            assertEquals(setOf(ConfigFile.NETWORK), unknown.settings.files.keys)
+            val kept = ServerState.parse(unknown.state.applied(unknown.settings).toBytes())
+            assertTrue(kept.keepsOldAdminPassword)
+            assertFalse(state.applied(changed).keepsOldAdminPassword)
+
+            shadow(YESCRYPT)
+            val back = sync.run(kept, null, inventory)
+            assertEquals(YESCRYPT, back.settings?.adminPasswordHash)
+            assertFalse(back.state.applied(back.settings!!).keepsOldAdminPassword)
         }
     }
 
@@ -291,5 +327,10 @@ class SchoolServerTest {
             assertFalse("example-mia" in server.log)
             assertNotEquals("", server.log)
         }
+    }
+
+    private companion object {
+        /** What Goldfish OS writes for the password "geheim". */
+        const val YESCRYPT = "\$y\$j9T\$F5Jx5fExrKuPp53xLKQ..1\$iLMagHjBvrahXhlULvb9yW5faxBRfc3sREKM24WCe2C"
     }
 }
