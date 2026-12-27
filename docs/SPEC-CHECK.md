@@ -10,7 +10,7 @@ Stand 27. Dezember 2026: `main` (f8a232b) mit den offenen Pull Requests #16 und 
 | ≠ | anders als beschrieben, mit Grund |
 | ✗ | fehlt |
 
-Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `qr.sh`, `school.py` laufen im Emulator mit Android 11 und 16
+Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.py`, `blocks.py`, `pupil.py`, `qr.sh`, `school.py` laufen im Emulator mit Android 11 und 16
 (`android/e2e`). Namen auf `Test` sind Tests ohne Android oder mit nachgebildetem Android.
 
 ## Was fehlt oder offen ist, nach Wichtigkeit
@@ -29,9 +29,9 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `qr.sh`, `
    kann ein Goldfish-Lehrerrechner Tablets sehen, steuern und sperren, aber weder zurücksetzen noch in den Kiosk schicken.
 7. ○ **Echtes F-Droid.** Installation und Update aus F-Droid und von fester Adresse belegt `apps.py` im Emulator, aber mit
    nachgestellten Servern; vom echten f-droid.org wurde nie geladen.
-8. ○ **Wirkung einzelner Sperren.** Der Webfilter in Chrome und die Sperre von LocalSend sind nur geschaltet, nicht an den Apps geprüft.
-   USB-Speicher und Mediengeräte: Die Regel ist gesetzt, ein Stick war nie angesteckt. Dass alle Sperren beim Neustart enden,
-   prüft nur `BlocksTest`.
+8. ○ **Sperren an echten Geräten.** `blocks.py` belegt sie im Emulator mit Chrome, einer Ersatz-App unter dem Namen von LocalSend
+   und einem simulierten USB-Stick. Offen sind das echte LocalSend, ein echter Stick, Mediengeräte (Regel gesetzt, nie eines
+   angesteckt) und Chromes Inkognito-Modus.
 
 ## Grundsätze und Aufbau
 
@@ -51,9 +51,9 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `qr.sh`, `
 | Anforderung | | Beleg oder Grund |
 | --- | --- | --- |
 | Abdeckung, Apps leeren, Speicher leeren, danach Startbildschirm | ✓ | `run.sh` „Finish“, „Reset on demand“, „Restart“ |
-| Browser leeren | ○ | im selben Schritt wie alle Apps, mit einem echten Browserverlauf nie geprüft |
+| Browser leeren | ✓ | `pupil.py`: Verlauf in Chrome ist weg |
 | Helligkeit | ✓ | `run.sh` „brightness is back“ |
-| Hintergrundbild, Lautstärke, WLAN | ○ | Schritt läuft im Emulator ohne Fehler, das Ergebnis prüft nur `ResetTest` |
+| Hintergrundbild, Lautstärke, WLAN | ✓ | `pupil.py`: alle drei sind wie vorher, ein fremdes WLAN ist weg |
 | Zurücksetzen vom Startbildschirm und aus dem Klassenraum | ✓ | `run.sh`, `classroom.py` „reset“ |
 | Bleiben Dateien übrig, öffnet das Tablet nicht | ≠ | zusätzlich, damit niemand fremde Dateien findet; `run.sh` „the tablet stays closed“ |
 | Sperren gegen Reset, abgesicherten Modus, Benutzer, Konten, Debugging | ✓ | `run.sh`: jede Regel vom System bestätigt, „no new users“, „USB debugging was blocked“ |
@@ -61,7 +61,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `qr.sh`, `
 | Apps nur durch die App | ✓ | `run.sh` „no other installations“, „not removable“ |
 | App nicht beendbar | ✓ | `run.sh` „every rule was accepted“, „comes back after a crash“ |
 | Kiosk für eine Stunde, aus dem Klassenraum | ✓ | `run.sh` „Kiosk“, `classroom.py` „kiosk“, `PolicyTest` |
-| Kiosk dauerhaft aus `android.json` | ○ | `PolicyTest`; im Emulator nur der befristete |
+| Kiosk dauerhaft aus `android.json` | ✓ | `pupil.py`, auch nach einem Neustart |
 | Apps aus F-Droid und von fester Adresse, Signatur | ✓ | `apps.py` mit nachgestellten Servern |
 | Zufällige Wartezeit vor dem Laden | ○ | `UpdaterTest` durchläuft sie, prüft aber nicht, dass gewartet wird |
 | Apps vom Schulserver | ✗ | siehe oben, Nr. 5 |
@@ -97,23 +97,23 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `qr.sh`, `
 | Finden, Verbindung, Anmeldung, Ausweis, Kanäle | ✓ | `finding.py`: Avahi findet das Tablet im Emulator, auch nach einem Netzausfall; `AvahiTest`, `MdnsTest`, `SshTest`, `LinkInteropTest`. Ob ein echter Access Point Multicast durchlässt, zeigt erst der Gerätetest |
 | Felder und Befehle in Goldfish OS | ○ | Entwurf goldfish-os#7 mit Tests, nicht übernommen |
 | Aufnahme ohne Abfrage, keine ohne Lehrergerät | ✓ | `run.sh`, `classroom.py` „the recording has ended“ |
-| Ersatz durch Einzelbilder der Bedienungshilfe | ○ | kein Test |
+| Ersatz durch Einzelbilder der Bedienungshilfe | ✓ | `pupil.py` „pictures come from the accessibility service“, ohne Frage an Schüler |
 | Übersicht: WebP, 480 Pixel, höchstens ein Bild pro Sekunde | ✓ | `classroom.py`, `PupilServiceTest` |
 | Große Ansicht: volle Auflösung, 5 Bilder pro Sekunde, 1 Mbit/s | ✓ | `classroom.py`, `UntrustedBytesTest` |
 | Tippen und Text, `Esc` | ✓ | `classroom.py` |
-| Wischen, langes Drücken | ○ | `InputTranslatorTest`; im Emulator nicht ausgelöst |
+| Wischen, langes Drücken | ✓ | `pupil.py`, `InputTranslatorTest` |
 | „Geräte-Einrichtung“ bleibt für Lehrergeräte unsichtbar | ≠ | zusätzlich, wegen des Admin-Passworts; `classroom.py` |
 | Bildschirm sperren | ✓ | `run.sh` „Lock page“, `classroom.py` |
 | Internet sperren, Schulnetz bleibt | ✓ | `classroom.py`, `internet_block.py`. Stirbt der Sperrprozess, ist das Netz bis zu 5 s offen; ein Web-Proxy im Schulnetz gilt als „nicht gesperrt“ |
-| Webfilter in Chrome, kein Inkognito | ○ | `BlocksTest`, `WebfilterTest`; andere Browser pausieren so lange, weil sie die Liste nicht kennen |
-| LocalSend sperren | ○ | `BlocksTest` |
-| USB-Speicher und Mediengeräte sperren | ○ | `classroom.py`: Regel gesetzt und aufgehoben |
+| Webfilter in Chrome, kein Inkognito | ✓ | `blocks.py`: Sperrliste und Erlaubnisliste wirken nach wenigen Sekunden; andere Browser pausieren so lange, weil sie die Liste nicht kennen. Inkognito ○, nur `BlocksTest` |
+| LocalSend sperren | ✓ | `blocks.py` mit einer Ersatz-App: wird geschlossen und öffnet nicht mehr |
+| USB-Speicher und Mediengeräte sperren | ✓ | `blocks.py` mit simuliertem Stick. Steckt schon einer, gilt die Sperre erst, wenn er weg ist, und das Tablet meldet es so. Mediengeräte ○ |
 | Netzlaufwerke sperren | ✓ | `FilesTest` „locked drives“ |
-| Meldungen über „Fernansicht aktiv“ | ○ | `PupilServiceTest`; das Antippen auf Android prüft kein Test |
+| Meldungen über „Fernansicht aktiv“ | ✓ | `pupil.py`: angetippt, bei der Lehrkraft angekommen und dort gelöscht |
 | Bildschirm der Lehrkraft: Vollbild | ✓ | `classroom.py` „with the right picture“ |
-| Bildschirm der Lehrkraft: Fenster | ○ | `PupilServiceTest`, Bild der Ansicht |
-| Neu starten aus dem Klassenraum | ○ | `PupilServiceTest` |
-| Sperren enden beim Neustart | ○ | `BlocksTest`; im Emulator nicht über einen Neustart geprüft |
+| Bildschirm der Lehrkraft: Fenster | ✓ | `pupil.py`: rechts, das Tablet bleibt bedienbar, Schüler können es schließen |
+| Neu starten aus dem Klassenraum | ✓ | `pupil.py` |
+| Sperren enden beim Neustart | ✓ | `blocks.py` „A restart ends everything“ |
 | Lehrertablet: Übersicht, große Ansicht, alle Schalter, Bild zeigen | ○ | `teacher.py`, `ClassroomTest`, `GoldfishDeviceTest`; siehe oben, Nr. 2 |
 | Zertifikat bis Mitternacht für andere Tablets | ✓ | `school.py`, `ClassroomTest`; die Klassenraum-Seite bleibt danach offen, an Strang A gemeldet |
 | Lehrertablet verlangt Bildschirmsperre, wird nicht geleert | ✓ | `teacher.py` „the screen lock cannot be taken away“, `PupilTest`, `SetupTest`, `ResetTest` |
