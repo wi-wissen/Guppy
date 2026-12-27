@@ -62,8 +62,8 @@ class NoticeListener : NotificationListenerService(), NoticeSource {
     }
 
     /**
-     * Before Android 13 nobody can take the notifications from an app. Those nobody sees do no harm, but with the
-     * status bar closed Android opens the page of a full-screen one at once, above everything. So that is closed again.
+     * Before Android 13 nobody can take the notifications from an app. Those nobody sees do no harm, but
+     * while the screen is off Android opens the page of a full-screen one, above everything. So that is closed again.
      */
     private fun holdBack(posted: StatusBarNotification) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU || posted.notification.fullScreenIntent == null) return

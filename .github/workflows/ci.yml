@@ -20,7 +20,7 @@ on:
       # Before a merge: the tests the change concerns and those that were red lately.
       tests:
         description: >-
-          Or only these several times, the others once: emulator, pupil, blocks, notices, teacher, finding, school_apps.
+          Or only these several times, the others once: emulator, pupil, blocks, teacher, finding, school_apps, notices.
           Name what the change concerns and what was red lately
         type: string
         default: ""
