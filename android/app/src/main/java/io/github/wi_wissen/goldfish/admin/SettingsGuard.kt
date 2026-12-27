@@ -3,6 +3,9 @@ package io.github.wi_wissen.goldfish.admin
 import android.os.Build
 import android.os.UserManager
 import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Pupils do not get into Android's settings. Up to Android 14 a device owner may suspend that app; it survives a
@@ -31,6 +34,11 @@ class SettingsGuard(
     /** The accessibility service has to lead away from the settings. */
     val leadsAway: Boolean get() = state == State.LED_AWAY
 
+    private val statusBar = MutableStateFlow(false)
+
+    /** Then Guppy offers its own. */
+    val isStatusBarClosed: StateFlow<Boolean> = statusBar.asStateFlow()
+
     /** The quick settings are open although they should not be. */
     @Volatile
     var statusBarRefused = false
@@ -41,7 +49,9 @@ class SettingsGuard(
     @Synchronized
     fun close() {
         if (!mayClose()) return open()
-        statusBarRefused = attempt("status bar") { control.setStatusBarClosed(closesStatusBar()) } == null
+        val wanted = closesStatusBar()
+        statusBarRefused = attempt("status bar") { control.setStatusBarClosed(wanted) } == null
+        statusBar.value = wanted && !statusBarRefused
         if (isClosed) return
         rules().forEach { attempt(it) { control.setRestriction(it, true) } }
         val suspended = attempt("suspend") { control.setSuspended(listOf(settingsPackage()), true).isEmpty() } == true
@@ -55,6 +65,7 @@ class SettingsGuard(
         attempt("suspend") { control.setSuspended(listOf(settingsPackage()), false) }
         rules().forEach { attempt(it) { control.setRestriction(it, false) } }
         attempt("status bar") { control.setStatusBarClosed(false) }
+        statusBar.value = false
         state = State.OPEN
     }
 

@@ -65,6 +65,9 @@ class Pictures(private val context: Context) {
     }
 
     /** No smaller than [needed] pixels on its shorter side, if the file has them. */
+    private fun decode(picture: Picture, dark: Boolean, seed: Int?, needed: Int): Bitmap? =
+        if (picture is Picture.Collection && picture.isDrawn) tones(needed * 8 / 5, needed, seed, dark) else decode(picture, dark, needed)
+
     private fun decode(picture: Picture, dark: Boolean, needed: Int): Bitmap? = try {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         open(picture, dark).use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -77,19 +80,20 @@ class Pictures(private val context: Context) {
 
     private var last: Pair<Any, Backdrop>? = null
 
-    /** The last one is kept: several pages show it. */
-    fun backdrop(picture: Picture, dark: Boolean): Backdrop? {
+    /** The last one is kept: several pages show it. [seed] as in [Look.seed], for the picture that is drawn in it. */
+    fun backdrop(picture: Picture, dark: Boolean, seed: Int? = null): Backdrop? {
         val metrics = context.resources.displayMetrics
         val needed = minOf(metrics.widthPixels, metrics.heightPixels)
-        val key = Triple(picture, dark, needed)
+        val drawn = picture is Picture.Collection && picture.isDrawn
+        val key = if (drawn) listOf(dark, seed, metrics.widthPixels, metrics.heightPixels) else Triple(picture, dark, needed)
         synchronized(this) { last?.let { if (it.first == key) return it.second } }
-        val bitmap = decode(picture, dark, needed) ?: return null
+        val bitmap = (if (drawn) tones(metrics.widthPixels, metrics.heightPixels, seed, dark) else decode(picture, dark, needed)) ?: return null
         val found = Backdrop(bitmap.asImageBitmap(), ink(bitmap))
         synchronized(this) { last = key to found }
         return found
     }
 
-    fun thumbnail(picture: Picture, dark: Boolean): ImageBitmap? = decode(picture, dark, THUMBNAIL)?.asImageBitmap()
+    fun thumbnail(picture: Picture, dark: Boolean, seed: Int? = null): ImageBitmap? = decode(picture, dark, seed, THUMBNAIL)?.asImageBitmap()
 
     /** The upper third is where the clock and the name stand. */
     private fun ink(bitmap: Bitmap): Ink {
@@ -103,7 +107,7 @@ class Pictures(private val context: Context) {
     fun knownSeed(picture: Picture): Int? = seeds[picture]
 
     /** The colour that stands out, found as Android does it for its own dynamic colours. */
-    fun seed(picture: Picture): Int? = seeds[picture] ?: decode(picture, dark = false, needed = SAMPLE)?.let { bitmap ->
+    fun seed(picture: Picture): Int? = seeds[picture] ?: decode(picture, dark = false, seed = null, needed = SAMPLE)?.let { bitmap ->
         val colors = QuantizerCelebi.quantize(bitmap.scale(SAMPLE, SAMPLE).pixels(), 128)
         (Score.score(colors, 1, null, true).first() and 0xffffff).also { seeds[picture] = it }
     }
@@ -111,10 +115,16 @@ class Pictures(private val context: Context) {
     private fun Bitmap.pixels() = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
 
     /** Android's wallpaper wants a file, so a picture that comes with the app is unpacked. */
-    fun file(picture: Picture, dark: Boolean): File? = when (picture) {
+    fun file(picture: Picture, dark: Boolean, seed: Int? = null): File? = when (picture) {
         is Picture.School -> picture.file
         is Picture.Collection -> try {
-            File(context.cacheDir, "wallpaper.webp").also { file -> open(picture, dark).use { input -> file.outputStream().use(input::copyTo) } }
+            File(context.cacheDir, "wallpaper.webp").also { file ->
+                if (picture.isDrawn) {
+                    file.outputStream().use { tones(DRAWN * 8 / 5, DRAWN, seed, dark).compress(Bitmap.CompressFormat.PNG, 100, it) }
+                } else {
+                    open(picture, dark).use { input -> file.outputStream().use(input::copyTo) }
+                }
+            }
         } catch (_: IOException) {
             null
         }
@@ -122,6 +132,7 @@ class Pictures(private val context: Context) {
 
     private companion object {
         const val THUMBNAIL = 200
+        const val DRAWN = 1200
         const val SAMPLE = 112
     }
 }

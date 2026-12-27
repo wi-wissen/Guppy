@@ -22,7 +22,9 @@ import io.github.wi_wissen.goldfish.ui.AppearancePane
 import io.github.wi_wissen.goldfish.ui.AppearanceState
 import io.github.wi_wissen.goldfish.ui.SettingsActions
 import io.github.wi_wissen.goldfish.ui.SettingsScreen
+import io.github.wi_wissen.goldfish.ui.SettingsSection
 import io.github.wi_wissen.goldfish.ui.SettingsState
+import io.github.wi_wissen.goldfish.ui.SignOutDialog
 import io.github.wi_wissen.goldfish.ui.SignedOutDialog
 import io.github.wi_wissen.goldfish.ui.StillOpenDialog
 import io.github.wi_wissen.goldfish.ui.actions
@@ -38,6 +40,8 @@ class SettingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         graph.onUnlocked()
+        wanted.value = intent.section()
+        if (savedInstanceState == null) askToSignOut(intent)
         lifecycleScope.launch {
             // A kiosk is there for its apps only.
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -47,12 +51,14 @@ class SettingsActivity : ComponentActivity() {
         }
         setContent {
             SchoolTheme {
+                val asked by wanted.collectAsStateWithLifecycle()
                 val messages = remember { SnackbarHostState() }
                 val problem by graph.look.problem.collectAsStateWithLifecycle()
                 LaunchedEffect(problem) { problem?.let { messages.showSnackbar(getString(R.string.look_not_saved, getString(it.text()))) } }
                 val leave by leaving.collectAsStateWithLifecycle()
-                SettingsScreen(state().copy(signingOut = leave == Leaving.WAITING), actions, messages) { Appearance() }
+                SettingsScreen(state().copy(signingOut = leave == Leaving.WAITING), actions, messages, asked) { Appearance() }
                 when (leave) {
+                    Leaving.ASKED -> SignOutDialog({ leaving.value = null }, ::signOut)
                     Leaving.BUSY -> StillOpenDialog({ leaving.value = null }) {
                         graph.files.end()
                         leaving.value = Leaving.OUT
@@ -67,13 +73,34 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
-    private enum class Leaving { WAITING, BUSY, OUT }
+    /** The page somebody looked for on the start screen. */
+    private val wanted = MutableStateFlow<SettingsSection?>(null)
+
+    private fun Intent.section() = getStringExtra(SECTION)?.let { name -> SettingsSection.entries.find { it.name == name } }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.section()?.let { wanted.value = it }
+        askToSignOut(intent)
+    }
+
+    /** The tile of the quick settings: one touch alone signs nobody out. */
+    private fun askToSignOut(intent: Intent) {
+        if (intent.getBooleanExtra(SIGN_OUT, false) && graph.files.session.value != null && leaving.value == null) leaving.value = Leaving.ASKED
+    }
+
+    companion object {
+        const val SECTION = "section"
+        const val SIGN_OUT = "sign_out"
+    }
+
+    private enum class Leaving { ASKED, WAITING, BUSY, OUT }
 
     private val leaving = MutableStateFlow<Leaving?>(null)
 
     /** As in "Meine Dateien": it waits for running transfers. */
     private fun signOut() {
-        if (leaving.value != null) return
+        if (leaving.value != null && leaving.value != Leaving.ASKED) return
         leaving.value = Leaving.WAITING
         lifecycleScope.launch { leaving.value = if (graph.files.signOut()) Leaving.OUT else Leaving.BUSY }
     }
@@ -129,7 +156,7 @@ class SettingsActivity : ComponentActivity() {
         val pictures = graph.look.pictures
         AppearancePane(
             AppearanceState(choice, look, graph.look.schoolChoice(), lasts, backdrop(look)),
-            { picture, dark -> withContext(Dispatchers.IO) { pictures.thumbnail(picture, dark) } },
+            { picture, dark -> withContext(Dispatchers.IO) { pictures.thumbnail(picture, dark, look.seed) } },
             change = graph.look::change,
         )
     }

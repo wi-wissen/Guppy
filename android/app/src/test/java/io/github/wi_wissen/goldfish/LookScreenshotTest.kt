@@ -14,17 +14,22 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.classroom.Block
@@ -108,7 +113,7 @@ class LookScreenshotTest {
 
     private fun startShot(name: String, choice: Choice, state: StartState = start) {
         val look = looks(choice)
-        compose.setContent { Themed(look) { dark -> StartScreen(state.copy(backdrop = pictures.backdrop(look.picture, dark)), StartActions()) } }
+        compose.setContent { Themed(look) { dark -> StartScreen(state.copy(backdrop = pictures.backdrop(look.picture, dark, look.seed)), StartActions()) } }
         save(name)
     }
 
@@ -122,8 +127,8 @@ class LookScreenshotTest {
             Themed(look) { dark ->
                 SettingsScreen(SETTINGS, SettingsActions(), start = SettingsSection.LOOK) {
                     AppearancePane(
-                        AppearanceState(choice, look, null, R.string.look_lasts_person, pictures.backdrop(look.picture, dark), aids),
-                        thumbnail = pictures::thumbnail,
+                        AppearanceState(choice, look, null, R.string.look_lasts_person, pictures.backdrop(look.picture, dark, look.seed), aids),
+                        thumbnail = { picture, dark -> pictures.thumbnail(picture, dark, look.seed) },
                         setAids = { aids = it },
                     ) { choice = it(choice) }
                 }
@@ -143,6 +148,96 @@ class LookScreenshotTest {
 
     @Test @Config(qualifiers = PORTRAIT_DARK)
     fun startPortraitDark() = startShot("look-start-teal-portrait-dark", teal)
+
+    @Test fun startAllApps() = openedShot("look-start-all-apps") { StartScreen(it, StartActions(), allAppsOpen = true) }
+
+    @Test fun startQuick() = openedShot("look-start-quick") { StartScreen(it, StartActions(), quickOpen = true) }
+
+    @Test @Config(qualifiers = PORTRAIT_DARK, fontScale = 2f)
+    fun startQuickLargeText() = openedShot("look-start-quick-large-text") { StartScreen(it, StartActions(), quickOpen = true) }
+
+    private fun openedShot(name: String, content: @Composable (StartState) -> Unit) {
+        compose.setContent { Themed(Look()) { dark -> content(start.copy(user = "mia.muster", controls = SETTINGS.controls, ownQuickSettings = true, backdrop = pictures.backdrop(Look().picture, dark))) } }
+        save(name)
+    }
+
+    private val opened = mutableListOf<String>()
+    private var home by mutableStateOf(0)
+
+    private fun live(state: StartState = start) = compose.setContent {
+        GuppyTheme {
+            StartScreen(
+                state,
+                StartActions({ opened += it }, { opened += it }, files = { opened += "files" }, settings = { opened += "settings" }, openSettings = { opened += it.name }, signOut = { opened += "sign out" }, androidShade = { opened += "Android" }),
+                homePressed = home,
+            )
+        }
+    }
+
+    private fun swipe(up: Boolean) {
+        compose.onRoot().performTouchInput { if (up) swipeUp(height * 0.6f, height * 0.3f) else swipeDown(height * 0.3f, height * 0.6f) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `swiping up shows all apps, and the search finds pages and settings too`() {
+        live()
+        compose.onNodeWithText("Apps suchen").assertDoesNotExist()
+        swipe(up = true)
+        compose.onNodeWithText("Apps suchen").performTextInput("hell")
+        compose.onNodeWithText("Ton und Helligkeit").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Apps suchen").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Alle Apps").performClick()
+        compose.onNodeWithText("Apps suchen").performTextInput("lern")
+        compose.onAllNodesWithText("LernSax").onLast().performClick()
+        assertEquals(listOf("CONTROLS", "https://b"), opened)
+        swipe(up = true)
+        compose.onNodeWithText("Apps suchen").assertExists()
+        home++
+        compose.waitForIdle()
+        compose.onNodeWithText("Apps suchen").assertDoesNotExist()
+    }
+
+    @Test
+    fun `swiping down opens the quick settings that hold`() {
+        live(start.copy(user = "mia.muster", ownQuickSettings = true))
+        swipe(up = false)
+        compose.onNodeWithContentDescription("Helligkeit").assertExists()
+        compose.onNodeWithText("Dunkles Design").assertExists()
+        compose.onNodeWithText("Abmelden").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Dunkles Design").assertDoesNotExist()
+        assertEquals(listOf("sign out"), opened)
+    }
+
+    @Test
+    fun `where Android's own are open, those come`() {
+        live()
+        swipe(up = false)
+        assertEquals(listOf("Android"), opened)
+        compose.onNodeWithText("Dunkles Design").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a kiosk has neither`() {
+        live(start.copy(kiosk = true, settings = false, ownQuickSettings = true))
+        swipe(up = true)
+        swipe(up = false)
+        compose.onNodeWithText("Apps suchen").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Alle Apps").assertDoesNotExist()
+        compose.onNodeWithText("Dunkles Design").assertDoesNotExist()
+        assertEquals(emptyList<String>(), opened)
+        compose.onNodeWithText("Chrome").assertExists()
+    }
+
+    @Test
+    fun `the dock has names for TalkBack and follows the school`() {
+        live(start.copy(classroom = true, teacher = true, first = 0, browser = "org.example.chrome"))
+        listOf("Klassenraum", "Meine Dateien", "Chrome", "LocalSend", "GeoGebra").forEach { compose.onNodeWithContentDescription(it).assertIsDisplayed() }
+        compose.onNodeWithText("Chrome").assertDoesNotExist()
+        compose.onNodeWithText("Kamera").assertExists()
+    }
 
     @Test fun startFromAPhoto() = startShot("look-start-photo", Choice().with(LookColor.Picture).withWallpaper("jellyfish"))
 
@@ -198,13 +293,13 @@ class LookScreenshotTest {
         compose.setContent { GuppyTheme { ControlsPane(state, actions) } }
         compose.onNodeWithContentDescription("Ton").performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
         compose.onNodeWithContentDescription("Helligkeit").performSemanticsAction(SemanticsActions.SetProgress) { it(0.25f) }
-        compose.onNodeWithText("Bild dreht sich mit dem Tablet").performClick()
+        compose.onNodeWithText("Automatisch drehen").performClick()
         assertEquals(listOf<Any>(0, 0.25f, false), set)
         compose.onNodeWithText("Verbunden").assertExists()
         state = ControlsState(sound = null, wifi = null)
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Ton").assertDoesNotExist()
-        compose.onNodeWithText("Bild dreht sich mit dem Tablet").assertDoesNotExist()
+        compose.onNodeWithText("Automatisch drehen").assertDoesNotExist()
         compose.onNodeWithText("Nicht verbunden").assertExists()
     }
 
@@ -240,13 +335,14 @@ class LookScreenshotTest {
         val many = (1..60).map { tile("App $it", android.graphics.Color.HSVToColor(floatArrayOf(it * 37f % 360, 0.6f, 0.75f))) }
         var signIns = 0
         compose.setContent { Themed(Look()) { StartScreen(start.copy(apps = many, backdrop = pictures.backdrop(Look().picture, false)), StartActions(files = { signIns++ })) } }
-        compose.onNodeWithText("App 1").assertIsDisplayed()
+        compose.onNodeWithContentDescription("App 1").assertIsDisplayed()
+        compose.onNodeWithText("App 5").assertIsDisplayed()
         compose.onNodeWithText("Einstellungen").assertIsDisplayed()
         save("look-start-pages")
-        compose.onNodeWithText("Meine Dateien").performTouchInput { swipeLeft(startX = 900f, endX = 0f) }
+        compose.onNodeWithText("App 5").performTouchInput { swipeLeft(startX = 700f, endX = -100f) }
         compose.waitForIdle()
-        compose.onNodeWithText("App 1").assertIsNotDisplayed()
-        compose.onNodeWithText("Gast").performClick()
+        compose.onNodeWithText("App 5").assertIsNotDisplayed()
+        compose.onNodeWithText("Gast", substring = true).performClick()
         assertEquals("the name leads to the sign-in", 1, signIns)
     }
 

@@ -184,14 +184,7 @@ private fun Panel(state: StartState, actions: StartActions, modifier: Modifier, 
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 8.dp,
     ) {
-        Column {
-            ControlsPane(state.controls, actions.controls, Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(20.dp))
-            if (state.settings) {
-                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 8.dp, vertical = 4.dp), Arrangement.End) {
-                    MenuButton(painterResource(R.drawable.ic_settings), R.string.settings_title) { close(); actions.settings() }
-                }
-            }
-        }
+        QuickSettings(state, actions, close)
     }
 }
 

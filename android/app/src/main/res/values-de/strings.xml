@@ -137,7 +137,7 @@
     <string name="management_reset">Tablet jetzt zurücksetzen</string>
     <string name="management_reset_hint">Leert Apps und Dateien. Die Konfiguration bleibt.</string>
     <string name="management_settings">Android-Einstellungen</string>
-    <string name="management_settings_hint">Für Schüler gesperrt. Sie schließen sich wieder, sobald der Startbildschirm kommt, spätestens nach %1$d Minuten.</string>
+    <string name="management_settings_hint">Für Schüler gesperrt. Sie schließen sich wieder, sobald der Startbildschirm kommt, spätestens nach %1$d Minuten. Bleiben die Schnelleinstellungen von Android danach zu, den Bildschirm einmal aus- und einschalten.</string>
     <string name="management_reboot">Neu starten</string>
     <string name="management_reboot_hint">Startet das Tablet jetzt neu.</string>
     <string name="management_remove">Aus der Verwaltung entfernen</string>

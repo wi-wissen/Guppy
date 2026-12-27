@@ -366,6 +366,17 @@ fun StillOpenDialog(back: () -> Unit, force: () -> Unit) {
     )
 }
 
+@Composable
+fun SignOutDialog(stay: () -> Unit, signOut: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = stay,
+        title = { Text(stringResource(R.string.sign_out_title)) },
+        text = { Text(stringResource(R.string.sign_out_text)) },
+        confirmButton = { Button(signOut) { Text(stringResource(R.string.files_sign_out)) } },
+        dismissButton = { TextButton(stay) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
 /** After the sign-out: what apps have kept is still on the tablet. */
 @Composable
 fun SignedOutDialog(keep: () -> Unit, reset: () -> Unit) {

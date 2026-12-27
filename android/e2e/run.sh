@@ -293,6 +293,19 @@ no_shade "the quick settings stay closed on the start screen"
 sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null; until_ 20 on_top "$VICTIM"
 no_shade "and in an app"
 sh_ input keyevent HOME; sleep 1
+# On the start screen Guppy's own come instead, also from the very edge, where Android's status bar lies.
+words() { sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml"; }
+own_panel() { words | grep -q 'Dark theme'; }
+all_apps() { words | grep -q 'Search apps'; }
+no_panel() { ! own_panel; }
+no_all_apps() { ! all_apps; }
+sh_ input swipe 1900 3 1900 900 300
+check "a swipe from the edge opens Guppy's quick settings" until_ 10 own_panel
+shot 03-quick; sh_ input keyevent HOME; check "home closes them" until_ 10 no_panel
+sh_ input tap 1900 10; check "a touch on the status bar opens them too" until_ 10 own_panel
+sh_ input keyevent BACK; check "back closes them" until_ 10 no_panel
+sh_ input swipe 1280 700 1280 200 300; check "a swipe up shows all apps" until_ 10 all_apps
+shot 03-all-apps; sh_ input keyevent HOME; check "home closes them" until_ 10 no_all_apps
 sh_ am start -n $APP/.SettingsActivity >/dev/null; sleep 3; shot 03-controls
 before=$(sh_ settings get system screen_brightness)
 check "a pupil may change the brightness" tap_desc 'Helligkeit|Brightness'

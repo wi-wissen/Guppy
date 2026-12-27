@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish
 
+import android.accessibilityservice.AccessibilityService
 import android.app.admin.DevicePolicyManager
 import android.content.BroadcastReceiver
 import android.content.ClipboardManager
@@ -17,17 +18,24 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.config.Style
 import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.kiosk.followScreenRule
@@ -39,6 +47,7 @@ import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
 import io.github.wi_wissen.goldfish.ui.DesktopScreen
 import io.github.wi_wissen.goldfish.ui.LockScreen
+import io.github.wi_wissen.goldfish.ui.SettingsSection
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
 import io.github.wi_wissen.goldfish.ui.ShownScreen
 import io.github.wi_wissen.goldfish.ui.StartActions
@@ -183,7 +192,12 @@ open class HomeActivity : ComponentActivity() {
                     } else {
                         // The clock of Android stands on the picture too.
                         backdrop?.let { SideEffect { darkSystemIcons(it.ink.black) } }
-                        StartScreen(state, actions)
+                        val home by homePressed.collectAsStateWithLifecycle()
+                        val top by topTouched.collectAsStateWithLifecycle()
+                        val own by graph.settingsGuard.isStatusBarClosed.collectAsStateWithLifecycle()
+                        val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
+                        if (own && !state.kiosk) TouchesAtTheTop()
+                        StartScreen(state.copy(controls = controls, ownQuickSettings = own), actions, home, top)
                     }
                 }
             }
@@ -192,6 +206,27 @@ open class HomeActivity : ComponentActivity() {
 
     /** Opened by hand from the app list before the setup, it is an ordinary window and gives way afterwards. */
     private val isHome get() = intent.hasCategory(Intent.CATEGORY_HOME)
+
+    private val topTouched = MutableStateFlow(0)
+
+    /** Only while this page is in front. */
+    @Composable
+    private fun TouchesAtTheTop() {
+        val service by GuppyAccessibilityService.instance.collectAsStateWithLifecycle()
+        val height = WindowInsets.statusBars.getTop(LocalDensity.current)
+        LifecycleResumeEffect(service, height) {
+            service?.topStrip?.show(height) { topTouched.value++ }
+            onPauseOrDispose { service?.topStrip?.hide() }
+        }
+    }
+
+    /** Closes what lies over the start screen, as in every launcher. */
+    private val homePressed = MutableStateFlow(0)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        homePressed.value++
+    }
 
     override fun onStart() {
         super.onStart()
@@ -207,8 +242,15 @@ open class HomeActivity : ComponentActivity() {
         classroom = { startActivity(Intent(this, TeacherActivity::class.java)) },
         files = { startActivity(Intent(this, FilesActivity::class.java)) },
         settings = { startActivity(Intent(this, SettingsActivity::class.java)) },
+        openSettings = { section ->
+            val page = if (section == SettingsSection.ADMIN) AdminActivity::class.java else SettingsActivity::class.java
+            startActivity(Intent(this, page).putExtra(SettingsActivity.SECTION, section.name))
+        },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
         controls = graph.controls.actions(),
+        dark = { on -> graph.look.change { it.with(if (on) Style.DARK else Style.LIGHT) } },
+        signOut = { startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.SECTION, SettingsSection.ACCOUNT.name).putExtra(SettingsActivity.SIGN_OUT, true)) },
+        androidShade = { GuppyAccessibilityService.instance.value?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) },
     ) }
 
     /** A window of its own in the desktop mode, otherwise as always. */
@@ -293,6 +335,7 @@ open class HomeActivity : ComponentActivity() {
                 pinned = if (kiosk != null) apps.size else settings.android.apps.size.coerceIn(3, 8),
                 blocks = graph.blocks.active.value,
                 settings = kiosk == null,
+                browser = graph.catalog.browsers().firstOrNull(),
                 first = settings.android.apps.count { own -> apps.any { it.packageName == own.packageName } },
             ),
         )

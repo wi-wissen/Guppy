@@ -1,6 +1,8 @@
 package io.github.wi_wissen.goldfish.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +35,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
@@ -70,9 +73,34 @@ fun ControlsPane(state: ControlsState, actions: ControlsActions, modifier: Modif
     }
 }
 
+@Composable
+private fun Level(name: String, icon: Int, value: Float, most: Float, change: (Float) -> Unit) = Column {
+    var shown by remember { mutableStateOf(value) }
+    Row(Modifier.clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically) {
+        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Text(percent(shown / most), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+    }
+    Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+        Icon(painterResource(icon), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        LevelSlider(name, value, most, 32.dp, Modifier.weight(1f), { shown = it }, change)
+    }
+}
+
+/** As in Android's quick settings: thick, with its sign inside. */
+@Composable
+internal fun QuickLevel(name: String, icon: Int, value: Float, most: Float, change: (Float) -> Unit) = Box(contentAlignment = Alignment.CenterStart) {
+    var shown by remember { mutableStateOf(value) }
+    LevelSlider(name, value, most, 48.dp, Modifier.fillMaxWidth(), { shown = it }, change)
+    // Below that the handle would stand on it.
+    if (shown / most > 0.16f) Icon(painterResource(icon), null, Modifier.padding(start = 14.dp).size(22.dp), tint = MaterialTheme.colorScheme.onPrimary)
+}
+
+@Composable
+private fun percent(part: Float) = stringResource(R.string.controls_percent, (part * 100).roundToInt())
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Level(name: String, icon: Int, value: Float, most: Float, change: (Float) -> Unit) {
+private fun LevelSlider(name: String, value: Float, most: Float, height: Dp, modifier: Modifier, show: (Float) -> Unit, change: (Float) -> Unit) {
     // While a finger is on it, the slider follows the finger and not what Android reports a moment later.
     var held by remember { mutableStateOf<Float?>(null) }
     var released by remember { mutableStateOf(false) }
@@ -83,35 +111,29 @@ private fun Level(name: String, icon: Int, value: Float, most: Float, change: (F
         released = false
     }
     val shown = held ?: value
-    val percent = stringResource(R.string.controls_percent, (shown / most * 100).roundToInt())
-    Column {
-        Row(Modifier.clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically) {
-            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Text(percent, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-        }
-        Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-            Icon(painterResource(icon), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-            val slider = remember(most) { SliderState(value, trackRange = 0f..most) }
-            SideEffect { slider.value = shown }
-            Slider(
-                slider,
-                {
-                    released = false
-                    held = it
-                    change(it)
-                },
-                Modifier.weight(1f).semantics {
-                    contentDescription = name
-                    stateDescription = percent
-                },
-                onValueChangeFinished = { released = true },
-                interactionSource = source,
-                thumb = { SliderDefaults.Thumb(source, thumbSize = DpSize(4.dp, 48.dp)) },
-                track = { SliderDefaults.Track(it, 12.dp, Modifier.height(32.dp), drawStopIndicator = null) },
-            )
-        }
+    val percent = percent(shown / most)
+    val source = remember { MutableInteractionSource() }
+    val slider = remember(most) { SliderState(value, trackRange = 0f..most) }
+    SideEffect {
+        slider.value = shown
+        show(shown)
     }
+    Slider(
+        slider,
+        {
+            released = false
+            held = it
+            change(it)
+        },
+        modifier.semantics {
+            contentDescription = name
+            stateDescription = percent
+        },
+        onValueChangeFinished = { released = true },
+        interactionSource = source,
+        thumb = { SliderDefaults.Thumb(source, thumbSize = DpSize(4.dp, height + 12.dp)) },
+        track = { SliderDefaults.Track(it, height / 3, Modifier.height(height), drawStopIndicator = null) },
+    )
 }
 
 @Composable
@@ -137,7 +159,7 @@ private fun Fact(icon: Int, name: String, value: String) = Row(
 }
 
 @Composable
-private fun wifiText(wifi: ControlsState.Wifi?) = stringResource(
+internal fun wifiText(wifi: ControlsState.Wifi?) = stringResource(
     when (wifi) {
         ControlsState.Wifi.INTERNET -> R.string.controls_wifi_on
         ControlsState.Wifi.NO_INTERNET -> R.string.controls_wifi_no_internet
