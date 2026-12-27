@@ -20,7 +20,7 @@ on:
       # Before a merge: the tests the change concerns and those that were red lately.
       tests:
         description: >-
-          Or only these several times, the others once: emulator, pupil, blocks, teacher, finding, school_apps, notices, websites, web_kiosk.
+          Or only these several times, the others once: emulator, pupil, blocks, tap, teacher, finding, school_apps, notices, websites, web_kiosk.
           Name what the change concerns and what was red lately
         type: string
         default: ""
@@ -181,6 +181,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -qy nginx-light
           sudo systemctl stop nginx || true
+          # The ports of the school server and its cache lie in the range from which Linux takes ports for connections.
+          sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=47110-47114
       - run: ./gradlew :server:test
         working-directory: android
         env:
@@ -590,8 +592,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # What the blocks do to other apps and to a USB stick, and what is left of a pupil after a reset. Each needs a
-  # fresh emulator. blocks.py and notices.py build stand-ins of apps with the Android SDK of the runner.
+  # What the blocks do to other apps and to a USB stick, what is left of a pupil after a reset, and what the taps
+  # of a teacher do. Each needs a fresh emulator. blocks.py, notices.py and tap.py build stand-ins of apps with the Android SDK of the runner.
   pupil:
     name: Pupil tablet, ${{ matrix.test }} (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
     needs: [parts, app]
@@ -602,7 +604,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
-        test: [blocks, pupil, notices, web_kiosk]
+        test: [blocks, pupil, notices, tap, web_kiosk]
         try: ${{ fromJSON(needs.parts.outputs.try_pupil) }}
         exclude: ${{ fromJSON(needs.parts.outputs.pupil_leaves_out) }}
     env:
@@ -819,6 +821,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -qy nginx-light
           sudo systemctl stop nginx || true
+          # The ports of the school server and its cache lie in the range from which Linux takes ports for connections.
+          sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=47110-47114
       - name: Allow KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |

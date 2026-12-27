@@ -80,6 +80,24 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Bookmarks open in windows of their own, without the browser's bars (#48). 38 of 39 emulator jobs green on Android 11 and 16. The red one is
   not its own: an app that has only just opened when the teacher locks does not come back after the lock. Measured with 20 rounds each on Android 16: 10 of 20
   on main and 10 of 20 with #48; two seconds after the opening 1 and 0 of 10. Open, track A.
+- 2026-12-27: The red wallpaper check on Android 16 (see #53) is cured (#121): after a setup with the start screen open all the time nothing started what
+  follows a person's look. `two_networks` three of three green on Android 16.
+- 2026-12-27: A file that waits is sent as soon as the tablet wakes (#106). 23 of 25 emulator jobs green on Android 11 and 16; one red for want of #97, which was
+  not in it yet, one never started, because the Android image arrived damaged. Both are being repeated.
+- 2026-12-27: The school server of the tests always starts, or says why not (#115). `school_apps` six of six green on Android 11 and 16.
+- 2026-12-27: The website is published at https://guppy.wi7.net/, the address the maintainer chose. The app and the school server's cache learn it with #126 and
+  goldfish-os #8; the order is in docs/RELEASING.md.
+- 2026-12-27: A monitor that has been unplugged is no longer taken for the display in use (#114). Every job green on Android 11 and 16 but the wallpaper check,
+  cured since by #121.
+- 2026-12-27, word of the maintainer: nothing of Guppy is in use yet, so no backward compatibility with an old address or an old format of our own before the
+  first release. Compatibility with `goldfish-os` stays, it is in use.
+- 2026-12-27: The reset also empties pupils' keyboards and the storage that apps share, and pupils' devices make no calls (#83 with #77). Emulator and school
+  server three times on Android 11 and 16; red were known faults (#97, #121) and once Brave on Android 11, green when repeated, not explained (track F). The
+  freeze seen once after a reset did not come back in six runs, its cause is unknown. The merged state has only unit tests until the run of `main`.
+- 2026-12-27: Remote control: a tap also counts in Android's file dialog (#58). All 31 jobs green on Android 11 and 16; the combination with #83, #106, #114 and
+  #115 is judged by the run of `main`.
+- 2026-12-27: The editor knows a kiosk of apps and websites, also of a single website (#91); the tablet's side is #93. Every job green on Android 11 and 16 but
+  two checks on 16: Google's launcher in front after a crash (#119).
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet

@@ -55,7 +55,7 @@ class PolicyTest {
             ConfigFile.ANDROID to """{"version": 1, "factory_reset_accounts": ["1234567890123"]}""",
         )
         assertEquals(emptyList<String>(), policies.apply(config.settings()!!))
-        assertEquals(PolicyManager.ALL.toSet(), device.restrictions)
+        assertEquals((PolicyManager.ALL + PolicyManager.PUPIL).toSet(), device.restrictions)
         listOf(
             UserManager.DISALLOW_FACTORY_RESET, UserManager.DISALLOW_SAFE_BOOT, UserManager.DISALLOW_ADD_USER,
             UserManager.DISALLOW_MODIFY_ACCOUNTS, UserManager.DISALLOW_DEBUGGING_FEATURES,
@@ -70,11 +70,13 @@ class PolicyTest {
     }
 
     @Test
-    fun `teacher tablet keeps its screen lock`() {
+    fun `teacher tablet keeps its screen lock, and calls`() {
+        device.restrictions += PolicyManager.PUPIL // it was one of a pupil before
         config.fill(ConfigFile.DEVICE to TEACHER_JSON)
         policies.apply(config.settings()!!)
         assertTrue("screen_lock_required true" in device.calls && "keyguard_disabled false" in device.calls)
         assertFalse("token_registered" in device.calls)
+        assertEquals(PolicyManager.ALL.toSet(), device.restrictions)
     }
 
     @Test
@@ -102,7 +104,7 @@ class PolicyTest {
         config.fill(ConfigFile.DEVICE to DEVICE_JSON)
         device.broken += "restriction ${UserManager.DISALLOW_SAFE_BOOT}"
         assertEquals(listOf(UserManager.DISALLOW_SAFE_BOOT), policies.apply(config.settings()!!))
-        assertEquals(PolicyManager.ALL.toSet() - UserManager.DISALLOW_SAFE_BOOT, device.restrictions)
+        assertEquals((PolicyManager.ALL + PolicyManager.PUPIL).toSet() - UserManager.DISALLOW_SAFE_BOOT, device.restrictions)
         assertEquals(listOf(UserManager.DISALLOW_SAFE_BOOT), state.policyFailures)
     }
 
