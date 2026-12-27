@@ -17,7 +17,9 @@ without a SIM card are the target. This is a finding of 27 December 2026, no pro
    mathematics software is on the KMK's list yet, so GeoGebra is not either.
 3. **How GeoGebra gets onto the phone is not solved.** There is no official file outside the Play Store that I could find. The web app is the best way
    until GeoGebra answers.
-4. **After a restart a phone is open** until the teacher's device has seen it again. That is on purpose, and for a test it has to be known.
+4. **Two gaps were found** that need work before phones are offered: the phone app opens inside the kiosk, and after a restart the kiosk does not come while another
+   app is in front.
+5. **After a restart a phone is open** until the teacher's device has seen it again. That is on purpose, and for a test it has to be known.
 
 ## What the rules ask
 
@@ -88,13 +90,13 @@ and gets them again from the teacher's device, so that it can always be used.
 | Other apps, browser, recent apps | closed: Android's kiosk opens only what is on the list **[P]** |
 | Internet | closed by "Block the internet"; the school's network stays open, the classroom needs it **[P]** |
 | Notifications, quick settings | closed: the kiosk does not allow them **[P]** |
-| Assistant, Circle to Search | the search gesture is off in the kiosk **[P]**; see the measurement |
+| Assistant, Circle to Search | the search gesture is off in the kiosk **[P]**; the keys for it did nothing **[M]** |
 | Android's settings, second user, safe mode, factory reset from the settings | closed always, also outside an exam **[P]** |
 | Files, sticks, computer over USB, LocalSend | can be blocked from the classroom **[P]** |
 | **Bluetooth, tethering** | settings are closed for pupils **[P]**. A headset or watch that is already paired stays connected **[?]**. *To do: a block "Bluetooth"* (device owner, `DISALLOW_BLUETOOTH`) |
 | **Camera** | not in the kiosk as an app. *To do if wanted:* `setCameraDisabled` closes it for all apps |
 | **Keyboard** | suggestions and the clipboard of the keyboard stay. GeoGebra brings a keyboard of its own; the text fields use Android's **[?]** |
-| **Screenshots** | possible; they stay on the phone until the reset. Android can forbid them (`setScreenCaptureDisabled`), but whether the teacher's view then stays black has to be tried first **[?]** |
+| **Screenshots** | possible **[M]**; they stay on the phone until the reset. Android can forbid them (`setScreenCaptureDisabled`), but whether the teacher's view then stays black has to be tried first **[?]** |
 | **SIM card** | the internet block covers mobile data too. **Calls and text messages are not covered [?]**: one more reason for phones without SIM |
 | **Recovery menu** | can empty a phone **[?]**. Guppy cannot prevent it; the phone disappears from the classroom |
 | **A second, private phone** | nothing helps but looking |
@@ -103,7 +105,22 @@ and gets them again from the teacher's device, so that it can always be used.
 The teacher sees that the device was restarted (planned by track C, not built yet). The work in GeoGebra is lost, because pupils' devices are emptied at every start.
 For a class test that means: whoever restarts is noticed, and the pupil's screen has to be looked at.
 
-**Measurement:** a trial on a phone profile (Android 11 and 16) is running: ways out of the kiosk, and the first seconds after a restart. The results come here.
+### Measured on a phone profile
+
+One run each on an emulator (1080 × 2400, 411 × 914 dp), with a stand-in for GeoGebra and the kiosk of `android.json`. Commands over adb tried to open other things, which is more
+than a finger can do. **Android 16 [M]**; Android 11 is still running.
+
+- **Setup and start screen fit:** nothing lay beside the screen.
+- **Closed:** home leads to Guppy's start screen; recent apps, keys for assistant, voice, search and camera, long press on home and power, power twice, notifications,
+  quick settings, browser, Android's settings, web search, file dialog. Whether Android's sign for the assistant appears for a moment was not looked at.
+- **Open: the phone app.** The dialler opened inside the kiosk. Android allows that on purpose as soon as the lock screen is allowed in the kiosk, for emergency calls
+  **[P]**, and Guppy allows it for a reason of its own. A pupil needs something that opens it, for example a telephone link in an app. *To do for phones:* pause the
+  phone app on pupils' devices while the kiosk is on, and decide about emergency calls.
+- **Open: a screenshot** by the keys worked.
+- **After a restart:** a command could open Android's settings 12 seconds after the restart was visible to the computer; Guppy came to the front at 24 seconds.
+- **Then the kiosk of `android.json` did not come at all as long as another app was in front**, for more than a minute after the reset: Guppy starts it only when its own start screen is in
+  front **[P]**. A pupil would first have to get another app open in those seconds. *To do:* Guppy should bring itself to the front when a kiosk begins. That concerns tablets as well.
+- **The emulator test for tablets** (`run.sh`) passed 290 of 291 checks at this size. The one failure is in the test: it looks for the gear of Android's quick settings, which it did not find on a phone.
 
 ## Setting up 30 phones
 
