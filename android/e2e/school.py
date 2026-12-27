@@ -131,12 +131,16 @@ teacher, pupil = ready["people"]["dora"], ready["people"]["ben"]
 drive = samba(teacher["username"], teacher["password"])
 
 
-def finish():
-    school.stdin.close()
-    school.wait(20)
+def stop_samba():
     pid = drive / "pid/smbd.pid"
     if pid.exists():
         subprocess.run(["sudo", "kill", pid.read_text().strip()], check=False)
+
+
+def finish():
+    school.stdin.close()
+    school.wait(20)
+    stop_samba()
 
 
 def tests():
@@ -189,6 +193,17 @@ def tests():
         check("the person's appearance is read", hook("E2eReceiver", "look") == "DARK beach", hook("E2eReceiver", "look"))
         answer = hook("E2eReceiver", "sign_out")
         check("signs out", answer == "ok" and not server("state").get("teacher_until"), answer)
+
+    # The drives are off, the school server is not.
+    stop_samba()
+    time.sleep(2)
+    answer = hook("E2eReceiver", "sign_in", user=teacher["username"], password=teacher["password"])
+    check("a teacher hears that the drives do not answer", answer == "signed_in_without_drives", answer)
+    check("and may use the classroom all the same", server("state").get("teacher_until"), server("state"))
+    hook("E2eReceiver", "sign_out")
+    check("signing out ends that too: nobody else may use the classroom", not server("state").get("teacher_until"), server("state"))
+    answer = hook("E2eReceiver", "sign_in", user=pupil["username"], password=pupil["password"])
+    check("a pupil is not signed in without drives", answer.startswith("drive_"), answer)
     left = adb("shell", f"grep -rlF '{teacher['password']}' /data/data/{APP} /data/user_de/0/{APP} /sdcard 2>/dev/null").strip()
     check("the password is nowhere on the tablet", left == "", left)
 
