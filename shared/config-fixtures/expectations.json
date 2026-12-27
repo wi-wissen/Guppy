@@ -1760,13 +1760,6 @@
       "goldfish": "none"
     },
     {
-      "file": "valid/android-home-pages-and-grid.json",
-      "as": "android.json",
-      "ok": true,
-      "problems": [],
-      "goldfish": "none"
-    },
-    {
       "file": "invalid/android-home-pages.json",
       "as": "android.json",
       "ok": false,
@@ -1830,10 +1823,10 @@
       "ok": false,
       "problems": [
         {
-          "line": 6,
+          "line": 5,
           "code": "empty",
-          "en": "without \"all_apps\", \"dock\", \"grid\" or \"pages\" must name something, or no app could be opened.",
-          "de": "ohne \"all_apps\" muss in \"dock\", \"grid\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen."
+          "en": "without \"all_apps\", \"dock\" or \"pages\" must name something, or no app could be opened.",
+          "de": "ohne \"all_apps\" muss in \"dock\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen."
         }
       ],
       "goldfish": "none"
@@ -1846,8 +1839,8 @@
         {
           "line": 25,
           "code": "unknown_key",
-          "en": "unknown key \"rows\" (allowed: dock, grid, pages, all_apps).",
-          "de": "unbekannter Schlüssel \"rows\" (erlaubt: dock, grid, pages, all_apps)."
+          "en": "unknown key \"rows\" (allowed: dock, pages, all_apps).",
+          "de": "unbekannter Schlüssel \"rows\" (erlaubt: dock, pages, all_apps)."
         },
         {
           "line": 6,
@@ -1992,8 +1985,8 @@
         {
           "line": 5,
           "code": "empty",
-          "en": "without \"all_apps\", \"dock\", \"grid\" or \"pages\" must name something, or no app could be opened.",
-          "de": "ohne \"all_apps\" muss in \"dock\", \"grid\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen."
+          "en": "without \"all_apps\", \"dock\" or \"pages\" must name something, or no app could be opened.",
+          "de": "ohne \"all_apps\" muss in \"dock\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen."
         }
       ],
       "goldfish": "none"
@@ -2018,8 +2011,8 @@
         {
           "line": 5,
           "code": "value",
-          "en": "\"grid\" can have at most 200 entries.",
-          "de": "\"grid\" kann höchstens 200 Einträge haben."
+          "en": "\"pages\" can have at most 200 entries together.",
+          "de": "\"pages\" kann zusammen höchstens 200 Einträge haben."
         },
         {
           "line": 10,

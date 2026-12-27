@@ -165,15 +165,14 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `factory_reset_accounts` | Google account IDs (digits only), **not** e-mail addresses, not twice |
 | `desktop_mode` | `true` or `false` |
 | `home.dock` | at most 4 items. "Klassenraum" and "Meine Dateien" stand in front of them by themselves |
-| `home.grid` | at most 200 items or folders, in the order of the screen; pages fill by themselves |
-| `home.pages` | the same as pages: at most 20 lists of items and folders, none empty, at most 200 entries together. Without gaps; what does not fit on a screen goes on in a page of its own right after it. If it stands beside `grid`, `pages` counts; each of the two is checked by itself together with `dock` |
-| `home.grid[].folder`, `.items` | name of the folder, and 1 to 200 items; no folder in a folder |
-| `home.all_apps` | `true` (default) or `false`: nothing but `dock` and `pages` (or `grid`) can be opened, so they must not both be empty |
+| `home.pages` | the pages of the start screen: at most 20 lists of items and folders, none empty, at most 200 entries together. In the order of the screen, without gaps; what does not fit on a screen goes on in a page of its own right after it |
+| `home.pages[][].folder`, `.items` | name of the folder, and 1 to 200 items; no folder in a folder |
+| `home.all_apps` | `true` (default) or `false`: nothing but `dock` and `pages` can be opened, so they must not both be empty |
 | `app_sets` | at most 100 sets for a teacher to choose from |
 | `app_sets[].name`, `.items` | name of the set, and 1 to 200 items |
 
 An item is an application ID as in `kiosk.packages`, or the address of a bookmark: `http://` or `https://`, without a user
-name; `https://Anton.app` and `https://anton.app/` are the same. In `home` an item stands once, in the dock, the grid
+name; `https://Anton.app` and `https://anton.app/` are the same. In `home` an item stands once, in the dock, a page
 or one folder; in a set once, but in as many sets as the school likes. Names have at most 40 characters in one line and
 occur once, whatever their capitals. What is not installed, not allowed or no bookmark is no error: the tablet leaves it
 out, and "Geräte-Einrichtung" names it. Without `home` Guppy arranges the start screen itself.
@@ -187,7 +186,7 @@ screen.
   "version": 1,
   "home": {
     "dock": ["com.brave.browser", "https://anton.app"],
-    "grid": ["org.localsend.localsend_app", { "folder": "Mathe", "items": ["org.geogebra.android", "de.rwth_aachen.phyphox"] }],
+    "pages": [["org.localsend.localsend_app", { "folder": "Mathe", "items": ["org.geogebra.android", "de.rwth_aachen.phyphox"] }], ["org.kiwix.kiwixmobile"]],
     "all_apps": true
   },
   "app_sets": [{ "name": "Klassenarbeit", "items": ["org.geogebra.android"] }]
