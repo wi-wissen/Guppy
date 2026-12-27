@@ -53,7 +53,8 @@ class KioskController(
     private val scope: CoroutineScope,
     /** Before these apps open: some may be paused. */
     private val beforeOpen: (Set<String>) -> Unit = { },
-    private val isInstalled: (String) -> Boolean,
+    /** An installed app, or the address of a website of the school. */
+    private val isThere: (String) -> Boolean,
 ) {
     private val rule = MutableStateFlow(ScreenRule())
     val screen: StateFlow<ScreenRule> = rule.asStateFlow()
@@ -61,10 +62,14 @@ class KioskController(
     private var permanent: Set<String>? = null
     private var expiry: Job? = null
 
-    /** From `android.json`. Also restores a kiosk for some minutes after the app was restarted. */
+    /**
+     * From `android.json`. Also restores a kiosk for some minutes after the app was restarted. Without anything that could
+     * be opened there is none, or nobody could use the tablet: the school server can bring the bookmarks later. Called
+     * again when apps were installed.
+     */
     @Synchronized
     fun setPermanent(kiosk: Kiosk?) {
-        permanent = kiosk?.run { packages + webApps }?.toSet()?.takeIf { kiosk.enabled }
+        permanent = kiosk?.run { packages + webApps }?.toSet()?.takeIf { kiosk.enabled && it.any(::canOpen) }
         refresh()
     }
 
@@ -72,10 +77,12 @@ class KioskController(
     @Synchronized
     fun startTemporary(packages: List<String>, minutes: Int) {
         require(minutes in 1..MAX_MINUTES) { "minutes" }
-        require(packages.any { StartPages.isAddress(it) || it != ownPackage && isInstalled(it) }) { "no installed app" }
+        require(packages.any(::canOpen)) { "no installed app and no website of the school" }
         state.temporaryKiosk = TemporaryKiosk(bootCount(), now() + minutes * 60_000L, packages.toSet())
         refresh()
     }
+
+    private fun canOpen(entry: String) = entry != ownPackage && isThere(entry)
 
     @Synchronized
     fun endTemporary() {
