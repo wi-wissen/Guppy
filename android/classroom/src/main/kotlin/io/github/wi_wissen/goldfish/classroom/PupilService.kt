@@ -163,6 +163,13 @@ public class PupilService(
     private var thumbDue: ScheduledFuture<*>? = null
     private var rebootDue = false
 
+    /** A page is open that nobody may see or control from afar. */
+    private var secluded = false
+
+    /** The pictures of the time shortly after may still show that page; the newest of them counts at the end. */
+    private var secludedEnd: ScheduledFuture<*>? = null
+    private var held: Frame? = null
+
     /** The port in use. */
     public val port: Int get() = ssh.port
 
@@ -193,11 +200,57 @@ public class PupilService(
     public fun offerFrame(frame: Frame) {
         val open = synchronized(lock) {
             if (demand == CaptureDemand.NONE) return
-            newest = frame
-            views.toList()
+            if (secluded || secludedEnd != null) {
+                held = frame
+                if (newest.let { it != null && it.width == frame.width && it.height == frame.height }) return
+                null
+            } else {
+                newest = frame
+                views.toList()
+            }
         }
         setPicture(PictureState.OK)
+        if (open == null) return offerNeutral(frame.width, frame.height)
         for (view in open) view.rfb.offer(frame)
+        thumbLater()
+    }
+
+    /**
+     * The device setup is open, or no longer: meanwhile teachers get a neutral picture instead of the screen,
+     * their input is refused, and they are told why ([PictureState.PRIVATE]). Call it before the page shows
+     * anything.
+     */
+    public fun setPrivate(on: Boolean) {
+        val size = synchronized(lock) {
+            if (secluded == on) return
+            secluded = on
+            secludedEnd?.cancel(false)
+            secludedEnd = if (on) null else timer.run(SECLUDED_MILLIS, ::showAgain)
+            newest?.takeIf { on }
+        }
+        if (on) releaseKeys()
+        size?.let { offerNeutral(it.width, it.height) }
+        change { true }
+    }
+
+    private fun showAgain() {
+        val frame = synchronized(lock) {
+            if (secluded) return
+            secludedEnd = null
+            held.also { held = null }
+        }
+        change { true }
+        frame?.let(::offerFrame)
+    }
+
+    private fun offerNeutral(width: Int, height: Int) {
+        val neutral = Frame(IntArray(width * height) { NEUTRAL }, width, height)
+        val open = synchronized(lock) {
+            if (demand == CaptureDemand.NONE) return
+            newest = neutral
+            views.toList()
+        }
+        for (view in open) view.rfb.offer(neutral)
         thumbLater()
     }
 
@@ -232,8 +285,19 @@ public class PupilService(
     /** A block changed by something else than [PupilDevice.setBlock], or in force before [start]. */
     public fun blockChanged(block: Block, on: Boolean): Unit = change { if (on) blocks.add(block) else blocks.remove(block) }
 
+    /**
+     * The lock page came or went without [PupilDevice.setLocked], for example with a reset, or it was there before
+     * [start]. Otherwise a teacher sees the wrong state and cannot lift the lock.
+     */
+    public fun lockChanged(on: Boolean) {
+        lockTo(on)
+    }
+
+    /** The kiosk now in force, also one from before [start]; empty: none. */
+    public fun kioskChanged(packages: List<String>): Unit = change { (kiosk != packages).also { kiosk = packages.toList() } }
+
     /** The time of the kiosk is over. */
-    public fun kioskEnded(): Unit = change { kiosk.isNotEmpty().also { kiosk = emptyList() } }
+    public fun kioskEnded(): Unit = kioskChanged(emptyList())
 
     /** The pupil closed the window with the teacher's screen. */
     public fun closeShownWindow() {
@@ -266,19 +330,20 @@ public class PupilService(
                 // The teachers keep the last picture.
                 picture = if (viewers.isEmpty()) PictureState.NONE else PictureState.PAUSED
                 newest = null
+                held = null
                 lastThumb = null
                 lastThumbData = null
             }
             demand = wanted
         }
         mutableState.value = PupilState(
-            viewers.isNotEmpty(), demand != CaptureDemand.NONE, !locked && views.any { it.mode == ViewMode.CONTROL }, locked,
+            viewers.isNotEmpty(), demand != CaptureDemand.NONE, !closed() && views.any { it.mode == ViewMode.CONTROL }, locked,
             blocks.toSet(), kiosk, showing, sign, demand,
         )
     }
 
     private fun stateMessage(): Message = synchronized(lock) {
-        val header = linkedMapOf<String, Any?>("type" to "state", "locked" to locked, "picture" to picture.id)
+        val header = linkedMapOf<String, Any?>("type" to "state", "locked" to locked, "picture" to (if (hidden()) PictureState.PRIVATE else picture).id)
         for (block in Block.entries) header[block.id] = block in blocks
         header += listOf(
             "webfilter_closed" to 0, "sign" to (sign?.id ?: ""), "user" to user,
@@ -292,6 +357,25 @@ public class PupilService(
 
     private fun now() = System.nanoTime() / 1_000_000
 
+    /** No input reaches the tablet: locked, filled by the teacher's screen, or the device setup is open. Under the lock. */
+    private fun closed() = locked || showing == ShowMode.FULLSCREEN || hidden()
+
+    private fun hidden() = secluded || secludedEnd != null
+
+    /** Returns whether that is new. */
+    private fun lockTo(on: Boolean): Boolean {
+        val changed = synchronized(lock) { (on != locked).also { locked = on } }
+        if (changed) {
+            log.info(if (on) "locked" else "unlocked")
+            if (on) releaseKeys()
+        }
+        change { changed }
+        return changed
+    }
+
+    /** What a teacher holds down in a large view must not stay down behind the lock. */
+    private fun releaseKeys() = synchronized(lock) { views.toList() }.forEach { it.release() }
+
     // --- Commands of a teacher
 
     private fun command(viewer: Viewer, header: Map<String, Any?>) {
@@ -299,13 +383,8 @@ public class PupilService(
         when (val name = header["cmd"]) {
             "pictures" -> viewer.pictures(on)
             "lock", "unlock" -> offered(Feature.LOCK) {
-                val lock = name == "lock"
-                val changed = synchronized(this.lock) { (lock != locked).also { locked = lock } }
-                if (changed) {
-                    log.info(if (lock) "locked" else "unlocked")
-                    if (lock) synchronized(this.lock) { views.toList() }.forEach { it.release() }
-                    work { device.setLocked(lock) }
-                }
+                val on = name == "lock"
+                if (lockTo(on)) work { device.setLocked(on) }
                 change { true }
             }
             "clear-sign" -> change { putSign(null); true }
@@ -371,6 +450,7 @@ public class PupilService(
             if (mode == showing) null else { showing = mode; showConnection.also { showConnection = null } }
         }
         old?.close()
+        if (mode == ShowMode.FULLSCREEN) releaseKeys()
         if (old != null || mode == null) mutableShown.value = null
         change { true }
     }
@@ -493,14 +573,14 @@ public class PupilService(
 
     /** One large view. */
     private inner class View(private val connection: Incoming, val mode: ViewMode) {
-        private val translator = InputTranslator { event -> work { if (synchronized(lock) { !locked }) device.input(event) } }
+        private val translator = InputTranslator { event -> work { if (synchronized(lock) { !closed() }) device.input(event) } }
         val rfb = RfbView(connection.input, connection.output, config.name, jpeg, object : RfbInput {
             override fun key(down: Boolean, keysym: Int, xt: Int?) = input { translator.key(down, keysym, xt) }
             override fun pointer(mask: Int, x: Int, y: Int) = input { translator.pointer(mask, x, y) }
         })
 
         private fun input(block: () -> Unit) {
-            if (mode == ViewMode.CONTROL && synchronized(lock) { !locked }) synchronized(translator) { block() }
+            if (mode == ViewMode.CONTROL && synchronized(lock) { !closed() }) synchronized(translator) { block() }
         }
 
         fun release() = synchronized(translator) { translator.reset() }
@@ -569,6 +649,8 @@ public class PupilService(
         const val GOODBYE_MILLIS = 700L
         const val NOTICE_SECONDS = 60
         const val THUMB_MILLIS = 1000L
+        const val SECLUDED_MILLIS = 1000L
+        const val NEUTRAL = 0xFF1B2B4B.toInt()
         const val THUMB_SIDE = 480
         const val MAX_WORK = 500
 
