@@ -28,7 +28,8 @@ const BOOT_HASH = /^grub\.pbkdf2\.sha512\.[0-9]{1,7}\.[0-9A-F]{16,256}\.[0-9A-F]
 const DOMAIN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
 const ACCENTS = ["blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "slate"];
-const APP = "io.github.wi_wissen.goldfish";
+/** In "packages" of the kiosk and in a set it stands for "Meine Dateien". */
+export const APP = "io.github.wi_wissen.goldfish";
 
 const TYPE_NAMES = {
   string: ["a text in quotation marks", "ein Text in Anführungszeichen"],

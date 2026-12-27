@@ -6,6 +6,7 @@ import ItemTile from "./ItemTile.vue";
 import SetEditor from "./SetEditor.vue";
 import TilePicture from "./TilePicture.vue";
 import { MAX_DOCK, MAX_NAME } from "../../config/home";
+import { APP } from "../../config/checks";
 import type { Problem } from "../../config/json";
 import {
   type AppSet, choices, type Choice, combine, dissolve, emptyLayout, type Entry, type Folder, folderAt, inKiosk, isAddress, isFolder,
@@ -87,12 +88,16 @@ export default defineComponent({
       const keys = new Set(known.map((it) => itemKey(it.item)));
       return [...known, ...choices(null, null, { ...emptyLayout(), grid: this.typed }).filter((it) => !keys.has(itemKey(it.item)))];
     },
+    /** What a kiosk or a set can hold: the files of the tablet as well. */
+    pickable(): Choice[] {
+      return [{ item: APP, label: this.$t.layout.myFiles, loose: false }, ...this.all];
+    },
     kioskKeys(): string[] {
       return this.layout.kiosk.items.map(itemKey);
     },
     /** What the tablets would really show. */
     kioskCount(): number {
-      return this.all.filter((it) => this.kioskKeys.includes(itemKey(it.item)) && inKiosk(it)).length;
+      return this.pickable.filter((it) => this.kioskKeys.includes(itemKey(it.item)) && inKiosk(it)).length;
     },
     labels(): ReadonlyMap<string, string> {
       return new Map(this.all.map((it) => [itemKey(it.item), it.label]));
@@ -286,7 +291,7 @@ export default defineComponent({
       this.apply({ ...this.layout, kiosk: { ...this.layout.kiosk, enabled: (event.target as HTMLInputElement).checked } });
     },
     setKioskItems(keys: string[]): void {
-      const items = this.all.filter((it) => keys.includes(itemKey(it.item))).map((it) => it.item);
+      const items = this.pickable.filter((it) => keys.includes(itemKey(it.item))).map((it) => it.item);
       this.apply({ ...this.layout, kiosk: { ...this.layout.kiosk, items } });
     },
     kioskRefusal(choice: Choice): string {
@@ -616,7 +621,7 @@ export default defineComponent({
       <fieldset v-if="all.length" class="mt-6 border-t border-outline-variant pt-5" data-testid="kiosk">
         <legend class="float-left w-full text-lg font-semibold">{{ $t.layout.kiosk }}</legend>
         <p class="clear-both mb-2 text-sm text-on-surface-variant">{{ $t.layout.kioskHint }}</p>
-        <ChoiceList :choices="all" :model-value="kioskKeys" :refusal="kioskRefusal" :disabled="still" @update:model-value="setKioskItems" />
+        <ChoiceList :choices="pickable" :model-value="kioskKeys" :refusal="kioskRefusal" :disabled="still" @update:model-value="setKioskItems" />
         <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.websiteHint }}</p>
         <label class="mt-3 flex min-h-12 items-center gap-3 font-semibold">
           <input
@@ -627,7 +632,7 @@ export default defineComponent({
         <p v-if="layout.kiosk.enabled && !kioskCount" class="flex items-start gap-2 text-sm text-error" role="alert"><AppIcon name="warning" class="size-5" />{{ $t.layout.kioskEmpty }}</p>
       </fieldset>
 
-      <SetEditor :sets="layout.sets" :choices="all" :disabled="still" @change="setSets" />
+      <SetEditor :sets="layout.sets" :choices="pickable" :disabled="still" @change="setSets" />
     </template>
 
     <div

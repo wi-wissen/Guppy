@@ -3,6 +3,7 @@
  * to change it. No function changes its argument, so that a step can be undone.
  */
 import { addressKey, splitWebAddress } from "../config/address";
+import { APP } from "../config/checks";
 import { MAX_DOCK, MAX_GRID, MAX_ITEMS, MAX_NAME } from "../config/home";
 import { checkFile } from "../config/package";
 import { type Json, parseDocument, type Problem, strip } from "../config/json";
@@ -246,6 +247,8 @@ export function choices(android: Uint8Array | null, desktop: Uint8Array | null, 
     if (page.get("open") === "browser") found.get(itemKey(url))!.inBrowser = true;
   }
   for (const item of [...itemsOf(layout), ...layout.sets.flatMap((it) => it.items), ...layout.kiosk.items]) add(item, null, true);
+  // "Meine Dateien" is no tile to place: it stands in the dock by itself.
+  found.delete(APP);
   return [...found.values()];
 }
 

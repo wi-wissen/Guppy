@@ -275,6 +275,7 @@ const en = {
     kioskInBrowser: "Opens in the browser",
     kioskLast: "The last one: turn the kiosk off first",
     kioskEmpty: "None of these is a bookmark of the school, so nothing could be opened. Load desktop.json as well, or tick something else.",
+    filesHintInList: "Files can be looked at there",
     websiteHint: "A website opens in a window of its own. The normal browser stays closed, unless it is ticked itself.",
     sets: "App sets for lessons",
     setsHint: "Teachers switch such a set on from the classroom, for example for a test.",

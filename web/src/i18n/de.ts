@@ -265,6 +265,7 @@ const de: Texts = {
     kioskInBrowser: "Öffnet sich im Browser",
     kioskLast: "Der letzte Eintrag: erst den Kiosk ausschalten",
     kioskEmpty: "Nichts davon ist ein Lesezeichen der Schule, also ließe sich nichts öffnen. Auch desktop.json laden oder etwas anderes anhaken.",
+    filesHintInList: "Dort lassen sich Dateien ansehen",
     websiteHint: "Eine Website öffnet sich in einem eigenen Fenster. Der normale Browser bleibt zu, wenn er nicht selbst angehakt ist.",
     sets: "App-Auswahlen für den Unterricht",
     setsHint: "Lehrkräfte schalten so eine Auswahl aus dem Klassenraum ein, zum Beispiel für eine Klassenarbeit.",
