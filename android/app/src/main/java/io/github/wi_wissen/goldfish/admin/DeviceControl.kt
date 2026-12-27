@@ -19,6 +19,15 @@ interface DeviceControl {
     /** An empty list removes the policy. */
     fun setFactoryResetAccounts(accounts: List<String>): FactoryResetProtection
 
+    /** Whether the right really holds at this moment. */
+    fun holds(right: OwnRight): Boolean
+
+    /**
+     * Sets [right] for this app itself. Android lets the device owner do that, but the call is not part of the public
+     * API: a manufacturer or a later version may refuse it, so ask [holds] afterwards.
+     */
+    fun grantOwn(right: OwnRight)
+
     /** From Android 13 on an app needs a permission for that. */
     fun allowOwnNotifications()
 
@@ -43,8 +52,8 @@ interface DeviceControl {
     /** 0 to 255 as Android counts, chosen by a person. */
     fun setBrightnessValue(value: Int)
 
-    /** Null brings back the picture of the manufacturer. */
-    fun setWallpaper(picture: File?)
+    /** Null: the one the maker has chosen. */
+    fun setWallpaper(picture: File?, where: Wall = Wall.BOTH)
 
     /** Makes [wifi] the only saved network and turns Wi-Fi on. */
     fun setOnlyWifi(wifi: Wifi)
@@ -126,3 +135,6 @@ interface DeviceControl {
 }
 
 enum class FactoryResetProtection { ACTIVE, NO_ACCOUNTS, UNSUPPORTED }
+
+/** Android keeps a picture for its home screen and one for its lock screen. */
+enum class Wall { BOTH, HOME, LOCK }

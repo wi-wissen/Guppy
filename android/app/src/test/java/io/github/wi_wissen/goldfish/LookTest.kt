@@ -1,5 +1,9 @@
 package io.github.wi_wissen.goldfish
 
+import android.graphics.BitmapFactory
+import com.materialkolor.hct.Hct
+import com.materialkolor.score.Score
+import kotlin.math.abs
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -24,6 +28,7 @@ import io.github.wi_wissen.goldfish.look.Rgb
 import io.github.wi_wissen.goldfish.look.Wallpapers
 import io.github.wi_wissen.goldfish.look.rgb
 import io.github.wi_wissen.goldfish.ui.Schemes
+import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -89,6 +94,48 @@ class LookTest {
             val behind = place.under(if (ink.black) 1f else 0f, ink.labels)
             assertTrue(contrast(text, Color(behind.red, behind.green, behind.blue)) >= 4.5f)
         }
+    }
+
+    @Test
+    fun `other apps take the chosen colour, not that of the photo`() {
+        val pictures = Pictures(app)
+        fun hue(rgb: Int) = Hct.fromInt(rgb or (0xff shl 24)).hue
+        for (dark in listOf(false, true)) for (seed in Accent.entries.map { it.rgb } + listOf(0x1b2b4b, 0xf5821f, null)) {
+            val color = BitmapFactory.decodeFile(pictures.colorFile(seed, dark)!!.path).getPixel(20, 20)
+            // As Android does it, which falls back to its own blue if a colour is too grey.
+            val found = Score.score(mapOf(color to 4096), 1, null, true).single()
+            val off = abs((hue(found) - hue(seed ?: 0x1b2b4b) + 540) % 360 - 180)
+            assertTrue("%06x dark=$dark: $off".format(seed ?: 0), off < 8)
+        }
+    }
+
+    private fun wallpapers(count: Int): List<String> {
+        val end = System.currentTimeMillis() + 15_000
+        fun all() = app.device.calls.filter { it.startsWith("wallpaper") }
+        while (all().size < count) {
+            check(System.currentTimeMillis() < end) { all() }
+            Thread.sleep(20)
+        }
+        return all()
+    }
+
+    @Test
+    fun `a pupil's tablet has no lock screen, so Android only gets the colour, again if it did not follow`() {
+        graph.state.finished = true
+        setUp()
+        graph.look.change { it.with(Accent.RED).withWallpaper("beach") }
+        assertEquals(listOf("wallpaper color.png", "wallpaper color.png"), wallpapers(2))
+    }
+
+    @Test
+    fun `the lock screen of a teacher tablet shows the photo`() {
+        graph.state.finished = true
+        graph.config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r204", "number": "00", "role": "teacher"}""")
+        graph.look.start()
+        graph.look.change { it.with(Accent.RED).withWallpaper("beach") }
+        assertEquals(listOf("wallpaper wallpaper.webp LOCK", "wallpaper color.png HOME", "wallpaper color.png HOME"), wallpapers(3))
+        graph.look.change { it.with(Accent.GREEN) }
+        assertEquals("the photo is the same", "wallpaper color.png HOME", wallpapers(4)[3])
     }
 
     @Test
@@ -206,7 +253,7 @@ class LookTest {
 
     private fun night(on: Boolean) {
         val end = System.currentTimeMillis() + 10_000
-        while (graph.state.night != on || graph.control.isNight != on) {
+        while (graph.state.night != on || graph.control.isNight != on || app.device.calls.lastOrNull { it.startsWith("night") } != "night $on") {
             check(System.currentTimeMillis() < end) { "night is ${graph.control.isNight}" }
             Thread.sleep(20)
         }
@@ -267,6 +314,24 @@ class LookTest {
         assertEquals(Style.DARK, graph.look.current.value.style)
         graph.look.onAndroidChanged()
         night(true)
+    }
+
+    @Test
+    fun `a change that Android reports while Guppy switches is nobody's choice`() {
+        graph.state.finished = true
+        graph.config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r204", "number": "00", "role": "teacher"}""")
+        graph.look.start()
+        night(false)
+        val reports = mutableListOf<Thread>()
+        app.device.whileSwitching = {
+            reports += thread { graph.look.onAndroidChanged() }
+            Thread.sleep(300)
+        }
+        graph.look.change { it.with(Style.DARK) }
+        night(true)
+        reports.forEach(Thread::join)
+        assertEquals(1, reports.size)
+        assertEquals(Style.DARK, graph.look.current.value.style)
     }
 
     @Test

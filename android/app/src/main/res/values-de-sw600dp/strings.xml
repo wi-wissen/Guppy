@@ -40,4 +40,5 @@
     <string name="settings_desktop_text">Mit Tastatur, Maus oder Monitor arbeitet das Tablet wie ein kleiner Computer. Über das Startmenü geht es zurück zur Tablet-Ansicht.</string>
     <string name="settings_reset">Alles auf diesem Tablet löschen</string>
     <string name="settings_about">Über dieses Tablet</string>
+    <string name="qr_help_text">%1$s ist fast fertig. Mit diesem Schalter kann die Lehrkraft auf dem Tablet zusehen und helfen. Das Tablet zeigt dabei immer an, dass jemand zusieht.</string>
 </resources>

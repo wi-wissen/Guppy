@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
+import io.github.wi_wissen.goldfish.files.Unsaved
 
 /** [plain]: the password travels readable through the network. */
 class ServiceChoice(val name: String, val plain: Boolean)
@@ -225,7 +226,7 @@ private const val MIN_PASSWORD = 8
 /** One line of the list. [problem] marks a drive that could not be connected. */
 class FileRow(val id: String, val name: String, val folder: Boolean, val detail: String = "", val problem: Boolean = false)
 
-class FolderState(
+data class FolderState(
     /** Null: the list of the drives. */
     val title: String? = null,
     val user: String = "",
@@ -235,6 +236,7 @@ class FolderState(
     /** Choosing a place for "In Meine Dateien speichern" instead of opening files. */
     val saving: Boolean = false,
     val signingOut: Boolean = false,
+    val unsaved: Unsaved = Unsaved(),
 )
 
 interface FolderActions {
@@ -245,6 +247,7 @@ interface FolderActions {
     fun addFile() = Unit
     fun saveHere() = Unit
     fun signOut() = Unit
+    fun saveAgain() = Unit
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -288,6 +291,7 @@ fun FolderScreen(state: FolderState, actions: FolderActions, messages: SnackbarH
     ) { inner ->
         Column(Modifier.fillMaxSize().padding(inner)) {
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            UnsavedSign(state.unsaved, actions::saveAgain, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             val note = state.problem ?: R.string.files_empty.takeIf { state.rows.isEmpty() && !state.loading }
             if (note != null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -360,11 +364,11 @@ private fun NameDialog(close: () -> Unit, create: (String) -> Unit) {
 
 /** Transfers take longer than the sign-out waits. */
 @Composable
-fun StillOpenDialog(back: () -> Unit, force: () -> Unit) {
+fun StillOpenDialog(failed: Boolean, back: () -> Unit, force: () -> Unit) {
     AlertDialog(
         onDismissRequest = back,
         title = { Text(stringResource(R.string.files_not_out)) },
-        text = { Text(stringResource(R.string.files_not_out_text)) },
+        text = { Text(stringResource(if (failed) R.string.files_not_out_failed else R.string.files_not_out_text)) },
         confirmButton = {
             Button(force, colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError)) {
                 Text(stringResource(R.string.files_force))

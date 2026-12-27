@@ -81,11 +81,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -101,6 +103,7 @@ import io.github.wi_wissen.goldfish.config.HomeEntry
 import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.config.WebAddress
 import io.github.wi_wissen.goldfish.controls.ControlsState
+import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.look.AppIcon
 import io.github.wi_wissen.goldfish.look.Backdrop
 import io.github.wi_wissen.goldfish.look.Ink
@@ -169,6 +172,9 @@ data class StartState(
     val allApps: Boolean = true,
     /** The kiosk comes from a teacher in the classroom, for now. */
     val byTeacher: Boolean = false,
+    val unsaved: Unsaved = Unsaved(),
+    /** Files of the session before were lost. */
+    val lost: Boolean = false,
 ) {
     val hasDrawer get() = allApps && !kiosk
 }
@@ -190,6 +196,8 @@ class StartActions(
     /** Asks first. */
     val signOut: () -> Unit = {},
     val androidShade: () -> Unit = {},
+    val saveAgain: () -> Unit = {},
+    val lostSeen: () -> Unit = {},
 )
 
 /**
@@ -260,7 +268,7 @@ fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, 
         }
     }
     if (asking) {
-        ResetDialog(onDismiss = { asking = false }) {
+        ResetDialog(state.unsaved.count, onDismiss = { asking = false }) {
             asking = false
             actions.reset()
         }
@@ -334,7 +342,9 @@ private fun arrange(state: StartState, actions: StartActions, columns: Int, open
     val own = apps.take(state.first.coerceAtMost(apps.size))
     val favourites = (own.ifEmpty { apps.filter { it.tile.id == state.browser } } + apps).distinct()
     val dock = if (state.kiosk) emptyList() else (listOfNotNull(classroom, files) + favourites.take(DOCK_APPS)).take(columns)
-    val others = (listOfNotNull(classroom, files) + own + ((apps - own.toSet()) + pages).sortedWith(byName)) - dock.toSet()
+    // A single app stands alone. The way to one's files is the name at the top.
+    val ownPages = listOfNotNull(classroom, files.takeUnless { state.kiosk && apps.size + pages.size == 1 })
+    val others = (ownPages + own + ((apps - own.toSet()) + pages).sortedWith(byName)) - dock.toSet()
     return Arranged(dock, others, all)
 }
 
@@ -357,6 +367,9 @@ private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, 
         Column(Modifier.fillMaxSize()) {
             Glance(state, actions, margin, reset)
             Column(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(insets).padding(horizontal = margin)) {
+                val sign = Modifier.widthIn(max = 640.dp).padding(bottom = 12.dp)
+                if (state.lost) LostSign(actions.lostSeen, sign)
+                UnsavedSign(state.unsaved, actions.saveAgain, sign)
                 Grid(arranged.grid, settings, state, actions, columns, if (wide) 16.dp else if (phone) 24.dp else 40.dp, showAll, helped, Modifier.weight(1f))
                 if (arranged.dock.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth().padding(bottom = if (wide) 24.dp else if (phone) 32.dp else 48.dp), Arrangement.Center) {
@@ -598,12 +611,17 @@ private fun Pressable(place: Place, actions: StartActions, modifier: Modifier = 
 }
 
 @Composable
-fun ResetDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+fun ResetDialog(unsaved: Int, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Filled.Refresh, null) },
         title = { Text(stringResource(R.string.reset_ask_title)) },
-        text = { Text(stringResource(R.string.reset_ask_text)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.reset_ask_text))
+                if (unsaved > 0) Text(pluralStringResource(R.plurals.reset_ask_unsaved, unsaved, unsaved), fontWeight = FontWeight.Medium)
+            }
+        },
         confirmButton = { Button(onConfirm) { Text(stringResource(R.string.start_reset)) } },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )

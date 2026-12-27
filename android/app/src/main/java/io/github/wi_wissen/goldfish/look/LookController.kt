@@ -1,8 +1,12 @@
 package io.github.wi_wissen.goldfish.look
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
+import androidx.compose.ui.graphics.toArgb
+import com.materialkolor.hct.Hct
 import io.github.wi_wissen.goldfish.AppGraph
+import io.github.wi_wissen.goldfish.admin.Wall
 import io.github.wi_wissen.goldfish.config.AccountLook
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.GuppyLook
@@ -15,8 +19,10 @@ import io.github.wi_wissen.goldfish.drives.DrivePath
 import io.github.wi_wissen.goldfish.drives.DriveProblem
 import io.github.wi_wissen.goldfish.drives.DriveSession
 import io.github.wi_wissen.goldfish.reset.ResetState
+import io.github.wi_wissen.goldfish.ui.Schemes
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -56,7 +62,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     private val started = AtomicBoolean(false)
 
     private data class Shown(val picture: Picture, val dark: Boolean, val seed: Int?) {
-        constructor(look: Look, dark: Boolean) : this(look.picture, dark, look.seed.takeIf { (look.picture as? Picture.Collection)?.isDrawn == true })
+        constructor(look: Look, dark: Boolean) : this(look.picture, dark, look.seed)
 
         val stamp get() = "$picture $dark" + (seed?.let { " $it" } ?: "")
     }
@@ -102,16 +108,16 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     }
 
     /** For the reset. */
-    fun schoolWallpaper(): File? {
+    fun resetWallpaper() {
         val appearance = graph.config.settings()?.desktop?.appearance
         val look = Look.of(Choice(), appearance, schoolPicture()).asAndroid()
         val shown = Shown(look, look.style == Style.DARK)
         graph.state.systemWallpaper = shown.stamp
-        return pictures.file(shown.picture, shown.dark, shown.seed)
+        hang(shown, newPicture = true)
     }
 
     /** Android's dark theme was switched outside of Guppy, or came with a restart. */
-    fun onAndroidChanged() {
+    fun onAndroidChanged() = synchronized(switching) {
         val before = graph.state.night
         val now = graph.control.isNight
         val isTeacher = graph.config.settings()?.device?.role == DeviceRole.TEACHER
@@ -126,8 +132,11 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     private fun followNight(dark: Boolean) {
         if (!graph.control.canSetNight || refused) return
         val holds = try {
-            graph.state.night = dark // first, so that [onAndroidChanged] knows where it comes from
-            graph.control.setNight(dark)
+            // Android reports a change already while it switches. It must not look like the choice of a person.
+            synchronized(switching) {
+                graph.state.night = dark
+                graph.control.setNight(dark)
+            }
         } catch (e: RuntimeException) {
             Log.w("Guppy", "dark theme refused: ${e.javaClass.simpleName}")
             false
@@ -136,6 +145,8 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         refused = true
         refresh()
     }
+
+    private val switching = Any()
 
     /** Until the app starts again, or light and dark would take turns. */
     @Volatile
@@ -147,7 +158,10 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         else -> copy(style = if (graph.control.isNight) Style.DARK else Style.LIGHT)
     }
 
-    /** From Android 12 on other apps take their colours from Android's own wallpaper, so they follow. */
+    /**
+     * From Android 12 on other apps take their colours from Android's own wallpaper. Nobody sees that behind Guppy's start
+     * screen, so it is nothing but a tone of the chosen colour. The lock screen shows the picture.
+     */
     private suspend fun showBehindApps(shown: Shown) {
         if (!graph.state.finished) return
         delay(SETTLE_MS) // somebody is trying one after the other
@@ -155,13 +169,41 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         followNight(shown.dark)
         if (graph.state.systemWallpaper == shown.stamp) return
         try {
-            graph.control.setWallpaper(pictures.file(shown.picture, shown.dark, shown.seed) ?: return)
+            hang(shown, newPicture = graph.state.systemWallpaper?.startsWith("${shown.picture} ${shown.dark}") != true)
             graph.state.systemWallpaper = shown.stamp
+            delay(FOLLOW_MS)
+            // Android takes new colours only once it has heard that they come from the app in front. The two messages
+            // race. Now it has heard, so the same again works.
+            if (!isFollowed(shown)) pictures.colorFile(shown.seed, shown.dark)?.let { graph.control.setWallpaper(it, if (hasLockScreen) Wall.HOME else Wall.BOTH) }
         } catch (e: RuntimeException) {
             Log.w("Guppy", "wallpaper refused: ${e.javaClass.simpleName}")
         } catch (e: java.io.IOException) {
             Log.w("Guppy", "wallpaper not set: ${e.javaClass.simpleName}")
         }
+    }
+
+    /** Only a teacher tablet has the lock screen of Android. */
+    private val hasLockScreen get() = graph.config.settings()?.device?.role == DeviceRole.TEACHER
+
+    private fun hang(shown: Shown, newPicture: Boolean) {
+        val color = pictures.colorFile(shown.seed, shown.dark)
+        if (color == null || !hasLockScreen) {
+            graph.control.setWallpaper(color ?: pictures.file(shown.picture, shown.dark, shown.seed))
+            return
+        }
+        if (newPicture) {
+            graph.control.setWallpaper(pictures.file(shown.picture, shown.dark, shown.seed), Wall.LOCK)
+            // The colours come from the last one, and Android overhears the second if it follows at once.
+            Thread.sleep(APART_MS)
+        }
+        graph.control.setWallpaper(color, Wall.HOME)
+    }
+
+    private fun isFollowed(shown: Shown): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        fun hue(argb: Int) = Hct.fromInt(argb).hue
+        val off = hue(context.getColor(android.R.color.system_accent1_500)) - hue(Schemes.of(shown.seed, shown.dark).primaryContainer.toArgb())
+        return abs((off + 540) % 360 - 180) < SAME_HUE
     }
 
     // --- Changes ---------------------------------------------------------------------------------
@@ -288,6 +330,9 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     private companion object {
         const val SAVE_MS = 800L // as in Goldfish OS
         const val SETTLE_MS = 600L
+        const val APART_MS = 1_000L
+        const val FOLLOW_MS = 3_000L
+        const val SAME_HUE = 20
     }
 }
 

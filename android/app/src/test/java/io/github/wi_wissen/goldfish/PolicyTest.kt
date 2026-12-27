@@ -5,6 +5,7 @@ import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
+import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.Kiosk
@@ -74,6 +75,26 @@ class PolicyTest {
         policies.apply(config.settings()!!)
         assertTrue("screen_lock_required true" in device.calls && "keyguard_disabled false" in device.calls)
         assertFalse("token_registered" in device.calls)
+    }
+
+    @Test
+    fun `takes the rights that are missing, looks again, and says what Android refused`() {
+        config.fill(ConfigFile.DEVICE to DEVICE_JSON)
+        policies.apply(config.settings()!!)
+        assertFalse("nothing to do", device.calls.any { it.startsWith("grant") })
+        device.rights -= OwnRight.PICTURE
+        assertEquals("repaired at the start", emptyList<String>(), policies.apply(config.settings()!!))
+        assertEquals(listOf("grant android:project_media"), device.calls.filter { it.startsWith("grant") })
+        device.rights.clear()
+        device.broken += "grant android:manage_external_storage"
+        assertEquals(listOf(OwnRight.FILES), policies.grantOwnRights())
+        device.rights.clear()
+        device.ignoresRights = true
+        assertEquals("Android says nothing and does nothing", OwnRight.entries, policies.grantOwnRights())
+        device.calls.clear()
+        device.isDeviceOwner = false
+        assertEquals(OwnRight.entries, policies.grantOwnRights())
+        assertEquals("only as device owner", emptyList<String>(), device.calls)
     }
 
     @Test

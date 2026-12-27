@@ -2,6 +2,7 @@ package io.github.wi_wissen.goldfish.admin
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AppOpsManager
 import android.app.KeyguardManager
 import android.app.UiModeManager
 import android.app.WallpaperManager
@@ -24,6 +25,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Process
 import android.os.SystemClock
 import android.os.UserManager
 import android.os.storage.StorageManager
@@ -56,6 +58,21 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
 
     override fun isRestricted(key: String): Boolean =
         context.getSystemService(UserManager::class.java).hasUserRestriction(key)
+
+    override fun holds(right: OwnRight): Boolean = when (right) {
+        OwnRight.PICTURE -> context.getSystemService(AppOpsManager::class.java)
+            .unsafeCheckOpNoThrow(right.op, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
+        OwnRight.FILES -> Environment.isExternalStorageManager()
+        OwnRight.SETTINGS -> Settings.System.canWrite(context)
+    }
+
+    override fun grantOwn(right: OwnRight) {
+        // AppOpsService lets the owner of the device change the app-ops of its user. The method is a system API: not in
+        // the SDK, but on Google's list of interfaces every app may call ("sdk,system-api", Android 11 to 16).
+        AppOpsManager::class.java
+            .getMethod("setMode", String::class.java, Integer.TYPE, String::class.java, Integer.TYPE)
+            .invoke(context.getSystemService(AppOpsManager::class.java), right.op, Process.myUid(), context.packageName, AppOpsManager.MODE_ALLOWED)
+    }
 
     override fun setUserControlDisabled(packages: List<String>) =
         dpm.setUserControlDisabledPackages(admin, packages)
@@ -177,14 +194,19 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         check(AudioManager.STREAM_MUSIC !in refused) { "volume refused" }
     }
 
-    override fun setWallpaper(picture: File?) {
+    override fun setWallpaper(picture: File?, where: Wall) {
         val manager = WallpaperManager.getInstance(context)
         val both = WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
         if (picture == null) {
             manager.clear(both)
-        } else {
-            picture.inputStream().use { manager.setStream(it, null, false, both) }
+            return
         }
+        val which = when (where) {
+            Wall.BOTH -> both
+            Wall.HOME -> WallpaperManager.FLAG_SYSTEM
+            Wall.LOCK -> WallpaperManager.FLAG_LOCK
+        }
+        picture.inputStream().use { manager.setStream(it, null, false, which) }
     }
 
     // The replacements for apps without special rights only suggest networks. A device owner still
@@ -251,6 +273,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
 
     override fun enableAccessibility(): Boolean {
+        if (isAccessibilityEnabled()) return true // perhaps by hand, without the right to change it
         val services = enabledServices()
         val before = SERVICE in services
         val resolver = context.contentResolver
@@ -278,6 +301,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
      * Android keeps `setNightMode` for its own apps (config_lockDayNightMode). It reads the setting itself when it
      * starts and when its car mode ends (UiModeManagerService.setCarModeLocked), so that begins and ends at once here.
      */
+    @SuppressLint("WrongConstant") // 0 is allowed: do not go to the home screen
     override fun setNight(on: Boolean): Boolean {
         val mode = if (on) UiModeManager.MODE_NIGHT_YES else UiModeManager.MODE_NIGHT_NO
         if (modes.nightMode == mode) return true
