@@ -94,6 +94,8 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: The reset also empties pupils' keyboards and the storage that apps share, and pupils' devices make no calls (#83 with #77). Emulator and school
   server three times on Android 11 and 16; red were known faults (#97, #121) and once Brave on Android 11, green when repeated, not explained (track F). The
   freeze seen once after a reset did not come back in six runs, its cause is unknown. The merged state has only unit tests until the run of `main`.
+- 2026-12-27: Remote control: a tap also counts in Android's file dialog (#58). All 31 jobs green on Android 11 and 16; the combination with #83, #106, #114 and
+  #115 is judged by the run of `main`.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
