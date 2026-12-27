@@ -207,4 +207,19 @@ class PolicyTest {
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 0) }
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 100_000) }
     }
+
+    @Test
+    fun `only allowed apps and clocks may notify pupils, teachers decide themselves`() {
+        val android = """{"version": 1, "apps": [{"package": "org.chat", "source": "fdroid", "notifications": true}, {"package": "org.game", "source": "fdroid"}]}"""
+        config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to android)
+        val apps = listOf("org.chat", "org.game", "org.clock", "org.preinstalled")
+        device.broken += "may_notify org.game" // one that fails does not stop the others
+        policies.applyNotifications(config.settings()!!, apps, setOf("org.clock"))
+        assertEquals(mapOf("org.chat" to true, "org.clock" to true, "org.preinstalled" to false), device.mayNotify)
+        config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r1", "number": "01", "role": "teacher"}""", ConfigFile.ANDROID to android)
+        device.mayNotify.clear()
+        device.broken.clear()
+        policies.applyNotifications(config.settings()!!, apps, setOf("org.clock"))
+        assertEquals(apps.associateWith { null }, device.mayNotify)
+    }
 }
