@@ -244,6 +244,15 @@ class WebAppActivity : ComponentActivity() {
         views -= view
         frame.removeView(view)
         view.destroy()
+        readTopOnly()
+    }
+
+    /** TalkBack must not read a page that lies below another one. */
+    private fun readTopOnly() {
+        val top = top
+        views.forEach {
+            it.importantForAccessibility = if (it === top) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
     }
 
     private val actions = WebAppActions(
@@ -381,7 +390,10 @@ class WebAppActivity : ComponentActivity() {
             val verdict = rules.page(url)
             if (verdict != Verdict.OPEN) return slippedThrough(view, url, verdict)
             if (url == SiteRules.BLANK) return
-            view.visibility = View.VISIBLE
+            if (view.visibility != View.VISIBLE) {
+                view.visibility = View.VISIBLE
+                readTopOnly()
+            }
             state = state.copy(problem = null)
             auth?.cancel()
             endSignIn()
