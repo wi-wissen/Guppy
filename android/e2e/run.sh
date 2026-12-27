@@ -66,7 +66,16 @@ usb_was_locked() {
     [[ "$(field "$s" usb)" == "boot=$(field "$s" boot) "* ]]
 }
 wait_after_lock() {
-    until_ 240 usb_was_locked || true
+    if ! until_ 90 usb_was_locked; then
+        # The adb server sometimes keeps a dead connection.
+        echo "note  $(adb devices | sed -n 2p); connecting again"
+        adb kill-server; adb start-server >/dev/null 2>&1
+        if ! until_ 90 usb_was_locked; then
+            bad "$1: the emulator answers again" "$(adb devices | sed -n 2p); state: $(state)"
+            tail -40 "$OUT/logcat-live.txt" | cut -c1-240 | sed 's/^/      > /'
+            exit 1
+        fi
+    fi
     root
     has "$1: USB debugging was blocked" "$(field "$(state)" usb)" 'restriction=true adb_enabled=0'
 }
@@ -150,6 +159,8 @@ traces_gone() {
 
 say "Finish"
 traces
+# Shows the last moments even if the connection does not come back.
+adb logcat -v time 'Guppy:*' 'GuppyE2e:*' 'AndroidRuntime:E' 'AdbService:*' 'AdbDebuggingManager:*' 'UsbDeviceManager:*' '*:F' > "$OUT/logcat-live.txt" 2>&1 &
 do_ keep_usb >/dev/null
 answer=$(finish)
 has "finish is accepted" "$answer" 'result=1, data="\{"ok":true\}"'
