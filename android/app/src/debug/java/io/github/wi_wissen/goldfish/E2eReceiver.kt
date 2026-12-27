@@ -12,6 +12,7 @@ import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
+import android.os.SystemClock
 import android.os.Build
 import android.view.inputmethod.InputMethodManager
 import io.github.wi_wissen.goldfish.admin.OwnRight
@@ -102,12 +103,19 @@ class E2eReceiver : BroadcastReceiver() {
             // The language of the keyboard and the one of the tablet.
             "keyboard" -> return "${graph.context.getSystemService(InputMethodManager::class.java).currentInputMethodSubtype?.run { languageTag.ifEmpty { locale } }} " +
                 graph.context.resources.configuration.locales[0].toLanguageTag()
+            "day_before" -> graph.state.sessionBegan = graph.bootCount() to SystemClock.elapsedRealtime() - 86_400_000L
             "crashed_resets" -> { // as if the app had died in every reset since the start
                 graph.state.resetAttempts = ResetAttempts(graph.bootCount(), ResetController.MAX_ATTEMPTS)
                 graph.state.lastResetBoot = -1
             }
             "kiosk" -> {
                 graph.kiosk.startTemporary(intent.getStringExtra("package")!!.split(','), intent.getIntExtra("minutes", 5))
+                graph.showHome()
+            }
+            "kiosk_always" -> { // as an admin does; without packages it ends
+                val packages = intent.getStringExtra("package")?.split(',').orEmpty()
+                check(graph.editor.setKiosk(packages.isNotEmpty(), packages).isEmpty())
+                graph.applySettings()
                 graph.showHome()
             }
             "kiosk_end" -> {
@@ -144,7 +152,7 @@ class E2eReceiver : BroadcastReceiver() {
         val report = graph.state.resetReport
         val lockTask = graph.context.getSystemService(ActivityManager::class.java).lockTaskModeState
         return JSONObject()
-            .put("version", BuildConfig.VERSION_CODE)
+            .put("version", graph.packages.installed(graph.context.packageName)?.versionCode)
             .put("owner", graph.control.isDeviceOwner)
             .put("finished", graph.state.finished)
             .put("missing_switches", JSONArray(graph.switches.check().map { it.id }))

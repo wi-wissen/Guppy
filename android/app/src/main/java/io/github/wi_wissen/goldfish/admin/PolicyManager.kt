@@ -96,12 +96,17 @@ class PolicyManager(
     }
 
     /** Lets this app install something. Android refuses that even to the device owner otherwise. */
-    suspend fun <T> whileInstallAllowed(action: suspend () -> T): T = installs.withLock {
-        control.setRestriction(UserManager.DISALLOW_INSTALL_APPS, false)
+    suspend fun <T> whileInstallAllowed(action: suspend () -> T): T = without(UserManager.DISALLOW_INSTALL_APPS, action)
+
+    /** The same for removing an app. */
+    suspend fun <T> whileRemovalAllowed(action: suspend () -> T): T = without(UserManager.DISALLOW_UNINSTALL_APPS, action)
+
+    private suspend fun <T> without(restriction: String, action: suspend () -> T): T = installs.withLock {
+        control.setRestriction(restriction, false)
         try {
             action()
         } finally {
-            if (state.finished && !usbOpen) control.setRestriction(UserManager.DISALLOW_INSTALL_APPS, true)
+            if (state.finished && !usbOpen) control.setRestriction(restriction, true)
         }
     }
 
