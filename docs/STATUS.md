@@ -46,7 +46,11 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Android 17 cannot be tested yet: with software graphics Google's emulator lacks a function every image of it needs.
 - 2026-12-27: Files that wait are sent again by themselves (#73), a tablet starts every day empty (#74), a restriction to certain apps also begins
   while another app is in front after a restart (#82). Merged with one red check on Android 11, "internet back again": after the block ended the
-  way out took more than 20 s once. These changes do not touch the block; the cause is being looked for.
+  way out took more than 20 s once. The cause is most likely the test: it sets
+  a wrong web proxy just before, after which Android may take up to 64 s to try the way out again. #53 corrects the check, #58 will measure the way out
+  after an ordinary block.
+- 2026-12-27: The second app for the emulators is made out of the first in 2 s instead of being built again in 102 s; at night both are built (#89).
+- 2026-12-27: "Always" in Android's dialog for choosing an app outlives the reset on Android 11 and 16; two ways around it are being tried.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
