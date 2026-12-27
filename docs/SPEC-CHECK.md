@@ -10,7 +10,7 @@ Stand 27. Dezember 2026: `main` (f8a232b) mit den offenen Pull Requests #16 und 
 | ≠ | anders als beschrieben, mit Grund |
 | ✗ | fehlt |
 
-Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.py`, `two_networks.py`, `blocks.py`, `pupil.py`, `qr.sh`, `school.py` laufen im Emulator mit Android 11 und 16
+Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.py`, `two_networks.py`, `blocks.py`, `pupil.py`, `tap.py`, `qr.sh`, `school.py` laufen im Emulator mit Android 11 und 16
 (`android/e2e`). Namen auf `Test` sind Tests ohne Android oder mit nachgebildetem Android.
 
 ## Was fehlt oder offen ist, nach Wichtigkeit
@@ -126,7 +126,7 @@ Geleert wird bei jedem Zurücksetzen. Weigert sich Android bei einem dieser Spei
 | Übersicht: WebP, 480 Pixel, höchstens ein Bild pro Sekunde | ✓ | `classroom.py`, `PupilServiceTest` |
 | Große Ansicht: volle Auflösung, 5 Bilder pro Sekunde, 1 Mbit/s | ✓ | `classroom.py`, `UntrustedBytesTest` |
 | Tippen und Text, `Esc` | ✓ | `classroom.py` |
-| Wischen, langes Drücken | ✓ | `pupil.py`, `InputTranslatorTest` |
+| Wischen, langes Drücken | ✓ | `pupil.py`, `InputTranslatorTest`. Einträge einer Liste werden angeklickt statt berührt, weil Androids Dateidialog nur einen echten Finger annimmt; `tap.py` |
 | „Geräte-Einrichtung“ bleibt für Lehrergeräte unsichtbar | ≠ | zusätzlich, wegen des Admin-Passworts; `classroom.py` |
 | Bildschirm sperren | ✓ | `run.sh` „Lock page“, `classroom.py` |
 | Internet sperren, Schulnetz bleibt | ✓ | `classroom.py`, `internet_block.py`; `two_networks.py`: keine App umgeht die Sperre, indem sie sich an ein Netz bindet. Stirbt der Sperrprozess, ist das Netz bis zu 5 s offen; ein Web-Proxy im Schulnetz gilt als „nicht gesperrt“ |

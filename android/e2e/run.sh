@@ -4,6 +4,9 @@
 #   GUPPY_APK, GUPPY_APK_NEXT  debug builds with the same signature, the second with a higher version code
 #   GUPPY_API                  API level of the emulator (default: asked from it)
 #   GUPPY_OUT                  directory for screenshots and logs (default: e2e-out)
+#   GUPPY_PART                 only one of the two parts that CI runs side by side, each on a tablet of its own:
+#                              "rules" (what a pupil can and cannot do, resets, desktop mode, a new day, update) or "lessons"
+#                              (real restarts, "Meine Dateien", the classroom, a monitor). Without it everything, one after the other.
 #   GUPPY_ONLY=internet-block  after the setup only the long measurement of internet_block.py, GUPPY_ROUNDS rounds
 #
 # Needs a fresh emulator without accounts and with "adb root" (images "default" or "google_apis").
@@ -12,6 +15,7 @@ set -uo pipefail
 
 APP=io.github.wi_wissen.goldfish
 : "${GUPPY_APK:?}" "${GUPPY_APK_NEXT:?}"
+case "${GUPPY_PART:-}" in "" | rules | lessons) ;; *) echo "GUPPY_PART is rules or lessons, not \"$GUPPY_PART\"" >&2; exit 2 ;; esac
 OUT=${GUPPY_OUT:-e2e-out}
 mkdir -p "$OUT"
 KEYS=$(mktemp -d) # the school key of this run, thrown away afterwards
@@ -93,6 +97,7 @@ finish_logs() {
 trap finish_logs EXIT
 # A process that died and came back must not stay unnoticed. Not every death leaves a line "FATAL", so the process is
 # compared as well; Android knows why it ended.
+pid() { sh_ pidof $APP; }
 alive_since() { living=$(pid); }
 no_crash() {
     hasnot "$1: the app has not crashed" "$(sh_ "logcat -d -b crash -v brief" | grep -A12 wi_wissen)" 'FATAL|Fatal signal|>>> '
@@ -233,12 +238,31 @@ if [ "${GUPPY_ONLY:-}" = internet-block ]; then
     exit
 fi
 
+part() { [ "${GUPPY_PART:-$1}" = "$1" ]; }
+accessible() { [ "$(field "$(state)" accessibility)" = True ]; }
+kiosk_on() { [ "$(field "$(state)" lock_task)" = 1 ]; }
+kiosk_off() { [ "$(field "$(state)" lock_task)" = 0 ]; }
+
+# with_python <script> [arguments...]: runs a script that prints the same lines, and counts them
+with_python() {
+    local answer wrong late=0
+    answer=$(timeout 900 python3 "$(dirname "$0")/$1" "${@:2}" 2>&1) || { [ $? -ne 124 ] || late=1; }
+    printf '%s\n' "$answer"
+    passed=$((passed + $(grep -c '^ok ' <<<"$answer")))
+    wrong=$(grep -c '^FAIL ' <<<"$answer")
+    if grep -q '^Traceback' <<<"$answer"; then wrong=$((wrong + 1)); fi
+    if [ "$late" -eq 1 ]; then echo "FAIL $1 did not end within 15 minutes"; wrong=$((wrong + 1)); fi
+    failed=$((failed + wrong))
+    [ "$wrong" -eq 0 ] || explain
+}
+
+if part rules; then
+
 say "Protection"
 has "no other installations" "$(timeout 60 adb install -r "$GUPPY_APK" 2>&1)" 'restrict|RESTRICT|Failure|failed'
 has "no new users" "$(sh_ pm create-user e2e)" 'rror|restrict'
 has "not removable" "$(sh_ pm uninstall "$APP")" 'Failure|rror'
 # "am force-stop" refuses a device owner, so this is a crash. Nobody asks the app anything: it must come by itself.
-pid() { sh_ pidof $APP; }
 crash() { before=$(pid); sh_ "kill -9 $before"; }
 again() { local now; now=$(pid); [ -n "$now" ] && [ "$now" != "$before" ] && on_top HomeActivity; }
 crash
@@ -365,7 +389,6 @@ check "start screen in front" on_top HomeActivity
 
 say "Kiosk"
 do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null
-kiosk_on() { [ "$(field "$(state)" lock_task)" = 1 ]; }
 check "kiosk is on" until_ 20 kiosk_on
 sleep 2; shot 05-kiosk
 sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 2
@@ -375,7 +398,6 @@ check "the listed app opens" until_ 20 on_top "$VICTIM"
 sh_ input keyevent HOME
 check "home leads to the start screen" until_ 20 on_top HomeActivity
 do_ kiosk_end >/dev/null
-kiosk_off() { [ "$(field "$(state)" lock_task)" = 0 ]; }
 check "kiosk ended" until_ 20 kiosk_off
 
 say "Reset on demand"
@@ -425,6 +447,9 @@ to_start_screen
 
 no_crash "before the restart"
 
+fi
+if part lessons; then
+
 say "Restart into a kiosk, while an app is opened again and again"
 do_ kiosk_always --es package "$VICTIM" >/dev/null
 check "the kiosk is on" until_ 20 kiosk_on
@@ -461,7 +486,6 @@ s=$(state)
 echo "      $s"
 has "still device owner" "$(field "$s" owner)" True
 has "configuration still there" "$(field "$s" name)" '^e2e-01$'
-accessible() { [ "$(field "$(state)" accessibility)" = True ]; }
 check "accessibility service is connected without a touch" until_ 60 accessible
 alive_since
 to_start_screen
@@ -471,18 +495,6 @@ has "a picture of the screen without a question" "$taken" '^true$'
 [ "$taken" = true ] || { shot 06-capture; explain; sh_ dumpsys media_projection | head -30; }
 sleep 2
 check "start screen in front again" until_ 20 on_top HomeActivity
-
-# with_python <script> [arguments...]: runs a script that prints the same lines, and counts them
-with_python() {
-    local answer wrong
-    answer=$(timeout 600 python3 "$(dirname "$0")/$1" "${@:2}" 2>&1)
-    printf '%s\n' "$answer"
-    passed=$((passed + $(grep -c '^ok ' <<<"$answer")))
-    wrong=$(grep -c '^FAIL ' <<<"$answer")
-    if grep -q '^Traceback' <<<"$answer"; then wrong=$((wrong + 1)); fi
-    failed=$((failed + wrong))
-    [ "$wrong" -eq 0 ] || explain
-}
 
 say "Meine Dateien"
 with_python files.py
@@ -498,6 +510,14 @@ with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" monitor
 shot 08-after-monitor
 until_ 60 reset_done
 
+no_crash "after the restart"
+
+fi
+if part rules; then
+
+alive_since
+adb forward tcp:47100 tcp:47100 >/dev/null
+
 say "Desktop mode, and a monitor that repeats the tablet"
 with_python desktop.py "$KEYS/school" e2e-01 "$VICTIM"
 until_ 60 reset_done
@@ -506,7 +526,7 @@ say "A new day"
 with_python new_day.py "$VICTIM"
 until_ 60 reset_done
 
-no_crash "after the restart"
+no_crash "after the desktop mode and the new day"
 
 say "The app dies while the internet is blocked"
 with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" crash
@@ -530,5 +550,7 @@ say "Remove from management"
 do_ remove >/dev/null; sleep 3
 has "no device owner" "$(owners)" 'no owners'
 has "the setup is open again" "$(status)" '"finished":false'
+
+fi
 
 complete=yes

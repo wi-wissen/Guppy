@@ -54,6 +54,11 @@ public object GoldfishConfig {
             }
             if (model is AdminConfig.Hashes) problems += hashedPassword(root)
             if (model is AndroidConfig && ConfigFile.SERVER !in files) problems += checkServerSources(root)
+            // With a problem in desktop.json nobody knows its bookmarks, and a school server may bring them later.
+            val bookmarksKnown = ConfigFile.DESKTOP in models || ConfigFile.DESKTOP !in files && ConfigFile.SERVER !in files
+            if (model is AndroidConfig && bookmarksKnown) {
+                problems += checkKioskWebsites(root, model, models[ConfigFile.DESKTOP] as DesktopConfig?)
+            }
         }
         if (problems.isNotEmpty()) return Invalid(problems)
         return Ok(
@@ -148,6 +153,21 @@ public object GoldfishConfig {
         "a tablet needs the admin password itself, not its hash. It stores only its own hash of it.",
         "ein Tablet braucht das Admin-Passwort selbst, nicht den Hash. Es speichert davon nur einen eigenen Hash.",
     )
+
+    /** The tablet leaves out a website that is no page of the school. Without any other entry the kiosk would be empty. */
+    private fun checkKioskWebsites(root: Node.Obj, android: AndroidConfig, desktop: DesktopConfig?): List<Problem> {
+        val kiosk = android.kiosk
+        if (!kiosk.enabled || kiosk.packages.isNotEmpty() || kiosk.webApps.isEmpty()) return emptyList()
+        val known = (desktop?.bookmarks.orEmpty().map { it.url } + android.webApps.map { it.url }).mapTo(HashSet(), WebAddress::key)
+        if (kiosk.webApps.any { WebAddress.key(it) in known }) return emptyList()
+        return listOf(
+            Problem(
+                ConfigFile.ANDROID.fileName, (root.entries.getValue("kiosk") as Node.Obj).entries.getValue("web_apps").line, ProblemCode.EMPTY,
+                "the kiosk is enabled with websites only, and none of them is a bookmark of the school: nothing could be opened.",
+                "der Kiosk ist nur mit Websites eingeschaltet, und keine davon ist ein Lesezeichen der Schule: Nichts ließe sich öffnen.",
+            ),
+        )
+    }
 
     /** Apps from the school server without server.json. */
     private fun checkServerSources(root: Node.Obj): List<Problem> =

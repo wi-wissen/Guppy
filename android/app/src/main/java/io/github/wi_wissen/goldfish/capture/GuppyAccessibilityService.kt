@@ -197,6 +197,7 @@ class GuppyAccessibilityService : AccessibilityService() {
             { it.run() },
             object : TakeScreenshotCallback {
                 override fun onSuccess(screenshot: ScreenshotResult) {
+                    if (waiting.isEmpty) return screenshot.hardwareBuffer.close() // too late: nobody waits any more
                     waiting.give(
                         try {
                             screenshot.toFrame()
