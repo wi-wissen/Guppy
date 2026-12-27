@@ -313,6 +313,18 @@ sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 1
 check "afterwards they are closed again" until_ 10 led_back
 sh_ input keyevent HOME; sleep 1
 
+if [ "${GUPPY_TRIAL:-}" = late ]; then
+    adb forward tcp:47100 tcp:47100 >/dev/null
+    for old in on off off; do
+        sh_ setprop debug.guppy.old $old
+        say "Trial, as before: $old"
+        timeout 900 python3 "$(dirname "$0")/desktop.py" "$KEYS/school" e2e-01 "$VICTIM"
+        sh_ "logcat -d -v time | grep 'trial: as before' | tail -5"; until_ 60 reset_done
+    done
+    complete=yes
+    exit
+fi
+
 say "Lock page"
 do_ lock >/dev/null
 locked() { [ "$(field "$(state)" locked_page)" = True ] && on_top HomeActivity; }

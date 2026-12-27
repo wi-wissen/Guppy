@@ -40,6 +40,9 @@ class DesktopActivity : HomeActivity() {
     /** On a slow tablet this page comes seconds after the monitor. Whoever has opened an app there by then keeps it. */
     private fun stayBehindApps(intent: Intent) {
         val display = display?.displayId ?: return
+        val asBefore = Runtime.getRuntime().exec(arrayOf("getprop", "debug.guppy.old")).inputStream.bufferedReader().readText().trim() == "on"
+        android.util.Log.w("Guppy", "trial: as before $asBefore, app open ${GuppyAccessibilityService.instance.value?.isAppOpenOn(display)}")
+        if (asBefore) return
         if (!isCover(intent) && GuppyAccessibilityService.instance.value?.isAppOpenOn(display) == true) moveTaskToBack(true)
     }
 
