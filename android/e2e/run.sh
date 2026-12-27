@@ -319,8 +319,11 @@ check "turned back, they stay closed" until_ 10 no_all_apps
 # The way of the gesture "back" shows where it leads (Android 13 and later).
 if [ "$API" -ge 33 ]; then
     swipe_up; until_ 10 all_apps
-    finger DOWN 2 800; for x in 40 120 240 400 560; do finger MOVE $x 800; done; shot 03-motion-2-back
-    finger UP 560 800; check "the gesture back closes them" until_ 10 no_all_apps
+    # In one stroke: Android takes a finger that rests at the edge for a quarter of a second for something else.
+    back_swipe() { sh_ input swipe 2 800 1000 800 "$1"; }
+    no_keyboard || { echo "note  the first way back closes the keyboard"; back_swipe 1000; until_ 10 no_keyboard; }
+    back_swipe 5000 & sleep 2; shot 03-motion-2-back; wait $!
+    check "the gesture back closes them" until_ 10 no_all_apps
     sh_ input keyevent HOME
 fi
 # What the apps offer themselves is given to the home app only.
