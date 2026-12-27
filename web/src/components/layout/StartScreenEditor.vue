@@ -1,6 +1,7 @@
 <script lang="ts">
 import { defineComponent, markRaw, type PropType } from "vue";
 import AppIcon from "../AppIcon.vue";
+import CableReader from "./CableReader.vue";
 import ChoiceList from "./ChoiceList.vue";
 import ItemTile from "./ItemTile.vue";
 import SetEditor from "./SetEditor.vue";
@@ -13,6 +14,7 @@ import {
   itemKey, itemProblems, keyOf, type Layout, type ListKey, listOf, newFolder, place, placedKeys, positionOf,
   readLayout, remove, renameFolder, shift, suggestFolders, writeLayout,
 } from "../../layout/model";
+import type { TabletConnector } from "../../tablet/tablet";
 import { type Difference, difference, type Found, isSame, onlyMissing, readArrangement, strangers, takeOver } from "../../layout/takeover";
 
 const PER_PAGE = 24;
@@ -42,11 +44,13 @@ interface Grip {
  */
 export default defineComponent({
   name: "StartScreenEditor",
-  components: { AppIcon, ChoiceList, ItemTile, SetEditor, TilePicture },
+  components: { AppIcon, CableReader, ChoiceList, ItemTile, SetEditor, TilePicture },
   props: {
     android: { type: Object as PropType<Uint8Array | null>, default: null },
     desktop: { type: Object as PropType<Uint8Array | null>, default: null },
     disabled: Boolean,
+    /** On the page of its own: how to reach a tablet, null without USB. Elsewhere the page may be busy with one. */
+    connector: { type: Function as PropType<(() => Promise<TabletConnector>) | null>, default: undefined },
   },
   emits: { change: (_android: Uint8Array) => true },
   data: () => ({
@@ -585,6 +589,7 @@ export default defineComponent({
         <input ref="takeFile" type="file" hidden accept=".json" data-testid="take-file" @change="take">
       </div>
       <p id="take-hint" class="mb-4 text-sm text-on-surface-variant">{{ $t.layout.takeHint }}</p>
+      <CableReader v-if="connector !== undefined" :connector="connector" :disabled="still" @read="arrange" />
       <div role="status">
         <p v-if="takeNote" class="mb-4 flex items-start gap-2 text-sm"><AppIcon name="info" class="size-5" />{{ takeNote }}</p>
       </div>

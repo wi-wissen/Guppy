@@ -302,3 +302,22 @@ test("says why an arrangement is not taken over", async ({ page }) => {
   await expect(page.getByTestId("grid").locator("[data-key]")).toHaveCount(0);
   await expect(page.getByTestId("undo")).toBeDisabled();
 });
+
+test("reads the arrangement over the cable, by keyboard, and closes USB again", async ({ page }) => {
+  await page.goto("start-screen/?demo");
+  await page.getByTestId("cable-read").press("Enter");
+  await expect(page.getByTestId("cable-cancel")).toBeVisible();
+  await expect(page.getByTestId("proposal").getByText("This is how the tablet is arranged.")).toBeFocused();
+  await expect(page.getByTestId("strangers")).toContainText("Kopfrechnen");
+  await page.getByTestId("accept").click();
+  expect(await labels(page.getByTestId("grid"))).toEqual(["Uhr", "Mathe folder with 2"]);
+  await expect(page.getByTestId("cable")).toContainText("USB debugging is still open there");
+  await page.getByTestId("cable-restart").press("Enter");
+  await expect(page.getByTestId("cable")).toContainText("restarts and closes USB debugging");
+  await expect(page.getByTestId("cable-read")).toBeFocused();
+  // Cancelled, nothing happens.
+  await page.getByTestId("cable-read").press("Enter");
+  await page.getByTestId("cable-cancel").press("Enter");
+  await expect(page.getByTestId("cable-read")).toBeVisible();
+  await expect(page.getByTestId("proposal")).toBeHidden();
+});

@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { APP } from "../src/config/checks";
+import { arrangementOf, restart } from "../src/tablet/arrangement";
+import { FakeTablet } from "../src/tablet/fake";
 import { emptyLayout, itemKey, type Layout } from "../src/layout/model";
 import { type Arrangement, difference, type Found, isSame, onlyMissing, readArrangement, strangers, takeOver } from "../src/layout/takeover";
 
@@ -111,5 +113,23 @@ describe("taking it over", () => {
       .toEqual({ ...NONE, moved: ["m.a", "m.b", "m.c"], newFolders: ["Rechnen"], goneFolders: ["Mathe"] });
     expect(change({ allApps: false })).toEqual({ ...NONE, allApps: true });
     expect(difference(emptyLayout(), start).added).toHaveLength(6);
+  });
+});
+
+describe("over the cable", () => {
+  const home = { version: 1, home: { dock: ["a.b"] } };
+
+  it("reads the arrangement and writes nothing", async () => {
+    const tablet = new FakeTablet({ finished: true, arrangement: home });
+    expect(readArrangement((await arrangementOf(tablet))!)).toEqual({ found: found({ dock: ["a.b"], grid: [], allApps: true }) });
+    expect(tablet.commands).toEqual([["content", "read", "--uri", `content://${APP}.home/layout`]]);
+    await restart(tablet);
+    expect(tablet.commands.at(-1)).toEqual(["svc", "power", "reboot"]);
+  });
+
+  it("knows a tablet that gives no answer", async () => {
+    expect(await arrangementOf(new FakeTablet({ finished: true }))).toBeNull();
+    expect(await arrangementOf(new FakeTablet({ arrangement: home }))).toBeNull();
+    expect(await arrangementOf(new FakeTablet({ override: () => ({ stdout: "" }) }))).toBeNull();
   });
 });

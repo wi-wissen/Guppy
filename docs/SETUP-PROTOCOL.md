@@ -161,4 +161,7 @@ The ways out of the tablet:
 
 The website shows it as a proposal, names the apps and bookmarks the school does not list, and changes nothing but `home`.
 
-Built: the file on the website. Not built yet: both ways out of the tablet, and the cable on the website.
+While USB debugging is not open, the address gives an error and no text. After reading, the website offers a restart
+(`svc power reboot`), with which the app closes USB debugging again.
+
+Built: both ways on the website. Not on `main` yet: both ways out of the tablet.
