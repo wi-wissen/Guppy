@@ -235,7 +235,8 @@ outside = check("a public address answers", until(lambda: reaches(*OUTSIDE), 20)
 control.send(cmd="internet", on=True)
 if check("internet blocked", control.becomes("internet", True), control.state):
     if outside:
-        check("no way out", not reaches(*OUTSIDE))
+        # The rules of the VPN reach every app a moment after it is up.
+        check("no way out", until(lambda: not reaches(*OUTSIDE), 10) and not any(reaches(*OUTSIDE) for _ in range(3)), last_answer)
     check("the school network stays", reaches(*NEIGHBOUR))
 control.send(cmd="internet", on=False)
 check("internet back", control.becomes("internet", False), control.state)
@@ -297,7 +298,7 @@ check("and the picture with it", control.becomes("picture", "ok"), control.state
 
 control.send(cmd="show", mode="fullscreen")
 control.becomes("shown", "fullscreen")
-shown = show(25)
+shown = show(45)
 if check("the teacher's screen covers this one", until(held, 20), control.state):
     if not check("with the right picture", until(lambda: max(abs(a - b) for a, b in zip(middle_pixel(), (0xF5, 0x82, 0x1F))) < 12, 15), middle_pixel()):
         print(f"      state {control.state}, sender {'alive' if shown.poll() is None else 'ended'}")
@@ -305,8 +306,14 @@ if check("the teacher's screen covers this one", until(held, 20), control.state)
                           "dumpsys SurfaceFlinger --list | grep -iE 'goldfish|settings' | head; uiautomator dump /sdcard/ui.xml >/dev/null;"
                           "grep -oE '(text|content-desc)=\"[^\"]+\"' /sdcard/ui.xml | head -12; rm -f /sdcard/ui.xml").splitlines():
             print("      | " + line.strip()[:200])
-        time.sleep(3)
-        print(f"      three seconds later: {middle_pixel()}")
+        # Which windows may not be photographed, and does it end with the recording?
+        for line in shell("dumpsys window windows | grep -E 'Window #|SECURE|ecure|isOnScreen=true|mViewVisibility=0x0'; dumpsys sensitive_content_protection_manager 2>&1 | head -20").splitlines()[:70]:
+            print("      + " + line.strip()[:200])
+        print(f"      still {middle_pixel()}")
+        control.send(cmd="pictures", on=False)
+        time.sleep(8)
+        print(f"      without a recording: {middle_pixel()}, {shell(f'dumpsys activity services {APP} | grep -c CaptureService').strip()} lines about the recording")
+        control.send(cmd="pictures", on=True)
 shown.kill()
 control.send(cmd="show", mode="")
 check("and goes away", until(lambda: not inside("locked_page"), 30), control.state)
