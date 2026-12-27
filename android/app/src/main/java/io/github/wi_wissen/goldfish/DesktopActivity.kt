@@ -42,9 +42,12 @@ class DesktopActivity : HomeActivity() {
     /** On a slow tablet this page comes seconds after the monitor. Whoever has opened an app there by then keeps it. */
     private fun stayBehindApps(intent: Intent) {
         val display = display?.displayId ?: return
-        if (isCover(intent)) return
+        val service = GuppyAccessibilityService.instance.value
+        if (isCover(intent) || service == null) return
+        // The answer to a question may come when this page covers the app already, and then Android does not name it.
+        val known = service.showedApp(display)
         lifecycleScope.launch {
-            if (GuppyAccessibilityService.instance.value?.isAppOpenOn(display) != true) return@launch
+            if (!known && service.isAppOpenOn(display) != true) return@launch
             // Android is still bringing the page to the front. A step back before that has ended is lost.
             withResumed { }
             delay(OPENING_MS)

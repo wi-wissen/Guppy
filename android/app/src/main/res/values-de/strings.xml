@@ -347,10 +347,12 @@
     <string name="plain_text">%1$s</string>
     <string name="right_files">Zugriff auf alle Dateien</string>
     <string name="right_files_hint">Ohne ihn kann das Zurücksetzen keine Downloads und Bilder löschen.</string>
-    <string name="right_input">Bedienungshilfen-Dienst von Guppy</string>
-    <string name="right_input_hint">Ohne ihn gibt es keine Fernsteuerung und keinen Hinweis „Fernansicht aktiv“.</string>
+    <string name="right_input">Fernsteuerung aus</string>
+    <string name="right_input_hint">Der Bedienungshilfen-Dienst von Guppy läuft nicht. Ohne ihn gibt es im Klassenraum weder Bild noch Fernsteuerung, und auf neueren Tablets kommen Schüler in die Android-Einstellungen.</string>
     <string name="right_capture">Bildschirmaufnahme ohne Abfrage</string>
-    <string name="right_capture_hint">Das kann nur die Einrichtung per USB erteilen. Bis dahin bekommt der Klassenraum höchstens ein Bild pro Sekunde.</string>
+    <string name="right_capture_hint">Guppy konnte sich dieses Recht nicht selbst geben. Die Einrichtung per USB erteilt es. Bis dahin bekommt der Klassenraum höchstens ein Bild pro Sekunde.</string>
     <string name="right_allow">Erlauben</string>
     <string name="file_error">Die Änderung wurde nicht gespeichert: %1$s</string>
+    <string name="test_files">Zugriff auf alle Dateien</string>
+    <string name="control_off">Fernsteuerung aus</string>
 </resources>

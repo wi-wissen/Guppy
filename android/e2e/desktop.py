@@ -236,5 +236,5 @@ finally:
     desktop_mode(True)
     teacher.process.kill()
 crash = shell("logcat -d -b crash -v brief")
-check("the app has not crashed", "wi_wissen" not in crash, crash[-600:])
+check("the app has not crashed", "wi_wissen" not in crash, crash[max(0, crash.find("wi_wissen") - 600):])
 shell("input -d 0 keyevent HOME")

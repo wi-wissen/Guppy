@@ -234,5 +234,5 @@ check("no browser pauses", all("suspended=true" not in shell(f"dumpsys package {
 if has_chrome:
     check("and Chrome opens everything", arrives(BLOCKED, 60), said())
 crash = shell("logcat -d -b crash -v brief")
-check("the app has not crashed", "wi_wissen" not in crash, crash[-800:])
+check("the app has not crashed", "wi_wissen" not in crash, crash[max(0, crash.find("wi_wissen") - 600):])
 end()
