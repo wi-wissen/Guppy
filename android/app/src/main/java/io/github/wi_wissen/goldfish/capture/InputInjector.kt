@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
@@ -29,10 +30,41 @@ class InputInjector(private val service: AccessibilityService) {
                 is RemoteInput.LongPress -> gesture(listOf(event.x to event.y), LONG_PRESS_MS)
                 is RemoteInput.Swipe -> gesture(event.points.map { it.x to it.y }, event.points.last().atMs)
                 is RemoteInput.Scroll -> scroll(event)
-                is RemoteInput.Text -> text(event.text)
-                is RemoteInput.Key -> key(event)
+                is RemoteInput.Text -> inOrder { text(event.text) }
+                is RemoteInput.Key -> inOrder { key(event) }
             }
         }
+    }
+
+    // An app shows a letter a moment after it got it. The next one builds on what the field says, so it waits.
+    private val keys = ArrayDeque<() -> Unit>()
+    private var settling = false
+
+    private fun inOrder(action: () -> Unit) {
+        if (keys.size >= MAX_KEYS) return
+        keys += action
+        nextKey()
+    }
+
+    private fun nextKey() {
+        while (!settling) (keys.poll() ?: return)()
+    }
+
+    private fun settle(node: AccessibilityNodeInfo, length: Int) {
+        settling = true
+        val end = SystemClock.uptimeMillis() + SETTLE_MS
+        val look = object : Runnable {
+            override fun run() {
+                val shown = node.refresh() && node.content().length == length
+                if (shown || SystemClock.uptimeMillis() >= end) {
+                    // The app may still have to draw what Enter then sends.
+                    main.postDelayed({ settling = false; nextKey() }, FRAME_MS)
+                } else {
+                    main.postDelayed(this, FRAME_MS)
+                }
+            }
+        }
+        main.post(look)
     }
 
     private fun gesture(points: List<Pair<Int, Int>>, durationMs: Long) {
@@ -105,7 +137,7 @@ class InputInjector(private val service: AccessibilityService) {
         var meta = 0
         if (event.ctrl || event.key == SpecialKey.UNDO) meta = meta or KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
         if (event.shift) meta = meta or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
-        val now = android.os.SystemClock.uptimeMillis()
+        val now = SystemClock.uptimeMillis()
         connection.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, meta))
         connection.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0, meta))
         return true
@@ -138,7 +170,7 @@ class InputInjector(private val service: AccessibilityService) {
     private fun insert(text: String) = editFocused { content, start, end -> content.replaceRange(start, end, text) to start + text.length }
 
     private fun focused(): AccessibilityNodeInfo? =
-        service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable }
+        service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.refresh() && it.isEditable }
             // Apps made with Compose name the field in use only after somebody has looked at it.
             ?: find(service.rootInActiveWindow) { it.isFocused && it.isEditable }
 
@@ -186,7 +218,10 @@ class InputInjector(private val service: AccessibilityService) {
         val (text, cursor) = edit(content, start, end)
         typed = if (node.isPassword) node to text else null
         val value = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
-        if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value)) node.select(cursor, cursor)
+        if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value)) {
+            node.select(cursor, cursor)
+            settle(node, text.length)
+        }
     }
 
     private fun page(action: Int) {
@@ -203,6 +238,9 @@ class InputInjector(private val service: AccessibilityService) {
         const val MIN_MS = 20L
         const val SCROLL_DP = 90
         const val MAX_WAITING = 20
+        const val MAX_KEYS = 200
+        const val SETTLE_MS = 300L
+        const val FRAME_MS = 20L
         val KEY_CODES = mapOf(
             SpecialKey.ENTER to KeyEvent.KEYCODE_ENTER, SpecialKey.BACKSPACE to KeyEvent.KEYCODE_DEL,
             SpecialKey.DELETE to KeyEvent.KEYCODE_FORWARD_DEL, SpecialKey.TAB to KeyEvent.KEYCODE_TAB,
