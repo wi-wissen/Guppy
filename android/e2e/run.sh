@@ -330,12 +330,7 @@ picture quick 0 0 1000 1000 1100; sh_ input keyevent HOME; check "home closes th
 sh_ input tap 1900 10; check "a touch on the status bar opens them too" until_ 10 own_panel
 sh_ input keyevent BACK; check "back closes them" until_ 10 no_panel
 sh_ input swipe 1280 700 1280 200 300; check "a swipe up shows all apps" until_ 10 all_apps
-<<<<<<< HEAD
 picture allapps 0 0 1000 1000 1100; sh_ input keyevent HOME; check "home closes them" until_ 10 no_all_apps
-do_ desktop --ez on true >/dev/null; sleep 1
-sh_ am start -n $APP/.SettingsActivity >/dev/null; sleep 3; picture controls 0 0 1000 1000 1100
-=======
-shot 03-all-apps; sh_ input keyevent HOME; check "home closes them" until_ 10 no_all_apps
 # The strip that catches these touches lies nowhere but over the start screen.
 strip() { [ "$(sh_ dumpsys window windows | grep -cE 'Window #[0-9]+ .*Guppy top')" = "$1" ]; }
 check "one strip lies over the start screen" until_ 10 strip 1
@@ -343,7 +338,7 @@ sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null; until_
 check "none over another app" until_ 5 strip 0
 sh_ input keyevent HOME; check "it is back" until_ 10 strip 1
 sh_ input keyevent --longpress POWER; sleep 2
-check "none under Android's power menu" until_ 5 strip 0
+picture power 0 0 1000 1000 900; check "none under Android's power menu" until_ 5 strip 0
 sh_ input keyevent BACK; sleep 1; sh_ input keyevent HOME
 do_ lock >/dev/null; until_ 20 on_top HomeActivity; check "none over the lock page" until_ 10 strip 0
 do_ unlock >/dev/null; check "it is back after the lock page" until_ 15 strip 1
@@ -356,7 +351,6 @@ check "none where Android's bar is open" until_ 15 strip 0
 do_ quick_settings --es value closed --es package "$VICTIM" >/dev/null; sleep 1
 do_ desktop --ez on true >/dev/null; sleep 1; check "none in the desktop mode" until_ 10 strip 0
 sh_ am start -n $APP/.SettingsActivity >/dev/null; sleep 3; shot 03-controls
->>>>>>> claude/look-home-preview
 before=$(sh_ settings get system screen_brightness)
 check "a pupil may change the brightness" tap_desc 'Helligkeit|Brightness'
 sleep 1; hasnot "and it changes" "$(sh_ settings get system screen_brightness)" "^$before\$"
