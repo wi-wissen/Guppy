@@ -16,13 +16,7 @@ import androidx.annotation.RequiresApi
 class TapTarget(private val service: AccessibilityService) {
     /** The entry of a list at this place, or null: also if a button lies in the entry. Asks the app in front, so it may take a while. */
     fun find(display: Int, x: Int, y: Int): AccessibilityNodeInfo? {
-        val region = Region()
-        val window = service.windowsOnAllDisplays.get(display).orEmpty().sortedByDescending { it.layer }.firstOrNull {
-            it.getRegionInScreen(region)
-            region.contains(x, y)
-        }
-        // Our own note may lie above.
-        if (window?.type != AccessibilityWindowInfo.TYPE_APPLICATION) return null
+        val window = topmost(display, x, y) ?: return null
         var found: AccessibilityNodeInfo? = null
         var parent: AccessibilityNodeInfo? = null
         // The whole page at once: every question to the app costs time, and the teacher waits for it.
@@ -46,6 +40,21 @@ class TapTarget(private val service: AccessibilityService) {
             node = next
         }
         return found
+    }
+
+    /** Whether [entry] can still be seen and touched at this place. */
+    fun isStillThere(entry: AccessibilityNodeInfo, display: Int, x: Int, y: Int): Boolean {
+        if (topmost(display, x, y)?.id != entry.windowId || !entry.refresh() || !entry.isVisibleToUser) return false
+        return Rect().also(entry::getBoundsInScreen).contains(x, y)
+    }
+
+    /** The page of an app that lies on top at this place. Null if it is something else: our own note or lock page may lie above. */
+    private fun topmost(display: Int, x: Int, y: Int): AccessibilityWindowInfo? {
+        val region = Region()
+        return service.windowsOnAllDisplays.get(display).orEmpty().sortedByDescending { it.layer }.firstOrNull {
+            it.getRegionInScreen(region)
+            region.contains(x, y)
+        }?.takeIf { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
     }
 
     /** The file dialog says it only here. */
