@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: trial-file-app
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -40,9 +40,8 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - { api: 36, target: google_apis, trial: documentsui }
-          - { api: 30, target: google_apis, trial: documentsui }
-          - { api: 36, target: default, trial: documentsui }
+          - { api: 34, target: google_apis, trial: exam }
+          - { api: 33, target: google_apis, trial: exam }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,12 +50,6 @@ jobs:
         with:
           name: trial-apk
           path: apk
-      - name: Material Files, the unmodified release
-        run: |
-          curl -sSfL -o apk/material.apk https://github.com/zhanghai/MaterialFiles/releases/download/v1.7.5/app-release-universal.apk
-          echo "f2e7f028fbddf51d7ee90ace27a1ae4b247511e12514d1def6c9e52435feac40  apk/material.apk" | sha256sum -c
-          curl -sSfL -o apk/material-old.apk https://github.com/zhanghai/MaterialFiles/releases/download/v1.7.4/app-release-universal.apk
-          echo "c375592402fa62249ba3114e313efacb11399ebdb2f94f8663c34e828efea1c1  apk/material-old.apk" | sha256sum -c
       - run: |
           sudo apt-get update -q
           sudo apt-get install -qy samba webp
@@ -67,8 +60,6 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           GUPPY_APK: ${{ github.workspace }}/apk/app-debug.apk
-          MATERIAL_APK: ${{ github.workspace }}/apk/material.apk
-          MATERIAL_OLD: ${{ github.workspace }}/apk/material-old.apk
         with:
           api-level: ${{ matrix.api }}
           target: ${{ matrix.target }}
@@ -80,4 +71,4 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: python3 ./android/e2e/trial_${{ matrix.trial }}.py
+          script: python3 ./android/e2e/${{ matrix.trial }}.py
