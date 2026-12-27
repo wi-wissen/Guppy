@@ -240,6 +240,12 @@ again() { local now; now=$(pid); [ -n "$now" ] && [ "$now" != "$before" ] && on_
 crash
 check "comes back after a crash" until_ 60 again
 
+if [ "${GUPPY_TRIAL:-}" = settings ]; then
+    . "$(dirname "$0")/trial-settings.sh"
+    complete=yes
+    exit
+fi
+
 say "Lock page"
 do_ lock >/dev/null
 locked() { [ "$(field "$(state)" locked_page)" = True ] && on_top HomeActivity; }

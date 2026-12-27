@@ -38,6 +38,8 @@ class E2eReceiver : BroadcastReceiver() {
             "state" -> return state(graph)
             "open_usb" -> return graph.policies.openUsb().toString() // stays open when the app starts again
             "capture" -> return graph.capture.probe().toString()
+            "suspend" -> return graph.control.setSuspended(listOf(intent.getStringExtra("package")!!), intent.getBooleanExtra("on", true)).toString()
+            "restrict" -> graph.control.setRestriction(intent.getStringExtra("key")!!, intent.getBooleanExtra("on", true))
             "windows" -> return GuppyAccessibilityService.instance.value?.run {
                 val all = windowsOnAllDisplays
                 (0 until all.size()).joinToString("; ") { at ->
