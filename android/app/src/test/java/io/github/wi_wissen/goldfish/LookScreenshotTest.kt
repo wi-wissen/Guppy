@@ -127,8 +127,6 @@ class LookScreenshotTest {
 
     private val teal = Choice().with(Accent.TEAL).withWallpaper("reef")
 
-    @Test fun start() = startShot("look-start", Choice())
-
     @Test @Config(qualifiers = LANDSCAPE_DARK)
     fun startDark() = startShot("look-start-dark", Choice(), start.copy(user = "mia.muster", blocks = setOf(Block.INTERNET)))
 

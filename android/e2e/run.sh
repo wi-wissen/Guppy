@@ -375,7 +375,7 @@ press_shortcuts() {
 echo "note  offered: $(head -c 400 <<<"$offered")"
 check "a long press on an app shows them" press_shortcuts
 sh_ input keyevent HOME; sleep 1
-sh_ input swipe 1500 600 1500 600 1200; sleep 1; shot 03-style
+sh_ input swipe 1500 1200 1500 1200 1200; sleep 1; shot 03-style
 at=$(middle_of 'Wallpaper &amp; style'); has "a long press on the empty screen offers the background" "$at" '[0-9]'
 # shellcheck disable=SC2086 # two numbers
 [ -z "$at" ] || sh_ input tap $at; check "and leads there" until_ 10 on_top SettingsActivity

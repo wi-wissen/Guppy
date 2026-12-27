@@ -20,7 +20,7 @@ FILE = "/sdcard/Download/guppy-startseite.json"
 
 
 def home():
-    text = hook("home").replace('\\"', '"')
+    text = hook("arranged").replace('\\"', '"')
     try:
         return json.loads(text)
     except ValueError:
@@ -178,7 +178,7 @@ hook("reset")
 check("a reset runs", until(lambda: state().get("reset_time") != last and reset_done(), 180), state())
 check("the arrangement stays", home()["pages"] == wanted, home())
 hook("arrange")
-check("until somebody goes back to the school's", hook("home") == "school", hook("home"))
+check("until somebody goes back to the school's", hook("arranged") == "school", hook("arranged"))
 crash = shell("logcat -d -b crash -v brief")
 check("the app has not crashed", APP not in crash, crash[-2500:])
 end()

@@ -123,6 +123,7 @@ class ScreenshotTest {
 
     private val start = StartState(
         deviceName = "r204-07",
+        files = true,
         settings = true,
         backdrop = io.github.wi_wissen.goldfish.look.Pictures(androidx.test.core.app.ApplicationProvider.getApplicationContext())
             .backdrop(io.github.wi_wissen.goldfish.look.Picture.Collection("tones"), dark = false),
@@ -314,7 +315,8 @@ class ScreenshotTest {
 
     private fun above(content: @Composable () -> Unit): @Composable () -> Unit = {
         Box {
-            StartScreen(start.copy(blocks = setOf(Block.INTERNET, Block.WEBFILTER, Block.LOCALSEND)), StartActions())
+            // Few apps: names under the open menu would count as unreadable.
+            StartScreen(start.copy(apps = start.apps.take(3), bookmarks = emptyList(), blocks = setOf(Block.INTERNET, Block.WEBFILTER, Block.LOCALSEND)), StartActions())
             Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) { content() }
         }
     }

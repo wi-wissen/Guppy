@@ -1,19 +1,22 @@
 package io.github.wi_wissen.goldfish
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -23,6 +26,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.config.HomeEntry
@@ -81,14 +86,17 @@ class ArrangeTest {
     private lateinit var arranger: Arranger
     private val actions = ArrangeActions({ now = it; end = "done" }, { end = "discard" }, { end = "school" }, { end = "save" })
 
+    /** False: as a pupil sees it. */
+    private var arranging by mutableStateOf(true)
+
     private fun show(layout: HomeLayout = begun, dark: Boolean = false, draft: Boolean = false) {
         now = layout
-        val state = StartState("r204-07", date = "Dienstag, 1. September", apps = apps, bookmarks = samples.pages, files = true, settings = true, backdrop = pictures.backdrop(Look().picture, dark))
+        val state = StartState("r204-07", date = "Dienstag, 1. September", apps = apps, bookmarks = samples.pages, files = true, settings = true, backdrop = pictures.backdrop(Look().picture, dark), home = layout)
         compose.setContent {
             GuppyTheme(dark = dark) {
                 val scope = rememberCoroutineScope()
                 arranger = remember { Arranger(layout, draft, tiles, "Ordner", scope, actions) { now = it } }
-                CompositionLocalProvider(LocalArranger provides arranger) { StartScreen(state, StartActions(), helped = false) }
+                CompositionLocalProvider(LocalArranger provides arranger.takeIf { arranging }) { StartScreen(state, StartActions(), helped = false) }
             }
         }
         compose.mainClock.advanceTimeBy(1_500) // all apps are made in a quiet moment
@@ -300,15 +308,43 @@ class ArrangeTest {
         assertNull(end)
     }
 
-    @Test
-    fun `the pages are as high as without arranging`() {
-        // Seven of them: more than a row.
-        val many = HomeLayout(pages = listOf(apps.drop(1).map { HomeEntry.Item(it.id) }))
-        show(many)
-        val here = apps.drop(1).associate { it.label to place(it.label) }
-        arranger.let { assertEquals(many.items, it.layout.items) }
-        assertTrue(here.values.all { it.top > 112 })
+    /** Where each icon stands, page by page. */
+    private fun seen(layout: HomeLayout): Map<String, Rect> = buildMap {
+        val names = layout.pages.map { page -> page.mapNotNull { entry -> (entry as? HomeEntry.Folder)?.name ?: tiles.find { it.id == (entry as HomeEntry.Item).item }?.label } }
+        put("the row", place("LocalSend"))
+        put("Einstellungen", place("Einstellungen"))
+        names.forEachIndexed { at, page ->
+            page.forEach { put("$at $it", place(it)) }
+            if (at < names.lastIndex) finger { swipeLeft(startX = width * 0.9f, endX = width * 0.1f) }
+            compose.waitForIdle()
+        }
     }
+
+    private fun sameForPupils(layout: HomeLayout) {
+        show(layout)
+        val arranged = seen(layout)
+        arranging = false
+        compose.waitForIdle()
+        repeat(layout.pages.size - 1) { finger { swipeRight(startX = width * 0.1f, endX = width * 0.9f) }; compose.waitForIdle() }
+        assertEquals(arranged, seen(layout))
+        val first = arranged.getValue("0 ${tiles.first { it.id == (layout.pages[0][0] as HomeEntry.Item).item }.label}")
+        assertTrue("the first one stands at the top: $first", first.top < 200)
+    }
+
+    @Test fun `a pupil finds each icon where it was put, on one page`() = sameForPupils(HomeLayout(listOf(id("LocalSend")), begun.pages.take(1)))
+
+    @Test fun `and on two`() = sameForPupils(begun)
+
+    /** Seven of them: more than a row. */
+    @Test fun `and in two rows`() = sameForPupils(HomeLayout(listOf(id("LocalSend")), listOf((apps.drop(1).dropLast(1) + samples.pages).map { HomeEntry.Item(it.id) })))
+
+    @Test
+    @Config(qualifiers = "de-w800dp-h1280dp-port-mdpi")
+    fun `and upright`() = sameForPupils(begun)
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h640dp-port-mdpi")
+    fun `and on a phone`() = sameForPupils(begun)
 
     @Test
     fun `where the finger is`() {
