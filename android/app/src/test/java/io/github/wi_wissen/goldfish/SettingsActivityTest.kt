@@ -2,6 +2,8 @@ package io.github.wi_wissen.goldfish
 
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
@@ -9,9 +11,9 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.Style
 import io.github.wi_wissen.goldfish.files.SignInAnswer
+import io.github.wi_wissen.goldfish.reset.ResetState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -47,8 +49,19 @@ class SettingsActivityTest {
             assertEquals(Style.DARK, graph.look.current.value.style)
             compose.onNodeWithText("Konto").performClick()
             compose.onNodeWithText("Abmelden").performClick()
-            waitFor("Abgemeldet")
-            assertNull(graph.files.session.value)
+            waitFor("Abmelden?")
+            compose.onNodeWithText("Das Tablet wird danach geleert.", substring = true).assertExists()
+            compose.onNodeWithText("Abbrechen").performClick()
+            assertEquals("mia", graph.files.session.value?.user)
+            compose.onNodeWithText("Abmelden").performClick()
+            waitFor("Abmelden?")
+            compose.onNode(hasText("Abmelden") and hasAnyAncestor(isDialog())).performClick()
+            val end = System.nanoTime() + 10_000_000_000
+            while (graph.reset.status.value !is ResetState.Running || graph.files.session.value != null) {
+                assertTrue("the tablet is emptied", System.nanoTime() < end)
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                Thread.sleep(20)
+            }
             assertTrue("stored before the drive goes", "dark" in app.server.files["smb://srv/mia/.goldfish.json"]!!.decodeToString())
         }
     }

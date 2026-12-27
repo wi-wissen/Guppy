@@ -323,7 +323,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         }
     }
 
-    /** The reset: the choice of a guest ends, on every tablet. That of a person lies on their drive. */
+    /** The reset: the choice of a guest ends, on every tablet: a teacher's is shared too. That of a person lies on their drive. */
     fun forgetAll() {
         synchronized(this) {
             saving?.cancel()

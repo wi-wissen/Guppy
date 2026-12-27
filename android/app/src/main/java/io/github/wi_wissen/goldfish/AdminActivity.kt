@@ -370,11 +370,8 @@ class AdminActivity : ComponentActivity() {
     private val actions = object : AdminActions {
         override fun close() = finish()
 
-        override suspend fun saveDevice(room: String, number: String, teacher: Boolean) = save {
-            val problems = graph.editor.setDevice(room, number, teacher)
-            if (problems.isEmpty()) graph.state.resetsAtBoot = !teacher
-            problems
-        }
+        override suspend fun saveDevice(room: String, number: String, teacher: Boolean) =
+            save { graph.editor.setDevice(room, number, teacher) }
 
         override suspend fun saveWifi(ssid: String, password: String?, hidden: Boolean) = save {
             val problems = graph.editor.setWifi(ssid, password, hidden)

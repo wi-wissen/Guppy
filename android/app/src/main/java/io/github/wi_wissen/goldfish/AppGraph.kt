@@ -52,6 +52,7 @@ import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.drives.DriveFactory
 import io.github.wi_wissen.goldfish.files.FilesController
 import io.github.wi_wissen.goldfish.kiosk.KioskController
+import io.github.wi_wissen.goldfish.kiosk.Pin
 import io.github.wi_wissen.goldfish.kiosk.keepPupilHeld
 import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.notices.NoticeSound
@@ -86,6 +87,8 @@ import io.github.wi_wissen.goldfish.webapp.SiteIcons
 import io.github.wi_wissen.goldfish.webapp.StartPage
 import io.github.wi_wissen.goldfish.webapp.StartPages
 import io.github.wi_wissen.goldfish.webapp.WebAppWindows
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -143,8 +146,7 @@ class AppGraph(
     val settingsGuard = SettingsGuard(
         control, catalog::settingsPackage,
         mayClose = { state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil() },
-        // A tablet that is not emptied at the start has no reset to wait for.
-        mayCloseBar = { state.finished && !state.switchesPending && (!state.resetsAtBoot || state.lastResetBoot == bootCount()) },
+        mayCloseBar = { state.finished && !state.switchesPending && state.lastResetBoot == bootCount() },
     )
 
     val switches = GuidedSwitches(state, ::isOn) { complete ->
@@ -276,21 +278,23 @@ class AppGraph(
         control = control,
         settings = config::settings,
         wallpaper = { look.resetWallpaper() },
-        alsoEmptied = { catalog.emptiedPackages() + if (isPupil()) catalog.keyboards() else emptyList() },
+        alsoEmptied = { catalog.emptiedPackages() + catalog.keyboards() },
         storage = SharedStorage(Environment.getExternalStorageDirectory()) {
             Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED && Environment.isExternalStorageManager()
         },
         forgetWebApps = windows::forget,
-        removeScreenLock = policies::removeScreenLock,
+        // A teacher tablet keeps the lock of the school.
+        removeScreenLock = { !isPupil() || policies.removeScreenLock() },
         ownPackage = context.packageName,
         forgetDeleted = MediaList(context)::forgetDeleted,
         wakeKeyboard = {
-            if (isPupil() && catalog.keyboards().isNotEmpty() && catalog.showsKeyboard()) {
+            if (catalog.keyboards().isNotEmpty() && catalog.showsKeyboard()) {
                 keyboardAwake.value = false
                 withTimeoutOrNull(KEYBOARD_WAIT_MS) { keyboardAwake.first { it } } ?: onKeyboardWoken(came = false) // no home screen
             }
         },
     )
+    val pin = Pin()
 
     /** False while the cover of the reset has to open the keyboard once. */
     val keyboardAwake = MutableStateFlow(true)
@@ -313,9 +317,11 @@ class AppGraph(
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome() // covers everything, then there is time for the last files
             files.leave()
+            forgetBefore()
             browser.showListed()
             forgetNotices()
             look.forgetAll()
+            teacher.end() // the next one opens the classroom anew
             resetAids()
             controls.forget()
             desktop.choose(null)
@@ -421,6 +427,32 @@ class AppGraph(
         desktop.start()
     }
 
+    /**
+     * "Abmelden", which the person has confirmed: waits for running transfers and then empties the tablet, on every
+     * role. False: files are still open, nothing has happened, and the person can wait or [signOutAnyway]. Whoever closes
+     * the page meanwhile has said that they are leaving, so then the tablet is emptied in any case.
+     */
+    suspend fun signOut(): Boolean {
+        reset.announce()
+        val work = scope.async { files.signOut().also { if (it) reset.start() } } // at once, not when the page has time
+        try {
+            return work.await().also { if (!it) reset.withdraw() }
+        } catch (e: CancellationException) {
+            scope.launch {
+                work.await()
+                reset.start()
+            }
+            throw e
+        }
+    }
+
+    /** "Trotzdem trennen": the person has read that files get lost. */
+    fun signOutAnyway() {
+        reset.announce()
+        files.end()
+        reset.start()
+    }
+
     /** Somebody takes the tablet, and it was not emptied at midnight. The cover comes as fast as it can. */
     private fun onTaken() {
         if (isNewDay()) reset.start()
@@ -445,8 +477,7 @@ class AppGraph(
         }
     }
 
-    /** Teacher tablets keep what is on them, as at a restart. */
-    private fun isNewDay() = state.finished && state.resetsAtBoot && !state.policiesPending &&
+    private fun isNewDay() = state.finished && !state.policiesPending &&
         state.lastResetBoot == bootCount() && reset.status.value is ResetState.Idle && newDay.isDue()
 
     /**
@@ -468,6 +499,7 @@ class AppGraph(
         if (!context.getSystemService(UserManager::class.java).isUserUnlocked) return
         if (!state.finished) return
         look.start()
+        state.takeOver(bootCount())
         reset.ensureBootReset()
         if (!started.compareAndSet(false, true)) return
         keepAccessibility()
@@ -477,8 +509,6 @@ class AppGraph(
             val afterSetup = state.policiesPending
             applySettings()
             state.policiesPending = false
-            // A tablet that is not emptied at the start has no reset to wait for, only the restart.
-            if (!state.resetsAtBoot && SystemClock.elapsedRealtime() < JUST_STARTED_MS) droppedApps.remove()
             server.load()
             if (!afterSetup && server.isUsed) delay(Random.nextLong(SERVER_WAIT_MS)) // not the whole school at once
             nightlyLook.plan()
@@ -733,24 +763,41 @@ class AppGraph(
         if (locked) showHome()
     }
 
-    private var appBefore: String? = null
+    private class Before(val app: String?, val window: ActivityManager.AppTask?, val at: Long)
 
-    /** The windows of websites belong to this app, so its name alone would not lead back to them. */
-    private var windowBefore: ActivityManager.AppTask? = null
+    /** What was in front when something began to hold the pupil. */
+    private var before: Before? = null
 
     private fun rememberApp() {
         if (kiosk.screen.value.held) return
+        val at = SystemClock.elapsedRealtime()
+        // The windows of websites belong to this app, so its name alone would not lead back to them.
+        val window = windows.inFront()
         // Half a second at most, and never on the main thread: the teacher's commands have threads of their own.
-        appBefore = GuppyAccessibilityService.instance.value?.let { runBlocking { it.appInFront() } }
-        windowBefore = if (appBefore == context.packageName) windows.inFront() else null
+        val app = GuppyAccessibilityService.instance.value?.let { runBlocking { it.appInFront() } }
+        before = Before(app?.takeIf(::mayReturn), window, at)
     }
 
     /** Called by the home screen as soon as nothing holds the pupil there any more. */
     fun returnToApp() {
-        val app = appBefore ?: return
-        appBefore = null
-        if (app != context.packageName) catalog.open(app) else windowBefore?.let { runCatching(it::moveToFront) }
-        windowBefore = null
+        val then = before ?: return
+        before = null
+        val app = then.app ?: GuppyAccessibilityService.instance.value?.lastPages?.inFrontAt(then.at, ::mayReturn)
+        when {
+            app == null -> Unit
+            app == context.packageName -> then.window?.let { runCatching(it::moveToFront) }
+            mayReturn(app) -> catalog.open(app)
+        }
+    }
+
+    /** Not a keyboard or a dialog of Android, nor an app that has been hidden or taken off the list meanwhile. */
+    private fun mayReturn(app: String): Boolean =
+        app == context.packageName || catalog.isOffered(app) && kiosk.screen.value.kiosk?.contains(app) != false
+
+    /** A reset has emptied everything: nobody goes back to what was open before. */
+    private fun forgetBefore() {
+        before = null
+        GuppyAccessibilityService.instance.value?.lastPages?.forget()
     }
 
     /** The teacher's screen covers this one, or no longer. */
@@ -782,7 +829,6 @@ class AppGraph(
         private const val KEYBOARD_WAIT_MS = 25_000L
         private const val SWITCH_WAIT_MS = 8_000L
         private const val SERVER_WAIT_MS = 60_000L
-        private const val JUST_STARTED_MS = 10 * 60_000L
         private const val USB_LOCK_DELAY_MS = 3_000L
         private const val NEW_DAY_MS = 600_000L
     }

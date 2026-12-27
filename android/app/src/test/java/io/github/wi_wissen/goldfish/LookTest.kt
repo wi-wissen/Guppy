@@ -383,12 +383,13 @@ class LookTest {
     }
 
     @Test
-    fun `the choice of a guest ends with the reset, also on a teacher tablet`() {
+    fun `a teacher tablet is shared too, so its choice ends as well`() {
         graph.config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r204", "number": "00", "role": "teacher"}""")
         graph.look.start()
         graph.look.change { it.with(Accent.PINK) }
         runBlocking { graph.look.flush(5_000) }
+        assertEquals(Accent.PINK.rgb, graph.look.current.value.seed)
         graph.look.forgetAll()
-        assertNull(graph.look.current.value.seed)
+        assertEquals(Look(), graph.look.current.value)
     }
 }

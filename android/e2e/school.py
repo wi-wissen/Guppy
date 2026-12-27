@@ -52,6 +52,20 @@ def hook(receiver, command, **extras):
     return text[text.index('data="') + 6:text.rindex('"')] if 'data="' in text else text
 
 
+def emptied():
+    """The reset after the sign-out has ended, so that the next one can sign in."""
+    end = time.monotonic() + 150
+    while time.monotonic() < end:
+        time.sleep(2)
+        try:
+            now = json.loads(hook("E2eReceiver", "state"))
+        except ValueError:
+            continue
+        if not now["resetting"] and now["reset_boot"] == now["boot"]:
+            return True
+    return False
+
+
 def server(command, **extras):
     text = hook("E2eServerReceiver", command, **extras)
     try:
@@ -197,6 +211,7 @@ def tests():
         check("the person's appearance is read", hook("E2eReceiver", "look") == "DARK beach", hook("E2eReceiver", "look"))
         answer = hook("E2eReceiver", "sign_out")
         check("signs out", answer == "ok" and not server("state").get("teacher_until"), answer)
+        check("and the tablet is emptied", emptied(), hook("E2eReceiver", "state"))
 
     # The drives are off, the school server is not.
     stop_samba()
@@ -205,6 +220,7 @@ def tests():
     check("a teacher hears that the drives do not answer", answer == "signed_in_without_drives", answer)
     check("and may use the classroom all the same", server("state").get("teacher_until"), server("state"))
     hook("E2eReceiver", "sign_out")
+    emptied()
     check("signing out ends that too: nobody else may use the classroom", not server("state").get("teacher_until"), server("state"))
     answer = hook("E2eReceiver", "sign_in", user=pupil["username"], password=pupil["password"])
     check("a pupil is not signed in without drives", answer.startswith("drive_"), answer)

@@ -184,6 +184,8 @@ data class StartState(
     val unsaved: Unsaved = Unsaved(),
     /** Files of the session before were lost. */
     val lost: Boolean = false,
+    /** The person was signed out without wanting it. */
+    val cutOff: Boolean = false,
 ) {
     val hasDrawer get() = allApps && !kiosk
 }
@@ -398,6 +400,7 @@ private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, 
             Column(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(insets).padding(horizontal = margin)) {
                 val sign = Modifier.widthIn(max = 640.dp).padding(bottom = 12.dp)
                 if (state.lost) LostSign(actions.lostSeen, sign)
+                if (state.cutOff) CutOffSign(actions.files, sign)
                 UnsavedSign(state.unsaved, actions.saveAgain, sign)
                 Grid(arranged, settings, state, actions, columns, if (wide) 16.dp else if (phone) 24.dp else 40.dp, showAll, helped, Modifier.weight(1f))
                 if (arranged.dock.isNotEmpty()) {
