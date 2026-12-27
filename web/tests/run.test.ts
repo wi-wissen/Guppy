@@ -51,6 +51,15 @@ describe("a new tablet", () => {
     expect(tablet.files.size).toBe(0);
   });
 
+  it("knows what a person still has to switch on", async () => {
+    const { run } = start({ missingSwitches: ["remote_control"] });
+    expect(await run.run()).toBe(true);
+    expect(run.missingSwitches).toEqual(["remote_control"]);
+    const other = start().run;
+    await other.run();
+    expect(other.missingSwitches).toEqual([]);
+  });
+
   it("uses the commands of the setup protocol in their order", async () => {
     const { tablet, run } = start();
     await run.run();

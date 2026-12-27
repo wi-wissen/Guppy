@@ -111,6 +111,8 @@ it("goes on at the same step after the cable was out, and finishes", async () =>
   const before = seen.events.length;
   expect(await run.run(), `${seen.failure?.code} ${seen.failure?.output}`).toBe(true);
   expect(seen.events.slice(before)).toEqual(["config running", "config done", "finish running", "finish done"]);
+  // Over USB the app turns the accessibility service on itself.
+  expect(run.missingSwitches).toEqual([]);
 }, 300_000);
 
 it("leaves a tablet that is set up, reset and closed", async () => {
