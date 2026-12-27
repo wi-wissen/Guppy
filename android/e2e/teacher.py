@@ -6,9 +6,10 @@ of Goldfish OS on this computer (android/classroom/src/test/goldfish/device.sh; 
     GOLDFISH_OS    a checkout of goldfish-os
     GUPPY_OUT      directory for screenshots and logs (default: e2e-out)
 
-The network of the emulator lets no multicast through. So the tablet itself says over and over where the device is,
-as the device would; everything after that is the app's own way to it.
+The network of the emulator lets no multicast through. So the test build says once in the tablet what the device says in
+a real network, and the app has to take it from there: decode it, connect, check the certificate.
 """
+import base64
 import json
 import os
 import struct
@@ -16,8 +17,8 @@ import subprocess
 import tempfile
 import time
 
-from tablet import (APP, OUT, Picture, Teacher, check, close, end, find, give_up, on_top, reconnect, reset_done, said, say, school_key,
-                    sees, set_up, shell, shot, state, tap, until, adb)
+from tablet import (APP, OUT, Picture, Teacher, check, close, end, find, give_up, hook, on_top, reset_done, said, say, school_key,
+                    sees, set_up, shell, shot, tap, until)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCREEN = "/run/goldfish-test"
@@ -31,7 +32,7 @@ def announcement(name, room, seat, address, port):
         return b"".join(bytes([len(label)]) + label.encode() for label in labels) + b"\0"
 
     def record(owner, kind, data):
-        return owner + struct.pack(">HHIH", kind, 1, 120, len(data)) + data
+        return owner + struct.pack(">HHIH", kind, 1, 4500, len(data)) + data
 
     service, instance, host = ("_goldfish-classroom", "_tcp", "local"), None, dns(name, "local")
     instance = dns(name, *service)
@@ -111,20 +112,20 @@ print("      " + shell("locksettings set-pin 2580").strip())
 shell("input keyevent HOME")
 
 say("Find the device")
-place = f"{tempfile.mkdtemp()}/mdns"
-with open(place, "wb") as f:
-    f.write(announcement("r900-07", "r900", "07", "10.0.2.2", 47100))
-adb("push", place, "/data/local/tmp/mdns")
-own = shell("ip -4 -o addr show").split()
-print("      " + shell("ip -4 -o addr show | grep -v ' lo '").strip())
-address = next((part.split("/")[0] for part in own if part.startswith("10.0.2.")), "")
-once = f"timeout 1 nc -4 -u -s {address} -p 5353 224.0.0.251 5353 < /data/local/tmp/mdns"
+packet = base64.b64encode(announcement("r900-07", "r900", "07", "10.0.2.2", 47100)).decode()
 if not tap("Classroom"):
     shot("teacher-no-classroom")
     end()
-print("      " + shell(once + "; echo sent $?").strip())
-subprocess.Popen(["adb", "shell", f"while true; do {once}; sleep 2; done"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-if not check("the device has a tile", sees("r900-07", seconds=40), said()):
+
+
+def announced_and_there():
+    answer = hook("mdns", f"--es packet {packet}")
+    if answer != "ok":
+        print(f"note  not announced: {answer}")
+    return sees("r900-07", seconds=4)
+
+
+if not check("the device has a tile", until(announced_and_there, 40), said()):
     shot("teacher-no-tile")
     end()
 

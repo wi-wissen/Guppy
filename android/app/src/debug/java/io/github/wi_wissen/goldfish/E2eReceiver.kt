@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.util.Base64
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.reset.ResetAttempts
@@ -14,6 +15,11 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.net.DatagramPacket
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.MulticastSocket
+import java.net.NetworkInterface
 
 /** Lets android/e2e/run.sh look inside and do what the classroom will do later. Debug build only. */
 class E2eReceiver : BroadcastReceiver() {
@@ -36,6 +42,7 @@ class E2eReceiver : BroadcastReceiver() {
             "keep_usb" -> prefs(graph.context).edit().putBoolean("keep_usb", true).commit()
             "state" -> return state(graph)
             "open_usb" -> return graph.policies.openUsb().toString() // stays open when the app starts again
+            "mdns" -> multicast(Base64.decode(intent.getStringExtra("packet"), Base64.DEFAULT))
             "capture" -> return graph.capture.probe().toString()
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
@@ -63,6 +70,19 @@ class E2eReceiver : BroadcastReceiver() {
             else -> return "unknown command $command"
         }
         return null
+    }
+
+    /** As if a device in the network had sent it: an emulator gets no multicast from outside. */
+    private fun multicast(packet: ByteArray) {
+        val networks = NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && it.supportsMulticast() && !it.isLoopback }
+        MulticastSocket(null as InetSocketAddress?).use { socket ->
+            socket.reuseAddress = true
+            socket.bind(InetSocketAddress(5353))
+            for (network in networks) {
+                socket.networkInterface = network
+                runCatching { socket.send(DatagramPacket(packet, packet.size, InetAddress.getByName("224.0.0.251"), 5353)) }
+            }
+        }
     }
 
     private fun state(graph: AppGraph): String {
