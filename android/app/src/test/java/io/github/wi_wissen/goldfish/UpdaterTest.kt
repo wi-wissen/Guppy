@@ -121,7 +121,7 @@ class UpdaterTest {
         val config = ConfigStore(folder.root.resolve("config"), testBox())
         config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to """{"version": 1, "apps": [$android]}""")
         return AppUpdater(
-            packages, web, {}, folder.root.resolve("apk"), config::settings, "own", 5, BASES,
+            packages, web, {}, folder.root.resolve("apk"), config::settings, "own", 5, "https://example.org/guppy",
             FDroid(web, listOf("arm64-v8a")), Random(1), onInstalled = { told++ }, abis = listOf("arm64-v8a"),
         )
     }
@@ -151,7 +151,7 @@ class UpdaterTest {
         config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to """{"version": 1, "apps": [$android]}""")
         val school = SchoolDownloads(web, { network })
         return AppUpdater(
-            packages, school, gate, folder.root.resolve("apk"), config::settings, "own", 5, BASES,
+            packages, school, gate, folder.root.resolve("apk"), config::settings, "own", 5, "https://example.org/guppy",
             FDroid(school, listOf("arm64-v8a")), Random(1), school = school, abis = listOf("arm64-v8a"),
         )
     }
@@ -232,7 +232,7 @@ class UpdaterTest {
         config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to """{"version": 1, "apps": [$listed]}""")
         val school = SchoolDownloads(offline, { SchoolNetwork(listOf(FakeCache(mutableMapOf(url to "org.example.app 1 ${"cd".repeat(32)}")))) })
         val updater = AppUpdater(
-            packages, school, { awaitCancellation() }, folder.root.resolve("apk"), config::settings, "own", 5, emptyList(), FDroid(school, emptyList()),
+            packages, school, { awaitCancellation() }, folder.root.resolve("apk"), config::settings, "own", 5, "", FDroid(school, emptyList()),
             school = school,
         )
         updater.runAtStart(immediately = true) // starts although the internet never comes
@@ -243,7 +243,7 @@ class UpdaterTest {
     @Test
     fun `what a start could not reach is tried again`() = runTest {
         web.files[url] = "org.example.app 1 $SIGNER"
-        web.broken = 6 // the app and Guppy itself at both addresses, twice
+        web.broken = 4 // the app and Guppy itself, twice
         val updater = updater(listed)
         updater.runAtStart(immediately = true)
         assertEquals(AppResult.UPDATED, updater.result())
@@ -254,13 +254,13 @@ class UpdaterTest {
         val asked = web.asked
         updater.runAtStart(immediately = true)
         assertEquals(AppResult.CURRENT, updater.result())
-        assertEquals("the app twice, Guppy itself once at each address", 4, web.asked - asked)
+        assertEquals("the app twice, Guppy itself once", 3, web.asked - asked)
         assertEquals(AppResult.CURRENT, updater.result("own"))
         assertEquals(90_000L, testScheduler.currentTime)
 
         web.broken = 100
         updater.runAtStart(immediately = true)
-        assertEquals("not for ever", 85, web.broken)
+        assertEquals("not for ever", 90, web.broken)
     }
 
     @Test
@@ -531,36 +531,6 @@ class UpdaterTest {
     }
 
     @Test
-    fun `finds its updates when the domain has changed`() = runTest {
-        val updater = updater("")
-        val own = "own 6 $SIGNER"
-        web.files["https://new.example.org/6.apk"] = own
-        packages.present["own"] = PackageFacts("own", 5, "5", setOf(SIGNER))
-        val hash = io.github.wi_wissen.goldfish.apps.AndroidPackages.sha256(own.toByteArray())
-        web.files["https://example.org/guppy/stable.json"] = "<html>For sale</html>"
-        updater.run()
-        assertEquals("nowhere anything useful", AppResult.DAMAGED, updater.result("own"))
-        web.files["https://example.org/old/stable.json"] = """{"version_code": 6, "url": "https://new.example.org/6.apk", "sha256": "$hash"}"""
-        updater.run()
-        assertEquals("own 6", packages.installs.last())
-        // The first address holds as long as it has an answer, and nobody loads a lower version.
-        web.files["https://example.org/guppy/stable.json"] = """{"version_code": 5, "url": "https://example.org/5.apk", "sha256": "$hash"}"""
-        updater.run()
-        assertEquals(AppResult.CURRENT, updater.result("own"))
-        // The first one is out of reach.
-        web.files.remove("https://example.org/guppy/stable.json")
-        packages.installs.clear()
-        packages.present["own"] = PackageFacts("own", 5, "5", setOf(SIGNER))
-        web.broken = 1
-        updater.run()
-        assertEquals(listOf("own 6"), packages.installs)
-        // Both are: that is no "up to date".
-        web.broken = 2
-        updater.run()
-        assertEquals(AppResult.NO_CONNECTION, updater.result("own"))
-    }
-
-    @Test
     fun `finds the build for this processor on f-droid`() = runTest {
         val listing = """{"packageName": "org.a", "suggestedVersionCode": 23, "packages": [
             {"versionName": "2", "versionCode": 23}, {"versionName": "2", "versionCode": 22},
@@ -638,5 +608,3 @@ class UpdaterTest {
         assertEquals(500, status.status)
     }
 }
-
-private val BASES = listOf("https://example.org/guppy", "https://example.org/old")

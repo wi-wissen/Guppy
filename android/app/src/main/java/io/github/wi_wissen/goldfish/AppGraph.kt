@@ -303,7 +303,7 @@ class AppGraph(
         settings = config::settings,
         ownPackage = context.packageName,
         ownVersion = checkNotNull(packages.installed(context.packageName)).versionCode,
-        updateBases = BuildConfig.UPDATE_BASE.split(" ").filter { it.isNotEmpty() },
+        updateBase = BuildConfig.UPDATE_BASE,
         channel = { server.channel },
         onInstalled = {
             appSettings.apply()

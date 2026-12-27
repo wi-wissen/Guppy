@@ -46,8 +46,7 @@ class AppUpdater(
     private val settings: () -> DeviceSettings?,
     private val ownPackage: String,
     private val ownVersion: Long,
-    /** Asked in this order until one of them knows a version. */
-    private val updateBases: List<String>,
+    private val updateBase: String,
     private val fdroid: FDroid = FDroid(downloads, android.os.Build.SUPPORTED_ABIS.toList()),
     private val random: Random = Random.Default,
     /** What the school server says for this room; null: device.json decides. */
@@ -185,27 +184,20 @@ class AppUpdater(
     }
 
     private suspend fun updateSelf(channel: String): AppResult {
-        var damaged = false
-        var nothing = updateBases.isEmpty()
-        var failure: IOException? = null
-        var newest: JSONObject? = null
-        for (base in updateBases) {
-            try {
-                newest = JSONObject(downloads.text("$base/$channel.json")).takeIf { it.optLong("version_code") > 0 }
-                if (newest != null) break
-                damaged = true
-            } catch (_: JSONException) {
-                damaged = true // the page of whoever has the domain now
-            } catch (e: IOException) {
-                if ((e as? HttpStatusException)?.status == 404) nothing = true else failure = failure ?: e
-            }
+        if (updateBase.isEmpty()) return AppResult.CURRENT
+        val text = try {
+            downloads.text("$updateBase/$channel.json")
+        } catch (e: HttpStatusException) {
+            if (e.status == 404) return AppResult.CURRENT // nothing is released yet
+            throw e
         }
-        val root = newest ?: return when {
-            damaged -> AppResult.DAMAGED
-            nothing -> AppResult.CURRENT // nothing is released yet
-            else -> throw checkNotNull(failure)
+        val root = try {
+            JSONObject(text)
+        } catch (_: JSONException) {
+            return AppResult.DAMAGED
         }
-        if (root.optLong("version_code") <= ownVersion) return AppResult.CURRENT
+        val version = root.optLong("version_code")
+        if (version <= ownVersion) return AppResult.CURRENT
         val url = root.optString("url")
         val hash = root.optString("sha256").lowercase()
         if (!url.startsWith("https://") || hash.length != 64) return AppResult.DAMAGED

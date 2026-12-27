@@ -222,10 +222,9 @@ def tests():
         return [it for it in asked("E2eReceiver", "state").get("missing_rules", ["no answer"]) if it != "no_debugging_features"]
     check("and nobody else can install or remove anything", until(lambda: not missing(), 30), missing())
 
-    print("\n== Guppy itself through the cache, although somebody else has its first address now", flush=True)
+    print("\n== Guppy itself through the cache", flush=True)
     following = pathlib.Path(NEXT).read_bytes()
-    web.files[f"{web.BASE}/stable.json"] = b"<html>This domain is for sale</html>"
-    web.offer(following, base=web.SECOND)
+    web.offer(following)
     later()
     web.agents.clear()
     web.search()
@@ -233,7 +232,7 @@ def tests():
     time.sleep(13)
     if not web.reconnected():
         return
-    address = f"{web.SECOND}/guppy.apk"
+    address = f"{web.BASE}/guppy.apk"
     check("loaded by the cache alone", (loads("goldfish-os", address), loads("Guppy", address)) == (1, 0), web.agents)
 
     print("\n== Server and cache are off", flush=True)

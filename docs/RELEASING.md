@@ -35,27 +35,10 @@ Do this **before** the key is stored in step 3: GitHub creates a missing environ
 4. Settings → Pages → Source: GitHub Actions, custom domain `guppy.wi7.net`. The website is published with the next change of
    `web/` on `main`, or by hand: Actions → Website → Run workflow.
 5. On the same page, **"Enforce HTTPS" has to be on.** GitHub offers it once it has a certificate for the domain, up to 24 hours
-   later. Without it, tablets may miss their updates after a change of domain, and somebody who opens the page with `http://` can
-   neither connect a tablet nor make a QR code.
+   later. Without it, somebody who opens the page with `http://` can neither connect a tablet nor make a QR code.
 
-### Another domain later
-
-Tablets ask `guppy.wi7.net` first and `wi-wissen.github.io/Guppy/` second (`guppyUpdateBase` in `android/gradle.properties`).
-GitHub leads the second one to whatever domain is set, so tablets that are set up still find their updates.
-
-1. Set the new domain in Settings → Pages, turn on "Enforce HTTPS", and run the workflow *Website* once: the update files name
-   the address of the APK.
-2. Put the new domain first in `guppyUpdateBase`, keep the `github.io` address, and release a version.
-3. Print new QR codes: the old ones name the old domain, and Android loads the app from there.
-4. Keep the old domain registered for a while, so that nobody else gets it. Nobody can give the tablets another app that way, but
-   an old answer from there would keep them from updating.
-
-Never rename the repository or its owner: the second address would be gone.
-
-**Not verified:** that GitHub's redirect from `github.io` goes to `https://` at once. If it goes to `http://`, the app does not
-follow it. Check it once after "Enforce HTTPS" is on: `curl -sI https://wi-wissen.github.io/Guppy/app/stable.json` must show
-`location: https://guppy.wi7.net/app/stable.json`. Whether Android's setup assistant follows a redirect when it loads the app is
-not known either; the QR code names the domain itself, so it does not need one.
+The address stands in `guppyUpdateBase` in `android/gradle.properties`: there the tablets look for updates of Guppy. The cache of
+the school server has to know the same one (`GUPPY_UPDATES` in goldfish-os).
 
 ## Once: Google's developer verification
 
