@@ -364,6 +364,7 @@ class AppGraph(
             state.policiesPending = false
             pupil.refresh()
             server.run()
+            applyNotifications()
             updater.runAtStart(immediately = true)
             applyNotifications()
         }

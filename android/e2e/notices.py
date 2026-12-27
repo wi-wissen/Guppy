@@ -94,18 +94,13 @@ def place_of_card():
     service, and the card with it."""
     picture = Picture()
     dp = int(shell("wm density").split()[-1]) / 160
-    return [picture.at(picture.width // 2 + int(x * dp), int(y * dp)) for x in range(-200, 201, 20) for y in range(80, 141, 10)]
-
-
-def share(color, colors):
-    return sum(close(color, it, 6) for it in colors) / len(colors)
+    return [picture.at(picture.width // 2 + int(x * dp), int(y * dp)) for x in range(-200, 201, 8) for y in range(80, 141, 4)]
 
 
 def lies_on_top(before):
-    """Much of the place has one colour now which was not there before."""
+    """Icon and text of the card are there now. Its ground can have the colour of the wallpaper."""
     now = place_of_card()
-    color = max(now, key=now.count)
-    return share(color, now) > 0.4 and share(color, before) < 0.1
+    return sum(not close(a, b, 20) for a, b in zip(before, now)) / len(now) > 0.02
 
 
 def log():
@@ -147,7 +142,7 @@ check("the other app is not shown", not listed("hidden") and not card("hidden"),
 before = place_of_card()
 post("hello")
 check("the allowed one gets a card", until(lambda: card("hello"), 10), there())
-check("which lies above the start screen", until(lambda: lies_on_top(before), 8), place_of_card())
+check("which lies above the start screen", until(lambda: lies_on_top(before), 8), "nothing has changed")
 shot("notices-card")
 check("and goes by itself", until(lambda: card("null"), 20), there())
 check("the list keeps it", listed("hello"), there())
@@ -176,7 +171,7 @@ check("and the notification is gone", until(lambda: not listed("press"), 10), th
 before = place_of_card()
 post("above")
 check("a card comes in another app too", until(lambda: card("above"), 10), there())
-check("and lies above it", until(lambda: lies_on_top(before), 8), place_of_card())
+check("and lies above it", until(lambda: lies_on_top(before), 8), "nothing has changed")
 shot("notices-card-above-app")
 shell("input keyevent KEYCODE_HOME")
 
