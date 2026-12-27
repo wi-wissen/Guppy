@@ -126,6 +126,31 @@ def tap_middle():
     shell(f"input tap {int(size[1]) // 2} {int(size[2]) // 2}")
 
 
+FILTER = {"mode": "block", "categories": [], "block": [BLOCKED], "allow": []}
+
+
+def connect():
+    adb("forward", "tcp:47100", "tcp:47100")
+    for _ in range(8):
+        found = Teacher(key, "e2e-01")
+        if until(lambda: found.state, 8):
+            return found
+        found.close()
+    return found
+
+
+def webfilter(on, **more):
+    teacher.send(cmd="webfilter", on=on, **more)
+    check(f"web filter {'on' if on else 'off'}", teacher.becomes("webfilter", on), teacher.state)
+
+
+def filtered(browser):
+    check(f"{browser} does not pause", not suspended(browser))
+    check(f"{browser}: a blocked website is not asked any more",
+          in_force(lambda: not arrives(BLOCKED, 4, browser)) and not arrives(BLOCKED, 8, browser), Web.asked[-4:])
+    check(f"{browser}: another one is", arrives(FREE, browser=browser), said())
+
+
 web = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Web)
 threading.Thread(target=web.serve_forever, daemon=True).start()
 subprocess.run(["sudo", "-n", "sh", "-c", f"echo '10.0.2.2 {FREE} {BLOCKED}' >> /etc/hosts"], check=False)
@@ -136,10 +161,31 @@ until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
 installed = adb("install", os.environ["BRAVE_BEFORE"])
 before = version()
 check("an older Brave is there", "Success" in installed and before, installed)
-set_up(FILES, os.environ["GUPPY_APK"])
+has_chrome = f"package:{CHROME}" in shell("pm list packages --user 0").split()
+# The school also names Chrome, so that it stays.
+both = {**FILES["android.json"], "kiosk": {"enabled": False, "packages": [CHROME]}}
+set_up({**FILES, "android.json": both}, os.environ["GUPPY_APK"])
 check("the search for updates ends", until(result, 600), shell("logcat -d -s Guppy:* | tail -20"))
 check("Brave is new, from the fixed address of the school", result() == "UPDATED" and (version() or 0) > (before or 0), (result(), before, version()))
 now = version()
+if has_chrome:
+    say("Brave beside Chrome")
+    check("the reset ran", until(reset_done, 180), state())
+    until(lambda: opens_links() == BRAVE, 60)
+    check("Android opens links in Brave", opens_links() == BRAVE, opens_links())
+    check("Chrome is there again", until(lambda: f"package:{CHROME}" in shell("pm list packages --user 0").split(), 40))
+    shell(f"echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent {CHROME}")
+    visit(FREE, "/")
+    until(lambda: on_top(BRAVE), 60)
+    welcome()
+    teacher = connect()
+    check("every website opens in both", arrives(BLOCKED, 60) and arrives(BLOCKED, 60, CHROME), Web.asked[-4:])
+    webfilter(True, settings=FILTER)
+    filtered(BRAVE)
+    filtered(CHROME)
+    webfilter(False)
+    teacher.close()
+    shell("rm /data/local/tmp/chrome-command-line")     # on this Android Brave obeys it too
 
 say("Guppy installs Brave")
 adb("shell", f"am broadcast -n {APP}/.E2eReceiver --es do remove")
@@ -152,8 +198,9 @@ check("Brave is there", (result(), version()) == ("UPDATED", now), (result(), ve
 check("the reset ran", until(reset_done, 180), state())
 until(lambda: opens_links() == BRAVE, 60)
 check("Android opens links in Brave", opens_links() == BRAVE, opens_links())
-hidden = shell("pm list packages -u --user 0 | sort > /sdcard/a; pm list packages --user 0 | sort > /sdcard/b; diff /sdcard/a /sdcard/b")
-check("no other browser stays hidden", CHROME not in hidden, hidden)
+if has_chrome:
+    check("Chrome, which the school has not listed, is hidden", CHROME not in shell("pm list packages --user 0"), shell("pm list packages --user 0 | grep -i chrome"))
+check("Android still has its WebView", re.search(r"Current WebView package[^(]*\(name, version\): \(\S+, \S+\)", shell("dumpsys webviewupdate")), shell("dumpsys webviewupdate | head -20"))
 
 say("The settings of the school")
 shell("input keyevent HOME")
@@ -209,42 +256,15 @@ if until(lambda: find("Download", "Allow"), 6):      # where to, or the permissi
 check("a file can be saved", until(lambda: "paper.pdf" in shell("ls /sdcard/Download"), 20), (said(), shell("ls /sdcard/Download")))
 shot("brave-4-save")
 
-
-def connect():
-    adb("forward", "tcp:47100", "tcp:47100")
-    for _ in range(8):
-        found = Teacher(key, "e2e-01")
-        if until(lambda: found.state, 8):
-            return found
-        found.close()
-    return found
-
-
 say("The web filter of a teacher")
 teacher = connect()
-
-
-def webfilter(on, **more):
-    teacher.send(cmd="webfilter", on=on, **more)
-    check(f"web filter {'on' if on else 'off'}", teacher.becomes("webfilter", on), teacher.state)
-
-
-FILTER = {"mode": "block", "categories": [], "block": [BLOCKED], "allow": []}
-browsers = [BRAVE]
-if "package:" in shell(f"pm path {CHROME}"):
-    shell(f"echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent {CHROME}")
-    browsers.append(CHROME)
-check("before it every website opens", all(arrives(BLOCKED, 60, it) for it in browsers), Web.asked[-4:])
+check("before it every website opens", arrives(BLOCKED, 60), Web.asked[-4:])
 webfilter(True, settings=FILTER)
-for browser in browsers:
-    check(f"{browser} does not pause", not suspended(browser))
-    check(f"{browser}: a blocked website is not asked any more",
-          in_force(lambda it=browser: not arrives(BLOCKED, 4, it)) and not arrives(BLOCKED, 8, browser), Web.asked[-4:])
-    check(f"{browser}: another one is", arrives(FREE, browser=browser), said())
+filtered(BRAVE)
 shot("brave-5-webfilter")
 shell(f"kill -9 $(pidof {APP})")
 time.sleep(10)
-check("it holds when Guppy has crashed", not any(arrives(BLOCKED, 8, it) for it in browsers), Web.asked[-4:])
+check("it holds when Guppy has crashed", not arrives(BLOCKED, 8), Web.asked[-4:])
 teacher.close()
 teacher = connect()
 check("and Guppy still says so", teacher.becomes("webfilter", True), teacher.state)

@@ -28,6 +28,7 @@ import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import android.provider.Settings
 import android.util.Log
+import android.webkit.WebView
 import io.github.wi_wissen.goldfish.HomeActivity
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.InternetBlockService
@@ -338,7 +339,9 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     }
 
     override fun setHidden(packages: List<String>, hidden: Boolean) {
-        packages.filter { it != context.packageName }.forEach { dpm.setApplicationHidden(admin, it, hidden) }
+        // From Android 10 on WebView is a package of its own; a manufacturer may still have put it into a browser.
+        val never = setOfNotNull(context.packageName, WebView.getCurrentWebViewPackage()?.packageName)
+        packages.filter { !hidden || it !in never }.forEach { dpm.setApplicationHidden(admin, it, hidden) }
     }
 
     override fun setUsbDebugging(active: Boolean) {
