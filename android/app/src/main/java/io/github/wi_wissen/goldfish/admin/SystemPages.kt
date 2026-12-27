@@ -1,0 +1,33 @@
+package io.github.wi_wissen.goldfish.admin
+
+/**
+ * Settings outside of Android's app for settings: Google's services, the keyboard, the telephone and others have pages
+ * of their own. They are told by the name of the page. An app on the start screen may have settings, they are its own
+ * and go with the reset.
+ */
+class SystemPages(
+    private val isPartOfAndroid: (String) -> Boolean,
+    private val isOnStartScreen: (String) -> Boolean,
+) {
+    fun isSetting(app: String, page: String): Boolean = when {
+        app in WHOLE_APPS -> true
+        !NAME.containsMatchIn(page) -> false
+        else -> isPartOfAndroid(app) && !isOnStartScreen(app)
+    }
+
+    private companion object {
+        val NAME = Regex("settings|preference", RegexOption.IGNORE_CASE)
+
+        /** Storage, wallpaper and other parts of Android with nothing in them for a pupil. */
+        val WHOLE_APPS = setOf(
+            "com.android.storagemanager",
+            "com.google.android.storagemanager",
+            "com.android.wallpaper",
+            "com.android.wallpaper.livepicker",
+            "com.google.android.apps.wallpaper",
+            "com.google.android.apps.wellbeing",
+            "com.android.healthconnect.controller",
+            "com.google.android.healthconnect.controller",
+        )
+    }
+}

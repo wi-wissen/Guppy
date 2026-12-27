@@ -25,6 +25,7 @@ import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
+import io.github.wi_wissen.goldfish.admin.SystemPages
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
@@ -112,6 +113,7 @@ class AppGraph(
     }
 
     val permissionPages = PermissionPages.of(context)
+    val systemPages = SystemPages(catalog::isPartOfAndroid, catalog::isOffered)
 
     /** What keeps pupils from being shut out of Android's settings completely, in short technical words. */
     fun settingsGaps(): List<String> = buildList {
@@ -252,7 +254,7 @@ class AppGraph(
         desktop.start()
     }
 
-    /** Somebody takes the tablet. What is left from another day must not be seen, so the cover comes at once. */
+    /** Somebody takes the tablet, and it was not emptied at midnight. The cover comes as fast as it can. */
     private fun onTaken() {
         if (isNewDay()) reset.start()
         newDay.touched()
@@ -281,14 +283,13 @@ class AppGraph(
         state.lastResetBoot == bootCount() && reset.status.value is ResetState.Idle && newDay.isDue()
 
     /**
-     * An extra: without it the tablet is emptied when the screen goes on. From Android 12 on an exact alarm needs a
-     * right of its own, but an inexact one comes within the hour, later only while Android saves power. Before, Android
-     * promises nothing for inexact ones, and exact ones need no right.
+     * Exact, because whoever takes the tablet before it was emptied sees the app of the day before for a moment: the
+     * screen is on before anybody can cover it.
      */
     private fun waitForMidnight() {
         val alarm = PendingIntent.getBroadcast(context, 0, Intent(context, NewDayReceiver::class.java), PendingIntent.FLAG_IMMUTABLE)
         val alarms = context.getSystemService(AlarmManager::class.java)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
             alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, newDay.next(), alarm)
         } else {
             alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, newDay.next(), alarm)

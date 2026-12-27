@@ -36,13 +36,13 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     /**
      * Leads a pupil away from Android's settings. Android reports the windows of every app here; nothing but the name
-     * of the app and, for the pages of the app for permissions, the title is looked at, and nothing is kept.
+     * of the app and of the page and, for the app for permissions, the title is looked at, and nothing is kept.
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val guard = graph.settingsGuard
         if (!guard.isClosed) return
-        val isSettings = guard.leadsAway && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            event.packageName == settingsPackage
+        val isSettings = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            (guard.leadsAway && event.packageName == settingsPackage || isSystemPage(event))
         if (!isSettings && !showsPermissionPage()) return
         val now = SystemClock.uptimeMillis()
         if (now < quietUntil) return
@@ -51,6 +51,9 @@ class GuppyAccessibilityService : AccessibilityService() {
         performGlobalAction(GLOBAL_ACTION_HOME)
         Toast.makeText(this, R.string.settings_closed, Toast.LENGTH_LONG).show()
     }
+
+    private fun isSystemPage(event: AccessibilityEvent): Boolean =
+        graph.systemPages.isSetting(event.packageName?.toString() ?: return false, event.className?.toString().orEmpty())
 
     private fun showsPermissionPage(): Boolean {
         val all = windowsOnAllDisplays

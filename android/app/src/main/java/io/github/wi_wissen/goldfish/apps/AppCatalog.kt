@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish.apps
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.net.Uri
@@ -46,6 +47,14 @@ class AppCatalog(private val context: Context) {
     fun browsers(): List<String> = query(
         Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")).addCategory(Intent.CATEGORY_BROWSABLE),
     ).filter { it !in notOffered }
+
+    fun isOffered(packageName: String): Boolean = packageName in offered()
+
+    fun isPartOfAndroid(packageName: String): Boolean = try {
+        packages.getApplicationInfo(packageName, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
 
     private fun offered(): List<String> =
         query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it !in hidden() }
