@@ -54,6 +54,16 @@ def find(pattern, tries=4):
         time.sleep(1)
 
 
+def settings(action, expected, more=""):
+    """Opens a page of the settings. Right after a start an emulator needs more than one try."""
+    for _ in range(5):
+        sh(f"am start -a {action} {more}")
+        time.sleep(4)
+        if find(expected, 1): return True
+    say(f"  {action} does not show {expected!r} but", texts()[:12], sh("dumpsys activity activities | grep -m2 -i resumedactivity"))
+    return False
+
+
 def tap(pattern, times=1, scroll=0):
     global taps
     at = find(pattern, 2 if scroll else 4)
@@ -83,7 +93,16 @@ say("\n== What a device owner can do alone")
 say("begin          ", do("state"))
 say("developer opts ", do("global", name="development_settings_enabled", value="1"))
 say("secure settings", do("grant"))
-say("project media  ", do("appop"))
+sh("echo x > /sdcard/Download/before.txt")
+say("not own file   ", do("files", name="before.txt"))
+say("project media  ", do("appop", name="android:project_media"))
+say("all files      ", do("appop", name="android:manage_external_storage"))
+say("seen from ADB  ", sh(f"cmd appops get {APP}").splitlines())
+say("not own file   ", do("files", name="before.txt"))
+sh(f"am start -n {APP}/trial.Ask"); time.sleep(8)
+say("capture        ", do("capture"), "| on the screen:", texts()[:6]); shot("0-capture")
+say("serial         ", do("serial", name=sh("getprop ro.serialno")))
+say("settings app   ", do("suspend"))
 
 say("\n== Wireless debugging on, by the device owner")
 say("asked          ", do("global", name="adb_wifi_enabled", value="1"))
@@ -92,18 +111,18 @@ say("dialog         ", texts()); shot("1-network")
 if find("Allow", 1) or find("Always allow.*", 1): tap("Always allow.*"); tap("Allow")
 time.sleep(3)
 say("after the tap  ", do("state"), "| taps", taps)
+say("listens on     ", repr(sh("getprop service.adb.tls.port")))
 say("over mDNS      ", do("find", type="_adb-tls-connect._tcp"))
 
 say("\n== The way to the pairing code")
 say("activities     ", [l.strip() for l in sh("dumpsys package com.android.settings").splitlines()
                         if re.search(r"(debug|adb|develop)", l, re.I) and "/" in l][:12])
-say("developer page ", sh("am start -W -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS")); time.sleep(2)
-say("  shows        ", texts()[:12]); shot("2-developer-closed")
-sh("input keyevent HOME")
-say("about page     ", sh("am start -a android.settings.DEVICE_INFO_SETTINGS")); time.sleep(3)
+sh("am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS"); time.sleep(4)
+say("developer page ", texts()[:6])
+settings("android.settings.DEVICE_INFO_SETTINGS", "About .*|Device name|Tablet name")
 tap("Build number", times=7, scroll=6)
 say("after 7 taps   ", do("state"), "| taps", taps); shot("3-build-number")
-sh("am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS --es :settings:fragment_args_key toggle_adb_wireless"); time.sleep(3)
+settings("android.settings.APPLICATION_DEVELOPMENT_SETTINGS", "Developer options", "--es :settings:fragment_args_key toggle_adb_wireless")
 tap("Wireless debugging", scroll=12); shot("4-wireless")
 tap("Pair device with pairing code", scroll=2); time.sleep(3)
 page = texts(); shot("5-code")
@@ -112,7 +131,7 @@ code = next((t for t in page if re.fullmatch(r"\d{6}", t)), None)
 pairs = [int(m) for t in page for m in re.findall(r"\d+\.\d+\.\d+\.\d+:(\d+)", t)]
 say("code", bool(code), "ports", pairs, "| taps", taps, "and six digits to type")
 say("pairing by mDNS", do("find", type="_adb-tls-pairing._tcp"))
-port = int((re.search(r"port=(\d+)", do("find", type="_adb-tls-connect._tcp")) or [0, 0])[1] or 0)
+port = int(sh("getprop service.adb.tls.port") or 0) or int((re.search(r"port=(\d+)", do("find", type="_adb-tls-connect._tcp")) or [0, 0])[1] or 0)
 say("app to loopback", [(p, do("connect", port=p)) for p in {*pairs, port} if p])
 
 say("\n== Pairing over the tablet's own loopback (adb forward ends at 127.0.0.1 on the tablet)")
@@ -132,7 +151,6 @@ if code and pairs:
     say("               ", do("state"))
     say("cmd adb        ", over("cmd adb help")[:600])
     say("may clear keys ", [l.strip() for l in over("dumpsys package com.android.shell").splitlines() if "MANAGE_DEBUGGING" in l][:2])
-sh("input keyevent HOME")
 
 say("\n== A crash in the middle: the tablet restarts while debugging is on")
 run("adb", "disconnect")
@@ -141,9 +159,10 @@ for _ in range(60):
     if sh("getprop sys.boot_completed") == "1": break
     time.sleep(3)
 time.sleep(20)
-say("after restart  ", do("state"))
+say("after restart  ", do("state"), "| listens on", repr(sh("getprop service.adb.tls.port")))
+say("appops kept    ", sh(f"cmd appops get {APP}").splitlines())
 found = do("find", type="_adb-tls-connect._tcp"); say("over mDNS      ", found)
-again = int((re.search(r"port=(\d+)", found) or [0, 0])[1] or 0)
+again = int(sh("getprop service.adb.tls.port") or 0) or int((re.search(r"port=(\d+)", found) or [0, 0])[1] or 0)
 if not again:
     say("on again       ", do("global", name="adb_wifi_enabled", value="1")); time.sleep(4)
     say("asks again     ", texts()[:8]); found = do("find", type="_adb-tls-connect._tcp"); say("               ", found)
@@ -161,11 +180,11 @@ say(answer)
 
 say("\n== Without ADB: the accessibility service, switched on by hand")
 sh("settings delete secure enabled_accessibility_services"); time.sleep(1); taps = 0
-sh("am start -a android.settings.ACCESSIBILITY_SETTINGS"); time.sleep(3); shot("6-accessibility")
+settings("android.settings.ACCESSIBILITY_SETTINGS", "Accessibility"); shot("6-accessibility")
 say("  shows        ", texts()[:20])
 tap("Trial tablet service", scroll=6) or tap("Downloaded apps", scroll=4) and tap("Trial tablet service", scroll=4)
 shot("7-service"); say("  shows        ", texts()[:20])
-tap("(Use )?Trial tablet service", scroll=1); time.sleep(1); shot("8-question")
+tap("Use Trial tablet service", scroll=1); time.sleep(1); shot("8-question")
 say("  shows        ", texts()[:20])
 tap("Allow", scroll=1); time.sleep(2)
 say("state          ", do("state"), "| taps", taps)

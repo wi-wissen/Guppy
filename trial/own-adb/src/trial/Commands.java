@@ -51,8 +51,25 @@ public class Commands extends BroadcastReceiver {
                 return state(c);
             case "appop":
                 AppOpsManager.class.getMethod("setMode", String.class, int.class, String.class, int.class)
-                    .invoke(c.getSystemService(AppOpsManager.class), MEDIA, c.getApplicationInfo().uid, c.getPackageName(), 0);
+                    .invoke(c.getSystemService(AppOpsManager.class), intent.getStringExtra("name"),
+                        c.getApplicationInfo().uid, c.getPackageName(), intent.getIntExtra("mode", 0));
                 return state(c);
+            case "files": {
+                java.io.File file = new java.io.File("/sdcard/Download/" + intent.getStringExtra("name"));
+                return "exists=" + file.exists() + " deleted=" + file.delete();
+            }
+            case "serial":
+                dpm.setPermissionGrantState(me, c.getPackageName(), "android.permission.READ_PHONE_STATE",
+                    DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED);
+                return "serial readable=" + !android.os.Build.getSerial().equals("unknown") + " same as adb="
+                    + android.os.Build.getSerial().equals(intent.getStringExtra("name"));
+            case "suspend": {
+                String[] settings = {"com.android.settings"};
+                String[] failed = dpm.setPackagesSuspended(me, settings, true);
+                dpm.setPackagesSuspended(me, settings, false);
+                return "could not suspend: " + java.util.Arrays.toString(failed);
+            }
+            case "capture": return Capture.result;
             case "find": return find(c, intent.getStringExtra("type"));
             case "connect": return "loopback=" + open(port);
             case "pictures": return Access.pictures(5000);
@@ -70,7 +87,8 @@ public class Commands extends BroadcastReceiver {
             .unsafeCheckOpNoThrow(MEDIA, c.getApplicationInfo().uid, c.getPackageName());
         return "adb=" + global(c, "adb_enabled") + " wifi=" + global(c, "adb_wifi_enabled") + " dev="
             + global(c, "development_settings_enabled") + " port=" + port + " secure_settings="
-            + (c.checkSelfPermission(WSS) == 0) + " project_media=" + (op == 0) + " access=" + (Access.current != null);
+            + (c.checkSelfPermission(WSS) == 0) + " project_media=" + (op == 0) + " files="
+            + android.os.Environment.isExternalStorageManager() + " access=" + (Access.current != null);
     }
 
     private static String global(Context c, String name) { return Settings.Global.getString(c.getContentResolver(), name); }
