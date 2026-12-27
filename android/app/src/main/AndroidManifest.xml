@@ -222,10 +222,12 @@
                 <action android:name="android.net.VpnService" />
             </intent-filter>
         </service>
+        <!-- A task of its own: in that of the start screen, Android 11 would bring the start screen to the front. -->
         <activity
             android:name=".capture.CapturePermissionActivity"
             android:excludeFromRecents="true"
             android:exported="false"
+            android:taskAffinity=""
             android:theme="@style/Theme.Guppy.Invisible" />
         <service
             android:name=".capture.CaptureService"
