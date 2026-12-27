@@ -309,13 +309,29 @@ check("in a process of its own", pid(":web") not in ("", main), pid(":web"))
 tasks = shell("dumpsys activity | grep -i description")
 check("with its name among the recent apps", "Schule" in tasks, tasks[:1500])
 
+def finger(x, y):
+    """At the touchscreen of the emulator. The file dialog listens to fingers only, and neither "input tap" of Android 11
+    nor the gestures of an accessibility service say that they are one."""
+    for down in (1, 0):
+        adb("emu", "event", "mouse", str(x), str(y), "0", str(down))
+        time.sleep(0.1)
+
+
+
 def go(kind):
     shell(f"kill -9 {pid(':web')}"); time.sleep(3)
-    fresh_start(); forget(); tap("Secret")
+    fresh_start(); forget()
+    if "finger" in kind:
+        x, y = in_page("Secret"); finger(x, y); time.sleep(1)
+    else:
+        tap("Secret")
     sees("10.0.2.2 asks for a username and a password.", seconds=15); time.sleep(1)
     def fields(at):
         print("FIELDS", kind, at, said(), flush=True)
-    if kind == "one":
+    if "field" in kind:
+        n = tablet.find("Username"); finger(n.x, n.y); time.sleep(2)
+    print("TOUCH", shell("dumpsys input | grep -iE 'TouchMode|TouchStates|touchedWindow' | head -5"), flush=True)
+    if "one" in kind:
         shell("input text mia; input keyevent KEYCODE_ENTER")
     else:
         shell("input text mia"); time.sleep(1); shell("input keyevent KEYCODE_ENTER")
@@ -324,6 +340,6 @@ def go(kind):
     shell("input text geheim"); time.sleep(1); fields("geheim"); look("after geheim " + kind)
     shell("input keyevent KEYCODE_ENTER")
     print("ATTEMPT", kind, sees("Secret page", seconds=6), flush=True); fields("end")
-for kind in ("one", "two", "one", "two", "one", "two", "one"):
+for kind in ("one", "one finger", "one finger", "one finger field", "two finger", "one", "one finger"):
     go(kind)
 end()
