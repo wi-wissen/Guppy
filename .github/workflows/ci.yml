@@ -235,7 +235,7 @@ jobs:
           path: android/*/build/reports
           retention-days: 7
 
-  # android/e2e/run.sh, qr.sh and school.py on an emulator without Google accounts, as a real device owner. The scripts
+  # android/e2e/run.sh, apps.py, qr.sh and school.py on an emulator without Google accounts, as a real device owner. The scripts
   # find the emulator with adb and get:
   #   GUPPY_APK, GUPPY_APK_NEXT  the shrunk app and its update (same signature, higher version code)
   #   GUPPY_API                  30 or 36
@@ -303,6 +303,7 @@ jobs:
           # Each line runs in a shell of its own; the second test also runs if the first one fails.
           script: |
             ./android/e2e/run.sh || touch "$GUPPY_OUT/failed"
+            ./android/e2e/apps.py || touch "$GUPPY_OUT/failed"
             ./android/e2e/qr.sh || touch "$GUPPY_OUT/failed"
             ./android/e2e/school.py || touch "$GUPPY_OUT/failed"
             test ! -e "$GUPPY_OUT/failed"

@@ -4,6 +4,7 @@
 #   GUPPY_APK, GUPPY_APK_NEXT  debug builds with the same signature, the second with a higher version code
 #   GUPPY_API                  API level of the emulator (default: asked from it)
 #   GUPPY_OUT                  directory for screenshots and logs (default: e2e-out)
+#   GUPPY_ONLY=internet-block  after the setup only the long measurement of internet_block.py, GUPPY_ROUNDS rounds
 #
 # Needs a fresh emulator without accounts and with "adb root" (images "default" or "google_apis").
 # Every check is counted; the script goes on after a failure and ends with 1 if there was one.
@@ -216,6 +217,13 @@ hasnot "the status is closed" "$(status)" '"protocol"'
 has "the finish is closed" "$(finish)" 'result=0'
 to_start_screen
 sleep 3; shot 03-start
+
+if [ "${GUPPY_ONLY:-}" = internet-block ]; then
+    say "How tight is the internet block?"
+    if timeout 2400 python3 "$(dirname "$0")/internet_block.py" "$KEYS/school" e2e-01 "${GUPPY_ROUNDS:-50}"; then ok "all of it"; else bad "all of it"; explain; fi
+    complete=yes
+    exit
+fi
 
 say "Protection"
 has "no other installations" "$(timeout 60 adb install -r "$GUPPY_APK" 2>&1)" 'restrict|RESTRICT|Failure|failed'

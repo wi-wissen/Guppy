@@ -270,7 +270,8 @@ def monitor():
     check("\"Fernansicht aktiv\" is on the monitor too", until(lambda: there(50, 20)), overlays())
     check("and covers nothing else", not there(1280, 600), overlays())
     view = View()
-    check("the teacher sees the monitor", until(lambda: (view.width, view.height) == (1280, 720), 1), (view.width, view.height))
+    check("the teacher sees the monitor", until(lambda: (view.width, view.height) == (1280, 720), 1),
+          (view.width, view.height, shell(f"am broadcast -n {APP}/.E2eReceiver --es do windows")))
     view.process.kill()
 
     control.send(cmd="lock")

@@ -307,12 +307,16 @@ class AppGraph(
      * second one in a task of its own. A device owner may do this from the background.
      */
     fun showHome() {
-        context.startActivity(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-        // The lock page and the cover belong on every screen.
-        if (kiosk.screen.value.held || reset.status.value !is ResetState.Idle) desktop.showOnMonitor()
+        focusHome()
+        // The lock page and the cover belong on every screen. Usually the accessibility service puts them there, see
+        // ClassroomOverlay.
+        val covers = kiosk.screen.value.held || reset.status.value !is ResetState.Idle
+        if (covers && GuppyAccessibilityService.instance.value == null) desktop.showOnMonitor()
     }
+
+    fun focusHome() = context.startActivity(
+        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
 
     /**
      * The lock page is a page of the home screen, so the home key leads to it and not past it. When it
