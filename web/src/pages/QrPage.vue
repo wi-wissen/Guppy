@@ -4,12 +4,13 @@ import { defineComponent, markRaw } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import AdviceBox from "../components/install/AdviceBox.vue";
 import FilesCard, { type LoadedRow } from "../components/install/FilesCard.vue";
+import LayoutCard from "../components/layout/LayoutCard.vue";
 import SiteFooter from "../components/SiteFooter.vue";
 import SiteHeader from "../components/SiteHeader.vue";
 import type { ConfigFileName } from "../config/checks";
 import type { Problem } from "../config/json";
 import { checkPackage, deviceFile, identityFrom, type InputFile, isNamePart, appsWithoutSigner, openDrives, type Role, sortFiles, wallpaperName, wifiOf } from "../config/package";
-import { EASY_QR_BYTES, MAX_QR_BYTES, newSetupCode, qrText, seal } from "../installer/qr";
+import { bestQr, EASY_QR_BYTES, MAX_QR_BYTES, newSetupCode } from "../installer/qr";
 import { loadReleases, type ReleaseList } from "../installer/release";
 
 /** The path of all dark squares, for one SVG path with one unit per square. */
@@ -19,7 +20,7 @@ function squares(data: boolean[][]): string {
 
 export default defineComponent({
   name: "QrPage",
-  components: { AdviceBox, AppIcon, FilesCard, SiteFooter, SiteHeader },
+  components: { AdviceBox, AppIcon, FilesCard, LayoutCard, SiteFooter, SiteHeader },
   data: () => ({
     roles: ["pupil", "teacher"] as const,
     loaded: {} as Partial<Record<ConfigFileName, InputFile>>,
@@ -30,7 +31,7 @@ export default defineComponent({
     releaseFailed: false,
     making: false,
     /** What the code was made from has changed since: null. */
-    made: null as { path: string; size: number; bytes: number; code: string } | null,
+    made: null as { path: string; size: number; bytes: number; code: string; layoutLeftOut: boolean } | null,
     tooLarge: false,
   }),
   computed: {
@@ -123,6 +124,9 @@ export default defineComponent({
       const { [key as ConfigFileName]: _removed, ...rest } = this.loaded;
       this.loaded = rest;
     },
+    arrange(bytes: Uint8Array): void {
+      this.loaded = { ...this.loaded, "android.json": markRaw({ name: this.loaded["android.json"]?.name ?? "android.json", bytes }) };
+    },
     async make(): Promise<void> {
       if (!this.ready || this.making) return;
       this.making = true;
@@ -131,17 +135,16 @@ export default defineComponent({
         const code = newSetupCode();
         const files = new Map([...this.files].filter(([name]) => name !== "device.json"));
         const channel = this.list!.releases.stable ? "stable" : "testing";
-        const text = qrText(
+        const { bytes, layoutLeftOut } = await bestQr(
           new URL(`apk/guppy-${channel}.apk`, this.root), this.list!.signer, this.wifi,
-          await seal({ room: this.room.trim().toLowerCase(), role: this.role, files }, code));
-        const bytes = new TextEncoder().encode(text);
+          { room: this.room.trim().toLowerCase(), role: this.role, files }, code);
         if (bytes.length > MAX_QR_BYTES) {
           this.tooLarge = true;
           return;
         }
         // As bytes, so that umlauts stay UTF-8.
         const { data, size } = encode([...bytes], { ecc: "L", border: 4 });
-        this.made = markRaw({ path: squares(data), size, bytes: bytes.length, code });
+        this.made = markRaw({ path: squares(data), size, bytes: bytes.length, code, layoutLeftOut });
         // The button is gone. The code is what has to be read next.
         await this.$nextTick();
         (this.$refs.code as HTMLElement).focus({ preventScroll: true });
@@ -202,6 +205,7 @@ export default defineComponent({
               <path :d="made.path" fill="#000" />
             </svg>
             <div class="print:hidden">
+              <p v-if="made.layoutLeftOut" class="mt-3 flex items-start gap-2 rounded-2xl bg-primary-container p-3 text-sm text-on-primary-container" data-testid="layout-left-out"><AppIcon name="warning" class="size-5" />{{ loaded["server.json"] ? $t.layout.qrFromServer : $t.layout.qrLeftOut }}</p>
               <p v-if="dense" class="mt-3 flex items-start gap-2 text-sm"><AppIcon name="info" class="size-5" />{{ $t.qr.dense }}</p>
               <div ref="code" tabindex="-1" class="mt-5">
                 <p class="text-sm font-semibold">{{ $t.qr.code }}</p>
@@ -227,6 +231,7 @@ export default defineComponent({
           </div>
         </section>
       </div>
+      <LayoutCard class="print:hidden" :android="loaded['android.json']?.bytes ?? null" :desktop="loaded['desktop.json']?.bytes ?? null" :disabled="making" @change="arrange" />
     </div>
   </main>
   <SiteFooter class="print:hidden" />
