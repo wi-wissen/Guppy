@@ -121,12 +121,13 @@ class AppGraph(
         }
     }
 
+    /** The switch, not the service behind it: that may be away for a moment, and nobody should be asked again then. */
     private fun isOn(switch: GuidedSwitch) = when (switch) {
-        GuidedSwitch.REMOTE_CONTROL -> GuppyAccessibilityService.instance.value != null
+        GuidedSwitch.REMOTE_CONTROL -> control.isAccessibilityEnabled()
         GuidedSwitch.NOTIFICATIONS -> NoticeListener.isAccessGranted(context)
     }
 
-    /** Over USB Guppy may switch the first one on itself, the installer the other. Waits until they run and returns those that do not. */
+    /** Over USB Guppy may switch the first one on itself, the installer the other. Waits for them and returns those that stay off. */
     fun turnOnSwitches(): List<GuidedSwitch> {
         try {
             control.enableAccessibility()
