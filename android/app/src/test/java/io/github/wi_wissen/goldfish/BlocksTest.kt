@@ -89,8 +89,6 @@ class BlocksTest {
         val policy = device.appPolicies.getValue(Blocks.CHROME)
         assertEquals(listOf("*"), policy["URLBlocklist"])
         assertTrue(policy["URLAllowlist"].toString().contains("example.org"))
-        assertEquals("a Chrome before 86 knows only the old names", policy["URLBlocklist"], policy["URLBlacklist"])
-        assertEquals(policy["URLAllowlist"], policy["URLWhitelist"])
     }
 
     @Test
@@ -118,24 +116,6 @@ class BlocksTest {
             restore()
             assertTrue(active.value.isEmpty())
         }
-        assertFalse(UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA in device.restrictions)
-    }
-
-    @Test
-    fun `a stick that is already in is not claimed to be blocked`() {
-        device.removableStorage = true
-        assertFalse(blocks().set(Block.STORAGE, true, null))
-        assertTrue("no other one can come", UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA in device.restrictions)
-        val blocks = blocks()
-        blocks.restore()
-        assertFalse("nor after a crash of the app", Block.STORAGE in blocks.active.value)
-        device.removableStorage = false
-        assertTrue("pulled out", Block.STORAGE in blocks.active.value)
-
-        device.removableStorage = true
-        blocks.set(Block.STORAGE, false, null)
-        device.removableStorage = false
-        assertFalse("lifted stays lifted", Block.STORAGE in blocks.active.value)
         assertFalse(UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA in device.restrictions)
     }
 

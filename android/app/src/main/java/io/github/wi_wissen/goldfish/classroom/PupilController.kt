@@ -188,7 +188,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             runCatching { connectivity.unregisterNetworkCallback(networks) }
             runCatching { context.unregisterReceiver(screen) }
             if (multicast.isHeld) multicast.release()
-            graph.capture.release(pupil)
+            graph.capture.stop()
             graph.setShowing(false) // the picture of the teacher ends with the connection
             pupil.close()
         }

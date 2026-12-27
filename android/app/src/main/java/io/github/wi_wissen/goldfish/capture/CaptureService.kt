@@ -80,7 +80,7 @@ class CaptureService : Service() {
         val target = newReader(width, height)
         reader = target
         output = started.createVirtualDisplay(
-            DISPLAY_NAME,
+            "Guppy",
             width,
             height,
             resources.configuration.densityDpi,
@@ -183,9 +183,6 @@ class CaptureService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
-        /** Android lists the recording among the displays. */
-        const val DISPLAY_NAME = "Guppy recording"
-
         private const val CHANNEL = "capture"
         private const val NOTIFICATION = 1
         private const val CODE = "code"

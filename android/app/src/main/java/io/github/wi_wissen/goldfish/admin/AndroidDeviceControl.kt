@@ -20,11 +20,8 @@ import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
-import android.os.Environment
 import android.os.SystemClock
 import android.os.UserManager
-import android.os.storage.StorageManager
-import android.os.storage.StorageVolume
 import android.provider.Settings
 import android.util.Log
 import io.github.wi_wissen.goldfish.HomeActivity
@@ -32,8 +29,6 @@ import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.InternetBlockService
 import io.github.wi_wissen.goldfish.classroom.InternetProbe
 import io.github.wi_wissen.goldfish.config.Wifi
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
@@ -200,16 +195,10 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         }
         // First add, then remove: a failure must not leave the tablet without any network.
         val id = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            fun isOwn(id: Int) = manager.callerConfiguredNetworks.any { it.networkId == id }
-            var added = manager.addNetworkPrivileged(config).networkId
-            check(added >= 0) { "network refused" }
-            manager.removeNonCallerConfiguredNetworks()
-            // Whoever connected the tablet in Android's assistant has stored this network before. Then Android only
-            // changed that entry, and it has just gone with the others.
-            if (!isOwn(added)) added = manager.addNetworkPrivileged(config).networkId
-            check(isOwn(added)) { "network not stored" }
-            manager.callerConfiguredNetworks.filter { it.networkId != added }.forEach { manager.removeNetwork(it.networkId) }
-            added
+            manager.addNetworkPrivileged(config).networkId.also {
+                manager.removeNonCallerConfiguredNetworks()
+                manager.callerConfiguredNetworks.filter { old -> old.networkId != it }.forEach { old -> manager.removeNetwork(old.networkId) }
+            }
         } else {
             // Android 11 shows the list of networks only with access to the location, but a device owner may
             // remove any of them. Their numbers begin at 0 with every start. It also refuses to change a
@@ -259,19 +248,6 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         .getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
         ?.split(':')?.filter(String::isNotEmpty).orEmpty()
         .map { ComponentName.unflattenFromString(it)?.flattenToString() ?: it }
-
-    private val storage get() = context.getSystemService(StorageManager::class.java)
-
-    override fun hasRemovableStorage(): Boolean = storage.storageVolumes.any {
-        it.isRemovable && (it.state == Environment.MEDIA_MOUNTED || it.state == Environment.MEDIA_MOUNTED_READ_ONLY)
-    }
-
-    override fun onStorageChanged(action: () -> Unit) = storage.registerStorageVolumeCallback(
-        Dispatchers.IO.asExecutor(),
-        object : StorageManager.StorageVolumeCallback() {
-            override fun onStateChanged(volume: StorageVolume) = action()
-        },
-    )
 
     override fun setInternetBlocked(blocked: Boolean): Boolean {
         // As always-on VPN Android starts the service itself, without a question. No lockdown: with
@@ -330,12 +306,8 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
 
     override fun setUsbDebugging(active: Boolean) {
         val value = if (active) "1" else "0"
+        Settings.Global.putString(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, value)
         dpm.setGlobalSetting(admin, Settings.Global.ADB_ENABLED, value)
-        try {
-            Settings.Global.putString(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, value)
-        } catch (_: SecurityException) {
-            // A tablet set up with a QR code has no right for this one. It only shows the page of the options.
-        }
     }
 
     override fun reboot() = dpm.reboot(admin)

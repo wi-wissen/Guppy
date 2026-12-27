@@ -58,10 +58,6 @@ interface DeviceControl {
     fun hideFullScreenNotice()
     fun isAccessibilityEnabled(): Boolean
 
-    /** A USB stick or memory card is in use at this moment. */
-    fun hasRemovableStorage(): Boolean
-    fun onStorageChanged(action: () -> Unit)
-
     /** Leads everything outside the school network into nothing. Waits until that is in force. */
     fun setInternetBlocked(blocked: Boolean): Boolean
 

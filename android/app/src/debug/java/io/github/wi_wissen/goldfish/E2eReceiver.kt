@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.SharedPreferences
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
-import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.reset.ResetAttempts
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -38,14 +37,6 @@ class E2eReceiver : BroadcastReceiver() {
             "state" -> return state(graph)
             "open_usb" -> return graph.policies.openUsb().toString() // stays open when the app starts again
             "capture" -> return graph.capture.probe().toString()
-            "windows" -> return GuppyAccessibilityService.instance.value?.run {
-                val all = windowsOnAllDisplays
-                (0 until all.size()).joinToString("; ") { at ->
-                    "${all.keyAt(at)}: " + all.valueAt(at).joinToString { "${it.type}${if (it.isFocused) " focused" else ""}${if (it.isActive) " active" else ""}" }
-                }
-            }
-            "display_pixel" -> return GuppyAccessibilityService.instance.value?.takePicture(intent.getIntExtra("display", 0))
-                ?.let { "%08x".format(it.pixels[it.height / 2 * it.width + it.width / 8]) }
             "repair" -> graph.startRepair() // as if an admin had signed in
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
@@ -66,7 +57,7 @@ class E2eReceiver : BroadcastReceiver() {
                 graph.files.services.first(),
                 intent.getStringExtra("user")!!,
                 intent.getStringExtra("password")!!.toCharArray(),
-            ).let { if (it is SignInAnswer.Refused) graph.context.resources.getResourceEntryName(it.text) else null }
+            )?.name
             "sign_out" -> return if (graph.files.signOut()) null else "busy"
             "look" -> return graph.files.look.value?.let { "${it.style} ${it.wallpaper}" }
             "install" -> {

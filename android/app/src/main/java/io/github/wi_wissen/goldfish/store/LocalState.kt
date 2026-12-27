@@ -52,11 +52,6 @@ class LocalState(context: Context) {
         get() = prefs.getString("temporary_kiosk", null)?.let(TemporaryKiosk::parse)
         set(value) = prefs.edit(commit = true) { putString("temporary_kiosk", value?.toString()) }
 
-    /** Names this installation to the school server. Random, so it says nothing about the tablet. */
-    val deviceId: String
-        get() = prefs.getString("device_id", null) ?: java.util.UUID.randomUUID().toString().replace("-", "")
-            .also { id -> prefs.edit(commit = true) { putString("device_id", id) } }
-
     /** The boot and the ids of the blocks a teacher has set. */
     var blocks: Pair<Int, List<String>>?
         get() = prefs.getString("blocks", null)?.split(' ')?.let { parts ->

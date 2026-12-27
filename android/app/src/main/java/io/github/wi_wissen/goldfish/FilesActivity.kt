@@ -32,20 +32,17 @@ import io.github.wi_wissen.goldfish.drives.DriveException
 import io.github.wi_wissen.goldfish.drives.DrivePath
 import io.github.wi_wissen.goldfish.drives.DriveSession
 import io.github.wi_wissen.goldfish.files.DriveDocumentsProvider
-import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.files.mimeType
 import io.github.wi_wissen.goldfish.files.text
 import io.github.wi_wissen.goldfish.ui.FileRow
 import io.github.wi_wissen.goldfish.ui.FolderActions
 import io.github.wi_wissen.goldfish.ui.FolderScreen
 import io.github.wi_wissen.goldfish.ui.FolderState
-import io.github.wi_wissen.goldfish.ui.NewPasswordScreen
 import io.github.wi_wissen.goldfish.ui.ServiceChoice
 import io.github.wi_wissen.goldfish.ui.SignInScreen
 import io.github.wi_wissen.goldfish.ui.SignInState
 import io.github.wi_wissen.goldfish.ui.SignedOutDialog
 import io.github.wi_wissen.goldfish.ui.StillOpenDialog
-import io.github.wi_wissen.goldfish.ui.WithoutDrivesScreen
 import io.github.wi_wissen.goldfish.ui.dateAndTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -102,12 +99,10 @@ open class FilesActivity : ComponentActivity() {
     @Composable
     private fun Content() {
         val session by graph.files.session.collectAsStateWithLifecycle()
-        val pass by graph.server.teacherPass.collectAsStateWithLifecycle()
         val blocks by graph.blocks.active.collectAsStateWithLifecycle()
         val state by folder.collectAsStateWithLifecycle()
         val current by place.collectAsStateWithLifecycle()
-        var problem by remember { mutableStateOf<String?>(null) }
-        var renewing by remember { mutableStateOf(false) }
+        var problem by remember { mutableStateOf<Int?>(null) }
         var busy by remember { mutableStateOf(false) }
         var leaving by remember { mutableStateOf<Leaving?>(null) }
         val open = session
@@ -120,30 +115,10 @@ open class FilesActivity : ComponentActivity() {
                 }
                 return
             }
-            val answered = { answer: SignInAnswer ->
-                problem = (answer as? SignInAnswer.Refused)?.let { getString(it.text, it.detail) }
-                renewing = graph.files.isPasswordDue
-                busy = false
-                if (answer == SignInAnswer.Done && shared.isEmpty()) greet()
-            }
-            if (renewing) {
-                NewPasswordScreen(busy, problem, { renewing = false; problem = null; graph.files.end() }) { new ->
-                    busy = true
-                    lifecycleScope.launch { answered(graph.files.setNewPassword(new)) }
-                }
-                return
-            }
-            pass?.takeIf { !busy }?.let { // while busy the drives are still being connected
-                WithoutDrivesScreen(it.user, problem, ::finish) {
-                    problem = null
-                    lifecycleScope.launch { if (graph.files.signOut()) leaving = Leaving.OUT }
-                }
-                return
-            }
             val services = remember { graph.files.services }
             SignInScreen(
                 SignInState(
-                    services.map { service -> ServiceChoice(service.name, service.plain) },
+                    services.map { service -> ServiceChoice(service.name, service.drives.any { it.url.startsWith("dav:") }) },
                     busy,
                     problem,
                     locked = blocks.any { it.id == "drives" },
@@ -152,7 +127,11 @@ open class FilesActivity : ComponentActivity() {
             ) { index, user, password ->
                 busy = true
                 problem = null
-                lifecycleScope.launch { answered(graph.files.signIn(services[index], user, password)) }
+                lifecycleScope.launch {
+                    problem = graph.files.signIn(services[index], user, password)?.text()
+                    busy = false
+                    if (problem == null && shared.isEmpty()) greet()
+                }
             }
             return
         }

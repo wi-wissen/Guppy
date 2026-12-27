@@ -1,12 +1,9 @@
 package io.github.wi_wissen.goldfish
 
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.os.UserManager
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -19,15 +16,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.Problem
 import io.github.wi_wissen.goldfish.devicetest.TestItem
-import io.github.wi_wissen.goldfish.server.Peer
-import io.github.wi_wissen.goldfish.server.ServerException
-import io.github.wi_wissen.goldfish.server.text
 import io.github.wi_wissen.goldfish.store.AdminAuth
 import io.github.wi_wissen.goldfish.ui.AdminActions
 import io.github.wi_wissen.goldfish.ui.AdminScreen
@@ -36,8 +29,6 @@ import io.github.wi_wissen.goldfish.ui.AppRow
 import io.github.wi_wissen.goldfish.ui.KioskChoice
 import io.github.wi_wissen.goldfish.ui.LoginMessage
 import io.github.wi_wissen.goldfish.ui.LoginScreen
-import io.github.wi_wissen.goldfish.ui.MissingRight
-import io.github.wi_wissen.goldfish.ui.ServerView
 import io.github.wi_wissen.goldfish.ui.clockTime
 import io.github.wi_wissen.goldfish.ui.dateAndTime
 import io.github.wi_wissen.goldfish.ui.rememberAction
@@ -64,7 +55,7 @@ class AdminActivity : ComponentActivity() {
         open.value = graph.repair.value == AppGraph.Repair.OPEN
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.updater.status, graph.kiosk.screen, open, reload, graph.server.state) { _, _, isOpen, _, _ -> isOpen }
+                combine(graph.updater.status, graph.kiosk.screen, open, reload) { _, _, isOpen, _ -> isOpen }
                     .collectLatest { isOpen -> if (isOpen) state.value = load() }
             }
         }
@@ -173,13 +164,6 @@ class AdminActivity : ComponentActivity() {
             },
             test = graph.deviceTest.results(),
             testRunning = testing,
-            server = graph.server.state.value.let { ServerView(it.name, it.code, it.problem?.let { problem -> getString(problem.text()) }, it.keepsOldPassword) },
-            missing = buildList {
-                val rights = graph.rights()
-                if (!rights.allFiles) add(MissingRight.FILES)
-                if (GuppyAccessibilityService.instance.value == null) add(MissingRight.INPUT)
-                if (!rights.projectMedia) add(MissingRight.CAPTURE)
-            },
         )
     }
 
@@ -231,38 +215,6 @@ class AdminActivity : ComponentActivity() {
         }
 
         override fun runTest() = whileTesting { graph.deviceTest.run() }
-
-        private var peer: Peer? = null
-
-        override suspend fun inspectServer(address: String): Pair<String?, String?> = try {
-            graph.server.inspect(address).let {
-                peer = it
-                it.code to null
-            }
-        } catch (e: ServerException) {
-            null to getString(e.problem.text())
-        }
-
-        override suspend fun pairServer(password: CharArray): String? = try {
-            peer?.let { graph.server.pair(it, password) }
-            null
-        } catch (e: ServerException) {
-            getString(e.problem.text())
-        }
-
-        override suspend fun unpairServer() = graph.server.unpair()
-
-        override suspend fun syncServer() = graph.server.run()
-
-        /** Opens the page of Android on which the admin can give the right. */
-        override fun askRight(right: MissingRight) {
-            startActivity(
-                when (right) {
-                    MissingRight.FILES -> Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", packageName, null))
-                    else -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                },
-            )
-        }
 
         override fun noteTest(item: TestItem, ok: Boolean) {
             graph.deviceTest.note(item, ok)

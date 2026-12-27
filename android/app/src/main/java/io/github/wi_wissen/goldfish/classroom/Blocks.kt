@@ -29,7 +29,6 @@ class Blocks(
     private var wanted = emptySet<Block>()
     private var guard: Job? = null
     private val watched by lazy { control.onInternetBlockLost(::internetLost) }
-    private val storageWatched by lazy { control.onStorageChanged(::lookAtStorage) }
 
     /** After the app itself started: what this boot set stays, what an earlier one set is lifted. */
     @Synchronized
@@ -41,7 +40,6 @@ class Blocks(
             // Nothing is claimed about the internet before it is proven.
             current.value = known - Block.INTERNET
             if (Block.INTERNET in known) guardInternet()
-            if (Block.STORAGE in known) lookAtStorage()
             return
         }
         known.forEach { set(it, false, null) }
@@ -65,19 +63,7 @@ class Blocks(
         wanted = if (inForce) wanted + block else wanted - block
         if (block == Block.INTERNET && inForce) guardInternet()
         remember()
-        if (block == Block.STORAGE && inForce) lookAtStorage()
-        return block in current.value
-    }
-
-    /**
-     * Android refuses every stick that comes from now on, but one that is already in stays usable, and an app has no
-     * way to take it away. So the block is wanted, but claimed only when none is left.
-     */
-    @Synchronized
-    private fun lookAtStorage() {
-        storageWatched
-        if (Block.STORAGE !in wanted) return
-        current.value = if (control.hasRemovableStorage()) current.value - Block.STORAGE else current.value + Block.STORAGE
+        return inForce
     }
 
     @Synchronized
@@ -153,9 +139,6 @@ class Blocks(
     private fun values(policy: ChromePolicy): Map<String, Any> = buildMap {
         put("URLBlocklist", policy.urlBlocklist)
         put("URLAllowlist", policy.urlAllowlist)
-        // The names before Chrome 86. Without a Google account nobody updates the Chrome a tablet came with.
-        put("URLBlacklist", policy.urlBlocklist)
-        put("URLWhitelist", policy.urlAllowlist)
         put("IncognitoModeAvailability", policy.incognitoModeAvailability)
         policy.searchUrl?.let {
             put("DefaultSearchProviderEnabled", true)
