@@ -451,7 +451,7 @@ def _():
     result("the lock page covers it", MATERIAL not in front(), front())
     hook("unlock")
     time.sleep(2)
-    hook("kiosk", "--es", "package", "com.android.chrome")
+    hook("kiosk", "--es", "package", hook("start_apps").split(",")[0])     # the calendar
     time.sleep(4)
     material()
     result("a kiosk without it does not let it in", MATERIAL not in front(), front())

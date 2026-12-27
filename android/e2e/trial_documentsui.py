@@ -303,7 +303,7 @@ def _():
 @step("Kiosk without the file app")
 def _():
     view()
-    hook("kiosk", "--es", "package", "com.android.chrome")
+    hook("kiosk", "--es", "package", hook("start_apps").split(",")[0])     # the calendar
     time.sleep(4)
     say(f"in front after the kiosk began: {front()}")
     result("the kiosk closes it", "documentsui" not in front(), front())
