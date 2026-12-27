@@ -49,6 +49,11 @@ class FileApp(private val context: Context) {
     ).flatMap { packages.queryIntentActivities(it, PackageManager.MATCH_SYSTEM_ONLY) }.map { it.activityInfo.packageName }
         .filterTo(mutableSetOf()) { it in setOf("com.android.photopicker", "com.google.android.photopicker") }
 
+    /** The apps that let another app choose a file from them, such as a gallery. */
+    fun givers(): Set<String> = listOf("image/*", "video/*", "audio/*", "*/*").flatMap { type ->
+        listOf(Intent(Intent.ACTION_PICK).setType(type), Intent(Intent.ACTION_GET_CONTENT).setType(type))
+    }.flatMap { packages.queryIntentActivities(it, 0) }.mapTo(mutableSetOf()) { it.activityInfo.packageName }
+
     /** False: the page of this app has to show the drive. */
     fun openDrive(drive: String): Boolean = open(root(drive))
 
@@ -79,6 +84,9 @@ class FileApp(private val context: Context) {
     private fun view(root: Uri) = Intent(Intent.ACTION_VIEW).setDataAndType(root, "vnd.android.document/root")
 
     companion object {
+        /** Part of Android, where also questions about single pictures come from. Only its choice of pictures is closed. */
+        val MEDIA_STORAGE = setOf("com.android.providers.media.module", "com.google.android.providers.media.module", "com.android.providers.media")
+
         /** By the name of the page: questions about single pictures come from the same part of Android and stay. */
         fun isPictureChooser(page: String?): Boolean =
             page != null && page.startsWith("com.android.") && page.contains(".photopicker.", ignoreCase = true)

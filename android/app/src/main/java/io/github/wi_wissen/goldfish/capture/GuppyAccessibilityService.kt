@@ -74,9 +74,10 @@ class GuppyAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** Android's choice of pictures in a kiosk without files, where no suspension can stop it. See [FileApp.pictureChoosers]. */
+    /** In a kiosk without files: Android's choice of pictures, where no suspension can stop it, or that of another app. */
     private fun choosesPictures(event: AccessibilityEvent): Boolean =
-        event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && FileApp.isPictureChooser(event.className?.toString()) &&
+        event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            (event.packageName?.toString() in graph.fileGuard.strangers || FileApp.isPictureChooser(event.className?.toString())) &&
             graph.fileGuard.closes(graph.kiosk.screen.value)
 
     private var closing: Job? = null
