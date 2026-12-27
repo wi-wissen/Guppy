@@ -6,8 +6,10 @@ import android.os.Bundle
 import android.view.Display
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -40,10 +42,13 @@ class DesktopActivity : HomeActivity() {
     /** On a slow tablet this page comes seconds after the monitor. Whoever has opened an app there by then keeps it. */
     private fun stayBehindApps(intent: Intent) {
         val display = display?.displayId ?: return
-        val asBefore = Runtime.getRuntime().exec(arrayOf("getprop", "debug.guppy.old")).inputStream.bufferedReader().readText().trim() == "on"
-        android.util.Log.w("Guppy", "trial: as before $asBefore, app open ${GuppyAccessibilityService.instance.value?.isAppOpenOn(display)}")
-        if (asBefore) return
-        if (!isCover(intent) && GuppyAccessibilityService.instance.value?.isAppOpenOn(display) == true) moveTaskToBack(true)
+        if (isCover(intent) || GuppyAccessibilityService.instance.value?.isAppOpenOn(display) != true) return
+        lifecycleScope.launch {
+            // Android is still bringing the page to the front. A step back before that has ended is lost.
+            withResumed { }
+            delay(OPENING_MS)
+            moveTaskToBack(true)
+        }
     }
 
     private fun isCover(intent: Intent) = intent.getBooleanExtra(COVER, false)
@@ -66,5 +71,6 @@ class DesktopActivity : HomeActivity() {
     companion object {
         /** In front of everything, because the accessibility service cannot cover the monitor. */
         const val COVER = "cover"
+        private const val OPENING_MS = 400L
     }
 }
