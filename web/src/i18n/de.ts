@@ -277,8 +277,7 @@ const de: Texts = {
   qr: {
     title: "Mit QR-Code einrichten",
     lead: "Ein QR-Code richtet alle Tablets eines Raums ohne Kabel ein. Die Konfiguration bleibt in diesem Browser-Tab.",
-    limits: "Ohne Kabel geht nicht: Bildschirmbild und Fernsteuerung im Klassenraum. Dafür über USB einrichten.",
-    allFiles: "Jedes Tablet fragt nach dem Zugriff auf alle Dateien. Ohne ihn endet die Einrichtung nicht: Ein Neustart könnte Downloads und Fotos nicht löschen.",
+    limits: "Für Bildschirmbild und Fernsteuerung im Klassenraum schaltet jemand an jedem Tablet einmal einen Schalter ein. Guppy führt dorthin.",
     playProtect: "Google blockiert die Installation womöglich, bis Guppy auf der Liste der geprüften Geräteverwaltungen steht.",
     noRelease: "Der QR-Code braucht eine veröffentlichte Version von Guppy. Es gibt noch keine.",
     room: "Raum und Rolle",
@@ -300,7 +299,7 @@ const de: Texts = {
       "Auf dem ersten Bildschirm sechsmal auf dieselbe Stelle tippen, bis die Kamera aufgeht.",
       "Den QR-Code scannen. Das Tablet verbindet sich mit dem WLAN und lädt Guppy.",
       "Einrichtungscode und Nummer eintippen.",
-      "„Einstellung öffnen“ antippen, den Zugriff auf alle Dateien erlauben und zurückgehen.",
+      "„Öffnen“ antippen, dann „Guppy: Fernsteuerung“ wählen, den Schalter einschalten und „Zulassen“ antippen.",
     ],
   },
 };

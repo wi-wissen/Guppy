@@ -88,7 +88,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Tag erzeugt signierte APK mit `SHA256SUMS`, Kanäle, Freigabe durch den Maintainer | ○ | `release.yml` ist nie gelaufen; Teile davon in `scripts/tests` |
 | Update behält alles | ✓ | `run.sh` „Update without data loss“, mit Testsignatur |
 | QR-Aktivitäten enthalten | ✓ | `qr.sh` |
-| Antrag auf Googles Freigabeliste | ✗ | braucht die erste signierte Version |
+| Antrag auf Googles Freigabeliste | ✗ | Entwurf in [PLAY-PROTECT.md](PLAY-PROTECT.md); braucht die erste signierte Version |
 
 ## Klassenraum
 
@@ -141,7 +141,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Sperre deckt alle Bildschirme ab | ○ | kein Test; siehe oben, Nr. 4 |
 | Lehreransicht im Fenster wie am Rechner | ○ | Bild der breiten Ansicht |
 | Kopplung, Lehreranmeldung, Einstellungen vom Server | ✓ | `school.py` und `SchoolServerTest` gegen den Server von Goldfish OS |
-| Einrichtung per QR-Code | ≠ | `qr.sh`. Bildschirmbild und Steuern fehlen danach, weil Android die Rechte nur über USB vergibt; Zugriff auf alle Dateien muss jemand antippen. Androids Assistent ○ |
+| Einrichtung per QR-Code | ≠ | `qr.sh`: Bildschirmbild und Dateizugriff erteilt sich Guppy selbst, für die Fernsteuerung schaltet jemand die Bedienungshilfe ein (3 Tipps). Androids Assistent ○ |
 | APK-Verteilung im Schulnetz | ○ | `school_apps.py`: zehn Tablets, eine Anfrage ins Internet; siehe oben, Nr. 5 |
 | Geräteliste | ✓ | `school.py` „is in the server's list of devices“, `inventory.csv` |
 
