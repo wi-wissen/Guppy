@@ -56,8 +56,8 @@ class KioskController(
 
     /** From `android.json`. Also restores a kiosk for some minutes after the app was restarted. */
     @Synchronized
-    fun setPermanent(kiosk: Kiosk) {
-        permanent = (kiosk.packages + kiosk.webApps).toSet().takeIf { kiosk.enabled }
+    fun setPermanent(kiosk: Kiosk?) {
+        permanent = kiosk?.run { packages + webApps }?.toSet()?.takeIf { kiosk.enabled }
         refresh()
     }
 

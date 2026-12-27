@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="switches_title">Fast fertig</string>
+    <string name="switches_text">Die Einrichtung von %1$s ist abgeschlossen, sobald hier alles an ist.</string>
+    <string name="switches_open">Einstellung öffnen</string>
+    <string name="switch_on">an</string>
+    <string name="switch_missing">fehlt</string>
+    <string name="switch_remote_control">Fernsteuerung</string>
+    <string name="switch_remote_control_text">Die Lehrkraft kann auf dem Tablet zusehen und helfen. Das Tablet zeigt dabei immer an, dass jemand zusieht.</string>
+    <string name="switch_remote_control_how">Auf der nächsten Seite „Guppy: Fernsteuerung“ antippen, den Schalter einschalten und „Zulassen“ wählen. Danach geht es hier von selbst weiter.</string>
+    <string name="start_help_missing">Fernsteuerung und Fernansicht sind auf diesem Tablet aus.</string>
+</resources>

@@ -67,7 +67,9 @@ import io.github.wi_wissen.goldfish.ui.KioskChoice
 import io.github.wi_wissen.goldfish.ui.LockScreen
 import io.github.wi_wissen.goldfish.ui.LoginMessage
 import io.github.wi_wissen.goldfish.ui.LoginScreen
+import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
+import io.github.wi_wissen.goldfish.ui.SwitchesScreen
 import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
@@ -226,6 +228,23 @@ class ScreenshotTest {
     @Test fun cover() = shot("cover") { CoverScreen(ResetState.Running(ResetStepId.STORAGE, 1, 7)) }
 
     @Test fun lock() = shot("lock") { LockScreen() }
+
+    @androidx.compose.runtime.Composable
+    private fun switches() = SwitchesScreen("r204-07", GuidedSwitch.entries, {}, {})
+
+    @Test fun switchesMissing() = shot("switches") { switches() }
+
+    @Test
+    @Config(qualifiers = "de-w600dp-h960dp-port-mdpi")
+    fun switchesPortrait() = shot("switches-portrait") { switches() }
+
+    @Test
+    @Config(qualifiers = "en-w1280dp-h800dp-land-mdpi")
+    fun switchesEnglish() = shot("switches-english") { switches() }
+
+    @Test fun desktopHelpMissing() = shot("desktop-help-missing") { DesktopScreen(start.copy(helpMissing = true), StartActions()) }
+
+    @Test fun startHelpMissing() = shot("start-help-missing") { StartScreen(start.copy(helpMissing = true), StartActions()) }
 
     @Test fun setupNeeded() = shot("setup-needed") { SetupNeededScreen("0.1.0", false) }
 

@@ -38,7 +38,7 @@ import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.reset.ResetStepId
 
 @Composable
-private fun FullScreen(@DrawableRes picture: Int, title: String, text: String, below: @Composable ColumnScope.() -> Unit = {}) = AlwaysDark {
+internal fun FullScreen(@DrawableRes picture: Int, title: String, text: String, below: @Composable ColumnScope.() -> Unit = {}) = AlwaysDark {
     val colors = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize().background(colors.surface), contentAlignment = Alignment.Center) {
         Column(
