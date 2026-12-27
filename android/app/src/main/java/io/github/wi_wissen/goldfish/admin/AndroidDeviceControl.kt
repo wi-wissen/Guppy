@@ -327,6 +327,8 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
             }
         }
         dpm.setApplicationRestrictions(admin, packageName, bundle)
+        val kept = dpm.getApplicationRestrictions(admin, packageName).keySet()
+        check(kept == values.keys) { "not kept" }
     }
 
     override fun setAsBrowser(packageName: String, active: Boolean) {

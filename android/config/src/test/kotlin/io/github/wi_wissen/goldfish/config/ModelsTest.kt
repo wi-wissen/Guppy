@@ -101,6 +101,7 @@ class ModelsTest {
         assertEquals(false, brave.settings["BraveAIChatEnabled"])
         assertEquals(2, brave.settings["TosDialogBehavior"])
         assertEquals(listOf("chrome://flags"), brave.settings["URLBlocklist"])
+        assertTrue("URLBlocklist" in brave.toString() && "chrome://flags" !in brave.toString())
     }
 
     @Test
