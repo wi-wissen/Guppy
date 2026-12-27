@@ -62,6 +62,18 @@ def last():
     return state().get("reset_time")
 
 
+def still_held(name, before):
+    """The tablet is as its person left it. Says which part is not, and which pages came to the front meanwhile."""
+    lost = [what for what, wrong in (("the files are gone", not is_left()), (f"a reset, {before} -> {last()}", last() != before),
+                                     ("another page is in front", not on_top(victim))) if wrong]
+    if not lost:
+        return check(name, True)
+    pages = shell("logcat -d -b events -v time | grep -E 'wm_set_resumed_activity|wm_create_activity|screen_toggled|power_screen_state' | tail -25")
+    starts = shell("logcat -d -v time -s ActivityTaskManager:I Guppy:* | grep -E 'START|Guppy' | tail -15 | cut -c1-260")
+    front = shell("dumpsys activity activities | grep ResumedActivity | head -2")
+    return check(name, False, "\n      ".join([*lost, front, shell("date"), pages, starts]))
+
+
 begun = time.monotonic(), now()
 shell("settings put global auto_time 0")
 screen(True)
@@ -69,20 +81,24 @@ hook("reset")
 until(reset_done, 120)
 
 say("The same day")
+# The sign-in opens a moment after the reset. An app opened in that very moment would end up behind it.
+check("the reset ends with the sign-in", until(lambda: on_top("FilesActivity"), 30))
+time.sleep(4)
+shell("input keyevent HOME")
 use()
 before = last()
 screen(False)
 time.sleep(8)
-check("the screen goes off and nothing is lost", is_left() and last() == before)
+check("the screen goes off and nothing is lost", is_left() and last() == before, (is_left(), before, last()))
 screen(True)
 time.sleep(5)
-check("nor when it goes on again", is_left() and last() == before and on_top(victim), last())
+still_held("nor when it goes on again", before)
 
 say("Midnight under somebody's hands")
 set_clock(midnight() - 5)
 time.sleep(25)
 check("the day has changed", int(shell("date +%H")) == 0, shell("date"))
-check("nobody loses the tablet they hold", is_left() and last() == before and on_top(victim))
+still_held("nobody loses the tablet they hold", before)
 screen(False)
 check("it is emptied when the screen goes off", emptied(120), state())
 check("and the screen stays off", not is_on())
