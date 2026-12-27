@@ -75,6 +75,9 @@ class Uploads(
     private val unsavedNow = MutableStateFlow(Unsaved())
     val unsaved: StateFlow<Unsaved> = unsavedNow.asStateFlow()
 
+    /** One of our pages is open and shows [unsaved]. */
+    val isShown: Boolean get() = unsavedNow.subscriptionCount.value > 0
+
     private val lostNow = MutableStateFlow(false)
 
     /** Files of the session before could not be stored. Without a name: somebody else may sit there now. */
@@ -275,9 +278,12 @@ class Uploads(
         throw DriveException(DriveProblem.EXISTS)
     }
 
-    /** For the person whose file it is, in the app they use now. The start screen and "Meine Dateien" say it as well. */
+    /**
+     * For the person whose file it is, in the app they use now. Where one of our pages is open, it shows the sign
+     * itself, and Android's message would lie above the button.
+     */
     private fun tellFailure(session: DriveSession, name: String) = synchronized(this) {
-        if (files.session.value === session) notify(name.hashCode(), context.getString(R.string.files_not_saved), name)
+        if (files.session.value === session && !isShown) notify(name.hashCode(), context.getString(R.string.files_not_saved), name)
     }
 
     private fun notify(id: Int, title: String, text: String) {
