@@ -1,10 +1,13 @@
 package io.github.wi_wissen.goldfish
 
 import android.app.ActivityManager
+import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.os.Build
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
@@ -41,7 +44,14 @@ class E2eReceiver : BroadcastReceiver() {
             "keep_usb" -> prefs(graph.context).edit().putBoolean("keep_usb", true).commit()
             "state" -> return state(graph)
             "open_usb" -> return graph.policies.openUsb().toString() // stays open when the app starts again
+            "last_picture" -> return graph.capture.last?.let { frame -> // in eighths, as screen.py writes down what arrives
+                listOf(1, 4, 7).flatMap { x -> listOf(1, 4, 7).map { y -> x to y } }.joinToString { (x, y) ->
+                    "$x,$y=%06x".format(frame.pixels[frame.height * y / 8 * frame.width + frame.width * x / 8] and 0xffffff)
+                }
+            } ?: "nothing"
             "network" -> return NetworkCheck.run()
+            "wallpaper" -> WallpaperManager.getInstance(graph.context) // as an app of a pupil could
+                .setBitmap(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) })
             "capture" -> return graph.capture.probe().toString()
             "windows" -> return GuppyAccessibilityService.instance.value?.run {
                 val all = windowsOnAllDisplays
@@ -92,6 +102,31 @@ class E2eReceiver : BroadcastReceiver() {
                 intent.getStringExtra("user")!!,
                 intent.getStringExtra("password")!!.toCharArray(),
             ).let { if (it is SignInAnswer.Refused) graph.context.resources.getResourceEntryName(it.text) else null }
+            // Trial: a drive in Android's own file app.
+            "file_app" -> {
+                val authority = "${graph.context.packageName}.files"
+                val drive = graph.files.session.value!!.drives[intent.getIntExtra("drive", 0)]
+                val rootUri = android.provider.DocumentsContract.buildRootUri(authority, drive.id)
+                val wanted = when (intent.getStringExtra("how")) {
+                    "root" -> Intent(Intent.ACTION_VIEW).setDataAndType(rootUri, "vnd.android.document/root")
+                    "browse" -> Intent("android.provider.action.BROWSE").setData(rootUri)
+                    "folder" -> Intent(Intent.ACTION_VIEW).setDataAndType(
+                        android.provider.DocumentsContract.buildDocumentUri(
+                            authority, graph.files.documentId(drive.id, io.github.wi_wissen.goldfish.drives.DrivePath.ROOT),
+                        ),
+                        "vnd.android.document/directory",
+                    )
+                    else -> Intent(Intent.ACTION_VIEW).setDataAndType(
+                        android.provider.DocumentsContract.buildRootUri("com.android.externalstorage.documents", "primary"),
+                        "vnd.android.document/root",
+                    )
+                }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                val target = graph.context.packageManager.resolveActivity(wanted, 0)?.activityInfo
+                if (intent.getBooleanExtra("start", true)) graph.context.startActivity(wanted)
+                return "${target?.packageName}/${target?.name} permission=${target?.permission}"
+            }
+            "block_drives" -> graph.blocks.set(io.github.wi_wissen.goldfish.classroom.Block.DRIVES, intent.getBooleanExtra("on", true), null).let {}
+            "start_apps" -> return graph.catalog.startApps(emptyList(), false).joinToString { it.packageName }
             "sign_out" -> return if (graph.files.signOut()) null else "busy"
             "look" -> return graph.files.look.value?.let { "${it.account.style} ${it.wallpaper}" }
             "settings" -> graph.context.startActivity(Intent(graph.context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -139,6 +174,8 @@ class E2eReceiver : BroadcastReceiver() {
             .put("recorded", graph.capture.received)
             .put("sent", E2eFieldActivity.sent)
             .put("clicks", E2eFieldActivity.clicks)
+            .put("holds", E2eFieldActivity.holds)
+            .put("swiped", E2eFieldActivity.swiped)
             .put("shown_pixel", graph.pupil.service.value?.shown?.value?.frame?.let { "%08x".format(it.pixels[it.pixels.size / 2]) })
             .put("usb", prefs(graph.context).getString("usb_evidence", ""))
             .toString()

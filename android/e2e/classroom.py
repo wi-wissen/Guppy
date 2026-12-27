@@ -221,6 +221,12 @@ def show(seconds):
     return process
 
 
+def why_no_recording():
+    for line in shell("logcat -d -v time | grep -E 'START u0|MediaProjection|ANR in|W/Guppy|Displayed|ActivityTaskManager.*(timeout|Timeout)|systemui.*(FATAL|died)' | tail -40;"
+                      "dumpsys activity activities | grep -E 'ResumedActivity|Hist  #' | head -12; cmd appops get " + APP + " PROJECT_MEDIA").splitlines():
+        print("      | " + line.strip()[:230])
+
+
 def pixel(x, y):
     """x and y in sixths of the screen."""
     data = adb("exec-out", "screencap", raw=True)
@@ -284,6 +290,11 @@ def monitor():
 
     seen = []
 
+    def what_is_there():
+        for line in shell("dumpsys activity activities | grep -E 'Display #|ResumedActivity|mFocusedApp|Hist  #'; dumpsys window windows | grep -E 'Window #|mDisplayId';"
+                          "logcat -d -v time | grep -E 'START u0|led away|LockTask|moveTask|W/Guppy' | tail -25; cmd uimode night; settings get system font_scale").splitlines()[:140]:
+            print("      | " + line.strip()[:220])
+
     def light():
         return min(pixel()) > 150
 
@@ -313,9 +324,7 @@ def monitor():
           f"pm grant {TEST_APP} android.permission.POST_NOTIFICATIONS; am force-stop {TEST_APP}")
     shell(f"am start --display {number} -a android.intent.action.VIEW -d http://{NOWHERE}/ -p {TEST_APP}")
     if not check("an app is open on it", until(light, 30), seen):
-        for line in shell("dumpsys activity activities | grep -E 'Display #|ResumedActivity|mFocusedApp'; dumpsys window windows | grep -E 'Window #|mDisplayId|mDimAmount|dimAmount|mHasSurface=true';"
-                          "cmd uimode night; settings get system font_scale").splitlines()[:80]:
-            print("      | " + line.strip()[:200])
+        what_is_there()
     if not until(lambda: re.search(rf"\b{number}: ", shell(f"am broadcast -n {APP}/.E2eReceiver --es do windows"))):
         # Seen on Android 11 with the simulated monitor.
         print("note  Android hides this monitor from accessibility services: no note, cover or picture of it tested")
@@ -345,7 +354,8 @@ def monitor():
     # Android lists the windows from the top down.
     check("the note stays above the cover, and both stay", all(len(s) == 2 and s[0][1] < 600 <= s[1][1] for s in looks), looks)
     control.send(cmd="unlock")
-    check("the app on it is back", until(lambda: not there(1280, 600)) and until(light), (overlays(), seen))
+    if not check("the app on it is back", until(lambda: not there(1280, 600)) and until(light), (overlays(), seen)):
+        what_is_there()
 
     control.send(cmd="show", mode="fullscreen")
     control.becomes("shown", "fullscreen")
@@ -468,7 +478,8 @@ control.send(cmd="pictures", on=True)
 shell(f"monkey -p {TEST_APP} -c android.intent.category.LAUNCHER 1")
 check("an overview picture arrives", until(lambda: control.picture[:4] == b"RIFF" and control.picture[8:12] == b"WEBP", 30), control.state)
 check("and the state says so", control.becomes("picture", "ok"), control.state)
-check("as a recording, not as single pictures", until(lambda: inside("recording"), 25))
+if not check("as a recording, not as single pictures", until(lambda: inside("recording"), 25)):
+    why_no_recording()
 # Somebody works in an app when the teacher stops and starts to watch.
 control.send(cmd="pictures", on=False)
 quiet = until(lambda: not inside("recording"))
@@ -478,7 +489,8 @@ time.sleep(3)
 control.send(cmd="pictures", on=True)
 again = until(lambda: inside("recording"), 25)
 time.sleep(2)
-check("the app stays in front when the teacher starts to watch", again and on_top(TEST_APP), (again, shell("dumpsys activity activities | grep ResumedActivity")))
+if not check("the app stays in front when the teacher starts to watch", again and on_top(TEST_APP), (again, shell("dumpsys activity activities | grep ResumedActivity"))):
+    why_no_recording()
 shell("input keyevent HOME")
 until(lambda: on_top("HomeActivity"))
 windows = shell("dumpsys window windows")
@@ -657,5 +669,7 @@ for _ in range(30):
 used.append(memory())
 print(f"note  memory of the app before and after 30 single pictures: {used[0]} MB, {used[1]} MB")
 check("30 single pictures do not stay in memory", all(single) and shell(f"pidof {APP}").strip() == before and used[1] - used[0] < 48, (used, single, before, shell(f"pidof {APP}")))
+troubles = shell("logcat -d -v time | grep -E '(classroom|pictures) ended:'").strip()
+check("neither the connection nor the pictures broke off in between", not troubles, troubles)
 check("nobody watches: the recording has ended", "CaptureService" not in shell(f"dumpsys activity services {APP}"))
 os.unlink(known.name)
