@@ -214,7 +214,7 @@ class ResetTest {
                 return packageName == "good" || packageName == "later" && asked.count { it == "later" } == 2
             }
         }
-        val steps = ResetSteps(device, config::settings, { null }, { listOf("good", "later", "never") }, SharedStorage(folder.root) { true }, { true }, "own")
+        val steps = ResetSteps(device, config::settings, { null }, { listOf("good", "later", "never") }, SharedStorage(folder.root) { true }, { emptyList() }, { true }, "own")
         assertEquals(listOf("never"), steps.clearApps())
         assertEquals(listOf("good", "later", "never", "later", "never", "never"), asked)
     }
@@ -240,7 +240,7 @@ class ResetTest {
         val steps = ResetSteps(
             device, config::settings, { null },
             { listOf("org.example.browser", "org.example.one", "own") },
-            SharedStorage(folder.newFolder("sdcard")) { true }, { true }, "own",
+            SharedStorage(folder.newFolder("sdcard")) { true }, { emptyList() }, { true }, "own",
         )
         val report = ResetRunner(steps.all()).run()
         assertEquals(
