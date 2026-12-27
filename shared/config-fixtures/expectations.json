@@ -1905,13 +1905,6 @@
       "goldfish": "none"
     },
     {
-      "file": "valid/android-home-pages-and-grid.json",
-      "as": "android.json",
-      "ok": true,
-      "problems": [],
-      "goldfish": "none"
-    },
-    {
       "file": "invalid/android-home-pages.json",
       "as": "android.json",
       "ok": false,
@@ -1975,10 +1968,10 @@
       "ok": false,
       "problems": [
         {
-          "line": 6,
+          "line": 5,
           "code": "empty",
-          "en": "without \"all_apps\", \"dock\", \"grid\" or \"pages\" must name something, or no app could be opened.",
-          "de": "ohne \"all_apps\" muss in \"dock\", \"grid\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen."
+          "en": "without \"all_apps\", \"dock\" or \"pages\" must name something, or no app could be opened.",
+          "de": "ohne \"all_apps\" muss in \"dock\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen."
         }
       ],
       "goldfish": "none"
@@ -1991,8 +1984,8 @@
         {
           "line": 25,
           "code": "unknown_key",
-          "en": "unknown key \"rows\" (allowed: dock, grid, pages, all_apps).",
-          "de": "unbekannter Schlüssel \"rows\" (erlaubt: dock, grid, pages, all_apps)."
+          "en": "unknown key \"rows\" (allowed: dock, pages, all_apps).",
+          "de": "unbekannter Schlüssel \"rows\" (erlaubt: dock, pages, all_apps)."
         },
         {
           "line": 6,
@@ -2137,8 +2130,8 @@
         {
           "line": 5,
           "code": "empty",
-          "en": "without \"all_apps\", \"dock\", \"grid\" or \"pages\" must name something, or no app could be opened.",
-          "de": "ohne \"all_apps\" muss in \"dock\", \"grid\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen."
+          "en": "without \"all_apps\", \"dock\" or \"pages\" must name something, or no app could be opened.",
+          "de": "ohne \"all_apps\" muss in \"dock\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen."
         }
       ],
       "goldfish": "none"
@@ -2163,8 +2156,8 @@
         {
           "line": 5,
           "code": "value",
-          "en": "\"grid\" can have at most 200 entries.",
-          "de": "\"grid\" kann höchstens 200 Einträge haben."
+          "en": "\"pages\" can have at most 200 entries together.",
+          "de": "\"pages\" kann zusammen höchstens 200 Einträge haben."
         },
         {
           "line": 10,
@@ -2538,6 +2531,50 @@
           "de": "ein Tablet braucht das Admin-Passwort selbst, nicht den Hash. Es speichert davon nur einen eigenen Hash."
         }
       ]
+    },
+    {
+      "dir": "packages/kiosk-website",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "desktop.json": "desktop.json",
+        "android.json": "android.json"
+      },
+      "wallpaper": null,
+      "ok": true,
+      "problems": []
+    },
+    {
+      "dir": "packages/kiosk-website-unknown",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "desktop.json": "desktop.json",
+        "android.json": "android.json"
+      },
+      "wallpaper": null,
+      "ok": false,
+      "problems": [
+        {
+          "file": "android.json",
+          "line": 5,
+          "code": "empty",
+          "en": "the kiosk is enabled with websites only, and none of them is a bookmark of the school: nothing could be opened.",
+          "de": "der Kiosk ist nur mit Websites eingeschaltet, und keine davon ist ein Lesezeichen der Schule: Nichts ließe sich öffnen."
+        }
+      ]
+    },
+    {
+      "dir": "packages/kiosk-website-server",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "server.json": "server.json",
+        "android.json": "android.json"
+      },
+      "wallpaper": null,
+      "ok": true,
+      "problems": []
     }
   ]
 }

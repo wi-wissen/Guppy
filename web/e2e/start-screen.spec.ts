@@ -62,7 +62,7 @@ test("arranges by dragging, and keeps the rest of the file", async ({ page }) =>
   await drag(page, tile(page, "Krita"), page.getByTestId("store").getByRole("heading"));
   expect(await labels(grid)).toEqual(["Math folder with 3"]);
   expect(await save(page)).toEqual({
-    ...APPS, home: { dock: ["https://moodle.example.org"], grid: [{ folder: "Math", items: [IDS[0], IDS[1], IDS[3]] }] },
+    ...APPS, home: { dock: ["https://moodle.example.org"], pages: [[{ folder: "Math", items: [IDS[0], IDS[1], IDS[3]] }]] },
   });
 });
 
@@ -152,8 +152,41 @@ test("switches all apps off and makes sets for lessons", async ({ page }) => {
   await sets.getByLabel("Moodle").check();
   await sets.getByRole("button", { name: "Save app set" }).click();
   expect(await save(page)).toEqual({
-    ...APPS, home: { grid: ["org.krita"], all_apps: false }, app_sets: [{ name: "Test", items: ["org.videolan.vlc", "https://moodle.example.org"] }],
+    ...APPS, home: { pages: [["org.krita"]], all_apps: false }, app_sets: [{ name: "Test", items: ["org.videolan.vlc", "https://moodle.example.org"] }],
   });
+});
+
+test("a single website can be the kiosk, but only one of the school", async ({ page }) => {
+  const kiosk = page.getByTestId("kiosk");
+  const on = page.getByTestId("kiosk-on");
+  await expect(on).toBeDisabled();
+  await expect(kiosk).toContainText("The normal browser stays closed");
+  // No way to files, unless somebody ticks it.
+  await expect(kiosk.getByLabel("My files")).not.toBeChecked();
+  await expect(kiosk).toContainText("Files can be looked at there");
+  await kiosk.getByLabel("Moodle").check();
+  await on.check();
+  // Without it nothing could be opened.
+  await expect(kiosk.getByLabel("Moodle")).toBeDisabled();
+  expect(await save(page)).toEqual({ ...APPS, kiosk: { enabled: true, packages: [], web_apps: ["https://moodle.example.org"] } });
+
+  await kiosk.getByLabel("My files").check();
+  expect((await save(page)).kiosk).toEqual({ enabled: true, packages: ["io.github.wi_wissen.goldfish"], web_apps: ["https://moodle.example.org"] });
+  // It is no tile to arrange.
+  await expect(page.getByTestId("store").getByRole("button", { name: /My files/ })).toHaveCount(0);
+  await kiosk.getByLabel("My files").uncheck();
+
+  // Another website, which is no bookmark.
+  await page.getByLabel("Another app or website").fill("https://other.example.org");
+  await page.getByLabel("Another app or website").press("Enter");
+  await expect(kiosk.getByLabel("other.example.org")).toBeDisabled();
+  await expect(kiosk).toContainText("No bookmark of the school");
+
+  // Without the bookmarks the same file is refused.
+  await page.getByRole("button", { name: "Remove desktop.json" }).click();
+  await expect(kiosk.getByRole("alert")).toContainText("None of these is a bookmark");
+  await expect(page.getByTestId("file-android.json")).toContainText("none of them is a bookmark of the school");
+  await expect(page.getByTestId("save")).toBeDisabled();
 });
 
 test("allows notifications per app, off for every app at first", async ({ page }) => {
@@ -164,6 +197,10 @@ test("allows notifications per app, off for every app at first", async ({ page }
   expect(await save(page)).toEqual({ ...APPS, apps: APPS.apps.map((it) => (it.package === "org.krita" ? { ...it, notifications: true } : it)) });
   await page.getByTestId("undo").click();
   await expect(page.getByTestId("notifications").getByLabel("Krita")).not.toBeChecked();
+  await expect(page.getByTestId("notifications")).not.toContainText("only while it is open");
+  await page.getByTestId("files").setInputFiles([json("android.json", { version: 1, apps: [{ package: "org.localsend.localsend_app", source: "fdroid" }] })]);
+  await expect(page.getByTestId("notifications").getByLabel(/LocalSend/)).toHaveCount(1);
+  await expect(page.getByTestId("notifications")).toContainText("Receives only while it is open.");
 });
 
 test("takes another app by its ID, and refuses what is none", async ({ page }) => {
@@ -179,7 +216,7 @@ test("takes another app by its ID, and refuses what is none", async ({ page }) =
 
 test("turns the page under a dragged tile", async ({ page }) => {
   const grid = Array.from({ length: 30 }, (_, i) => `org.example.a${i + 10}`);
-  await page.getByTestId("files").setInputFiles([json("android.json", { version: 1, home: { grid } })]);
+  await page.getByTestId("files").setInputFiles([json("android.json", { version: 1, home: { pages: [grid] } })]);
   const first = (await tile(page, "A10").boundingBox())!;
   const second = (await page.getByRole("button", { name: "Page 2" }).boundingBox())!;
   await page.mouse.move(first.x + 20, first.y + 20);
@@ -225,7 +262,7 @@ test("the QR code leaves a large start screen to the school server", async ({ pa
   await page.getByLabel("Room", { exact: true }).fill("r7");
   await page.getByTestId("files").setInputFiles([
     json("admin.json", { version: 1, password: "example-secret" }), json("server.json", { version: 1, key: "ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=", server: "r12-01" }),
-    json("android.json", { version: 1, home: { grid } }),
+    json("android.json", { version: 1, home: { pages: [grid] } }),
   ]);
   await page.getByTestId("make").click();
   await expect(page.getByTestId("qr")).toBeVisible();

@@ -5,7 +5,7 @@ import { checkFile } from "../src/config/package";
 import { bestQr, EASY_QR_BYTES, MAX_QR_BYTES } from "../src/installer/qr";
 import { appName, CATEGORIES, type Category } from "../src/layout/catalog";
 import {
-  choices, combine, dissolve, emptyLayout, itemProblems, type Layout, newFolder, place, readLayout, remove, renameFolder, shift,
+  choices, combine, dissolve, emptyLayout, inKiosk, itemProblems, type Layout, newFolder, place, readLayout, remove, renameFolder, shift,
   suggestFolders, withoutLayout, writeLayout,
 } from "../src/layout/model";
 import { tileColour, tileLetter } from "../src/layout/tile";
@@ -17,21 +17,43 @@ const names = Object.fromEntries(CATEGORIES.map((it) => [it, it])) as Record<Cat
 const GEO = "org.geogebra.android";
 const SUITE = "org.geogebra.android.calculator.suite";
 const start: Layout = {
-  dock: ["a.b", "https://anton.app"], grid: ["c.d", { folder: "Mathe", items: [GEO, "e.f"] }, "g.h"], allApps: true, sets: [{ name: "Test", items: [GEO] }], notifying: [],
+  dock: ["a.b", "https://anton.app"], grid: ["c.d", { folder: "Mathe", items: [GEO, "e.f"] }, "g.h"], allApps: true, sets: [{ name: "Test", items: [GEO] }],
+  kiosk: { enabled: false, items: [] }, notifying: [],
 };
 
 describe("the file", () => {
   it("keeps everything else, and comes back the same", () => {
     const before = file({ version: 1, apps: [{ package: GEO, source: "fdroid" }], desktop_mode: false, kiosk: { enabled: true, packages: ["k.k"] } });
-    const after = writeLayout(before, start);
+    const kiosk = { enabled: true, items: ["k.k"] };
+    const after = writeLayout(before, { ...start, kiosk });
     expect(checkFile("android.json", after)).toEqual([]);
-    expect(readLayout(after)).toEqual(start);
+    expect(readLayout(after)).toEqual({ ...start, kiosk });
     const { home, app_sets: sets, ...rest } = json(after);
     expect(rest).toEqual(json(before));
-    expect(home).toEqual({ dock: start.dock, grid: start.grid });
+    expect(home).toEqual({ dock: start.dock, pages: [start.grid] });
     expect(sets).toEqual(start.sets);
-    expect(json(writeLayout(after, emptyLayout()))).toEqual(json(before));
+    expect(json(writeLayout(after, { ...emptyLayout(), kiosk }))).toEqual(json(before));
     expect(checkFile("android.json", writeLayout(null, start))).toEqual([]);
+  });
+
+  it("loses no entry of a file with pages", () => {
+    const pages = [["a.b", { folder: "Mathe", items: [GEO] }], ["https://anton.app"]];
+    const layout = readLayout(file({ version: 1, home: { pages } }))!;
+    expect(layout.grid).toEqual(pages.flat());
+    expect(json(writeLayout(null, layout)).home).toEqual({ pages: [pages.flat()] });
+  });
+
+  it("puts apps and websites of the kiosk where they belong", () => {
+    const before = file({ version: 1, web_apps: [{ url: "https://meet.example.org", open: "browser" }, { url: "https://plan.example.org", name: "Plan" }] });
+    const desktop = file({ version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }] });
+    const after = writeLayout(before, { ...emptyLayout(), kiosk: { enabled: true, items: ["https://anton.app/", GEO] } });
+    expect(json(after).kiosk).toEqual({ enabled: true, packages: [GEO], web_apps: ["https://anton.app/"] });
+    expect(checkFile("android.json", after)).toEqual([]);
+    expect(json(withoutLayout(after))).toEqual(json(after));
+    const all = choices(after, desktop, { ...emptyLayout(), grid: ["https://other.example.org"] });
+    expect(all.map((it) => [it.label, inKiosk(it)])).toEqual([
+      ["GeoGebra Graphing Calculator", true], ["ANTON", true], ["meet.example.org", false], ["Plan", true], ["other.example.org", false],
+    ]);
   });
 
   it("ticks the notifications of single apps, also without a start screen", () => {
@@ -43,13 +65,6 @@ describe("the file", () => {
     expect(checkFile("android.json", after)).toEqual([]);
     // A QR code without the start screen keeps them.
     expect(json(withoutLayout(writeLayout(after, { ...start, notifying: ["e.f"] })))).toEqual(json(after));
-  });
-
-  it("loses no entry of a file with pages", () => {
-    const pages = [["a.b", { folder: "Mathe", items: [GEO] }], ["https://anton.app"]];
-    const layout = readLayout(file({ version: 1, home: { grid: ["x.y"], pages } }))!;
-    expect(layout.grid).toEqual(pages.flat());
-    expect(json(writeLayout(null, layout)).home).toEqual({ grid: pages.flat() });
   });
 
   it("is refused with a problem", () => {
@@ -68,7 +83,7 @@ describe("the file", () => {
   });
 
   it("offers apps, kiosk and bookmarks once, and names the rest as loose", () => {
-    const android = file({ version: 1, apps: [{ package: GEO, source: "fdroid" }], kiosk: { enabled: true, packages: [GEO, "k.k"] }, home: { grid: ["https://anton.app/", "x.y"] } });
+    const android = file({ version: 1, apps: [{ package: GEO, source: "fdroid" }], kiosk: { enabled: true, packages: [GEO, "k.k"] }, home: { pages: [["https://anton.app/", "x.y"]] } });
     const desktop = file({ version: 1, bookmarks: [{ title: "Mein Anton", url: "https://Anton.app" }] });
     expect(choices(android, desktop, readLayout(android)!)).toEqual([
       { item: GEO, label: "GeoGebra Graphing Calculator", loose: false }, { item: "k.k", label: "K", loose: false },
@@ -165,14 +180,14 @@ describe("the QR code", () => {
 
   it("says what 40 apps cost, and leaves the start screen to the server", async () => {
     const bare = await make(base, false);
-    const full = await make({ ...base, home: { grid } }, false);
+    const full = await make({ ...base, home: { pages: [grid] } }, false);
     // Measured: 1339 bytes for the list of 40 apps, 1558 with a start screen of the same 40.
     expect(full.bytes.length - bare.bytes.length).toBeLessThan(300);
     expect(full.layoutLeftOut).toBe(false);
     expect(full.bytes.length).toBeGreaterThan(bare.bytes.length);
-    const small = await make({ version: 1, home: { grid: ids.slice(0, 5) } }, true);
+    const small = await make({ version: 1, home: { pages: [ids.slice(0, 5)] } }, true);
     expect(small.layoutLeftOut).toBe(false);
-    const server = await make({ ...base, home: { grid }, app_sets: [{ name: "Test", items: ids }] }, true);
+    const server = await make({ ...base, home: { pages: [grid] }, app_sets: [{ name: "Test", items: ids }] }, true);
     expect(full.bytes.length).toBeGreaterThan(EASY_QR_BYTES);
     expect(server.layoutLeftOut).toBe(true);
     expect(server.bytes.length).toBeLessThanOrEqual(EASY_QR_BYTES);
@@ -181,7 +196,7 @@ describe("the QR code", () => {
   it("does without it if the code could not hold it", async () => {
     // Random names do not pack.
     const random = Array.from({ length: 200 }, () => `a.x${crypto.randomUUID().replaceAll("-", "")}`);
-    const { bytes, layoutLeftOut } = await make({ ...base, home: { grid: random } }, false);
+    const { bytes, layoutLeftOut } = await make({ ...base, home: { pages: [random] } }, false);
     expect(layoutLeftOut).toBe(true);
     expect(bytes.length).toBeLessThan(MAX_QR_BYTES);
   });

@@ -187,7 +187,7 @@ private fun PieceMenu(spot: Spot, arranger: Arranger) {
             if (at == null) put(R.string.arrange_to_page, Drop.Into(HomeList.Page(arranger.page), null)) else null,
             if (!piece.isFolder && list != HomeList.Dock) put(R.string.arrange_to_dock, Drop.Into(HomeList.Dock, null)) else null,
         )
-        Step.FOLDER -> layout.grid.filterIsInstance<HomeEntry.Folder>().filter { list != HomeList.Folder(it.name) && arranger.isHere(Piece(it.name, isFolder = true)) }.map { folder ->
+        Step.FOLDER -> layout.entries.filterIsInstance<HomeEntry.Folder>().filter { list != HomeList.Folder(it.name) && arranger.isHere(Piece(it.name, isFolder = true)) }.map { folder ->
             PressEntry(folder.name, painterResource(R.drawable.ic_folder), tinted = true) { arranger.put(piece, Drop.Onto(Piece(folder.name, isFolder = true))) }
         } + entry(R.string.arrange_folder_new) { arranger.intoNewFolder(piece) }
     }

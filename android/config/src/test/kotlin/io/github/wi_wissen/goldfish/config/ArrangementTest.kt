@@ -19,10 +19,7 @@ class ArrangementTest {
         if (it is Node.Obj) HomeEntry.Folder(text(it.entries["folder"]), texts(it.entries["items"])) else HomeEntry.Item(text(it))
     }
     private fun layout(node: Node?) = (node as? Node.Obj)?.entries?.let { home ->
-        val allApps = (home["all_apps"] as Node.Bool).value
-        val pages = home["pages"] as Node.Arr?
-        if (pages == null) HomeLayout(texts(home["dock"]), entries(home["grid"]), allApps)
-        else HomeLayout(texts(home["dock"]), pages.items.map(::entries), allApps, hasPages = true)
+        HomeLayout(texts(home["dock"]), (home["pages"] as Node.Arr).items.map(::entries), (home["all_apps"] as Node.Bool).value)
     }
 
     private fun read(json: String) =
@@ -48,10 +45,10 @@ class ArrangementTest {
 
     @Test
     fun theFingerprintIsThatOfTheContent() {
-        val print = read("""{"dock": ["a.b"], "grid": ["c.d", "e.f"]}""")!!.fingerprint
-        assertEquals(print, read("""{ "all_apps": true, "grid": ["c.d","e.f"],
+        val print = read("""{"dock": ["a.b"], "pages": [["c.d", "e.f"]]}""")!!.fingerprint
+        assertEquals(print, read("""{ "all_apps": true, "pages": [["c.d","e.f"]],
             "dock": ["a.b"] }""")!!.fingerprint)
-        for (other in listOf("""{"dock": ["a.b"], "grid": ["e.f", "c.d"]}""", """{"dock": ["a.b"], "grid": [{"folder": "x", "items": ["c.d", "e.f"]}]}""", """{"dock": ["a.b"], "grid": ["c.d", "e.f"], "all_apps": false}""")) {
+        for (other in listOf("""{"dock": ["a.b"], "pages": [["e.f", "c.d"]]}""", """{"dock": ["a.b"], "pages": [["c.d"], ["e.f"]]}""", """{"dock": ["a.b"], "pages": [["c.d", "e.f"]], "all_apps": false}""")) {
             assertNotEquals(print, read(other)!!.fingerprint)
         }
     }
@@ -59,7 +56,7 @@ class ArrangementTest {
     @Test
     fun namesNeverMakeTheFileTooLarge() {
         val apps = List(200) { at -> HomeEntry.Folder("f$at", List(18) { "org.example.a$at.b$it" + "x".repeat(20) }) }
-        val home = HomeLayout(grid = apps)
+        val home = HomeLayout(pages = listOf(apps))
         val bytes = Arrangement(home, home.items.associateWith { "ü".repeat(60) }).toBytes()
         assertTrue(bytes.size <= GoldfishConfig.MAX_JSON_BYTES)
         assertTrue("\"names\"" !in bytes.decodeToString())

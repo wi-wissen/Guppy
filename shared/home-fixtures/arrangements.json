@@ -18,8 +18,10 @@
       "name": "one app and nothing else",
       "home": {
         "dock": [],
-        "grid": [
-          "com.android.deskclock"
+        "pages": [
+          [
+            "com.android.deskclock"
+          ]
         ],
         "all_apps": true
       },
@@ -35,7 +37,7 @@
       "missing": [
         "org.krita"
       ],
-      "text": "{\n  \"version\": 1,\n  \"home\": {\n    \"dock\": [],\n    \"grid\": [\n      \"com.android.deskclock\"\n    ],\n    \"all_apps\": true\n  },\n  \"names\": {\n    \"com.android.deskclock\": \"Uhr\"\n  },\n  \"not_installed\": [\"org.krita\"]\n}\n"
+      "text": "{\n  \"version\": 1,\n  \"home\": {\n    \"dock\": [],\n    \"pages\": [\n      [\n        \"com.android.deskclock\"\n      ]\n    ],\n    \"all_apps\": true\n  },\n  \"names\": {\n    \"com.android.deskclock\": \"Uhr\"\n  },\n  \"not_installed\": [\"org.krita\"]\n}\n"
     },
     {
       "name": "dock, folder, bookmarks, and names of all kinds",
@@ -44,15 +46,17 @@
           "org.example.one",
           "https://moodle.example.org/"
         ],
-        "grid": [
-          {
-            "folder": "Mathe \"7b\" \\ \u00dcbung",
-            "items": [
-              "org.example.two",
-              "https://example.org/a?b=c&d=e"
-            ]
-          },
-          "org.example.three"
+        "pages": [
+          [
+            {
+              "folder": "Mathe \"7b\" \\ \u00dcbung",
+              "items": [
+                "org.example.two",
+                "https://example.org/a?b=c&d=e"
+              ]
+            },
+            "org.example.three"
+          ]
         ],
         "all_apps": false
       },
@@ -75,7 +79,7 @@
       "missing": [
         "org.example.gone"
       ],
-      "text": "{\n  \"version\": 1,\n  \"home\": {\n    \"dock\": [\"org.example.one\", \"https://moodle.example.org/\"],\n    \"grid\": [\n      { \"folder\": \"Mathe \\\"7b\\\" \\\\ \u00dcbung\", \"items\": [\"org.example.two\", \"https://example.org/a?b=c&d=e\"] },\n      \"org.example.three\"\n    ],\n    \"all_apps\": false\n  },\n  \"names\": {\n    \"org.example.one\": \"Eins\",\n    \"org.example.two\": \"Ma\\\"the\\\\ \\ud83d\\ude00\"\n  },\n  \"not_installed\": [\"org.example.gone\"]\n}\n"
+      "text": "{\n  \"version\": 1,\n  \"home\": {\n    \"dock\": [\"org.example.one\", \"https://moodle.example.org/\"],\n    \"pages\": [\n      [\n        { \"folder\": \"Mathe \\\"7b\\\" \\\\ \u00dcbung\", \"items\": [\"org.example.two\", \"https://example.org/a?b=c&d=e\"] },\n        \"org.example.three\"\n      ]\n    ],\n    \"all_apps\": false\n  },\n  \"names\": {\n    \"org.example.one\": \"Eins\",\n    \"org.example.two\": \"Ma\\\"the\\\\ \\ud83d\\ude00\"\n  },\n  \"not_installed\": [\"org.example.gone\"]\n}\n"
     },
     {
       "name": "pages",
