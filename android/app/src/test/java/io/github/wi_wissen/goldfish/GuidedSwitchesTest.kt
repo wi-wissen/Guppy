@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.setup.GuidedSwitches
@@ -68,6 +69,15 @@ class GuidedSwitchesTest {
     }
 
     @Test
+    fun `a switch that is on counts, even if its service is away at this moment`() {
+        app.graph.state.finished = true
+        app.graph.state.switchesPending = true
+        app.device.accessibilityOn = true
+        assertNull("no service runs in this test", GuppyAccessibilityService.instance.value)
+        assertEquals(listOf(GuidedSwitch.NOTIFICATIONS), app.graph.switches.check())
+    }
+
+    @Test
     fun `a tablet set up before this rule stays as it is`() {
         state.finished = true
         assertTrue(switches().check().isEmpty())
@@ -83,6 +93,7 @@ class GuidedSwitchesTest {
         graph.state.lastResetBoot = graph.bootCount()
         graph.newSession.value = true
         graph.applySettings()
+        app.device.accessibilityOn = false // after a setup with a QR code Guppy cannot switch it on
         assertNull("a kiosk would close Android's page", graph.kiosk.screen.value.kiosk)
         assertFalse("nor are the settings closed", graph.settingsGuard.isClosed)
         val home = Intent(app as Context, HomeActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)

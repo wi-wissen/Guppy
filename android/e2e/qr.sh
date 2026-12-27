@@ -207,7 +207,8 @@ tap "Allow"
 complete_() { [ "$(field missing_switches)" = "[]" ] && on_top HomeActivity; }
 if until_ 30 complete_; then ok "comes back by itself, and nothing is missing"; else bad "comes back by itself, and nothing is missing" "$(top) $(state)"; shot qr-4; fi
 # As a tablet or, with the keyboard of an emulator, as a desktop: both name who is signed in.
-start_screen() { on_top HomeActivity && shows "Guest" && ! shows "Almost done"; }
+guest() { shows "Guest" || shows "Guest · qr-03"; }
+start_screen() { on_top HomeActivity && guest && ! shows "Almost done"; }
 if until_ 40 start_screen; then ok "the start screen"; else bad "the start screen" "$(top)"; on_screen; fi
 echo "      $(state)"
 shot qr-5-start
@@ -236,7 +237,7 @@ sh_ settings delete secure enabled_accessibility_services
 sh_ input keyevent HOME
 tells() { on_top HomeActivity && shows "Remote control and remote view are off on this tablet."; }
 if until_ 90 tells; then ok "the start screen says so"; else bad "the start screen says so" "$(top)"; on_screen; fi
-if shows "Guest"; then ok "and stays usable"; else bad "and stays usable"; on_screen; fi
+if guest; then ok "and stays usable"; else bad "and stays usable"; on_screen; fi
 shot qr-6-lost
 sh_ settings put secure enabled_accessibility_services "$services"
 crash=$(sh_ logcat -d -b crash -v brief)

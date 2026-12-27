@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -30,7 +33,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -49,7 +51,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -72,23 +73,17 @@ fun DesktopScreen(state: StartState, actions: StartActions, menuOpen: Boolean = 
     var asking by rememberSaveable { mutableStateOf(false) }
     val outside = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Brand.Navy, Brand.DeepNavy)))
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
             .clickable(outside, null) { menu = false },
     ) {
-        if (state.wallpaper != null) Image(state.wallpaper, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (state.backdrop != null) Image(state.backdrop.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (state.lost) LostSign(actions.lostSeen)
-                UnsavedSign(state.unsaved, actions.saveAgain)
-                state.bookmarks.take(MAX_BOOKMARKS).forEach { DesktopIcon(it) { actions.openPage(it.id) } }
+                if (state.lost) LostSign(actions.lostSeen, Modifier.widthIn(max = 640.dp))
+                UnsavedSign(state.unsaved, actions.saveAgain, Modifier.widthIn(max = 640.dp))
+                state.bookmarks.take(MAX_BOOKMARKS).forEach { DesktopIcon(it, state.themedIcons) { actions.openPage(it.id) } }
             }
-            if (state.lockMissing || state.helpMissing || state.noticesMissing) {
-                Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
-                    if (state.lockMissing) Notice(R.string.start_lock_required, R.string.start_lock_set, actions.setLock)
-                    if (state.helpMissing) Notice(R.string.start_help_missing, R.string.admin_title, actions.admin)
-                    if (state.noticesMissing) Notice(R.string.start_notices_missing, R.string.admin_title, actions.admin)
-                }
-            }
+            Notices(state, actions, Modifier.padding(bottom = 16.dp))
             Taskbar(state, actions, { menu = !menu })
         }
         if (menu) {
@@ -109,18 +104,12 @@ fun DesktopScreen(state: StartState, actions: StartActions, menuOpen: Boolean = 
 }
 
 @Composable
-private fun DesktopIcon(tile: StartTile, onClick: () -> Unit) {
-    Column(
-        Modifier.width(120.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.size(48.dp).background(Brand.DeepNavy.copy(alpha = 0.6f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_web), null, tint = Brand.Amber)
-        }
+private fun DesktopIcon(tile: StartTile, themed: Boolean, onClick: () -> Unit) {
+    AppTile(tile, themed, 48.dp, onClick, Modifier.width(120.dp), PaddingValues(6.dp)) {
         Text(
             tile.label,
-            Modifier.padding(top = 4.dp).background(Brand.DeepNavy.copy(alpha = 0.5f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp),
-            color = Color.White,
+            Modifier.padding(top = 4.dp).background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp),
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.labelMedium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -134,21 +123,13 @@ private fun Taskbar(state: StartState, actions: StartActions, onMenu: () -> Unit
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             BarItem(stringResource(R.string.desktop_menu), onMenu) {
-                Icon(painterResource(R.drawable.ic_apps), null, Modifier.size(28.dp), tint = Brand.Orange)
+                Icon(painterResource(R.drawable.ic_apps), null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
             }
-            if (state.files) {
-                BarItem(stringResource(R.string.files_title), actions.files) {
-                    Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(28.dp), tint = Brand.Amber)
-                }
-            }
-            if (state.classroom) {
-                BarItem(stringResource(R.string.classroom), actions.classroom) {
-                    Icon(painterResource(R.drawable.ic_tablet), null, Modifier.size(28.dp))
-                }
-            }
-            state.apps.take(state.pinned).forEach { app ->
-                BarItem(app.label, { actions.openApp(app.id) }) { app.icon?.let { Image(it, null, Modifier.size(32.dp)) } }
-            }
+            @Composable
+            fun pinned(tile: StartTile, open: () -> Unit) = AppTile(tile, state.themedIcons, 32.dp, open, Modifier.padding(horizontal = 2.dp), PaddingValues(8.dp))
+            if (state.files) pinned(StartTile(stringResource(R.string.files_title), R.drawable.ic_folder), actions.files)
+            if (state.classroom) pinned(StartTile(stringResource(R.string.classroom), R.drawable.ic_tablet), actions.classroom)
+            state.apps.take(state.pinned).forEach { app -> pinned(app) { actions.openApp(app.id) } }
             Spacer(Modifier.weight(1f))
             state.blocks.sorted().forEach {
                 Icon(painterResource(it.icon()), stringResource(it.text()), Modifier.padding(horizontal = 5.dp).size(18.dp))
@@ -183,11 +164,11 @@ private fun BarItem(label: String, onClick: () -> Unit, content: @Composable () 
 private fun StartMenu(state: StartState, actions: StartActions, modifier: Modifier, reset: () -> Unit, close: () -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
-    val found = state.apps.filter { it.label.contains(search.trim(), ignoreCase = true) }
+    val found = state.inOrder().filter { it.first.label.contains(search.trim(), ignoreCase = true) }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    fun open(id: String) {
+    fun open(entry: Pair<StartTile, Boolean>) {
         close()
-        actions.openApp(id)
+        if (entry.second) actions.openPage(entry.first.id) else actions.openApp(entry.first.id)
     }
     val inside = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Surface(
@@ -206,25 +187,25 @@ private fun StartMenu(state: StartState, actions: StartActions, modifier: Modifi
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { found.firstOrNull()?.let { open(it.id) } }),
+                keyboardActions = KeyboardActions(onGo = { found.firstOrNull()?.let(::open) }),
             )
             LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.fillMaxWidth().heightIn(max = 380.dp).padding(horizontal = 12.dp)) {
-                items(found, key = { it.id }) { app ->
-                    Column(
-                        Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { open(app.id) }.padding(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        app.icon?.let { Image(it, null, Modifier.size(44.dp)) }
-                        Text(app.label, Modifier.padding(top = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                items(found, key = { (tile, page) -> "$page ${tile.id} ${tile.label}" }) { entry ->
+                    AppTile(entry.first, state.themedIcons, 44.dp, { open(entry) }, around = PaddingValues(8.dp)) {
+                        Text(entry.first.label, Modifier.padding(top = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
-            Row(
+            FlowRow(
                 Modifier.fillMaxWidth().padding(top = 8.dp).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 MenuButton(painterResource(R.drawable.ic_tablet), R.string.desktop_leave) { close(); actions.desktop(false) }
-                MenuButton(rememberVectorPainter(Icons.Filled.Settings), R.string.admin_title) { close(); actions.admin() }
+                if (state.settings) {
+                    MenuButton(painterResource(R.drawable.ic_settings), R.string.settings_title) { close(); actions.settings() }
+                } else {
+                    MenuButton(painterResource(R.drawable.ic_admin), R.string.admin_title) { close(); actions.admin() }
+                }
                 MenuButton(rememberVectorPainter(Icons.Filled.Refresh), R.string.start_reset) { close(); reset() }
             }
         }
