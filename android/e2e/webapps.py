@@ -8,6 +8,7 @@ The websites are pages of this computer. The emulator sees it as 10.0.2.2, the s
 "localhost" lead here too, through adb: WebView resolves all of them to the tablet itself. What counts is what arrives
 at the server: a page that was refused is never asked for.
 """
+import base64
 import http.server
 import os
 import re
@@ -172,6 +173,30 @@ def block(name, on, sites=None):
     return 'data="true"' in text
 
 
+def look(name):
+    picture = Picture()
+    step = max(1, picture.width // 400)
+    rows = b"".join(b"\0" + b"".join(bytes(picture.at(x, y)) for x in range(0, picture.width - step, step)) for y in range(0, picture.height - step, step))
+    width = len(range(0, picture.width - step, step))
+    def part(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    data = b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", width, len(rows) // (width * 3 + 1), 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows, 9)) + part(b"IEND", b"")
+    text = base64.b64encode(data).decode()
+    print(f"PICTURE {name}", flush=True)
+    for at in range(0, len(text), 4000):
+        print("PIX " + text[at:at + 4000], flush=True)
+
+
+plain_check = check
+
+
+def check(name, good, detail=""):
+    if not good:
+        look(name)
+        print(shell("logcat -d -v time | grep -iE 'chromium|cr_|guppy' | tail -25"), flush=True)
+    return plain_check(name, good, detail)
+
+
 def pid(process=""):
     return shell(f"pidof {APP}{process}").strip()
 
@@ -197,7 +222,7 @@ bridge()
 check("the icon of the website is fetched", arrives("/icon.png", seconds=60), asked)
 check("and kept", until(lambda: ".png" in shell(f"ls /data/data/{APP}/files/site-icons"), 15), shell(f"ls -la /data/data/{APP}/files/site-icons"))
 time.sleep(2)
-shot("webapps-start")
+look("webapps-start")
 names = said()
 check("bookmarks and the entry for tablets are on the start screen", all(it in names for it in ("Schule", "Im Browser", "Nur Tablet")), names)
 
@@ -206,7 +231,7 @@ main = pid()
 check("a tap opens it", open_start(), shell("dumpsys activity activities | grep ResumedActivity"))
 check("the page is loaded", arrives("/start"), asked)
 check("and shown", sees("Inside", seconds=30), said())
-shot("webapps-window")
+look("webapps-window")
 check("the status bar has the colour of the website", close(Picture().at(5, 5), (0x20, 0x40, 0x60), 12), Picture().at(5, 5))
 check("in a process of its own", pid(":web") not in ("", main), pid(":web"))
 tasks = shell("dumpsys activity | grep -i description")
@@ -330,7 +355,7 @@ tap("Listed link")
 sees("Listed", seconds=15)
 check("the web filter is on", block("webfilter", True, "login.localhost"))
 check("and covers the open page", sees("Blocked by the web filter", seconds=15), said())
-shot("webapps-filter")
+look("webapps-filter")
 forget()
 block("webfilter", False)
 check("afterwards the page is back", arrives("/listed") and sees("Listed", seconds=20), said())
@@ -359,7 +384,7 @@ names = said()
 check("the start screen has nothing else", "Schule" in names and not {"Online", "Nur Tablet", "Im Browser"} & set(names), names)
 forget()
 check("it opens", open_start() and sees("Inside", seconds=20), said())
-shot("webapps-kiosk")
+look("webapps-kiosk")
 refused("a link in the kiosk", "Foreign link", "/link")
 upload("a file can be chosen in the kiosk too")
 hook("kiosk_end")
