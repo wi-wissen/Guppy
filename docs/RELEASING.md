@@ -35,6 +35,12 @@ Do this **before** the key is stored in step 3: GitHub creates a missing environ
 4. Settings → Pages → Source: GitHub Actions. The website is published with the next change on `main`; until
    then the workflow only builds it. A custom domain goes there too.
 
+## Once: Google's developer verification
+
+Before the first stable release, register package name and fingerprint with Google. From 2027 on, Android refuses the
+installation of apps that nobody has registered, in more and more countries. Steps, costs and what is still open:
+[PLAY-PROTECT.md](PLAY-PROTECT.md#android-developer-verification).
+
 ## A release
 
 | Channel | Tag | Version code |
