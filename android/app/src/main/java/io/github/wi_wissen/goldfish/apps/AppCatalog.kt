@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
+import io.github.wi_wissen.goldfish.R
 import java.text.Collator
 
 /** One app on the start screen. */
@@ -35,10 +36,16 @@ class AppCatalog(
      */
     fun startApps(first: List<String>, only: Boolean): List<LaunchableApp> {
         val names = if (only) first else (first + offered())
-        val apps = (names.distinct() - behindOurs().orEmpty()).mapNotNull(::load)
+        val apps = (names.distinct() - setOf(behindOurs().orEmpty(), context.packageName)).mapNotNull(::load)
         val (leading, others) = apps.partition { it.packageName in first }
         val collator = Collator.getInstance()
         return leading + others.sortedWith { a, b -> collator.compare(a.label, b.label) }
+    }
+
+    /** What a kiosk can be limited to. "Meine Dateien" stands under the name of this app, where there are drives. */
+    fun kioskApps(first: List<String>, files: Boolean): List<LaunchableApp> {
+        val own = LaunchableApp(context.packageName, context.getString(R.string.files_title), context.applicationInfo.loadIcon(packages))
+        return listOfNotNull(own.takeIf { files }) + startApps(first, only = false)
     }
 
     /**

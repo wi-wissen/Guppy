@@ -13,6 +13,7 @@ import android.view.MotionEvent
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.Kiosk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -96,6 +97,20 @@ class FilesActivityTest {
         shadowOf(app.getSystemService(ActivityManager::class.java)).setLockTaskModeState(ActivityManager.LOCK_TASK_MODE_LOCKED)
         assertFalse("a kiosk without it", graph.fileApp.openDrive("0"))
         assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    fun `a kiosk without files closes the page and opens none`() {
+        graph.config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.NETDRIVES to DRIVES)
+        val open = Robolectric.buildActivity(FilesActivity::class.java).setup()
+        assertFalse(open.get().isFinishing)
+        graph.kiosk.setPermanent(Kiosk(true, listOf(app.packageName, "org.example.geo")))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(open.get().isFinishing)
+        graph.kiosk.setPermanent(Kiosk(true, listOf("org.example.geo")))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(open.get().isFinishing)
+        assertTrue("from the share menu of the allowed app", Robolectric.buildActivity(SaveActivity::class.java, Intent(Intent.ACTION_SEND)).setup().get().isFinishing)
     }
 
     @Test

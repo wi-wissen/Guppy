@@ -74,7 +74,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             hostKey = graph.config.deviceKey(),
             boot = graph.bootCount().toString(),
             features = if (wanted.netdrives == null) Feature.ANDROID - Feature.DRIVES else Feature.ANDROID,
-            kioskApps = graph.catalog.startApps((wanted.android.kiosk.packages + wanted.android.apps.map { it.packageName }).distinct(), only = false)
+            kioskApps = graph.catalog.kioskApps((wanted.android.kiosk.packages + wanted.android.apps.map { it.packageName }).distinct(), graph.files.services.isNotEmpty())
                 .map { KioskApp(it.packageName, it.label) },
         )
         val before = ending

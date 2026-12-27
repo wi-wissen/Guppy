@@ -170,12 +170,19 @@ class PolicyTest {
     }
 
     @Test
-    fun `a kiosk allows the file app behind our page, but only a kiosk`() = runTest {
+    fun `a kiosk has files only if its list names them`() = runTest {
         val kiosk = KioskController(device, state, "own", { boot }, { currentTime }, this, { setOf("files") }) { true }
+        assertTrue(kiosk.filesAllowed)
         kiosk.setPermanent(Kiosk(true, listOf("org.a")))
-        assertEquals(setOf("own", "org.a", "files"), device.lockTask.first)
-        assertEquals("the start screen shows one sign for files, ours", setOf("org.a"), kiosk.screen.value.kiosk)
-        kiosk.setPermanent(Kiosk(false, listOf("org.a")))
+        assertEquals("an exam with one app", setOf("own", "org.a"), device.lockTask.first)
+        assertFalse(kiosk.filesAllowed)
+        kiosk.startTemporary(listOf("org.b", "own"), 5)
+        assertEquals(setOf("own", "org.b", "files"), device.lockTask.first)
+        assertTrue(kiosk.filesAllowed)
+        kiosk.endTemporary()
+        assertFalse(kiosk.filesAllowed)
+        kiosk.setPermanent(Kiosk(false, listOf("own", "org.a")))
+        assertTrue(kiosk.filesAllowed)
         assertEquals("not over the lock page", setOf("own"), device.lockTask.first)
     }
 

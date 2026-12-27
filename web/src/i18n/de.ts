@@ -255,7 +255,7 @@ const de: Texts = {
     allAppsOff: "Nur was auf dem Startbildschirm liegt, lässt sich öffnen.",
     allAppsNeeds: "Lässt sich ausschalten, sobald etwas auf dem Startbildschirm liegt.",
     sets: "App-Auswahlen für den Unterricht",
-    setsHint: "Lehrkräfte schalten so eine Auswahl aus dem Klassenraum ein, zum Beispiel für eine Klassenarbeit. „Meine Dateien“ bleibt dabei erreichbar: Dateien auf den Laufwerken und dem Tablet lassen sich ansehen, solange die Netzlaufwerke nicht gesperrt sind.",
+    setsHint: "Lehrkräfte schalten so eine Auswahl aus dem Klassenraum ein, zum Beispiel für eine Klassenarbeit. „Meine Dateien“ gehört nur dazu, wenn die Auswahl io.github.wi_wissen.goldfish enthält. Dann lassen sich Dateien der Laufwerke und des Tablets ansehen.",
     newSet: "Neue App-Auswahl",
     setName: "App-Auswahl",
     setNameLabel: "Name der App-Auswahl",

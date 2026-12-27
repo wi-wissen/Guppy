@@ -483,7 +483,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # What the blocks do to other apps and to a USB stick, and what is left of a pupil after a reset. Each needs a
+  # What the blocks do to other apps and to a USB stick, what is left of a pupil after a reset, and that an exam with one
+  # app has no way to files. Each needs a
   # fresh emulator. blocks.py builds a stand-in of LocalSend with the Android SDK of the runner.
   pupil:
     name: Pupil tablet, ${{ matrix.test }} (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
@@ -495,7 +496,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
-        test: [blocks, pupil]
+        test: [blocks, pupil, exam]
         try: ${{ fromJSON((github.event_name == 'schedule' || inputs.often) && '[1, 2, 3]' || '[1]') }}
     env:
       GUPPY_API: ${{ matrix.api }}

@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""An exam: a kiosk with one app has no way to files, whatever that app asks Android for.
+
+    GUPPY_APK      the test build
+    ANDROID_HOME   the Android SDK, for the app of the exam
+    GUPPY_OUT      directory for screenshots and logs (default: e2e-out)
+
+For a fresh emulator. Network drives are set up, but no server is needed.
+"""
+import glob
+import os
+import subprocess
+import tempfile
+import time
+
+from tablet import APP, adb, check, end, find, hook, on_top, reset_done, said, say, sees, set_up, shell, shot, state, tap, until
+
+EXAM = "org.example.exam"
+folder = tempfile.mkdtemp()
+
+# Asks for files in every way an app can. Everything it starts belongs to its own window, as with a real app.
+SOURCE = """package org.example.exam;
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+public class Main extends Activity {
+    public void onCreate(Bundle state) {
+        super.onCreate(state);
+        ask(getIntent());
+    }
+    protected void onNewIntent(Intent intent) { ask(intent); }
+    private void ask(Intent asked) {
+        String how = asked.getStringExtra("how");
+        if (how == null) return;
+        Intent wanted;
+        switch (how) {
+            case "open": wanted = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"); break;
+            case "create": wanted = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain"); break;
+            case "tree": wanted = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE); break;
+            case "content": wanted = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"); break;
+            case "drive": wanted = new Intent(Intent.ACTION_VIEW).setDataAndType(
+                Uri.parse("content://com.android.externalstorage.documents/root/primary"), "vnd.android.document/root"); break;
+            default: wanted = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "exam"); break;
+        }
+        try {
+            startActivityForResult(wanted, 1);
+        } catch (RuntimeException refused) {
+            android.util.Log.i("Exam", how + " refused: " + refused);
+        }
+    }
+}
+"""
+
+
+def newest(pattern):
+    def number(path):
+        return [int(n) for n in "".join(c if c.isdigit() else " " for c in path.split("/")[-2]).split()] or [0]
+    return max(glob.glob(os.environ["ANDROID_HOME"] + pattern), key=number)
+
+
+def app():
+    manifest, source, bare, apk, store = (f"{folder}/{name}" for name in ("AndroidManifest.xml", "Main.java", "bare.apk", "exam.apk", "debug.p12"))
+    platform, tools = newest("/platforms/*/android.jar"), os.path.dirname(newest("/build-tools/*/aapt2"))
+    with open(source, "w", encoding="utf-8") as f:
+        f.write(SOURCE)
+    with open(manifest, "w", encoding="utf-8") as f:
+        f.write(f"""<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{EXAM}">
+            <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34" />
+            <application android:label="Exam"><activity android:name=".Main" android:exported="true" android:launchMode="singleTop">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            </activity></application></manifest>""")
+    run = lambda *command: subprocess.run(command, check=True, cwd=folder, stderr=subprocess.DEVNULL)  # noqa: E731
+    run("javac", "--release", "11", "-cp", platform, "-d", f"{folder}/classes", source)
+    run(f"{tools}/d8", "--min-api", "30", "--lib", platform, "--output", folder, *glob.glob(f"{folder}/classes/org/example/exam/*.class"))
+    run(f"{tools}/aapt2", "link", "-o", bare, "--manifest", manifest, "-I", platform)
+    run("zip", "-q", "-j", bare, f"{folder}/classes.dex")
+    run(f"{tools}/zipalign", "-f", "4", bare, apk)
+    run("keytool", "-genkeypair", "-keystore", store, "-storepass", "e2e-test", "-alias", "e2e", "-keyalg", "RSA", "-dname", "CN=e2e")
+    run(f"{tools}/apksigner", "sign", "--ks", store, "--ks-pass", "pass:e2e-test", apk)
+    return apk
+
+
+def front():
+    return shell("dumpsys activity activities | grep ResumedActivity | head -1").strip()
+
+
+def ask(how):
+    shell(f"am start -n {EXAM}/.Main --es how {how}")
+
+
+def files_open(seconds=6):
+    return until(lambda: on_top("documentsui"), seconds)
+
+
+def kiosk(*packages):
+    hook("kiosk", f"--es package {','.join(packages)}")
+    until(lambda: state().get("lock_task") == 1, 20)
+    time.sleep(1)
+
+
+say("Before the setup")
+adb("wait-for-device")
+until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
+installed = adb("install", "-r", app())
+check("the app of the exam", "Success" in installed, installed)
+set_up({
+    "device.json": {"room": "e2e", "number": "01"},
+    "admin.json": {"password": "e2e-password"},
+    "netdrives.json": {"services": [{"name": "Schule", "drives": [{"name": "Eigene Dateien", "url": "dav://10.0.2.2:8765/"}]}]},
+}, os.environ["GUPPY_APK"])
+check("ready", until(reset_done, 180), state())
+
+say("Without a kiosk, so that the test can see the difference")
+shell("input keyevent HOME")
+check('"Meine Dateien" is there', sees("My files", "Meine Dateien"), said())
+ask("open")
+check("the app opens Android's file dialog", files_open(20), front())
+shell("input keyevent HOME")
+
+say("An exam with one app")
+kiosk(EXAM)
+check("the kiosk is on", state().get("lock_task") == 1, state())
+check('no "Meine Dateien"', not find("My files", "Meine Dateien"), said())
+shot("exam-start")
+for how in ("open", "create", "tree", "content", "drive"):
+    ask(how)
+    check(f"no files when the app asks to {how}", not files_open(), front())
+    shot(f"exam-{how}")
+    shell("input keyevent HOME")
+    time.sleep(1)
+ask("share")
+if sees("My files", "Save in My files", "In Meine Dateien speichern", "Guppy", seconds=6):
+    tap(next(it for it in ("Guppy", "Save in My files", "In Meine Dateien speichern", "My files") if find(it)))
+time.sleep(3)
+check("nor by sharing", not on_top("SaveActivity") and not on_top("FilesActivity") and not on_top("documentsui"), front())
+shot("exam-share")
+shell("input keyevent HOME")
+shell("am start -a android.intent.action.VIEW -t vnd.android.document/root -d content://com.android.externalstorage.documents/root/primary")
+check("nor by the file app itself", not files_open(), front())
+shell(f"am start -n {APP}/.FilesActivity")
+time.sleep(3)
+check("nor by the page of Guppy", not on_top("FilesActivity"), front())
+
+say('A kiosk that names "Meine Dateien"')
+kiosk(EXAM, APP)
+shell("input keyevent HOME")
+check("it is there", sees("My files", "Meine Dateien"), said())
+shell(f"am start -n {APP}/.FilesActivity")
+tablet_files = [it for it in ("Files on this tablet", "Dateien auf diesem Tablet") if sees(it, seconds=10)]
+if check("with the files of the tablet", tablet_files, said()):
+    tap(tablet_files[0])
+    check("in Android's file app", files_open(20), front())
+    shot("exam-with-files")
+hook("kiosk_end")
+crash = shell("logcat -d -b crash -v brief")
+check("the app has not crashed", "wi_wissen" not in crash, crash[-600:])
+end()
