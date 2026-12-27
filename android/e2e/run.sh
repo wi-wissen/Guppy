@@ -307,6 +307,50 @@ sh_ input tap 1900 10; check "a touch on the status bar opens them too" until_ 1
 sh_ input keyevent BACK; check "back closes them" until_ 10 no_panel
 sh_ input swipe 1280 700 1280 200 300; check "a swipe up shows all apps" until_ 10 all_apps
 shot 03-all-apps; sh_ input keyevent HOME; check "home closes them" until_ 10 no_all_apps
+# The finger may turn back half way.
+finger() { sh_ input motionevent "$@"; }
+finger DOWN 1280 1300; for y in 1200 1100 1000 900 800; do finger MOVE 1280 $y; done; shot 03-motion-1-half-way
+for y in 900 1000 1100 1200 1290; do finger MOVE 1280 $y; done; finger UP 1280 1290
+check "turned back, they stay closed" until_ 10 no_all_apps
+# The way of the gesture "back" shows where it leads (Android 13 and later).
+if [ "$API" -ge 33 ]; then
+    sh_ input swipe 1280 700 1280 200 300; until_ 10 all_apps
+    finger DOWN 2 800; for x in 40 120 240 400 560; do finger MOVE $x 800; done; shot 03-motion-2-back
+    finger UP 560 800; check "the gesture back closes them" until_ 10 no_all_apps
+    sh_ input keyevent HOME
+fi
+# What the apps offer themselves is given to the home app only.
+offered=$(do_ shortcuts); has "Android gives the shortcuts of the apps" "$offered" '^[a-z][a-zA-Z0-9_.]+=.'
+# middle_of <text>: of that element
+middle_of() { words | grep -oE '<node [^>]*>' | grep -m1 -F "text=\"$1\"" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ' | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }'; }
+press_shortcuts() {
+    local app label first at
+    while IFS='=' read -r app first; do
+        label=$(do_ label --es package "$app"); at=$(middle_of "$label"); [ -n "$at" ] || continue
+        # shellcheck disable=SC2086 # two numbers
+        set -- $at; sh_ input swipe "$1" "$2" "$1" "$2" 1200; sleep 1; shot 03-shortcuts
+        words | grep -qF "text=\"$first\"" && return 0
+        sh_ input keyevent BACK
+    done < <(tr ';' '\n' <<<"$offered")
+    return 1
+}
+check "a long press on an app shows them" press_shortcuts
+sh_ input keyevent HOME; sleep 1
+sh_ input swipe 1500 600 1500 600 1200; sleep 1; shot 03-style
+at=$(middle_of 'Wallpaper &amp; style'); has "a long press on the empty screen offers the background" "$at" '[0-9]'
+# shellcheck disable=SC2086 # two numbers
+[ -z "$at" ] || sh_ input tap $at; check "and leads there" until_ 10 on_top SettingsActivity
+sh_ input keyevent HOME; sleep 1
+# Pictures of an app growing out of its icon and closing, slowed down.
+speed() { for it in window_animation_scale transition_animation_scale animator_duration_scale; do sh_ settings put global $it "$1"; done; }
+speeds=$(sh_ settings get global transition_animation_scale); speed 10
+at=$(middle_of Settings)
+# shellcheck disable=SC2086 # two numbers
+if [ -n "$at" ]; then
+    sh_ input tap $at; for n in 1 2 3 4 5; do shot 03-motion-3-open-$n; done; sleep 5
+    sh_ input keyevent HOME; for n in 1 2 3; do shot 03-motion-4-close-$n; done; sleep 5
+fi
+speed "${speeds:-0}"; sh_ input keyevent HOME; sleep 1
 # The strip that catches these touches lies nowhere but over the start screen.
 strip() { [ "$(sh_ dumpsys window windows | grep -cE 'Window #[0-9]+ .*Guppy top')" = "$1" ]; }
 check "one strip lies over the start screen" until_ 10 strip 1

@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish
 
 import android.accessibilityservice.AccessibilityService
+import android.app.ActivityOptions
 import android.app.admin.DevicePolicyManager
 import android.content.BroadcastReceiver
 import android.content.ClipboardManager
@@ -8,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Bundle
@@ -22,6 +24,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +51,7 @@ import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
 import io.github.wi_wissen.goldfish.ui.DesktopScreen
+import io.github.wi_wissen.goldfish.ui.LocalOrigin
 import io.github.wi_wissen.goldfish.ui.LockScreen
 import io.github.wi_wissen.goldfish.ui.SettingsSection
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
@@ -201,7 +205,9 @@ open class HomeActivity : ComponentActivity() {
                         val own by graph.settingsGuard.isStatusBarClosed.collectAsStateWithLifecycle()
                         val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
                         if (own && !state.kiosk) TouchesAtTheTop()
-                        StartScreen(state.copy(controls = controls, ownQuickSettings = own), actions, home, top)
+                        CompositionLocalProvider(LocalOrigin provides { origin = Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }) {
+                            StartScreen(state.copy(controls = controls, ownQuickSettings = own), actions, home, top)
+                        }
                     }
                 }
             }
@@ -241,12 +247,13 @@ open class HomeActivity : ComponentActivity() {
     private val actions by lazy { StartActions(
         openApp = { if (!graph.catalog.open(it, options())) failed() },
         openPage = { if (!graph.catalog.openPage(it, options())) failed() },
+        openShortcut = { if (!graph.shortcuts.open(it.packageName, it.id, origin, options())) failed() },
         reset = { graph.reset.start() },
         admin = ::openAdmin,
         desktop = { graph.desktop.choose(it) },
-        classroom = { startActivity(Intent(this, TeacherActivity::class.java)) },
-        files = { startActivity(Intent(this, FilesActivity::class.java)) },
-        settings = { startActivity(Intent(this, SettingsActivity::class.java)) },
+        classroom = { startActivity(Intent(this, TeacherActivity::class.java), options()) },
+        files = { startActivity(Intent(this, FilesActivity::class.java), options()) },
+        settings = { startActivity(Intent(this, SettingsActivity::class.java), options()) },
         openSettings = { section ->
             val page = if (section == SettingsSection.ADMIN) AdminActivity::class.java else SettingsActivity::class.java
             startActivity(Intent(this, page).putExtra(SettingsActivity.SECTION, section.name))
@@ -258,9 +265,15 @@ open class HomeActivity : ComponentActivity() {
         androidShade = { GuppyAccessibilityService.instance.value?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) },
     ) }
 
-    /** A window of its own in the desktop mode, otherwise as always. */
+    /** The icon that was touched last. */
+    private var origin: Rect? = null
+
+    /** A window of its own in the desktop mode. Otherwise the app grows out of its icon, as Launcher3 does it without rights of the system. */
     private fun options(): Bundle? {
-        if (!onMonitor && !graph.desktop.state.value.active) return null
+        val from = origin.also { origin = null }
+        if (!onMonitor && !graph.desktop.state.value.active) {
+            return from?.let { ActivityOptions.makeClipRevealAnimation(window.decorView, it.left, it.top, it.width(), it.height()).toBundle() }
+        }
         val screen = getSystemService(DisplayManager::class.java).getDisplay(display?.displayId ?: Display.DEFAULT_DISPLAY) ?: return null
         return graph.desktop.options(screen)
     }
@@ -315,6 +328,7 @@ open class HomeActivity : ComponentActivity() {
         val settings = graph.config.settings() ?: return@withContext Page.Broken
         val rule = graph.kiosk.screen.value
         val kiosk = rule.kiosk
+        val shortcuts = if (kiosk == null) graph.shortcuts.all() else emptyMap()
         val apps = graph.catalog.startApps(
             first = kiosk?.toList() ?: settings.android.apps.map { it.packageName },
             only = kiosk != null,
@@ -328,7 +342,7 @@ open class HomeActivity : ComponentActivity() {
                 date = longDate(),
                 apps = apps.map { app ->
                     val icon = icons.getOrPut(app.packageName) { maker.of(app.packageName, app.icon) }
-                    StartTile(app.packageName, app.label, icon)
+                    StartTile(app.packageName, app.label, icon, shortcuts[app.packageName].orEmpty())
                 },
                 bookmarks = if (kiosk != null) emptyList() else settings.desktop?.bookmarks.orEmpty().map { page ->
                     val host = Uri.parse(page.url).host.orEmpty()

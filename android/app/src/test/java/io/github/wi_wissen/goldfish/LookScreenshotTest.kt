@@ -155,6 +155,7 @@ class LookScreenshotTest {
                 state,
                 StartActions({ opened += it }, { opened += it }, files = { opened += "files" }, settings = { opened += "settings" }, openSettings = { opened += it.name }, signOut = { opened += "sign out" }, androidShade = { opened += "Android" }),
                 homePressed = home,
+                helped = true,
             )
         }
     }
@@ -171,11 +172,14 @@ class LookScreenshotTest {
         swipe(up = true)
         compose.onNodeWithText("Apps suchen").performTextInput("hell")
         compose.onNodeWithText("Ton und Helligkeit").performClick()
+        home++ // another page came to the front, and home closes the rest
         compose.waitForIdle()
         compose.onNodeWithText("Apps suchen").assertDoesNotExist()
         compose.onNodeWithContentDescription("Alle Apps").performClick()
         compose.onNodeWithText("Apps suchen").performTextInput("lern")
         compose.onAllNodesWithText("LernSax").onLast().performClick()
+        home++
+        compose.waitForIdle()
         assertEquals(listOf("CONTROLS", "https://lernsax.example.org"), opened)
         swipe(up = true)
         compose.onNodeWithText("Apps suchen").assertExists()

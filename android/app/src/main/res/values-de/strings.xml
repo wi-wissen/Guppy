@@ -23,6 +23,8 @@
     <string name="broken_text">Die Geräte-Einrichtung öffnen, das Tablet aus der Verwaltung entfernen und neu einrichten.</string>
     <string name="stuck_title">Das Tablet konnte nicht vorbereitet werden</string>
     <string name="stuck_text">Es können noch Spuren der letzten Nutzung da sein, deshalb bleibt es zu. Ein Neustart versucht es noch einmal. Kommt diese Seite wieder, bitte der Person Bescheid sagen, die die Tablets betreut.</string>
+    <string name="start_shortcuts">Kurzbefehle</string>
+    <string name="start_style">Hintergrund und Stil</string>
     <string name="start_guest">Gast</string>
     <string name="start_teacher">Lehrertablet</string>
     <string name="start_reset">Zurücksetzen</string>
