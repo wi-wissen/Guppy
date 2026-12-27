@@ -3,10 +3,12 @@ package io.github.wi_wissen.goldfish
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.ApkContents
 import io.github.wi_wissen.goldfish.apps.AppResult
 import io.github.wi_wissen.goldfish.apps.AppUpdater
 import io.github.wi_wissen.goldfish.apps.Downloads
+import io.github.wi_wissen.goldfish.apps.DroppedApps
 import io.github.wi_wissen.goldfish.apps.FDroid
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.HttpStatusException
@@ -19,6 +21,7 @@ import io.github.wi_wissen.goldfish.apps.SchoolNetwork
 import io.github.wi_wissen.goldfish.apps.SigningBlock
 import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.server.AppCache
 import io.github.wi_wissen.goldfish.server.SentFile
 import io.github.wi_wissen.goldfish.server.ServerException
@@ -248,27 +251,63 @@ class UpdaterTest {
         assertEquals(AppResult.NO_SERVER, without.result())
     }
 
+    /** [stored]: android.json on the tablet, null: there is none. */
+    private suspend fun dropped(stored: String?, kiosk: Set<String> = emptySet()): Set<String> {
+        packages.present.clear()
+        packages.ours.clear()
+        for (name in listOf("org.example.app", "org.example.other", "com.android.chrome", "own")) {
+            packages.present[name] = PackageFacts(name, 1, "1", setOf(SIGNER))
+        }
+        packages.ours += listOf("org.example.app", "org.example.other", "own")
+        val before = packages.present.keys.toSet()
+        val config = {
+            stored?.let { GoldfishConfig.parse(ConfigFile.ANDROID, it.toByteArray()).getOrNull() as? AndroidConfig }
+        }
+        DroppedApps(packages, config, { kiosk }, "own").remove()
+        return before - packages.present.keys
+    }
+
     @Test
-    fun `removes what it installed and nobody lists any more`() = runTest {
-        web.files[url] = "org.example.app 1 $SIGNER"
-        updater(listed).run()
-        packages.present["com.android.chrome"] = PackageFacts("com.android.chrome", 1, "1", setOf(SIGNER))
-        packages.ours += "own"
+    fun `removes what it installed and the list no longer names`() = runTest {
+        val app = """{"package": "org.example.app", "source": "fdroid"}"""
+        assertEquals(setOf("org.example.other"), dropped("""{"version": 1, "apps": [$app]}"""))
+        // Not the browser, which came with the tablet, and never Guppy.
+        assertEquals(setOf("org.example.app", "org.example.other"), dropped("""{"version": 1, "apps": []}"""))
+    }
+
+    @Test
+    fun `removes nothing without a list, nor an app of the kiosk`() = runTest {
+        for (stored in listOf(null, "", "{", """{"version": 1}""", """{"version": 1, "apps": [{"package": "x"}]}""")) {
+            assertEquals(stored, emptySet<String>(), dropped(stored))
+        }
+        val both = """["org.example.app", "org.example.other"]"""
+        assertEquals(emptySet<String>(), dropped("""{"version": 1, "apps": [], "kiosk": {"enabled": true, "packages": $both}}"""))
+        assertEquals(setOf("org.example.other"), dropped("""{"version": 1, "apps": []}""", kiosk = setOf("org.example.app")))
+        // The search for updates runs during lessons.
+        packages.ours += "org.example.other"
+        packages.present["org.example.other"] = PackageFacts("org.example.other", 1, "1", setOf(SIGNER))
         updater("").run()
-        assertEquals(setOf("com.android.chrome"), packages.present.keys)
-        assertEquals(setOf("own"), packages.ours)
+        assertTrue("org.example.other" in packages.present)
+    }
+
+    @Test
+    fun `an app Android does not remove stays without harm`() = runTest {
+        packages.refuse = true
+        assertEquals(emptySet<String>(), dropped("""{"version": 1, "apps": []}"""))
     }
 
     @Test
     fun `finds the signature block of an APK`() = runTest {
-        fun apk(id: Int, contents: Byte = 1): ByteArray {
-            val block = ByteBuffer.allocate(8 + 8 + 4 + 40 + 24).order(ByteOrder.LITTLE_ENDIAN)
-            val length = block.capacity() - 8L
-            block.putLong(length).putLong(44).putInt(id).position(60)
-            block.putLong(length).put("APK Sig Block 42".toByteArray())
-            val end = ByteBuffer.allocate(22).order(ByteOrder.LITTLE_ENDIAN).putInt(0x06054b50)
-            end.putInt(16, 100 + block.capacity())
-            return ByteArray(100) { contents } + block.array() + ByteArray(30) + end.array()
+        fun little(size: Int) = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
+        fun part(vararg contents: ByteArray) = contents.fold(ByteArray(0), ByteArray::plus).let { little(4).putInt(it.size).array() + it }
+        val certificate = "a certificate".toByteArray()
+        val signer = AndroidPackages.sha256(certificate)
+        fun apk(id: Int): ByteArray {
+            val value = part(part(part(part(ByteArray(8)), part(part(certificate))), part(), part()))
+            val pair = little(12).putLong(4L + value.size).putInt(id).array() + value
+            val length = little(8).putLong(pair.size + 24L).array()
+            val block = length + pair + length + "APK Sig Block 42".toByteArray()
+            return ByteArray(100) { 1 } + block + ByteArray(30) + little(22).putInt(0x06054b50).putInt(16, 100 + block.size).array()
         }
         val file = folder.newFile("a.apk")
         fun publisher(data: ByteArray) = object : Downloads by web {
@@ -278,10 +317,11 @@ class UpdaterTest {
         val good = apk(0x7109871a)
         file.writeBytes(good)
         assertEquals(100L, SigningBlock.of(file)?.start)
-        assertTrue(SigningBlock.isPublishers(file, publisher(good), url))
-        assertFalse(SigningBlock.isPublishers(file, publisher(good + 0), url))
-        assertFalse(SigningBlock.isPublishers(file, publisher(good.copyOf().also { it[130] = 9 }), url))
-        assertFalse("no answer in parts", SigningBlock.isPublishers(file, web, url))
+        assertTrue(SigningBlock.isPublishers(file, setOf(signer), publisher(good), url))
+        assertFalse("Android reports another signer", SigningBlock.isPublishers(file, setOf(SIGNER), publisher(good), url))
+        assertFalse(SigningBlock.isPublishers(file, setOf(signer), publisher(good + 0), url))
+        assertFalse(SigningBlock.isPublishers(file, setOf(signer), publisher(good.copyOf().also { it[130] = 9 }), url))
+        assertFalse("no answer in parts", SigningBlock.isPublishers(file, setOf(signer), web, url))
         file.writeBytes(apk(0x42726577)) // only padding: Android would believe the old signature
         assertNull(SigningBlock.of(file))
         for (size in good.indices) {

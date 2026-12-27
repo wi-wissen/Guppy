@@ -127,6 +127,7 @@ const en = {
     fileProblems: (count: number) => (count === 1 ? "1 problem" : `${count} problems`),
     line: (line: number) => `Line ${line}: `,
     openDrives: (names: string[]) => `Without encryption: ${names.join(", ")}. With dav:// anyone in the network can read the passwords. Use davs:// if the server offers it.`,
+    noSigner: (names: string[]) => `Without "signer" in android.json: ${names.join(", ")}. The first installation needs the internet, even if the school server has the app already.`,
     adminMissing: "admin.json with the admin password is still missing.",
     fileNames: {
       "device.json": "Room, number and role", "admin.json": "Admin password", "network.json": "Wi-Fi",

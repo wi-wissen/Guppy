@@ -25,7 +25,8 @@ waits. The source `server` is an APK the school has uploaded to its server.
 
 `android.json` can come from the school server. It decides about apps and kiosk; `factory_reset_accounts` and `desktop_mode`
 stay as the setup left them unless the server's file names them. An app Guppy has installed and that is no longer listed is
-removed. `android/e2e/school_apps.py` tests all this against the original code of goldfish-os.
+removed with the next reset, or after the next restart of a tablet that is not emptied (`apps.DroppedApps`). Without a
+readable `android.json` that has the key `apps` nothing is removed, and never an app of the kiosk. `android/e2e/school_apps.py` tests all this against the original code of goldfish-os.
 
 ## Emulator test
 

@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish.apps
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -10,8 +11,9 @@ import java.nio.ByteOrder
  * The part of an APK that names its signer and the hash of everything else (APK Signature Scheme v2 and later).
  *
  * An app from F-Droid without `signer` in `android.json` that is not installed yet has nothing its signer could be
- * compared with. If such a file came from a cache, this block, a few kilobytes, is read from the publisher itself.
- * If it is the same, Android's check of the signature proves that the rest of the file is the publisher's as well.
+ * compared with. If such a file came from a cache, this block, a few kilobytes, is read from the publisher itself, over
+ * HTTPS with the certificates of the system. The signer it names must be the one Android reports after it has checked
+ * the complete file, and the block, with the hash of the contents, must be the same.
  */
 object SigningBlock {
     private const val MAGIC = "APK Sig Block 42"
@@ -37,26 +39,52 @@ object SigningBlock {
         val bytes = ByteArray(length.toInt() + 8)
         file.seek(directory - bytes.size)
         file.readFully(bytes)
-        if (hasSignature(bytes)) Block(directory - bytes.size, total, bytes) else null
+        if (signers(bytes).isNotEmpty()) Block(directory - bytes.size, total, bytes) else null
     }
 
-    private fun hasSignature(block: ByteArray): Boolean {
-        var at = 8
-        while (at + 12 <= block.size - 24) {
-            val size = little(block, at).long
-            if (size < 4 || size > block.size - 24 - at - 8) return false
-            if (little(block, at + 8).int in SCHEMES) return true
-            at += 8 + size.toInt()
+    /** The SHA-256 of the certificates that signed, as the block names them. Empty for one that is not understood. */
+    fun signers(block: ByteArray): Set<String> = try {
+        buildSet {
+            var at = 8
+            while (at + 12 <= block.size - 24) {
+                val size = little(block, at).long
+                if (size < 4 || size > block.size - 24 - at - 8) return emptySet()
+                if (little(block, at + 8).int in SCHEMES) {
+                    val signers = part(ByteBuffer.wrap(block, at + 12, size.toInt() - 4).slice())
+                    while (signers.hasRemaining()) {
+                        val signed = part(part(signers))
+                        part(signed) // the hashes of the contents
+                        val certificate = part(part(signed))
+                        add(AndroidPackages.sha256(ByteArray(certificate.remaining()).also(certificate::get)))
+                    }
+                }
+                at += 8 + size.toInt()
+            }
         }
-        return false
+    } catch (_: BufferUnderflowException) {
+        emptySet()
+    }
+
+    /** The next part of [from], with its length in front. */
+    private fun part(from: ByteBuffer): ByteBuffer {
+        val length = from.order(ByteOrder.LITTLE_ENDIAN).int
+        if (length < 0 || length > from.remaining()) throw BufferUnderflowException()
+        val part = from.slice()
+        part.limit(length)
+        from.position(from.position() + length)
+        return part
     }
 
     private fun little(bytes: ByteArray, at: Int): ByteBuffer = ByteBuffer.wrap(bytes, at, bytes.size - at).order(ByteOrder.LITTLE_ENDIAN)
 
-    /** Whether [apk] is the file the publisher has at [url]. Throws [IOException] if the publisher does not answer. */
-    suspend fun isPublishers(apk: File, publisher: Downloads, url: String): Boolean {
+    /**
+     * Whether [apk], for which Android reports [signers], is the file the publisher has at [url]. Throws [IOException]
+     * if the publisher does not answer.
+     */
+    suspend fun isPublishers(apk: File, signers: Set<String>, publisher: Downloads, url: String): Boolean {
         val here = of(apk) ?: return false
         val there = publisher.range(url, here.start, here.bytes.size) ?: return false
-        return there.start == here.start && there.total == here.total && there.bytes.contentEquals(here.bytes)
+        val named = signers(there.bytes)
+        return named.isNotEmpty() && signers.containsAll(named) && there.start == here.start && there.total == here.total && there.bytes.contentEquals(here.bytes)
     }
 }

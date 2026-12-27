@@ -189,7 +189,12 @@ def tests():
         return
     web.search()
     web.results({free: ("CURRENT", 2, "an app that is still listed stays"), own: ("CURRENT", 2, "the other one too")})
-    check("the app that is not listed any more is gone", installed(good) is None, installed(good))
+    check("an app that is not listed any more stays during the lesson", installed(good) == 4, installed(good))
+    hook("E2eReceiver", "reset")
+    check("and goes with the next reset", until(lambda: installed(good) is None, 90), installed(good))
+    check("the others stay", (installed(free), installed(own)) == (2, 2), (installed(free), installed(own)))
+    until(lambda: asked("E2eReceiver", "state").get("resetting") is False, 60)
+    until(lambda: asked("E2eReceiver", "state").get("missing_rules") == [], 30)
     rules = asked("E2eReceiver", "state").get("missing_rules")
     check("and every rule is back", rules == [], rules)
 

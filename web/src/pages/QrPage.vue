@@ -8,7 +8,7 @@ import SiteFooter from "../components/SiteFooter.vue";
 import SiteHeader from "../components/SiteHeader.vue";
 import type { ConfigFileName } from "../config/checks";
 import type { Problem } from "../config/json";
-import { checkPackage, deviceFile, identityFrom, type InputFile, isNamePart, openDrives, type Role, sortFiles, wallpaperName, wifiOf } from "../config/package";
+import { checkPackage, deviceFile, identityFrom, type InputFile, isNamePart, appsWithoutSigner, openDrives, type Role, sortFiles, wallpaperName, wifiOf } from "../config/package";
 import { EASY_QR_BYTES, MAX_QR_BYTES, newSetupCode, qrText, seal } from "../installer/qr";
 import { loadReleases, type ReleaseList } from "../installer/release";
 
@@ -54,6 +54,10 @@ export default defineComponent({
         key, name: file.name, target: key as ConfigFileName, problems: this.problems.filter((it) => it.file === key),
       }));
     },
+    appsWithoutSigner(): string[] {
+      const file = this.loaded["android.json"];
+      return file ? appsWithoutSigner(file.bytes) : [];
+    },
     openDrives(): string[] {
       const file = this.loaded["netdrives.json"];
       return file ? openDrives(file.bytes) : [];
@@ -62,6 +66,7 @@ export default defineComponent({
       return [
         ...(this.rows.length && !this.loaded["admin.json"] ? [this.$t.install.adminMissing] : []),
         ...(this.rows.length && !this.loaded["network.json"] ? [this.$t.qr.noWifi] : []),
+        ...(this.appsWithoutSigner.length ? [this.$t.install.noSigner(this.appsWithoutSigner)] : []),
         ...(this.openDrives.length ? [this.$t.install.openDrives(this.openDrives)] : []),
         ...this.notes,
       ];

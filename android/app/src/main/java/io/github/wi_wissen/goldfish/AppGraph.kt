@@ -20,6 +20,7 @@ import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
+import io.github.wi_wissen.goldfish.apps.DroppedApps
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.NetworkWait
 import io.github.wi_wissen.goldfish.apps.SchoolDownloads
@@ -29,6 +30,8 @@ import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.config.AccountLook
+import io.github.wi_wissen.goldfish.config.AndroidConfig
+import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.desktop.DesktopController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.drives.DriveFactory
@@ -118,10 +121,17 @@ class AppGraph(
             desktop.choose(null)
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome()
+            droppedApps.remove()
         },
         afterwards = { newSession.value = true },
     )
     val packages = AndroidPackages(context, policies)
+    private val droppedApps = DroppedApps(
+        packages = packages,
+        config = { config.model(ConfigFile.ANDROID) as? AndroidConfig },
+        kiosk = { kiosk.screen.value.kiosk.orEmpty() },
+        ownPackage = context.packageName,
+    )
     private val downloads = SchoolDownloads(HttpDownloads(), look = { server.appSources() })
     val updater = AppUpdater(
         packages = packages,
@@ -166,6 +176,8 @@ class AppGraph(
             val afterSetup = state.policiesPending
             applySettings()
             state.policiesPending = false
+            // A tablet that is not emptied at the start has no reset to wait for, only the restart.
+            if (!state.resetsAtBoot && SystemClock.elapsedRealtime() < JUST_STARTED_MS) droppedApps.remove()
             server.load()
             if (!afterSetup && server.isUsed) delay(Random.nextLong(SERVER_WAIT_MS)) // not the whole school at once
             server.run()
@@ -381,6 +393,7 @@ class AppGraph(
     companion object {
         const val TAG = "Guppy"
         private const val SERVER_WAIT_MS = 60_000L
+        private const val JUST_STARTED_MS = 10 * 60_000L
         private const val USB_LOCK_DELAY_MS = 3_000L
     }
 }

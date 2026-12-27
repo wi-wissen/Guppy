@@ -147,6 +147,8 @@ public data class AndroidConfig(
     /** Google account IDs (digits), for FactoryResetProtectionPolicy. */
     val factoryResetAccounts: List<String> = emptyList(),
     val desktopMode: Boolean = true,
+    /** The file has the key "apps", perhaps with an empty list: it says which apps there are. */
+    val namesApps: Boolean = false,
 ) : ConfigModel {
     override val file: ConfigFile get() = ConfigFile.ANDROID
 }

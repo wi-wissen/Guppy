@@ -79,25 +79,12 @@ class AppUpdater(
             progress.value = UpdateState(running = true)
             cache.listFiles { file -> file.name.endsWith(".apk") }?.forEach(File::delete)
             school?.prepare()
-            removeDropped(settings.android.apps.map { it.packageName })
             settings.android.apps.forEach { app -> guarded(app.packageName) { update(app) } }
             // Last, because Android ends this app when it is replaced.
             guarded(ownPackage) { updateSelf(channel() ?: if (settings.device.updates == "testing") "testing" else "stable") }
         } finally {
             progress.update { it.copy(running = false) }
             single.unlock()
-        }
-    }
-
-    /** An app this app once installed and that is no longer listed goes. What came with the tablet stays. */
-    private suspend fun removeDropped(listed: List<String>) {
-        for (name in packages.installedByUs() - listed.toSet() - ownPackage) {
-            try {
-                packages.remove(name)
-                Log.i("Guppy", "removed $name, it is not listed any more")
-            } catch (e: IOException) {
-                Log.w("Guppy", "$name not removed: ${e.message}")
-            }
         }
     }
 
@@ -189,25 +176,33 @@ class AppUpdater(
         sha256: String? = null,
     ): Pair<AppResult, String?> {
         var mark: String? = null
-        val result = install(packageName, signer, installed) { file ->
+        // Nothing on the tablet knows the signer of a new app: a cache alone cannot vouch for it.
+        val publisher = school?.direct?.takeIf { signer == null && installed == null }
+        val genuine: suspend (File, PackageFacts) -> Boolean = { file, facts ->
+            publisher == null || school?.used != true || SigningBlock.isPublishers(file, facts.signers, publisher, url)
+        }
+        val result = install(packageName, signer, installed, genuine) { file ->
             mark = downloads.file(url, file, etag) ?: return@loadAndInstall AppResult.CURRENT to null
             if (sha256 != null && hash(file) != sha256) return@loadAndInstall AppResult.DAMAGED to null
-            // Nothing to compare the signer with: the cache alone cannot vouch for a new app.
-            if (signer == null && installed == null && school?.used == true && !SigningBlock.isPublishers(file, school.direct, url)) {
-                return@loadAndInstall AppResult.DAMAGED to null
-            }
         }
         return result to mark
     }
 
     /** [load] writes the APK, everything else is checked here. */
-    private suspend inline fun install(packageName: String, signer: String?, installed: PackageFacts?, load: (File) -> Unit): AppResult {
+    private suspend inline fun install(
+        packageName: String,
+        signer: String?,
+        installed: PackageFacts?,
+        noinline genuine: suspend (File, PackageFacts) -> Boolean = { _, _ -> true },
+        load: (File) -> Unit,
+    ): AppResult {
         report(packageName, AppResult.LOADING)
         val file = File(cache, "$packageName.apk")
         try {
             load(file)
             val facts = packages.inspect(file) ?: return AppResult.DAMAGED
             verdict(packageName, facts, signer, installed)?.let { return it }
+            if (!genuine(file, facts)) return AppResult.WRONG_SIGNER
             report(packageName, AppResult.INSTALLING)
             packages.install(file, facts)
             return AppResult.UPDATED
