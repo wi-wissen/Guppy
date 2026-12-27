@@ -15,10 +15,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          for n in 5 1 2 3 4; do
-            gh run download 52105313045 --repo "$GITHUB_REPOSITORY" --name emulator-30-$n --dir out$n || continue
+          for n in 4 1; do
+            gh run download 52105313045 --repo "$GITHUB_REPOSITORY" --name emulator-36-$n --dir out$n || continue
             echo "=== run $n"
-            grep -hE "NetworkMonitor/[0-9]+: (isCaptive|PROBE_DNS .*FAIL|PROBE_HTTP )|Switching to new default|(WIFI|CELLULAR)\] validation|internet block has|\] (dis)?connected|EVENT_NETWORK_INFO|CTRL-EVENT|Lingering" out$n/logcat-end.txt | cut -c1-190 | tail -90
+            ls out$n | tr '\n' ' '
+            cat out$n/logcat-*.txt | grep -aE "overlay_display|OverlayDisplay|START u0|START_TASK|Displayed |displayId=[1-9]|display [1-9]|Display [1-9]|wm_(create|resume|pause|stop|finish|destroy)|ANR|FATAL|has died|Force (stop|finish)|SecondaryDisplay|com.android.settings.*(crash|Start proc)|Start proc.*settings|Guppy|Splash" | awk '$2>="12:09" && $2<"12:17:30"' | sort -u -k2,2 | grep -aE "ettings|isplay|Guppy|ANR|FATAL" | cut -c1-330 | tail -160
           done
         env:
           GH_TOKEN: ${{ github.token }}
