@@ -59,6 +59,9 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27, battery (track I, measured in the emulator only): locks and blocks survive deep idle. Decided: on battery a pupils' tablet disconnects
   when its screen goes off and the teacher sees "asleep"; on the charger it stays connected; the recording ends with the screen in both cases. Found
   on the way: a lock lifted while a tablet was away stays on it (to be cured first), and new settings are looked for only when the app starts.
+- 2026-12-27, corrections of the maintainer: teachers' tablets of a school are shared devices too, so signing out, a restart and a new day empty them
+  like a pupils' tablet (A). Guppy's own shade comes down over every app: allowed notifications on the left, our quick settings on the right, active
+  blocks beside the clock; Android's own stays closed (D, with F's filter).
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
