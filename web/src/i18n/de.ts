@@ -200,7 +200,7 @@ const de: Texts = {
     restart: "Am Ende startet das Tablet neu und schließt USB-Debugging wieder. Ein Schülergerät wird dabei geleert, wie bei jedem Neustart.",
     add: "Fehlende Rechte ergänzen",
     close: "Neu starten und USB schließen",
-    running: "Einen Moment …",
+    running: "Bis zu 20 Sekunden …",
     done: (model) => `${model} hat alle Rechte.`,
     doneText: "Das Tablet startet jetzt neu und schließt USB-Debugging wieder. Das Kabel kann ab.",
     howTitle: "Dunkles Design nachrüsten",

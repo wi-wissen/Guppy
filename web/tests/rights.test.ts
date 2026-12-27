@@ -18,9 +18,9 @@ describe("a tablet that is set up", () => {
 
   it("gets only what is missing, and restarts", async () => {
     const tablet = fromQr();
-    expect(await addRights(tablet)).toBeNull();
+    expect(await addRights(tablet, 0)).toBeNull();
     const changing = words(tablet).filter((it) => !/^(dumpsys package|cmd appops get) /.test(it));
-    expect(changing).toEqual([`pm grant ${APP} android.permission.WRITE_SECURE_SETTINGS`, "reboot"]);
+    expect(changing).toEqual([`pm grant ${APP} android.permission.WRITE_SECURE_SETTINGS`, "svc power reboot"]);
     expect(tablet.restarts).toBe(1);
     tablet.plugIn();
     expect(await missingRights(tablet)).toEqual([]);
@@ -29,21 +29,21 @@ describe("a tablet that is set up", () => {
   it("restarts also when nothing is missing, so that USB debugging is closed", async () => {
     const tablet = fromQr();
     tablet.rights.add("secure_settings");
-    expect(await addRights(tablet)).toBeNull();
+    expect(await addRights(tablet, 0)).toBeNull();
     expect(words(tablet).some((it) => /grant|appops set/.test(it))).toBe(false);
     expect(tablet.restarts).toBe(1);
   });
 
   it("stays on when Android refuses, with Android's words", async () => {
     const tablet = fromQr({ override: (command) => (command.startsWith("pm grant") ? { stderr: "SecurityException: no", exitCode: 255 } : undefined) });
-    const failure = await addRights(tablet);
+    const failure = await addRights(tablet, 0);
     expect([failure?.code, failure?.output]).toEqual(["rights", "WRITE_SECURE_SETTINGS\nSecurityException: no"]);
     expect(tablet.restarts).toBe(0);
   });
 
   it("names a lost cable", async () => {
     const tablet = fromQr({ override: (command, it) => (command.startsWith("pm grant") ? (it.unplug(), undefined) : undefined) });
-    expect((await addRights(tablet))?.code).toBe("disconnected");
+    expect((await addRights(tablet, 0))?.code).toBe("disconnected");
   });
 
   it("reads what the versions of Android write", async () => {

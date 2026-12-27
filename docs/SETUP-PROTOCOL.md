@@ -146,7 +146,8 @@ which holds until the next restart. The installer then
    setup is finished,
 2. reads the three rights of "Checks and rights" from Android (`dumpsys package`, `cmd appops get`),
 3. gives only the missing ones and reads them again,
-4. restarts the tablet with `reboot`, also if nothing was missing. With the start the app locks USB debugging again.
+4. waits twelve seconds, because Android stores a new right only some seconds later, and restarts the tablet with
+   `svc power reboot`, also if nothing was missing. With the start the app locks USB debugging again.
 
 Between the start and the moment the app applies its rules, adb is still open, but only to a computer that was allowed for
 good: therefore the page asks not to tick "Always allow from this computer". In a kiosk Android may not show its question

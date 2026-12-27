@@ -335,7 +335,7 @@ export default defineComponent({
       if (this.running || !tablet) return;
       this.running = true;
       this.failure = null;
-      const failure = await addRights(tablet);
+      const failure = await (this.demo ? addRights(tablet, this.demoDelay * 4) : addRights(tablet));
       this.running = false;
       if (failure) {
         this.failure = markRaw(failure);

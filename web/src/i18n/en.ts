@@ -211,7 +211,7 @@ const en = {
     restart: "At the end the tablet restarts and closes USB debugging again. Like every restart, this empties a pupil tablet.",
     add: "Add missing rights",
     close: "Restart and close USB",
-    running: "One moment …",
+    running: "Up to 20 seconds …",
     done: (model: string) => `${model} has all rights.`,
     doneText: "The tablet restarts now and closes USB debugging again. You can unplug the cable.",
     howTitle: "Add the dark design",

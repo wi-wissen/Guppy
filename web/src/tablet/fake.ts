@@ -139,7 +139,7 @@ export class FakeTablet implements Tablet {
     }
     const op = /^cmd appops get \S+ (\w+)$/.exec(command)?.[1];
     if (op) return this.rights.has(op === "PROJECT_MEDIA" ? "project_media" : "all_files") ? `${op}: allow\n` : `No operations.\nDefault mode: ignore\n`;
-    if (command === "reboot") {
+    if (command === "svc power reboot") {
       this.restarts++;
       this.unplug();
       return "";

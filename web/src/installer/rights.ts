@@ -20,6 +20,9 @@ export async function ownersOf(tablet: Tablet): Promise<Owner[]> {
   return owners ?? parsePolicyDump(allOutput(await tablet.shell(["dumpsys", "device_policy"])));
 }
 
+/** Android writes a new right down only some seconds later. A restart before that loses it (seen on an emulator). */
+const SETTLE = 12_000;
+
 /** What Android says about the rights: the app itself no longer answers over USB once it is set up. */
 export async function missingRights(tablet: Tablet): Promise<Right[]> {
   const missing: Right[] = [];
@@ -44,14 +47,17 @@ export async function setUpTablet(tablet: Tablet): Promise<Right[] | null> {
  * Gives the missing rights, looks whether they hold, and restarts the tablet: with the start the app closes USB
  * debugging again. Returns the failure, or null.
  */
-export async function addRights(tablet: Tablet): Promise<StepFailure | null> {
+export async function addRights(tablet: Tablet, settle = SETTLE): Promise<StepFailure | null> {
   try {
     const outputs: string[] = [];
-    for (const right of await missingRights(tablet)) outputs.push(allOutput(await tablet.shell(grantCommand(right))));
+    const missing = await missingRights(tablet);
+    for (const right of missing) outputs.push(allOutput(await tablet.shell(grantCommand(right))));
     const still = await missingRights(tablet);
     if (still.length) throw new StepFailure("rights", [...still, ...outputs].filter(Boolean).join("\n"));
+    if (missing.length) await new Promise((resolve) => setTimeout(resolve, settle));
     try {
-      await tablet.shell(["reboot"]);
+      // In good order, so that Android stores what is still open. "reboot" would not wait for that.
+      await tablet.shell(["svc", "power", "reboot"]);
     } catch (error) {
       // The restart takes the connection with it.
       if (!(error instanceof ConnectionError && error.problem === "disconnected")) throw error;
