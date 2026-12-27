@@ -127,6 +127,11 @@ class PartsTest(unittest.TestCase):
             said = subprocess.run([SCRIPT, "workflow_dispatch", "", "false", "pupil", times], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
             self.assertEqual((said.returncode, said.stdout), (1, ""), times)
 
+    def test_nothing_repeats_before_a_merge(self):
+        """Neither for a draft nor for a pull request that is ready, nor for a push to main."""
+        for event, draft in (("pull_request", "false"), ("pull_request", "true"), ("push", "")):
+            self.assertEqual(set(self.tries(event, draft).values()), {1}, (event, draft))
+
     def test_an_unknown_name_is_refused(self):
         said = subprocess.run([SCRIPT, "workflow_dispatch", "", "false", "emulator pupill"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.assertEqual((said.returncode, said.stdout), (1, ""))
