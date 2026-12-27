@@ -241,6 +241,43 @@ again() { local now; now=$(pid); [ -n "$now" ] && [ "$now" != "$before" ] && on_
 crash
 check "comes back after a crash" until_ 60 again
 
+say "Android's settings are not for pupils"
+# tap_desc <beginning of a description>: touches the middle of that element
+tap_desc() {
+    local at; at=$(sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml" | grep -oE '<node [^>]*>' | grep -m1 "content-desc=\"$1" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ')
+    # shellcheck disable=SC2086 # four numbers
+    [ -n "$at" ] && { set -- $at; sh_ input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
+}
+# Where Android lets the app be suspended, it shows its own notice instead.
+no_settings() { ! top | grep "settings" | grep -qv ActionDisabledByAdminDialog; }
+led_back() { on_top HomeActivity || top | grep -q ActionDisabledByAdminDialog; }
+for page in SETTINGS WIFI_SETTINGS ACCESSIBILITY_SETTINGS DATE_SETTINGS APPLICATION_SETTINGS SECURITY_SETTINGS; do
+    sh_ am start -a android.settings.$page >/dev/null 2>&1; sleep 1
+    check "$page leads nowhere" until_ 10 led_back
+    sleep 2; check "and stays closed" no_settings
+    sh_ input keyevent HOME; sleep 1
+done
+sh_ cmd statusbar expand-settings; sleep 3
+check "there is a gear" tap_desc 'Open settings'
+sleep 2; check "the gear leads nowhere" until_ 10 led_back
+sleep 2; check "and stays closed" no_settings
+sh_ cmd statusbar collapse; sh_ input keyevent HOME; sleep 1
+sh_ settings put system screen_brightness_mode 0
+sh_ cmd statusbar expand-settings; sleep 3; before=$(sh_ settings get system screen_brightness)
+check "a pupil may change the brightness" tap_desc 'Display brightness'
+sleep 1; hasnot "and it changes" "$(sh_ settings get system screen_brightness)" "^$before\$"
+sh_ cmd statusbar collapse; sh_ input keyevent HOME; sleep 1
+sh_ locksettings set-pin 2468 >/dev/null
+no_lock() { [ "$(field "$(state)" screen_lock)" = False ]; }
+check "a PIN does not last" until_ 20 no_lock
+do_ admin >/dev/null
+sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 3
+has "an admin gets in" "$(top)" 'SettingsHomepage'
+sh_ input keyevent HOME; sleep 3
+sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 1
+check "afterwards they are closed again" until_ 10 led_back
+sh_ input keyevent HOME; sleep 1
+
 say "Lock page"
 do_ lock >/dev/null
 locked() { [ "$(field "$(state)" locked_page)" = True ] && on_top HomeActivity; }

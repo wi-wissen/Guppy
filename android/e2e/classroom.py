@@ -22,6 +22,7 @@ KEY, DEVICE, TEST_APP = sys.argv[1:4]
 CRASH = sys.argv[4:] == ["crash"]
 MONITOR = sys.argv[4:] == ["monitor"]
 APP = "io.github.wi_wissen.goldfish"
+NOWHERE = "10.0.2.2:9"  # a light page that says that nobody answers
 
 
 def check(name, good, detail=""):
@@ -303,7 +304,7 @@ def monitor():
         return
     number = max(displays(), key=int)
     time.sleep(3)
-    shell(f"am start --display {number} -a android.settings.SETTINGS")
+    shell(f"am start --display {number} -a android.intent.action.VIEW -d http://{NOWHERE}/ -p {TEST_APP}")
     check("an app is open on it", until(light, 30), seen)
     if not until(lambda: re.search(rf"\b{number}: ", shell(f"am broadcast -n {APP}/.E2eReceiver --es do windows"))):
         # Seen on Android 11 with the simulated monitor.
@@ -353,7 +354,7 @@ def monitor():
     check("the cover of a reset is on the monitor", until(lambda: there(1280, 600), 15), overlays())
     check("until the reset has ended", until(lambda: not inside("resetting") and not there(1280, 600), 120), overlays())
 
-    shell(f"am start --display {number} -a android.settings.SETTINGS")
+    shell(f"am start --display {number} -a android.intent.action.VIEW -d http://{NOWHERE}/ -p {TEST_APP}")
     control.send(cmd="lock")
     check("locked once more", until(lambda: there(1280, 600)) and until(lambda: inside("lock_task") == 1), overlays())
     unplug()
@@ -500,8 +501,8 @@ size = shell("wm size").split()[-1]
 check(f"large view in full size ({view.width}x{view.height}, screen {size})",
       sorted((view.width, view.height)) == sorted(int(part) for part in size.split("x")))
 check("with a picture", until(lambda: view.frame() > 5, 15))
-shell("am start -a android.settings.SETTINGS")
-check("settings are open", until(lambda: not on_top(APP)))
+shell(f"monkey -p {TEST_APP} -c android.intent.category.LAUNCHER 1")
+check("an app is open", until(lambda: not on_top(APP)))
 view.key(0xFFEB)
 check("the Windows key leads home", until(lambda: on_top("HomeActivity")))
 time.sleep(1)

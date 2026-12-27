@@ -1,0 +1,73 @@
+package io.github.wi_wissen.goldfish.admin
+
+import android.os.Build
+import android.os.UserManager
+import android.util.Log
+
+/**
+ * Pupils do not get into Android's settings. Up to Android 13 a device owner may suspend that app. Newer versions
+ * refuse it: there the most important pages are closed one by one, and the accessibility service leads back to the
+ * start screen. Hiding the app would work as well, but a tablet on Android 11 did not start again with it.
+ *
+ * A suspension outlives a restart, so it is lifted before one and set again only in a session that has begun: whatever
+ * goes wrong while starting, the settings are not what keeps the tablet closed.
+ */
+class SettingsGuard(
+    private val control: DeviceControl,
+    private val settingsPackage: () -> String,
+    /** On a pupil tablet, after the reset that begins the session. */
+    private val mayClose: () -> Boolean,
+) {
+    @Volatile
+    private var state = State.UNKNOWN
+
+    private enum class State { UNKNOWN, OPEN, SUSPENDED, LED_AWAY }
+
+    /** The accessibility service has to lead away from the settings. */
+    val leadsAway: Boolean get() = state == State.LED_AWAY
+
+    @Synchronized
+    fun close() {
+        if (!mayClose()) return open()
+        if (state == State.SUSPENDED || state == State.LED_AWAY) return
+        rules().forEach { attempt(it) { control.setRestriction(it, true) } }
+        val suspended = attempt("suspend") { control.setSuspended(listOf(settingsPackage()), true).isEmpty() } == true
+        state = if (suspended) State.SUSPENDED else State.LED_AWAY
+    }
+
+    /** For an admin, on a teacher tablet, before a restart, and when the tablet is given back. */
+    @Synchronized
+    fun open() {
+        if (state == State.OPEN) return
+        attempt("suspend") { control.setSuspended(listOf(settingsPackage()), false) }
+        rules().forEach { attempt(it) { control.setRestriction(it, false) } }
+        state = State.OPEN
+    }
+
+    private fun <T> attempt(name: String, action: () -> T): T? = try {
+        action()
+    } catch (e: RuntimeException) {
+        Log.w("Guppy", "settings, $name: ${e.javaClass.simpleName}")
+        null
+    }
+
+    companion object {
+        /** Brightness, volume and rotation stay free. The app itself may still change the Wi-Fi. */
+        fun rules(version: Int = Build.VERSION.SDK_INT): List<String> = buildList {
+            add(UserManager.DISALLOW_CONFIG_WIFI)
+            add(UserManager.DISALLOW_CONFIG_BLUETOOTH)
+            add(UserManager.DISALLOW_CONFIG_TETHERING)
+            add(UserManager.DISALLOW_CONFIG_MOBILE_NETWORKS)
+            add(UserManager.DISALLOW_CONFIG_VPN)
+            add(UserManager.DISALLOW_CONFIG_PRIVATE_DNS)
+            add(UserManager.DISALLOW_NETWORK_RESET)
+            add(UserManager.DISALLOW_AIRPLANE_MODE)
+            add(UserManager.DISALLOW_CONFIG_DATE_TIME)
+            add(UserManager.DISALLOW_CONFIG_LOCALE)
+            add(UserManager.DISALLOW_CONFIG_CREDENTIALS)
+            add(UserManager.DISALLOW_APPS_CONTROL)
+            if (version >= Build.VERSION_CODES.TIRAMISU) add(UserManager.DISALLOW_CHANGE_WIFI_STATE)
+            if (version >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) add(UserManager.DISALLOW_CONFIG_DEFAULT_APPS)
+        }
+    }
+}

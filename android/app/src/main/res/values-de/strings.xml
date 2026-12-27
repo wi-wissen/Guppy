@@ -2,6 +2,7 @@
 <resources>
     <string name="admin_title">Geräte-Einrichtung</string>
     <string name="admin_receiver_description">Verwaltet dieses Tablet für die Schule.</string>
+    <string name="settings_closed">Die Einstellungen sind nur für die Verwaltung offen</string>
     <string name="accessibility_label">Guppy: Fernsteuerung</string>
     <string name="accessibility_summary">Lehrkraft kann auf diesem Tablet helfen</string>
     <string name="accessibility_description">Guppy nutzt diesen Dienst für die Fernsteuerung durch die Lehrkraft und für Bildschirmbilder in der Klassenraum-Übersicht. Das Tablet zeigt immer an, wenn jemand zusieht.</string>
