@@ -160,13 +160,18 @@ if check("sign-in", answer == "ok", answer):
     before = hook("theme")
     check("the picture of the person is behind the apps too", "beach" in before, before)
     # Chosen on the tablet: a picture that Goldfish OS does not know.
+    # On the page itself, as people do: Android takes over the colours at once only from the app in front.
+    hook("settings")
+    in_front = r"dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'"
+    check("the page of the settings is open", until(lambda: "SettingsActivity" in shell(in_front)), shell(in_front))
     hook("wallpaper", "--es id lilies")
     look = ROOT / ".guppy.json"
     check("a choice is stored on the drive", until(lambda: look.exists() and '"lilies"' in look.read_text()), sorted(p.name for p in ROOT.iterdir()))
     check("and not in the file of Goldfish OS", "lilies" not in (ROOT / ".goldfish.json").read_text(), (ROOT / ".goldfish.json").read_text())
     check("Android has the new picture", until(lambda: "lilies" in hook("theme")), hook("theme"))
     if int(shell("getprop ro.build.version.sdk")) >= 31:
-        check("other apps get the colours of the picture", until(lambda: hook("theme").split()[-1] != before.split()[-1]), before + " -> " + hook("theme"))
+        check("other apps get the colours of the picture", until(lambda: hook("theme").split()[-1] != before.split()[-1]), before + " -> " + hook("theme") + "\n" + shell("logcat -d -v time -s ThemeOverlayController:V WallpaperManagerService:V | tail -12"))
+    shell("input keyevent HOME")
     answer = hook("sign_out")
     check("sign-out", answer == "ok", answer)
     check("the picture goes with the person", until(lambda: "lilies" not in hook("theme")), hook("theme"))

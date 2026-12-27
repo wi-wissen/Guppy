@@ -81,7 +81,7 @@ class IconTest {
 
     private val start by lazy {
         StartState(
-            deviceName = "r204-07", time = "09:41", date = "Montag, 28. Dezember", files = true, desktop = true, appearance = true, user = "mia.muster", pinned = 6,
+            deviceName = "r204-07", time = "09:41", date = "Montag, 28. Dezember", files = true, desktop = true, settings = true, user = "mia.muster", pinned = 6,
             apps = apps.map(::tile), bookmarks = listOf(StartTile("https://a", "Schulwebsite", null), StartTile("https://b", "LernSax", null)),
         )
     }

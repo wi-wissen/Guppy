@@ -36,15 +36,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -65,9 +62,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -75,17 +70,15 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.look.Backdrop
 import io.github.wi_wissen.goldfish.look.Ink
+import java.text.Collator
 
 /** [mark]: the drawing of the icon in one colour. */
 class StartTile(val id: String, val label: String, val icon: ImageBitmap?, val mark: ImageBitmap? = null)
@@ -111,8 +104,10 @@ data class StartState(
     /** So many of the apps, from the first on, stand in the taskbar. */
     val pinned: Int = 5,
     val backdrop: Backdrop? = null,
-    /** "Darstellung" can be chosen. */
-    val appearance: Boolean = false,
+    /** So many of the apps, from the first on, stand in the school's own order. The others are sorted with the bookmarks. */
+    val first: Int = Int.MAX_VALUE,
+    /** False in the kiosk. */
+    val settings: Boolean = false,
     val themedIcons: Boolean = false,
 )
 
@@ -125,12 +120,12 @@ class StartActions(
     val classroom: () -> Unit = {},
     val files: () -> Unit = {},
     val desktop: (Boolean) -> Unit = {},
-    val appearance: () -> Unit = {},
+    val settings: () -> Unit = {},
 )
 
 /**
  * The home screen as Android's launchers have it: icons with their names directly on the picture, in pages. Everything
- * else is behind one symbol beside the clock.
+ * else is in "Einstellungen", an icon like the others.
  */
 @Composable
 fun StartScreen(state: StartState, actions: StartActions) {
@@ -178,7 +173,7 @@ private fun Head(state: StartState, actions: StartActions, reset: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to veil, 0.6f to veil, 1f to veil.copy(alpha = 0f)))
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
-            .padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 56.dp),
+            .padding(start = 24.dp, end = 32.dp, top = 16.dp, bottom = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val hint = stringResource(if (state.user == null) R.string.files_sign_in else R.string.files_title)
@@ -198,53 +193,46 @@ private fun Head(state: StartState, actions: StartActions, reset: () -> Unit) {
                 )
                 FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(state.deviceName, color = color, style = MaterialTheme.typography.titleMedium)
-                    if (state.kiosk) KioskMark(state.kioskUntil)
+                    if (state.kiosk) KioskMark(state.kioskUntil, actions, reset)
                     BlockMarks(state.blocks, color)
                 }
                 if (stacked) clock()
             }
         }
         if (!stacked) Column(horizontalAlignment = Alignment.End) { clock() }
-        More(state, actions, color, reset)
     }
 }
 
-/** The way to everything that is no app. */
+/** In the kiosk there are no settings. What an admin needs is behind this mark. */
 @Composable
-private fun More(state: StartState, actions: StartActions, color: Color, reset: () -> Unit) {
+private fun KioskMark(until: String?, actions: StartActions, reset: () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val label = stringResource(R.string.start_more)
-    Box(Modifier.padding(start = 12.dp)) {
-        IconButton({ open = true }, IconButtonDefaults.shapes(), Modifier.size(56.dp).semantics { contentDescription = label }) {
-            Icon(Icons.Filled.Settings, null, Modifier.size(28.dp), tint = color)
+    Box {
+        Surface(
+            { open = true },
+            color = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            shape = CircleShape,
+        ) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Lock, null, Modifier.size(16.dp))
+                Text(
+                    if (until == null) stringResource(R.string.start_kiosk) else stringResource(R.string.start_kiosk_until, until),
+                    Modifier.padding(start = 6.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
         }
-        // Below the head, so that clock and date stay visible.
-        DropdownMenu(open, { open = false }, offset = DpOffset(0.dp, 24.dp), shape = MaterialTheme.shapes.large) {
+        DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) {
             @Composable
-            fun entry(icon: Painter, text: Int, onClick: () -> Unit) = DropdownMenuItem(
+            fun entry(icon: Int, text: Int, onClick: () -> Unit) = DropdownMenuItem(
                 text = { Text(stringResource(text), style = MaterialTheme.typography.bodyLarge) },
                 onClick = { open = false; onClick() },
-                leadingIcon = { Icon(icon, null, Modifier.size(24.dp)) },
+                leadingIcon = { Icon(painterResource(icon), null, Modifier.size(24.dp)) },
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
             )
-            if (state.appearance) entry(painterResource(R.drawable.ic_palette), R.string.look_title, actions.appearance)
-            if (state.desktop) entry(painterResource(R.drawable.ic_desktop), R.string.desktop_open) { actions.desktop(true) }
-            entry(rememberVectorPainter(Icons.Filled.Refresh), R.string.start_reset, reset)
-            entry(rememberVectorPainter(Icons.Filled.Settings), R.string.admin_title, actions.admin)
-        }
-    }
-}
-
-@Composable
-private fun KioskMark(until: String?) {
-    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer, shape = CircleShape) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Lock, null, Modifier.size(16.dp))
-            Text(
-                if (until == null) stringResource(R.string.start_kiosk) else stringResource(R.string.start_kiosk_until, until),
-                Modifier.padding(start = 6.dp),
-                style = MaterialTheme.typography.labelLarge,
-            )
+            entry(R.drawable.ic_reset, R.string.start_reset, reset)
+            entry(R.drawable.ic_admin, R.string.admin_title, actions.admin)
         }
     }
 }
@@ -265,27 +253,36 @@ private fun LockMissing(onSet: () -> Unit, modifier: Modifier) {
 }
 
 /** One icon: an app, a page of the school, or "Meine Dateien". */
-private class Place(val tile: StartTile, val symbol: Int, val open: () -> Unit)
+private class Place(val tile: StartTile, val symbol: Int, val open: () -> Unit) {
+    constructor(label: String, symbol: Int, open: () -> Unit) : this(StartTile("", label, null), symbol, open)
+}
 
 @Composable
 private fun Places(state: StartState, actions: StartActions, modifier: Modifier) {
     val files = stringResource(R.string.files_title)
     val classroom = stringResource(R.string.classroom)
+    val apps = state.apps.map { app -> Place(app, R.drawable.ic_apps) { actions.openApp(app.id) } }
+    val pages = state.bookmarks.map { page -> Place(page, R.drawable.ic_web) { actions.openPage(page.id) } }
     val places = buildList {
-        if (state.classroom) add(Place(StartTile("", classroom, null), R.drawable.ic_tablet, actions.classroom))
-        if (state.files) add(Place(StartTile("", files, null), R.drawable.ic_folder, actions.files))
-        state.apps.forEach { add(Place(it, R.drawable.ic_apps) { actions.openApp(it.id) }) }
-        state.bookmarks.forEach { add(Place(it, R.drawable.ic_web) { actions.openPage(it.id) }) }
+        if (state.classroom) add(Place(classroom, R.drawable.ic_tablet, actions.classroom))
+        if (state.files) add(Place(files, R.drawable.ic_folder, actions.files))
+        addAll(apps.take(state.first))
+        // A page of the school is found like an app, by its name.
+        val collator = Collator.getInstance()
+        addAll((apps.drop(state.first) + pages).sortedWith { a, b -> collator.compare(a.tile.label, b.tile.label) })
     }
+    val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
+    val all = places.size + if (settings == null) 0 else 1
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val lines = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() } * 2
-            val most = (maxWidth / 136.dp).toInt().coerceIn(2, 8)
+            // Wider with large text, so that a long name is not broken in the middle of a word.
+            val most = (maxWidth / (136.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.4f))).toInt().coerceIn(2, 8)
             // Rows of the same length: nine icons stand as 5 and 4, not as 8 and a lonely one.
-            val needed = (places.size + most - 1) / most
-            val columns = if (needed < 2) most else (places.size + needed - 1) / needed
+            val needed = (all + most - 1) / most
+            val columns = if (needed < 2) most else (all + needed - 1) / needed
             val rows = ((maxHeight - DOTS) / (ICON + lines + 32.dp)).toInt().coerceAtLeast(1)
-            val pages = places.chunked(columns * rows)
+            val pages = withSettings(places, settings, columns * rows)
             val pager = rememberPagerState { pages.size }
             Column(Modifier.fillMaxSize()) {
                 HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp)) { at ->
@@ -312,6 +309,14 @@ private fun Places(state: StartState, actions: StartActions, modifier: Modifier)
             )
         }
     }
+}
+
+/** "Einstellungen" is the last icon of the first page, so that nobody has to look for it. */
+private fun withSettings(places: List<Place>, settings: Place?, perPage: Int): List<List<Place>> {
+    if (settings == null) return places.chunked(perPage)
+    if (places.size < perPage) return listOf(places + settings)
+    if (perPage == 1) return listOf(listOf(settings)) + places.chunked(1)
+    return listOf(places.take(perPage - 1) + settings) + places.drop(perPage - 1).chunked(perPage)
 }
 
 private val ICON = 68.dp

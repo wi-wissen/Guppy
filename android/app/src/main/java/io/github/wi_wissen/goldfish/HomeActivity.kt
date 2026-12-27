@@ -202,7 +202,7 @@ open class HomeActivity : ComponentActivity() {
         desktop = { graph.desktop.choose(it) },
         classroom = { startActivity(Intent(this, TeacherActivity::class.java)) },
         files = { startActivity(Intent(this, FilesActivity::class.java)) },
-        appearance = { startActivity(Intent(this, AppearanceActivity::class.java)) },
+        settings = { startActivity(Intent(this, SettingsActivity::class.java)) },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
     )
 
@@ -287,7 +287,8 @@ open class HomeActivity : ComponentActivity() {
                 user = graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,
                 pinned = if (kiosk != null) apps.size else settings.android.apps.size.coerceIn(3, 8),
                 blocks = graph.blocks.active.value,
-                appearance = kiosk == null,
+                settings = kiosk == null,
+                first = settings.android.apps.count { own -> apps.any { it.packageName == own.packageName } },
             ),
         )
     }
