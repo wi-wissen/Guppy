@@ -331,15 +331,43 @@ class UpdaterTest {
     }
 
     @Test
-    fun `the server decides about apps and kiosk only`() {
-        val here = AndroidConfig(factoryResetAccounts = listOf("123456789012345678901"), desktopMode = false)
-        fun merged(sent: String) = JSONObject(keepRules(sent.toByteArray(), here).decodeToString())
-        val kept = merged("""{"version": 1, "apps": []}""")
+    fun `what the server does not mention stays as the setup has left it`() {
+        var here = """{"version": 1, "factory_reset_accounts": ["123456789012345678901"], "desktop_mode": false,
+            "home": {"dock": ["org.example.setup"]}, "kiosk": {"enabled": false, "packages": ["org.example.app"]}}""".toByteArray()
+        var note: ByteArray? = null
+        fun take(sent: String, stored: Boolean = true): JSONObject {
+            val (merged, next) = keepRules("{\"version\": 1$sent}".toByteArray(), here, note)
+            note = next
+            if (stored) here = merged
+            return JSONObject(merged.decodeToString())
+        }
+        fun dock(file: JSONObject) = file.getJSONObject("home").getJSONArray("dock").getString(0)
+        val kept = take(""", "apps": []""")
         assertEquals("123456789012345678901", kept.getJSONArray("factory_reset_accounts").getString(0))
         assertFalse(kept.getBoolean("desktop_mode"))
-        val said = merged("""{"version": 1, "factory_reset_accounts": [], "desktop_mode": true}""")
+        assertFalse("the setup said nothing", kept.has("quick_settings"))
+        assertFalse("the server decides", kept.has("kiosk"))
+        assertEquals("org.example.setup", dock(kept))
+
+        val sets = """, "app_sets": [{"name": "Test", "items": ["org.example.app"]}]"""
+        val said = take(""", "factory_reset_accounts": [], "desktop_mode": true, "home": {"dock": ["org.example.one"]}$sets""")
         assertEquals(0, said.getJSONArray("factory_reset_accounts").length())
         assertTrue(said.getBoolean("desktop_mode"))
+        assertEquals("org.example.one", dock(said))
+        assertEquals("Test", said.getJSONArray("app_sets").getJSONObject(0).getString("name"))
+        assertEquals("org.example.two", dock(take(""", "home": {"dock": ["org.example.two"]}""")))
+
+        take(""", "home": {"dock": ["org.example.three"]}""", stored = false) // switched off in between
+        here = JSONObject(here.decodeToString()).put("kiosk", JSONObject().put("enabled", false)).toString().toByteArray() // an admin
+        val removed = take("")
+        assertEquals("as the setup said, not as the server did", "org.example.setup", dock(removed))
+        assertFalse(removed.has("app_sets"))
+        assertFalse(removed.getBoolean("desktop_mode"))
+
+        here = """{"version": 1, "home": {"dock": ["org.example.again"]}}""".toByteArray() // set up again
+        assertEquals("org.example.again", dock(take("")))
+        assertEquals("org.example.again", dock(take("")))
+        assertFalse(JSONObject(keepRules("""{"version": 1}""".toByteArray(), null, null).first.decodeToString()).has("home"))
     }
 
     private val listed = """{"package": "org.example.app", "source": "$url", "signer": "$SIGNER"}"""

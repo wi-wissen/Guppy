@@ -10,7 +10,6 @@ import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.apps.SchoolNetwork
 import io.github.wi_wissen.goldfish.classroom.DeviceKey
 import io.github.wi_wissen.goldfish.classroom.SchoolServerFinder
-import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.ServerConfig
@@ -27,6 +26,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.security.MessageDigest
 import java.time.Duration
 import java.time.Instant
 
@@ -114,14 +114,11 @@ class ServerController(private val context: Context, private val graph: AppGraph
         }
     }
 
-    /**
-     * The server decides about apps and kiosk. What its android.json does not mention at all, the accounts of the
-     * factory reset protection and the desktop mode, stays as the setup has left it.
-     */
     private fun withOwnRules(files: Map<ConfigFile, ByteArray>): Map<ConfigFile, ByteArray> {
         val sent = files[ConfigFile.ANDROID] ?: return files
-        val here = graph.config.model(ConfigFile.ANDROID) as? AndroidConfig ?: return files
-        return files + (ConfigFile.ANDROID to keepRules(sent, here))
+        val (merged, note) = keepRules(sent, graph.config.raw(ConfigFile.ANDROID), graph.config.secret(OWN_RULES))
+        graph.config.putSecret(OWN_RULES, note)
+        return files + (ConfigFile.ANDROID to merged)
     }
 
     private fun inventory(): Inventory {
@@ -242,15 +239,37 @@ class ServerController(private val context: Context, private val graph: AppGraph
 
     private companion object {
         const val STATE = "server-state"
+        const val OWN_RULES = "own-rules"
     }
 }
 
-/** [sent], checked before, with the rules only [here] mentions. */
-internal fun keepRules(sent: ByteArray, here: AndroidConfig): ByteArray {
+/** What the setup says about a tablet stays until the server's android.json says something about it. */
+private val OWN_RULES_KEYS = listOf("factory_reset_accounts", "desktop_mode", "quick_settings", "home", "app_sets")
+
+/**
+ * The server decides about the apps, the kiosk and everything else its android.json mentions. What it does not
+ * mention, or not any more, is as the setup has left it. So the file of the setup is kept beside the one in use.
+ *
+ * [sent] was checked before, [here] is the file in use and [note] what the last call returned second. Other rules
+ * in use than the ones from here are those of a new setup; the kiosk may have been changed on the tablet itself.
+ */
+internal fun keepRules(sent: ByteArray, here: ByteArray?, note: ByteArray?): Pair<ByteArray, ByteArray> {
+    val last = note?.let { JSONObject(it.decodeToString()) }
+    val inUse = JSONObject(here?.decodeToString() ?: "{}")
+    val before = fingerprint(inUse)
+    val taken = last?.getJSONArray("taken")
+    val stillOurs = taken != null && (0 until taken.length()).any { taken.getString(it) == before }
+    val own = if (stillOurs) last.getJSONObject("own") else inUse
     val result = JSONObject(sent.decodeToString())
-    if (!result.has("factory_reset_accounts")) result.put("factory_reset_accounts", JSONArray(here.factoryResetAccounts))
-    if (!result.has("desktop_mode")) result.put("desktop_mode", here.desktopMode)
-    return result.toString().toByteArray()
+    OWN_RULES_KEYS.filter { !result.has(it) && own.has(it) }.forEach { result.put(it, own.get(it)) }
+    // Both: the tablet may be switched off before the new one is stored.
+    val files = JSONArray(listOf(before, fingerprint(result)).drop(if (stillOurs) 0 else 1))
+    return result.toString().toByteArray() to JSONObject().put("own", own).put("taken", files).toString().toByteArray()
+}
+
+private fun fingerprint(file: JSONObject): String {
+    val rules = OWN_RULES_KEYS.joinToString("\n") { file.opt(it)?.toString().orEmpty() }
+    return MessageDigest.getInstance("SHA-256").digest(rules.toByteArray()).joinToString("") { "%02x".format(it) }
 }
 
 /** A sentence for "Geräte-Einrichtung" and the sign-in. */
