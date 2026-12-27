@@ -273,8 +273,10 @@ check "an app may ask for the camera" until_ 15 question
 sleep 4; check "the question stays" question
 allow() { sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml" | grep -oE '<node [^>]*permission_allow[^>]*>' | grep -m1 'clickable="true"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ' | { read -r l t r b && adb shell input tap $(((l + r) / 2)) $(((t + b) / 2)) </dev/null; }; }
 check "a pupil can answer it" allow
-granted() { sh_ dumpsys package $APP | grep -q 'android.permission.CAMERA: granted=true'; }
-check "and the answer counts" until_ 10 granted
+# The tablet itself searches the long list: "grep -q" would end before it is complete, and that counts as a failure.
+camera() { sh_ "dumpsys package $APP | grep 'android.permission.CAMERA: granted'"; }
+granted() { [[ $(camera) == *granted=true* ]]; }
+until_ 10 granted; has "and the answer counts" "$(camera)" 'granted=true'
 sh_ input keyevent HOME; sleep 1
 sh_ cmd statusbar expand-settings; sleep 3
 check "there is a gear" tap_desc 'Open settings'

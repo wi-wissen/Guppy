@@ -308,6 +308,9 @@ def monitor():
         return
     number = max(displays(), key=int)
     time.sleep(3)
+    # Chrome's welcome and its questions lie over a darkened screen. The emulator lets a file switch them off.
+    shell("echo '_ --disable-fre --no-first-run' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line;"
+          f"pm grant {TEST_APP} android.permission.POST_NOTIFICATIONS; am force-stop {TEST_APP}")
     shell(f"am start --display {number} -a android.intent.action.VIEW -d http://{NOWHERE}/ -p {TEST_APP}")
     if not check("an app is open on it", until(light, 30), seen):
         for line in shell("dumpsys activity activities | grep -E 'Display #|ResumedActivity|mFocusedApp'; dumpsys window windows | grep -E 'Window #|mDisplayId|mDimAmount|dimAmount|mHasSurface=true';"
