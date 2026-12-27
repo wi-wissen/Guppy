@@ -141,6 +141,10 @@ class AppCatalog(
         null
     }
 
+    /** Also of this app, which stands for "Meine Dateien" in a kiosk. */
+    fun icon(packageName: String): Drawable? =
+        if (packageName == context.packageName) context.applicationInfo.loadIcon(packages) else load(packageName)?.icon
+
     /** The app a notification comes from. */
     fun noticeApp(packageName: String): NoticeApp = load(packageName)
         ?.let { NoticeApp(it.label, AppIcons(context, NOTICE_ICON).of(it.packageName, it.icon).icon.asImageBitmap()) } ?: NoticeApp(packageName, null)

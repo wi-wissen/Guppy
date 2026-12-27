@@ -43,9 +43,17 @@ class AppIcons(private val context: Context, private val size: Int = 192) {
     /** [name]: the package of the app, or the host of a website. */
     fun of(name: String, drawable: Drawable): AppIcon {
         val layers = (drawable as? AdaptiveIconDrawable)?.let(::Adaptive) ?: old(drawable)
-        val full = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        Canvas(full).withClip(iconOutline(size.toFloat())) { layers.draw(this) }
-        return AppIcon(full, own(drawable) ?: drawn(name) ?: computed(layers))
+        return AppIcon(shaped(layers), own(drawable) ?: drawn(name) ?: computed(layers))
+    }
+
+    /** Only the icon, [size] x [size], ARGB. */
+    fun pixels(drawable: Drawable): IntArray {
+        val icon = shaped((drawable as? AdaptiveIconDrawable)?.let(::Adaptive) ?: old(drawable))
+        return IntArray(size * size).also { icon.getPixels(it, 0, size, 0, 0, size, size) }
+    }
+
+    private fun shaped(layers: Layers): Bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { icon ->
+        Canvas(icon).withClip(iconOutline(size.toFloat())) { layers.draw(this) }
     }
 
     private interface Layers {

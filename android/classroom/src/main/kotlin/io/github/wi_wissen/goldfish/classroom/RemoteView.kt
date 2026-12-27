@@ -4,6 +4,7 @@ package io.github.wi_wissen.goldfish.classroom
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.io.IOException
 
 /** The large view of one device. It connects again by itself until it is closed. */
@@ -48,7 +49,7 @@ public class RemoteView internal constructor(
                     if (closed) return opened.close()
                     RfbClient(opened.input, opened.output, jpeg) { picture ->
                         mutableFrame.value = picture
-                        if (!closed) mutableStatus.value = Status.OPEN
+                        become(Status.OPEN)
                     }.also { client = it }.run()
                 }
             } catch (_: IOException) {
@@ -58,10 +59,13 @@ public class RemoteView internal constructor(
             connection?.close()
             synchronized(input) { keys.clear(); mask = 0 }
             if (closed) return
-            mutableStatus.value = Status.CONNECTING
+            become(Status.CONNECTING)
             try { Thread.sleep(RETRY_MILLIS) } catch (_: InterruptedException) { }
         }
     }
+
+    /** Closed is the end: whoever closes it in this moment has the last word. */
+    private fun become(status: Status) = mutableStatus.update { if (it == Status.CLOSED) it else status }
 
     private inline fun send(block: (RfbClient) -> Unit) {
         val client = client ?: return

@@ -96,7 +96,8 @@ class ModelsTest {
                 listOf("https://anton.app", "https://lernsax.example.org/start?school=1"),
             ),
         )
-        assertEquals(listOf("Klassenarbeit", "Lesezeit"), config.appSets.map { it.name })
+        assertEquals(listOf("Klassenarbeit", "Lesezeit", "Nur Übungsseiten"), config.appSets.map { it.name })
+        assertEquals("websites alone are a list too", listOf("https://anton.app/", "https://mathe.example.org"), config.appSets.last().items)
         assertEquals(false, valid<AndroidConfig>("android-home-only.json").home?.allApps)
         assertEquals(HomeLayout(), valid<AndroidConfig>("android-home-empty.json").home)
         assertEquals(null, AndroidConfig().home)
