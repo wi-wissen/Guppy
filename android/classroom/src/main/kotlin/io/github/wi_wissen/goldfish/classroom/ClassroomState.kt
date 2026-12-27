@@ -80,8 +80,10 @@ public data class ClassroomDevice(
     val features: Set<Feature> = Feature.LEGACY,
     val locked: Boolean = false,
     val blocks: Set<Block> = emptySet(),
-    val kiosk: List<String> = emptyList(),
+    /** What it is restricted to. */
+    val kiosk: Restriction = Restriction.NONE,
     val kioskApps: List<KioskApp> = emptyList(),
+    val kioskOffers: KioskOffers = KioskOffers(),
     val sign: Sign? = null,
     /** 1, 2, … in the order the signs came. */
     val signOrder: Int? = null,

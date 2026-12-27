@@ -84,9 +84,17 @@ class ClassroomTest {
         assertEquals(setOf("$room-10", "$room-2", "$room-3"), teacher.reset().toSet())
         assertEquals(emptyList<String>(), teacher.powerOff())
         assertEquals("reset", pupils[2].device.next())
-        assertEquals(listOf("$room-3"), teacher.kiosk(listOf("$room-3"), listOf("org.example.maths"), 30))
-        teacher.device("$room-3", "kiosk") { it.kiosk == listOf("org.example.maths") }
+        assertEquals(listOf("$room-3"), teacher.kiosk(listOf("$room-3"), Restriction(listOf("org.example.maths", "org.unknown")), 30))
+        teacher.device("$room-3", "kiosk") { it.kiosk == Restriction(listOf("org.example.maths")) }
         assertEquals("kiosk [org.example.maths] 30", pupils[2].device.next())
+        assertEquals(KIOSK_OFFERS, teacher.device("$room-3").kioskOffers)
+        assertEquals(listOf("$room-3"), teacher.kiosk(listOf("$room-3"), Restriction(set = "Klassenarbeit"), 30))
+        assertEquals("kiosk [] Klassenarbeit 30", pupils[2].device.next())
+        teacher.device("$room-3", "the set") { it.kiosk == Restriction(listOf("org.example.text"), set = "Klassenarbeit") }
+        assertEquals(emptyList<String>(), teacher.kiosk(listOf("$room-3"), Restriction(set = "Abitur"), 30)) // not sent: nobody has it
+        assertEquals(listOf("$room-3"), teacher.kiosk(listOf("$room-3"), Restriction.NONE, 30))
+        assertEquals("kiosk [] 30", pupils[2].device.next())
+        teacher.device("$room-3", "the end") { it.kiosk.isEmpty }
         teacher.setRoom(RoomSwitch.Blocked(Block.WEBFILTER), true)
         assertTrue("wikipedia" in pupils[2].device.next())
         eventually("filtered") { teacher.state.value.devices.all { Block.WEBFILTER in it.blocks }.takeIf { it } }

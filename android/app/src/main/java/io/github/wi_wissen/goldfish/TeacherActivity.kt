@@ -23,6 +23,7 @@ import io.github.wi_wissen.goldfish.classroom.Connection
 import io.github.wi_wissen.goldfish.classroom.Feature
 import io.github.wi_wissen.goldfish.classroom.PictureState
 import io.github.wi_wissen.goldfish.classroom.RemoteView
+import io.github.wi_wissen.goldfish.classroom.Restriction
 import io.github.wi_wissen.goldfish.classroom.RoomSwitch
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ViewMode
@@ -173,7 +174,7 @@ class TeacherActivity : ComponentActivity() {
             override fun powerOff(names: Collection<String>?) = background { classroom.powerOff(names) }
             override fun wake(names: Collection<String>?) = background { classroom.wake(names) }
             override fun kiosk(names: Collection<String>?, packages: List<String>) =
-                background { classroom.kiosk(names, packages, KIOSK_MINUTES) }
+                background { classroom.kiosk(names, Restriction(packages), KIOSK_MINUTES) }
 
             private fun background(action: () -> Unit) {
                 sending.launch { action() }

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.IntSize
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import io.github.wi_wissen.goldfish.classroom.Restriction
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.classroom.ClassroomDevice
 import io.github.wi_wissen.goldfish.classroom.ClassroomState
@@ -83,7 +84,7 @@ class ClassroomScreenTest {
         device(3) { copy(platform = "goldfish", features = Feature.LEGACY, user = "Mia Muster") },
         device(4) { copy(locked = true, blocks = setOf(Block.INTERNET, Block.LOCALSEND)) }, device(5) { copy(mark = Mark.RESTARTED) },
         device(6) { copy(picture = PictureState.OFF) }, device(7) { copy(connection = Connection.CONNECTING, picture = PictureState.STARTING) },
-        device(8) { copy(kiosk = listOf("org.geogebra")) }, device(9) { copy(sign = Sign.DONE, signOrder = 2) },
+        device(8) { copy(kiosk = Restriction(listOf("org.geogebra"))) }, device(9) { copy(sign = Sign.DONE, signOrder = 2) },
         device(10) { copy(connection = Connection.GONE, canWake = true, platform = "goldfish", features = Feature.LEGACY) },
     )
     private val room = ClassroomState(

@@ -146,6 +146,17 @@ class LinkInteropTest {
         send("cmd" to "kiosk", "packages" to listOf("org.example.maths"), "minutes" to 45)
         state("kiosk", listOf("org.example.maths"))
         assertEquals("kiosk [org.example.maths] 45", device.next())
+        if ("kiosk_command" in File(Goldfish.classroom, "goldfish-classroom-link").readText()) {
+            send("cmd" to "kiosk", "set" to "Klassenarbeit", "minutes" to 45)
+            state("kiosk_set", "Klassenarbeit")
+            assertEquals("kiosk [] Klassenarbeit 45", device.next())
+            send("cmd" to "kiosk", "home" to true)
+            state("kiosk_home", true)
+            assertEquals("kiosk [] home 60", device.next())
+            send("cmd" to "kiosk", "packages" to emptyList<String>(), "addresses" to listOf("https://anton.example/a?b=1"))
+            state("kiosk_addresses", listOf("https://anton.example/a?b=1"))
+            assertEquals("kiosk [] [https://anton.example/a?b=1] 60", device.next())
+        }
         send("cmd" to "reset")
         assertEquals("reset", device.next())
     }

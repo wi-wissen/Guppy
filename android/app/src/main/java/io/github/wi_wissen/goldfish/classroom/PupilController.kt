@@ -196,7 +196,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
 
     private fun PupilService.follow(rule: ScreenRule) {
         lockChanged(rule.screenLocked)
-        kioskChanged(if (rule.kioskUntil == null) emptyList() else rule.kiosk.orEmpty().toList())
+        kioskChanged(if (rule.kioskUntil == null) Restriction.NONE else Restriction(rule.kiosk.orEmpty().toList()))
     }
 
     private suspend fun start(pupil: PupilService) {
@@ -230,18 +230,18 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             graph.reset.start()
         }
 
-        override fun setKiosk(packages: List<String>, minutes: Int): List<String> {
-            if (packages.isEmpty()) {
+        override fun setKiosk(wanted: Restriction, minutes: Int): Restriction {
+            if (wanted.isEmpty) {
                 graph.kiosk.endTemporary()
             } else {
                 try {
-                    graph.kiosk.startTemporary(packages, minutes)
+                    graph.kiosk.startTemporary(wanted.packages, minutes)
                 } catch (_: IllegalArgumentException) {
-                    return emptyList() // none of them is installed any more
+                    return Restriction.NONE // none of them is installed any more
                 }
             }
             graph.showHome()
-            return packages
+            return wanted
         }
 
         override fun notifyReboot(seconds: Int) {

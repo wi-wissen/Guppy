@@ -370,7 +370,8 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
             features = Feature.read(header["features"]),
             locked = header["locked"] == true,
             blocks = Block.entries.filterTo(linkedSetOf()) { header[it.id] == true },
-            kiosk = cleanPackages(header["kiosk"]),
+            kiosk = Restriction(cleanPackages(header["kiosk"]), cleanAddresses(header["kiosk_addresses"]), visibleName(header["kiosk_set"]), header["kiosk_home"] == true),
+            kioskOffers = KioskOffers.read(header["kiosk_offers"]),
             kioskApps = (header["kiosk_apps"] as? List<*>).orEmpty().take(MAX_KIOSK_APPS).mapNotNull { entry ->
                 val app = entry as? Map<*, *>
                 cleanPackages(listOf(app?.get("package"))).firstOrNull()?.let { KioskApp(it, cleanText(app?.get("name"), 40).ifEmpty { it }) }
@@ -481,9 +482,17 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     /** Android only: the same as at the start, without a restart. */
     public fun reset(names: Collection<String>? = null): List<String> = tell(names, Feature.RESET, "cmd" to "reset")
 
-    /** Android only: nothing but [packages] for [minutes]; none ends it. */
-    public fun kiosk(names: Collection<String>?, packages: List<String>, minutes: Int): List<String> =
-        tell(names, Feature.KIOSK, "cmd" to "kiosk", "packages" to cleanPackages(packages), "minutes" to minutes.coerceIn(KIOSK_MINUTES))
+    /**
+     * Android only: nothing but [wanted] for [minutes]; [Restriction.NONE] ends it. A tablet gets only what it offers, and
+     * nothing if it offers none of it: one without [ClassroomDevice.kioskOffers] would take a set for the end. It may
+     * still find nothing of a set installed, then [ClassroomDevice.kiosk] stays empty.
+     */
+    public fun kiosk(names: Collection<String>?, wanted: Restriction, minutes: Int): List<String> = ask(emptyList()) {
+        devices.values.filter { (names == null || it.name in names) && it.connected && Feature.KIOSK in it.data.features }.filter { device ->
+            val own = wanted.within(device.data.kioskApps, device.data.kioskOffers) ?: return@filter false
+            device.tell("cmd" to "kiosk", *own.toWish().toTypedArray(), "minutes" to minutes.coerceIn(KIOSK_MINUTES))
+        }.map { it.name }
+    }
 
     public fun clearSigns(names: Collection<String>? = null) {
         val raised = state.value.devices.filter { it.sign != null && (names == null || it.name in names) }.map { it.name }

@@ -351,12 +351,12 @@ private fun DeviceTile(
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     Text(device.user.ifEmpty { device.name }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                    if (device.blocks.isNotEmpty() || device.kiosk.isNotEmpty()) {
+                    if (device.blocks.isNotEmpty() || !device.kiosk.isEmpty) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             device.blocks.sorted().forEach {
                                 Icon(painterResource(it.icon()), stringResource(it.text()), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (device.kiosk.isNotEmpty()) {
+                            if (!device.kiosk.isEmpty) {
                                 Text(stringResource(R.string.start_kiosk), color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall)
                             }
                         }
@@ -397,7 +397,7 @@ private fun DeviceMenu(device: ClassroomDevice, actions: ClassroomActions, ask: 
                 }
                 HorizontalDivider()
                 if (Feature.KIOSK in device.features) {
-                    if (device.kiosk.isEmpty()) item(R.string.kiosk_one, action = kiosk) else item(R.string.kiosk_end) { actions.kiosk(one, emptyList()) }
+                    if (device.kiosk.isEmpty) item(R.string.kiosk_one, action = kiosk) else item(R.string.kiosk_end) { actions.kiosk(one, emptyList()) }
                 }
                 if (device.sign != null) item(R.string.sign_clear) { actions.clearSigns(one) }
                 Question.entries.filter { it.feature in device.features }.forEach { question -> item(question.button) { ask(question) } }
@@ -460,7 +460,7 @@ private fun ColumnScope.Panel(
         PanelButton(R.string.reboot_all, enabled = Feature.REBOOT in offered) { ask(Question.REBOOT) }
         if (Feature.RESET in offered) PanelButton(R.string.reset_all) { ask(Question.RESET) }
         if (Feature.KIOSK in offered) PanelButton(R.string.kiosk_all, onClick = kiosk)
-        if (state.devices.any { it.kiosk.isNotEmpty() }) PanelButton(R.string.kiosk_end) { actions.kiosk(null, emptyList()) }
+        if (state.devices.any { !it.kiosk.isEmpty }) PanelButton(R.string.kiosk_end) { actions.kiosk(null, emptyList()) }
         if (Feature.POWEROFF in offered) PanelButton(R.string.poweroff_all, danger = true) { ask(Question.POWER_OFF) }
     }
 }

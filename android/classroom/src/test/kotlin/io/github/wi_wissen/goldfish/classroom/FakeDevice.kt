@@ -18,7 +18,15 @@ internal class FakeDevice : PupilDevice {
     }
     override fun reboot() { calls += "reboot" }
     override fun reset() { calls += "reset" }
-    override fun setKiosk(packages: List<String>, minutes: Int): List<String> { calls += "kiosk $packages $minutes"; return packages }
+    override fun setKiosk(wanted: Restriction, minutes: Int): Restriction {
+        val what = listOfNotNull(wanted.packages.toString(), "home".takeIf { wanted.home }, wanted.set.ifEmpty { null }, wanted.addresses.takeIf { it.isNotEmpty() })
+        calls += "kiosk ${what.joinToString(" ")} $minutes"
+        return when {
+            wanted.set == "Leer" -> Restriction.NONE // nothing of it is installed
+            wanted.home || wanted.set.isNotEmpty() -> wanted.copy(packages = listOf("org.example.text"))
+            else -> wanted
+        }
+    }
     override fun notifyReboot(seconds: Int) { calls += "notice $seconds" }
     override fun checkForUpdates() { calls += "update" }
     /** When overview pictures were made, in ns: the service's own pace, however slow the computer is. */
@@ -31,9 +39,10 @@ internal class FakeDevice : PupilDevice {
 }
 
 internal val KIOSK_APPS = listOf(KioskApp("org.example.maths", "Mathe"), KioskApp("org.example.text", "Text"))
+internal val KIOSK_OFFERS = KioskOffers(true, listOf("Klassenarbeit", "Leer"), listOf(KioskPage("https://anton.example/a?b=1", "ANTON")))
 
 internal fun pupilConfig(school: io.github.wi_wissen.goldfish.config.SchoolKey, name: String = "r204-07", boot: String = "1", port: Int = 0, features: Set<Feature> = Feature.ANDROID) =
-    PupilConfig(name, name.substringBefore('-'), name.substringAfter('-'), school, DeviceKey.generate(), boot, features, KIOSK_APPS, port)
+    PupilConfig(name, name.substringBefore('-'), name.substringAfter('-'), school, DeviceKey.generate(), boot, features, KIOSK_APPS, KIOSK_OFFERS, port)
 
 internal fun <T : Any> eventually(what: String, seconds: Int = 6, block: () -> T?): T {
     val end = System.nanoTime() + seconds * 1_000_000_000L
