@@ -160,7 +160,7 @@ class Web(http.server.BaseHTTPRequestHandler):
         if path == "/post-on":
             return self.answer(307, Location=f"{FOREIGN}/posted")
         if path == "/popup":
-            return self.answer(200, page("Popup", "<button onclick=\"opener.postMessage('the popup','*');close()\">Finish</button>"))
+            return self.answer(200, page("Popup", "<button onclick=\"opener.postMessage('the popup','*');window.close()\">Finish</button>"))
         if path == "/frames":
             return self.answer(200, page("Frames", f"<iframe src={VIDEO}/player></iframe>"))
         if path == "/player":
@@ -415,9 +415,7 @@ tap("Username")
 shell("input text mia")
 tap("Password")
 shell("input text geheim")
-buttons = [it for it in nodes() if "Sign in" in it.words]
-if buttons:
-    shell(f"input tap {buttons[-1].x} {buttons[-1].y}")
+shell("input keyevent KEYCODE_ENTER")
 check("and opens it", sees("Secret page", seconds=15), said())
 
 say("With the classroom")

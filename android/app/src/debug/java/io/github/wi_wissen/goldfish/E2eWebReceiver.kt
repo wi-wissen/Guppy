@@ -55,6 +55,7 @@ class E2eWebReceiver : BroadcastReceiver() {
         val found = JSONArray()
         fun add(node: AccessibilityNodeInfo?, depth: Int) {
             if (node == null || depth > 60 || found.length() > 1500) return
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && !node.refresh()) return
             val place = Rect().also(node::getBoundsInScreen)
             if (!place.isEmpty && node.isVisibleToUser) found.put(
                 JSONObject().put("text", node.text?.toString().orEmpty()).put("content-desc", node.contentDescription?.toString().orEmpty())
