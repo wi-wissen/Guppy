@@ -139,9 +139,10 @@ echo '{"version": 1, "wifi": {"ssid": "AndroidWifi", "password": ""}}' | send ne
 printf '{"version": 1, "kiosk": {"enabled": false, "packages": ["%s"]}}' "$VICTIM" | send android.json
 ssh-keygen -q -t ed25519 -N '' -C goldfish-classroom -f "$KEYS/school"
 python3 -c 'import json,sys; print(json.dumps({"version": 1, "private_key": open(sys.argv[1]).read()}))' "$KEYS/school" | send classroom.json
+echo '{"version": 1, "services": [{"name": "E2E", "drives": [{"name": "E2E", "url": "dav://10.0.2.2:8765/", "personal": true}]}]}' | send netdrives.json
 has "an unknown name is refused" "$(echo x | send other.json 2>&1)" 'Exception|rror'
 answer=$(status)
-for file in device admin network android classroom; do has "$file.json is accepted" "$answer" "\"$file.json\":\{\"ok\":true"; done
+for file in device admin network android classroom netdrives; do has "$file.json is accepted" "$answer" "\"$file.json\":\{\"ok\":true"; done
 sh_ am start -n $APP/.HomeActivity >/dev/null; sleep 4; shot 01-setup
 
 traces() {
@@ -157,6 +158,13 @@ traces_gone() {
     local s; s=$(state)
     has "$1: every step worked" "$(field "$s" reset_failures)" '^\[\]$'
     [ "$(field "$s" reset_failures)" = "[]" ] || explain
+}
+
+# A new session begins with the sign-in of "Meine Dateien".
+to_start_screen() {
+    check "the sign-in is offered" until_ 30 on_top FilesActivity
+    sh_ input keyevent HOME
+    check "start screen in front" until_ 30 on_top HomeActivity
 }
 
 say "Finish"
@@ -178,7 +186,7 @@ has "every rule was accepted" "$(field "$s" policy_failures)" '^\[\]$'
 has "only the opened USB rule is missing" "$(field "$s" missing_rules)" "^\['no_debugging_features'\]$"
 hasnot "the status is closed" "$(status)" '"protocol"'
 has "the finish is closed" "$(finish)" 'result=0'
-check "start screen in front" until_ 30 on_top HomeActivity
+to_start_screen
 sleep 3; shot 03-start
 
 say "Protection"
@@ -234,6 +242,7 @@ do_ reset >/dev/null; sleep 1
 reset_again() { [ "$(field "$(state)" reset_time)" != "$before" ] && reset_done; }
 check "ran" until_ 180 reset_again
 traces_gone "on demand"
+to_start_screen
 
 say "Restart"
 traces
@@ -252,7 +261,7 @@ has "still device owner" "$(field "$s" owner)" True
 has "configuration still there" "$(field "$s" name)" '^e2e-01$'
 accessible() { [ "$(field "$(state)" accessibility)" = True ]; }
 check "accessibility service is connected without a touch" until_ 60 accessible
-check "start screen in front" until_ 30 on_top HomeActivity
+to_start_screen
 sleep 2; shot 06-after-restart
 taken=$(do_ capture)
 has "a picture of the screen without a question" "$taken" '^true$'
@@ -260,15 +269,24 @@ has "a picture of the screen without a question" "$taken" '^true$'
 sleep 2
 check "start screen in front again" until_ 20 on_top HomeActivity
 
+# with_python <script> [arguments...]: runs a script that prints the same lines, and counts them
+with_python() {
+    local answer wrong
+    answer=$(timeout 600 python3 "$(dirname "$0")/$1" "${@:2}" 2>&1)
+    printf '%s\n' "$answer"
+    passed=$((passed + $(grep -c '^ok ' <<<"$answer")))
+    wrong=$(grep -c '^FAIL ' <<<"$answer")
+    if grep -q '^Traceback' <<<"$answer"; then wrong=$((wrong + 1)); fi
+    failed=$((failed + wrong))
+    [ "$wrong" -eq 0 ] || explain
+}
+
+say "Meine Dateien"
+with_python files.py
+
 say "Classroom, after the restart"
 adb forward tcp:47100 tcp:47100 >/dev/null
-answer=$(timeout 600 python3 "$(dirname "$0")/classroom.py" "$KEYS/school" e2e-01 "$VICTIM" 2>&1)
-printf '%s\n' "$answer"
-passed=$((passed + $(grep -c '^ok ' <<<"$answer")))
-wrong=$(grep -c '^FAIL ' <<<"$answer")
-if grep -q '^Traceback' <<<"$answer"; then wrong=$((wrong + 1)); fi
-failed=$((failed + wrong))
-[ "$wrong" -eq 0 ] || explain
+with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM"
 shot 07-after-classroom
 until_ 60 reset_done
 
