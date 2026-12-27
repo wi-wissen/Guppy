@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -92,15 +93,19 @@ class GuppyAccessibilityService : AccessibilityService() {
             val text = if (graph.kiosk.filesAllowed) R.string.kiosk_not_listed else R.string.kiosk_no_files
             Toast.makeText(this@GuppyAccessibilityService, text, Toast.LENGTH_LONG).show()
             performGlobalAction(GLOBAL_ACTION_BACK)
-            repeat(TRIES) {
-                delay(QUIET_MS)
-                when (appInFront()) {
-                    chooser -> performGlobalAction(GLOBAL_ACTION_BACK)
-                    null -> Unit // no answer: another "back" could end the app of the exam
-                    else -> return@launch
+            val gone = withTimeoutOrNull(CLOSING_MS) {
+                while (true) {
+                    delay(QUIET_MS)
+                    when (appInFront()) {
+                        chooser -> performGlobalAction(GLOBAL_ACTION_BACK)
+                        null -> Unit // no answer: another "back" could end the app of the exam
+                        else -> break
+                    }
                 }
+                true
             }
-            performGlobalAction(GLOBAL_ACTION_HOME)
+            // Pictures must not stay in sight. The app of the exam goes on behind the start screen.
+            if (gone == null) performGlobalAction(GLOBAL_ACTION_HOME)
         }
     }
 
@@ -265,6 +270,9 @@ class GuppyAccessibilityService : AccessibilityService() {
         private const val UNWANTED_MS = 5_000L
         private const val ANSWER_MS = 3_000L // a picture takes some tenths of a second
         private const val TRIES = 10
+
+        /** For "back" to close the choice of pictures; on a slow tablet it does not always arrive. */
+        private const val CLOSING_MS = 1_500L
         private const val SOON_MS = 500L
         private const val PATIENT_MS = 6_000L // longer than Android itself waits
         private val current = MutableStateFlow<GuppyAccessibilityService?>(null)

@@ -102,15 +102,20 @@ def files_open(seconds=6):
     return until(lambda: on_top("documentsui"), seconds)
 
 
+stayed = []  # what elsewhere() has seen last
+
+
 def elsewhere(seconds=8, allowed=()):
     """Something else than the app of the exam, Guppy and the note of Android that refuses it, and it stays. The choice
     of pictures up to Android 14 can only be closed again."""
     since, end_of_wait = None, time.monotonic() + seconds
+    stayed.clear()
     while since or time.monotonic() < end_of_wait:
         now = front()
         if not now or any(it in now for it in (EXAM, f"{APP}/", " android/", *allowed)):
             since = None
         elif since and time.monotonic() - since > 3:
+            stayed.append(now)
             return True
         else:
             since = since or time.monotonic()
@@ -179,7 +184,7 @@ check('no "Meine Dateien"', not find("My files", "Meine Dateien"), said())
 shot("exam-start")
 for how in ("open", "create", "tree", "content", "image", "pick", "gallery", "drive"):
     ask(how)
-    check(f"no files when the app asks to {how}", not elsewhere(), front())
+    check(f"no files when the app asks to {how}", not elsewhere(), (stayed, front(), shell("logcat -d -v time -s Guppy:* | tail -5")))
     shot(f"exam-{how}")
     shell("input keyevent HOME")
     time.sleep(1)

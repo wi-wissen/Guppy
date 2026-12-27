@@ -638,7 +638,7 @@ jobs:
           ram-size: 4096M
           disk-size: 8G
           force-avd-creation: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back ${{ matrix.test == 'exam' && 'emulated' || 'none' }}
           disable-animations: true
           script: ./android/e2e/${{ matrix.test }}.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
