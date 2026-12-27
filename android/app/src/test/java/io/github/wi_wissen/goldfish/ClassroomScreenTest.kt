@@ -113,10 +113,7 @@ class ClassroomScreenTest {
         if (it.picture == PictureState.OK) pictures[it.seat.toInt() % pictures.size] else null
     }
 
-    private fun shot(name: String, content: @Composable () -> Unit) {
-        compose.setContent { GuppyTheme(content = content) }
-        save(name)
-    }
+    private fun shot(name: String, content: @Composable () -> Unit) = compose.bothLooks(name.removeSuffix("-dark"), content)
 
     private fun save(name: String) {
         compose.waitForIdle()

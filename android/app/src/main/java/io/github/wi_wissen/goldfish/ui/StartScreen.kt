@@ -240,7 +240,7 @@ fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, 
                 })
             }
             if (state.backdrop != null) Image(state.backdrop.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            val aside = if (!drawer.isThere && folder == null) Modifier else Modifier.clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
+            val aside = if (!drawer.isThere && folder == null && !quick) Modifier else Modifier.clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
             Box(
                 Modifier.fillMaxSize().then(swipes).then(presses).then(aside).graphicsLayer {
                     scaleX = 1 - AWAY * drawer.part

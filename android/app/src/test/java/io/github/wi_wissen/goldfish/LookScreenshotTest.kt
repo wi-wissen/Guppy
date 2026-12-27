@@ -138,12 +138,11 @@ class LookScreenshotTest {
 
     @Test fun startQuick() = openedShot("look-start-quick") { StartScreen(it, StartActions(), quickOpen = true) }
 
-    @Test @Config(qualifiers = PORTRAIT_DARK, fontScale = 2f)
+    @Test @Config(qualifiers = PORTRAIT, fontScale = 2f)
     fun startQuickLargeText() = openedShot("look-start-quick-large-text") { StartScreen(it, StartActions(), quickOpen = true) }
 
-    private fun openedShot(name: String, content: @Composable (StartState) -> Unit) {
-        compose.setContent { Themed(Look()) { dark -> content(start.copy(user = "mia.muster", controls = SETTINGS.controls, ownQuickSettings = true, backdrop = pictures.backdrop(Look().picture, dark))) } }
-        save(name)
+    private fun openedShot(name: String, content: @Composable (StartState) -> Unit) = compose.bothLooks(name) {
+        content(start.copy(user = "mia.muster", controls = SETTINGS.controls, ownQuickSettings = true, backdrop = pictures.backdrop(Look().picture, isSystemInDarkTheme())))
     }
 
     private val opened = mutableListOf<String>()
@@ -257,22 +256,19 @@ class LookScreenshotTest {
         save("look-appearance-reading")
     }
 
-    private fun settings(name: String, section: SettingsSection?, dark: Boolean = false) {
-        compose.setContent { GuppyTheme(dark) { SettingsScreen(SETTINGS, SettingsActions(), start = section) { } } }
-        save(name)
-    }
+    private fun settings(name: String, section: SettingsSection?) = compose.bothLooks(name) { SettingsScreen(SETTINGS, SettingsActions(), start = section) { } }
 
     @Test @Config(qualifiers = PORTRAIT)
     fun settingsPortrait() = settings("settings-portrait", null)
 
     @Test fun settingsAbout() = settings("settings-about", SettingsSection.ABOUT)
 
-    @Test fun settingsAccountDark() = settings("settings-account-dark", SettingsSection.ACCOUNT, dark = true)
+    @Test fun settingsAccount() = settings("settings-account", SettingsSection.ACCOUNT)
 
     @Test fun controls() = settings("settings-controls", SettingsSection.CONTROLS)
 
-    @Test @Config(qualifiers = PORTRAIT_DARK, fontScale = 2f)
-    fun controlsLargeText() = settings("settings-controls-large-text", SettingsSection.CONTROLS, dark = true)
+    @Test @Config(qualifiers = PORTRAIT, fontScale = 2f)
+    fun controlsLargeText() = settings("settings-controls-large-text", SettingsSection.CONTROLS)
 
     @Test
     fun `setting sound, brightness and rotation`() {

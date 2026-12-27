@@ -1,30 +1,16 @@
 package io.github.wi_wissen.goldfish
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import io.github.wi_wissen.goldfish.classroom.Block
-import io.github.wi_wissen.goldfish.controls.ControlsState
-import io.github.wi_wissen.goldfish.classroom.Frame
-import io.github.wi_wissen.goldfish.classroom.ShowMode
-import io.github.wi_wissen.goldfish.classroom.ShownPicture
-import io.github.wi_wissen.goldfish.classroom.Sign
-import io.github.wi_wissen.goldfish.ui.MissingRight
-import io.github.wi_wissen.goldfish.ui.NewPasswordScreen
-import io.github.wi_wissen.goldfish.ui.RebootNotice
-import io.github.wi_wissen.goldfish.ui.ServerView
-import io.github.wi_wissen.goldfish.ui.ShownScreen
-import io.github.wi_wissen.goldfish.ui.ShownWindow
-import io.github.wi_wissen.goldfish.ui.SignMenu
-import io.github.wi_wissen.goldfish.ui.ViewedPill
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -33,13 +19,22 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.apps.AppResult
+import io.github.wi_wissen.goldfish.classroom.Block
+import io.github.wi_wissen.goldfish.classroom.Frame
+import io.github.wi_wissen.goldfish.classroom.ShowMode
+import io.github.wi_wissen.goldfish.classroom.ShownPicture
+import io.github.wi_wissen.goldfish.classroom.Sign
+import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.devicetest.TestItem
 import io.github.wi_wissen.goldfish.devicetest.TestResult
 import io.github.wi_wissen.goldfish.devicetest.TestVerdict
+import io.github.wi_wissen.goldfish.look.Picture
+import io.github.wi_wissen.goldfish.look.Pictures
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.reset.ResetStepId
 import io.github.wi_wissen.goldfish.ui.AdminActions
@@ -55,14 +50,22 @@ import io.github.wi_wissen.goldfish.ui.KioskChoice
 import io.github.wi_wissen.goldfish.ui.LockScreen
 import io.github.wi_wissen.goldfish.ui.LoginMessage
 import io.github.wi_wissen.goldfish.ui.LoginScreen
+import io.github.wi_wissen.goldfish.ui.MissingRight
+import io.github.wi_wissen.goldfish.ui.NewPasswordScreen
+import io.github.wi_wissen.goldfish.ui.RebootNotice
+import io.github.wi_wissen.goldfish.ui.ServerView
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
+import io.github.wi_wissen.goldfish.ui.ShownScreen
+import io.github.wi_wissen.goldfish.ui.ShownWindow
+import io.github.wi_wissen.goldfish.ui.SignMenu
 import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
-import io.github.wi_wissen.goldfish.ui.StartTile
 import io.github.wi_wissen.goldfish.ui.StuckScreen
+import io.github.wi_wissen.goldfish.ui.ViewedPill
 import io.github.wi_wissen.goldfish.ui.WithoutDrivesScreen
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -80,10 +83,11 @@ private const val PORTRAIT = "de-w600dp-h960dp-port-mdpi"
 class ScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun shot(name: String, content: @Composable () -> Unit) {
-        compose.setContent { GuppyTheme(content = content) }
-        save(name)
-    }
+    /** The picture behind the icons has a dark side too. */
+    @Composable
+    private fun StartState.here() = copy(backdrop = Pictures(ApplicationProvider.getApplicationContext()).backdrop(Picture.Collection("tones"), isSystemInDarkTheme()))
+
+    private fun shot(name: String, content: @Composable () -> Unit) = compose.bothLooks(name.removeSuffix("-dark"), content)
 
     private fun save(name: String) {
         compose.waitForIdle()
@@ -130,12 +134,12 @@ class ScreenshotTest {
         ),
     )
 
-    @Test fun start() = shot("start") { StartScreen(start, StartActions()) }
+    @Test fun start() = shot("start") { StartScreen(start.here(), StartActions()) }
 
     @Test
     @Config(qualifiers = PORTRAIT)
     fun startKiosk() = shot("start-kiosk-portrait") {
-        StartScreen(start.copy(kiosk = true, settings = false, kioskUntil = "10:30", apps = start.apps.take(2), bookmarks = emptyList()), StartActions())
+        StartScreen(start.copy(kiosk = true, settings = false, kioskUntil = "10:30", apps = start.apps.take(2), bookmarks = emptyList()).here(), StartActions())
     }
 
     private val desktop = start.copy(desktop = true, files = true, user = "mia.muster", blocks = setOf(Block.INTERNET), pinned = 4)
@@ -150,15 +154,15 @@ class ScreenshotTest {
         assertEquals(1, set)
     }
 
-    @Test fun desktop() = shot("desktop") { DesktopScreen(desktop, StartActions()) }
+    @Test fun desktop() = shot("desktop") { DesktopScreen(desktop.here(), StartActions()) }
 
     @Test
     @Config(qualifiers = TABLET_DARK)
-    fun desktopMenu() = shot("desktop-menu-dark") { DesktopScreen(desktop.copy(user = null), StartActions(), menuOpen = true) }
+    fun desktopMenu() = shot("desktop-menu-dark") { DesktopScreen(desktop.copy(user = null).here(), StartActions(), menuOpen = true) }
 
     private val sound = ControlsState(sound = 6, brightness = 0.7f, rotates = true, wifi = ControlsState.Wifi.INTERNET, battery = 82)
 
-    @Test fun desktopPanel() = shot("desktop-panel") { DesktopScreen(desktop.copy(controls = sound, settings = true), StartActions(), panelOpen = true) }
+    @Test fun desktopPanel() = shot("desktop-panel") { DesktopScreen(desktop.copy(controls = sound, settings = true).here(), StartActions(), panelOpen = true) }
 
     @Test
     fun desktopPanelAtTheClock() {
@@ -181,9 +185,9 @@ class ScreenshotTest {
         compose.onNodeWithText("phyphox").assertDoesNotExist()
     }
 
-    @Test fun startTeacher() = shot("start-teacher") { StartScreen(start.copy(teacher = true, lockMissing = true, classroom = true), StartActions()) }
+    @Test fun startTeacher() = shot("start-teacher") { StartScreen(start.copy(teacher = true, lockMissing = true, classroom = true).here(), StartActions()) }
 
-    @Test fun startEmpty() = shot("start-empty") { StartScreen(start.copy(apps = emptyList(), bookmarks = emptyList()), StartActions()) }
+    @Test fun startEmpty() = shot("start-empty") { StartScreen(start.copy(apps = emptyList(), bookmarks = emptyList()).here(), StartActions()) }
 
     @Test
     fun resetAsksFirst() {
@@ -262,7 +266,7 @@ class ScreenshotTest {
 
     @Test fun shownWindow() = shot("classroom-shown-window") {
         Box {
-            StartScreen(start, StartActions())
+            StartScreen(start.here(), StartActions())
             Box(Modifier.align(Alignment.CenterEnd).size(560.dp, 398.dp)) {
                 ShownWindow(ShownPicture(picture(), ShowMode.WINDOW, "r204-00"), Modifier) {}
             }
@@ -324,4 +328,11 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = PORTRAIT)
     fun adminPortrait() = page(AdminSection.DEVICE, "admin-device-portrait")
+
+    /** The measurement itself: grey on white is found. */
+    @Test
+    fun `pale text is found`() {
+        val found = runCatching { compose.bothLooks("pale") { Text("Kaum zu lesen", Modifier.background(Color.White).padding(8.dp), color = Color(0xFF9A9A9A)) } }.exceptionOrNull()
+        assertTrue("$found", "light: Kaum zu lesen" in found?.message.orEmpty())
+    }
 }
