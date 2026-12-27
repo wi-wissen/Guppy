@@ -120,7 +120,7 @@ class InputInjector(private val service: AccessibilityService) {
                     dispatch(gesture, step)
                 }
             }
-            main.postDelayed(instead, if (known != null) SEARCH_AFTER_PRESS_MS else SEARCH_MS)
+            main.postDelayed(instead, if (action == AccessibilityAction.ACTION_LONG_CLICK) SEARCH_LONG_MS else SEARCH_MS)
             there.entry.thenAcceptAsync({ entry ->
                 // Meanwhile another page may have come to the front, for example the lock page.
                 if (entry == null || action !in entry.actionList || !target.isStillThere(entry, there.display, x, y)) {
@@ -286,8 +286,9 @@ class InputInjector(private val service: AccessibilityService) {
         const val TAP_MS = 60L
         const val LONG_PRESS_MS = 700L
         const val SCROLL_MS = 120L
-        const val SEARCH_MS = 150L
-        const val SEARCH_AFTER_PRESS_MS = 50L
+        // Mostly the answer is there at once. On a slow tablet a late click is better than a gesture that does nothing.
+        const val SEARCH_MS = 250L
+        const val SEARCH_LONG_MS = LONG_PRESS_MS
         const val LOST_MS = 2_000L
         val EVERYWHERE = setOf(SpecialKey.BACK, SpecialKey.HOME, SpecialKey.RECENTS)
         const val TAG = "GuppyTap" // "setprop log.tag.GuppyTap DEBUG" tells how long the search takes

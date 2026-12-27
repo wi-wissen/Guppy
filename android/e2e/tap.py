@@ -118,7 +118,7 @@ how = decided()
 print(f"      {how}")
 waits = sorted(int(line.split()[-2]) for line in how)
 check("by gesture", len(how) == 10 and all(line.startswith("gesture") for line in how), how)
-# The app waits 50 ms at most. What comes on top is the load of this computer, which every gesture has to bear.
+# The app waits 250 ms at most. What comes on top is the load of this computer, which every gesture has to bear.
 check("in the middle at once when the button is let go", len(waits) == 10 and waits[5] < 30, how)
 view.press(1, view.width / 2, view.height * .18)  # the field, and at once a word and Enter
 for keysym in (*map(ord, "abc"), 0xff0d):
