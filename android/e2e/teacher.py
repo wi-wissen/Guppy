@@ -98,7 +98,11 @@ until(reset_done, 60)
 
 def skip_sign_in():
     """With a network drive a session begins with the page for the sign-in, on every tablet."""
-    return sees("Continue without signing in", seconds=60) and tap("Continue without signing in")
+    if not sees("Continue without signing in", "Username", seconds=60):
+        return False
+    if "mInputShown=true" in shell("dumpsys input_method | grep -o 'mInputShown=[a-z]*'"):
+        shell("input keyevent BACK")  # after the PIN Android's keyboard is up, and the button is below it
+    return tap("Continue without signing in")
 
 
 check("the sign-in can be skipped", skip_sign_in(), said())
@@ -276,11 +280,15 @@ def is_clean():
     return "yes" not in shell(f"test -e /data/data/{KEEPER}/files/of-mia -o -e /sdcard/Download/of-mia.txt && echo yes")
 
 
-def works_again(when):
+def works_again(when, since=None):
+    """[since]: when somebody could begin, to tell how long a teacher waits."""
+    since = since or time.monotonic()
     check(f"{when}: nothing of the person is left", until(reset_done, 180) and is_clean(), state())
+    empty = time.monotonic() - since
     check(f"{when}: the lock of the school stays", state().get("screen_lock") is True, state())
     check(f"{when}: the sign-in comes first and can be skipped", skip_sign_in(), said())
     check(f"{when}: the classroom opens and finds the device", tap("Classroom") and sees("r900-07", seconds=60), said())
+    print(f"note  {when}: empty after {empty:.0f} s, the classroom with its device after {time.monotonic() - since:.0f} s", flush=True)
     shot("teacher-7-" + when.replace(" ", "-"))
     tap("Close")
 
@@ -300,7 +308,7 @@ time.sleep(2)
 shell("input keyevent WAKEUP")
 until(lambda: state().get("resetting"), 20)
 unlock()
-works_again("on a new day")
+works_again("on a new day", time.monotonic())
 
 check("somebody leaves something", use())
 boot = boot_count()
@@ -310,10 +318,11 @@ adb("wait-for-device")
 until(lambda: shell("getprop sys.boot_completed").strip() == "1" and boot_count() > boot, 240)
 time.sleep(5)
 check("the lock of the school opens", unlock())
+unlocked = time.monotonic()
 reconnect(boot + 1)
 shell("svc wifi disable")
 until(own_address, 30)
-works_again("after a restart")
+works_again("after a restart", unlocked)
 
 say("The end")
 tap("Classroom")
