@@ -43,4 +43,4 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: python3 trial/rights/zoom.py owner.apk
+          script: python3 trial/rights/keyboard.py
