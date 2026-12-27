@@ -8,7 +8,10 @@ Everything runs in the ADB shell (uid 2000). Protocol version: 1.
 The commands of the specification, in this order: `dumpsys account`, `pm list users`,
 `dpm list-owners`; install the APK; `dpm set-device-owner APP/.admin.AdminReceiver`;
 `cmd appops set APP PROJECT_MEDIA allow`; `cmd appops set APP MANAGE_EXTERNAL_STORAGE allow`;
-`pm grant APP android.permission.WRITE_SECURE_SETTINGS`.
+`pm grant APP android.permission.WRITE_SECURE_SETTINGS`;
+`cmd notification allow_listener APP/.notices.NoticeListener`.
+The last one lets the app read the notifications of the apps a school allows (`notifications` in `android.json`). The setup
+goes on if it fails; `settings get secure enabled_notification_listeners` shows whether it worked. The others must hold.
 A retry must accept a step that is already done (APP is already device owner).
 For some seconds after a start, Android 16 refuses `dpm set-device-owner` with "there are already some accounts"
 although `dumpsys account` lists none (seen on an emulator, API 36). Repeat the command for up to 30 seconds.
