@@ -26,6 +26,8 @@ data class Notice(
     /** Names of the buttons, with their places in Android's list. */
     val actions: List<Action> = emptyList(),
     val opens: Boolean = false,
+    /** Belongs to something that is going on, such as a download: only the app takes it away. */
+    val stays: Boolean = false,
 ) {
     data class Action(val at: Int, val name: String)
 }
@@ -138,9 +140,13 @@ class Notices(private val screen: StateFlow<ScreenRule>, private val scope: Coro
 
     /** Swiped away in the list. */
     fun dismiss(notice: Notice) {
+        if (notice.stays) return hide(notice.key)
         remove(notice.key)
         source?.remove(notice.key)
     }
+
+    /** All that a person sees in the list, not what a kiosk hides at the moment. */
+    fun dismissAll() = list.value.forEach(::dismiss)
 
     private fun mayShow(rule: ScreenRule, notice: Notice) = rule.kiosk?.contains(notice.app) ?: true
 

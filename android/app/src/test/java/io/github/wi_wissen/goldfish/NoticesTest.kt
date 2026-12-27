@@ -150,6 +150,28 @@ class NoticesTest {
     }
 
     @Test
+    fun `all at once goes what the list shows, but nothing that is going on`() = runTest {
+        val notices = notices()
+        val removed = mutableListOf<String>()
+        notices.source = object : NoticeSource {
+            override fun open(key: String) = Unit
+            override fun press(key: String, action: Int) = Unit
+            override fun remove(key: String) { removed += key }
+        }
+        listOf(notice("a"), notice("b"), notice("going on").copy(stays = true)).forEach { notices.post(it, alert = false) }
+        screen.value = ScreenRule(kiosk = setOf("org.game"))
+        runCurrent()
+        notices.dismissAll()
+        assertEquals("the kiosk hides them", emptyList<String>(), removed)
+        screen.value = ScreenRule()
+        runCurrent()
+        notices.dismissAll()
+        runCurrent()
+        assertEquals(setOf("a", "b"), removed.toSet())
+        assertEquals(listOf("going on"), notices.list.value.map { it.key })
+    }
+
+    @Test
     fun `the sound is short and quiet at both ends`() {
         val samples = NoticeSound.samples
         assertTrue(samples.size < 22_050 / 2)

@@ -114,7 +114,7 @@ class NoticeListener : NotificationListenerService(), NoticeSource {
             .map { (at, action) -> Notice.Action(at, action.title.toString().take(MOST_LETTERS)) }
         return Notice(
             posted.key, posted.packageName, title.take(MOST_LETTERS), text.take(MOST_LETTERS), posted.postTime, actions.take(MOST_ACTIONS),
-            opens = notification.contentIntent != null,
+            opens = notification.contentIntent != null, stays = !posted.isClearable,
         )
     }
 
