@@ -240,6 +240,44 @@ class FilesTest {
     }
 
     @Test
+    fun `search and move`() {
+        setUp()
+        assertNull(signIn())
+        fun search(words: String) = provider.querySearchDocuments("0", words, null as Array<String>?)
+        assertEquals(listOf(id("Physik/Messung.csv")), search("mess").all(Document.COLUMN_DOCUMENT_ID) { getString(it) })
+        assertEquals(emptyList<String>(), search("goldfish").all(Document.COLUMN_DISPLAY_NAME) { getString(it) })
+        val flags = provider.queryRoots(null).all(Root.COLUMN_FLAGS) { getInt(it) }.single()
+        assertTrue("or Android's file app shows no search", flags and Root.FLAG_SUPPORTS_SEARCH != 0)
+
+        assertEquals(id("Physik/Aufsatz.txt"), provider.moveDocument(id("Aufsatz.txt"), id(""), id("Physik")))
+        assertEquals("alt", app.server.files["$own/Physik/Aufsatz.txt"]!!.decodeToString())
+        assertTrue("$own/Aufsatz.txt" !in app.server.files)
+        // Then Android's file app copies it instead, or says so.
+        assertThrows(FileNotFoundException::class.java) { provider.moveDocument(id("Physik"), id(""), id("Physik")) }
+        assertThrows(FileNotFoundException::class.java) { provider.moveDocument(id(""), id(""), id("Physik")) }
+        assertThrows(FileNotFoundException::class.java) {
+            provider.moveDocument(id("Physik/Aufsatz.txt"), id("Physik"), graph.files.documentId("1", DrivePath.ROOT))
+        }
+        provider.openDocument(id("Physik/Aufsatz.txt"), "rw", null).use {
+            assertThrows("an app writes it", FileNotFoundException::class.java) { provider.moveDocument(id("Physik/Aufsatz.txt"), id("Physik"), id("")) }
+            assertThrows("and its folder", FileNotFoundException::class.java) { provider.moveDocument(id("Physik"), id(""), id("Neu")) }
+        }
+        graph.files.end()
+        assertThrows(FileNotFoundException::class.java) { search("mess") }
+    }
+
+    @Test
+    fun `the share menu shows the name of a file and not its address`() {
+        setUp()
+        assertNull(signIn())
+        for (path in listOf("Aufsatz.txt", "Physik/Messung.csv")) {
+            // As Android does where it may not ask for the name.
+            assertEquals(path.substringAfterLast('/'), graph.files.uri("0", DrivePath.parse(path)).path!!.substringAfterLast('/'))
+            assertEquals(path.substringAfterLast('/'), provider.queryDocument(id(path), null).all(Document.COLUMN_DISPLAY_NAME) { getString(it) }.single())
+        }
+    }
+
+    @Test
     fun `a sign-in overtaken by a lock or a reset signs nobody in`() {
         setUp()
         val answered = CountDownLatch(1)
@@ -700,6 +738,31 @@ class FilesTest {
     }
 
     @Test
+    fun `half of a copy is not stored, half of what an app wrote is`() {
+        setUp()
+        assertNull(signIn())
+        val session = graph.files.session.value!!
+        val drive = id("Aufsatz.txt").substringBefore(":").substringAfter("-")
+        lateinit var end: (java.io.IOException?) -> Unit
+        graph.files.uploads.openFile = { file, mode, closed ->
+            end = closed
+            android.os.ParcelFileDescriptor.open(file, mode)
+        }
+        fun breakOff(name: String, isCopy: Boolean) {
+            app.server.files["$own/$name"] = ByteArray(0) // as createDocument leaves it
+            val path = io.github.wi_wissen.goldfish.drives.DrivePath.ROOT.child(name)
+            val opened = graph.files.uploads.open(session, drive, path, "w", isCopy) { session.use(drive) { it.stat(path) } }
+            android.os.ParcelFileDescriptor.AutoCloseOutputStream(opened).use { it.write("halb".toByteArray()) }
+            end(java.io.IOException("the other side is dead"))
+            assertTrue(runBlocking { graph.files.uploads.awaitAll(5_000) })
+        }
+        breakOff("Film.mp4", isCopy = true)
+        assertNull(app.server.files["$own/Film.mp4"])
+        breakOff("Notiz.txt", isCopy = false)
+        assertEquals("halb", app.server.files["$own/Notiz.txt"]!!.decodeToString())
+    }
+
+    @Test
     fun `somebody else saved meanwhile, so both stay`() {
         setUp()
         assertNull(signIn())
@@ -719,7 +782,7 @@ class FilesTest {
 
     private val services = listOf(ServiceChoice("Schulserver", false), ServiceChoice("LernSax", true))
 
-    @Test fun signInScreen() = shot("files-sign-in") { SignInScreen(SignInState(services), {}) { _, _, _ -> } }
+    @Test fun signInScreen() = shot("files-sign-in") { SignInScreen(SignInState(services), {}, {}) { _, _, _ -> } }
 
     @Test
     @Config(qualifiers = "de-w600dp-h960dp-port-night-mdpi", application = TestApp::class)
@@ -729,7 +792,7 @@ class FilesTest {
 
     @Test fun drives() = shot("files-drives") {
         FolderScreen(
-            FolderState(null, "mia.muster", listOf(FileRow("0", "Eigene Dateien", true), FileRow("1", "Klasse 7b", true), FileRow("2", "Tausch", true, "Der Server ist nicht erreichbar. Prüfe die Netzwerkverbindung.", true))),
+            FolderState(null, "mia.muster", listOf(FileRow("0", "Eigene Dateien", true), FileRow("1", "Klasse 7b", true), FileRow("2", "Tausch", true, "Der Server ist nicht erreichbar. Prüfe die Netzwerkverbindung.", true), FileRow("tablet", "Dateien auf diesem Tablet", true))),
             object : FolderActions {},
         )
     }

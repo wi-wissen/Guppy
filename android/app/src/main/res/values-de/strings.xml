@@ -101,8 +101,11 @@
     <string name="app_no_server">Nicht mit einem Schulserver verbunden</string>
     <string name="app_installed">Installiert</string>
     <string name="app_missing">Nicht installiert</string>
+    <string name="kiosk_not_listed">Diese App ist gerade gesperrt.</string>
+    <string name="kiosk_no_files">Dateien und Bilder sind gerade gesperrt.</string>
+    <string name="kiosk_files_gap">Auf diesem Gerät lässt sich die Datei-App nicht anhalten. Apps im Kiosk kommen vielleicht an Dateien.</string>
     <string name="kiosk_on">Nur bestimmte Apps</string>
-    <string name="kiosk_hint">Schüler:innen können nur die gewählten Apps öffnen. Diese Seite bleibt mit dem Admin-Passwort erreichbar.</string>
+    <string name="kiosk_hint">Schüler:innen können nur die gewählten Apps öffnen. Diese Seite bleibt mit dem Admin-Passwort erreichbar. Ohne „Meine Dateien“ können die Apps keine Dateien öffnen oder speichern.</string>
     <string name="kiosk_choose">Mindestens eine App auswählen.</string>
     <string name="kiosk_temporary">Für eine Stunde</string>
     <string name="kiosk_temporary_hint">Startet jetzt mit den gewählten Apps und endet von selbst oder mit einem Neustart.</string>
@@ -239,7 +242,7 @@
     <string name="kiosk_duration">Endet nach</string>
     <string name="kiosk_minutes">%1$d Min.</string>
     <string name="kiosk_not">Nicht eingeschränkt, nichts davon ist dort: %1$s</string>
-    <string name="kiosk_no_files">Ohne „Meine Dateien“ können die Apps keine Dateien öffnen oder speichern.</string>
+    <string name="kiosk_without_files">Ohne „Meine Dateien“ können die Apps keine Dateien öffnen oder speichern.</string>
     <string name="gap_files">Apps kommen vielleicht an Dateien, weil sich die Datei-App nicht anhalten lässt</string>
     <string name="gap_other">der Grund steht auf dem Gerät</string>
     <string name="event_incomplete">%1$s: nicht vollständig gesperrt, %2$s</string>
@@ -288,6 +291,8 @@
     <string name="files_drive">Netzlaufwerk</string>
     <string name="files_empty">Dieser Ordner ist leer.</string>
     <string name="files_folder_up">Nach oben</string>
+    <string name="files_tablet">Dateien auf diesem Gerät</string>
+    <string name="files_search_part">Nicht alles wurde durchsucht. Öffne einen Ordner und suche dort, oder tippe mehr vom Namen.</string>
     <string name="files_new_folder">Neuer Ordner</string>
     <string name="files_new_folder_name">Name des Ordners</string>
     <string name="files_create">Anlegen</string>
@@ -381,6 +386,7 @@
     <string name="right_allow">Erlauben</string>
     <string name="file_error">Die Änderung wurde nicht gespeichert: %1$s</string>
     <string name="test_files">Zugriff auf alle Dateien</string>
+    <string name="test_drives">Laufwerke aus „Meine Dateien“ öffnen sich in</string>
     <string name="control_off">Fernsteuerung aus</string>
 
     <!-- Websites in eigenen Fenstern -->

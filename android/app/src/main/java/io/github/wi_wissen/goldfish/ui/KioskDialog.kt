@@ -100,7 +100,7 @@ fun KioskDialog(devices: List<ClassroomDevice>, icons: Map<String, IntArray>, cl
                 // Said where it is decided. A tablet without "Meine Dateien" among its offers knows no such rule.
                 if (wanted == null && items.any { it.key == BuildConfig.APPLICATION_ID } && BuildConfig.APPLICATION_ID !in chosen) {
                     Text(
-                        stringResource(R.string.kiosk_no_files), Modifier.padding(top = 8.dp),
+                        stringResource(R.string.kiosk_without_files), Modifier.padding(top = 8.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
                     )
                 }

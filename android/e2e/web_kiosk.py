@@ -11,7 +11,7 @@ import os
 import re
 import time
 
-from tablet import APP, adb, check, end, on_top, reset_done, said, say, set_up, shell, shot, state, until
+from tablet import APP, adb, check, end, hook, on_top, reset_done, said, say, set_up, shell, shot, state, until
 from webpages import FOREIGN, OWN, WINDOW, arrives, asked, bridge, forget, in_page, more, page, sees, tap
 
 API = int(os.environ["GUPPY_API"])
@@ -121,28 +121,24 @@ never_a_browser("text")
 begin()
 tap("Files")
 if check("the page for files opens", arrives("/files"), asked):
+    # "Meine Dateien" is not in this kiosk, so Android's file app is suspended.
+    tap("Choose")
+    check("the page stays and a note says that files are closed", until(lambda: "Files are closed at the moment." in said(), 4) and on_top(WINDOW), said())
+    hook("kiosk", f"--es package {OWN}/ways,{APP} --ei minutes 5")
+    time.sleep(4)
+    begin()
+    tap("Files")
+    arrives("/files")
     shell("logcat -b events -c")
     tap("Choose")
-    check("the file dialog opens", until(lambda: on_top("documentsui"), 15), said())
+    check("in a kiosk with \"Meine Dateien\" the file dialog opens", until(lambda: on_top("documentsui"), 15), said())
     offered = said()
     check("it offers no other app", not {"Share", "Open with", "Chrome"} & set(offered), offered)
     shell("input keyevent KEYCODE_HOME")
     check("home leads to the start screen", until(lambda: on_top("HomeActivity"), 10), shell("dumpsys activity activities | grep ResumedActivity"))
     never_a_browser("file dialog")
-    # The file app is suspended while files are closed. Only the owner of the tablet may do that.
-    begin()
-    tap("Files")
-    arrives("/files")
-    file_app = next(it for it in ("com.google.android.documentsui", "com.android.documentsui") if "package:" in shell(f"pm path {it}"))
-    suspend = f"am broadcast -n {APP}/.E2eWebReceiver --es suspend {file_app} --ez on "
-    answer = shell(suspend + "true")
-    if check("the file app can be suspended", "done" in answer, answer):
-        tap("Choose")
-        check("then the page stays and a note says it", until(lambda: "Files are closed at the moment." in said(), 4) and on_top(WINDOW), said())
-        shell(suspend + "false")
-        time.sleep(4)
-        tap("Choose")
-        check("and the page can ask again", until(lambda: on_top("documentsui"), 15), said())
+    hook("kiosk_end")  # back to the one of the school
+    time.sleep(4)
 
 say("Closed and crashed")
 begin()

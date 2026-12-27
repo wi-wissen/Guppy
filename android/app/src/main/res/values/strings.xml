@@ -102,8 +102,11 @@
     <string name="app_no_server">Not connected to a school server</string>
     <string name="app_installed">Installed</string>
     <string name="app_missing">Not installed</string>
+    <string name="kiosk_not_listed">This app is locked at the moment.</string>
+    <string name="kiosk_no_files">Files and pictures are locked at the moment.</string>
+    <string name="kiosk_files_gap">On this device the file app cannot be stopped. Apps in the kiosk may still reach files.</string>
     <string name="kiosk_on">Only certain apps</string>
-    <string name="kiosk_hint">Pupils can open only the chosen apps. This page stays reachable with the admin password.</string>
+    <string name="kiosk_hint">Pupils can open only the chosen apps. This page stays reachable with the admin password. Without “My files” the apps cannot open or save files.</string>
     <string name="kiosk_choose">Choose at least one app.</string>
     <string name="kiosk_temporary">For one hour</string>
     <string name="kiosk_temporary_hint">Starts now with the chosen apps and ends by itself or with a restart.</string>
@@ -240,7 +243,7 @@
     <string name="kiosk_duration">Ends after</string>
     <string name="kiosk_minutes">%1$d min</string>
     <string name="kiosk_not">Not restricted, nothing of it is there: %1$s</string>
-    <string name="kiosk_no_files">Without “My files” the apps cannot open or save files.</string>
+    <string name="kiosk_without_files">Without “My files” the apps cannot open or save files.</string>
     <string name="gap_files">apps may reach files, because the file app cannot be stopped</string>
     <string name="gap_other">the reason is on the device</string>
     <string name="event_incomplete">%1$s: not completely blocked, %2$s</string>
@@ -289,6 +292,8 @@
     <string name="files_drive">Network drive</string>
     <string name="files_empty">This folder is empty.</string>
     <string name="files_folder_up">Up</string>
+    <string name="files_tablet">Files on this device</string>
+    <string name="files_search_part">Not everything was searched. Open a folder and look there, or type more of the name.</string>
     <string name="files_new_folder">New folder</string>
     <string name="files_new_folder_name">Name of the folder</string>
     <string name="files_create">Create</string>
@@ -382,6 +387,7 @@
     <string name="right_allow">Allow</string>
     <string name="file_error">The change was not saved: %1$s</string>
     <string name="test_files">Access to all files</string>
+    <string name="test_drives">Drives of “My files” open in</string>
     <string name="control_off">Remote control off</string>
 
     <!-- Websites in windows of their own -->

@@ -42,6 +42,8 @@
     <string name="start_notices_missing">Notifications do not arrive on this tablet.</string>
     <string name="web_offline_text">Is the tablet online? Then the website may be down at the moment.</string>
     <string name="web_certificate_text">The website cannot prove who it is, so it does not open. Please tell the person who looks after the tablets.</string>
+    <string name="kiosk_files_gap">On this tablet the file app cannot be stopped. Apps in the kiosk may still reach files.</string>
+    <string name="files_tablet">Files on this tablet</string>
     <string name="files_other_person">Something of another person is still on the tablet. It is emptied now. Please sign in again afterwards.</string>
     <string name="files_cut_off_text">Sign in again and everything is still there. If you are somebody else, the tablet is emptied first.</string>
     <string name="files_cut_off_empty">Empty the tablet</string>

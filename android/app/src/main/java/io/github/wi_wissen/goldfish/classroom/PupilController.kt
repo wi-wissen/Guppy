@@ -82,7 +82,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             hostKey = graph.config.deviceKey(),
             boot = graph.bootCount().toString(),
             features = if (wanted.netdrives == null) Feature.ANDROID - Feature.DRIVES else Feature.ANDROID,
-            kioskApps = graph.catalog.startApps(TeacherKiosk.packages(wanted), only = false).map { KioskApp(it.packageName, it.label) },
+            kioskApps = graph.catalog.kioskApps(TeacherKiosk.packages(wanted), graph.files.services.isNotEmpty()).map { KioskApp(it.packageName, it.label) },
             kioskOffers = TeacherKiosk.offers(wanted),
         )
         val before = ending
@@ -207,6 +207,10 @@ class PupilController(private val context: Context, private val graph: AppGraph)
                 }
                 launch {
                     GuppyAccessibilityService.instance.collect { pupil.setAble(Feature.CONTROL, it != null) }
+                }
+                launch {
+                    // An exam without files that Android does not keep closed: the teacher has to know.
+                    graph.fileGuard.gap.collect { pupil.setGap(Gap.FILES, it) }
                 }
                 launch {
                     // A block can fall away and come back without the teacher.

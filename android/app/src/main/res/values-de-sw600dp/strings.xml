@@ -43,6 +43,8 @@
     <string name="start_notices_missing">Benachrichtigungen kommen auf diesem Tablet nicht an.</string>
     <string name="web_offline_text">Ist das Tablet online? Dann ist die Website vielleicht gerade gestört.</string>
     <string name="web_certificate_text">Die Website kann nicht beweisen, dass sie echt ist, und öffnet sich deshalb nicht. Bitte sag der Person Bescheid, die sich um die Tablets kümmert.</string>
+    <string name="kiosk_files_gap">Auf diesem Tablet lässt sich die Datei-App nicht anhalten. Apps im Kiosk kommen vielleicht an Dateien.</string>
+    <string name="files_tablet">Dateien auf diesem Tablet</string>
     <string name="files_other_person">Auf dem Tablet ist noch etwas von einer anderen Person. Es wird jetzt geleert. Melde dich danach noch einmal an.</string>
     <string name="files_cut_off_text">Melde dich wieder an, dann ist alles noch da. Bist du jemand anderes, wird das Tablet zuerst geleert.</string>
     <string name="files_cut_off_empty">Tablet leeren</string>
