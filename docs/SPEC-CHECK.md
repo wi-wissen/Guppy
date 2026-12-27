@@ -72,7 +72,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 
 ### Was außerhalb der Apps liegen bleibt
 
-Einiges speichert Android nicht in der App, die es anzeigt. Geleert wird nur auf Schülertablets, nie auf Lehrertablets. „Spur“ heißt: `pupil.py` hinterlässt vor
+Einiges speichert Android nicht in der App, die es anzeigt. Geleert wird bei jedem Zurücksetzen, auf Lehrertablets ebenso: Auch sie werden geteilt. „Spur“ heißt: `pupil.py` hinterlässt vor
 dem Zurücksetzen etwas und sucht es danach.
 
 | Speicher | Wie geleert | Geprüft |
