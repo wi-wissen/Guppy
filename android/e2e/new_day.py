@@ -6,7 +6,7 @@
 import sys
 import time
 
-from tablet import Picture, check, end, hook, on_top, reset_done, say, shell, shot, state, until
+from tablet import APP, Picture, check, end, hook, on_top, reset_done, say, shell, shot, state, until
 
 victim = sys.argv[1]
 TRACE = f"/data/data/{victim}/files/day-marker"
@@ -18,7 +18,12 @@ def now():
 
 
 def set_clock(epoch):
-    shell(f"date $(date -d @{epoch} +%m%d%H%M%Y.%S)")
+    """By way of Android, so that the clock below it, from which the tablet wakes, is moved as well."""
+    shell(f"cmd alarm set-time {epoch}000")
+    if abs(now() - epoch) > 10:
+        shell(f"date $(date -d @{epoch} +%m%d%H%M%Y.%S)")
+    if abs(now() - epoch) > 10:
+        check("the clock can be moved", False, shell("date"))
 
 
 def midnight():
@@ -95,11 +100,15 @@ say("Laid aside, in the cupboard at midnight")
 time.sleep(4)
 shell("input keyevent HOME")
 use()
+before = last()
+# The app counts the time that has really passed, so the tablet has to live through midnight: a clock that only jumps was wrong.
+evening = midnight() - 30
+set_clock(evening)
 screen(False)
-time.sleep(3)
-check("the evening before it is still there", is_left())
-set_clock(midnight() + 1800)
-check("emptied while it lies there", emptied(120), state())
+time.sleep(8)
+check("the evening before it is still there", is_left() and last() == before)
+check("emptied while it lies there", emptied(300), (shell("date"), shell(f"dumpsys alarm | grep -A4 {APP} | head -20"), state()))
+print(f"note  emptied {now() - evening - 30} s after midnight")
 check("without the screen", not is_on())
 screen(True)
 
