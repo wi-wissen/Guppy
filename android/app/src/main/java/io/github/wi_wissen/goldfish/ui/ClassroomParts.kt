@@ -161,10 +161,10 @@ private fun BlockRow(block: Block, modifier: Modifier) {
 
 /** The blocks on the start screen, where a pupil wonders why something does not work. */
 @Composable
-fun BlockMarks(blocks: Set<Block>) {
+fun BlockMarks(blocks: Set<Block>, color: Color) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         blocks.sorted().forEach {
-            Icon(painterResource(it.icon()), stringResource(it.text()), Modifier.size(22.dp), tint = Color.White)
+            Icon(painterResource(it.icon()), stringResource(it.text()), Modifier.size(22.dp), tint = color)
         }
     }
 }

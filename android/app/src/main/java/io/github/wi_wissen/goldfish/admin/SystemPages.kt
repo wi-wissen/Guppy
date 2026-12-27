@@ -20,11 +20,15 @@ class SystemPages(
     private companion object {
         /** Google's pages for adding an account, which a rule forbids anyway. */
         const val ACCOUNTS = "auth\\.uiflows"
-        val NAME = Regex("settings|preference|$ACCOUNTS", RegexOption.IGNORE_CASE)
+
+        /** Updates of Android are up to the admin. */
+        const val UPDATES = "gms\\.update\\."
+        val NAME = Regex("settings|preference|$ACCOUNTS|$UPDATES", RegexOption.IGNORE_CASE)
 
         /** Storage, wallpaper and other parts of Android with nothing in them for a pupil. */
         val WHOLE_APPS = setOf(
             "com.android.storagemanager",
+            "com.google.android.apps.restore",
             "com.google.android.storagemanager",
             "com.android.wallpaper",
             "com.android.wallpaper.livepicker",
