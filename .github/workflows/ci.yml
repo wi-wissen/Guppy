@@ -528,7 +528,7 @@ jobs:
   # The page "Classroom" of a teacher tablet with a pupil device of Goldfish OS on the runner: the real code of
   # goldfish-os behind OpenSSH and Avahi, with a stand-in for its desktop. The tablet has to find it by itself.
   teacher:
-    name: Teacher tablet (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
+    name: Teacher tablet, ${{ matrix.test }} (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
     needs: [parts, app]
     if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
@@ -537,6 +537,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
+        test: [teacher, two_networks]
         try: ${{ fromJSON(needs.parts.outputs.try_teacher) }}
     env:
       GOLDFISH_OS: ${{ github.workspace }}/goldfish-os
@@ -567,7 +568,7 @@ jobs:
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq avahi-daemon dbus dnsmasq-base openssh-server python3-gi python3-pil
-          android/e2e/network.sh
+          android/e2e/${{ matrix.test == 'teacher' && 'network' || matrix.test }}.sh
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -580,11 +581,11 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -net-tap guppy0
           disable-animations: true
-          script: ./android/e2e/teacher.py
+          script: ./android/e2e/${{ matrix.test }}.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: teacher-${{ matrix.api }}-${{ matrix.try }}
+          name: ${{ matrix.test }}-${{ matrix.api }}-${{ matrix.try }}
           path: e2e-out
           if-no-files-found: ignore
           retention-days: 14

@@ -67,6 +67,9 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: The first search for apps after a setup was never repeated when there was no connection; #97 cures it.
 - 2026-12-27: Brave set up by the school (#51) and its bookmarks (#72) are on `main`. Merged with one red check on Android 11, the first search for apps
   without a connection (#97); the last merge changed only one line of wiring, so the run on `main` is its test. The Brave tests run at night and by hand.
+- 2026-12-27: Connections to the school stay in its network beside mobile data (#53), single pictures give up after 3 s. Merged with one red check on
+  Android 16 that is not its own: after the sign-in the person's wallpaper was not set for 20 s; #86 sets it at the sign-in itself.
+- 2026-12-27: The run of `main` after #82 had one red check, "internet back again" on Android 11 once more; #53 corrects that check.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
@@ -108,3 +111,8 @@ Known problems:
   swallow what is typed until somebody closes it; after a reset it may come again. Measured on an emulator, whose
   touchscreen also calls itself a stylus: 6 of 6 times, and 0 of 4 with Android's setting for handwriting switched off.
   Guppy does not switch it off, because pens in school are for handwriting; only the emulator test of the websites does.
+- Android 11: Chrome opened about five seconds after a reset may close once; opened again it stays. A fault of Android,
+  not of the app: it cleans up behind the emptied Chrome in that moment (`ProcessList.createAppZygoteForProcessIfNeeded`,
+  NullPointerException, "start failure"). Seen in 1 of 60 rounds and once in CI.
+- Android 11 itself restarted in one trial in the emulator (run 52141123068), twice: a `SecurityException` in its permission
+  service the second time, no log of the first. No code of the app is in it. Not seen again in 60 rounds with a full log.
