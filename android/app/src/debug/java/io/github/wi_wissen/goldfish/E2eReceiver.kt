@@ -35,7 +35,9 @@ class E2eReceiver : BroadcastReceiver() {
         when (val command = intent.getStringExtra("do")) {
             "keep_usb" -> prefs(graph.context).edit().putBoolean("keep_usb", true).commit()
             "state" -> return state(graph)
+            "open_usb" -> return graph.policies.openUsb().toString() // stays open when the app starts again
             "capture" -> return graph.capture.probe().toString()
+            "repair" -> graph.startRepair() // as if an admin had signed in
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()

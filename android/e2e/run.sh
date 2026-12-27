@@ -4,6 +4,7 @@
 #   GUPPY_APK, GUPPY_APK_NEXT  debug builds with the same signature, the second with a higher version code
 #   GUPPY_API                  API level of the emulator (default: asked from it)
 #   GUPPY_OUT                  directory for screenshots and logs (default: e2e-out)
+#   GUPPY_ONLY=internet-block  after the setup only the long measurement of internet_block.py, GUPPY_ROUNDS rounds
 #
 # Needs a fresh emulator without accounts and with "adb root" (images "default" or "google_apis").
 # Every check is counted; the script goes on after a failure and ends with 1 if there was one.
@@ -52,6 +53,7 @@ top() { sh_ dumpsys activity activities | grep -E 'topResumedActivity|mResumedAc
 until_() { local end=$((SECONDS + $1)); shift; while ! "$@"; do [ $SECONDS -lt $end ] || return 1; sleep 2; done; }
 
 on_top() { top | grep -q "$1"; }
+has_focus() { sh_ dumpsys window | grep -E "mCurrentFocus=.*$1" >/dev/null; }
 answers() { [ -n "$(state)" ]; }
 reset_done() {
     local s; s=$(state)
@@ -180,6 +182,7 @@ traces_gone() {
 # A new session begins with the sign-in of "Meine Dateien".
 to_start_screen() {
     check "the sign-in is offered" until_ 30 on_top FilesActivity
+    until_ 20 has_focus FilesActivity # before that a touch is lost on a slow emulator
     sh_ input tap 20 400 # somebody is there; without a touch it would open again shortly after the start
     sleep 1
     sh_ input keyevent HOME
@@ -213,6 +216,13 @@ hasnot "the status is closed" "$(status)" '"protocol"'
 has "the finish is closed" "$(finish)" 'result=0'
 to_start_screen
 sleep 3; shot 03-start
+
+if [ "${GUPPY_ONLY:-}" = internet-block ]; then
+    say "How tight is the internet block?"
+    if timeout 2400 python3 "$(dirname "$0")/internet_block.py" "$KEYS/school" e2e-01 "${GUPPY_ROUNDS:-50}"; then ok "all of it"; else bad "all of it"; explain; fi
+    complete=yes
+    exit
+fi
 
 say "Protection"
 has "no other installations" "$(timeout 60 adb install -r "$GUPPY_APK" 2>&1)" 'restrict|RESTRICT|Failure|failed'
@@ -310,6 +320,13 @@ sleep 2; shot 05-stuck
 sh_ input keyevent HOME; sh_ input keyevent BACK
 sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 3
 check "still closed after home, back and settings" stuck
+do_ repair >/dev/null
+free_for_admin() { on_top AdminActivity && [ "$(field "$(state)" lock_task)" = 0 ]; }
+check "opens for an admin" until_ 30 free_for_admin
+sh_ am start -a android.settings.SETTINGS >/dev/null
+check "who can open Android's settings" until_ 20 on_top settings
+sh_ input keyevent HOME
+check "and is closed again afterwards" until_ 20 stuck
 do_ reset >/dev/null
 check "a reset that works opens it" until_ 180 kiosk_off
 check "and is complete" until_ 60 reset_done
