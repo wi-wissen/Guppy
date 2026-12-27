@@ -9,6 +9,11 @@ Nothing has been tested on a real tablet yet.
   beginnt die nächste"): all stages are built and tested digitally, the real tablet comes at the end.
 - 2026-12-27: The coordinating session merges reviewed pull requests into `main` of this repository on its own. The pull request in `goldfish-os` stays a draft; only the maintainer merges it.
 - 2026-12-27: Android 11 stays the oldest supported version. Android 12 would remove only four of ten version checks.
+- 2026-12-27: The Pixel Launcher is the model of the start screen, not a copy one to one: it feels the same and has less in it. What a
+  school does not need is left out. Apps and bookmarks look the same.
+- 2026-12-27: The reset empties apps completely, Android cannot separate settings from cache. Planned: large content of the school stays in a
+  checked shared folder; a whole app stays only if the school says so, and an admin can empty it at any time.
+- 2026-12-27: One configuration for the whole school, as in Goldfish OS. No layouts or app lists per room.
 - 2026-12-27: Every platform feels native. Goldfish OS follows GNOME, Guppy follows Android and Material 3: gestures,
   spacing, motion and wording of Android go before our own forms. Shared are name, colours, wallpapers and functions.
 - The permanent signing key is created by the maintainer, never by an agent.
