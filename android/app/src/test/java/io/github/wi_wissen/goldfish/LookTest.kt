@@ -4,6 +4,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.test.core.app.ApplicationProvider
+import io.github.wi_wissen.goldfish.admin.Night
 import io.github.wi_wissen.goldfish.config.Accent
 import io.github.wi_wissen.goldfish.config.AccountLook
 import io.github.wi_wissen.goldfish.config.Appearance
@@ -202,6 +203,50 @@ class LookTest {
         graph.look.forget()
         assertEquals(Look(), graph.look.current.value)
         assertNull(graph.state.look)
+    }
+
+    private fun night(on: Boolean) {
+        val end = System.currentTimeMillis() + 10_000
+        while (graph.state.night != on || graph.control.isNight != on) {
+            check(System.currentTimeMillis() < end) { "night is ${graph.control.isNight}" }
+            Thread.sleep(20)
+        }
+    }
+
+    @Test
+    fun `other apps are dark as long as the person is there`() {
+        graph.state.finished = true
+        setUp("""{"style": "dark"}""")
+        night(false)
+        signIn()
+        night(true)
+        assertEquals(Night.NOW, graph.look.otherApps.value)
+        assertTrue(runBlocking { graph.files.signOut() })
+        graph.look.refresh()
+        night(false)
+    }
+
+    @Test
+    fun `Android's own switch counts on a teacher tablet`() {
+        graph.state.finished = true
+        graph.config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r204", "number": "00", "role": "teacher"}""")
+        graph.look.start()
+        night(false)
+        app.device.isNight = true
+        graph.look.onAndroidChanged()
+        assertEquals(Style.DARK, graph.look.current.value.style)
+        graph.look.onAndroidChanged()
+        night(true)
+    }
+
+    @Test
+    fun `not on that of a pupil`() {
+        graph.state.finished = true
+        setUp()
+        night(false)
+        app.device.isNight = true
+        graph.look.onAndroidChanged()
+        assertEquals(Style.LIGHT, graph.look.current.value.style)
     }
 
     @Test

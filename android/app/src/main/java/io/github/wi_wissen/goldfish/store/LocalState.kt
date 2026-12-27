@@ -120,6 +120,11 @@ class LocalState(context: Context) {
             putString("look_guppy", value?.second)
         }
 
+    /** What Android's dark theme was last set to from here. Null: never. */
+    var night: Boolean?
+        get() = if (prefs.contains("night")) prefs.getBoolean("night", false) else null
+        set(value) = prefs.edit(commit = true) { if (value == null) remove("night") else putBoolean("night", value) }
+
     /** Which picture Android has as its wallpaper, so that it is not set again for nothing. */
     var systemWallpaper: String?
         get() = prefs.getString("system_wallpaper", null)

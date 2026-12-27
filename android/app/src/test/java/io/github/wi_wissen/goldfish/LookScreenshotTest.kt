@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import io.github.wi_wissen.goldfish.admin.Night
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.config.Accent
 import io.github.wi_wissen.goldfish.config.LookColor
@@ -87,7 +89,7 @@ class LookScreenshotTest {
 
     @Composable
     private fun Themed(look: Look, content: @Composable (Boolean) -> Unit) {
-        val dark = look.style?.let { it == Style.DARK } ?: isSystemInDarkTheme()
+        val dark = look.style == Style.DARK || isSystemInDarkTheme()
         GuppyTheme(dark, look.seed) { content(dark) }
     }
 
@@ -104,6 +106,7 @@ class LookScreenshotTest {
 
     private var choice by mutableStateOf(Choice())
     private var aids by mutableStateOf<Aids?>(null)
+    private var others by mutableStateOf(Night.NOW)
 
     private fun page(first: Choice = Choice()) {
         choice = first
@@ -112,7 +115,7 @@ class LookScreenshotTest {
             Themed(look) { dark ->
                 SettingsScreen(SETTINGS, SettingsActions(), start = SettingsSection.LOOK) {
                     AppearancePane(
-                        AppearanceState(choice, look, null, R.string.look_lasts_person, pictures.backdrop(look.picture, dark, look.seed), aids),
+                        AppearanceState(choice, look, null, R.string.look_lasts_person, pictures.backdrop(look.picture, dark, look.seed), aids, others),
                         thumbnail = { picture, dark -> pictures.thumbnail(picture, dark, look.seed) },
                         setAids = { aids = it },
                     ) { choice = it(choice) }
@@ -232,7 +235,7 @@ class LookScreenshotTest {
     @Test fun appearance() { page(teal); save("look-appearance-teal") }
 
     @Test @Config(qualifiers = LANDSCAPE_DARK)
-    fun appearanceDark() { page(); save("look-appearance-dark") }
+    fun appearanceDark() { page(Choice().with(Style.DARK)); save("look-appearance-dark") }
 
     @Test @Config(qualifiers = PORTRAIT)
     fun appearancePortrait() { page(Choice().with(LookColor.Seed(0x7b3fc4)).withWallpaper("bubbles")); save("look-appearance-own-portrait") }
@@ -332,6 +335,16 @@ class LookScreenshotTest {
     }
 
     @Test
+    fun `the page says what other apps do`() {
+        page()
+        compose.onNodeWithText("Andere Apps", substring = true).assertDoesNotExist()
+        others = Night.LATER
+        compose.onNodeWithText("Andere Apps folgen nach dem nächsten Neustart.").assertExists()
+        others = Night.NEVER
+        compose.onNodeWithText("Andere Apps bleiben, wie sie sind.", substring = true).assertExists()
+    }
+
+    @Test
     fun choosing() {
         page()
         compose.onNodeWithText("Dunkel").performClick()
@@ -348,7 +361,8 @@ class LookScreenshotTest {
         assertEquals("beach" to null, choice.account.wallpaper to choice.guppy.wallpaper)
         compose.onNodeWithContentDescription("Vorgabe").performScrollTo().performClick()
         assertEquals(null, choice.color)
-        compose.onNodeWithText("Automatisch").performScrollTo().performClick()
-        assertEquals(null, choice.account.style)
+        compose.onNodeWithText("Hell").performScrollTo().performClick()
+        assertEquals(Style.LIGHT, choice.account.style)
+        compose.onNodeWithText("Hell").assertIsOn()
     }
 }

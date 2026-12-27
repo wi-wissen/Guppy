@@ -72,6 +72,12 @@ interface DeviceControl {
      */
     val canSetAids: Boolean
 
+    /** Android's own dark theme, which all other apps follow. */
+    val isNight: Boolean
+
+    /** Says from when on it holds for the other apps. */
+    fun setNight(on: Boolean): Night
+
     /** 1.0 is Android's default. */
     val fontScale: Float
     fun setFontScale(scale: Float)
@@ -117,3 +123,13 @@ interface DeviceControl {
 }
 
 enum class FactoryResetProtection { ACTIVE, NO_ACCOUNTS, UNSUPPORTED }
+
+enum class Night {
+    NOW,
+
+    /** Android reads it the next time it starts. */
+    LATER,
+
+    /** The right for it is missing, as after a setup with a QR code. */
+    NEVER,
+}

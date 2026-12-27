@@ -166,6 +166,7 @@ if check("sign-in", answer == "ok", answer):
     check("the page of the settings is open", until(lambda: "SettingsActivity" in shell(in_front)), shell(in_front))
     hook("choose_picture", "--es id lilies")
     look = ROOT / ".guppy.json"
+    check("other apps are dark with the person", until(lambda: "yes" in shell("cmd uimode night")), shell("cmd uimode night"))
     check("a choice is stored on the drive", until(lambda: look.exists() and '"lilies"' in look.read_text()), sorted(p.name for p in ROOT.iterdir()))
     check("and not in the file of Goldfish OS", "lilies" not in (ROOT / ".goldfish.json").read_text(), (ROOT / ".goldfish.json").read_text())
     check("Android has the new picture", until(lambda: "lilies" in hook("theme")), hook("theme"))
@@ -186,6 +187,8 @@ if check("sign-in", answer == "ok", answer):
     shell("input keyevent HOME")
     answer = hook("sign_out")
     check("sign-out", answer == "ok", answer)
+    check("and light again without", until(lambda: "no" in shell("cmd uimode night")), shell("cmd uimode night"))
+    check("no car mode is left", "no" in shell("cmd uimode car"), shell("cmd uimode car"))
     check("the picture goes with the person", until(lambda: "lilies" not in hook("theme")), hook("theme"))
     check("the drive is gone", "No result" in shell(ROADS), shell(ROADS))
     text = shell(f"content read --uri '{document('Aufsatz.txt')}'")

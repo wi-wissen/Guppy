@@ -1,9 +1,9 @@
 package io.github.wi_wissen.goldfish.look
 
 import android.content.Context
-import android.content.res.Configuration
 import android.util.Log
 import io.github.wi_wissen.goldfish.AppGraph
+import io.github.wi_wissen.goldfish.admin.Night
 import io.github.wi_wissen.goldfish.config.AccountLook
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.GuppyLook
@@ -16,6 +16,8 @@ import io.github.wi_wissen.goldfish.drives.DrivePath
 import io.github.wi_wissen.goldfish.drives.DriveProblem
 import io.github.wi_wissen.goldfish.drives.DriveSession
 import io.github.wi_wissen.goldfish.reset.ResetState
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -27,8 +29,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * "Darstellung": light or dark, colour and wallpaper. The choice of a signed-in person lies on their own drive, that of a
@@ -51,6 +51,11 @@ class LookController(private val context: Context, private val graph: AppGraph) 
 
     /** The last choice could not be stored on the drive. */
     val problem: StateFlow<DriveProblem?> = trouble.asStateFlow()
+
+    private val others = MutableStateFlow(Night.NOW)
+
+    /** Whether light and dark reach the other apps. */
+    val otherApps: StateFlow<Night> = others.asStateFlow()
 
     /** Picture and theme for Android itself. */
     private val system = MutableStateFlow<Shown?>(null)
@@ -76,7 +81,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         graph.scope.launch(Dispatchers.IO) { system.filterNotNull().collectLatest(::showBehindApps) }
     }
 
-    /** The person, the school's settings or Android's theme have changed. */
+    /** The person or the school's settings have changed. */
     @Synchronized
     fun refresh() {
         if (!started.get()) return
@@ -91,11 +96,8 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         }
         chosen.value = now
         shown.value = look
-        system.value = Shown(look, isDark(look.style))
+        system.value = Shown(look, look.style == Style.DARK)
     }
-
-    private fun isDark(style: Style?) = style?.let { it == Style.DARK }
-        ?: (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
 
     private fun schoolPicture() = graph.config.wallpaper.takeIf(File::isFile)?.let { Picture.School(it, it.lastModified()) }
 
@@ -109,9 +111,26 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     fun schoolWallpaper(): File? {
         val appearance = graph.config.settings()?.desktop?.appearance
         val look = Look.of(Choice(), appearance, schoolPicture())
-        val shown = Shown(look, isDark(look.style))
+        val shown = Shown(look, look.style == Style.DARK)
         graph.state.systemWallpaper = shown.stamp
         return pictures.file(shown.picture, shown.dark, shown.seed)
+    }
+
+    /** On a teacher tablet Android's own switch is a choice too. */
+    fun onAndroidChanged() {
+        val before = graph.state.night ?: return
+        val now = graph.control.isNight
+        if (now == before || graph.config.settings()?.device?.role != DeviceRole.TEACHER) return
+        graph.state.night = now
+        change { it.with(if (now) Style.DARK else Style.LIGHT) }
+    }
+
+    private fun followNight(dark: Boolean) = try {
+        graph.state.night = dark // first, so that [onAndroidChanged] knows where it comes from
+        others.value = graph.control.setNight(dark)
+    } catch (e: RuntimeException) {
+        Log.w("Guppy", "dark theme refused: ${e.javaClass.simpleName}")
+        others.value = Night.NEVER
     }
 
     /** From Android 12 on other apps take their colours from Android's own wallpaper, so they follow. */
@@ -119,6 +138,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         if (!graph.state.finished) return
         delay(SETTLE_MS) // somebody is trying one after the other
         graph.reset.status.first { it is ResetState.Idle }
+        followNight(shown.dark)
         if (graph.state.systemWallpaper == shown.stamp) return
         try {
             graph.control.setWallpaper(pictures.file(shown.picture, shown.dark, shown.seed) ?: return)

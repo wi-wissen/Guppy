@@ -145,6 +145,7 @@ class SettingsActivity : ComponentActivity() {
     private fun Appearance() {
         val look by graph.look.current.collectAsStateWithLifecycle()
         val choice by graph.look.choice.collectAsStateWithLifecycle()
+        val others by graph.look.otherApps.collectAsStateWithLifecycle()
         val session by graph.files.session.collectAsStateWithLifecycle()
         val open = session
         val lasts = when {
@@ -155,7 +156,7 @@ class SettingsActivity : ComponentActivity() {
         }
         val pictures = graph.look.pictures
         AppearancePane(
-            AppearanceState(choice, look, graph.look.schoolChoice(), lasts, backdrop(look)),
+            AppearanceState(choice, look, graph.look.schoolChoice(), lasts, backdrop(look), otherApps = others),
             { picture, dark -> withContext(Dispatchers.IO) { pictures.thumbnail(picture, dark, look.seed) } },
             change = graph.look::change,
         )
