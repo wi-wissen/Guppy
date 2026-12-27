@@ -66,7 +66,10 @@ def untouched(before):
     """Nothing was emptied, and the app is still in front. Otherwise it says which of the two it was."""
     front = [line.strip() for line in shell("dumpsys activity activities").splitlines() if "ResumedActivity" in line][:1]
     found = {"left": is_left(), "no reset": last() == before, "in front": on_top(victim)}
-    return all(found.values()), (found, front)
+    if all(found.values()):
+        return True, ""
+    opened = shell("logcat -b events -d -v time | grep -E 'wm_(create|finish|new_intent|set_resumed|task_to_front)' | tail -20")
+    return False, "\n      ".join([str(found), *front, *opened.splitlines()])
 
 
 begun = time.monotonic(), now()
