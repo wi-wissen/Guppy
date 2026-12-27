@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [30, 36]
-        test: [teacher, blocks]
+        test: [teacher, blocks, pupil]
     env:
       GOLDFISH_OS: ${{ github.workspace }}/goldfish-os
       GUPPY_API: ${{ matrix.api }}
