@@ -124,6 +124,7 @@ class ScreenshotTest {
 
     private val start = StartState(
         deviceName = "r204-07",
+        files = true,
         settings = true,
         backdrop = io.github.wi_wissen.goldfish.look.Pictures(androidx.test.core.app.ApplicationProvider.getApplicationContext())
             .backdrop(io.github.wi_wissen.goldfish.look.Picture.Collection("tones"), dark = false),

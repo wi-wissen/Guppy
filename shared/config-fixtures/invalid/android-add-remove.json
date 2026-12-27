@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "add": [
+    { "package": "org.example.app", "source": "fdroid" },
+    { "package": "org.example.app", "source": "fdroid" },
+    { "package": "io.github.wi_wissen.goldfish", "source": "fdroid" }
+  ],
+  "remove": [
+    "recorder",
+    "music",
+    "music",
+    3
+  ]
+}

@@ -20,40 +20,27 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.core.graphics.drawable.toDrawable
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
-import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.Style
-import io.github.wi_wissen.goldfish.config.WebAddress
 import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.files.settled
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.kiosk.isPinned
-import io.github.wi_wissen.goldfish.look.AppIcon
-import io.github.wi_wissen.goldfish.look.AppIcons
-import io.github.wi_wissen.goldfish.notices.NoticeListener
-import io.github.wi_wissen.goldfish.notices.Notices
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
@@ -63,22 +50,17 @@ import io.github.wi_wissen.goldfish.ui.DesktopScreen
 import io.github.wi_wissen.goldfish.ui.KeyboardWaker
 import io.github.wi_wissen.goldfish.ui.LocalOrigin
 import io.github.wi_wissen.goldfish.ui.LockScreen
-import io.github.wi_wissen.goldfish.ui.ProjectorState
 import io.github.wi_wissen.goldfish.ui.SettingsSection
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
 import io.github.wi_wissen.goldfish.ui.ShownScreen
 import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
-import io.github.wi_wissen.goldfish.ui.StartTile
 import io.github.wi_wissen.goldfish.ui.StuckScreen
-import io.github.wi_wissen.goldfish.ui.actions
 import io.github.wi_wissen.goldfish.ui.SwitchesScreen
-import io.github.wi_wissen.goldfish.ui.clockTime
+import io.github.wi_wissen.goldfish.ui.actions
 import io.github.wi_wissen.goldfish.ui.hideSystemBars
-import io.github.wi_wissen.goldfish.ui.longDate
 import io.github.wi_wissen.goldfish.ui.showSystemBars
-import io.github.wi_wissen.goldfish.webapp.SiteRules
 import io.github.wi_wissen.goldfish.webapp.StartPages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -257,12 +239,12 @@ open class HomeActivity : ComponentActivity() {
                         DesktopScreen(state.copy(controls = controls), actions)
                     } else {
                         val home by homePressed.collectAsStateWithLifecycle()
-                        val top by topTouched.collectAsStateWithLifecycle()
                         val own by graph.settingsGuard.isStatusBarClosed.collectAsStateWithLifecycle()
                         val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
-                        if (own && !state.kiosk) TouchesAtTheTop()
+                        val service by GuppyAccessibilityService.instance.collectAsStateWithLifecycle()
+                        val above by (service?.topPanel?.hasMarks ?: NO_MARKS).collectAsStateWithLifecycle()
                         CompositionLocalProvider(LocalOrigin provides { origin = Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }) {
-                            StartScreen(state.copy(controls = controls, ownQuickSettings = own), actions, home, top)
+                            StartScreen(state.copy(controls = controls, ownQuickSettings = own, marksAbove = above), actions, home)
                         }
                     }
                 }
@@ -273,30 +255,18 @@ open class HomeActivity : ComponentActivity() {
     /** Opened by hand from the app list before the setup, it is an ordinary window and gives way afterwards. */
     private val isHome get() = intent.hasCategory(Intent.CATEGORY_HOME)
 
-    private val topTouched = MutableStateFlow(0)
-
-    /** Only while this page is in front, and gone as soon as a dialog of Android has the focus. */
-    @Composable
-    private fun TouchesAtTheTop() {
-        val service by GuppyAccessibilityService.instance.collectAsStateWithLifecycle()
-        val height = WindowInsets.statusBars.getTop(LocalDensity.current)
-        val focused = LocalWindowInfo.current.isWindowFocused
-        LifecycleResumeEffect(service, height, focused) {
-            if (focused) service?.topStrip?.show(height) { topTouched.value++ }
-            onPauseOrDispose { service?.topStrip?.hide() }
-        }
-    }
-
     /** Closes what lies over the start screen, as in every launcher. */
     private val homePressed = MutableStateFlow(0)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        GuppyAccessibilityService.instance.value?.topPanel?.close()
         homePressed.value++
     }
 
     override fun onStart() {
         super.onStart()
+        GuppyAccessibilityService.instance.value?.topPanel?.close() // home was pressed over an app
         graph.onUnlocked()
     }
 
@@ -321,7 +291,11 @@ open class HomeActivity : ComponentActivity() {
         controls = graph.controls.actions(),
         dark = { on -> graph.look.change { it.with(if (on) Style.DARK else Style.LIGHT) } },
         signOut = { startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.SECTION, SettingsSection.ACCOUNT.name).putExtra(SettingsActivity.SIGN_OUT, true)) },
-        androidShade = { GuppyAccessibilityService.instance.value?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) },
+        androidShade = { left ->
+            val what = if (left) AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS else AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS
+            GuppyAccessibilityService.instance.value?.performGlobalAction(what)
+        },
+        panel = { side -> GuppyAccessibilityService.instance.value?.topPanel?.open(side) == true },
     ) }
 
     /** Opens the one app or website of a kiosk that has nothing else. Counted is what this tablet really has. */
@@ -414,61 +388,15 @@ open class HomeActivity : ComponentActivity() {
         val settings = graph.config.settings() ?: return@withContext Page.Broken
         val missing = graph.switches.check()
         if (missing.isNotEmpty()) return@withContext Page.Switches(settings.device.name, missing)
-        val rule = graph.kiosk.screen.value
-        val kiosk = rule.kiosk
-        val shortcuts = if (kiosk == null) graph.shortcuts.all() else emptyMap()
-        val apps = graph.catalog.startApps(
-            first = kiosk?.toList() ?: settings.android.apps.map { it.packageName },
-            only = kiosk != null,
-        )
-        val teacher = settings.device.role == DeviceRole.TEACHER
-        // The start page itself may be what a kiosk allows. It keeps its folders then.
-        val home = settings.android.home?.takeIf { kiosk == null || kiosk == it.items.toSet() }
-        val allApps = home?.allApps != false || teacher
-        val named = home?.items?.mapTo(HashSet(), WebAddress::key).orEmpty()
-        Page.Start(
-            StartState(
-                deviceName = settings.device.name,
-                teacher = teacher,
-                time = clockTime(this@HomeActivity),
-                date = longDate(),
-                apps = apps.filter { allApps || it.packageName in named }.map { app ->
-                    val icon = icons.getOrPut(app.packageName) { maker.of(app.packageName, app.icon) }
-                    StartTile(app.packageName, app.label, icon, shortcuts[app.packageName].orEmpty())
-                },
-                bookmarks = graph.startPages().filter { allApps || WebAddress.key(it.url) in named }.map { page ->
-                    val icon = icons.getOrPut("${page.url} ${page.name} ${graph.icons.version.value}") {
-                        maker.of(SiteRules.hostOf(page.url).orEmpty(), graph.icons.picture(page).toDrawable(resources))
-                    }
-                    StartTile(page.url, page.name, icon)
-                },
-                kiosk = kiosk != null,
-                home = home,
-                allApps = allApps,
-                kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
-                lockMissing = teacher && !graph.control.isScreenLockSet,
-                helpMissing = !graph.control.isAccessibilityEnabled(),
-                noticesMissing = Notices.allowedApps(settings).isNotEmpty() && !NoticeListener.isAccessGranted(this@HomeActivity),
-                classroom = graph.teacher.isAvailable,
-                files = graph.files.services.isNotEmpty() && graph.kiosk.filesAllowed,
-                user = graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,
-                pinned = if (kiosk != null) apps.size else settings.android.apps.size.coerceIn(3, 8),
-                blocks = graph.blocks.active.value,
-                settings = kiosk == null,
-                canBeDark = graph.control.canSetNight,
-                projector = graph.projector.connected.value.let { if (it != null || graph.projector.isAvailable) ProjectorState(it) else null },
-                browser = graph.catalog.browsers().firstOrNull(),
-                first = settings.android.apps.count { own -> apps.any { it.packageName == own.packageName } },
-            ),
-        )
+        Page.Start(tiles.state(settings))
     }
 
-    private val maker by lazy { AppIcons(applicationContext) }
-    private val icons = mutableMapOf<String, AppIcon>()
+    private val tiles by lazy { StartTiles(this) }
 
     private companion object {
         const val REPAIR_MS = 10_000L
         const val OPENED_MS = 2_500L
         val NOTHING = MutableStateFlow<ShownPicture?>(null)
+        val NO_MARKS = MutableStateFlow(false)
     }
 }

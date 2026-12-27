@@ -103,7 +103,7 @@ ssh-keygen -q -t ed25519 -N '' -C goldfish-classroom -f "$KEYS/school"
 sealed=$(node -e '
 const c = require("node:crypto"), z = require("node:zlib");
 const salt = c.randomBytes(16), iv = c.randomBytes(12), key = c.pbkdf2Sync("ABCDE12345", salt, 600000, 32, "sha256");
-const files = { "admin.json": JSON.stringify({ version: 1, password: "e2e-password" }),
+const files = { "android.json": JSON.stringify({ version: 1, apps: [] }), "admin.json": JSON.stringify({ version: 1, password: "e2e-password" }),
     "classroom.json": JSON.stringify({ version: 1, private_key: require("node:fs").readFileSync(process.argv[1], "utf8") }) };
 const cipher = c.createCipheriv("aes-256-gcm", key, iv).setAAD(Buffer.from("guppy-qr-1"));
 const text = z.deflateRawSync(JSON.stringify({ room: "qr", role: "pupil", files }));

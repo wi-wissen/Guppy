@@ -22,6 +22,7 @@ import android.util.Log
 import android.view.Display
 import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
 import io.github.wi_wissen.goldfish.admin.AppSettings
+import io.github.wi_wissen.goldfish.admin.StandardAppRules
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PermissionPages
@@ -33,6 +34,7 @@ import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
+import io.github.wi_wissen.goldfish.apps.StandardApps
 import io.github.wi_wissen.goldfish.apps.DroppedApps
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.NetworkWait
@@ -142,13 +144,14 @@ class AppGraph(
         control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope,
         companions = { setOfNotNull(fileAppBehind()) }, beforeOpen = { schoolHome.apply(alsoOpen = it) },
     ) {
-        if (StartPages.isAddress(it)) isSchoolPage(it) else catalog.isInstalled(it)
+        // What Guppy has hidden is shown again as soon as the kiosk names it.
+        if (StartPages.isAddress(it)) isSchoolPage(it) else catalog.isInstalled(it) || it in state.hiddenTwins
     }
 
     val fileApp = FileApp(context)
     val fileGuard = FileGuard(
         control, context.packageName, { fileApp.packageName }, { fileApp.pictureChoosers() }, pausedElsewhere = { state.pausedApps },
-    ) { fileApp.givers() - FileApp.MEDIA_STORAGE }
+    ) { fileApp.givers() - FileApp.MEDIA_STORAGE + StandardApps.packages }
     private var guarding: Job? = null
 
     /** Android's file app, if "Meine Dateien" is there to open it. */
@@ -160,9 +163,11 @@ class AppGraph(
     val controls = DeviceControls(context, control)
 
     /** Closed only in a session that has begun with a reset. */
-    val settingsGuard = SettingsGuard(control, catalog::settingsPackage) {
-        state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil()
-    }
+    val settingsGuard = SettingsGuard(
+        control, catalog::settingsPackage,
+        mayClose = { state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil() },
+        mayCloseBar = { state.finished && !state.switchesPending && state.lastResetBoot == bootCount() },
+    )
 
     val switches = GuidedSwitches(state, ::isOn) { complete ->
         scope.launch {
@@ -265,6 +270,7 @@ class AppGraph(
         control, state, ::browserRules, catalog::isInstalled, catalog::browsers,
         mayHide = { reset.status.value is ResetState.Idle },
     )
+    private val standardApps = StandardAppRules(control, state, ::standardRules, catalog::isInstalled, catalog::isPartOfAndroid) { reset.status.value is ResetState.Idle }
     val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
     private val schoolHome: SchoolHome = SchoolHome(
         control, state,
@@ -362,7 +368,7 @@ class AppGraph(
     val packages = AndroidPackages(context, policies)
     private val droppedApps = DroppedApps(
         packages = packages,
-        config = { config.model(ConfigFile.ANDROID) as? AndroidConfig },
+        config = { config.settings()?.android },
         kiosk = { kiosk.screen.value.kiosk.orEmpty() },
         ownPackage = context.packageName,
     )
@@ -390,6 +396,7 @@ class AppGraph(
         applyKiosk() // it may be the only one that is allowed
         applyNotifications()
         scope.launch { chooseBrowser() }
+        scope.launch { prepareStandardApps() }
     }
 
     /** Settings of the school server first, they may change the list of apps. False: nothing could be reached. */
@@ -558,7 +565,10 @@ class AppGraph(
     private fun keepWatch() {
         keepAccessibility()
         guarding?.cancel()
-        guarding = scope.launch { fileGuard.follow(kiosk.screen) }
+        guarding = scope.launch {
+            launch { kiosk.screen.map { it.kiosk }.distinctUntilChanged().collect { prepareStandardApps() } }
+            fileGuard.follow(kiosk.screen)
+        }
     }
 
     /** In the settings of Android everybody could switch the accessibility service off, and with it the note about the view. */
@@ -589,6 +599,7 @@ class AppGraph(
         look.start()
         look.refresh()
         scope.launch { chooseBrowser() }
+        scope.launch { prepareStandardApps() }
         look.start()
         look.refresh()
         followPages()
@@ -625,6 +636,15 @@ class AppGraph(
         reset.status.first { it is ResetState.Idle }
         browser.apply()
         blocks.onInstalled() // while one was hidden, Android could not pause it
+    }
+
+    private fun standardRules(): StandardAppRules.Rules? = config.settings()?.let {
+        StandardAppRules.Rules(it.device.role == DeviceRole.PUPIL, it.android, kiosk.screen.value.kiosk)
+    }
+
+    private suspend fun prepareStandardApps() {
+        reset.status.first { it is ResetState.Idle }
+        standardApps.apply()
     }
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */
@@ -711,8 +731,9 @@ class AppGraph(
         schoolHome.releaseAll()
         appSettings.clear()
         browser.showAll()
-        kiosk.stop()
         guarding?.cancel()
+        kiosk.stop()
+        standardApps.clear()
         fileGuard.open()
         settingsGuard.open()
         reset.forget()

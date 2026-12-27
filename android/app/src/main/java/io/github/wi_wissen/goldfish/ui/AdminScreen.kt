@@ -131,7 +131,7 @@ data class AdminState(
     /** Text of the rule and whether it is in force. */
     val rules: List<Pair<Int, Boolean>> = emptyList(),
     val recovery: FactoryResetProtection? = null,
-    /** Null on a teacher tablet, where Android's settings are open. */
+    /** Null on a teacher tablet without one: Android's settings are open there. */
     val settingsGaps: List<String>? = null,
     val usbOpen: Boolean = false,
     /** Time of the last reset and what it could not do. */
@@ -162,6 +162,7 @@ interface AdminActions {
     suspend fun saveWifi(ssid: String, password: String?, hidden: Boolean): String? = null
     fun checkUpdates() = Unit
     suspend fun saveKiosk(enabled: Boolean, packages: Set<String>): String? = null
+    fun arrange() = Unit
     fun startKiosk(packages: Set<String>) = Unit
     fun stopKiosk() = Unit
     fun setUsbOpen(open: Boolean) = Unit
@@ -360,7 +361,7 @@ private fun DevicePage(state: AdminState, actions: AdminActions, messages: Snack
     var room by rememberSaveable(state.room) { mutableStateOf(state.room) }
     var number by rememberSaveable(state.number) { mutableStateOf(state.number) }
     var teacher by rememberSaveable(state.teacher) { mutableStateOf(state.teacher) }
-    if (!state.teacher) MissingRights(state.missing.filter { it == MissingRight.INPUT || it == MissingRight.NOTICES }, actions)
+    MissingRights(state.missing.filter { it == MissingRight.INPUT || it == MissingRight.NOTICES }, actions)
     Group {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             OutlinedTextField(room, { room = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.device_room)) }, singleLine = true, keyboardOptions = ExactName)
@@ -425,6 +426,7 @@ private fun AppsPage(state: AdminState, actions: AdminActions) {
         Button(actions::checkUpdates, enabled = !state.updating) {
             Text(stringResource(if (state.updating) R.string.apps_checking else R.string.apps_check))
         }
+        OutlinedButton(actions::arrange) { Text(stringResource(R.string.arrange_title)) }
         if (state.updating) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
     }
     Group {

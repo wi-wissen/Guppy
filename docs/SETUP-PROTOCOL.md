@@ -141,6 +141,35 @@ Output: `Broadcast completed: result=<code>, data="<json>"`.
 
 After a successful finish the provider and the receiver are disabled.
 
+## The arrangement of a tablet
+
+An admin can arrange the start screen on one tablet and take it over into the editor of the website. The tablet hands out
+
+```json
+{ "version": 1, "home": { "dock": [], "pages": [["com.android.deskclock"]], "all_apps": true },
+  "names": { "com.android.deskclock": "Uhr" }, "not_installed": ["org.krita"] }
+```
+
+UTF-8, at most 256 KiB, `home` with the rules of `android.json`. Any other key is refused. "Classroom", "My files" and "Settings" are left
+out: they stand there by themselves. If nobody has arranged anything by hand, it is `{ "version": 1 }`. `all_apps` is the value in force.
+Gaps between tiles are not in the format, because tablets have different numbers of
+columns. A page that does not fit goes on in an extra page right after it.
+
+- `names`, optional: what the tablet calls the apps in `home`, not the bookmarks. A hint for people, shown as text; it never gets into `android.json`.
+- `not_installed`, optional: what stood in the arrangement the admin began with and is not on this tablet. It is not in `home`. The website
+  keeps those it has on the start screen, and says so.
+
+The ways out of the tablet:
+
+- **As a file:** `guppy-startseite.json`. It never counts as `android.json`, which would replace the apps of the school.
+- **Over USB:** `content read --uri content://io.github.wi_wissen.goldfish.home/layout`. It answers the shell only, and only while an admin
+  has allowed USB debugging in "Device setup".
+
+The website shows it as a proposal, names the apps and bookmarks the school does not list, and changes nothing but `home`.
+
+While USB debugging is not open, the address gives an error and no text. After reading, the website offers a restart
+(`svc power reboot`), with which the app closes USB debugging again.
+
 ## Adding rights
 
 A tablet that is set up can get missing rights over USB without a new setup. After a QR setup this is

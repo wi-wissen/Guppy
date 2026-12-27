@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "home": {
+    "dock": ["com.android.chrome"],
+    "pages": [
+      ["org.localsend.localsend_app", { "folder": "Mathe", "items": ["org.geogebra.android"] }],
+      ["https://lernsax.example.org/start"]
+    ]
+  }
+}

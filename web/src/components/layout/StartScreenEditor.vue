@@ -1,6 +1,7 @@
 <script lang="ts">
 import { defineComponent, markRaw, type PropType } from "vue";
 import AppIcon from "../AppIcon.vue";
+import CableReader from "./CableReader.vue";
 import ChoiceList from "./ChoiceList.vue";
 import ItemTile from "./ItemTile.vue";
 import SetEditor from "./SetEditor.vue";
@@ -10,9 +11,11 @@ import { APP } from "../../config/checks";
 import type { Problem } from "../../config/json";
 import {
   type AppSet, choices, type Choice, combine, dissolve, emptyLayout, type Entry, type Folder, folderAt, inKiosk, isAddress, isFolder,
-  itemKey, itemProblems, keyOf, type Layout, listedApps, type ListKey, listOf, newFolder, place, placedKeys, positionOf,
-  readLayout, remove, renameFolder, shift, suggestFolders, writeLayout,
+  itemKey, itemProblems, keyOf, type Layout, listedApps, type ListKey, listOf, newFolder, NO_APPS, place, placedKeys, positionOf,
+  entriesOf, gridPage, isOnPages, pagesOf, readLayout, remove, renameFolder, shift, suggestFolders, toNewPage, writeLayout,
 } from "../../layout/model";
+import type { TabletConnector } from "../../tablet/tablet";
+import { type Difference, difference, type Found, isSame, onlyMissing, readArrangement, strangers, takeOver } from "../../layout/takeover";
 
 const PER_PAGE = 24;
 /** Movements up to this are a click. */
@@ -21,6 +24,14 @@ const DRAG_FROM = 6;
 const TURN_AFTER = 500;
 /** So close to the edge of the window a dragged tile scrolls the page. */
 const EDGE = 48;
+
+/** One look at the pages: a page of the school, or what of it does not fit on one screen. */
+interface Screen {
+  /** Which page of the school. */
+  page: number;
+  name: string;
+  entries: Entry[];
+}
 
 interface Drop {
   list: ListKey | "store";
@@ -41,11 +52,13 @@ interface Grip {
  */
 export default defineComponent({
   name: "StartScreenEditor",
-  components: { AppIcon, ChoiceList, ItemTile, SetEditor, TilePicture },
+  components: { AppIcon, CableReader, ChoiceList, ItemTile, SetEditor, TilePicture },
   props: {
     android: { type: Object as PropType<Uint8Array | null>, default: null },
     desktop: { type: Object as PropType<Uint8Array | null>, default: null },
     disabled: Boolean,
+    /** On the page of its own: how to reach a tablet, null without USB. Elsewhere the page may be busy with one. */
+    connector: { type: Function as PropType<(() => Promise<TabletConnector>) | null>, default: undefined },
   },
   emits: { change: (_android: Uint8Array) => true },
   data: () => ({
@@ -58,6 +71,12 @@ export default defineComponent({
     past: [] as Layout[],
     /** Folders that were proposed and wait for a yes. */
     proposal: null as Layout | null,
+    /** The proposal comes from a tablet. */
+    taken: null as { found: Found; strangers: Choice[]; leaveOut: string[] } | null,
+    takeProblems: [] as Problem[],
+    /** What the last tablet calls its apps: only to show, for apps the files of the school do not list. */
+    tabletNames: new Map() as ReadonlyMap<string, string>,
+    takeNote: "",
     /** Typed by a person, and not placed yet. */
     typed: [] as string[],
     selected: null as string | null,
@@ -84,9 +103,10 @@ export default defineComponent({
       return this.disabled || this.proposal !== null;
     },
     all(): Choice[] {
-      const known = choices(this.android, this.desktop, this.layout);
+      const known = choices(this.android, this.desktop, this.proposal ?? this.layout);
       const keys = new Set(known.map((it) => itemKey(it.item)));
-      return [...known, ...choices(null, null, { ...emptyLayout(), grid: this.typed }).filter((it) => !keys.has(itemKey(it.item)))];
+      return [...known, ...choices(NO_APPS, null, { ...emptyLayout(), grid: this.typed }).filter((it) => !keys.has(itemKey(it.item)))]
+        .map(this.named);
     },
     /** What a kiosk or a set can hold: the files of the tablet as well. */
     pickable(): Choice[] {
@@ -111,10 +131,25 @@ export default defineComponent({
       return this.all.filter((it) => !placed.has(itemKey(it.item)));
     },
     /** The first page has one place less: "Settings" stands there. */
-    pages(): Entry[][] {
-      const pages = [this.shown.grid.slice(0, PER_PAGE - 1)];
-      for (let at = PER_PAGE - 1; at < this.shown.grid.length; at += PER_PAGE) pages.push(this.shown.grid.slice(at, at + PER_PAGE));
-      return pages;
+    pages(): Screen[] {
+      const pages = pagesOf(this.shown);
+      const screens: Screen[] = [];
+      pages.forEach((entries, page) => {
+        for (let at = 0, part = 0; at < entries.length || part === 0; part++) {
+          const room = screens.length ? PER_PAGE : PER_PAGE - 1;
+          const name = pages.length > 1 ? `${page + 1}${"+".repeat(part)}` : String(part + 1);
+          screens.push({ page, name, entries: entries.slice(at, at + room) });
+          at += room;
+        }
+      });
+      return screens;
+    },
+    /** The list that is dropped on. */
+    pageList(): ListKey {
+      return this.shown.breaks.length ? gridPage(this.pages[this.page]?.page ?? 0) : "grid";
+    },
+    canHaveNewPage(): boolean {
+      return this.chosen !== null && toNewPage(this.layout, this.chosen.entry) !== null;
     },
     open(): Folder | null {
       return this.folder ? folderAt(this.shown, this.folder) : null;
@@ -135,6 +170,30 @@ export default defineComponent({
       const chosen = this.chosen;
       return chosen && !isFolder(chosen.entry) ? this.layout.grid.filter(isFolder).filter((it) => keyOf(it) !== chosen.list) : [];
     },
+    /** What the arrangement of the tablet changes, in words. */
+    changes(): { title: string; names: string }[] {
+      if (!this.taken || !this.proposal) return [];
+      const t = this.$t.layout;
+      const it: Difference = difference(this.layout, this.proposal);
+      const names = (keys: string[]) => keys.map((key) => this.labels.get(key) ?? this.oldLabels.get(key) ?? key).join(", ");
+      const stays = onlyMissing(this.layout, this.taken.found);
+      return [
+        { title: t.added, names: names(it.added) }, { title: t.gone, names: names(it.gone) },
+        { title: t.staysMissing, names: names(stays) }, { title: t.moved, names: names(it.moved.filter((key) => !stays.includes(key))) },
+        { title: t.newFolders, names: it.newFolders.join(", ") }, { title: t.goneFolders, names: it.goneFolders.join(", ") },
+        { title: "", names: it.sorted ? t.sorted : "" },
+        { title: "", names: it.pages ? t.pagesDiffer : "" },
+        { title: "", names: it.allApps ? (this.proposal.allApps ? t.allAppsNowOn : t.allAppsNowOff) : "" },
+      ].filter((line) => line.names);
+    },
+    /** Of what the proposal does not name any more. */
+    oldLabels(): ReadonlyMap<string, string> {
+      return new Map(choices(this.android, this.desktop, this.layout).map(this.named).map((it) => [itemKey(it.item), it.label]));
+    },
+    /** Without a tile and without "all apps" no app could be opened. */
+    proposalEmpty(): boolean {
+      return this.proposal !== null && !this.proposal.dock.length && !this.proposal.grid.length;
+    },
     placed(): number {
       return this.layout.dock.length + this.layout.grid.length;
     },
@@ -148,7 +207,9 @@ export default defineComponent({
         this.readable = layout !== null;
         this.layout = layout ?? emptyLayout();
         this.past = [];
-        this.proposal = null;
+        this.proposal = this.taken = null;
+        this.takeProblems = [];
+        this.takeNote = "";
         this.selected = this.folder = null;
         this.page = 0;
       },
@@ -166,16 +227,19 @@ export default defineComponent({
   },
   methods: {
     keyOf, isAddress, isFolder,
+    named(it: Choice): Choice {
+      return it.loose ? { ...it, label: this.tabletNames.get(it.item) ?? it.label } : it;
+    },
     nameOf(entry: Entry): string {
       return isFolder(entry) ? entry.folder : this.labels.get(itemKey(entry)) ?? entry;
     },
     listName(list: ListKey): string {
       const t = this.$t.layout;
-      return list === "dock" ? t.dock : list === "grid" ? t.grid : t.inFolder(folderAt(this.shown, list)?.folder ?? "");
+      return list === "dock" ? t.dock : list === "grid" ? t.grid : isOnPages(list) ? t.page(String(Number(list.slice(5)) + 1)) : t.inFolder(folderAt(this.shown, list)?.folder ?? "");
     },
     placeText(layout: Layout, key: string): string {
       const at = positionOf(layout, key);
-      return at ? this.$t.layout.position(this.listName(listOf(layout, key)!), at.at + 1, at.of) : this.$t.layout.notPlaced;
+      return at ? this.$t.layout.position(this.listName(at.list), at.at + 1, at.of) : this.$t.layout.notPlaced;
     },
     /** The same words again have to be read out again. */
     say(text: string): void {
@@ -221,7 +285,7 @@ export default defineComponent({
       await this.focusTile(key);
     },
     pageOf(key: string): number {
-      return Math.max(0, this.pages.findIndex((page) => page.some((it) => keyOf(it) === key)));
+      return Math.max(0, this.pages.findIndex((page) => page.entries.some((it) => keyOf(it) === key)));
     },
     async focusTile(key: string): Promise<void> {
       await this.$nextTick();
@@ -238,6 +302,12 @@ export default defineComponent({
     },
     move(by: number): void {
       if (this.selected && this.apply(shift(this.layout, this.selected, by), this.$t.layout.atEnd)) void this.follow(this.selected);
+    },
+    ontoNewPage(): void {
+      const chosen = this.chosen;
+      if (!chosen || !this.apply(toNewPage(this.layout, chosen.entry))) return;
+      void this.follow(keyOf(chosen.entry));
+      this.say(`${this.$t.layout.pageMade} ${chosen.label}: ${this.placeText(this.layout, keyOf(chosen.entry))}`);
     },
     async intoNewFolder(): Promise<void> {
       const chosen = this.chosen;
@@ -329,7 +399,46 @@ export default defineComponent({
 
     // --- The proposal
 
+    /** The file a tablet saved. It never becomes android.json itself. */
+    async take(event: Event): Promise<void> {
+      const input = event.target as HTMLInputElement;
+      const file = input.files?.[0];
+      if (!file) return;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      // Empty again, so that the same file can be chosen once more.
+      input.value = "";
+      this.arrange(bytes);
+    },
+    arrange(bytes: Uint8Array): void {
+      const found = readArrangement(bytes);
+      this.takeProblems = "problems" in found ? found.problems : [];
+      this.takeNote = "";
+      this.selected = this.folder = null;
+      if ("problems" in found) return;
+      const tablet = found.found;
+      if (!tablet || isSame(difference(this.layout, takeOver(this.layout, tablet)))) {
+        this.takeNote = tablet ? this.$t.layout.takeSame : this.$t.layout.takeNothing;
+        return;
+      }
+      this.page = 0;
+      this.tabletNames = tablet.names;
+      this.taken = { found: tablet, strangers: strangers(tablet.arrangement, this.android, this.desktop, this.layout).map(this.named), leaveOut: [] };
+      this.propose();
+      this.say(this.$t.layout.taken);
+      void this.$nextTick(() => (this.$refs.proposal as HTMLElement).focus());
+    },
+    /** Or in again. */
+    leaveOut(it: Choice): void {
+      const [key, taken] = [itemKey(it.item), this.taken!];
+      taken.leaveOut = taken.leaveOut.includes(key) ? taken.leaveOut.filter((other) => other !== key) : [...taken.leaveOut, key];
+      this.propose();
+    },
+    propose(): void {
+      this.proposal = takeOver(this.layout, this.taken!.found, this.taken!.leaveOut);
+    },
     suggest(): void {
+      this.takeProblems = [];
+      this.takeNote = "";
       const next = suggestFolders(this.layout, this.all.map((it) => it.item), this.$t.layout.categories);
       this.selected = this.folder = null;
       this.page = 0;
@@ -338,10 +447,10 @@ export default defineComponent({
       if (next) void this.$nextTick(() => (this.$refs.accept as HTMLElement).focus({ preventScroll: true }));
     },
     decide(yes: boolean): void {
-      const next = this.proposal;
-      this.proposal = null;
+      const { proposal: next, taken } = this;
+      this.proposal = this.taken = null;
       if (yes && next) this.apply(next);
-      this.say(yes ? this.$t.layout.accepted : this.$t.layout.discarded);
+      this.say(yes ? (taken ? this.$t.layout.takenDone : this.$t.layout.accepted) : this.$t.layout.discarded);
       void this.focusHeading();
     },
 
@@ -433,13 +542,13 @@ export default defineComponent({
       const list = area.dataset.list!;
       const item = this.grip!.item;
       const tile = under!.closest<HTMLElement>("[data-key]");
-      if (isFolder(item) && list !== "grid" && list !== "store") return null;
+      if (isFolder(item) && !isOnPages(list) && list !== "store") return null;
       if (!tile || list === "store") return { list, key: null, mark: "after" };
       const key = tile.dataset.key!;
       if (key === keyOf(item)) return null;
       const { left, width } = tile.getBoundingClientRect();
       const part = (x - left) / width;
-      const into = list === "grid" && !isFolder(item) && part > 0.25 && part < 0.75;
+      const into = isOnPages(list) && !isFolder(item) && part > 0.25 && part < 0.75;
       return { list, key, mark: into ? "into" : part < 0.5 ? "before" : "after" };
     },
     letGo(): void {
@@ -468,7 +577,7 @@ export default defineComponent({
       void this.follow(key);
     },
     after(list: ListKey, key: string): string | null {
-      const entries: Entry[] = list === "dock" ? this.layout.dock : list === "grid" ? this.layout.grid : folderAt(this.layout, list)?.items ?? [];
+      const entries = entriesOf(this.layout, list);
       const next = entries[entries.findIndex((it) => keyOf(it) === key) + 1];
       return next === undefined ? null : keyOf(next);
     },
@@ -514,16 +623,41 @@ export default defineComponent({
       <div class="mb-4 flex flex-wrap gap-2">
         <button type="button" class="btn-tonal" :disabled="still || !all.length" data-testid="suggest" @click="suggest">{{ $t.layout.suggest }}</button>
         <button type="button" class="btn-tonal" :disabled="still || !past.length" data-testid="undo" @click="undo">{{ $t.layout.undo }}</button>
+        <button type="button" class="btn-tonal" :disabled="still" aria-describedby="take-hint" data-testid="take" @click="($refs.takeFile as HTMLInputElement).click()"><AppIcon name="tablet_android" />{{ $t.layout.take }}</button>
+        <input ref="takeFile" type="file" hidden accept=".json" data-testid="take-file" @change="take">
+      </div>
+      <p id="take-hint" class="mb-4 text-sm text-on-surface-variant">{{ $t.layout.takeHint }}</p>
+      <CableReader v-if="connector !== undefined" :connector="connector" :disabled="still" @read="arrange" />
+      <div role="status">
+        <p v-if="takeNote" class="mb-4 flex items-start gap-2 text-sm"><AppIcon name="info" class="size-5" />{{ takeNote }}</p>
+      </div>
+      <div v-if="takeProblems.length" class="mb-4 flex items-start gap-2 text-sm text-error" role="alert" data-testid="take-problems">
+        <AppIcon name="error" class="size-5" />
+        <div><p class="font-semibold">{{ $t.layout.takeProblem }}</p>
+          <ul><li v-for="(it, index) in takeProblems" :key="index"><strong v-if="it.line">{{ $t.install.line(it.line) }}</strong>{{ $lang === "de" ? it.de : it.en }}</li></ul></div>
       </div>
 
       <div v-if="proposal" class="mb-4 rounded-2xl bg-primary-container p-4 text-on-primary-container" data-testid="proposal">
-        <p class="font-semibold">{{ $t.layout.proposed }}</p>
-        <p class="text-sm">{{ $t.layout.proposedText }}</p>
-        <ul class="my-3 grid gap-1 text-sm">
+        <p ref="proposal" tabindex="-1" class="font-semibold">{{ taken ? $t.layout.taken : $t.layout.proposed }}</p>
+        <p class="text-sm">{{ taken ? $t.layout.takenText : $t.layout.proposedText }}</p>
+        <template v-if="taken">
+          <ul class="my-3 grid gap-1 text-sm" data-testid="changes">
+            <li v-for="it in changes" :key="it.title + it.names" class="wrap-anywhere"><strong v-if="it.title">{{ it.title }}: </strong>{{ it.names }}</li>
+          </ul>
+          <fieldset v-if="taken.strangers.length" class="my-3" data-testid="strangers">
+            <legend class="text-sm font-semibold">{{ $t.layout.strangers }}</legend>
+            <p class="text-sm">{{ $t.layout.strangersHint }}</p>
+            <label v-for="it in taken.strangers" :key="it.item" class="flex min-h-12 items-center gap-3 text-sm">
+              <input type="checkbox" class="size-5 shrink-0 accent-primary" :checked="!taken.leaveOut.includes(keyOf(it.item))" @change="leaveOut(it)">
+              <span class="min-w-0 wrap-anywhere">{{ it.label }}<br><span class="text-xs">{{ isAddress(it.item) ? $t.layout.bookmark : $t.layout.app }} · {{ it.item }}</span></span>
+            </label>
+          </fieldset>
+        </template>
+        <ul v-else class="my-3 grid gap-1 text-sm">
           <li v-for="it in proposal.grid.filter(isFolder)" :key="keyOf(it)"><strong>{{ it.folder }}:</strong> {{ it.items.map(nameOf).join(", ") }}</li>
         </ul>
         <div class="flex flex-wrap gap-2">
-          <button ref="accept" type="button" class="btn-filled" data-testid="accept" @click="decide(true)">{{ $t.layout.accept }}</button>
+          <button ref="accept" type="button" class="btn-filled" :disabled="proposalEmpty" data-testid="accept" @click="decide(true)">{{ $t.layout.accept }}</button>
           <button type="button" class="btn border border-current" data-testid="discard" @click="decide(false)">{{ $t.layout.discard }}</button>
         </div>
       </div>
@@ -532,10 +666,10 @@ export default defineComponent({
         <div class="lg:col-span-2">
           <div class="flex flex-col rounded-3xl border-8 border-navy bg-linear-to-br from-[#e6eaf2] to-[#dbe5f6] p-2 text-navy sm:p-3 [&_:focus-visible]:outline-navy">
             <ul
-              class="grid min-h-88 grow grid-cols-4 gap-1 rounded-2xl sm:grid-cols-6" :class="[pages.length > 1 ? 'content-start' : 'content-end', { 'ring-2 ring-navy': isTarget('grid') }]"
-              :aria-label="$t.layout.grid" data-list="grid" data-testid="grid"
+              class="grid min-h-88 grow grid-cols-4 content-end gap-1 rounded-2xl sm:grid-cols-6" :class="{ 'ring-2 ring-navy': isTarget(pageList) }"
+              :aria-label="$t.layout.grid" :data-list="pageList" data-testid="grid"
             >
-              <li v-for="entry in pages[page] ?? []" :key="keyOf(entry)" class="min-w-0"><ItemTile v-bind="tileProps(entry)" preview /></li>
+              <li v-for="entry in pages[page]?.entries ?? []" :key="keyOf(entry)" class="min-w-0"><ItemTile v-bind="tileProps(entry)" preview /></li>
               <li v-if="page === 0" class="flex min-w-0 flex-col items-center gap-1 p-1.5 text-center">
                 <TilePicture icon="settings" />
                 <span class="w-full text-xs leading-tight wrap-anywhere hyphens-auto">{{ $t.layout.settings }}</span>
@@ -544,10 +678,10 @@ export default defineComponent({
             </ul>
             <nav v-if="pages.length > 1" class="flex flex-wrap justify-center gap-1 py-1" :aria-label="$t.layout.pages">
               <button
-                v-for="(_, index) in pages" :key="index" type="button" :data-page-button="index" :aria-current="index === page ? 'page' : undefined"
-                :aria-label="$t.layout.page(index + 1)" class="grid size-10 cursor-pointer place-items-center rounded-full text-sm font-semibold"
+                v-for="(it, index) in pages" :key="index" type="button" :data-page-button="index" :aria-current="index === page ? 'page' : undefined"
+                :aria-label="$t.layout.page(it.name)" class="grid size-10 cursor-pointer place-items-center rounded-full text-sm font-semibold"
                 :class="index === page ? 'bg-navy text-light' : 'bg-white/60 hover:bg-white'" @click="page = index"
-              >{{ index + 1 }}</button>
+              >{{ it.name }}</button>
             </nav>
             <!-- Two places are Guppy's, the other four the school's. -->
             <ul class="mt-2 grid grid-cols-6 items-start gap-1 rounded-2xl" :class="{ 'ring-2 ring-navy': isTarget('dock') }" :aria-label="$t.layout.dock" data-list="dock" data-testid="dock">
@@ -559,7 +693,7 @@ export default defineComponent({
             </ul>
           </div>
           <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.dockEmpty }}</p>
-          <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.previewNote }}</p>
+          <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.previewNote }} {{ $t.layout.pageOverflow }}</p>
         </div>
 
         <div class="grid grid-cols-1 gap-4">
@@ -587,6 +721,7 @@ export default defineComponent({
                 <button type="button" class="btn-tonal px-4" @click="move(1)">{{ $t.layout.later }}<AppIcon name="arrow_forward" /></button>
               </template>
               <button v-if="chosen.list !== 'grid'" type="button" class="btn-tonal px-4" @click="moveTo('grid')">{{ $t.layout.toGrid }}</button>
+              <button v-if="canHaveNewPage" type="button" class="btn-tonal px-4" data-testid="new-page" @click="ontoNewPage">{{ $t.layout.toNewPage }}</button>
               <template v-if="!isFolder(chosen.entry)">
                 <button v-if="chosen.list !== 'dock'" type="button" class="btn-tonal px-4" @click="moveTo('dock')">{{ $t.layout.toDock }}</button>
                 <button v-for="it in folders" :key="keyOf(it)" type="button" class="btn-tonal px-4" @click="moveTo(keyOf(it))">{{ $t.layout.toFolder(it.folder) }}</button>
@@ -633,7 +768,7 @@ export default defineComponent({
           <label v-for="it in listed" :key="it.id" class="flex min-h-12 min-w-0 cursor-pointer items-center gap-3">
             <input type="checkbox" class="size-5 shrink-0 accent-primary" :checked="layout.notifying.includes(it.id)" :disabled="still" @change="setNotifying(it.id, $event)">
             <TilePicture :items="[{ item: it.id, label: it.label }]" small />
-            <span class="min-w-0 truncate">{{ it.label }}</span>
+            <span class="min-w-0"><span class="block truncate">{{ it.label }}</span><span v-if="it.id === 'org.localsend.localsend_app'" class="block text-xs text-on-surface-variant">{{ $t.layout.localSendHint }}</span></span>
           </label>
         </div>
       </fieldset>
