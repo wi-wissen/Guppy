@@ -62,7 +62,7 @@ test("arranges by dragging, and keeps the rest of the file", async ({ page }) =>
   await drag(page, tile(page, "Krita"), page.getByTestId("store").getByRole("heading"));
   expect(await labels(grid)).toEqual(["Math folder with 3"]);
   expect(await save(page)).toEqual({
-    ...APPS, home: { dock: ["https://moodle.example.org"], grid: [{ folder: "Math", items: [IDS[0], IDS[1], IDS[3]] }] },
+    ...APPS, home: { dock: ["https://moodle.example.org"], pages: [[{ folder: "Math", items: [IDS[0], IDS[1], IDS[3]] }]] },
   });
 });
 
@@ -152,7 +152,7 @@ test("switches all apps off and makes sets for lessons", async ({ page }) => {
   await sets.getByLabel("Moodle").check();
   await sets.getByRole("button", { name: "Save app set" }).click();
   expect(await save(page)).toEqual({
-    ...APPS, home: { grid: ["org.krita"], all_apps: false }, app_sets: [{ name: "Test", items: ["org.videolan.vlc", "https://moodle.example.org"] }],
+    ...APPS, home: { pages: [["org.krita"]], all_apps: false }, app_sets: [{ name: "Test", items: ["org.videolan.vlc", "https://moodle.example.org"] }],
   });
 });
 
@@ -183,7 +183,7 @@ test("takes another app by its ID, and refuses what is none", async ({ page }) =
 
 test("turns the page under a dragged tile", async ({ page }) => {
   const grid = Array.from({ length: 30 }, (_, i) => `org.example.a${i + 10}`);
-  await page.getByTestId("files").setInputFiles([json("android.json", { version: 1, home: { grid } })]);
+  await page.getByTestId("files").setInputFiles([json("android.json", { version: 1, home: { pages: [grid] } })]);
   const first = (await tile(page, "A10").boundingBox())!;
   const second = (await page.getByRole("button", { name: "Page 2" }).boundingBox())!;
   await page.mouse.move(first.x + 20, first.y + 20);
@@ -229,7 +229,7 @@ test("the QR code leaves a large start screen to the school server", async ({ pa
   await page.getByLabel("Room", { exact: true }).fill("r7");
   await page.getByTestId("files").setInputFiles([
     json("admin.json", { version: 1, password: "example-secret" }), json("server.json", { version: 1, key: "ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=", server: "r12-01" }),
-    json("android.json", { version: 1, home: { grid } }),
+    json("android.json", { version: 1, home: { pages: [grid] } }),
   ]);
   await page.getByTestId("make").click();
   await expect(page.getByTestId("qr")).toBeVisible();

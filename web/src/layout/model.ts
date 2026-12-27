@@ -206,11 +206,11 @@ export function readLayout(android: Uint8Array | null): Layout | null {
   const data = read("android.json", android);
   if (!data) return null;
   const home = mapOf(data.get("home"));
-  // The editor knows no page breaks yet: it shows the entries of all pages in one list, and writes them back as "grid".
+  // The editor knows no page breaks yet: it shows the entries of all pages in one list, and writes them back as one page.
   const pages = listIn(home.get("pages")).flatMap(listIn);
   return {
     dock: texts(home.get("dock")),
-    grid: (pages.length ? pages : listIn(home.get("grid"))).map((it) =>
+    grid: pages.map((it) =>
       it instanceof Map ? { folder: strip(String(it.get("folder"))), items: texts(it.get("items")) } : String(it)),
     allApps: home.get("all_apps") !== false,
     sets: listIn(data.get("app_sets")).map((it) => ({ name: strip(String(mapOf(it).get("name"))), items: texts(mapOf(it).get("items")) })),
@@ -289,7 +289,7 @@ export function writeLayout(android: Uint8Array | null, layout: Layout): Uint8Ar
   const { home: _home, app_sets: _sets, ...rest } = plain(new Map(data)) as Record<string, unknown>;
   const home = {
     ...(layout.dock.length ? { dock: layout.dock } : {}),
-    ...(layout.grid.length ? { grid: layout.grid } : {}),
+    ...(layout.grid.length ? { pages: [layout.grid] } : {}),
     ...(layout.allApps ? {} : { all_apps: false }),
   };
   const apps = Array.isArray(rest.apps) ? (rest.apps as Record<string, unknown>[]).map((app) => {
