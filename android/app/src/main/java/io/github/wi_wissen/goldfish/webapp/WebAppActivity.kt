@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.IntentFilter
 import android.content.RestrictionsManager
 import android.graphics.Bitmap
@@ -542,6 +543,12 @@ class WebAppActivity : ComponentActivity() {
                 .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
             // Endings such as ".pdf" have no type here. Then every file can be chosen; the page checks it anyway.
             if (types.size > 1 && types.size == params.acceptTypes.orEmpty().flatMap { it.split(',') }.size) open.putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
+            if (isOutOfUse(open)) {
+                files = null
+                filePathCallback.onReceiveValue(null) // as if nothing was chosen: the page can ask again
+                tell(getString(R.string.web_no_files))
+                return true
+            }
             try {
                 chooser.launch(open)
             } catch (_: ActivityNotFoundException) {
@@ -594,6 +601,13 @@ class WebAppActivity : ComponentActivity() {
             tell(getString(R.string.web_downloaded, done.name), file?.let { getString(R.string.web_open) }) { file?.let(::openFile) }
         }
     }
+
+    /**
+     * While pupils have only certain apps and "Meine Dateien" is none of them, Android's file app is suspended. This
+     * process sees no more of that rule. Android itself would show its own page about a suspended app.
+     */
+    private fun isOutOfUse(intent: Intent): Boolean =
+        packageManager.resolveActivity(intent, 0)?.activityInfo?.applicationInfo?.let { it.flags and ApplicationInfo.FLAG_SUSPENDED != 0 } ?: false
 
     private fun view(file: Uri) = Intent(Intent.ACTION_VIEW).setDataAndType(file, contentResolver.getType(file))
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
