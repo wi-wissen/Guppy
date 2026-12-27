@@ -3,7 +3,7 @@
     <string name="qr_title">Set up tablet</string>
     <string name="qr_code_text">Enter the setup code and the number of this tablet. The code is on the page that shows the QR code.</string>
     <string name="qr_code">Setup code</string>
-    <string name="qr_number_hint">Only letters a–z and digits</string>
+    <string name="qr_number_hint">Leave empty if the tablet is in the list</string>
     <string name="qr_next">Continue</string>
     <string name="qr_wrong_code">This code does not belong to the QR code.</string>
     <string name="qr_wrong_number">This number does not work. Only letters a–z and digits, not too long.</string>
@@ -25,4 +25,6 @@
     <string name="qr_help_open">Open</string>
     <string name="qr_help_skip">Skip</string>
     <string name="qr_help_without">Without this switch the teacher can neither see nor control the screen, and on newer tablets pupils get into Android’s settings. You can do this later in the device setup.</string>
+    <string name="qr_no_number">Enter the number. This QR code contains no list.</string>
+    <string name="qr_not_listed">This tablet is not in the list. Enter the number.</string>
 </resources>

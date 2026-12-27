@@ -314,6 +314,7 @@ class AppGraph(
 
         override val hasAllFiles get() = control.holds(OwnRight.FILES)
         override val helps get() = GuppyAccessibilityService.instance.value != null
+        override fun serialNumber() = control.serialNumber()
     }
 
     private var waitingForHelp: Job? = null

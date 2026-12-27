@@ -113,10 +113,15 @@ private fun ColumnScope.CodePage(
     onNumber: (String) -> Unit,
     onNext: () -> Unit,
 ) {
-    val ready = !state.busy && code.isNotBlank() && number.isNotBlank()
+    val ready = !state.busy && code.isNotBlank()
     val next = { if (ready) onNext() }
     val wrongCode = state.message == QrState.Message.WRONG_CODE
-    val wrongNumber = state.message == QrState.Message.WRONG_NUMBER
+    val numberProblem = when (state.message) {
+        QrState.Message.WRONG_NUMBER -> R.string.qr_wrong_number
+        QrState.Message.NO_NUMBER -> R.string.qr_no_number
+        QrState.Message.NOT_LISTED -> R.string.qr_not_listed
+        else -> null
+    }
     Texts(stringResource(R.string.qr_title), stringResource(R.string.qr_code_text))
     val codeField = @Composable { modifier: Modifier ->
         OutlinedTextField(
@@ -141,8 +146,8 @@ private fun ColumnScope.CodePage(
             label = { Text(stringResource(R.string.device_number)) },
             placeholder = { Text("01") },
             singleLine = true,
-            isError = wrongNumber,
-            supportingText = { Text(stringResource(if (wrongNumber) R.string.qr_wrong_number else R.string.qr_number_hint)) },
+            isError = numberProblem != null,
+            supportingText = { Text(stringResource(numberProblem ?: R.string.qr_number_hint)) },
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, KeyboardType.Ascii, ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { next() }),
         )

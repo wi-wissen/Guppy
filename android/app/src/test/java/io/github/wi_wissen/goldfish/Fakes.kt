@@ -42,6 +42,7 @@ class FakeDevice : DeviceControl {
         call("grant ${right.op}")
         if (!ignoresRights) rights += right
     }
+    override fun serialNumber(): String? = null
     override fun setUserControlDisabled(packages: List<String>) = call("user_control $packages")
     override fun setFactoryResetAccounts(accounts: List<String>): FactoryResetProtection {
         call("factory_reset_accounts")

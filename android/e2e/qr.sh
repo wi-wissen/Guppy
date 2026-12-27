@@ -87,6 +87,7 @@ sh_ cmd appops set $APP PROJECT_MEDIA default
 sh_ cmd appops set $APP MANAGE_EXTERNAL_STORAGE default
 sh_ pm revoke $APP android.permission.WRITE_SECURE_SETTINGS
 sh_ cmd appops set $APP WRITE_SETTINGS default
+sh_ pm revoke $APP android.permission.READ_PHONE_STATE
 sh_ settings delete secure enabled_accessibility_services
 sh_ rm -f /sdcard/Download/qr.txt
 owner() { sh_ dpm set-device-owner "$APP/.admin.AdminReceiver" | grep -q Success; }
@@ -102,14 +103,22 @@ const salt = c.randomBytes(16), iv = c.randomBytes(12), key = c.pbkdf2Sync("ABCD
 const files = { "admin.json": JSON.stringify({ version: 1, password: "e2e-password" }),
     "classroom.json": JSON.stringify({ version: 1, private_key: require("node:fs").readFileSync(process.argv[1], "utf8") }) };
 const cipher = c.createCipheriv("aes-256-gcm", key, iv).setAAD(Buffer.from("guppy-qr-1"));
-const text = z.deflateRawSync(JSON.stringify({ room: "qr", role: "pupil", files }));
+// The list of known tablets has this emulator as number 07.
+const hash = c.createHash("sha256").update(process.argv[2].trim().toUpperCase()).digest().subarray(0, 4);
+const tablets = [["qr", "07", hash.toString("base64url")]];
+const text = z.deflateRawSync(JSON.stringify({ room: "qr", role: "pupil", files, tablets }));
 const data = Buffer.concat([cipher.update(text), cipher.final(), cipher.getAuthTag()]);
-console.log(["1", ...[salt, iv, data].map((it) => it.toString("base64url"))].join("."));' "$KEYS/school")
+console.log(["1", ...[salt, iv, data].map((it) => it.toString("base64url"))].join("."));' "$KEYS/school" "$(sh_ getprop ro.serialno)")
 sh_ am broadcast -n $APP/.E2eQrReceiver --es sealed "$sealed" --ez knox true >/dev/null
 if until_ 30 shows "Setup code"; then ok "asks for the setup code"; else bad "asks for the setup code" "$(top)"; shot qr-0; exit 1; fi
 sh_ input keyevent BACK; sleep 1
 if on_top PolicyComplianceActivity; then ok "the back key does not leave it"; else bad "the back key does not leave it" "$(top)"; fi
 type_into "Setup code" ABCDE-12345
+has "the permission for the serial number is not there yet" "$(field reads_serial)" '^False$'
+tap "Number"; sh_ input keyevent ENTER # on without a number
+if until_ 40 shows "This tablet is called qr-07"; then ok "finds its number by the serial number"; else bad "finds its number by the serial number" "$(top)"; on_screen; shot qr-0-list; exit 1; fi
+tap "Change"
+until_ 20 shows "Setup code"
 type_into "Number" 03
 shot qr-1-code
 sh_ input keyevent ENTER
@@ -171,6 +180,7 @@ booted() { [ "$(sh_ getprop sys.boot_completed)" = 1 ]; }
 until_ 240 booted
 reconnect
 if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
+if [ "$(sh_ getprop ro.build.version.sdk)" -ge 33 ]; then has "the permission for the serial number is gone" "$(field reads_serial)" '^False$'; fi
 has "Guppy repaired its rights" "$(field missing_rights)" '^\[\]$'
 helped
 complete=yes

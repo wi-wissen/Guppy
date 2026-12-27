@@ -77,8 +77,35 @@ from Android's settings, because there the device owner cannot suspend them; wit
 Google Play Protect blocks apps that are not on Google's
 list ([PLAY-PROTECT.md](PLAY-PROTECT.md)).
 
-A list of serial numbers, so that nobody has to type the number, is not part of the code: with 200 tablets the QR code
-would need 3,400 to 3,800 bytes, and it holds 2,900 (measured; 30 tablets: 1,400 to 1,900).
+### Known tablets
+
+So that nobody has to type the number, the sealed object may hold a list of tablets whose serial numbers the website
+knows from `inventory.csv`:
+
+`"tablets": [["r204", "01", "<hashes>"], ["r204", "17", "<hashes>"], ["r205", "01", "<hashes>"]]`
+
+Each entry is a run of tablets with consecutive numbers: room, number of the first tablet, and the first 4 bytes of
+SHA-256 over each serial number (without spaces around it, upper case, UTF-8), one after the other, base64url without
+`=`.
+
+- **Numbers** are text. The next one is one more, with at least the same width: `09`, `10`; `99`, `100`. A number that is
+  not only digits is a run of its own with one hash. Every number, also the last of a run, follows the rules of
+  `device.json`.
+- **Size:** at most 1,000 tablets in all runs together; a run may be as long.
+- **Precedence:** a room in the list counts instead of the room of the sealed object. The role is always that of the
+  sealed object, so teacher tablets need a code of their own.
+- **Which serial number:** the app reads `Build.getSerial()`. The website takes what `inventory.csv` holds, which the
+  installer reads over ADB (`ro.serialno`). Both are the same on emulators with Android 11, 14 and 16. On some makers'
+  tablets they may differ from each other or from the label on the box: unverified.
+
+The website refuses two tablets with the same serial number, the same four bytes or the same name. The app looks for
+its own serial number when the field for the number is left empty. If it is not in the list, fits more than one entry or
+cannot be read, that is no error: somebody types the number. The name found is shown before it is taken, like one that
+was typed. A typed number always counts, with the room of the sealed object. A code without the list, and an app that does
+not know the list, work as before. A list that is not written like this makes the whole code unreadable.
+
+Measured with 4 bytes for each tablet: 30 tablets add about 200 bytes to the QR code, 100 about 600, 200 about 1,150.
+Nobody has measured yet what the camera of a tablet can read from a screen.
 
 ## Status
 

@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.security.MessageDigest
 import java.util.Base64
 import java.util.zip.Deflater
 import java.util.zip.DeflaterOutputStream
@@ -66,6 +67,44 @@ class QrSetupTest {
             doFinal(packed)
         }
         return listOf(ByteArray(16), ByteArray(12), data).joinToString(".", "1.") { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
+    }
+
+    private fun hashes(vararg serials: String) = Base64.getUrlEncoder().withoutPadding().encodeToString(
+        serials.map { MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).copyOf(4) }.reduce(ByteArray::plus),
+    )
+
+    private fun withTablets(list: String) = QrSetup.open(seal("""{"room":"r204","role":"pupil","files":{},"tablets":$list}""".toByteArray()), "a")
+
+    @Test
+    fun findsATabletByItsSerialNumber() {
+        val list = """[["r204","09","${hashes("R52A", "R52B")}"],["r205","99","${hashes("R52C", "R52D")}"],["r205","a9","${hashes("R52E")}"]]"""
+        val setup = (withTablets(list) as QrSetup.Result.Opened).setup
+        assertTrue(setup.hasTablets)
+        val names = listOf("R52A", " r52b ", "R52C", "R52D", "R52E").map { setup.find(it)?.run { "$room-$number" } }
+        assertEquals(listOf("r204-09", "r204-10", "r205-99", "r205-100", "r205-a9"), names)
+        for (unknown in listOf("R52F", "", " ")) assertEquals(unknown, null, setup.find(unknown))
+        val found = setup.find("R52D")!!
+        assertEquals("r205-100", (GoldfishConfig.parse(ConfigFile.DEVICE, setup.deviceFile(found.number, found.room)).getOrNull() as DeviceConfig).name)
+    }
+
+    @Test
+    fun aSerialNumberThatFitsTwiceFindsNothing() {
+        val setup = (withTablets("""[["r204","01","${hashes("R52A", "R52B", "R52A")}"]]""") as QrSetup.Result.Opened).setup
+        assertEquals("nobody guesses", null, setup.find("R52A"))
+        assertEquals("the others are not concerned", "02", setup.find("R52B")?.number)
+    }
+
+    @Test
+    fun aListOfAnotherFormIsUnreadable() {
+        val one = hashes("R52A")
+        val large = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(4 * 1001) { it.toByte() })
+        val lists = listOf(
+            "{}", "1", "[1]", "[[]]", """[["r204","01"]]""", """[["r204","01",1]]""", """[["r204","01",""]]""", """[["r204","01","AAAA"]]""",
+            """[["r204","01","*"]]""", """[["R 204","01","$one"]]""", """[["r204","","$one"]]""", """[["r204","a1","${hashes("R52A", "R52B")}"]]""",
+            """[["r204","1","$large"]]""",
+        )
+        for (list in lists) assertEquals(list.take(40), QrSetup.Result.Unreadable, withTablets(list))
+        assertFalse((withTablets("[]") as QrSetup.Result.Opened).setup.hasTablets)
     }
 
     /** Whoever has the code can seal anything. */

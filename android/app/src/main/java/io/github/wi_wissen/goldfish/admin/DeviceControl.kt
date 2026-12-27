@@ -28,6 +28,12 @@ interface DeviceControl {
      */
     fun grantOwn(right: OwnRight)
 
+    /**
+     * The serial number, which Android tells only to the device owner with READ_PHONE_STATE. The app takes that
+     * permission for this one question and, from Android 13 on, loses it when its process ends. Null if Android refuses.
+     */
+    fun serialNumber(): String?
+
     /** From Android 13 on an app needs a permission for that. */
     fun allowOwnNotifications()
 

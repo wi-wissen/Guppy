@@ -13,6 +13,7 @@ import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import io.github.wi_wissen.goldfish.store.PasswordHash
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,6 +24,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.io.File
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.zip.Deflater
@@ -45,7 +47,9 @@ class QrSetupTest {
         override fun grantOwnRights() { asked += "rights" }
         override val hasAllFiles get() = allFiles
         override val helps get() = this@QrSetupTest.helps
+        override fun serialNumber(): String? { asked += "serial"; return serial }
     }
+    private var serial: String? = "R52B"
     private var owner = true
     private var accepted = 0
 
@@ -58,8 +62,8 @@ class QrSetupTest {
     private val website = JSONObject(File("../../shared/qr-fixtures/sealed.json").readText())
 
     /** As the website seals it. */
-    private fun seal(files: Map<String, String>, room: String = "r204", role: String = "pupil"): String {
-        val json = JSONObject().put("room", room).put("role", role).put("files", JSONObject(files)).toString().toByteArray()
+    private fun seal(files: Map<String, String>, room: String = "r204", role: String = "pupil", tablets: JSONArray? = null): String {
+        val json = JSONObject().put("room", room).put("role", role).put("files", JSONObject(files)).putOpt("tablets", tablets).toString().toByteArray()
         val deflater = Deflater(9, true).apply { setInput(json); finish() }
         val packed = ByteArray(json.size + 100).let { it.copyOf(deflater.deflate(it)) }
         val (salt, iv) = listOf(16, 12).map { ByteArray(it).also(SecureRandom()::nextBytes) }
@@ -147,6 +151,29 @@ class QrSetupTest {
         pupil.skipHelp()
         assertEquals(QrState.Done, pupil.state.value)
         assertTrue(state.finished)
+    }
+
+    @Test
+    fun `finds its number in the list, and lets it be typed otherwise`() = runBlocking {
+        val hashes = listOf("R52A", "R52B").map { MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).copyOf(4) }.reduce(ByteArray::plus)
+        val list = JSONArray().put(JSONArray(listOf("r205", "09", Base64.getUrlEncoder().withoutPadding().encodeToString(hashes))))
+        val sealed = seal(mapOf("admin.json" to ADMIN_JSON), tablets = list)
+        flow(sealed).run {
+            enter(CODE, " ")
+            assertEquals(QrState.Name("r205-10"), state.value)
+            change()
+            enter(CODE, "03")
+            assertEquals("what is typed counts, with the room of the code", QrState.Name("r204-03"), state.value)
+        }
+        assertEquals("asked only without a number", listOf("serial"), asked)
+        for (other in listOf("R52X", null)) {
+            serial = other
+            flow(sealed).run { enter(CODE, ""); assertEquals(QrState.Message.NOT_LISTED, message()) }
+        }
+        asked.clear()
+        flow(seal(mapOf("admin.json" to ADMIN_JSON))).run { enter(CODE, ""); assertEquals(QrState.Message.NO_NUMBER, message()) }
+        assertEquals("a code without a list does not ask for the serial number", emptyList<String>(), asked)
+        assertFalse(state.finished)
     }
 
     @Test

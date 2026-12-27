@@ -34,7 +34,15 @@ sealed interface QrState {
     data class Help(val name: String) : QrState
     data object Done : QrState
 
-    enum class Message { WRONG_CODE, WRONG_NUMBER, UNREADABLE, BAD_FILES }
+    enum class Message {
+        WRONG_CODE, WRONG_NUMBER, UNREADABLE, BAD_FILES,
+
+        /** Nobody typed one, and the code has no list of tablets. */
+        NO_NUMBER,
+
+        /** Nobody typed one, and this tablet is not in the list. */
+        NOT_LISTED,
+    }
 }
 
 /**
@@ -54,6 +62,9 @@ class QrSetupFlow(
 
         /** The accessibility service runs. */
         val helps: Boolean
+
+        /** Null if Android does not tell it. Asked only if the code has a list of tablets and nobody typed a number. */
+        fun serialNumber(): String?
     }
 
     private val current = MutableStateFlow<QrState>(QrState.Code())
@@ -61,7 +72,7 @@ class QrSetupFlow(
     val state: StateFlow<QrState> = current.asStateFlow()
     private val lock = Mutex()
 
-    /** [code] and [number] as typed. */
+    /** [code] and [number] as typed. Without a number the tablet looks for itself in the list of the code. */
     suspend fun enter(code: String, number: String) = step {
         current.value = QrState.Code(busy = true)
         current.value = when (val result = QrSetup.open(sealed, code)) {
@@ -72,7 +83,13 @@ class QrSetupFlow(
     }
 
     private fun take(setup: QrSetup, number: String): QrState {
-        val device = setup.deviceFile(number)
+        val device = if (number.isNotEmpty()) {
+            setup.deviceFile(number)
+        } else {
+            if (!setup.hasTablets) return QrState.Code(message = QrState.Message.NO_NUMBER)
+            val found = tablet.serialNumber()?.let(setup::find) ?: return QrState.Code(message = QrState.Message.NOT_LISTED)
+            setup.deviceFile(found.number, found.room)
+        }
         val own = GoldfishConfig.parse(ConfigFile.DEVICE, device).getOrNull() as? DeviceConfig
             ?: return QrState.Code(message = QrState.Message.WRONG_NUMBER)
         val files = setup.files + (ConfigFile.DEVICE to device)

@@ -3,7 +3,7 @@
     <string name="qr_title">Tablet einrichten</string>
     <string name="qr_code_text">Einrichtungscode und Nummer dieses Tablets eingeben. Der Code steht auf der Seite, die den QR-Code zeigt.</string>
     <string name="qr_code">Einrichtungscode</string>
-    <string name="qr_number_hint">Nur Buchstaben a–z und Ziffern</string>
+    <string name="qr_number_hint">Leer lassen, wenn das Tablet in der Liste steht</string>
     <string name="qr_next">Weiter</string>
     <string name="qr_wrong_code">Dieser Code gehört nicht zum QR-Code.</string>
     <string name="qr_wrong_number">Diese Nummer geht nicht. Nur Buchstaben a–z und Ziffern, nicht zu lang.</string>
@@ -25,4 +25,6 @@
     <string name="qr_help_open">Öffnen</string>
     <string name="qr_help_skip">Überspringen</string>
     <string name="qr_help_without">Ohne diesen Schalter kann die Lehrkraft den Bildschirm weder sehen noch steuern, und auf neueren Tablets kommen Schüler in die Android-Einstellungen. In der Geräte-Einrichtung lässt sich das nachholen.</string>
+    <string name="qr_no_number">Bitte die Nummer eingeben. Dieser QR-Code enthält keine Liste.</string>
+    <string name="qr_not_listed">Dieses Tablet steht nicht in der Liste. Bitte die Nummer eingeben.</string>
 </resources>

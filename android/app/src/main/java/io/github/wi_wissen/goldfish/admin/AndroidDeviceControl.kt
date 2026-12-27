@@ -70,6 +70,24 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
             .invoke(context.getSystemService(AppOpsManager::class.java), right.op, Process.myUid(), context.packageName, AppOpsManager.MODE_ALLOWED)
     }
 
+    // To find this tablet in the list of its own school; stored nowhere, sent nowhere. Lint does not know that the device
+    // owner needs only READ_PHONE_STATE.
+    @SuppressLint("HardwareIds", "MissingPermission")
+    override fun serialNumber(): String? = try {
+        dpm.setPermissionGrantState(
+            admin, context.packageName, Manifest.permission.READ_PHONE_STATE, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED,
+        )
+        Build.getSerial().takeIf { it != Build.UNKNOWN }
+    } catch (e: SecurityException) {
+        Log.w("Guppy", "no serial number: ${e.javaClass.simpleName}")
+        null
+    } finally {
+        // Taking the permission back at once would kill the app in the middle of the setup. Before Android 13 it stays.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.revokeSelfPermissionOnKill(Manifest.permission.READ_PHONE_STATE)
+        }
+    }
+
     override fun setUserControlDisabled(packages: List<String>) =
         dpm.setUserControlDisabledPackages(admin, packages)
 
