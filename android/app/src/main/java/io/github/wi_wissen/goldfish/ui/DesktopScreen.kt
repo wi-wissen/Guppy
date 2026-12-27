@@ -80,6 +80,12 @@ fun DesktopScreen(state: StartState, actions: StartActions, menuOpen: Boolean = 
             Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.bookmarks.take(MAX_BOOKMARKS).forEach { DesktopIcon(it) { actions.openPage(it.id) } }
             }
+            if (state.lockMissing || state.helpMissing) {
+                Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                    if (state.lockMissing) Notice(R.string.start_lock_required, R.string.start_lock_set, actions.setLock)
+                    if (state.helpMissing) Notice(R.string.start_help_missing, R.string.admin_title, actions.admin)
+                }
+            }
             Taskbar(state, actions, { menu = !menu })
         }
         if (menu) {

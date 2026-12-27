@@ -174,7 +174,7 @@ private fun KioskMark(until: String?) {
 }
 
 @Composable
-private fun Notice(@StringRes text: Int, @StringRes button: Int, onClick: () -> Unit) {
+internal fun Notice(@StringRes text: Int, @StringRes button: Int, onClick: () -> Unit) {
     Surface(
         Modifier.fillMaxWidth().padding(top = 20.dp),
         color = Brand.Amber,
