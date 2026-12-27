@@ -20,7 +20,7 @@ def look(name, command):
     shell(command)
     for at in (2, 6):
         time.sleep(at)
-        line = shell("dumpsys activity activities | grep -m1 ResumedActivity").strip()
+        line = shell("dumpsys activity activities | grep -m1 ResumedActivity").strip()[:140]
         print(f"note  {when} | {name}, {at}: {line}")
     for _ in range(4):  # questions of the first start
         button = next((n for n in nodes() if n.words & {"While using the app", "WHILE USING THE APP", "NEXT", "Next", "OK", "Allow"}), None)
@@ -29,7 +29,9 @@ def look(name, command):
         shell(f"input tap {button.x} {button.y}")
         time.sleep(3)
     print(f"note  {when} | {name}, says:", sorted(set().union(*(n.words for n in nodes()), set()))[:20])
-    shell("input keyevent CAMERA")
+    shutter = next((n for n in nodes() if "Shutter" in n.words), None)
+    if shutter:
+        shell(f"input tap {shutter.x} {shutter.y}")
     time.sleep(5)
     print(f"note  {when} | {name}, new pictures:", [p for p in pictures() if p not in before])
     print(shell("logcat -d -v time | grep -E 'START u0|led away|AndroidRuntime|CAM_|CameraService|camera2|Finishing' | tail -40"))

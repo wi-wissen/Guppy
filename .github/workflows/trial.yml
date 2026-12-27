@@ -41,7 +41,7 @@ jobs:
       max-parallel: 1
       matrix:
         api: [36]
-        back: [none, emulated]
+        back: [none, "none -camera-front none", "emulated -camera-front emulated"]
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_TRIAL: camera
@@ -73,7 +73,7 @@ jobs:
           ram-size: 4096M
           disk-size: 8G
           force-avd-creation: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back ${{ matrix.back }} -camera-front emulated
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back ${{ matrix.back }}
           disable-animations: true
           script: |
             python3 android/e2e/camera.py without Guppy
