@@ -319,8 +319,10 @@ def upload(name):
     if not sees("aufgabe.txt", seconds=8):
         tap("Show roots")
         tap("Downloads")
-    tap("aufgabe.txt")
-    until(lambda: on_top(WINDOW), 15)
+    for _ in range(4):  # the list may still be moving
+        tap("aufgabe.txt")
+        if until(lambda: on_top(WINDOW), 6):
+            break
     forget()
     tap("Send")
     return check(name, arrives("/upload") and b"from the website" in seen("/upload")[-1][4], asked)
