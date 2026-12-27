@@ -95,7 +95,10 @@ export function checkPackage(files: ConfigFiles, picture: Uint8Array | null): Pr
       });
     }
     if (name === "android.json" && !files.has("server.json")) problems.push(...appsWithoutServer(doc));
-    if (name === "android.json") problems.push(...kioskWithoutBookmark(doc, files.get("desktop.json")));
+    // A school server may bring the bookmarks later.
+    if (name === "android.json" && (files.has("desktop.json") || !files.has("server.json"))) {
+      problems.push(...kioskWithoutBookmark(doc, files.get("desktop.json")));
+    }
   }
   return problems;
 }
@@ -138,7 +141,7 @@ function kioskWithoutBookmark(android: Document, desktop: Uint8Array | undefined
   const known = new Set([...list(doc && "data" in doc ? doc.data : null, "bookmarks"), ...list(android.data, "web_apps")]
     .map((it) => addressKey(String(it instanceof Map ? it.get("url") : ""))));
   return websites.some((it) => known.has(addressKey(String(it)))) ? [] : [{
-    file: android.file, line: android.line(["kiosk", "web_apps"]), code: "value",
+    file: android.file, line: android.line(["kiosk", "web_apps"]), code: "empty",
     en: "the kiosk is enabled with websites only, and none of them is a bookmark of the school: nothing could be opened.",
     de: "der Kiosk ist nur mit Websites eingeschaltet, und keine davon ist ein Lesezeichen der Schule: Nichts ließe sich öffnen.",
   }];

@@ -2364,11 +2364,23 @@
         {
           "file": "android.json",
           "line": 5,
-          "code": "value",
+          "code": "empty",
           "en": "the kiosk is enabled with websites only, and none of them is a bookmark of the school: nothing could be opened.",
           "de": "der Kiosk ist nur mit Websites eingeschaltet, und keine davon ist ein Lesezeichen der Schule: Nichts ließe sich öffnen."
         }
       ]
+    },
+    {
+      "dir": "packages/kiosk-website-server",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "server.json": "server.json",
+        "android.json": "android.json"
+      },
+      "wallpaper": null,
+      "ok": true,
+      "problems": []
     }
   ]
 }
