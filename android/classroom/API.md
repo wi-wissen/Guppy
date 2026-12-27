@@ -321,7 +321,8 @@ class SettingsResult.Changed { val files: Map<ConfigFile, ByteArray>; val wallpa
 - `ServerException.Code.NOT_PAIRED` from any call: the server has forgotten the tablet, call `pair` again.
 - `Changed.files` holds only what is new, each file already checked by `:config`: apply all, then keep `state`.
   `admin.json` comes as `AdminConfig.Hashes`: the password hash of the server's account in the form of `crypt(3)`, with
-  Goldfish OS as a rule yescrypt (`$y$`).
+  Goldfish OS as a rule yescrypt (`$y$`). `CryptHash.verify(password, hash)` checks a password against it (16 MiB and a
+  moment: not on the main thread); `CryptHash.supports(hash)` before keeping it, otherwise keep the old admin password.
 - A teacher signs in with `signIn`, then `classroomPermission(…, schoolKey.publicKeyLine())` gives what `Classroom`
   takes. It ends at midnight of the server.
 - The drives of a session are `smb://<pairing.address>/<share>` with the same name and password.
