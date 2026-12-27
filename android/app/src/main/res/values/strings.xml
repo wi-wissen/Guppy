@@ -28,8 +28,8 @@
     <string name="start_teacher">Teacher tablet</string>
     <string name="start_reset">Reset</string>
     <string name="start_no_apps">No apps are installed yet. They are loaded as soon as the tablet is online.</string>
-    <string name="start_kiosk">Kiosk</string>
-    <string name="start_kiosk_until">Kiosk until %1$s</string>
+    <string name="start_kiosk">Only certain apps</string>
+    <string name="start_kiosk_until">Only certain apps until %1$s</string>
     <string name="start_app_failed">This app cannot be opened.</string>
     <string name="start_lock_required">A teacher tablet needs a screen lock.</string>
     <string name="start_lock_set">Set it up</string>
@@ -49,7 +49,7 @@
     <string name="section_device">Device</string>
     <string name="section_wifi">Wi-Fi</string>
     <string name="section_apps">Apps</string>
-    <string name="section_kiosk">Kiosk</string>
+    <string name="section_kiosk">Only certain apps</string>
     <string name="section_protection">Protection</string>
     <string name="section_test">Device test</string>
     <string name="section_management">Management</string>
@@ -90,7 +90,7 @@
     <string name="app_no_server">Not connected to a school server</string>
     <string name="app_installed">Installed</string>
     <string name="app_missing">Not installed</string>
-    <string name="kiosk_on">Kiosk</string>
+    <string name="kiosk_on">Only certain apps</string>
     <string name="kiosk_hint">Pupils can open only the chosen apps. This page stays reachable with the admin password.</string>
     <string name="kiosk_choose">Choose at least one app.</string>
     <string name="kiosk_temporary">For one hour</string>
@@ -213,14 +213,14 @@
     <string name="wake_all">Switch on all devices</string>
     <string name="reboot_all">Restart all devices</string>
     <string name="reset_all">Reset all tablets</string>
-    <string name="kiosk_all">Kiosk for all tablets …</string>
+    <string name="kiosk_all">Only certain apps on all tablets …</string>
     <string name="poweroff_all">Switch off all devices</string>
     <string name="wake">Switch on</string>
     <string name="poweroff">Switch off</string>
-    <string name="kiosk_one">Kiosk …</string>
-    <string name="kiosk_end">End kiosk</string>
+    <string name="kiosk_one">Only certain apps …</string>
+    <string name="kiosk_end">Allow all apps again</string>
     <string name="kiosk_dialog_text">Only the chosen apps open, for one hour.</string>
-    <string name="kiosk_dialog_none">The devices offer no apps for the kiosk.</string>
+    <string name="kiosk_dialog_none">The devices offer no apps to choose from.</string>
     <string name="ask_reboot">Restart %1$s?</string>
     <string name="ask_reset">Reset %1$s?</string>
     <string name="ask_poweroff">Switch off %1$s?</string>

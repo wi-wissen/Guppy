@@ -179,7 +179,7 @@ class ScreenshotTest {
         // In the kiosk there are no settings, but an admin finds the way.
         compose.setContent { GuppyTheme { StartScreen(start.copy(kiosk = true, settings = false), StartActions(reset = { resets++ })) } }
         compose.onNodeWithText("Einstellungen").assertDoesNotExist()
-        compose.onNodeWithText("Kiosk").performClick()
+        compose.onNodeWithText("Nur bestimmte Apps").performClick()
         compose.onNodeWithText("Geräte-Einrichtung").assertExists()
         compose.onNodeWithText("Zurücksetzen").performClick()
         compose.onNodeWithText("Tablet zurücksetzen?").assertExists()
