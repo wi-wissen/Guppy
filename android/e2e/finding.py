@@ -90,5 +90,5 @@ check("it is found again by itself", until(lambda: found().get("e2e-01", ("none"
 check("the device test is content again", until(lambda: hook("network") == "ok", 30), hook("network"))
 print(log())
 crash = shell("logcat -d -b crash -v brief")
-check("the app has not crashed", "wi_wissen" not in crash, crash[-800:])
+check("the app has not crashed", "wi_wissen" not in crash, crash[max(0, crash.find("wi_wissen") - 600):])
 end()

@@ -7,6 +7,7 @@ import FilesCard, { type LoadedRow } from "../components/install/FilesCard.vue";
 import InventoryCard from "../components/install/InventoryCard.vue";
 import RightsPanel from "../components/install/RightsPanel.vue";
 import StepList, { type StepRows } from "../components/install/StepList.vue";
+import LayoutCard from "../components/layout/LayoutCard.vue";
 import SiteFooter from "../components/SiteFooter.vue";
 import SiteHeader from "../components/SiteHeader.vue";
 import type { ConfigFileName } from "../config/checks";
@@ -37,7 +38,7 @@ interface Loaded {
 
 export default defineComponent({
   name: "InstallPage",
-  components: { AdviceBox, AppIcon, DeviceCard, FilesCard, InventoryCard, RightsPanel, SiteFooter, SiteHeader, StepList },
+  components: { AdviceBox, AppIcon, DeviceCard, FilesCard, InventoryCard, LayoutCard, RightsPanel, SiteFooter, SiteHeader, StepList },
   data: () => ({
     scenarios: SCENARIOS,
     demo: new URLSearchParams(location.search).has("demo"),
@@ -224,6 +225,11 @@ export default defineComponent({
         this.loaded = rest;
       }
       this.notes = [];
+      this.forgetRun();
+    },
+
+    arrange(bytes: Uint8Array): void {
+      this.loaded = { ...this.loaded, "android.json": markRaw({ name: this.loaded["android.json"]?.name ?? "android.json", bytes }) };
       this.forgetRun();
     },
 
@@ -504,6 +510,7 @@ export default defineComponent({
         </section>
       </div>
 
+      <LayoutCard :android="loaded['android.json']?.bytes ?? null" :desktop="loaded['desktop.json']?.bytes ?? null" :disabled="locked" @change="arrange" />
       <InventoryCard v-if="!demo || inventory.length" :entries="inventory" @saved="unsaved = false" @load="loadInventory" />
       <p v-if="!demo" class="px-2 text-on-surface-variant">{{ $t.install.manyTablets }} <a class="link" href="../qr/">{{ $t.qr.title }}</a></p>
     </div>

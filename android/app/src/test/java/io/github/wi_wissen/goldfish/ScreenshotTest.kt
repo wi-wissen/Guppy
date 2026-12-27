@@ -10,6 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.wi_wissen.goldfish.drives.DriveProblem
+import io.github.wi_wissen.goldfish.files.Unsaved
+import io.github.wi_wissen.goldfish.ui.ResetDialog
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.classroom.ShowMode
@@ -181,6 +184,32 @@ class ScreenshotTest {
         assertEquals(0, resets)
     }
 
+    private val refused = Unsaved(2, listOf("Aufsatz.odt", "Bild.png", "Messung.csv", "Plakat.pdf"), DriveProblem.UNREACHABLE)
+
+    @Test fun startUnsaved() = shot("start-unsaved") { StartScreen(start.copy(unsaved = refused), StartActions()) }
+
+    @Test fun startWaiting() = shot("start-unsaved-waiting") { StartScreen(start.copy(unsaved = Unsaved(waiting = 3)), StartActions()) }
+
+    @Test fun startLost() = shot("start-unsaved-lost") { StartScreen(start.copy(lost = true, user = null), StartActions()) }
+
+    @Test fun desktopUnsaved() = shot("desktop-unsaved") { DesktopScreen(desktop.copy(unsaved = refused), StartActions()) }
+
+    @Test
+    fun resetSaysWhatIsNotSaved() {
+        shot("reset-unsaved") { ResetDialog(3, {}, {}) }
+        compose.onNodeWithText("3 Dateien sind noch nicht auf dem Netzlaufwerk", substring = true).assertExists()
+    }
+
+    @Test
+    fun saveAgain() {
+        var again = 0
+        compose.setContent { GuppyTheme { StartScreen(start.copy(unsaved = refused), StartActions(saveAgain = { again++ })) } }
+        compose.onNodeWithText("Erneut versuchen").performClick()
+        assertEquals(1, again)
+    }
+
+    @Test fun coverSaving() = shot("cover-saving") { CoverScreen(ResetState.Running(null, 0, 7), saving = true) }
+
     @Test fun cover() = shot("cover") { CoverScreen(ResetState.Running(ResetStepId.STORAGE, 1, 7)) }
 
     @Test fun lock() = shot("lock") { LockScreen() }
@@ -197,6 +226,8 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = "en-w1280dp-h800dp-land-mdpi")
     fun switchesEnglish() = shot("switches-english") { switches() }
+
+    @Test fun desktopHelpMissing() = shot("desktop-help-missing") { DesktopScreen(start.copy(helpMissing = true), StartActions()) }
 
     @Test fun startHelpMissing() = shot("start-help-missing") { StartScreen(start.copy(helpMissing = true), StartActions()) }
 
