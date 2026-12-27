@@ -11,7 +11,6 @@ import os
 import re
 import time
 
-import tablet
 from tablet import APP, adb, check, end, on_top, reset_done, said, say, set_up, shell, shot, state, until
 from webpages import FOREIGN, OWN, WINDOW, arrives, asked, bridge, forget, in_page, more, page, sees, tap
 
