@@ -187,9 +187,13 @@ print(f"      {free}, asked by {sorted(set(Outside.asked))}")
 check("only the school knows the name of the drive", "192.168.77.1" not in shell("ping -c1 -W2 drive.schule.test 2>&1"))
 good, said_there = drive()
 check("the drive works, also by its name", good, said_there + networks())
-adb("forward", "tcp:47101", "tcp:47100")
-teacher = Teacher(key, "r900-08", port=47101)
-check("a teacher is there", until(lambda: teacher.state, 20))
+# A free port of adb's choice: a fixed one may just be in use by one of the many connections of this computer.
+said_there = adb("forward", "tcp:0", "tcp:47100").strip()
+if not check("adb leads to the tablet", said_there.isdigit(), said_there):
+    end()
+teacher = Teacher(key, "r900-08", port=int(said_there))
+if not check("a teacher is there", until(lambda: teacher.state, 20)):
+    end()
 teacher.send(cmd="internet", on=True)
 if check("the internet is blocked", teacher.becomes("internet", True, 30), teacher.state):
     check("really", not reaches_internet())
