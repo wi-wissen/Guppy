@@ -13,6 +13,7 @@ import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.reset.ResetAttempts
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -49,6 +50,13 @@ class E2eReceiver : BroadcastReceiver() {
             }
             "display_pixel" -> return GuppyAccessibilityService.instance.value?.takePicture(intent.getIntExtra("display", 0))
                 ?.let { "%08x".format(it.pixels[it.height / 2 * it.width + it.width / 8]) }
+            "memory" -> { // in MB, after a cleanup of its own
+                repeat(2) {
+                    Runtime.getRuntime().gc()
+                    delay(300)
+                }
+                return Runtime.getRuntime().run { "${(totalMemory() - freeMemory()) shr 20} of ${maxMemory() shr 20}" }
+            }
             "repair" -> graph.startRepair() // as if an admin had signed in
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)

@@ -29,6 +29,7 @@ import java.util.concurrent.ConcurrentHashMap
 class ScreenCapture(private val context: Context, private val isGranted: () -> Boolean) {
     private val mutex = Mutex()
     private val running = MutableStateFlow(false)
+    @Volatile
     private var starting: CompletableDeferred<Boolean>? = null
 
     /** One entry for every changed picture. */
@@ -116,17 +117,29 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
         if (running.value) return true
         val granted = isGranted()
         if (!granted && !mayAsk) return false
+        // An app that opens in the same moment covers the page before it could ask, so it gets a second try.
+        for (attempt in 1..if (granted) 2 else 1) {
+            ask(granted)?.let { return it }
+        }
+        Log.w("Guppy", "screen capture: Android did not answer, it may be asking the user")
+        false
+    }
+
+    /** Somebody waits for the answer. A page that comes to life later has nothing to ask any more. */
+    internal val isAsking: Boolean get() = starting != null
+
+    /** Null if nothing came in time. */
+    private suspend fun ask(granted: Boolean): Boolean? {
         val answer = CompletableDeferred<Boolean>()
         starting = answer
-        try {
+        return try {
             context.startActivity(
                 Intent(context, CapturePermissionActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
             )
             withTimeout(if (granted) START_TIMEOUT_MS else ASK_TIMEOUT_MS) { answer.await() }
         } catch (_: TimeoutCancellationException) {
-            Log.w("Guppy", "screen capture: Android did not answer, it may be asking the user")
-            false
+            null
         } finally {
             starting = null
         }
@@ -168,7 +181,7 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
     }
 
     private companion object {
-        const val START_TIMEOUT_MS = 8_000L
+        const val START_TIMEOUT_MS = 5_000L
         const val ASK_TIMEOUT_MS = 60_000L // somebody has to read and touch
         const val FRAME_TIMEOUT_MS = 5_000L
     }
