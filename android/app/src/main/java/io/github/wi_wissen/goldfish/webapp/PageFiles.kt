@@ -97,6 +97,8 @@ class PageFiles(private val view: WebView, private val name: String, val type: S
     if (event && event.type === 'click') remember(this);
     return dispatch.apply(this, arguments);
   };
+  // The web view names a dialog for saving that it does not have. Without it a page (GeoGebra) saves in the ordinary way.
+  delete window.showSaveFilePicker;
   var tell = function (it) { answer = JSON.stringify(it); };
   Object.defineProperty(window, '__guppyFiles', { value: {
     answer: function () { var it = answer; answer = ''; return it; },
