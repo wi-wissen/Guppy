@@ -35,7 +35,6 @@ class ScreenFeed(private val context: Context, private val capture: ScreenCaptur
 
     private suspend fun record(demand: CaptureDemand) {
         val interval = if (demand == CaptureDemand.FULL) FULL_MS else OVERVIEW_MS
-        if (!isScreenOn()) pupil.setPicture(PictureState.OFF)
         capture.use(pupil, interval, pupil::offerFrame)
         try {
             while (true) {

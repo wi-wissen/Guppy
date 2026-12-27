@@ -765,9 +765,9 @@ class AppGraph(
     }
 
     /** For some minutes. If the same apps are allowed already, nobody is taken out of what they are doing. */
-    fun startKiosk(packages: List<String>, minutes: Int) {
+    fun startKiosk(packages: List<String>, minutes: Int, set: String = "", home: Boolean = false) {
         val before = kiosk.screen.value.kiosk
-        kiosk.startTemporary(packages, minutes)
+        kiosk.startTemporary(packages, minutes, set, home)
         val closed = context.getSystemService(ActivityManager::class.java).lockTaskModeState == ActivityManager.LOCK_TASK_MODE_LOCKED
         if (!closed || kiosk.screen.value.kiosk != before) showHome()
     }

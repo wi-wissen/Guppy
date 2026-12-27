@@ -13,6 +13,7 @@ import io.github.wi_wissen.goldfish.classroom.PupilConfig
 import io.github.wi_wissen.goldfish.classroom.PupilDevice
 import io.github.wi_wissen.goldfish.classroom.PupilService
 import io.github.wi_wissen.goldfish.classroom.RemoteInput
+import io.github.wi_wissen.goldfish.classroom.Restriction
 import io.github.wi_wissen.goldfish.classroom.RoomSwitch
 import io.github.wi_wissen.goldfish.classroom.TeacherPermission
 import io.github.wi_wissen.goldfish.classroom.WebfilterSettings
@@ -51,7 +52,7 @@ class TeacherCertificateTest {
         override fun setBlock(block: Block, on: Boolean, settings: WebfilterSettings?) = on
         override fun reboot() = Unit
         override fun reset() = Unit
-        override fun setKiosk(packages: List<String>, minutes: Int) = packages
+        override fun setKiosk(wanted: Restriction, minutes: Int) = wanted
         override fun notifyReboot(seconds: Int) = Unit
         override fun checkForUpdates() = Unit
         override fun encodeThumbnail(thumbnail: Frame): ByteArray? = null

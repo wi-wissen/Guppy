@@ -18,7 +18,20 @@ internal class FakeDevice : PupilDevice {
     }
     override fun reboot() { calls += "reboot" }
     override fun reset() { calls += "reset" }
-    override fun setKiosk(packages: List<String>, minutes: Int): List<String> { calls += "kiosk $packages $minutes"; return packages }
+    override fun setKiosk(wanted: Restriction, minutes: Int): Restriction {
+        val what = listOfNotNull(wanted.packages.toString(), "home".takeIf { wanted.home }, wanted.set.ifEmpty { null }, wanted.addresses.takeIf { it.isNotEmpty() })
+        calls += "kiosk ${what.joinToString(" ")} $minutes"
+        return when {
+            wanted.set == "Leer" -> Restriction.NONE // nothing of it is installed
+            wanted.home || wanted.set.isNotEmpty() -> wanted.copy(packages = listOf("org.example.text"))
+            else -> wanted
+        }
+    }
+    override fun kioskIcon(item: String): IntArray? = when (item) {
+        "org.example.maths" -> null
+        "org.example.text" -> error("the app has just been removed")
+        else -> ICON
+    }
     override fun notifyReboot(seconds: Int) { calls += "notice $seconds" }
     override fun checkForUpdates() { calls += "update" }
     /** When overview pictures were made, in ns: the service's own pace, however slow the computer is. */
@@ -30,10 +43,12 @@ internal class FakeDevice : PupilDevice {
     fun next(): String = calls.poll(5, TimeUnit.SECONDS) ?: throw AssertionError("the device was asked for nothing")
 }
 
+internal val ICON = IntArray(KIOSK_ICON_SIZE * KIOSK_ICON_SIZE) { it * 0x01030507 }
 internal val KIOSK_APPS = listOf(KioskApp("org.example.maths", "Mathe"), KioskApp("org.example.text", "Text"))
+internal val KIOSK_OFFERS = KioskOffers(true, listOf("Klassenarbeit", "Leer"), listOf(KioskPage("https://anton.example/a?b=1", "ANTON")), icons = true)
 
-internal fun pupilConfig(school: io.github.wi_wissen.goldfish.config.SchoolKey, name: String = "r204-07", boot: String = "1", port: Int = 0, features: Set<Feature> = Feature.ANDROID) =
-    PupilConfig(name, name.substringBefore('-'), name.substringAfter('-'), school, DeviceKey.generate(), boot, features, KIOSK_APPS, port)
+internal fun pupilConfig(school: io.github.wi_wissen.goldfish.config.SchoolKey, name: String = "r204-07", boot: String = "1", port: Int = 0, features: Set<Feature> = Feature.ANDROID, offers: KioskOffers = KIOSK_OFFERS) =
+    PupilConfig(name, name.substringBefore('-'), name.substringAfter('-'), school, DeviceKey.generate(), boot, features, KIOSK_APPS, offers, port)
 
 internal fun <T : Any> eventually(what: String, seconds: Int = 6, block: () -> T?): T {
     val end = System.nanoTime() + seconds * 1_000_000_000L
