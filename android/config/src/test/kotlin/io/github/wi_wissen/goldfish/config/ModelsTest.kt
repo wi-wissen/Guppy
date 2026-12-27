@@ -95,6 +95,16 @@ class ModelsTest {
         assertEquals(null, AndroidConfig().home)
     }
 
+    /** The limits are a guard. What a large school writes must fit into the file. */
+    @Test
+    fun manySetsFitIntoTheFile() {
+        fun items(count: Int, name: String) = (0 until count).joinToString { "\"org.example.$name.${"$it".padStart(12, 'a')}\"" }
+        val sets = (0 until 100).joinToString { """{"name": "${"$it".padStart(40, 'ä')}", "items": [${items(60, "sets")}]}""" }
+        val bytes = """{"version": 1, "home": {"grid": [${items(200, "grid")}]}, "app_sets": [$sets]}""".toByteArray()
+        assertEquals(emptyList<Problem>(), GoldfishConfig.parse("android.json", bytes).problemsOrEmpty)
+        assertTrue("${bytes.size}", bytes.size < GoldfishConfig.MAX_JSON_BYTES * 9 / 10)
+    }
+
     @Test
     fun oneAddressInTwoWays() {
         assertEquals(WebAddress.key("https://Anton.app:443"), WebAddress.key("https://anton.app/"))

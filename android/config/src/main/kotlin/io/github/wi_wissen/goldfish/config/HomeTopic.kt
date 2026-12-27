@@ -8,10 +8,11 @@ import io.github.wi_wissen.goldfish.config.ProblemCode.VALUE
 // "home" and "app_sets" of android.json: what stands where on the start screen, and which apps belong together.
 // The rules are listed in android/config/API.md.
 
+/** So many fit on the screen. The other limits only guard against broken files. */
 private const val MAX_DOCK = 4
 private const val MAX_GRID = 200
-private const val MAX_ITEMS = 60
-private const val MAX_SETS = 20
+private const val MAX_ITEMS = 200
+private const val MAX_SETS = 100
 private const val MAX_NAME = 40
 
 internal fun checkHome(c: Checker, node: Node.Obj): HomeLayout {
