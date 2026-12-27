@@ -2,7 +2,7 @@
 package io.github.wi_wissen.goldfish.classroom
 
 import io.github.wi_wissen.goldfish.config.SchoolKey
-import java.io.File
+import java.nio.file.Paths
 import java.security.KeyPair
 import java.security.PublicKey
 import java.security.SecureRandom
@@ -14,7 +14,6 @@ import org.apache.sshd.common.config.keys.KeyUtils
 import org.apache.sshd.common.config.keys.OpenSshCertificate
 import org.apache.sshd.common.config.keys.PublicKeyEntry
 import org.apache.sshd.common.signature.BuiltinSignatures
-import org.apache.sshd.common.util.OsUtils
 import org.apache.sshd.common.util.buffer.ByteArrayBuffer
 import org.apache.sshd.common.util.io.PathUtils
 import org.apache.sshd.common.util.security.SecurityUtils
@@ -26,20 +25,12 @@ public object ClassroomCrypto {
     /**
      * Call once, before the first [PupilService] or [Classroom]. Android's own provider "BC" is a cut-down
      * one without Ed25519; this puts the complete Bouncy Castle in its place, in this process.
-     *
-     * [home]: a folder of the app. Android has no home folder, and Apache MINA SSHD does not start without one
-     * although nothing is ever read from it. Null keeps the one of the system, for tests on a PC.
      */
     @Synchronized
-    @JvmOverloads
-    public fun install(home: File? = null) {
-        if (home != null) {
-            val path = home.toPath()
-            OsUtils.setAndroid(true)
-            OsUtils.setCurrentUser(ANDROID_USER)
-            OsUtils.setCurrentWorkingDirectoryResolver { path }
-            PathUtils.setUserHomeFolderResolver { path }
-        }
+    public fun install() {
+        // MINA wants a home directory as soon as its classes load, and Android has none ("user.home" is empty).
+        // Nothing is read there: keys and host names come from this module only.
+        PathUtils.setUserHomeFolderResolver { NO_HOME }
         val present = Security.getProvider(BouncyCastleProvider.PROVIDER_NAME)
         if (present is BouncyCastleProvider) return
         val position = Security.getProviders().indexOf(present) + 1
@@ -47,7 +38,7 @@ public object ClassroomCrypto {
         if (position > 0) Security.insertProviderAt(BouncyCastleProvider(), position) else Security.addProvider(BouncyCastleProvider())
     }
 
-    private const val ANDROID_USER = "guppy"
+    private val NO_HOME = Paths.get("/nonexistent")
 }
 
 /** An Ed25519 key of this tablet. Make it once and keep [seed] encrypted. */

@@ -115,9 +115,10 @@ class StoreTest {
 
     @Test
     fun `guessing the password gets slow and survives a restart`() {
-        var now = 1_000_000L
+        var now = 1_000_000L // since the start, so not to be changed in the Android settings
+        var boot = 3
         val hash = PasswordHash.create("right", iterations = 1000)
-        fun auth() = AdminAuth(state, { hash }, { now })
+        fun auth() = AdminAuth(state, { hash }, { boot }, { now })
         repeat(AdminAuth.FREE_ATTEMPTS - 1) { assertEquals(AdminAuth.Result.Wrong, auth().check("wrong")) }
         assertEquals(AdminAuth.Result.Wait(30), auth().check("wrong"))
         assertEquals("also with the right one", AdminAuth.Result.Wait(30), auth().check("right"))
@@ -125,11 +126,21 @@ class StoreTest {
         assertEquals(AdminAuth.Result.Wait(60), auth().check("wrong"))
         now += 60_000
         assertEquals(AdminAuth.Result.Ok, auth().check("right"))
-        assertEquals(AdminAuth.Result.Wrong, auth().check("wrong"))
+        repeat(AdminAuth.FREE_ATTEMPTS - 1) { assertEquals(AdminAuth.Result.Wrong, auth().check("wrong")) }
+        assertEquals(AdminAuth.Result.Wait(30), auth().check("wrong"))
+
+        boot++
+        now = 10_000
+        assertEquals("a restart does not end the wait, it begins again", AdminAuth.Result.Wait(20), auth().check("right"))
+        now = 30_000
+        assertEquals(0, auth().remainingWait())
+        boot++
+        now = 5_000
+        assertEquals("over is over", AdminAuth.Result.Ok, auth().check("right"))
     }
 
     @Test
     fun `without a stored password nobody gets in`() {
-        assertEquals(AdminAuth.Result.Wrong, AdminAuth(state, { null }).check(""))
+        assertEquals(AdminAuth.Result.Wrong, AdminAuth(state, { null }, { 1 }, { 0 }).check(""))
     }
 }

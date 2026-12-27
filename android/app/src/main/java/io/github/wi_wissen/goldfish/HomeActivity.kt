@@ -42,6 +42,7 @@ import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StartTile
+import io.github.wi_wissen.goldfish.ui.StuckScreen
 import io.github.wi_wissen.goldfish.ui.clockTime
 import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.longDate
@@ -124,7 +125,7 @@ open class HomeActivity : ComponentActivity() {
             val reset by graph.reset.status.collectAsStateWithLifecycle()
             val current by page.collectAsStateWithLifecycle()
             val rule by graph.kiosk.screen.collectAsStateWithLifecycle()
-            val covered = reset is ResetState.Running || rule.held
+            val covered = reset !is ResetState.Idle || rule.held
             LaunchedEffect(covered) { if (covered) hideSystemBars() else showSystemBars() }
             val pupil by graph.pupil.service.collectAsStateWithLifecycle()
             val teacher by (pupil?.shown ?: NOTHING).collectAsStateWithLifecycle()
@@ -134,6 +135,7 @@ open class HomeActivity : ComponentActivity() {
                 val shown = current
                 when {
                     reset is ResetState.Running -> CoverScreen(reset as ResetState.Running)
+                    reset is ResetState.Stuck -> StuckScreen(graph.control::reboot, ::openAdmin)
                     picture != null -> ShownScreen(picture)
                     rule.held -> LockScreen()
                     shown is Page.SetupNeeded -> SetupNeededScreen(BuildConfig.VERSION_NAME, shown.connected)

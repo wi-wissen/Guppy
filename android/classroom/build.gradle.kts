@@ -36,6 +36,9 @@ tasks.test {
         inputs.property(name, providers.environmentVariable(name).orElse(""))
     }
     outputs.upToDateWhen { false }
+    // As on Android: no home, and MINA leaves out what Android does not have.
+    systemProperty("org.apache.sshd.androidMode", "android")
+    systemProperty("user.home", "")
     maxParallelForks = 4
     // The load test holds the pictures of 32 tablets in one process.
     maxHeapSize = if (providers.environmentVariable("GUPPY_LOAD").orNull == "1") "3g" else "512m"

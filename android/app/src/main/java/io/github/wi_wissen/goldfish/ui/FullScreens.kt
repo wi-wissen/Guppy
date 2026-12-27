@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -113,6 +114,19 @@ fun SetupNeededScreen(version: String, connected: Boolean) {
 fun BrokenScreen(onAdmin: () -> Unit) {
     FullScreen(R.drawable.mark_dark, stringResource(R.string.broken_title), stringResource(R.string.broken_text)) {
         Button(onAdmin, colors = ButtonDefaults.buttonColors(Brand.Amber, Brand.DeepNavy)) {
+            Text(stringResource(R.string.admin_title))
+        }
+    }
+}
+
+/** The reset does not get to its end. The tablet stays closed; a restart tries again. */
+@Composable
+fun StuckScreen(onRestart: () -> Unit, onAdmin: () -> Unit) {
+    FullScreen(R.drawable.mark_dark, stringResource(R.string.stuck_title), stringResource(R.string.stuck_text)) {
+        Button(onRestart, colors = ButtonDefaults.buttonColors(Brand.Amber, Brand.DeepNavy)) {
+            Text(stringResource(R.string.management_reboot))
+        }
+        TextButton(onAdmin, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
             Text(stringResource(R.string.admin_title))
         }
     }

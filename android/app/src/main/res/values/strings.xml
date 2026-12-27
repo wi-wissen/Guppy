@@ -21,6 +21,8 @@
     <string name="need_version">Version %1$s</string>
     <string name="broken_title">The configuration cannot be read</string>
     <string name="broken_text">Open Device setup, remove the tablet from management and set it up again.</string>
+    <string name="stuck_title">The tablet could not be prepared</string>
+    <string name="stuck_text">Traces of the last use may still be on it, so it stays closed. A restart tries again. If this page comes back, please tell the person who looks after the tablets.</string>
     <string name="start_guest">Guest</string>
     <string name="start_teacher">Teacher tablet</string>
     <string name="start_reset">Reset</string>
