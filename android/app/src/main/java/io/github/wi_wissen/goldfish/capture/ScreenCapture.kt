@@ -158,9 +158,13 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
      */
     private fun closePages() {
         val page = CapturePermissionActivity::class.java.name
-        context.getSystemService(ActivityManager::class.java).appTasks
-            .filter { it.taskInfo?.baseIntent?.component?.className == page }
-            .forEach { it.finishAndRemoveTask() }
+        context.getSystemService(ActivityManager::class.java).appTasks.forEach { task ->
+            try {
+                if (task.taskInfo?.baseIntent?.component?.className == page) task.finishAndRemoveTask()
+            } catch (_: IllegalArgumentException) {
+                // It has closed by itself in this moment, and Android no longer knows it.
+            }
+        }
     }
 
     private fun stop() {

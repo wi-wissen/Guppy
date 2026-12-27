@@ -4,6 +4,7 @@
  */
 import type { ConfigFileName } from "../config/checks";
 import type { Role } from "../config/package";
+import { hasLayout, readLayout, withoutLayout } from "../layout/model";
 import { APP } from "../tablet/parse";
 import type { TabletRun } from "./known";
 
@@ -76,4 +77,22 @@ export function qrText(apk: URL, signer: string, wifi: WifiForQr | null, sealed:
     } : {}),
     [key("ADMIN_EXTRAS_BUNDLE")]: { guppy: sealed },
   });
+}
+
+/**
+ * The bytes of the code. The start screen and the app sets stay out of a code that gets too fine with them: with a
+ * school server they come from there; without one, only if the code could not hold them at all.
+ */
+export async function bestQr(
+  apk: URL, signer: string, wifi: WifiForQr | null, content: QrContent, code: string,
+): Promise<{ bytes: Uint8Array; layoutLeftOut: boolean }> {
+  const bytesOf = async (files: QrContent["files"]) =>
+    new TextEncoder().encode(qrText(apk, signer, wifi, await seal({ ...content, files }, code)));
+  const bytes = await bytesOf(content.files);
+  const android = content.files.get("android.json");
+  const layout = android && readLayout(android);
+  if (bytes.length <= (content.files.has("server.json") ? EASY_QR_BYTES : MAX_QR_BYTES) || !layout || !hasLayout(layout)) {
+    return { bytes, layoutLeftOut: false };
+  }
+  return { bytes: await bytesOf(new Map(content.files).set("android.json", withoutLayout(android))), layoutLeftOut: true };
 }
