@@ -476,8 +476,10 @@ private fun Grid(places: List<Place>, settings: Place?, state: StartState, actio
         val rows = ((maxHeight - (if (helped) HANDLE else DOTS) - if (state.lockMissing) NOTICE else 0.dp) / (ICON_SIZE + 8.dp + lines + gap)).toInt().coerceAtLeast(1)
         val pages = withSettings(places, settings, columns * rows)
         val pager = rememberPagerState { pages.size }
-        // A few stand at the bottom, within reach. Full pages all begin at the same height.
-        Column(Modifier.fillMaxSize(), Arrangement.Bottom, Alignment.CenterHorizontally) {
+        // The few apps of a kiosk stand in the middle.
+        val few = state.kiosk && places.size < columns
+        // Others stand at the bottom, within reach. Full pages all begin at the same height.
+        Column(Modifier.fillMaxSize(), if (few) Arrangement.Center else Arrangement.Bottom, Alignment.CenterHorizontally) {
             if (state.apps.isEmpty() && state.bookmarks.isEmpty()) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Text(
@@ -494,8 +496,7 @@ private fun Grid(places: List<Place>, settings: Place?, state: StartState, actio
                 Column(if (pages.size > 1) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
                     pages[at].chunked(columns).forEach { row ->
                         Row(Modifier.fillMaxWidth().padding(bottom = gap)) {
-                            // The few apps of a kiosk stand in the middle.
-                            val beside = if (state.kiosk && pages[at].size < columns) (columns - row.size) / 2f else 0f
+                            val beside = if (few) (columns - row.size) / 2f else 0f
                             if (beside > 0) Spacer(Modifier.weight(beside))
                             row.forEach { Tile(it, state.themedIcons, inkColor(state), veil(state, Ink::labels), Modifier.weight(1f), actions) }
                             if (row.size < columns) Spacer(Modifier.weight(columns - row.size - beside))
