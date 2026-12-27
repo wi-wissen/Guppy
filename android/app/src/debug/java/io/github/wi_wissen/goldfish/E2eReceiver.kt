@@ -68,7 +68,21 @@ class E2eReceiver : BroadcastReceiver() {
                 cameras.openCamera(cameras.cameraIdList.first(), object : android.hardware.camera2.CameraDevice.StateCallback() {
                     override fun onOpened(device: android.hardware.camera2.CameraDevice) {
                         camera = device
-                        opened.complete("opened")
+                        // Android counts the camera as in use when pictures flow.
+                        val reader = android.media.ImageReader.newInstance(640, 480, android.graphics.ImageFormat.YUV_420_888, 2)
+                        val main = android.os.Handler(android.os.Looper.getMainLooper())
+                        reader.setOnImageAvailableListener({ it.acquireLatestImage()?.close(); opened.complete("a picture") }, main)
+                        @Suppress("DEPRECATION")
+                        device.createCaptureSession(listOf(reader.surface), object : android.hardware.camera2.CameraCaptureSession.StateCallback() {
+                            override fun onConfigured(session: android.hardware.camera2.CameraCaptureSession) {
+                                val request = device.createCaptureRequest(android.hardware.camera2.CameraDevice.TEMPLATE_PREVIEW)
+                                request.addTarget(reader.surface)
+                                session.setRepeatingRequest(request.build(), null, main)
+                            }
+                            override fun onConfigureFailed(session: android.hardware.camera2.CameraCaptureSession) {
+                                opened.complete("not configured")
+                            }
+                        }, main)
                     }
                     override fun onDisconnected(device: android.hardware.camera2.CameraDevice) = device.close()
                     override fun onError(device: android.hardware.camera2.CameraDevice, error: Int) {
