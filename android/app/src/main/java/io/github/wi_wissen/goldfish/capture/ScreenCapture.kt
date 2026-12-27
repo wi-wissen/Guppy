@@ -2,9 +2,10 @@ package io.github.wi_wissen.goldfish.capture
 
 import android.content.Context
 import android.content.Intent
-import android.media.Image
 import android.util.Log
+import io.github.wi_wissen.goldfish.classroom.Frame
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -19,17 +20,40 @@ import kotlinx.coroutines.withTimeout
  * The recording of the screen with MediaProjection. The installer granted PROJECT_MEDIA, so
  * Android answers the permission intent at once and shows no question.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ScreenCapture(private val context: Context) {
     private val mutex = Mutex()
     private val running = MutableStateFlow(false)
     private var starting: CompletableDeferred<Boolean>? = null
 
     /** One entry for every changed picture. */
-    internal val changes = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1)
+    private val changes = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1)
 
-    /** Called on the capture thread for every new picture. The image is closed afterwards. */
+    /** Called on the capture thread, at most every [minimumMs] and only when the screen changed. */
     @Volatile
-    var consumer: ((Image) -> Unit)? = null
+    var consumer: ((Frame) -> Unit)? = null
+
+    @Volatile
+    var minimumMs: Long = 200
+
+    @Volatile
+    private var last: Frame? = null
+
+    internal fun deliver(frame: Frame) {
+        last = frame
+        changes.tryEmit(Unit)
+        consumer?.invoke(frame)
+    }
+
+    /** Hands the newest picture to the [consumer] once more: a still screen sends no new one. */
+    fun repeat() {
+        last?.let { consumer?.invoke(it) }
+    }
+
+    /** Returns when Android or the app ended the recording. */
+    suspend fun awaitStop() {
+        running.first { !it }
+    }
 
     val isRunning: Boolean get() = running.value
 
@@ -66,6 +90,8 @@ class ScreenCapture(private val context: Context) {
 
     internal fun onStopped() {
         running.value = false
+        last = null
+        changes.resetReplayCache()
         starting?.complete(false)
     }
 

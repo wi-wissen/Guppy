@@ -135,5 +135,17 @@
     <string name="management_remove_ask">Dieses Tablet aus der Verwaltung entfernen?</string>
     <string name="management_remove_failed">Android hat das abgelehnt.</string>
     <string name="remove">Entfernen</string>
+    <string name="view_active">Fernansicht aktiv</string>
+    <string name="control_active">Fernsteuerung aktiv</string>
+    <string name="sign_menu">Melden</string>
+    <string name="block_internet">Internet gesperrt</string>
+    <string name="block_webfilter">Webfilter an</string>
+    <string name="block_drives">Netzlaufwerke gesperrt</string>
+    <string name="block_localsend">LocalSend gesperrt</string>
+    <string name="block_storage">USB-Sticks gesperrt</string>
+    <string name="block_media">Mediengeräte gesperrt</string>
+    <string name="shown_from">Bildschirm von %1$s</string>
+    <string name="shown_waiting">Das Bild kommt gleich …</string>
+    <string name="reboot_notice">Neustart in %1$s Sekunden. Bitte alles speichern.</string>
     <string name="file_error">Die Änderung wurde nicht gespeichert: %1$s</string>
 </resources>

@@ -1,0 +1,200 @@
+package io.github.wi_wissen.goldfish.capture
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.KeyEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import io.github.wi_wissen.goldfish.classroom.RemoteInput
+import io.github.wi_wissen.goldfish.classroom.SpecialKey
+import java.util.ArrayDeque
+
+/** Carries out what a teacher does who controls the tablet, through the accessibility service. */
+class InputInjector(private val service: AccessibilityService) {
+    private val main = Handler(Looper.getMainLooper())
+
+    // Android runs one gesture at a time and cancels the running one when the next arrives.
+    private val waiting = ArrayDeque<GestureDescription>()
+    private var running = false
+
+    fun input(event: RemoteInput) {
+        main.post {
+            when (event) {
+                is RemoteInput.Tap -> gesture(listOf(event.x to event.y), TAP_MS)
+                is RemoteInput.LongPress -> gesture(listOf(event.x to event.y), LONG_PRESS_MS)
+                is RemoteInput.Swipe -> gesture(event.points.map { it.x to it.y }, event.points.last().atMs)
+                is RemoteInput.Scroll -> scroll(event)
+                is RemoteInput.Text -> text(event.text)
+                is RemoteInput.Key -> key(event)
+            }
+        }
+    }
+
+    private fun gesture(points: List<Pair<Int, Int>>, durationMs: Long) {
+        val path = Path()
+        points.forEachIndexed { index, (x, y) ->
+            val px = x.coerceAtLeast(0).toFloat()
+            val py = y.coerceAtLeast(0).toFloat()
+            if (index == 0) path.moveTo(px, py) else path.lineTo(px, py)
+        }
+        val duration = durationMs.coerceIn(MIN_MS, GestureDescription.getMaxGestureDuration())
+        if (waiting.size >= MAX_WAITING) return
+        waiting += GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, duration)).build()
+        next()
+    }
+
+    private fun next() {
+        if (running) return
+        val gesture = waiting.poll() ?: return
+        running = true
+        val done = object : AccessibilityService.GestureResultCallback() {
+            override fun onCompleted(description: GestureDescription?) = finished()
+            override fun onCancelled(description: GestureDescription?) = finished()
+        }
+        if (!service.dispatchGesture(gesture, done, main)) finished()
+    }
+
+    private fun finished() {
+        running = false
+        next()
+    }
+
+    /** A step of the wheel moves the content by a fixed piece, as a short swipe the other way. */
+    private fun scroll(event: RemoteInput.Scroll) {
+        val metrics = service.resources.displayMetrics
+        val step = (SCROLL_DP * metrics.density).toInt()
+        val toX = (event.x - event.dx * step).coerceIn(1, metrics.widthPixels - 1)
+        val toY = (event.y - event.dy * step).coerceIn(1, metrics.heightPixels - 1)
+        gesture(listOf(event.x to event.y, toX to toY), SCROLL_MS)
+    }
+
+    private fun text(text: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val connection = service.inputMethod?.currentInputConnection
+            if (connection != null) {
+                connection.commitText(text, 1, null)
+                return
+            }
+        }
+        editFocused { content, start, end -> content.replaceRange(start, end, text) to start + text.length }
+    }
+
+    private fun key(event: RemoteInput.Key) {
+        when (event.key) {
+            SpecialKey.BACK -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            SpecialKey.HOME -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+            SpecialKey.RECENTS -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
+            SpecialKey.COPY -> focused()?.performAction(AccessibilityNodeInfo.ACTION_COPY)
+            SpecialKey.CUT -> focused()?.performAction(AccessibilityNodeInfo.ACTION_CUT)
+            SpecialKey.PASTE -> focused()?.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            SpecialKey.SELECT_ALL -> focused()?.let { it.select(0, it.content().length) }
+            else -> if (!pressKey(event)) withoutKeys(event)
+        }
+    }
+
+    /** From Android 13 on an accessibility service can send keys to the text field in use. */
+    private fun pressKey(event: RemoteInput.Key): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val connection = service.inputMethod?.currentInputConnection ?: return false
+        val code = KEY_CODES[event.key] ?: return false
+        var meta = 0
+        if (event.ctrl || event.key == SpecialKey.UNDO) meta = meta or KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+        if (event.shift) meta = meta or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        val now = android.os.SystemClock.uptimeMillis()
+        connection.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, meta))
+        connection.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0, meta))
+        return true
+    }
+
+    /** Android 11 and 12, and everywhere no text field is in use. */
+    private fun withoutKeys(event: RemoteInput.Key) {
+        when (event.key) {
+            SpecialKey.ENTER -> focused()?.let {
+                if (it.isMultiLine) insert("\n") else it.performAction(AccessibilityAction.ACTION_IME_ENTER.id)
+            }
+            SpecialKey.BACKSPACE -> editFocused { content, start, end ->
+                val from = if (start == end) before(content, start) else start
+                content.removeRange(from, end) to from
+            }
+            SpecialKey.DELETE -> editFocused { content, start, end ->
+                content.removeRange(start, if (start == end) after(content, end) else end) to start
+            }
+            SpecialKey.LEFT -> focused()?.let { node -> before(node.content(), node.selection().first).let { node.select(it, it) } }
+            SpecialKey.RIGHT -> focused()?.let { node -> after(node.content(), node.selection().second).let { node.select(it, it) } }
+            SpecialKey.LINE_START -> focused()?.select(0, 0)
+            SpecialKey.LINE_END -> focused()?.let { node -> node.content().length.let { node.select(it, it) } }
+            SpecialKey.PAGE_UP, SpecialKey.UP -> page(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+            SpecialKey.PAGE_DOWN, SpecialKey.DOWN -> page(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+            else -> Unit
+        }
+    }
+
+    private fun insert(text: String) = editFocused { content, start, end -> content.replaceRange(start, end, text) to start + text.length }
+
+    private fun focused(): AccessibilityNodeInfo? =
+        service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable }
+
+    /** The hint of an empty field is not its content. */
+    private fun AccessibilityNodeInfo.content(): String = if (isShowingHintText) "" else text?.toString().orEmpty()
+
+    private fun AccessibilityNodeInfo.selection(): Pair<Int, Int> {
+        val length = content().length
+        val start = if (textSelectionStart < 0) length else textSelectionStart.coerceAtMost(length)
+        val end = if (textSelectionEnd < 0) length else textSelectionEnd.coerceAtMost(length)
+        return minOf(start, end) to maxOf(start, end)
+    }
+
+    private fun AccessibilityNodeInfo.select(start: Int, end: Int): Boolean {
+        val where = Bundle().apply {
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
+        }
+        return performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, where)
+    }
+
+    /** [edit] gets the text and the selection and returns the new text and the place of the cursor. */
+    private fun editFocused(edit: (String, Int, Int) -> Pair<String, Int>) {
+        val node = focused() ?: return
+        // A password field hands out dots instead of its text: writing them back would destroy it.
+        if (node.isPassword && node.content().isNotEmpty()) return
+        val (start, end) = node.selection()
+        val (text, cursor) = edit(node.content(), start, end)
+        val value = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
+        if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value)) node.select(cursor, cursor)
+    }
+
+    private fun page(action: Int) {
+        fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+            if (node == null || node.isScrollable) return node
+            for (index in 0 until node.childCount) find(node.getChild(index))?.let { return it }
+            return null
+        }
+        find(service.rootInActiveWindow)?.performAction(action)
+    }
+
+    private fun before(text: String, at: Int) = if (at <= 0) 0 else text.offsetByCodePoints(at, -1)
+    private fun after(text: String, at: Int) = if (at >= text.length) text.length else text.offsetByCodePoints(at, 1)
+
+    private companion object {
+        const val TAP_MS = 60L
+        const val LONG_PRESS_MS = 700L
+        const val SCROLL_MS = 120L
+        const val MIN_MS = 20L
+        const val SCROLL_DP = 90
+        const val MAX_WAITING = 20
+        val KEY_CODES = mapOf(
+            SpecialKey.ENTER to KeyEvent.KEYCODE_ENTER, SpecialKey.BACKSPACE to KeyEvent.KEYCODE_DEL,
+            SpecialKey.DELETE to KeyEvent.KEYCODE_FORWARD_DEL, SpecialKey.TAB to KeyEvent.KEYCODE_TAB,
+            SpecialKey.LEFT to KeyEvent.KEYCODE_DPAD_LEFT, SpecialKey.RIGHT to KeyEvent.KEYCODE_DPAD_RIGHT,
+            SpecialKey.UP to KeyEvent.KEYCODE_DPAD_UP, SpecialKey.DOWN to KeyEvent.KEYCODE_DPAD_DOWN,
+            SpecialKey.PAGE_UP to KeyEvent.KEYCODE_PAGE_UP, SpecialKey.PAGE_DOWN to KeyEvent.KEYCODE_PAGE_DOWN,
+            SpecialKey.LINE_START to KeyEvent.KEYCODE_MOVE_HOME, SpecialKey.LINE_END to KeyEvent.KEYCODE_MOVE_END,
+            SpecialKey.UNDO to KeyEvent.KEYCODE_Z,
+        )
+    }
+}

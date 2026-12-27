@@ -70,6 +70,22 @@ class FakeDevice : DeviceControl {
         return true
     }
     override fun isAccessibilityEnabled() = true
+    var internetBlocked = false
+    val suspended = mutableSetOf<String>()
+    val notSuspendable = mutableSetOf<String>()
+    val appPolicies = mutableMapOf<String, Map<String, Any>>()
+    override fun setInternetBlocked(blocked: Boolean): Boolean {
+        call("internet_blocked")
+        internetBlocked = blocked
+        return blocked
+    }
+    override fun setSuspended(packages: List<String>, suspended: Boolean): List<String> {
+        if (suspended) this.suspended += packages - notSuspendable else this.suspended -= packages.toSet()
+        return packages.filter { it in notSuspendable }
+    }
+    override fun setAppPolicy(packageName: String, values: Map<String, Any>) {
+        appPolicies[packageName] = values
+    }
     override fun setUsbDebugging(active: Boolean) = call("usb $active")
     override fun reboot() = call("reboot")
     override fun giveUpOwnership() {

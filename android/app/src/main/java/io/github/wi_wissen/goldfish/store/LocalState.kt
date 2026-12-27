@@ -47,6 +47,15 @@ class LocalState(context: Context) {
         get() = prefs.getString("temporary_kiosk", null)?.let(TemporaryKiosk::parse)
         set(value) = prefs.edit(commit = true) { putString("temporary_kiosk", value?.toString()) }
 
+    /** The boot and the ids of the blocks a teacher has set. */
+    var blocks: Pair<Int, List<String>>?
+        get() = prefs.getString("blocks", null)?.split(' ')?.let { parts ->
+            parts[0].toIntOrNull()?.let { it to parts.drop(1).filter(String::isNotEmpty) }
+        }
+        set(value) = prefs.edit(commit = true) {
+            putString("blocks", value?.let { (listOf(it.first) + it.second).joinToString(" ") })
+        }
+
     var screenLockToken: String?
         get() = prefs.getString("screen_lock_token", null)
         set(value) = prefs.edit(commit = true) { putString("screen_lock_token", value) }

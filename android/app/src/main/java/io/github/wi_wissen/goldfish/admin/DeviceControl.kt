@@ -52,6 +52,15 @@ interface DeviceControl {
     fun enableAccessibility(): Boolean
     fun isAccessibilityEnabled(): Boolean
 
+    /** Leads everything outside the school network into nothing. Waits until that is in force. */
+    fun setInternetBlocked(blocked: Boolean): Boolean
+
+    /** Pauses apps or lets them go on. Returns the installed ones for which Android refused. */
+    fun setSuspended(packages: List<String>, suspended: Boolean): List<String>
+
+    /** The managed configuration of an app: Boolean, Int, String or a list of String. */
+    fun setAppPolicy(packageName: String, values: Map<String, Any>)
+
     fun setUsbDebugging(active: Boolean)
     fun reboot()
 

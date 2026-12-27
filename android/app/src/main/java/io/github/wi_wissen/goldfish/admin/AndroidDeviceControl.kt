@@ -14,12 +14,17 @@ import android.media.AudioManager
 import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Bundle
 import android.os.UserManager
 import android.provider.Settings
 import io.github.wi_wissen.goldfish.HomeActivity
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.classroom.InternetBlockService
 import io.github.wi_wissen.goldfish.config.Wifi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.Executor
 import kotlin.coroutines.resume
@@ -216,6 +221,39 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         ?.split(':')?.filter(String::isNotEmpty).orEmpty()
         .map { ComponentName.unflattenFromString(it)?.flattenToString() ?: it }
 
+    override fun setInternetBlocked(blocked: Boolean): Boolean {
+        // As always-on VPN Android starts the service itself, without a question. No lockdown: with
+        // it the school network would be cut off as well.
+        dpm.setAlwaysOnVpnPackage(admin, if (blocked) context.packageName else null, false)
+        if (!blocked) context.stopService(Intent(context, InternetBlockService::class.java))
+        runBlocking {
+            withTimeoutOrNull(VPN_TIMEOUT_MS) { InternetBlockService.isActive.first { it == blocked } }
+        }
+        val active = InternetBlockService.isActive.value
+        if (blocked && !active) dpm.setAlwaysOnVpnPackage(admin, null, false)
+        return active
+    }
+
+    override fun setSuspended(packages: List<String>, suspended: Boolean): List<String> {
+        val installed = packages.filter(::isInstalled)
+        if (installed.isEmpty()) return emptyList()
+        return dpm.setPackagesSuspended(admin, installed.toTypedArray(), suspended).toList()
+    }
+
+    override fun setAppPolicy(packageName: String, values: Map<String, Any>) {
+        val bundle = Bundle()
+        values.forEach { (key, value) ->
+            when (value) {
+                is Boolean -> bundle.putBoolean(key, value)
+                is Int -> bundle.putInt(key, value)
+                is String -> bundle.putString(key, value)
+                is List<*> -> bundle.putStringArray(key, value.map { it.toString() }.toTypedArray())
+                else -> throw IllegalArgumentException(key)
+            }
+        }
+        dpm.setApplicationRestrictions(admin, packageName, bundle)
+    }
+
     override fun setUsbDebugging(active: Boolean) {
         val value = if (active) "1" else "0"
         Settings.Global.putString(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, value)
@@ -228,6 +266,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     override fun giveUpOwnership() = dpm.clearDeviceOwnerApp(context.packageName)
 
     private companion object {
+        const val VPN_TIMEOUT_MS = 8_000L
         val HEX_KEY = Regex("[0-9A-Fa-f]{64}")
         val SERVICE: String =
             ComponentName(io.github.wi_wissen.goldfish.BuildConfig.APPLICATION_ID, GuppyAccessibilityService::class.java.name)

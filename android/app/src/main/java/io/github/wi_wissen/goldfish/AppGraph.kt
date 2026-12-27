@@ -20,6 +20,8 @@ import io.github.wi_wissen.goldfish.apps.AppUpdater
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.NetworkWait
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
+import io.github.wi_wissen.goldfish.classroom.Blocks
+import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.kiosk.LockActivity
@@ -73,6 +75,8 @@ class AppGraph(
         catalog.isInstalled(it)
     }
 
+    val blocks = Blocks(control, state, ::bootCount, catalog::browsers, context.packageName)
+
     private val resetSteps = ResetSteps(
         control = control,
         settings = config::settings,
@@ -107,6 +111,7 @@ class AppGraph(
         updateBase = BuildConfig.UPDATE_BASE,
     )
     val capture = ScreenCapture(context)
+    val pupil = PupilController(context, this)
     val deviceTest = DeviceTest(context, this)
 
     private val started = AtomicBoolean(false)
@@ -126,6 +131,7 @@ class AppGraph(
         reset.ensureBootReset()
         if (!started.compareAndSet(false, true)) return
         scope.launch {
+            blocks.restore()
             val afterSetup = state.policiesPending
             applySettings()
             state.policiesPending = false
@@ -139,6 +145,7 @@ class AppGraph(
         policies.apply(settings)
         BuildHooks.onUsbLocked(this)
         kiosk.setPermanent(settings.android.kiosk)
+        pupil.refresh()
     }
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */
@@ -155,12 +162,15 @@ class AppGraph(
             policies.lockUsb()
             BuildHooks.onUsbLocked(this@AppGraph)
             state.policiesPending = false
+            pupil.refresh()
             updater.runAtStart(immediately = true)
         }
     }
 
     /** "Aus der Verwaltung entfernen": the tablet becomes an ordinary one, the app forgets everything. */
     fun removeManagement() {
+        pupil.stop()
+        blocks.liftAll()
         kiosk.stop()
         policies.removeManagement()
         config.clear()
@@ -214,6 +224,13 @@ class AppGraph(
     fun setScreenLocked(locked: Boolean) {
         kiosk.setScreenLocked(locked)
         if (locked) context.startActivity(LockActivity.intent(context))
+    }
+
+    /** The teacher's screen covers this one, or no longer. */
+    fun setShowing(showing: Boolean) {
+        if (kiosk.screen.value.showing == showing) return
+        kiosk.setShowing(showing)
+        if (showing) context.startActivity(LockActivity.intent(context))
     }
 
     companion object {

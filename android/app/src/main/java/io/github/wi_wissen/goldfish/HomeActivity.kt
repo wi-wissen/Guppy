@@ -68,7 +68,7 @@ class HomeActivity : ComponentActivity() {
         followScreenRule()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, changes()) { reset, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, graph.blocks.active, changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest { if (it is ResetState.Idle) page.value = load() }
             }
         }
@@ -161,6 +161,7 @@ class HomeActivity : ComponentActivity() {
                 kiosk = kiosk != null,
                 kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
                 lockMissing = teacher && !graph.control.isScreenLockSet,
+                blocks = graph.blocks.active.value,
                 wallpaper = wallpaper(graph.config.wallpaper),
             ),
         )

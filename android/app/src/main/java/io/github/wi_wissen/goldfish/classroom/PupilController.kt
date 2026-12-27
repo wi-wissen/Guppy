@@ -1,0 +1,219 @@
+package io.github.wi_wissen.goldfish.classroom
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.wifi.WifiManager
+import android.util.Log
+import io.github.wi_wissen.goldfish.AppGraph
+import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.config.ClassroomConfig
+import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.DeviceRole
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+
+/** Runs the pupil side of the classroom on this tablet and connects it with the screen, the input and the switches. */
+class PupilController(private val context: Context, private val graph: AppGraph) {
+    private val current = MutableStateFlow<PupilService?>(null)
+
+    /** Null on a teacher tablet, without a school key and before the setup. */
+    val service: StateFlow<PupilService?> = current.asStateFlow()
+
+    /** Seconds until an announced restart, for the notice on the screen. */
+    val rebootNotice = MutableStateFlow<Int?>(null)
+
+    private var job: Job? = null
+    private var running: Any? = null
+    private val multicast by lazy {
+        context.applicationContext.getSystemService(WifiManager::class.java).createMulticastLock("guppy-classroom")
+            .apply { setReferenceCounted(false) }
+    }
+
+    /** Starts, stops or restarts the service so that it fits the configuration. */
+    @Synchronized
+    fun refresh() {
+        val settings = graph.config.settings()
+        val key = (graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.schoolKey
+        val wanted = settings?.takeIf { graph.state.finished && it.device.role == DeviceRole.PUPIL && key != null }
+        val identity = wanted?.let { listOf(it.device, key!!.fingerprint(), it.android) }
+        if (identity == running && (identity == null || job?.isActive == true)) return
+        stop()
+        running = identity
+        if (wanted == null || key == null) return
+        val config = PupilConfig(
+            name = wanted.device.name,
+            room = wanted.device.room,
+            seat = wanted.device.number,
+            schoolKey = key,
+            hostKey = graph.config.deviceKey(),
+            boot = graph.bootCount().toString(),
+            // "Meine Dateien" comes with stage 5; until then there is nothing to block.
+            features = Feature.ANDROID - Feature.DRIVES,
+            kioskApps = graph.catalog.startApps((wanted.android.kiosk.packages + wanted.android.apps.map { it.packageName }).distinct(), only = false)
+                .map { KioskApp(it.packageName, it.label) },
+        )
+        job = graph.scope.launch { run(config) }
+    }
+
+    @Synchronized
+    fun stop() {
+        job?.cancel()
+        job = null
+        running = null
+    }
+
+    private suspend fun run(config: PupilConfig) {
+        val pupil = PupilService(config, Device(), AndroidJpeg)
+        graph.blocks.active.value.forEach { pupil.blockChanged(it, true) }
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        val networks = object : ConnectivityManager.NetworkCallback() {
+            override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) = pupil.networkChanged()
+            override fun onLost(network: Network) = pupil.networkChanged()
+        }
+        val screen = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == Intent.ACTION_SCREEN_OFF) pupil.setPicture(PictureState.OFF)
+            }
+        }
+        try {
+            start(pupil)
+            multicast.acquire()
+            connectivity.registerNetworkCallback(
+                NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(),
+                networks,
+            )
+            context.registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF))
+            current.value = pupil
+            coroutineScope {
+                launch {
+                    pupil.state.map { it.capture }.distinctUntilChanged().collectLatest { demand ->
+                        ScreenFeed(context, graph.capture, pupil).run(demand)
+                    }
+                }
+                launch {
+                    // The kiosk ran out or was ended on the tablet itself.
+                    graph.kiosk.screen.map { it.kioskUntil != null }.distinctUntilChanged().collect { if (!it) pupil.kioskEnded() }
+                }
+                launch {
+                    pupil.state.map { it.showing == ShowMode.FULLSCREEN }.distinctUntilChanged().collect(graph::setShowing)
+                }
+            }
+        } finally {
+            current.value = null
+            runCatching { connectivity.unregisterNetworkCallback(networks) }
+            runCatching { context.unregisterReceiver(screen) }
+            if (multicast.isHeld) multicast.release()
+            graph.capture.stop()
+            pupil.close()
+        }
+    }
+
+    private suspend fun start(pupil: PupilService) {
+        while (true) {
+            try {
+                pupil.start()
+                return
+            } catch (e: IOException) {
+                // The port is still held by the service before this one.
+                Log.w("Guppy", "classroom not started: ${e.javaClass.simpleName}")
+                delay(3_000)
+            }
+        }
+    }
+
+    private inner class Device : PupilDevice {
+        override fun setLocked(on: Boolean) = graph.setScreenLocked(on)
+
+        override fun setBlock(block: Block, on: Boolean, settings: WebfilterSettings?) = graph.blocks.set(block, on, settings)
+
+        override fun reboot() {
+            rebootNotice.value = null
+            graph.control.reboot()
+        }
+
+        override fun reset() {
+            graph.reset.start()
+        }
+
+        override fun setKiosk(packages: List<String>, minutes: Int): List<String> {
+            if (packages.isEmpty()) {
+                graph.kiosk.endTemporary()
+            } else {
+                try {
+                    graph.kiosk.startTemporary(packages, minutes)
+                } catch (_: IllegalArgumentException) {
+                    return emptyList() // none of them is installed any more
+                }
+            }
+            graph.showHome()
+            return packages
+        }
+
+        override fun notifyReboot(seconds: Int) {
+            graph.scope.launch {
+                for (left in seconds downTo 1) {
+                    rebootNotice.value = left
+                    delay(1_000)
+                }
+                rebootNotice.value = null
+            }
+        }
+
+        override fun checkForUpdates() {
+            graph.scope.launch { graph.updater.run() }
+        }
+
+        override fun encodeThumbnail(thumbnail: Frame): ByteArray? {
+            val bitmap = thumbnail.toBitmap()
+            val out = ByteArrayOutputStream(32 * 1024)
+            val done = bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, 60, out)
+            bitmap.recycle()
+            return if (done) out.toByteArray() else null
+        }
+
+        override fun input(event: RemoteInput) {
+            GuppyAccessibilityService.instance.value?.injector?.input(event)
+        }
+    }
+}
+
+fun Frame.toBitmap(): Bitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+
+object AndroidJpeg : JpegCodec {
+    override fun encode(pixels: IntArray, width: Int, height: Int, quality: Int): ByteArray {
+        val bitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+        val out = ByteArrayOutputStream(64 * 1024)
+        check(bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)) { "no JPEG" }
+        bitmap.recycle()
+        return out.toByteArray()
+    }
+
+    override fun decode(jpeg: ByteArray, width: Int, height: Int): IntArray? {
+        val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+        val bitmap = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, options) ?: return null
+        if (bitmap.width != width || bitmap.height != height) return null
+        return IntArray(width * height).also {
+            bitmap.getPixels(it, 0, width, 0, 0, width, height)
+            bitmap.recycle()
+        }
+    }
+}

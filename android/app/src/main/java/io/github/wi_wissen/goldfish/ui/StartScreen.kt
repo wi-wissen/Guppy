@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
+import io.github.wi_wissen.goldfish.classroom.Block
 
 class StartTile(val id: String, val label: String, val icon: ImageBitmap?)
 
@@ -69,6 +70,7 @@ data class StartState(
     val kiosk: Boolean = false,
     val kioskUntil: String? = null,
     val lockMissing: Boolean = false,
+    val blocks: Set<Block> = emptySet(),
     val wallpaper: ImageBitmap? = null,
 )
 
@@ -123,6 +125,7 @@ private fun Head(state: StartState) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(state.deviceName, color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.titleMedium)
                 if (state.kiosk) KioskMark(state.kioskUntil)
+                BlockMarks(state.blocks)
             }
         }
         Column(horizontalAlignment = Alignment.End) {

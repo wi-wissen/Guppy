@@ -136,5 +136,17 @@
     <string name="management_remove_ask">Remove this tablet from management?</string>
     <string name="management_remove_failed">Android refused this.</string>
     <string name="remove">Remove</string>
+    <string name="view_active">Remote view active</string>
+    <string name="control_active">Remote control active</string>
+    <string name="sign_menu">Raise a sign</string>
+    <string name="block_internet">Internet blocked</string>
+    <string name="block_webfilter">Web filter on</string>
+    <string name="block_drives">Network drives locked</string>
+    <string name="block_localsend">LocalSend blocked</string>
+    <string name="block_storage">USB sticks blocked</string>
+    <string name="block_media">Media devices blocked</string>
+    <string name="shown_from">Screen of %1$s</string>
+    <string name="shown_waiting">The picture is coming …</string>
+    <string name="reboot_notice">Restart in %1$s seconds. Save your work.</string>
     <string name="file_error">The change was not saved: %1$s</string>
 </resources>
