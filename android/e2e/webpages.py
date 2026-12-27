@@ -115,7 +115,7 @@ START = f"""
 <form method=post action=/post-on style=display:inline><button>Form redirect</button></form>
 <a href=/file>Download</a> <a href=/files>Files</a> <a href=/secret>Secret</a> <a href=/frames>Frames</a> <a href=/long>Long</a>
 <button onclick="let a=document.createElement('a');a.href=window.URL.createObjectURL(new Blob(['x']));a.download='x.txt';a.click()">Made here</button>
-<button onclick="let u=URL.createObjectURL(new Blob([new Uint8Array(1500000).fill(65)])),a=document.createElement('a');a.href=u;a.download='big.ggb';a.dispatchEvent(new MouseEvent('click'));URL.revokeObjectURL(u)">Made large</button>
+<button onclick="let u=window.URL.createObjectURL(new Blob([new Uint8Array(1500000).fill(65)])),a=document.createElement('a');a.href=u;a.download='big.ggb';a.dispatchEvent(new MouseEvent('click'));window.URL.revokeObjectURL(u)">Made large</button>
 <a href="data:text/plain,in%20the%20address" download=address.txt>In the address</a>
 <p id=out>not signed in</p>
 <script>onmessage=e=>{{if(e.origin=='{LISTED}'){{document.getElementById('out').textContent='signed in by '+e.data;fetch('/told');report()}}}}</script>"""
