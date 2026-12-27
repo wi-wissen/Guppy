@@ -27,12 +27,14 @@ import io.github.wi_wissen.goldfish.ui.ShownWindow
 import io.github.wi_wissen.goldfish.ui.SignMenu
 import io.github.wi_wissen.goldfish.ui.ViewedPill
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.apps.AppResult
@@ -54,7 +56,9 @@ import io.github.wi_wissen.goldfish.ui.KioskChoice
 import io.github.wi_wissen.goldfish.ui.LockScreen
 import io.github.wi_wissen.goldfish.ui.LoginMessage
 import io.github.wi_wissen.goldfish.ui.LoginScreen
+import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
+import io.github.wi_wissen.goldfish.ui.SwitchesScreen
 import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
@@ -89,29 +93,17 @@ class ScreenshotTest {
         captureScreenRoboImage("build/outputs/screenshots/$name.png")
     }
 
-    /** Coloured squares instead of the icons of real apps. */
-    private fun tile(label: String, color: Int): StartTile {
-        val bitmap = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawRoundRect(0f, 0f, 192f, 192f, 56f, 56f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
-        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = -1
-            textSize = 100f
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText(label.take(1), 96f, 132f, text)
-        return StartTile("org.example.${label.lowercase()}", label, bitmap.asImageBitmap())
-    }
+    private val samples = Samples(ApplicationProvider.getApplicationContext())
 
     private val start = StartState(
         deviceName = "r204-07",
+        settings = true,
+        backdrop = io.github.wi_wissen.goldfish.look.Pictures(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+            .backdrop(io.github.wi_wissen.goldfish.look.Picture.Collection("tones"), dark = false),
         time = "09:41",
         date = "Montag, 28. Dezember",
-        apps = listOf(
-            tile("LocalSend", 0xFF009688.toInt()), tile("Chrome", 0xFF3B78E7.toInt()), tile("GeoGebra", 0xFF6557D2.toInt()),
-            tile("Collabora Office", 0xFF5C2983.toInt()), tile("Kamera", 0xFF455A64.toInt()), tile("Rechner", 0xFF2E7D32.toInt()),
-        ),
-        bookmarks = listOf(StartTile("https://a", "Schulwebsite", null), StartTile("https://b", "LernSax", null)),
+        apps = samples.tiles,
+        bookmarks = samples.pages,
     )
 
     private val admin = AdminState(
@@ -145,10 +137,20 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = PORTRAIT)
     fun startKiosk() = shot("start-kiosk-portrait") {
-        StartScreen(start.copy(kiosk = true, kioskUntil = "10:30", apps = start.apps.take(2), bookmarks = emptyList()), StartActions())
+        StartScreen(start.copy(kiosk = true, settings = false, kioskUntil = "10:30", apps = start.apps.take(2), bookmarks = emptyList()), StartActions())
     }
 
     private val desktop = start.copy(desktop = true, files = true, user = "mia.muster", blocks = setOf(Block.INTERNET), pinned = 4)
+
+    /** A tablet with a keyboard starts with the desktop. */
+    @Test
+    fun `a teacher sees on the desktop too that the screen lock is missing`() {
+        var set = 0
+        compose.setContent { GuppyTheme { DesktopScreen(desktop.copy(teacher = true, lockMissing = true), StartActions(setLock = { set++ })) } }
+        compose.onNodeWithText("Ein Lehrertablet braucht eine Bildschirmsperre.").assertIsDisplayed()
+        compose.onNodeWithText("Einrichten").performClick()
+        assertEquals(1, set)
+    }
 
     @Test fun desktop() = shot("desktop") { DesktopScreen(desktop, StartActions()) }
 
@@ -160,11 +162,11 @@ class ScreenshotTest {
     fun desktopMenuFindsApps() {
         val opened = mutableListOf<String>()
         compose.setContent { GuppyTheme { DesktopScreen(desktop, StartActions(openApp = opened::add), menuOpen = true) } }
-        compose.onNodeWithText("Apps suchen").performTextInput("geo")
-        compose.onNodeWithText("Kamera").assertDoesNotExist()
-        compose.onNodeWithText("GeoGebra").performClick()
-        assertEquals(listOf("org.example.geogebra"), opened)
-        compose.onNodeWithText("GeoGebra").assertDoesNotExist()
+        compose.onNodeWithText("Apps suchen").performTextInput("phy")
+        compose.onNodeWithText("AnkiDroid").assertDoesNotExist()
+        compose.onNodeWithText("phyphox").performClick()
+        assertEquals(listOf("de.rwth_aachen.phyphox"), opened)
+        compose.onNodeWithText("phyphox").assertDoesNotExist()
     }
 
     @Test fun startTeacher() = shot("start-teacher") { StartScreen(start.copy(teacher = true, lockMissing = true, classroom = true), StartActions()) }
@@ -174,7 +176,11 @@ class ScreenshotTest {
     @Test
     fun resetAsksFirst() {
         var resets = 0
-        compose.setContent { GuppyTheme { StartScreen(start, StartActions(reset = { resets++ })) } }
+        // In the kiosk there are no settings, but an admin finds the way.
+        compose.setContent { GuppyTheme { StartScreen(start.copy(kiosk = true, settings = false), StartActions(reset = { resets++ })) } }
+        compose.onNodeWithText("Einstellungen").assertDoesNotExist()
+        compose.onNodeWithText("Kiosk").performClick()
+        compose.onNodeWithText("Geräte-Einrichtung").assertExists()
         compose.onNodeWithText("Zurücksetzen").performClick()
         compose.onNodeWithText("Tablet zurücksetzen?").assertExists()
         save("reset-dialog")
@@ -211,6 +217,23 @@ class ScreenshotTest {
     @Test fun cover() = shot("cover") { CoverScreen(ResetState.Running(ResetStepId.STORAGE, 1, 7)) }
 
     @Test fun lock() = shot("lock") { LockScreen() }
+
+    @androidx.compose.runtime.Composable
+    private fun switches() = SwitchesScreen("r204-07", GuidedSwitch.entries, {}, {})
+
+    @Test fun switchesMissing() = shot("switches") { switches() }
+
+    @Test
+    @Config(qualifiers = "de-w600dp-h960dp-port-mdpi")
+    fun switchesPortrait() = shot("switches-portrait") { switches() }
+
+    @Test
+    @Config(qualifiers = "en-w1280dp-h800dp-land-mdpi")
+    fun switchesEnglish() = shot("switches-english") { switches() }
+
+    @Test fun desktopHelpMissing() = shot("desktop-help-missing") { DesktopScreen(start.copy(helpMissing = true), StartActions()) }
+
+    @Test fun startHelpMissing() = shot("start-help-missing") { StartScreen(start.copy(helpMissing = true), StartActions()) }
 
     @Test fun setupNeeded() = shot("setup-needed") { SetupNeededScreen("0.1.0", false) }
 

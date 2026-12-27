@@ -331,7 +331,7 @@ private fun FileLine(row: FileRow, saving: Boolean, onClick: () -> Unit) {
                 painterResource(if (row.folder) R.drawable.ic_folder else R.drawable.ic_file),
                 null,
                 Modifier.size(28.dp),
-                tint = if (row.problem) MaterialTheme.colorScheme.outline else if (row.folder) Brand.Amber else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (row.problem) MaterialTheme.colorScheme.outline else if (row.folder) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                 Text(row.name, maxLines = 1, overflow = TextOverflow.Ellipsis)

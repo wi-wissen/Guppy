@@ -14,8 +14,10 @@ class FinishReceiver : BroadcastReceiver() {
         thread(name = "setup-finish") {
             SetupProvider.awaitWrites()
             val outcome = graph.finisher.finish()
-            if (outcome != FinishOutcome.Closed) {
-                pending.setResult(outcome.resultCode, outcome.toJson(), null)
+            when (outcome) {
+                FinishOutcome.Closed -> Unit
+                FinishOutcome.Accepted -> pending.setResult(outcome.resultCode, FinishOutcome.Accepted.toJson(graph.turnOnSwitches()), null)
+                is FinishOutcome.Refused -> pending.setResult(outcome.resultCode, outcome.toJson(), null)
             }
             pending.finish()
             if (outcome == FinishOutcome.Accepted) graph.afterSetup()

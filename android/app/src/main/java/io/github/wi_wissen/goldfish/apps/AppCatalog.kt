@@ -56,6 +56,8 @@ class AppCatalog(private val context: Context) {
         Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")).addCategory(Intent.CATEGORY_BROWSABLE),
     ).filter { it !in notOffered }
 
+    fun isOffered(packageName: String): Boolean = packageName in offered()
+
     private fun offered(): List<String> =
         query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it !in hidden() }
 
