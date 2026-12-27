@@ -356,6 +356,7 @@
     <string name="control_off">Fernsteuerung aus</string>
 
     <!-- Websites in eigenen Fenstern -->
+    <string name="kiosk_no_page">%1$s – keine Website der Schule, öffnet sich nicht</string>
     <string name="web_again">Erneut versuchen</string>
     <string name="web_not_part">%1$s gehört nicht zu %2$s.</string>
     <string name="web_no_page">Dieser Link führt zu einer anderen App und öffnet sich hier nicht.</string>

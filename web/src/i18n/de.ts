@@ -339,6 +339,7 @@ const de: Texts = {
     browser: "Im Browser",
     hosts: "Auch erlaubt",
     inKiosk: "Im Kiosk",
+    kioskWindow: "Im Kiosk öffnet sie sich trotzdem in einem eigenen Fenster, damit niemand einen Browser bekommt. Was nur der Browser kann, geht dort nicht: Anmelden mit Google oder Passkey, Kamera, Mikrofon und Drucken.",
     add: "Website hinzufügen",
     remove: "Entfernen",
     kiosk: "Kiosk einschalten: Die Tablets zeigen nur noch die hier angekreuzten Websites und die Apps, die in android.json unter „kiosk“ stehen.",

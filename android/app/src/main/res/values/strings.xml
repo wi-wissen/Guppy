@@ -357,6 +357,7 @@
     <string name="control_off">Remote control off</string>
 
     <!-- Websites in windows of their own -->
+    <string name="kiosk_no_page">%1$s – no website of the school, does not open</string>
     <string name="web_again">Try again</string>
     <string name="web_not_part">%1$s does not belong to %2$s.</string>
     <string name="web_no_page">This link leads to another app and does not open here.</string>

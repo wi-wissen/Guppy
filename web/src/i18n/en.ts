@@ -349,6 +349,7 @@ const en = {
     browser: "In the browser",
     hosts: "Also allowed",
     inKiosk: "In the kiosk",
+    kioskWindow: "In the kiosk it opens in a window of its own all the same, so that nobody gets a browser. What only the browser can do does not work there: signing in with Google or a passkey, camera, microphone and printing.",
     add: "Add website",
     remove: "Remove",
     kiosk: "Turn the kiosk on: tablets show nothing but the websites ticked here and the apps under “kiosk” in android.json.",

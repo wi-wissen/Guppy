@@ -28,8 +28,7 @@ internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
     }
     val addresses = HashSet<String>()
     val webApps = c.list(root, "web_apps")?.items.orEmpty().mapIndexedNotNull { index, item -> checkWebApp(c, index, item, addresses) }
-    val inBrowser = webApps.filter { it.open == OpenIn.BROWSER }.mapTo(HashSet()) { WebAddress.key(it.url) }
-    val kiosk = c.obj(root, "kiosk")?.let { checkKiosk(c, it, inBrowser) } ?: Kiosk()
+    val kiosk = c.obj(root, "kiosk")?.let { checkKiosk(c, it) } ?: Kiosk()
     val seen = HashSet<String>()
     val accounts = c.list(root, "factory_reset_accounts")?.items.orEmpty().mapIndexedNotNull { index, item ->
         c.asText(index.toString(), item)?.also { checkAccount(c, item, it, seen) }
@@ -160,7 +159,7 @@ private fun checkWebsite(c: Checker, node: Node, url: String, seen: MutableSet<S
     }
 }
 
-private fun checkKiosk(c: Checker, node: Node.Obj, inBrowser: Set<String>): Kiosk {
+private fun checkKiosk(c: Checker, node: Node.Obj): Kiosk {
     c.keys(node, listOf("enabled", "packages", "web_apps"), required = listOf("enabled"))
     val enabled = c.bool(node, "enabled") ?: false
     val seen = HashSet<String>()
@@ -173,14 +172,6 @@ private fun checkKiosk(c: Checker, node: Node.Obj, inBrowser: Set<String>): Kios
     val webApps = websites?.items.orEmpty().mapIndexedNotNull { index, item ->
         val url = c.asText(index.toString(), item) ?: return@mapIndexedNotNull null
         checkWebsite(c, item, url, addresses)
-        if (WebAddress.key(url) in inBrowser) {
-            val shown = echo(redactAddress(url))
-            c.add(
-                item, VALUE,
-                "\"$shown\" opens in the browser: name the browser in \"packages\" instead.",
-                "\"$shown\" öffnet sich im Browser: Nennen Sie stattdessen den Browser in \"packages\".",
-            )
-        }
         url
     }
     val missing = "packages" !in node.entries
@@ -192,6 +183,20 @@ private fun checkKiosk(c: Checker, node: Node.Obj, inBrowser: Set<String>): Kios
         )
     }
     return Kiosk(enabled, packages, webApps)
+}
+
+/** A kiosk with nothing but websites the tablet does not know would open an empty start screen. */
+internal fun checkKioskPages(root: Node.Obj, android: AndroidConfig, desktop: DesktopConfig?): List<Problem> {
+    if (!android.kiosk.enabled || android.kiosk.packages.isNotEmpty() || android.kiosk.webApps.isEmpty()) return emptyList()
+    val known = (desktop?.bookmarks.orEmpty().map { it.url } + android.webApps.map { it.url }).mapTo(HashSet(), WebAddress::key)
+    if (android.kiosk.webApps.any { WebAddress.key(it) in known }) return emptyList()
+    val c = Checker(ConfigFile.ANDROID.fileName)
+    c.add(
+        (root.entries.getValue("kiosk") as Node.Obj).entries.getValue("web_apps"), EMPTY,
+        "no website of the kiosk is a bookmark in desktop.json or in \"web_apps\", so nothing could be opened.",
+        "keine Website des Kiosks ist ein Lesezeichen in desktop.json oder steht in \"web_apps\", es ließe sich also nichts öffnen.",
+    )
+    return c.problems
 }
 
 private fun checkAccount(c: Checker, node: Node, account: String, seen: MutableSet<String>) {

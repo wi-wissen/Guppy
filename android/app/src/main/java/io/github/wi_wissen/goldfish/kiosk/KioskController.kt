@@ -46,7 +46,8 @@ class KioskController(
     private val bootCount: () -> Int,
     private val now: () -> Long,
     private val scope: CoroutineScope,
-    private val isInstalled: (String) -> Boolean,
+    /** An installed app, or the address of a website of the school. */
+    private val isThere: (String) -> Boolean,
 ) {
     private val rule = MutableStateFlow(ScreenRule())
     val screen: StateFlow<ScreenRule> = rule.asStateFlow()
@@ -65,7 +66,7 @@ class KioskController(
     @Synchronized
     fun startTemporary(packages: List<String>, minutes: Int) {
         require(minutes in 1..MAX_MINUTES) { "minutes" }
-        require(packages.any { StartPages.isAddress(it) || it != ownPackage && isInstalled(it) }) { "no installed app" }
+        require(packages.any { it != ownPackage && isThere(it) }) { "no installed app and no website of the school" }
         state.temporaryKiosk = TemporaryKiosk(bootCount(), now() + minutes * 60_000L, packages.toSet())
         refresh()
     }

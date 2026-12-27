@@ -1754,12 +1754,6 @@
           "de": "\"https://anton.app/\" steht doppelt in der Liste."
         },
         {
-          "line": 26,
-          "code": "value",
-          "en": "\"https://e.example.org\" opens in the browser: name the browser in \"packages\" instead.",
-          "de": "\"https://e.example.org\" öffnet sich im Browser: Nennen Sie stattdessen den Browser in \"packages\"."
-        },
-        {
           "line": 27,
           "code": "value",
           "en": "\"anton.app\" is not an http:// or https:// address without a user name.",
@@ -2284,6 +2278,26 @@
           "code": "needs_server",
           "en": "the source \"server\" needs server.json.",
           "de": "die Quelle \"server\" braucht server.json."
+        }
+      ]
+    },
+    {
+      "dir": "packages/kiosk-unknown-page",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "desktop.json": "desktop.json",
+        "android.json": "android.json"
+      },
+      "wallpaper": null,
+      "ok": false,
+      "problems": [
+        {
+          "file": "android.json",
+          "line": 6,
+          "code": "empty",
+          "en": "no website of the kiosk is a bookmark in desktop.json or in \"web_apps\", so nothing could be opened.",
+          "de": "keine Website des Kiosks ist ein Lesezeichen in desktop.json oder steht in \"web_apps\", es ließe sich also nichts öffnen."
         }
       ]
     },

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "web_apps": [{ "url": "https://plan.example.org/", "open": "browser" }],
+  "kiosk": {
+    "enabled": true,
+    "web_apps": ["https://www.geogebra.org/calculator"]
+  }
+}
