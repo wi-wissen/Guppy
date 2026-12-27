@@ -9,6 +9,10 @@ const json = (name: string, data: unknown) => ({ name, mimeType: "application/js
 const ADMIN = json("admin.json", { version: 1, password: "example-secret" });
 const NETWORK = json("network.json", { version: 1, wifi: { ssid: "School", password: "example-wifi" } });
 
+const APPS = json("android.json", {
+  version: 1, apps: ["org.geogebra.android", "org.geogebra.android.calculator.suite", "org.krita"].map((it) => ({ package: it, source: "fdroid" })),
+});
+
 const setUp = async (page: Page) => {
   await page.getByTestId("connect").click();
   await page.getByTestId("start").click();
@@ -34,7 +38,26 @@ const states: { name: string; path: string; act?: (page: Page) => Promise<unknow
     await setUp(page);
     await expect(page.getByTestId("done")).toBeVisible({ timeout: 15_000 });
   } },
+  { name: "start screen, empty", path: "de/start-screen/" },
+  { name: "start screen, a proposal", path: "start-screen/", act: async (page) => {
+    await page.getByTestId("files").setInputFiles([APPS]);
+    await page.getByTestId("suggest").click();
+    await expect(page.getByTestId("proposal")).toBeVisible();
+  } },
+  { name: "start screen, a folder and a set open", path: "de/start-screen/", act: async (page) => {
+    await page.getByTestId("files").setInputFiles([APPS]);
+    await page.getByTestId("suggest").click();
+    await page.getByTestId("accept").click();
+    await page.getByTestId("grid").getByRole("button", { name: /Mathe/ }).click();
+    await page.getByTestId("folder").getByRole("button", { name: /Graphing/ }).click();
+    await page.getByTestId("new-set").click();
+  } },
   { name: "QR code, no release", path: "de/qr/" },
+  { name: "websites", path: "de/websites/", act: async (page) => {
+    await page.getByTestId("files").setInputFiles([json("desktop.json", { version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }] })]);
+    await page.getByTestId("add").click();
+    await expect(page.getByRole("alert")).toBeVisible();
+  } },
   { name: "QR code, made", path: "qr/", act: async (page) => {
     await page.getByLabel("Room", { exact: true }).fill("r7");
     await page.getByTestId("files").setInputFiles([ADMIN, NETWORK]);

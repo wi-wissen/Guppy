@@ -19,6 +19,15 @@ interface DeviceControl {
     /** An empty list removes the policy. */
     fun setFactoryResetAccounts(accounts: List<String>): FactoryResetProtection
 
+    /** Whether the right really holds at this moment. */
+    fun holds(right: OwnRight): Boolean
+
+    /**
+     * Sets [right] for this app itself. Android lets the device owner do that, but the call is not part of the public
+     * API: a manufacturer or a later version may refuse it, so ask [holds] afterwards.
+     */
+    fun grantOwn(right: OwnRight)
+
     /** From Android 13 on an app needs a permission for that. */
     fun allowOwnNotifications()
 
@@ -46,6 +55,9 @@ interface DeviceControl {
     /** Makes [wifi] the only saved network and turns Wi-Fi on. */
     fun setOnlyWifi(wifi: Wifi)
 
+    /** From Android 13 on nobody else can on a pupil tablet. Does nothing if it is on. */
+    fun turnOnWifi()
+
     /** Prepares [removeScreenLock]. Works at once while no screen lock is set. */
     fun isScreenLockTokenActive(): Boolean
     fun registerScreenLockToken(token: ByteArray): Boolean
@@ -53,6 +65,20 @@ interface DeviceControl {
 
     /** Turns the accessibility service on. Returns whether it already was. */
     fun enableAccessibility(): Boolean
+
+    /**
+     * Aids for reading, which pupils do not find in Android's settings any more. False: the right for it is missing, as
+     * after a setup with a QR code.
+     */
+    val canSetAids: Boolean
+
+    /** 1.0 is Android's default. */
+    val fontScale: Float
+    fun setFontScale(scale: Float)
+
+    /** Touching the screen three times enlarges it. */
+    val isMagnificationOn: Boolean
+    fun setMagnification(on: Boolean)
 
     /** Android's notice "Viewing full screen" would lie over the lock page and over the teacher's picture. */
     fun hideFullScreenNotice()
@@ -74,8 +100,14 @@ interface DeviceControl {
     /** Pauses apps or lets them go on. Returns the installed ones for which Android refused. */
     fun setSuspended(packages: List<String>, suspended: Boolean): List<String>
 
-    /** The managed configuration of an app: Boolean, Int, String or a list of String. */
+    /** The managed configuration of an app: Boolean, Int, String or a list of String. Throws if Android does not keep it. */
     fun setAppPolicy(packageName: String, values: Map<String, Any>)
+
+    /** The app that opens web addresses without a question; null if Android would ask. */
+    fun defaultBrowser(): String?
+
+    /** Hidden apps are as good as not installed, but keep their data. This app and the WebView of Android stay. */
+    fun setHidden(packages: List<String>, hidden: Boolean)
 
     fun setUsbDebugging(active: Boolean)
     fun reboot()

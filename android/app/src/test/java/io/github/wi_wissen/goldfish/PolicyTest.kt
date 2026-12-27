@@ -5,6 +5,7 @@ import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
+import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.Kiosk
@@ -77,6 +78,26 @@ class PolicyTest {
     }
 
     @Test
+    fun `takes the rights that are missing, looks again, and says what Android refused`() {
+        config.fill(ConfigFile.DEVICE to DEVICE_JSON)
+        policies.apply(config.settings()!!)
+        assertFalse("nothing to do", device.calls.any { it.startsWith("grant") })
+        device.rights -= OwnRight.PICTURE
+        assertEquals("repaired at the start", emptyList<String>(), policies.apply(config.settings()!!))
+        assertEquals(listOf("grant android:project_media"), device.calls.filter { it.startsWith("grant") })
+        device.rights.clear()
+        device.broken += "grant android:manage_external_storage"
+        assertEquals(listOf(OwnRight.FILES), policies.grantOwnRights())
+        device.rights.clear()
+        device.ignoresRights = true
+        assertEquals("Android says nothing and does nothing", OwnRight.entries, policies.grantOwnRights())
+        device.calls.clear()
+        device.isDeviceOwner = false
+        assertEquals(OwnRight.entries, policies.grantOwnRights())
+        assertEquals("only as device owner", emptyList<String>(), device.calls)
+    }
+
+    @Test
     fun `one refused rule does not stop the others`() {
         config.fill(ConfigFile.DEVICE to DEVICE_JSON)
         device.broken += "restriction ${UserManager.DISALLOW_SAFE_BOOT}"
@@ -119,7 +140,7 @@ class PolicyTest {
         assertEquals("give_up", device.calls.last())
     }
 
-    private fun TestScope.kiosk() = KioskController(device, state, "own", { boot }, { currentTime }, this) { it.startsWith("org.") }
+    private fun TestScope.kiosk() = KioskController(device, state, "own", { boot }, { currentTime }, this) { it.startsWith("org.") || it in setOf("https://school.example/", "https://anton.app/") }
 
     @Test
     fun `kiosk, lock page and cover`() = runTest {
@@ -181,8 +202,36 @@ class PolicyTest {
     }
 
     @Test
+    fun `a website can be the only thing in the kiosk`() = runTest {
+        val kiosk = kiosk()
+        kiosk.setPermanent(Kiosk(true, listOf("org.a"), listOf("https://anton.app/")))
+        assertEquals(setOf("org.a", "https://anton.app/"), kiosk.screen.value.kiosk)
+        assertEquals("Android gets packages only", setOf("own", "org.a"), device.lockTask.first)
+        kiosk.setPermanent(Kiosk(true, emptyList(), listOf("https://anton.app/")))
+        assertTrue(kiosk.screen.value.pinned)
+        assertEquals(setOf("own"), device.lockTask.first)
+        kiosk.startTemporary(listOf("https://school.example/"), 60)
+        assertEquals("also after the app was started again", setOf("https://school.example/"), kiosk().apply { setPermanent(Kiosk()) }.screen.value.kiosk)
+        kiosk.stop()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `a kiosk with nothing that could be opened does not hold`() = runTest {
+        val kiosk = kiosk()
+        kiosk.setPermanent(Kiosk(true, listOf("com.missing"), listOf("https://unknown.example/")))
+        assertNull(kiosk.screen.value.kiosk)
+        assertFalse(kiosk.screen.value.pinned)
+        kiosk.setPermanent(Kiosk(true, listOf("com.missing", "org.a")))
+        assertTrue("as soon as one is there", kiosk.screen.value.pinned)
+        kiosk.stop()
+        advanceUntilIdle()
+    }
+
+    @Test
     fun `a kiosk without any installed app is refused`() = runTest {
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("com.missing", "own"), 60) }
+        assertThrows("no website of the school", IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("https://unknown.example/"), 60) }
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 0) }
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 100_000) }
     }

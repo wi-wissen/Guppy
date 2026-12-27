@@ -84,6 +84,8 @@ public data class ClassroomDevice(
     val kiosk: Restriction = Restriction.NONE,
     val kioskApps: List<KioskApp> = emptyList(),
     val kioskOffers: KioskOffers = KioskOffers(),
+    /** Why its blocks do not hold completely; empty: they do. */
+    val gaps: Set<Gap> = emptySet(),
     val sign: Sign? = null,
     /** 1, 2, … in the order the signs came. */
     val signOrder: Int? = null,
@@ -117,6 +119,9 @@ public sealed interface ClassroomEvent {
 
     /** The device came back and got these again: "wieder gesperrt". [kiosk]: also its restriction. */
     public data class Reapplied(val name: String, val switches: List<RoomSwitch>, val kiosk: Boolean = false) : ClassroomEvent
+
+    /** Its blocks do not hold completely, since now. */
+    public data class Incomplete(val name: String, val gaps: Set<Gap>) : ClassroomEvent
 
     /** Firefox ran without the web filter and was closed. */
     public data class WebfilterEvaded(val name: String) : ClassroomEvent

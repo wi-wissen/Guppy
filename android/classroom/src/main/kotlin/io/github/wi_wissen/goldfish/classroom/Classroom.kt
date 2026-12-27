@@ -420,6 +420,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
             blocks = Block.entries.filterTo(linkedSetOf()) { header[it.id] == true },
             kiosk = Restriction(cleanPackages(header["kiosk"]), cleanAddresses(header["kiosk_addresses"]), visibleName(header["kiosk_set"]), header["kiosk_home"] == true),
             kioskOffers = KioskOffers.read(header["kiosk_offers"]),
+            gaps = Gap.read(header["incomplete"]),
             kioskApps = (header["kiosk_apps"] as? List<*>).orEmpty().take(MAX_KIOSK_APPS).mapNotNull { entry ->
                 val app = entry as? Map<*, *>
                 cleanPackages(listOf(app?.get("package"))).firstOrNull()?.let { KioskApp(it, cleanText(app?.get("name"), 40).ifEmpty { it }) }
@@ -430,6 +431,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
             shown = ShowMode.of(header["shown"]),
         )
         noteKiosk(device, before.kiosk, first)
+        if ((device.data.gaps - before.gaps).isNotEmpty()) mutableEvents.tryEmit(ClassroomEvent.Incomplete(device.name, device.data.gaps))
         if (!first) noteLifted(device, before)
         lifting[device.name]?.removeAll { !device.has(it) }
         if (device.data.kiosk.isEmpty) endingKiosk -= device.name

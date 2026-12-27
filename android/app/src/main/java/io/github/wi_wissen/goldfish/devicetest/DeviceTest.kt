@@ -4,8 +4,10 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.UserManager
+import android.webkit.WebView
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
+import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.NetworkCheck
 import io.github.wi_wissen.goldfish.reset.ResetStepId
@@ -18,9 +20,12 @@ import org.json.JSONObject
 enum class TestItem(val manual: Boolean) {
     DEVICE_OWNER(false),
     CAPTURE(false),
+    FILES(false),
     ACCESSIBILITY(false),
+    SETTINGS(false),
     NETWORK(false),
     CLEAR_APPS(false),
+    WEB_VIEW(false),
     FACTORY_RESET(true),
     LOCK_PAGE(true),
     DESKTOP(true),
@@ -33,23 +38,34 @@ data class TestResult(val verdict: TestVerdict, val detail: String = "")
 
 /** Runs what the app can check itself and remembers what the admin saw. */
 class DeviceTest(private val context: Context, private val graph: AppGraph) {
-    fun results(): Map<TestItem, TestResult> = parse(graph.state.deviceTest)
+    /** As remembered, but a service that was switched off since then does not count as running. */
+    fun results(): Map<TestItem, TestResult> = parse(graph.state.deviceTest).let { found ->
+        val helped = found[TestItem.ACCESSIBILITY]?.verdict == TestVerdict.OK
+        if (helped && !isHelping) found + (TestItem.ACCESSIBILITY to TestResult(TestVerdict.FAILED)) else found
+    }
+
+    private val isHelping get() = GuppyAccessibilityService.instance.value != null
 
     fun note(item: TestItem, ok: Boolean) =
         store(results() + (item to TestResult(if (ok) TestVerdict.OK else TestVerdict.FAILED, hint(item))))
 
     /** Takes some seconds; the screen flickers for a moment while the recording is tried. */
     suspend fun run(): Map<TestItem, TestResult> {
+        graph.policies.grantOwnRights()
         val found = results().toMutableMap()
         found[TestItem.DEVICE_OWNER] = verdict(graph.control.isDeviceOwner)
         // Android connects the service itself after a restart; being switched on is not enough.
-        found[TestItem.ACCESSIBILITY] = verdict(GuppyAccessibilityService.instance.value != null)
+        found[TestItem.ACCESSIBILITY] = verdict(isHelping)
         found[TestItem.CAPTURE] = verdict(graph.capture.probe())
+        found[TestItem.FILES] = verdict(graph.control.holds(OwnRight.FILES))
         found[TestItem.NETWORK] = withContext(Dispatchers.IO) { NetworkCheck.run() }
             .let { TestResult(if (it == null) TestVerdict.OK else TestVerdict.FAILED, it.orEmpty()) }
+        found[TestItem.SETTINGS] = graph.settingsGaps()
+            .let { TestResult(if (it.isEmpty()) TestVerdict.OK else TestVerdict.FAILED, it.joinToString()) }
         found[TestItem.CLEAR_APPS] = graph.state.resetReport?.steps?.find { it.step == ResetStepId.APPS }
             ?.let { TestResult(if (it.ok) TestVerdict.OK else TestVerdict.FAILED, it.failures.joinToString()) }
             ?: TestResult(TestVerdict.OPEN)
+        found[TestItem.WEB_VIEW] = webView(runCatching { WebView.getCurrentWebViewPackage()?.versionName }.getOrNull())
         TestItem.entries.filter { it.manual }.forEach { item ->
             found[item] = (found[item] ?: TestResult(TestVerdict.OPEN)).copy(detail = hint(item))
         }
@@ -85,6 +101,17 @@ class DeviceTest(private val context: Context, private val graph: AppGraph) {
     }
 
     companion object {
+        /**
+         * Android System WebView is updated by the app store, and without a Google account perhaps by nobody. Guppy keeps
+         * its own rules with any version, but websites and their security need a recent one.
+         */
+        private const val MIN_WEB_VIEW = 120
+
+        fun webView(version: String?): TestResult {
+            val good = (version?.substringBefore('.')?.toIntOrNull() ?: 0) >= MIN_WEB_VIEW
+            return TestResult(if (good) TestVerdict.OK else TestVerdict.FAILED, "WebView ${version ?: "-"}")
+        }
+
         fun parse(text: String?): Map<TestItem, TestResult> = try {
             val root = JSONObject(text ?: "{}")
             TestItem.entries.associateWith { item ->

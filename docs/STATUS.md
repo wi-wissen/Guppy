@@ -16,6 +16,57 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: One configuration for the whole school, as in Goldfish OS. No layouts or app lists per room.
 - 2026-12-27: Every platform feels native. Goldfish OS follows GNOME, Guppy follows Android and Material 3: gestures,
   spacing, motion and wording of Android go before our own forms. Shared are name, colours, wallpapers and functions.
+- 2026-12-27: No session of an earlier day goes on. Pupil tablets sign out and reset after a night, at the latest before the screen shows
+  anything. No setting. The laptops get the same rule as a draft in `goldfish-os`. Teacher tablets are never emptied. Built: a
+  used tablet is emptied at midnight with the screen off. If Android has not woken it by then, the app of the day before can be seen for a moment after switching on.
+- 2026-12-27: Teachers restrict a class to chosen apps: the start screen, a set prepared by the school, or their own choice. Planned.
+- 2026-12-27: Pupils get notifications only from apps the school allows. Planned.
+- 2026-12-27: Pupils never make real settings. Android's settings and quick settings stay closed on pupil tablets, without a choice.
+- 2026-12-27: The set-up ends only when every switch is set. Before that nobody reaches the start screen, also after a restart. Planned
+  for both switches: remote view and access to notifications. One way only for notifications, a listener service.
+- 2026-12-27: Phones become a target, mainly without a SIM card: instead of pocket calculators, with only GeoGebra open in maths. Nothing
+  of it is tested yet.
+- 2026-12-27: The same basic apps on every device whatever the maker, set as default. Candidates are the Fossify apps. Planned.
+- 2026-12-27: Blocks end with a restart on purpose, as in Goldfish OS: a device must always be usable and never depend on a server or a
+  teacher's device that is missing. The teacher's device puts the switches of the room back as soon as it sees the device again.
+- 2026-12-27: Set-up by QR code without a computer (#50) is on `main`; one switch is left for a person. Google's approval is still missing, Play Protect
+  can warn until then.
+- 2026-12-27: The new look (#47) is on `main`: icons in one shape for apps and bookmarks, tinted if the school wants it, the chosen colour, a start
+  page with a sheet for all apps. Five-fold run 45 of 45 jobs, full run after merging `main` 21 of 21.
+- 2026-12-27: The switches of the set-up are required (#67): without them the tablet shows "Almost done" instead of the start screen, after the
+  QR code and over USB. A switch lost later does not lock anybody out.
+- 2026-12-27: Android's own file app is to show the drives, Guppy's page is the way out where it is missing. Not Material Files: its FTP server
+  gave files away without a password, and an account of one's own got past the block.
+- 2026-12-27: The battery and deep sleep were never tested; the emulators are always awake. Being looked into now, together with faster tests.
+- 2026-12-27: Tablets fetch their apps from the school server or its caches (#46). The server side is a
+  draft in goldfish-os (8). A Windows server and Nextcloud are untested.
+- 2026-12-27: A website can be the only allowed app; it opens in Guppy's own window and never lets the browser in (#48, #91, #93).
+- 2026-12-27: Before a merge the tests a change concerns run three times on both versions, all others once; at night everything runs five times
+  (#87). On `main` only the run under way and the newest one are kept (#88).
+- 2026-12-27: Android 17 cannot be tested yet: with software graphics Google's emulator lacks a function every image of it needs.
+  Setup, reset and update passed there, the lock is open: [ANDROID-17.md](ANDROID-17.md). Again with a new emulator from Google.
+- 2026-12-27: Files that wait are sent again by themselves (#73), a tablet starts every day empty (#74), a restriction to certain apps also begins
+  while another app is in front after a restart (#82). Merged with one red check on Android 11, "internet back again": after the block ended the
+  way out took more than 20 s once. The cause is most likely the test: it sets
+  a wrong web proxy just before, after which Android may take up to 64 s to try the way out again. #53 corrects the check, #58 will measure the way out
+  after an ordinary block.
+- 2026-12-27: The second app for the emulators is made out of the first in 2 s instead of being built again in 102 s; at night both are built (#89).
+- 2026-12-27: "Always" in Android's dialog for choosing an app outlives the reset on Android 11 and 16; two ways around it are being tried.
+- 2026-12-27, wishes of the maintainer: the reset after signing out is no longer a choice on pupils' tablets (A); Miracast to the projector, on
+  teachers' tablets first (G, finding); an admin arranges the start page on a tablet and the school's configuration takes it over (D and B); active
+  blocks in the status bar, swiping down on the left opens notifications, on the right quick settings (D, pictures first). No local users beside
+  Guppy's: every right, block and the classroom would have to be set up again for each of them.
+- 2026-12-27, battery (track I, measured in the emulator only): locks and blocks survive deep idle. Decided: on battery a pupils' tablet disconnects
+  when its screen goes off and the teacher sees "asleep"; on the charger it stays connected; the recording ends with the screen in both cases. Found
+  on the way: a lock lifted while a tablet was away stays on it (to be cured first), and new settings are looked for only when the app starts.
+- 2026-12-27, corrections of the maintainer: teachers' tablets of a school are shared devices too, so signing out, a restart and a new day empty them
+  like a pupils' tablet (A). Guppy's own shade comes down over every app: allowed notifications on the left, our quick settings on the right, active
+  blocks beside the clock; Android's own stays closed (D, with F's filter).
+- 2026-12-27: Miracast depends on the maker, an app cannot add it: [MIRACAST.md](MIRACAST.md) (#101). The button for teachers is draft #104, never tried
+  with a projector. What sleep does to a tablet: [SLEEP.md](SLEEP.md) (#99); #100 and #102 are the drafts for it.
+- 2026-12-27: The first search for apps after a setup was never repeated when there was no connection; #97 cures it.
+- 2026-12-27: Brave set up by the school (#51) and its bookmarks (#72) are on `main`. Merged with one red check on Android 11, the first search for apps
+  without a connection (#97); the last merge changed only one line of wiring, so the run on `main` is its test. The Brave tests run at night and by hand.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
@@ -37,13 +88,23 @@ Requirement by requirement: [SPEC-CHECK.md](SPEC-CHECK.md).
 
 | Stage | State |
 | --- | --- |
-| 0, 1 | built and digitally tested: 78 of 78 emulator checks on API 30 and 36, the web installer's code sets up the real, shrunk app. Once (9d356e1, API 36) a reset left files behind; the cause is unknown. Since then the reset checks and repeats for about 40 s, and the tablet stays closed if anything is left; 12 of 12 runs clean, five runs per version every night. The school Wi-Fi no longer goes missing after the setup on Android 12 and later (#21). Open: real tablet; permanent signing key |
-| 2, 3, 4 | on `main`; when a teacher watches or shows a screen, the app in use stays in front, and single pictures no longer fill the memory (#21, 236 of 236 checks on API 36 and 226 of 226 on API 30, five runs each). The classroom is tested on Android on both sides (#43, three runs each on API 30 and 36): teacher tablet 37 of 37 checks, effect of the blocks 44 of 44, traces of a pupil 40 of 40. Tablets are found on the network without being told an address, also after the network was gone (17 of 17 checks, three runs each on API 30 and 36, against Avahi). The pupil tablet passes 135 of 135 emulator checks on API 30 and 36, six runs each; the internet block measured over 400 rounds and 48 crashes of the app. If the block's own process dies, the internet is open for up to 5 s and the teacher sees it. Open: tablets with a second network such as mobile data (#53), choosing a file on a pupil's tablet by remote control, real tablet, a room full of tablets |
+| 0, 1 | built and digitally tested: 78 of 78 emulator checks on API 30 and 36, the web installer's code sets up the real, shrunk app. Once (9d356e1, API 36) a reset left files behind; the cause is unknown. Since then the reset checks and repeats for about 40 s, and the tablet stays closed if anything is left; 12 of 12 runs clean, five runs per version every night. The school Wi-Fi no longer goes missing after the setup on Android 12 and later (#21). Pupils cannot open Android's settings (#49: 291 of 291 checks on API 36, 274 of 274 on API 30, five runs each, 44 of 44 jobs). Open: real tablet; permanent signing key |
+| 2, 3, 4 | on `main`; when a teacher watches or shows a screen, the app in use stays in front, and single pictures no longer fill the memory (#21, 236 of 236 checks on API 36 and 226 of 226 on API 30, five runs each). The classroom is tested on Android on both sides (#43, three runs each on API 30 and 36): teacher tablet 37 of 37 checks, effect of the blocks 44 of 44, traces of a pupil 40 of 40. Tablets are found on the network without being told an address, also after the network was gone (17 of 17 checks, three runs each on API 30 and 36, against Avahi). The pupil tablet passes 135 of 135 emulator checks on API 30 and 36, six runs each; the internet block measured over 400 rounds and 48 crashes of the app. If the block's own process dies, the internet is open for up to 5 s and the teacher sees it. Open: tablets with a second network such as mobile data (#53), choosing a file on a pupil's tablet by remote control (#58), real tablet, a room full of tablets |
 | 5 | built and digitally tested: 182 of 182 emulator checks on API 30 and 36, six runs each; 224 restarts on API 36 without Android's lock screen. Open: real tablet, Windows server, Nextcloud, LernSax, saving from office apps |
-| 6, 7 | on `main`: desktop mode, notes and lock page on a monitor (simulated, API 36; Android 11 hides that monitor from accessibility services), school server, QR setup. Open: real tablet, real monitor, Samsung DeX, Android's own QR assistant, updates in the school network |
+| 6, 7 | on `main`: desktop mode, notes and lock page on a monitor (simulated, API 36; Android 11 hides that monitor from accessibility services), school server, QR setup. After it Guppy gives itself the screen picture and the access to files, a person turns on the switch for remote control, without which the setup does not end ([switches](SETUP-PROTOCOL.md#switches)) (45 of 45 checks of `qr.sh` on API 30 and 36, one run each with the newest page; Google's approval is open, [PLAY-PROTECT.md](PLAY-PROTECT.md)). Open: real tablet, real monitor, Samsung DeX, Android's own QR assistant, updates in the school network |
 
 Known problems:
 
-- "Show screen" on API 30: in runs of `teacher.py` the start screen came to the front when the recording started, and the
-  class kept seeing it. Likely cause: the invisible page that asks for the recording shared a task with the start screen.
-  It has its own since #21; `classroom.py` checks that an open app stays in front.
+- "Meine Dateien": files a drive did not take are kept and shown until the person leaves; before a reset the tablet tries for 30 seconds,
+  and says afterwards if something was lost. It does not yet try again by itself when the network is back; that follows.
+- Seen once on Android 16: a change of the network crashed the app. Corrected (#71) from the crash report and Android's source; it could not be
+  provoked, so no test proves the correction.
+- Android 16 with Google's keyboard: whoever types on an attached keyboard in the first second after touching a field
+  can lose the first letter, in the QR setup it was sometimes doubled. The on-screen keyboard writes those keys into the
+  field itself, also while it is still being connected. Measured with injected keys on slow emulators: 7 of 50 times in
+  a plain Android text field, 15 to 24 of 50 in ours, never on API 30, once in 160 times after 1.6 s or more. Not seen on a real tablet
+  yet. The QR setup therefore shows the name of the tablet before it is taken; passwords can be made visible.
+- Android 16 with Google's keyboard: on a tablet with a pen its page "Try out your stylus" can lie over a text field and
+  swallow what is typed until somebody closes it; after a reset it may come again. Measured on an emulator, whose
+  touchscreen also calls itself a stylus: 6 of 6 times, and 0 of 4 with Android's setting for handwriting switched off.
+  Guppy does not switch it off, because pens in school are for handwriting; only the emulator test of the websites does.

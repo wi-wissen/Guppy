@@ -146,7 +146,7 @@ private val HIDDEN = setOf(
 private fun isVisible(codePoint: Int) = codePoint == ' '.code || HIDDEN.none { it.value == Character.getType(codePoint) }
 
 /** The name of a set or a website: at most 40 visible characters. */
-internal fun visibleName(value: Any?): String {
+public fun visibleName(value: Any?): String {
     if (value !is String) return ""
     val text = StringBuilder()
     value.codePoints().filter(::isVisible).forEach(text::appendCodePoint)

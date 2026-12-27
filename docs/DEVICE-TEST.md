@@ -23,10 +23,12 @@ Google-Konto beginnen, dessen Passwort bekannt ist.
 | 2 | Apps leeren | In jeder App der Liste etwas anlegen, Datei in Downloads, Foto machen, Seiten im Browser öffnen, neu starten | nichts davon übrig ist |
 | 3 | Bildschirmaufnahme | „Geräte-Einrichtung“ → Gerätetest, neu starten, noch einmal öffnen | die Aufnahme ohne Abfrage startet |
 | 4 | Bedienungshilfe | dieselbe Seite nach dem Neustart, auch nach einer Nacht ohne Strom | der Dienst als aktiv gezeigt wird |
-| 5 | Reset-Sperre | Einstellungen → Zurücksetzen; danach im Recovery-Menü „Wipe data“ | es in den Einstellungen gesperrt ist und das Tablet nach dem Recovery-Reset das Google-Konto verlangt |
+| 5 | Reset-Sperre | „Geräte-Einrichtung“ → Android-Einstellungen → Zurücksetzen; danach im Recovery-Menü „Wipe data“ | es in den Einstellungen gesperrt ist und das Tablet nach dem Recovery-Reset das Google-Konto verlangt |
 | 6 | Sperrseite | auf der Testseite „Sperrseite zeigen“; Home, Zurück, Letzte Apps, Leiste oben, Ein/Aus-Taste, Tastatur, Neustart versuchen | keine Eingabe sie verlässt |
 | 7 | Desktop-Modus | Tastatur und Maus anstecken, dann einen Monitor | Fenster oder DeX starten |
 | 8 | Update | einen Release Candidate, dann den nächsten installieren | Raum, Nummer und Einstellungen bleiben |
+| 9 | Android-Einstellungen | als Schüler: Zahnrad in der Leiste oben, langer Druck auf WLAN und Bluetooth, Einstellungs-Links aus den Apps; dreimal neu starten und wiederholen; danach „Geräte-Einrichtung“ → Android-Einstellungen | Schüler keine Seite der Einstellungen bedienen können, das Tablet jedes Mal normal startet und der Admin hineinkommt |
+| 10 | Websites | Gerätetest: Zeile „Android System WebView“; ein Lesezeichen öffnen, anmelden (mit dem Finger und, falls vorhanden, mit dem Stift ins Feld tippen), eine Datei hochladen und eine laden | die Version mindestens 120 ist und alles klappt |
 
 Schritt 5 zuletzt machen: Danach muss das Tablet neu eingerichtet werden.
 
@@ -38,12 +40,18 @@ Modell:            Android:            Sicherheitsstand:
 2 Leeren           [ ]   6 Sperrseite                 [ ]
 3 Aufnahme         [ ]   7 Desktop-Modus              [ ]
 4 Bedienungshilfe  [ ]   8 Update                     [ ]
+9 Einstellungen zu [ ]   10 Websites                  [ ]
+WebView-Version:
 Auffälligkeiten:
 ```
 
 - Fehlt 1, 2, 5 oder 6, eignet sich das Modell nicht.
 - Fehlt 3, zeigt der Klassenraum nur Einzelbilder. Fehlt 4, geht auch das Steuern nicht.
+- Fehlt 9, können Schüler das Tablet verstellen: vor dem Kauf melden, welche Seite offen war.
 - Fehlt 7, entfällt nur der Desktop-Modus.
+- Fehlt 10, ist meist WebView veraltet. Der Play Store aktualisiert es, ohne Google-Konto vielleicht niemand. Die Regeln
+  der Schule gelten auch mit einer alten Version, aber neuere Websites können streiken und Sicherheitslücken bleiben offen.
+- Legt Googles Tastatur beim Tippen eine Seite zum Ausprobieren des Stifts über das Feld: schließen, notieren, ob sie nach dem Zurücksetzen wiederkommt.
 
 Schlägt das Einrichten fehl, nennt die Seite Ursache und Abhilfe. Unter „Antwort des Tablets“ steht der Text
 für einen Bericht; er enthält keine Kontonamen und keine Konfiguration.
@@ -66,7 +74,7 @@ was die installierte Version schon anbietet.
 | F | Nextcloud oder LernSax | wie B | die Änderung dort steht |
 | G | Schulserver | mit `server.json` einrichten, neu starten; als Lehrkraft anmelden | das Tablet in der Geräteliste des Servers steht und der Klassenraum bis Mitternacht geht |
 | H | Klassenraum im Schul-WLAN | zwei Tablets im selben Raum, dazu ein Lehrergerät | sich die Geräte ohne Eingabe finden. Manche WLANs sperren Geräte voneinander ab |
-| I | Einrichten per QR-Code | ein zurückgesetztes Tablet, sechsmal auf den ersten Bildschirm tippen | der Assistent bis zum Startbildschirm läuft. Hält Google die Installation auf, den Text notieren |
+| I | Einrichten per QR-Code | ein zurückgesetztes Tablet, sechsmal auf den ersten Bildschirm tippen | der Assistent bis zum Startbildschirm läuft, der Schalter „Guppy: Fernsteuerung“ sich einschalten lässt und danach im Klassenraum Bild und Steuern gehen. Hält Google die Installation auf oder nennt Android den Schalter „eingeschränkt“, den Text notieren |
 | J | Internet sperren mit Web-Proxy | nur an Schulen, deren WLAN einen Proxy verlangt: den Proxy im WLAN des Tablets eintragen, als Lehrkraft „Internet sperren“, dann im Browser eine Seite öffnen | die Seite nicht lädt **oder** das Lehrergerät „nicht gesperrt“ zeigt. Lädt sie trotz „gesperrt“, bitte melden |
 
 ```text

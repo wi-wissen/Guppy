@@ -145,6 +145,8 @@ public class PupilService(
     private val thumbs = pool("classroom-thumbnail")
     private val ssh = PupilSsh(config, Handler())
     private var announcer: Announcer? = null
+    private val withheld = mutableSetOf<Feature>()
+    private val gaps = linkedSetOf<Gap>()
 
     private val mutableState = MutableStateFlow(PupilState())
     private val mutableShown = MutableStateFlow<ShownPicture?>(null)
@@ -288,6 +290,15 @@ public class PupilService(
         return true
     }
 
+    /**
+     * Something of [PupilConfig.features] that the tablet cannot do at the moment, for example [Feature.CONTROL] while
+     * its accessibility service is off. Teachers do not get it offered as long as that lasts.
+     */
+    public fun setAble(feature: Feature, able: Boolean): Unit = change { if (able) withheld.remove(feature) else withheld.add(feature) }
+
+    /** A block does not hold completely: every teacher sees a warning. */
+    public fun setGap(gap: Gap, there: Boolean): Unit = change { if (there) gaps.add(gap) else gaps.remove(gap) }
+
     /** Who is signed in to "Meine Dateien"; "" for the guest. */
     public fun setUser(name: String): Unit = change {
         val clean = cleanText(name, 64)
@@ -361,9 +372,10 @@ public class PupilService(
             "webfilter_closed" to 0, "sign" to (sign?.id ?: ""), "user" to user,
             "sign_age" to if (sign == null) 0 else (now() - signSince) / 1000, "room" to config.room, "seat" to config.seat,
             "macs" to emptyList<String>(), "shown" to (showing?.id ?: ""), "platform" to "android",
-            "features" to config.features.map { it.id }, "kiosk" to kiosk.packages.take(MAX_KIOSK_APPS), // a start page may have more
+            "features" to (config.features - withheld).map { it.id }, "kiosk" to kiosk.packages.take(MAX_KIOSK_APPS), // a start page may have more
             "kiosk_apps" to config.kioskApps.map { linkedMapOf("package" to it.packageName, "name" to cleanText(it.label, 40)) },
             "kiosk_addresses" to cleanAddresses(kiosk.addresses), "kiosk_set" to kiosk.set, "kiosk_home" to kiosk.home, "kiosk_offers" to config.kioskOffers.toMap(),
+            "incomplete" to gaps.map { it.id },
         )
         Message(header)
     }
@@ -416,7 +428,7 @@ public class PupilService(
     }
 
     private inline fun offered(feature: Feature, block: () -> Unit) {
-        if (feature in config.features) block() else change { true }
+        if (feature in config.features && synchronized(lock) { feature !in withheld }) block() else change { true }
     }
 
     private fun work(block: () -> Unit) {
@@ -500,7 +512,7 @@ public class PupilService(
     private inner class Handler : PupilSshHandler {
         override fun control(connection: Incoming) = Viewer(connection).serve()
         override fun view(connection: Incoming, mode: ViewMode) {
-            if (mode == ViewMode.CONTROL && Feature.CONTROL !in config.features) return
+            if (mode == ViewMode.CONTROL && (Feature.CONTROL !in config.features || synchronized(lock) { Feature.CONTROL in withheld })) return
             View(connection, mode).serve()
         }
         override fun show(connection: Incoming) = receiveShow(connection)

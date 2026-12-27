@@ -3,7 +3,7 @@ import { defineComponent, type PropType } from "vue";
 import mark from "../assets/mark-dark.svg";
 import { type Language, rememberLanguage } from "../i18n";
 
-export type PageName = "home" | "install" | "qr";
+export type PageName = "home" | "install" | "qr" | "start-screen" | "websites";
 
 /** The app bar, always on navy as on the site of Goldfish OS. */
 export default defineComponent({

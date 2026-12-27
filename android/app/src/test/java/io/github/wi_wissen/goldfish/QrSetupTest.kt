@@ -39,13 +39,18 @@ class QrSetupTest {
     private val staged by lazy { SetupStore(folder.root.resolve("setup-qr"), testBox()) }
     private val config by lazy { ConfigStore(folder.root.resolve("config"), testBox()) }
     private var allFiles = true
+    private val asked = mutableListOf<String>()
+    private val tablet = object : QrSetupFlow.Tablet {
+        override fun grantOwnRights() { asked += "rights" }
+        override val hasAllFiles get() = allFiles
+    }
     private var owner = true
     private var accepted = 0
 
     private fun flow(sealed: String) = QrSetupFlow(
         sealed, staged,
         SetupFinisher(staged, config, state, { SetupRights(owner, true, allFiles, true) }, { PasswordHash.create(it, 1000) }),
-        { allFiles },
+        tablet,
     ) { accepted++ }
 
     private val website = JSONObject(File("../../shared/qr-fixtures/sealed.json").readText())
@@ -71,6 +76,9 @@ class QrSetupTest {
     fun `takes over what the website has sealed`() = runBlocking {
         val flow = flow(website.getString("sealed"))
         flow.enter(website.getString("code").lowercase().replace("-", " "), " 07 ")
+        assertEquals("nothing is accepted before somebody has seen the name", QrState.Name("r204-07"), flow.state.value)
+        assertEquals(0, accepted)
+        flow.confirm()
         assertEquals(QrState.Done, flow.state.value)
         assertEquals(1, accepted)
         assertTrue(state.finished && state.policiesPending)
@@ -85,6 +93,9 @@ class QrSetupTest {
         allFiles = false
         val flow = flow(seal(mapOf("admin.json" to ADMIN_JSON)))
         flow.enter(CODE, "07")
+        flow.returned()
+        assertEquals(QrState.Name("r204-07"), flow.state.value)
+        flow.confirm()
         assertEquals(QrState.Files("r204-07"), flow.state.value)
         flow.returned()
         assertEquals("still without it", QrState.Files("r204-07"), flow.state.value)
@@ -98,6 +109,21 @@ class QrSetupTest {
     }
 
     @Test
+    fun `takes rights only after somebody has looked at the name, and leaves the switches to the home screen`() = runBlocking {
+        for (role in listOf("pupil", "teacher")) {
+            asked.clear()
+            state.clear()
+            val flow = flow(seal(mapOf("admin.json" to ADMIN_JSON), role = role))
+            flow.enter(CODE, "07")
+            assertEquals(emptyList<String>(), asked)
+            flow.confirm()
+            assertEquals(listOf("rights"), asked)
+            assertEquals(QrState.Done, flow.state.value)
+            assertTrue(role, state.finished && state.switchesPending)
+        }
+    }
+
+    @Test
     fun `asks again after a mistake`() = runBlocking {
         val flow = flow(seal(mapOf("admin.json" to ADMIN_JSON)))
         flow.enter("00000-00000", "07")
@@ -107,8 +133,15 @@ class QrSetupTest {
             assertEquals(number, QrState.Message.WRONG_NUMBER, flow.message())
         }
         assertFalse(state.finished || staged.hasFiles())
+        flow.enter(CODE, "007")
+        assertEquals("a typing error is seen", QrState.Name("r204-007"), flow.state.value)
+        flow.change()
+        assertEquals(QrState.Code(), flow.state.value)
+        assertFalse(staged.hasFiles())
         flow.enter(CODE, "07")
+        flow.confirm()
         assertEquals(QrState.Done, flow.state.value)
+        assertEquals("r204-07", config.settings()!!.device.name)
     }
 
     @Test
@@ -125,6 +158,7 @@ class QrSetupTest {
         owner = false
         val notOwner = flow(seal(mapOf("admin.json" to ADMIN_JSON)))
         notOwner.enter(CODE, "07")
+        notOwner.confirm()
         assertEquals(QrState.Message.BAD_FILES, notOwner.message())
         assertEquals(0, accepted)
         assertFalse(state.finished)

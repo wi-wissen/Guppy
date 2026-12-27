@@ -114,7 +114,14 @@ class TeacherTest {
                 delay(20)
             }
         }
-        assertEquals(List(2) { CapturePermissionActivity::class.java.name }, pages)
+        capture.onRefused() // an app covers the page: that is no answer to somebody who has the right
+        withTimeout(10_000) {
+            while (pages.size < 3) {
+                shadowOf(app).nextStartedActivity?.let { pages += it.component?.className }
+                delay(20)
+            }
+        }
+        assertEquals(List(3) { CapturePermissionActivity::class.java.name }, pages)
         assertTrue(capture.isAsking)
         capture.onStarted()
         assertTrue(started.await())

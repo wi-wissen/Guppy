@@ -35,6 +35,7 @@ class ResetSteps(
     private val wallpaper: () -> File?,
     private val alsoEmptied: () -> List<String>,
     private val storage: SharedStorage,
+    private val forgetWebApps: suspend () -> List<String>,
     private val removeScreenLock: () -> Boolean,
     private val ownPackage: String,
 ) {
@@ -47,6 +48,8 @@ class ResetSteps(
 
     fun all(): List<ResetStep> = listOf(
         ResetStep(ResetStepId.APPS, 5 * 60_000L) { clearApps() },
+        // Before the files: an open window could still be storing one.
+        ResetStep(ResetStepId.WEB_APPS, 60_000L) { forgetWebApps() },
         ResetStep(ResetStepId.STORAGE, 5 * 60_000L) { storage.empty() },
         ResetStep(ResetStepId.SCREEN_LOCK, 20_000L) { if (removeScreenLock()) emptyList() else listOf("refused") },
         ResetStep(ResetStepId.WALLPAPER, 30_000L) { off { control.setWallpaper(wallpaper()) } },

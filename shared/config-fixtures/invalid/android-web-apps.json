@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "web_apps": [
+    { "url": "https://anton.app/" },
+    { "url": "https://Anton.app:443" },
+    { "url": "ftp://example.org/" },
+    { "url": "https://user:example-secret@example.org/" },
+    { "url": "https:///path" },
+    { "name": "No address" },
+    { "url": "https://a.example.org/", "name": " ",
+      "hosts": ["https://b.example.org",
+        "*",
+        "example",
+        "c.example.org/path",
+        7] },
+    { "url": "https://d.example.org/", "open": "tab" },
+    { "url": "https://e.example.org/", "open": "browser" },
+    { "url": "https://f.example.org/", "kiosk": true },
+    "https://g.example.org/"
+  ],
+  "kiosk": {
+    "enabled": true,
+    "web_apps": [
+      "https://anton.app",
+      "https://anton.app/",
+      "https://e.example.org",
+      "anton.app"
+    ]
+  }
+}

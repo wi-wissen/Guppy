@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -80,6 +82,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
+import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.apps.AppResult
 import io.github.wi_wissen.goldfish.devicetest.TestItem
 import io.github.wi_wissen.goldfish.devicetest.TestResult
@@ -118,16 +121,22 @@ data class AdminState(
     val kioskEnabled: Boolean = false,
     val kioskPackages: Set<String> = emptySet(),
     val kioskChoices: List<KioskChoice> = emptyList(),
+    /** Switched on, but nothing of it is on this tablet, so it does not hold. */
+    val kioskIdle: Boolean = false,
     val kioskUntil: String? = null,
     /** Text of the rule and whether it is in force. */
     val rules: List<Pair<Int, Boolean>> = emptyList(),
     val recovery: FactoryResetProtection? = null,
+    /** Null on a teacher tablet, where Android's settings are open. */
+    val settingsGaps: List<String>? = null,
     val usbOpen: Boolean = false,
     /** Time of the last reset and what it could not do. */
     val lastReset: Pair<String, String?>? = null,
     val test: Map<TestItem, TestResult> = emptyMap(),
     val testRunning: Boolean = false,
     val server: ServerView = ServerView(),
+    /** Files that are not on a drive yet. */
+    val unsaved: Int = 0,
     /** Rights only a setup over USB or the admin can give. */
     val missing: List<MissingRight> = emptyList(),
 )
@@ -157,6 +166,9 @@ interface AdminActions {
     suspend fun unpairServer() = Unit
     suspend fun syncServer() = Unit
     fun askRight(right: MissingRight) = Unit
+
+    /** They close again when the start screen comes, at the latest after [SettingsGuard.OPEN_MINUTES]. */
+    fun openSettings() = Unit
     fun noteTest(item: TestItem, ok: Boolean) = Unit
     fun showLockPage() = Unit
     fun reset() = Unit
@@ -185,7 +197,7 @@ fun LoginScreen(checking: Boolean, message: LoginMessage?, onCancel: () -> Unit,
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(Icons.Filled.Lock, null, Modifier.size(48.dp), tint = Brand.Orange)
+            Icon(Icons.Filled.Lock, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
             Text(stringResource(R.string.admin_title), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.headlineMedium)
             Text(
                 stringResource(R.string.login_text),
@@ -273,7 +285,7 @@ fun AdminScreen(state: AdminState, actions: AdminActions, start: AdminSection = 
             )
         },
     ) { inner ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(inner)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner).imePadding()) {
             if (maxWidth >= 720.dp) {
                 Row(Modifier.fillMaxSize()) {
                     Column(
@@ -342,6 +354,7 @@ private fun DevicePage(state: AdminState, actions: AdminActions, messages: Snack
     var room by rememberSaveable(state.room) { mutableStateOf(state.room) }
     var number by rememberSaveable(state.number) { mutableStateOf(state.number) }
     var teacher by rememberSaveable(state.teacher) { mutableStateOf(state.teacher) }
+    if (!state.teacher) MissingRights(state.missing.filter { it == MissingRight.INPUT }, actions)
     Group {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             OutlinedTextField(room, { room = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.device_room)) }, singleLine = true)
@@ -433,6 +446,7 @@ private fun AppResult.text(): Int = when (this) {
     AppResult.INSTALLING -> R.string.app_installing
     AppResult.WRONG_SIGNER -> R.string.app_wrong_signer
     AppResult.WRONG_PACKAGE -> R.string.app_wrong_package
+    AppResult.WRONG_PROCESSOR -> R.string.app_wrong_processor
     AppResult.DAMAGED -> R.string.app_damaged
     AppResult.OLDER -> R.string.app_older
     AppResult.NOT_FOUND -> R.string.app_not_found
@@ -447,7 +461,11 @@ private fun KioskPage(state: AdminState, actions: AdminActions, messages: Snackb
     var chosen by remember(state.kioskPackages) { mutableStateOf(state.kioskPackages) }
     Text(stringResource(R.string.kiosk_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
     Group {
-        SwitchRow(stringResource(R.string.kiosk_on), if (enabled && chosen.isEmpty()) stringResource(R.string.kiosk_choose) else null, enabled) { enabled = it }
+        SwitchRow(stringResource(R.string.kiosk_on), when {
+            enabled && chosen.isEmpty() -> stringResource(R.string.kiosk_choose)
+            enabled && state.kioskIdle -> stringResource(R.string.kiosk_idle)
+            else -> null
+        }, enabled) { enabled = it }
         state.kioskChoices.forEach { app ->
             val checked = app.packageName in chosen
             Row(
@@ -559,21 +577,32 @@ private fun ServerPage(server: ServerView, actions: AdminActions) {
 }
 
 @Composable
-private fun ProtectionPage(state: AdminState, actions: AdminActions) {
-    if (state.missing.isNotEmpty()) {
-        Group {
-            state.missing.forEach { right ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { StatusRow(stringResource(right.title), stringResource(right.hint), false) }
-                    if (right.canAsk) {
-                        OutlinedButton({ actions.askRight(right) }, Modifier.padding(end = 16.dp)) { Text(stringResource(R.string.right_allow)) }
-                    }
+private fun MissingRights(rights: List<MissingRight>, actions: AdminActions) {
+    if (rights.isEmpty()) return
+    Group {
+        rights.forEach { right ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { StatusRow(stringResource(right.title), stringResource(right.hint), false) }
+                if (right.canAsk) {
+                    OutlinedButton({ actions.askRight(right) }, Modifier.padding(end = 16.dp)) { Text(stringResource(R.string.right_allow)) }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ProtectionPage(state: AdminState, actions: AdminActions) {
+    MissingRights(state.missing, actions)
     Group {
         state.rules.forEach { (text, active) -> StatusRow(stringResource(text), null, active) }
+        state.settingsGaps?.let { gaps ->
+            StatusRow(
+                stringResource(if (gaps.isEmpty()) R.string.rule_settings else R.string.rule_settings_gaps),
+                gaps.joinToString().ifEmpty { null },
+                gaps.isEmpty(),
+            )
+        }
         StatusRow(
             stringResource(
                 when (state.recovery) {
@@ -647,9 +676,12 @@ private fun TestPage(state: AdminState, actions: AdminActions) {
 private fun TestItem.text(): Int = when (this) {
     TestItem.DEVICE_OWNER -> R.string.test_device_owner
     TestItem.CAPTURE -> R.string.test_capture
+    TestItem.FILES -> R.string.test_files
     TestItem.ACCESSIBILITY -> R.string.test_accessibility
+    TestItem.SETTINGS -> R.string.test_settings
     TestItem.NETWORK -> R.string.test_network
     TestItem.CLEAR_APPS -> R.string.test_clear_apps
+    TestItem.WEB_VIEW -> R.string.test_web_view
     TestItem.FACTORY_RESET -> R.string.test_factory_reset
     TestItem.LOCK_PAGE -> R.string.test_lock_page
     TestItem.DESKTOP -> R.string.test_desktop
@@ -665,6 +697,9 @@ private fun ManagementPage(state: AdminState, actions: AdminActions, messages: S
         ActionRow(stringResource(R.string.management_reset), stringResource(R.string.management_reset_hint)) {
             OutlinedButton({ resetting = true }) { Text(stringResource(R.string.start_reset)) }
         }
+        ActionRow(stringResource(R.string.management_settings), stringResource(R.string.management_settings_hint, SettingsGuard.OPEN_MINUTES)) {
+            OutlinedButton(actions::openSettings) { Text(stringResource(R.string.login_open)) }
+        }
         ActionRow(stringResource(R.string.management_reboot), stringResource(R.string.management_reboot_hint)) {
             OutlinedButton(actions::reboot) { Text(stringResource(R.string.management_reboot)) }
         }
@@ -677,7 +712,7 @@ private fun ManagementPage(state: AdminState, actions: AdminActions, messages: S
         }
     }
     if (resetting) {
-        ResetDialog({ resetting = false }) {
+        ResetDialog(state.unsaved, { resetting = false }) {
             resetting = false
             actions.reset()
         }

@@ -3,6 +3,7 @@
     <color name="orange">#F5821F</color>
     <color name="amber">#FFB000</color>
     <color name="navy">#1B2B4B</color>
+    <color name="cover">#0F1829</color>
     <color name="light">#F2F4F8</color>
     <color name="window_background">@color/light</color>
 
@@ -16,9 +17,15 @@
 
     <!-- The first frame after switching on already has the colour of the cover. -->
     <style name="Theme.Guppy.Start">
-        <item name="android:windowBackground">@color/navy</item>
+        <item name="android:windowBackground">@color/cover</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 
-    <style name="Theme.Guppy.Invisible" parent="android:Theme.Translucent.NoTitleBar" />
+    <style name="Theme.Guppy.Invisible" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
+    <!-- Its own page with the icon of the website follows at once, so not the fish before it. -->
+    <style name="Theme.Guppy.Website">
+    </style>
 </resources>

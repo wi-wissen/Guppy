@@ -2,6 +2,7 @@
 <resources>
     <string name="admin_title">Geräte-Einrichtung</string>
     <string name="admin_receiver_description">Verwaltet dieses Tablet für die Schule.</string>
+    <string name="settings_closed">Die Einstellungen sind nur für die Verwaltung offen</string>
     <string name="accessibility_label">Guppy: Fernsteuerung</string>
     <string name="accessibility_summary">Lehrkraft kann auf diesem Tablet helfen</string>
     <string name="accessibility_description">Guppy nutzt diesen Dienst für die Fernsteuerung durch die Lehrkraft und für Bildschirmbilder in der Klassenraum-Übersicht. Das Tablet zeigt immer an, wenn jemand zusieht.</string>
@@ -25,10 +26,10 @@
     <string name="start_guest">Gast</string>
     <string name="start_teacher">Lehrertablet</string>
     <string name="start_reset">Zurücksetzen</string>
-    <string name="start_bookmarks">Lesezeichen</string>
+    <string name="browser_bookmarks">Schule</string>
     <string name="start_no_apps">Noch sind keine Apps installiert. Sie werden geladen, sobald das Tablet online ist.</string>
-    <string name="start_kiosk">Kiosk</string>
-    <string name="start_kiosk_until">Kiosk bis %1$s</string>
+    <string name="start_kiosk">Nur bestimmte Apps</string>
+    <string name="start_kiosk_until">Nur bestimmte Apps bis %1$s</string>
     <string name="start_app_failed">Diese App lässt sich nicht öffnen.</string>
     <string name="start_lock_required">Ein Lehrertablet braucht eine Bildschirmsperre.</string>
     <string name="start_lock_set">Einrichten</string>
@@ -48,7 +49,7 @@
     <string name="section_device">Gerät</string>
     <string name="section_wifi">WLAN</string>
     <string name="section_apps">Apps</string>
-    <string name="section_kiosk">Kiosk</string>
+    <string name="section_kiosk">Nur bestimmte Apps</string>
     <string name="section_protection">Schutz</string>
     <string name="section_test">Gerätetest</string>
     <string name="section_management">Verwaltung</string>
@@ -81,6 +82,7 @@
     <string name="app_installing">Wird installiert</string>
     <string name="app_wrong_signer">Abgelehnt: andere Signatur</string>
     <string name="app_wrong_package">Abgelehnt: Die Datei ist eine andere App</string>
+    <string name="app_wrong_processor">Abgelehnt: Die Datei ist für andere Prozessoren</string>
     <string name="app_damaged">Abgelehnt: Die Datei ist beschädigt</string>
     <string name="app_older">Die Quelle hat eine ältere Version</string>
     <string name="app_not_found">Bei der Quelle nicht gefunden</string>
@@ -89,7 +91,7 @@
     <string name="app_no_server">Nicht mit einem Schulserver verbunden</string>
     <string name="app_installed">Installiert</string>
     <string name="app_missing">Nicht installiert</string>
-    <string name="kiosk_on">Kiosk</string>
+    <string name="kiosk_on">Nur bestimmte Apps erlauben</string>
     <string name="kiosk_hint">Schüler:innen können nur die gewählten Apps öffnen. Diese Seite bleibt mit dem Admin-Passwort erreichbar.</string>
     <string name="kiosk_choose">Mindestens eine App auswählen.</string>
     <string name="kiosk_temporary">Für eine Stunde</string>
@@ -101,6 +103,8 @@
     <string name="rule_recovery">Zurücksetzen über das Recovery-Menü: Nur die Google-Konten der Schule schalten das Tablet wieder frei</string>
     <string name="rule_recovery_none">Keine Google-Konten in der android.json: Nach einem Zurücksetzen über das Recovery-Menü ist das Tablet frei</string>
     <string name="rule_recovery_unsupported">Dieses Tablet unterstützt den Schutz des Recovery-Menüs nicht</string>
+    <string name="rule_settings">Android-Einstellungen für Schüler geschlossen</string>
+    <string name="rule_settings_gaps">Schutz der Android-Einstellungen nicht vollständig</string>
     <string name="rule_safe_boot">Abgesicherter Modus gesperrt</string>
     <string name="rule_users">Neue Benutzer gesperrt</string>
     <string name="rule_accounts">Neue Konten gesperrt</string>
@@ -124,6 +128,7 @@
     <string name="test_device_owner">Guppy ist Gerätemanager (Device Owner)</string>
     <string name="test_capture">Bildschirmaufnahme startet ohne Abfrage</string>
     <string name="test_accessibility">Bedienungshilfen-Dienst läuft</string>
+    <string name="test_settings">Schüler kommen nicht in die Android-Einstellungen</string>
     <string name="test_network">Geräte des Klassenraums finden</string>
     <string name="test_clear_apps">Alle Apps der Liste wurden geleert</string>
     <string name="test_factory_reset">Zurücksetzen ist in den Einstellungen und im Recovery-Menü gesperrt</string>
@@ -132,6 +137,8 @@
     <string name="test_desktop">Desktop-Modus startet am Monitor oder mit Tastatur</string>
     <string name="management_reset">Tablet jetzt zurücksetzen</string>
     <string name="management_reset_hint">Leert Apps und Dateien. Die Konfiguration bleibt.</string>
+    <string name="management_settings">Android-Einstellungen</string>
+    <string name="management_settings_hint">Für Schüler gesperrt. Sie schließen sich wieder, sobald der Startbildschirm kommt, spätestens nach %1$d Minuten.</string>
     <string name="management_reboot">Neu starten</string>
     <string name="management_reboot_hint">Startet das Tablet jetzt neu.</string>
     <string name="management_remove">Aus der Verwaltung entfernen</string>
@@ -213,8 +220,17 @@
     <string name="poweroff">Ausschalten</string>
     <string name="kiosk_one">Nur bestimmte Apps …</string>
     <string name="kiosk_end">Alle Apps wieder erlauben</string>
-    <string name="kiosk_dialog_text">Nur die gewählten Apps lassen sich öffnen, für eine Stunde.</string>
+    <string name="kiosk_dialog_text">Nur das lässt sich öffnen.</string>
     <string name="kiosk_dialog_none">Die Geräte bieten dafür keine Apps an.</string>
+    <string name="kiosk_home">Nur Startseite</string>
+    <string name="kiosk_own">Eigene Auswahl</string>
+    <string name="kiosk_duration">Endet nach</string>
+    <string name="kiosk_minutes">%1$d Min.</string>
+    <string name="kiosk_not">Nicht eingeschränkt, nichts davon ist dort: %1$s</string>
+    <string name="kiosk_no_files">Ohne „Meine Dateien“ können die Apps keine Dateien öffnen oder speichern.</string>
+    <string name="gap_files">Apps kommen vielleicht an Dateien, weil sich die Datei-App nicht anhalten lässt</string>
+    <string name="gap_other">der Grund steht auf dem Tablet</string>
+    <string name="event_incomplete">%1$s: nicht vollständig gesperrt, %2$s</string>
     <string name="ask_reboot">%1$s neu starten?</string>
     <string name="ask_reset">%1$s zurücksetzen?</string>
     <string name="ask_poweroff">%1$s ausschalten?</string>
@@ -272,6 +288,22 @@
     <string name="files_saved">Gespeichert in %1$s</string>
     <string name="files_not_saved">Nicht auf dem Netzlaufwerk gespeichert</string>
     <string name="files_lost">Guppy wurde neu gestartet, bevor alles auf dem Laufwerk war. Bitte die letzte Datei prüfen.</string>
+    <string name="files_again">Erneut versuchen</string>
+    <string name="files_lost_before">Dateien der letzten Sitzung konnten nicht gespeichert werden.</string>
+    <string name="files_lost_ok">Verstanden</string>
+    <string name="files_not_out_failed">Einige Dateien sind nicht auf dem Netzlaufwerk. „Trotzdem trennen“ verwirft sie.</string>
+    <plurals name="files_waiting">
+        <item quantity="one">%1$d Datei wird noch auf dem Netzlaufwerk gespeichert …</item>
+        <item quantity="other">%1$d Dateien werden noch auf dem Netzlaufwerk gespeichert …</item>
+    </plurals>
+    <plurals name="files_more">
+        <item quantity="one">und %1$d weitere</item>
+        <item quantity="other">und %1$d weitere</item>
+    </plurals>
+    <plurals name="reset_ask_unsaved">
+        <item quantity="one">%1$d Datei ist noch nicht auf dem Netzlaufwerk. Das Tablet versucht es noch höchstens eine halbe Minute lang, danach ist sie verloren.</item>
+        <item quantity="other">%1$d Dateien sind noch nicht auf dem Netzlaufwerk. Das Tablet versucht es noch höchstens eine halbe Minute lang, danach sind sie verloren.</item>
+    </plurals>
     <string name="files_unnamed">Datei</string>
     <string name="files_none">Auf diesem Tablet sind keine Netzlaufwerke eingerichtet.</string>
     <string name="drive_sign_in">Benutzername oder Passwort ist falsch.</string>
@@ -326,10 +358,42 @@
     <string name="plain_text">%1$s</string>
     <string name="right_files">Zugriff auf alle Dateien</string>
     <string name="right_files_hint">Ohne ihn kann das Zurücksetzen keine Downloads und Bilder löschen.</string>
-    <string name="right_input">Bedienungshilfen-Dienst von Guppy</string>
-    <string name="right_input_hint">Ohne ihn gibt es keine Fernsteuerung und keinen Hinweis „Fernansicht aktiv“.</string>
+    <string name="right_input">Fernsteuerung aus</string>
+    <string name="right_input_hint">Der Bedienungshilfen-Dienst von Guppy läuft nicht. Ohne ihn gibt es im Klassenraum weder Bild noch Fernsteuerung, und auf neueren Tablets kommen Schüler in die Android-Einstellungen.</string>
     <string name="right_capture">Bildschirmaufnahme ohne Abfrage</string>
-    <string name="right_capture_hint">Das kann nur die Einrichtung per USB erteilen. Bis dahin bekommt der Klassenraum höchstens ein Bild pro Sekunde.</string>
+    <string name="right_capture_hint">Guppy konnte sich dieses Recht nicht selbst geben. Die Einrichtung per USB erteilt es. Bis dahin bekommt der Klassenraum höchstens ein Bild pro Sekunde.</string>
     <string name="right_allow">Erlauben</string>
     <string name="file_error">Die Änderung wurde nicht gespeichert: %1$s</string>
+    <string name="test_files">Zugriff auf alle Dateien</string>
+    <string name="control_off">Fernsteuerung aus</string>
+
+    <!-- Websites in eigenen Fenstern -->
+    <string name="kiosk_idle">Nichts davon lässt sich auf diesem Tablet öffnen, deshalb gilt es im Moment nicht.</string>
+    <string name="kiosk_no_page">%1$s – keine Website der Schule, öffnet sich nicht</string>
+    <string name="web_again">Erneut versuchen</string>
+    <string name="web_not_part">%1$s gehört nicht zu %2$s.</string>
+    <string name="web_no_page">Dieser Link führt zu einer anderen App und öffnet sich hier nicht.</string>
+    <string name="web_offline">Die Seite ist nicht erreichbar</string>
+    <string name="web_offline_text">Ist das Tablet online? Dann ist die Website vielleicht gerade gestört.</string>
+    <string name="web_certificate">Die Verbindung ist nicht sicher</string>
+    <string name="web_certificate_text">Die Website kann nicht beweisen, dass sie echt ist, und öffnet sich deshalb nicht. Bitte sag der Person Bescheid, die sich um die Tablets kümmert.</string>
+    <string name="web_filtered">Vom Webfilter gesperrt</string>
+    <string name="web_filtered_text">Deine Lehrkraft hat diese Seite im Moment gesperrt.</string>
+    <string name="web_foreign">Diese Seite gehört nicht hierher</string>
+    <string name="web_foreign_text">Die Website führt zu einer Adresse, die in diesem Fenster nicht erlaubt ist.</string>
+    <string name="web_dangerous">Android warnt vor dieser Seite, deshalb öffnet sie sich nicht.</string>
+    <string name="web_no_camera">Kamera und Mikrofon funktionieren hier nicht.</string>
+    <string name="web_no_files">Dateien sind gerade gesperrt.</string>
+    <string name="web_sign_in">Anmelden</string>
+    <string name="web_sign_in_text">%1$s fragt nach Benutzername und Passwort.</string>
+    <string name="web_downloading">Datei wird geladen …</string>
+    <string name="web_downloaded">%1$s liegt in „Downloads“.</string>
+    <string name="web_download_failed">Die Datei ließ sich nicht laden.</string>
+    <string name="web_download_impossible">Diese Datei lässt sich hier nicht speichern.</string>
+    <string name="web_open">Öffnen</string>
+    <string name="web_none">Websites lassen sich gerade nicht anzeigen</string>
+    <string name="web_none_text">Android aktualisiert den Teil, der Websites anzeigt, oder er fehlt. Versuch es in ein paar Minuten noch einmal.</string>
+    <string name="web_no_google">Anmelden mit Google funktioniert hier nicht.</string>
+    <string name="web_in_browser">Zum Browser</string>
+    <string name="test_web_view">Websites: Android System WebView ist aktuell</string>
 </resources>

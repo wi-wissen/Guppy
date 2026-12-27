@@ -117,10 +117,17 @@ browsers = shell("cmd package query-activities --brief -a android.intent.action.
 note(f"Chrome: {'yes, ' + shell(f'dumpsys package {CHROME} | grep -m1 versionName').strip() if has_chrome else 'not on this image'}; browsers: {' '.join(browsers.split())}")
 with open(key, encoding="utf-8") as f:
     private = f.read()
+web = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Web)
+threading.Thread(target=web.serve_forever, daemon=True).start()
+PAGE, OTHER = (f"http://10.0.2.2:{web.server_port}/{name}" for name in ("lessons", "other"))
 set_up({
     "device.json": {"room": "e2e", "number": "01"},
     "admin.json": {"password": "e2e-password"},
     "classroom.json": {"private_key": private},
+    "desktop.json": {"bookmarks": [{"title": "Lessons", "url": PAGE}, {"title": "Other", "url": OTHER}]},
+    # A website that opens in the browser otherwise, a list of one website, and one of which nothing is on this tablet.
+    "android.json": {"web_apps": [{"url": PAGE, "open": "browser"}],
+                     "app_sets": [{"name": "Only lessons", "items": [PAGE]}, {"name": "Nothing here", "items": ["org.example.missing"]}]},
 }, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180), state())
 
@@ -157,6 +164,57 @@ block("localsend", False)
 check("opens again afterwards", opens_localsend(), shell("dumpsys activity activities | grep ResumedActivity"))
 shell("input keyevent HOME")
 
+say("A single website, chosen by the teacher")
+offers = teacher.state.get("kiosk_offers", {})
+check("the bookmarks of the school are offered", [it["address"] for it in offers.get("pages", [])] == [PAGE, OTHER], offers)
+check("and its lists by name", offers.get("sets") == ["Only lessons", "Nothing here"] and offers.get("home") is False, offers)
+teacher.send(cmd="kiosk-icons", packages=[LOCALSEND, CHROME], addresses=[PAGE])
+check("an app gives its icon", not has_chrome or until(lambda: len(teacher.icons.get(CHROME, b"")) == 64 * 64 * 4, 10), {k: len(v) for k, v in teacher.icons.items()})
+
+
+def refused(name, command, app):
+    """[command] would bring [app] to the front. Not only at the end: nothing of it may be seen for a moment."""
+    shell("logcat -b events -c")
+    shell(command)
+    time.sleep(3)
+    seen = shell(f"logcat -b events -d | grep -E 'wm_(set_)?resumed?_activity|wm_on_resume_called' | grep -F '{app}'")
+    return check(f"{name} is refused", not on_top(app) and not seen, seen or shell("dumpsys activity activities | grep ResumedActivity"))
+
+
+def only_the_website(how):
+    shell("input keyevent HOME")
+    check(f"{how}: the start screen has nothing else", until(lambda: "Lessons" in said(), 15) and not {"Other", "Chrome", "LocalSend"} & set(said()), said())
+    tap("Lessons")
+    check(f"{how}: it opens in a window of the app", until(lambda: on_top("webapp.WebAppActivity"), 20), shell("dumpsys activity activities | grep ResumedActivity"))
+    check(f"{how}: and loads", until(lambda: any(it.endswith("/lessons") for it in Web.asked), 20), Web.asked[-6:])
+    if has_chrome:
+        refused(f"{how}: Chrome", f"monkey -p {CHROME} -c android.intent.category.LAUNCHER 1", CHROME)
+        refused(f"{how}: a link that wants the browser", f"am start -a android.intent.action.VIEW -d {OTHER}", CHROME)
+        refused(f"{how}: a search", "am start -a android.intent.action.WEB_SEARCH -e query guppy", CHROME)
+    refused(f"{how}: another app", f"am start -n {STARTED}", LOCALSEND)
+    shell("input keyevent APP_SWITCH")
+    time.sleep(2)
+    check(f"{how}: the recent apps lead nowhere", on_top(APP + "/"), shell("dumpsys activity activities | grep ResumedActivity"))
+
+
+teacher.send(cmd="kiosk", packages=[], addresses=[PAGE], minutes=5)
+check("only the website is in force", teacher.becomes("kiosk_addresses", [PAGE]) and teacher.state.get("kiosk") == [], teacher.state)
+only_the_website("one website")
+shot("blocks-2-website")
+teacher.send(cmd="kiosk", set="Only lessons", minutes=5)
+check("a list of one website", teacher.becomes("kiosk_set", "Only lessons") and teacher.state.get("kiosk_addresses") == [PAGE], teacher.state)
+# The window of before is closed, so the website has to load once more.
+shell(f"am broadcast -n {APP}/.E2eWebReceiver --ez close true")
+Web.asked.clear()
+only_the_website("the list")
+teacher.send(cmd="kiosk", packages=[])
+check("everything is allowed again", teacher.becomes("kiosk_addresses", []) and until(lambda: state().get("lock_task") == 0, 15), (teacher.state, state()))
+check("another app opens", opens_localsend(), shell("dumpsys activity activities | grep ResumedActivity"))
+teacher.send(cmd="kiosk", set="Nothing here", minutes=5)
+time.sleep(4)
+check("a list of which nothing is here does not lock the tablet up", teacher.state.get("kiosk_set") == "" and state().get("lock_task") == 0, (teacher.state, state()))
+shell("input keyevent HOME")
+
 say("USB sticks")
 plug()
 if not check("a stick is usable", until(lambda: stick() == "mounted", 30), shell("sm list-disks; sm list-volumes")):
@@ -178,8 +236,6 @@ else:
     check("usable again afterwards", until(lambda: stick() == "mounted", 30), shell("sm list-volumes"))
 
 say("Web filter")
-web = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Web)
-threading.Thread(target=web.serve_forever, daemon=True).start()
 FREE, BLOCKED = "free.guppy-e2e.example.org", "blocked.guppy-e2e.example.org"
 subprocess.run(["sudo", "-n", "sh", "-c", f"echo '10.0.2.2 {FREE} {BLOCKED}' >> /etc/hosts"], check=False)
 note("the tablet looks the name up: " + shell(f"ping -c1 -W1 {FREE} | head -1").strip())
@@ -193,14 +249,14 @@ if has_chrome:
         if find("No thanks"):  # Chrome asks about notifications
             tap("No thanks")
         check("Chrome says why", until(lambda: any("ERR_BLOCKED" in word or word.endswith("is blocked") for word in said()), 10), said())
-        shot("blocks-2-webfilter")
+        shot("blocks-3-webfilter")
         check("another one is", arrives(FREE))
         block("webfilter", True, settings={"mode": "allow", "categories": [], "block": [], "allow": [BLOCKED]})
         check("only allowed ones: another one is not", in_force(lambda: not arrives(FREE, 4)) and not arrives(FREE, 8), Web.asked[-6:])
         check("and the allowed one is", arrives(BLOCKED))
         block("webfilter", False)
         check("everything is open again", in_force(lambda: arrives(FREE, 4) and arrives(BLOCKED, 4)))
-    shot("blocks-3-chrome")
+    shot("blocks-4-chrome")
 others = [name.split("/")[0] for name in browsers.split() if "/" in name and not name.startswith(CHROME)]
 block("webfilter", True, settings=FILTER)
 for name in dict.fromkeys(others):
@@ -234,5 +290,5 @@ check("no browser pauses", all("suspended=true" not in shell(f"dumpsys package {
 if has_chrome:
     check("and Chrome opens everything", arrives(BLOCKED, 60), said())
 crash = shell("logcat -d -b crash -v brief")
-check("the app has not crashed", "wi_wissen" not in crash, crash[-800:])
+check("the app has not crashed", "wi_wissen" not in crash, crash[max(0, crash.find("wi_wissen") - 600):])
 end()

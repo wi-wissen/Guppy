@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish.ui
 
+import android.content.res.Resources
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -13,10 +14,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,6 +42,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -66,6 +70,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,9 +100,10 @@ import io.github.wi_wissen.goldfish.classroom.ClassroomDevice
 import io.github.wi_wissen.goldfish.classroom.ClassroomState
 import io.github.wi_wissen.goldfish.classroom.Connection
 import io.github.wi_wissen.goldfish.classroom.Feature
-import io.github.wi_wissen.goldfish.classroom.KioskApp
+import io.github.wi_wissen.goldfish.classroom.Gap
 import io.github.wi_wissen.goldfish.classroom.Mark
 import io.github.wi_wissen.goldfish.classroom.PictureState
+import io.github.wi_wissen.goldfish.classroom.Restriction
 import io.github.wi_wissen.goldfish.classroom.RoomSwitch
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ViewMode
@@ -118,7 +124,10 @@ interface ClassroomActions {
     fun reset(names: Collection<String>?) = Unit
     fun powerOff(names: Collection<String>?) = Unit
     fun wake(names: Collection<String>?) = Unit
-    fun kiosk(names: Collection<String>?, packages: List<String>) = Unit
+    fun kiosk(names: Collection<String>?, wanted: Restriction, minutes: Int) = Unit
+
+    /** Their icons are about to be seen. */
+    fun askKioskIcons(names: Collection<String>?) = Unit
 }
 
 private enum class Question(val title: Int, val text: Int, val button: Int, val feature: Feature) {
@@ -126,6 +135,17 @@ private enum class Question(val title: Int, val text: Int, val button: Int, val 
     RESET(R.string.ask_reset, R.string.ask_reset_text, R.string.start_reset, Feature.RESET),
     POWER_OFF(R.string.ask_poweroff, R.string.ask_unsaved, R.string.poweroff, Feature.POWEROFF),
 }
+
+private val Gap.text: Int get() = when (this) {
+    Gap.FILES -> R.string.gap_files
+    Gap.OTHER -> R.string.gap_other
+}
+
+@Composable
+private fun Set<Gap>.text(): String = map { stringResource(it.text) }.joinToString()
+
+/** For a message outside of Compose. */
+fun Set<Gap>.text(resources: Resources): String = joinToString { resources.getString(it.text) }
 
 /** What a dialog is about: one device, or null for the whole room. */
 private class Asked(val question: Question, val device: String?)
@@ -156,6 +176,8 @@ private fun ClassroomDevice.stateText(hasPicture: Boolean): Int? = when {
     connection == Connection.ASLEEP -> R.string.device_asleep
     connection == Connection.UNREACHABLE -> R.string.device_unreachable
     connection == Connection.CONNECTING -> R.string.device_connecting
+    // Without the accessibility service of the tablet there is no picture either.
+    Feature.CONTROL !in features -> R.string.control_off
     picture == PictureState.PRIVATE -> R.string.picture_private
     picture == PictureState.OFF -> R.string.picture_off
     picture == PictureState.PAUSED && hasPicture -> null
@@ -176,6 +198,8 @@ fun ClassroomScreen(
     showing: Boolean,
     actions: ClassroomActions,
     messages: SnackbarHostState = remember { SnackbarHostState() },
+    /** Of apps and websites, by package or address. */
+    icons: Map<String, IntArray> = emptyMap(),
     pictureOf: @Composable (ClassroomDevice) -> ImageBitmap? = { it.decoded() },
 ) {
     var asked by remember { mutableStateOf<Asked?>(null) }
@@ -209,7 +233,7 @@ fun ClassroomScreen(
                 )
             },
         ) { inner ->
-            Row(Modifier.fillMaxSize().padding(inner)) {
+            Row(Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner).imePadding()) {
                 if (state.devices.isEmpty()) {
                     NoDevices(state, Modifier.weight(1f))
                 } else {
@@ -247,8 +271,10 @@ fun ClassroomScreen(
     asked?.let { AskDialog(it, actions) { asked = null } }
     kiosk?.let { target ->
         val devices = state.devices.filter { target.device == null || it.name == target.device }
-        KioskDialog(devices.flatMap { it.kioskApps }.distinctBy { it.packageName }.sortedBy { it.label }, { kiosk = null }) {
-            actions.kiosk(target.device?.let(::listOf), it)
+        val names = target.device?.let(::listOf)
+        LaunchedEffect(names) { actions.askKioskIcons(names) }
+        KioskDialog(devices, icons, { kiosk = null }) { wanted, minutes ->
+            actions.kiosk(names, wanted, minutes)
             kiosk = null
         }
     }
@@ -357,10 +383,16 @@ private fun DeviceTile(
                                 Icon(painterResource(it.icon()), stringResource(it.text()), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (!device.kiosk.isEmpty) {
-                                Text(stringResource(R.string.start_kiosk), color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    device.kiosk.title() ?: stringResource(R.string.start_kiosk), color = MaterialTheme.colorScheme.secondary,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall,
+                                )
                             }
                         }
                     }
+                }
+                if (device.gaps.isNotEmpty()) {
+                    Icon(Icons.Filled.Warning, device.gaps.text(), Modifier.padding(end = 4.dp).size(20.dp), tint = MaterialTheme.colorScheme.error)
                 }
                 if (device.locked) Icon(Icons.Filled.Lock, stringResource(R.string.device_locked), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
                 DeviceMenu(device, actions, ask, kiosk)
@@ -397,7 +429,7 @@ private fun DeviceMenu(device: ClassroomDevice, actions: ClassroomActions, ask: 
                 }
                 HorizontalDivider()
                 if (Feature.KIOSK in device.features) {
-                    if (device.kiosk.isEmpty) item(R.string.kiosk_one, action = kiosk) else item(R.string.kiosk_end) { actions.kiosk(one, emptyList()) }
+                    if (device.kiosk.isEmpty) item(R.string.kiosk_one, action = kiosk) else item(R.string.kiosk_end) { actions.kiosk(one, Restriction.NONE, 1) }
                 }
                 if (device.sign != null) item(R.string.sign_clear) { actions.clearSigns(one) }
                 Question.entries.filter { it.feature in device.features }.forEach { question -> item(question.button) { ask(question) } }
@@ -460,7 +492,7 @@ private fun ColumnScope.Panel(
         PanelButton(R.string.reboot_all, enabled = Feature.REBOOT in offered) { ask(Question.REBOOT) }
         if (Feature.RESET in offered) PanelButton(R.string.reset_all) { ask(Question.RESET) }
         if (Feature.KIOSK in offered) PanelButton(R.string.kiosk_all, onClick = kiosk)
-        if (state.devices.any { !it.kiosk.isEmpty }) PanelButton(R.string.kiosk_end) { actions.kiosk(null, emptyList()) }
+        if (state.devices.any { !it.kiosk.isEmpty }) PanelButton(R.string.kiosk_end) { actions.kiosk(null, Restriction.NONE, 1) }
         if (Feature.POWEROFF in offered) PanelButton(R.string.poweroff_all, danger = true) { ask(Question.POWER_OFF) }
     }
 }
@@ -507,33 +539,6 @@ private fun AskDialog(asked: Asked, actions: ClassroomActions, close: () -> Unit
                 close()
             }) { Text(stringResource(asked.question.button)) }
         },
-        dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-@Composable
-private fun KioskDialog(apps: List<KioskApp>, close: () -> Unit, start: (List<String>) -> Unit) {
-    var chosen by remember { mutableStateOf(emptySet<String>()) }
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text(stringResource(R.string.start_kiosk)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(if (apps.isEmpty()) R.string.kiosk_dialog_none else R.string.kiosk_dialog_text), Modifier.padding(bottom = 8.dp))
-                apps.forEach { app ->
-                    val on = app.packageName in chosen
-                    Row(
-                        Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox) { chosen = if (it) chosen + app.packageName else chosen - app.packageName }
-                            .heightIn(min = 48.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(on, null)
-                        Text(app.label, Modifier.padding(start = 12.dp))
-                    }
-                }
-            }
-        },
-        confirmButton = { Button({ start(chosen.toList()) }, enabled = chosen.isNotEmpty()) { Text(stringResource(R.string.start)) } },
         dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
     )
 }
