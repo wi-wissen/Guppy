@@ -35,7 +35,7 @@ class BasicAppFacts(
     val signer: String,
     /** Granted (true) or refused beforehand, so that it does not ask. */
     val rights: Map<String, Boolean> = emptyMap(),
-    /** What it opens on a pupil tablet without the question "open with". */
+    /** What it opens without the question "open with". */
     val opens: List<Opens> = emptyList(),
     /** Apps of Android and Google for the same, which would stand beside it. Other makers follow with a real tablet. */
     val twins: Set<String> = emptySet(),

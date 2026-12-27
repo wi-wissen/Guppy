@@ -97,12 +97,13 @@ class BasicAppsTest {
     }
 
     @Test
-    fun `a teacher keeps what the tablet came with`() = runTest {
+    fun `a teacher sees the same and loses nothing`() = runTest {
         device.installed += GALLERY
         pupil = false
         rules.apply()
-        assertTrue(device.hidden.isEmpty() && device.openers.isEmpty())
-        assertEquals(setOf(GALLERY), device.given.keys)
+        assertEquals(setOf(PHOTOS), device.hidden)
+        assertEquals(setOf(GALLERY), device.openers.keys)
+        assertEquals("what is in the hidden app stays", emptyList<String>(), device.cleared)
     }
 
     @Test

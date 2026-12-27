@@ -222,11 +222,11 @@ an entry in `apps` for the same application ID wins, for example with `"source":
 | `calculator` | Fossify Calculator | `org.fossify.math` |
 | `notes` | Fossify Notes | `org.fossify.notes` |
 
-They have the rights they need, so they do not ask. On a pupil tablet they also open their files without the question
-"open with", and the app of Android or Google for the same is hidden as long as ours is there, except the camera. An app
-that the school names anywhere in this file, or a teacher in a kiosk, is never hidden. No basic app belongs to a kiosk by
-itself: only those on its list open. Whoever takes one out of the file loses it with the next reset, also where the file
-has no `apps`.
+They have the rights they need, so they do not ask. They open their files without the question "open with", and the app
+of Android or Google for the same is hidden as long as ours is there, except the camera. That is the same for pupils and
+teachers; on a teacher's tablet the hidden app keeps its data. An app that the school names anywhere in this file, or a
+teacher in a kiosk, is never hidden. No basic app belongs to a kiosk by itself: only those on its list open. Whoever
+takes one out of the file loses it with the next reset, also where the file has no `apps`.
 
 Android hands these strings to the FRP management agent, that is Google Play services. Google documents the
 `userId` of `people.get` with `people/me`, `people/<userId>`, "as an integer string". The app must
