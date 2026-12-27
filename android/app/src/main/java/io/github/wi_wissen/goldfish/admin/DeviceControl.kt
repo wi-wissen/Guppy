@@ -53,7 +53,8 @@ interface DeviceControl {
     fun setBrightnessValue(value: Int)
 
     /** Null brings back the picture of the manufacturer. */
-    fun setWallpaper(picture: File?)
+    /** Null: the one the maker has chosen. With [color] that lies behind the home screen, where only the colours for other apps are taken from it. */
+    fun setWallpaper(picture: File?, color: File? = null)
 
     /** Makes [wifi] the only saved network and turns Wi-Fi on. */
     fun setOnlyWifi(wifi: Wifi)

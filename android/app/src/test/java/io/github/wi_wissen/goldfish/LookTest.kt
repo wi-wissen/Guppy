@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish
 
+import android.graphics.BitmapFactory
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -89,6 +90,14 @@ class LookTest {
             val behind = place.under(if (ink.black) 1f else 0f, ink.labels)
             assertTrue(contrast(text, Color(behind.red, behind.green, behind.blue)) >= 4.5f)
         }
+    }
+
+    @Test
+    fun `other apps take the chosen colour, not that of the photo`() {
+        val pictures = Pictures(app)
+        fun color(seed: Int?) = BitmapFactory.decodeFile(pictures.colorFile(seed)!!.path).getPixel(20, 20)
+        assertEquals(0xffe62d42.toInt(), color(0xe62d42))
+        assertEquals("without a choice that of Goldfish", 0xff1b2b4b.toInt(), color(null))
     }
 
     @Test

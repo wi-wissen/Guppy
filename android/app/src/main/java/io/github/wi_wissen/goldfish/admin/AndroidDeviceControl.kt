@@ -194,13 +194,15 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         check(AudioManager.STREAM_MUSIC !in refused) { "volume refused" }
     }
 
-    override fun setWallpaper(picture: File?) {
+    override fun setWallpaper(picture: File?, color: File?) {
         val manager = WallpaperManager.getInstance(context)
         val both = WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
         if (picture == null) {
             manager.clear(both)
         } else {
-            picture.inputStream().use { manager.setStream(it, null, false, both) }
+            // The home screen last: some versions of Android take the colours from the one that was set last.
+            picture.inputStream().use { manager.setStream(it, null, false, if (color == null) both else WallpaperManager.FLAG_LOCK) }
+            color?.inputStream()?.use { manager.setStream(it, null, false, WallpaperManager.FLAG_SYSTEM) }
         }
     }
 

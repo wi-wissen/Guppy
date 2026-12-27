@@ -182,15 +182,19 @@ if check("sign-in", answer == "ok", answer):
     if int(shell("getprop ro.build.version.sdk")) >= 31:
         # Android's ThemeOverlayController takes the colours at once if it has heard before that they come from the app
         # in front. The two messages race, and otherwise it keeps the colours until the screen goes off.
+        # The picture is a photo, but the colour is the one that was chosen.
+        hook("choose_color", "--es color e62d42")
+
         def followed():
-            return hook("theme").split()[-1] != before.split()[-1]
+            red, green, blue = bytes.fromhex(hook("theme").split()[-1])[1:]
+            return red > green + 40 and red > blue + 40
 
         at_once = until(followed)
         if not at_once:
             shell("input keyevent SLEEP")
             time.sleep(5)
             shell("input keyevent WAKEUP")
-        check("other apps get the colours of the picture, at the latest when the screen was off", at_once or until(followed),
+        check("other apps get the chosen colour, not that of the picture, at the latest when the screen was off", at_once or until(followed),
               before + " -> " + hook("theme") + "\n" + shell("logcat -d -v time -s ThemeOverlayController:V | tail -12"))
         print("note  other apps got the colours " + ("at once" if at_once else "not before the screen was off, or not at all"), flush=True)
     shell("input keyevent HOME")

@@ -13,6 +13,7 @@ import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.NetworkCheck
+import io.github.wi_wissen.goldfish.config.LookColor
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.reset.ResetAttempts
@@ -109,6 +110,7 @@ class E2eReceiver : BroadcastReceiver() {
             "unsaved" -> return graph.files.uploads.unsaved.value.let { "${it.waiting} ${it.failed} ${it.problem} lost=${graph.files.uploads.lost.value}" }
             "look" -> return graph.files.look.value?.let { "${it.account.style} ${it.wallpaper}" }
             "settings" -> graph.context.startActivity(Intent(graph.context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "choose_color" -> graph.look.change { it.with(LookColor.Seed(intent.getStringExtra("color")!!.toInt(16))) }
             "choose_picture" -> graph.look.change { it.withWallpaper(intent.getStringExtra("id")!!) }
             // The picture behind the apps, and the colour Android takes from it for them (from Android 12 on).
             "theme" -> return "${graph.state.systemWallpaper} " +

@@ -70,7 +70,7 @@ class FakeDevice : DeviceControl {
     }
     override fun setVolume(percent: Int) = call("volume $percent")
     override fun setBrightnessValue(value: Int) = call("brightness value $value")
-    override fun setWallpaper(picture: File?) = call("wallpaper ${picture?.name}")
+    override fun setWallpaper(picture: File?, color: File?) = call("wallpaper ${picture?.name}")
     override fun setOnlyWifi(wifi: Wifi) = call("wifi ${wifi.ssid}")
     override fun turnOnWifi() = call("wifi_on")
     override fun isScreenLockTokenActive() = tokenActive

@@ -56,7 +56,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     private val started = AtomicBoolean(false)
 
     private data class Shown(val picture: Picture, val dark: Boolean, val seed: Int?) {
-        constructor(look: Look, dark: Boolean) : this(look.picture, dark, look.seed.takeIf { (look.picture as? Picture.Collection)?.isDrawn == true })
+        constructor(look: Look, dark: Boolean) : this(look.picture, dark, look.seed)
 
         val stamp get() = "$picture $dark" + (seed?.let { " $it" } ?: "")
     }
@@ -102,12 +102,12 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     }
 
     /** For the reset. */
-    fun schoolWallpaper(): File? {
+    fun resetWallpaper() {
         val appearance = graph.config.settings()?.desktop?.appearance
         val look = Look.of(Choice(), appearance, schoolPicture()).asAndroid()
         val shown = Shown(look, look.style == Style.DARK)
         graph.state.systemWallpaper = shown.stamp
-        return pictures.file(shown.picture, shown.dark, shown.seed)
+        graph.control.setWallpaper(pictures.file(shown.picture, shown.dark, shown.seed), pictures.colorFile(shown.seed))
     }
 
     /** Android's dark theme was switched outside of Guppy, or came with a restart. */
@@ -147,7 +147,10 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         else -> copy(style = if (graph.control.isNight) Style.DARK else Style.LIGHT)
     }
 
-    /** From Android 12 on other apps take their colours from Android's own wallpaper, so they follow. */
+    /**
+     * From Android 12 on other apps take their colours from Android's own wallpaper. Nobody sees that behind Guppy's start
+     * screen, so it is nothing but the chosen colour. The lock screen shows the picture.
+     */
     private suspend fun showBehindApps(shown: Shown) {
         if (!graph.state.finished) return
         delay(SETTLE_MS) // somebody is trying one after the other
@@ -155,7 +158,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         followNight(shown.dark)
         if (graph.state.systemWallpaper == shown.stamp) return
         try {
-            graph.control.setWallpaper(pictures.file(shown.picture, shown.dark, shown.seed) ?: return)
+            graph.control.setWallpaper(pictures.file(shown.picture, shown.dark, shown.seed) ?: return, pictures.colorFile(shown.seed))
             graph.state.systemWallpaper = shown.stamp
         } catch (e: RuntimeException) {
             Log.w("Guppy", "wallpaper refused: ${e.javaClass.simpleName}")

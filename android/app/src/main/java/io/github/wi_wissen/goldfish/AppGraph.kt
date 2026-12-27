@@ -186,7 +186,7 @@ class AppGraph(
     private val resetSteps = ResetSteps(
         control = control,
         settings = config::settings,
-        wallpaper = { look.schoolWallpaper() },
+        wallpaper = { look.resetWallpaper() },
         alsoEmptied = catalog::emptiedPackages,
         storage = SharedStorage(Environment.getExternalStorageDirectory()) {
             Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED && Environment.isExternalStorageManager()
