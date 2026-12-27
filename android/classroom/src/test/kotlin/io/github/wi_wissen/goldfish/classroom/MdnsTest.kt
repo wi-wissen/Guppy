@@ -45,6 +45,30 @@ class MdnsTest {
         assertEquals("2", next("m1-01")!!.boot)
     }
 
+    /** Whether Android survives the closing shows only `finding.py`: the threads here must neither end early nor pile up. */
+    @Test
+    fun `many changes of the network leave one listener, and closing none`() {
+        fun threads(name: String) = Thread.getAllStackTraces().keys.count { it.name == name && it.isAlive }
+        fun settled(name: String, count: Int): Boolean {
+            repeat(100) { if (threads(name) == count) return true else Thread.sleep(50) }
+            return false
+        }
+        assertTrue("others of this process", settled("classroom-mdns-in", 0) && settled("classroom-announcer", 0))
+        val device = announcer("m4-01")
+        repeat(300) {
+            device.networkChanged()
+            Thread.sleep(2)
+        }
+        Thread.sleep(400)
+        assertTrue("${threads("classroom-mdns-in")} listeners", settled("classroom-mdns-in", 1))
+        finder()
+        assertNotNull(next("m4-01"))
+        device.close()
+        assertNull("the goodbye is sent before", next("m4-01"))
+        assertTrue(settled("classroom-announcer", 0) && settled("classroom-mdns-in", 1)) // that of the finder
+        device.close()
+    }
+
     @Test
     fun `a device is resolved again on demand`() {
         announcer("m2-01")

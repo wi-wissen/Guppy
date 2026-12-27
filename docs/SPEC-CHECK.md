@@ -23,8 +23,8 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 3. ✗ **Hinweis „Fernansicht aktiv“ am Monitor.** Er steht nur auf dem Tablet, auch wenn der Monitor beobachtet wird. An Strang A gemeldet.
 4. ○ **Desktop-Modus.** Kein Test auf Android, auch nicht für Sperre und Abdeckung am Monitor. Mit `desktop_mode: false` fehlt
    dort die Sperre. An Strang A gemeldet.
-5. ✗ **Apps vom Schulserver.** Die Quelle `server` meldet „kein Server“. Goldfish OS hat keinen Teil, der APKs ausgibt; er müsste
-   zuerst dort entstehen.
+5. ○ **Apps aus dem Schulnetz.** Zwischenspeicher, eigene APKs und `android.json` vom Schulserver sind fertig und im Emulator gegen den
+   Entwurf goldfish-os#8 getestet. Bis zu dessen Übernahme meldet die Quelle `server` „kein Server“, und alles kommt aus dem Internet.
 6. ○ **Protokoll in Goldfish OS.** `platform`, `features`, `reset` und `kiosk` liegen im Entwurf goldfish-os#7. Bis zur Übernahme
    kann ein Goldfish-Lehrerrechner Tablets sehen, steuern und sperren, aber weder zurücksetzen noch in den Kiosk schicken.
 7. ○ **Echtes F-Droid.** Installation und Update aus F-Droid und von fester Adresse belegt `apps.py` im Emulator, aber mit
@@ -64,7 +64,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Kiosk dauerhaft aus `android.json` | ✓ | `pupil.py`, auch nach einem Neustart |
 | Apps aus F-Droid und von fester Adresse, Signatur | ✓ | `apps.py` mit nachgestellten Servern |
 | Zufällige Wartezeit vor dem Laden | ○ | `UpdaterTest` durchläuft sie, prüft aber nicht, dass gewartet wird |
-| Apps vom Schulserver | ✗ | siehe oben, Nr. 5 |
+| Apps vom Schulserver | ○ | `school_apps.py`, `SchoolAppsTest`, `UpdaterTest`; siehe oben, Nr. 5 |
 | „Geräte-Einrichtung“ mit Passwort und allen genannten Seiten | ✓ | `StoreTest` (auch Bremse gegen Raten), Bilder aller Seiten; Ändern im Emulator nicht bedient |
 | Aus der Verwaltung entfernen | ✓ | `run.sh` „Remove from management“ |
 | Alle acht Konfigurationsdateien | ✓ | `shared/config-fixtures`, von App, Webseite und Goldfish OS gleich beurteilt |
@@ -88,7 +88,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Tag erzeugt signierte APK mit `SHA256SUMS`, Kanäle, Freigabe durch den Maintainer | ○ | `release.yml` ist nie gelaufen; Teile davon in `scripts/tests` |
 | Update behält alles | ✓ | `run.sh` „Update without data loss“, mit Testsignatur |
 | QR-Aktivitäten enthalten | ✓ | `qr.sh` |
-| Antrag auf Googles Freigabeliste | ✗ | braucht die erste signierte Version |
+| Antrag auf Googles Freigabeliste | ✗ | Entwurf in [PLAY-PROTECT.md](PLAY-PROTECT.md); braucht die erste signierte Version |
 
 ## Klassenraum
 
@@ -128,7 +128,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | „In Meine Dateien speichern“ im Teilen-Menü | ○ | `FilesTest` |
 | Passwort nur im Speicher, kein zweiter Versuch | ✓ | `school.py` „the password is nowhere on the tablet“, `FilesTest` „signing in and out“ |
 | Abmelden wartet, trennt, bietet Zurücksetzen an | ✓ | `FilesTest`, `files.py` |
-| Darstellung aus `.goldfish.json` | ✓ | `files.py`, `FilesTest` |
+| Darstellung aus `.goldfish.json` und `.guppy.json`, Seite „Darstellung“ | ✓ | `files.py`, `LookTest`, `LookFixturesTest`, `LookScreenshotTest` |
 | Laufwerke ohne Verschlüsselung (`dav:`) | ≠ | erlaubt wie in Goldfish OS, mit Warnung auf der Webseite und bei der Anmeldung |
 
 ## Desktop-Modus, Schulserver, große Zahl
@@ -141,8 +141,8 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Sperre deckt alle Bildschirme ab | ○ | kein Test; siehe oben, Nr. 4 |
 | Lehreransicht im Fenster wie am Rechner | ○ | Bild der breiten Ansicht |
 | Kopplung, Lehreranmeldung, Einstellungen vom Server | ✓ | `school.py` und `SchoolServerTest` gegen den Server von Goldfish OS |
-| Einrichtung per QR-Code | ≠ | `qr.sh`. Bildschirmbild und Steuern fehlen danach, weil Android die Rechte nur über USB vergibt; Zugriff auf alle Dateien muss jemand antippen. Androids Assistent ○ |
-| APK-Verteilung im Schulnetz | ✗ | siehe oben, Nr. 5 |
+| Einrichtung per QR-Code | ≠ | `qr.sh`: Bildschirmbild und Dateizugriff erteilt sich Guppy selbst, für die Fernsteuerung schaltet jemand die Bedienungshilfe ein (3 Tipps). Androids Assistent ○ |
+| APK-Verteilung im Schulnetz | ○ | `school_apps.py`: zehn Tablets, eine Anfrage ins Internet; siehe oben, Nr. 5 |
 | Geräteliste | ✓ | `school.py` „is in the server's list of devices“, `inventory.csv` |
 
 ## Arbeitsregeln

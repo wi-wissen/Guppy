@@ -5,12 +5,15 @@ import io.github.wi_wissen.goldfish.config.AndroidApp
 import io.github.wi_wissen.goldfish.config.AppSource
 import io.github.wi_wissen.goldfish.store.DeviceSettings
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
@@ -51,6 +54,8 @@ class AppUpdater(
     /** An app is there that was not there before, or a new version of it. */
     private val onInstalled: () -> Unit = {},
     private val abis: List<String> = android.os.Build.SUPPORTED_ABIS.toList(),
+    /** [downloads] once more, if they can come from the network of the school. */
+    private val school: SchoolDownloads? = null,
 ) {
     private val progress = MutableStateFlow(UpdateState())
     val status: StateFlow<UpdateState> = progress.asStateFlow()
@@ -60,8 +65,16 @@ class AppUpdater(
     /** After switching on every tablet waits for another while, so that they do not all load at once. */
     suspend fun runAtStart(immediately: Boolean) {
         if (!immediately) delay(random.nextLong(MAX_WAIT_MS))
-        network.await()
+        awaitNetwork()
         run()
+    }
+
+    /** The internet, or a cache or server in the school: with one of them the apps come without the internet too. */
+    private suspend fun awaitNetwork() {
+        if (school == null) return network.await()
+        while (withTimeoutOrNull(SCHOOL_AFTER_MS) { network.await() } == null) {
+            if (!school.prepare().isEmpty) return
+        }
     }
 
     /** Checks everything now. Does nothing while a check is already running. */
@@ -71,6 +84,7 @@ class AppUpdater(
             val settings = settings() ?: return
             progress.value = UpdateState(running = true)
             cache.listFiles { file -> file.name.endsWith(".apk") }?.forEach(File::delete)
+            school?.prepare()
             settings.android.apps.forEach { app -> guarded(app.packageName) { update(app) } }
             // Last, because Android ends this app when it is replaced.
             guarded(ownPackage) { updateSelf(channel() ?: if (settings.device.updates == "testing") "testing" else "stable") }
@@ -82,22 +96,33 @@ class AppUpdater(
 
     private suspend fun guarded(name: String, action: suspend () -> AppResult) {
         report(name, AppResult.CHECKING)
-        val result = try {
-            action()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: InstallException) {
-            AppResult.REFUSED
-        } catch (e: HttpStatusException) {
-            if (e.status == 404 || e.status == 410) AppResult.NOT_FOUND else AppResult.NO_CONNECTION
-        } catch (_: IOException) {
-            AppResult.NO_CONNECTION
-        } catch (e: RuntimeException) {
-            Log.w("Guppy", "update failed: ${e.javaClass.simpleName}")
-            AppResult.REFUSED
+        school?.begin(bypass = false)
+        var result = outcome(action)
+        // The signer was right for a file for other processors: the publisher has no other one either.
+        if (!result.ok && result != AppResult.WRONG_PROCESSOR && school?.used == true) {
+            // Perhaps the cache is to blame: once more from the publisher itself. If he cannot be reached, the
+            // first answer says more.
+            Log.w("Guppy", "$name by way of a cache: $result, now without")
+            school.begin(bypass = true)
+            outcome(action).let { if (it != AppResult.NO_CONNECTION) result = it }
         }
         if (!result.ok) Log.w("Guppy", "update of $name: $result")
         report(name, result)
+    }
+
+    private suspend fun outcome(action: suspend () -> AppResult): AppResult = try {
+        action()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: InstallException) {
+        AppResult.REFUSED
+    } catch (e: HttpStatusException) {
+        if (e.status == 404 || e.status == 410) AppResult.NOT_FOUND else AppResult.NO_CONNECTION
+    } catch (_: IOException) {
+        AppResult.NO_CONNECTION
+    } catch (e: RuntimeException) {
+        Log.w("Guppy", "update failed: ${e.javaClass.simpleName}")
+        AppResult.REFUSED
     }
 
     private suspend fun update(app: AndroidApp): AppResult {
@@ -105,7 +130,14 @@ class AppUpdater(
         val signer = app.signer
         if (installed != null && signer != null && signer !in installed.signers) return AppResult.WRONG_SIGNER
         return when (val source = app.source) {
-            AppSource.SchoolServer -> AppResult.NO_SERVER
+            AppSource.SchoolServer -> {
+                val apps = school?.network ?: return AppResult.NO_SERVER
+                val found = (apps.uploaded ?: return AppResult.NO_SERVER).find { it.packageName == app.packageName }
+                    ?: return AppResult.NOT_FOUND
+                if (installed != null && found.versionCode == installed.versionCode) return AppResult.CURRENT
+                if (installed != null && found.versionCode < installed.versionCode) return AppResult.OLDER
+                install(app.packageName, signer, installed) { file -> withContext(Dispatchers.IO) { apps.load(found, file) } }
+            }
             AppSource.FDroid -> {
                 val found = fdroid.find(app.packageName, installed?.versionCode)
                     ?: return if (installed == null) AppResult.NOT_FOUND else AppResult.CURRENT
@@ -153,17 +185,38 @@ class AppUpdater(
         etag: String?,
         sha256: String? = null,
     ): Pair<AppResult, String?> {
+        var mark: String? = null
+        // Nothing on the tablet knows the signer of a new app: a cache alone cannot vouch for it.
+        val publisher = school?.direct?.takeIf { signer == null && installed == null }
+        val genuine: suspend (File, PackageFacts) -> Boolean = { file, facts ->
+            publisher == null || school?.used != true || SigningBlock.isPublishers(file, facts.signers, publisher, url)
+        }
+        val result = install(packageName, signer, installed, genuine) { file ->
+            mark = downloads.file(url, file, etag) ?: return@loadAndInstall AppResult.CURRENT to null
+            if (sha256 != null && hash(file) != sha256) return@loadAndInstall AppResult.DAMAGED to null
+        }
+        return result to mark
+    }
+
+    /** [load] writes the APK, everything else is checked here. */
+    private suspend inline fun install(
+        packageName: String,
+        signer: String?,
+        installed: PackageFacts?,
+        noinline genuine: suspend (File, PackageFacts) -> Boolean = { _, _ -> true },
+        load: (File) -> Unit,
+    ): AppResult {
         report(packageName, AppResult.LOADING)
         val file = File(cache, "$packageName.apk")
         try {
-            val mark = downloads.file(url, file, etag) ?: return AppResult.CURRENT to null
-            if (sha256 != null && hash(file) != sha256) return AppResult.DAMAGED to null
-            val facts = packages.inspect(file) ?: return AppResult.DAMAGED to null
-            verdict(packageName, facts, signer, installed)?.let { return it to mark }
+            load(file)
+            val facts = packages.inspect(file) ?: return AppResult.DAMAGED
+            verdict(packageName, facts, signer, installed)?.let { return it }
+            if (!genuine(file, facts)) return AppResult.WRONG_SIGNER
             report(packageName, AppResult.INSTALLING)
             packages.install(file, facts)
             onInstalled()
-            return AppResult.UPDATED to mark
+            return AppResult.UPDATED
         } finally {
             file.delete()
         }
@@ -221,5 +274,8 @@ class AppUpdater(
     companion object {
         const val MAX_WAIT_MS = 10 * 60_000L
         private const val UNFIT = "!"
+
+        /** Without internet for this long: is there a cache? */
+        const val SCHOOL_AFTER_MS = 60_000L
     }
 }

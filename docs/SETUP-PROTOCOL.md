@@ -55,11 +55,46 @@ beside it, which is typed on each tablet together with the number:
 wallpaper. At most 256 KiB unpacked.
 
 `QrSetup.open` in `:config` reads it; `shared/qr-fixtures/` holds test data for both parts. The app asks for code and
-number in the activity for `ADMIN_POLICY_COMPLIANCE`, makes `device.json` itself, checks everything like a finish over
-USB, and grants what it can: the app-op `PROJECT_MEDIA` and `WRITE_SECURE_SETTINGS` need ADB, so screen pictures and
-remote control may be missing after a QR setup. The access to all files (`MANAGE_EXTERNAL_STORAGE`) is an app-op too,
-which no app can give itself, not even as device owner: the app has to open Android's page for it before it finishes,
-and must not finish without it, because the reset could not delete downloads and photos. Google Play Protect blocks apps that are not on Google's list.
+number in the activity for `ADMIN_POLICY_COMPLIANCE`, makes `device.json` itself and checks everything like a finish
+over USB. Fields of the bundle that it does not know are ignored ([KNOX.md](KNOX.md)).
+
+There is no shell in this setup, so the app takes the rights itself:
+
+| Right | How |
+| --- | --- |
+| `PROJECT_MEDIA`, `MANAGE_EXTERNAL_STORAGE`, `WRITE_SETTINGS` | The device owner sets these app-ops for itself with `AppOpsManager.setMode(String, …)`, reads them back, and does so again at every start and in the device test. Nothing but these three, only for its own package |
+| accessibility service | A person: the app opens Android's list, there "Guppy: remote control", the switch, "Allow". The app comes back by itself. Required, see [Switches](#switches) |
+| `WRITE_SECURE_SETTINGS` | Not available: `setPermissionGrantState` refuses it. Guppy therefore cannot turn its accessibility service on again after somebody has turned it off |
+
+`setMode` is a system API: not in the SDK, but on Google's list of interfaces any app may call (`sdk,system-api` for
+Android 11 to 16; no list for 17 was found), and `AppOpsService` lets the device owner in. A manufacturer or a later
+version may refuse it. Then the app opens Android's page for the access to all files and does not finish without it,
+because the reset could not delete downloads and photos. A missing `PROJECT_MEDIA` leaves one picture a second.
+
+Without the accessibility service the tablet cannot show "Fernansicht aktiv", so it sends no picture at all, and
+`control` is missing in `features` of the classroom protocol. From Android 15 on the same service leads pupils away
+from Android's settings, because there the device owner cannot suspend them; without it only the restrictions hold.
+Google Play Protect blocks apps that are not on Google's
+list ([PLAY-PROTECT.md](PLAY-PROTECT.md)).
+
+A list of serial numbers, so that nobody has to type the number, is not part of the code: with 200 tablets the QR code
+would need 3,400 to 3,800 bytes, and it holds 2,900 (measured; 30 tablets: 1,400 to 1,900).
+
+## Switches
+
+What only a person can switch on is required, on pupil and teacher tablets, over USB as with a QR code. After the finish the
+home screen shows nothing but the page "Almost done" with the missing switch until it is on. Back, home and a restart lead to
+the same page, no kiosk is in force, and Android's settings are open for it. When the last switch is on, the app comes
+back by itself and the start screen appears. "Device setup" with the admin password stays reachable from the page, for the
+Wi-Fi and for removing the management: a tablet whose maker refuses a switch can be given back, not used.
+
+| Name in `missing_switches` | Switch |
+| --- | --- |
+| `remote_control` | accessibility service "Guppy: remote control". Over USB the app switches it on itself |
+
+This holds only for the setup. If a switch is lost later, the tablet goes on working and says so on the start screen; the
+teacher sees "Remote control off", and "Device setup" leads to the switch. Tablets that were set up before this rule
+are not asked. A further switch is one entry in `GuidedSwitch`; every tablet set up from then on asks for it.
 
 ## Status
 
@@ -90,7 +125,9 @@ It never contains a value from a configuration file.
 `android.permission.DUMP`, which the shell holds and ordinary apps cannot get).
 Output: `Broadcast completed: result=<code>, data="<json>"`.
 
-- `result=1`: accepted. data: `{"ok":true}`. The app then applies the configuration, resets the tablet and,
+- `result=1`: accepted. data: `{"ok":true}`, and `{"ok":true,"missing_switches":["remote_control"]}` if a person still has to
+  switch something on. The app waits up to eight seconds for that before it answers. The installer may say that the
+  tablet is done only without `missing_switches`; otherwise the tablet shows the page above. The app then applies the configuration, resets the tablet and,
   about three seconds later, forbids USB debugging. Losing the USB connection after `result=1` is success.
 - `result=2`: refused, nothing changed, the interface stays open. data:
   `{"ok":false,"problems":[{"code":"…","file":"…","line":0,"en":"…","de":"…"}]}`

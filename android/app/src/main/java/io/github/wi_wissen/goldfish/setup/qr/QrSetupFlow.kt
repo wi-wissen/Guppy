@@ -28,6 +28,7 @@ sealed interface QrState {
 
     /** Only a person can give the app the access to all files, on a page of Android. */
     data class Files(val name: String) : QrState
+
     data object Done : QrState
 
     enum class Message { WRONG_CODE, WRONG_NUMBER, UNREADABLE, BAD_FILES }
@@ -41,9 +42,14 @@ class QrSetupFlow(
     private val sealed: String,
     private val staged: SetupStore,
     private val finisher: SetupFinisher,
-    private val hasAllFiles: () -> Boolean,
+    private val tablet: Tablet,
     private val accepted: () -> Unit,
 ) {
+    interface Tablet {
+        fun grantOwnRights()
+        val hasAllFiles: Boolean
+    }
+
     private val current = MutableStateFlow<QrState>(QrState.Code())
     val state: StateFlow<QrState> = current.asStateFlow()
     private val lock = Mutex()
@@ -74,7 +80,8 @@ class QrSetupFlow(
     suspend fun confirm() = step {
         val name = (current.value as? QrState.Name)?.name ?: return@step
         current.value = QrState.Name(name, busy = true)
-        current.value = if (hasAllFiles()) finish() else QrState.Files(name)
+        tablet.grantOwnRights() // not before somebody has agreed to the setup
+        current.value = next(name)
     }
 
     /** Back to code and number. */
@@ -84,9 +91,11 @@ class QrSetupFlow(
         current.value = QrState.Code()
     }
 
-    /** Back from Android's page: goes on as soon as the access is there. */
+    private fun next(name: String): QrState = if (tablet.hasAllFiles) finish() else QrState.Files(name)
+
+    /** Back from a page of Android: goes on as soon as what was asked for is there. */
     suspend fun returned() = step {
-        if (current.value is QrState.Files && hasAllFiles()) current.value = finish()
+        (current.value as? QrState.Files)?.let { current.value = next(it.name) }
     }
 
     /** The other way: nothing of the QR code stays, the installer does the rest. */

@@ -39,6 +39,7 @@ class PolicyManager(
         if (lockUsb) {
             USB_LOCK.forEach { failures.guarded(it) { control.setRestriction(it, true) } }
         }
+        failures += grantOwnRights().map { it.op }
         failures.guarded("user_control") { control.setUserControlDisabled(listOf(ownPackage)) }
         failures.guarded("notifications") { control.allowOwnNotifications() }
         failures.guarded("home") { control.setAsHome(true) }
@@ -55,6 +56,15 @@ class PolicyManager(
         }
         state.policyFailures = failures
         return failures
+    }
+
+    /** Takes the rights Guppy may give itself, looks whether they hold, and returns those that do not. */
+    @Synchronized
+    fun grantOwnRights(): List<OwnRight> = OwnRight.entries.filterNot { right ->
+        control.holds(right) || control.isDeviceOwner && run {
+            mutableListOf<String>().guarded(right.op) { control.grantOwn(right) }
+            control.holds(right)
+        }
     }
 
     /** Somebody changed the accessibility settings. */
@@ -85,12 +95,17 @@ class PolicyManager(
     }
 
     /** Lets this app install something. Android refuses that even to the device owner otherwise. */
-    suspend fun <T> whileInstallAllowed(action: suspend () -> T): T = installs.withLock {
-        control.setRestriction(UserManager.DISALLOW_INSTALL_APPS, false)
+    suspend fun <T> whileInstallAllowed(action: suspend () -> T): T = without(UserManager.DISALLOW_INSTALL_APPS, action)
+
+    /** The same for removing an app. */
+    suspend fun <T> whileRemovalAllowed(action: suspend () -> T): T = without(UserManager.DISALLOW_UNINSTALL_APPS, action)
+
+    private suspend fun <T> without(restriction: String, action: suspend () -> T): T = installs.withLock {
+        control.setRestriction(restriction, false)
         try {
             action()
         } finally {
-            if (state.finished && !usbOpen) control.setRestriction(UserManager.DISALLOW_INSTALL_APPS, true)
+            if (state.finished && !usbOpen) control.setRestriction(restriction, true)
         }
     }
 

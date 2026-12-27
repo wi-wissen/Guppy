@@ -70,7 +70,8 @@ when (val result = QrSetup.open(extras.getString("guppy"), typedCode)) {   // ab
 }
 ```
 
-The format is in `docs/SETUP-PROTOCOL.md`. `AccountLook` reads `.goldfish.json`, see `android/drives/API.md`.
+The format is in `docs/SETUP-PROTOCOL.md`. `AccountLook` and `GuppyLook` read and write the
+appearance of a person, `.goldfish.json` and `.guppy.json`; the formats are in `shared/look-fixtures/README.md`.
 
 ## Models
 

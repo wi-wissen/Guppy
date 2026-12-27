@@ -39,13 +39,18 @@ class QrSetupTest {
     private val staged by lazy { SetupStore(folder.root.resolve("setup-qr"), testBox()) }
     private val config by lazy { ConfigStore(folder.root.resolve("config"), testBox()) }
     private var allFiles = true
+    private val asked = mutableListOf<String>()
+    private val tablet = object : QrSetupFlow.Tablet {
+        override fun grantOwnRights() { asked += "rights" }
+        override val hasAllFiles get() = allFiles
+    }
     private var owner = true
     private var accepted = 0
 
     private fun flow(sealed: String) = QrSetupFlow(
         sealed, staged,
         SetupFinisher(staged, config, state, { SetupRights(owner, true, allFiles, true) }, { PasswordHash.create(it, 1000) }),
-        { allFiles },
+        tablet,
     ) { accepted++ }
 
     private val website = JSONObject(File("../../shared/qr-fixtures/sealed.json").readText())
@@ -101,6 +106,21 @@ class QrSetupTest {
         assertEquals(QrState.Done, flow.state.value)
         assertTrue(state.finished && state.resetsAtBoot)
         assertEquals(1, accepted)
+    }
+
+    @Test
+    fun `takes rights only after somebody has looked at the name, and leaves the switches to the home screen`() = runBlocking {
+        for (role in listOf("pupil", "teacher")) {
+            asked.clear()
+            state.clear()
+            val flow = flow(seal(mapOf("admin.json" to ADMIN_JSON), role = role))
+            flow.enter(CODE, "07")
+            assertEquals(emptyList<String>(), asked)
+            flow.confirm()
+            assertEquals(listOf("rights"), asked)
+            assertEquals(QrState.Done, flow.state.value)
+            assertTrue(role, state.finished && state.switchesPending)
+        }
     }
 
     @Test

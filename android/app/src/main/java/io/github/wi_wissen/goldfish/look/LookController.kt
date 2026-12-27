@@ -1,0 +1,270 @@
+package io.github.wi_wissen.goldfish.look
+
+import android.content.Context
+import android.content.res.Configuration
+import android.util.Log
+import io.github.wi_wissen.goldfish.AppGraph
+import io.github.wi_wissen.goldfish.config.AccountLook
+import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.config.GuppyLook
+import io.github.wi_wissen.goldfish.config.LookColor
+import io.github.wi_wissen.goldfish.config.Style
+import io.github.wi_wissen.goldfish.drives.Drive
+import io.github.wi_wissen.goldfish.drives.DriveException
+import io.github.wi_wissen.goldfish.drives.DriveFile
+import io.github.wi_wissen.goldfish.drives.DrivePath
+import io.github.wi_wissen.goldfish.drives.DriveProblem
+import io.github.wi_wissen.goldfish.drives.DriveSession
+import io.github.wi_wissen.goldfish.reset.ResetState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * "Darstellung": light or dark, colour and wallpaper. The choice of a signed-in person lies on their own drive, that of a
+ * guest on the tablet until the next reset, that of a teacher tablet on the tablet for good.
+ */
+class LookController(private val context: Context, private val graph: AppGraph) {
+    val pictures = Pictures(context)
+
+    /** Of whoever uses the tablet without signing in. */
+    private var kept = Choice()
+    private val chosen = MutableStateFlow(Choice())
+    private val shown = MutableStateFlow(Look())
+    private val trouble = MutableStateFlow<DriveProblem?>(null)
+
+    /** What is chosen now, without what the school wants. */
+    val choice: StateFlow<Choice> = chosen.asStateFlow()
+
+    /** What the tablet shows. */
+    val current: StateFlow<Look> = shown.asStateFlow()
+
+    /** The last choice could not be stored on the drive. */
+    val problem: StateFlow<DriveProblem?> = trouble.asStateFlow()
+
+    /** Picture and theme for Android itself. */
+    private val system = MutableStateFlow<Shown?>(null)
+    private val started = AtomicBoolean(false)
+
+    private data class Shown(val picture: Picture, val dark: Boolean, val seed: Int?) {
+        constructor(look: Look, dark: Boolean) : this(look.picture, dark, look.seed.takeIf { (look.picture as? Picture.Collection)?.isDrawn == true })
+
+        val stamp get() = "$picture $dark" + (seed?.let { " $it" } ?: "")
+    }
+
+    /** As soon as the configuration is readable. */
+    fun start() {
+        if (started.getAndSet(true)) return
+        kept = graph.state.look?.let { (account, guppy) ->
+            Choice(
+                AccountLook.parse(account.toByteArray(), Wallpapers.GOLDFISH.toSet()),
+                GuppyLook.parse(guppy.toByteArray(), Wallpapers.OWN.toSet()),
+            )
+        } ?: Choice()
+        refresh()
+        graph.scope.launch { graph.files.look.collect { refresh() } }
+        graph.scope.launch(Dispatchers.IO) { system.filterNotNull().collectLatest(::showBehindApps) }
+    }
+
+    /** The person, the school's settings or Android's theme have changed. */
+    @Synchronized
+    fun refresh() {
+        if (!started.get()) return
+        val personal = graph.files.look.value
+        if (personal == null) trouble.value = null
+        val now = personal ?: kept
+        var look = Look.of(now, graph.config.settings()?.desktop?.appearance, schoolPicture())
+        if (look.color == LookColor.Picture) {
+            val seed = pictures.knownSeed(look.picture)
+            if (seed == null) graph.scope.launch { if (pictures.seed(look.picture) != null) refresh() }
+            look = look.copy(seed = seed)
+        }
+        chosen.value = now
+        shown.value = look
+        system.value = Shown(look, isDark(look.style))
+    }
+
+    private fun isDark(style: Style?) = style?.let { it == Style.DARK }
+        ?: (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
+
+    private fun schoolPicture() = graph.config.wallpaper.takeIf(File::isFile)?.let { Picture.School(it, it.lastModified()) }
+
+    /** Null: the school has chosen none, so the default holds. */
+    fun schoolChoice(): Picture? {
+        val appearance = graph.config.settings()?.desktop?.appearance
+        return Look.ofSchool(appearance, schoolPicture()).takeIf { it is Picture.School || appearance?.wallpaper in Wallpapers.IDS }
+    }
+
+    /** For the reset. */
+    fun schoolWallpaper(): File? {
+        val appearance = graph.config.settings()?.desktop?.appearance
+        val look = Look.of(Choice(), appearance, schoolPicture())
+        val shown = Shown(look, isDark(look.style))
+        graph.state.systemWallpaper = shown.stamp
+        return pictures.file(shown.picture, shown.dark, shown.seed)
+    }
+
+    /** From Android 12 on other apps take their colours from Android's own wallpaper, so they follow. */
+    private suspend fun showBehindApps(shown: Shown) {
+        if (!graph.state.finished) return
+        delay(SETTLE_MS) // somebody is trying one after the other
+        graph.reset.status.first { it is ResetState.Idle }
+        if (graph.state.systemWallpaper == shown.stamp) return
+        try {
+            graph.control.setWallpaper(pictures.file(shown.picture, shown.dark, shown.seed) ?: return)
+            graph.state.systemWallpaper = shown.stamp
+        } catch (e: RuntimeException) {
+            Log.w("Guppy", "wallpaper refused: ${e.javaClass.simpleName}")
+        } catch (e: java.io.IOException) {
+            Log.w("Guppy", "wallpaper not set: ${e.javaClass.simpleName}")
+        }
+    }
+
+    // --- Changes ---------------------------------------------------------------------------------
+
+    private class Unsaved(val session: DriveSession?, val before: Choice, val after: Choice)
+
+    private var unsaved: Unsaved? = null
+    private var saving: Job? = null
+    private val storing = Any()
+
+    /** Shown at once, stored a moment later: a slider sends many. */
+    @Synchronized
+    fun change(edit: (Choice) -> Choice) {
+        val session = graph.files.session.value
+        val before = chosen.value
+        val after = edit(before)
+        if (after == before) return
+        unsaved = Unsaved(session, unsaved?.takeIf { it.session === session }?.before ?: before, after)
+        if (session != null) graph.files.setLook(after) else kept = after
+        refresh()
+        saving?.cancel()
+        saving = graph.scope.launch(Dispatchers.IO) {
+            delay(SAVE_MS)
+            save()
+        }
+    }
+
+    /** Before the drives go: what was chosen just now is stored. */
+    suspend fun flush(timeoutMs: Long) {
+        synchronized(this) { saving?.cancel() }
+        val work = graph.scope.launch(Dispatchers.IO) { save() }
+        withTimeoutOrNull(timeoutMs) { work.join() }
+    }
+
+    private fun save(): Unit = synchronized(storing) {
+        val work = synchronized(this) { unsaved.also { unsaved = null } }
+        when {
+            work == null -> Unit
+            // Not after the reset: the choice of a guest goes with it.
+            work.session == null -> synchronized(this) {
+                if (kept == work.after) graph.state.look = work.after.account.toBytes().decodeToString() to work.after.guppy.toBytes().decodeToString()
+            }
+            else -> trouble.value = save(work.session, work)
+        }
+    }
+
+    private fun save(session: DriveSession, work: Unsaved): DriveProblem? {
+        val drive = session.drives.find { it.personal && it.problem == null } ?: return null
+        return try {
+            session.use(drive.id) { store(it, work.before, work.after) }
+            null
+        } catch (e: DriveException) {
+            Log.w("Guppy", "appearance not stored: ${e.problem}")
+            e.problem.takeIf { it != DriveProblem.CLOSED }
+        }
+    }
+
+    /** Only what was changed here: a laptop may have written the files meanwhile. */
+    private fun store(drive: Drive, before: Choice, after: Choice) {
+        drive.edit(AccountLook.FILE_NAME, AccountLook.MAX_BYTES) { bytes ->
+            val there = AccountLook.parse(bytes, null)
+            val a = before.account
+            val b = after.account
+            val next = there.copy(
+                style = if (a.style == b.style) there.style else b.style,
+                accent = if (a.accent == b.accent) there.accent else b.accent,
+                wallpaper = if (a.wallpaper == b.wallpaper) there.wallpaper else b.wallpaper,
+            )
+            if (next == there) null else next.toBytes()
+        }
+        drive.edit(GuppyLook.FILE_NAME, GuppyLook.MAX_BYTES) { bytes ->
+            val there = GuppyLook.parse(bytes, null)
+            val a = before.guppy
+            val b = after.guppy
+            val next = GuppyLook(
+                wallpaper = if (a.wallpaper == b.wallpaper) there.wallpaper else b.wallpaper,
+                color = if (a.color == b.color) there.color else b.color,
+                themedIcons = if (a.themedIcons == b.themedIcons) there.themedIcons else b.themedIcons,
+            )
+            if (next == there) null else next.toBytes()
+        }
+    }
+
+    /** [change] gets the content (empty: no file) and returns the new one, null: leave it as it is. */
+    private fun Drive.edit(name: String, limit: Int, change: (ByteArray) -> ByteArray?) {
+        val path = DrivePath.ROOT.child(name)
+        for (last in listOf(false, true)) {
+            val entry = try {
+                stat(path)
+            } catch (e: DriveException) {
+                if (e.problem != DriveProblem.NOT_FOUND) throw e
+                null
+            }
+            val next = change(entry?.let { open(path).use { file -> file.readAtMost(limit + 1) } } ?: ByteArray(0)) ?: return
+            val temporary = File.createTempFile("look", null, context.cacheDir)
+            try {
+                temporary.writeBytes(next)
+                write(path, temporary, entry)
+                return
+            } catch (e: DriveException) {
+                // Somebody has written it since we looked: look again.
+                if (last || e.problem != DriveProblem.CHANGED && e.problem != DriveProblem.EXISTS) throw e
+            } finally {
+                temporary.delete()
+            }
+        }
+    }
+
+    /** The reset: the choice of a guest ends, a teacher tablet keeps its own. */
+    fun forget() {
+        if (graph.config.settings()?.device?.role != DeviceRole.TEACHER) forgetAll()
+    }
+
+    fun forgetAll() {
+        synchronized(this) {
+            saving?.cancel()
+            unsaved = null
+            kept = Choice()
+            graph.state.look = null
+        }
+        refresh()
+    }
+
+    private companion object {
+        const val SAVE_MS = 800L // as in Goldfish OS
+        const val SETTLE_MS = 600L
+    }
+}
+
+/** At most [limit] bytes from the start of the file. */
+fun DriveFile.readAtMost(limit: Int): ByteArray {
+    val buffer = ByteArray(limit)
+    var length = 0
+    while (length < limit) {
+        val count = read(length.toLong(), buffer, length, limit - length)
+        if (count <= 0) break
+        length += count
+    }
+    return buffer.copyOf(length)
+}
