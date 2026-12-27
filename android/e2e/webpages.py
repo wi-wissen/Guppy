@@ -23,6 +23,7 @@ COLOR = (0x20, 0x40, 0x60)
 more = {}        # path: a page of the test itself
 layouts = {}     # title of a page: what it has said about its parts
 asked = []       # (host, method, path, cookie, body)
+turn = [0]
 signed_in = []   # what came with each request for the page with a password
 lock = threading.Lock()
 
@@ -148,7 +149,7 @@ class Web(http.server.BaseHTTPRequestHandler):
         with lock:
             asked.append((host, self.command, path, self.headers.get("Cookie", ""), body))
         if path == "/start":
-            return self.answer(200, page("Start page", START), Set_Cookie=f"session={MARK}; Max-Age=86400")
+            return self.answer(200, page("Start page", START.replace("href=/secret>", f"href=/secret/{turn[0]}/x>")), Set_Cookie=f"session={MARK}; Max-Age=86400")
         if path == "/to-foreign":
             return self.answer(302, Location=f"{FOREIGN}/redirected")
         if path == "/post-on":
@@ -168,11 +169,11 @@ class Web(http.server.BaseHTTPRequestHandler):
                                                   "<button>Send</button></form>"))
         if path == "/long":
             return self.answer(200, page("Long page", "".join(f"<p>Line {i}</p>" for i in range(1, 80))))
-        if path == "/secret":
+        if path.startswith("/secret"):
             signed_in.append(self.headers.get("Authorization"))
             if self.headers.get("Authorization") == "Basic bWlhOmdlaGVpbQ==":  # mia:geheim
                 return self.answer(200, page("Secret page", "open"))
-            return self.answer(401, page("Refused", ""), WWW_Authenticate='Basic realm="e2e"')
+            return self.answer(401, page("Refused", ""), WWW_Authenticate=f'Basic realm="e2e{turn[0]}"')
         if path in more:
             return self.answer(200, more[path])
         if path == "/manifest.json":

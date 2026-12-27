@@ -1,9 +1,43 @@
 #!/usr/bin/env python3
 """Trial: the password of a website, many times."""
 import base64, os, time
-from tablet import APP, Node, check, end, find, on_top, reset_done, said, set_up, shell, shot, state, until
+import tablet
+from tablet import APP, adb, Node, check, end, find, on_top, reset_done, said, set_up, shell, shot, state, until
 import webpages
-from webpages import OWN, bridge, fresh_start, open_start, seen, sees, signed_in, tap
+from webpages import OWN, WINDOW, arrives, asked, forget, bridge, fresh_start, open_start, seen, sees, signed_in, tap
+
+
+def finger(x, y):
+    """The file dialog listens to fingers only, and "input tap" of Android 11 does not say that it is one: there at the
+    touchscreen of the emulator."""
+    if API >= 33:
+        shell(f"input tap {x} {y}")
+        return
+    for down in (1, 0):
+        adb("emu", "event", "mouse", str(x), str(y), "0", str(down))
+        time.sleep(0.1)
+
+
+def upload(name):
+    fresh_start()
+    tap("Files")
+    if not arrives("/files"):
+        return check(name, False, asked)
+    tap("Choose")  # the page knows its place, also when WebView tells nothing but the title
+    if not until(lambda: on_top("documentsui"), 15):
+        return check(name, False, shell("dumpsys activity activities | grep ResumedActivity") + str(said()))
+    if not sees("aufgabe.txt", seconds=8):
+        tap("Show roots")
+        tap("Downloads")
+    for _ in range(4):  # the list may still be moving
+        row = tablet.find("aufgabe.txt")
+        if row:
+            finger(row.x, row.y)
+        if until(lambda: on_top(WINDOW), 6):
+            break
+    forget()
+    tap("Send")
+    return check(name, arrives("/upload") and b"from the website" in seen("/upload")[-1][4], asked)
 
 
 def write(text, shown=None):
@@ -25,19 +59,28 @@ set_up({"device.json": {"room": "e2e", "number": "09"}, "admin.json": {"password
         "desktop.json": {"bookmarks": [{"title": "Schule", "url": f"{OWN}/start"}]}}, os.environ["GUPPY_APK"])
 shell("settings put secure stylus_handwriting_enabled 0")
 check("ready", until(reset_done, 180), state()); bridge(); time.sleep(3)
-bad = 0
-for n in range(30):
-    shell(f"am broadcast -n {APP}/.E2eWebReceiver --ez close true"); time.sleep(1); shell(f"kill -9 $(pidof {APP}:web)"); time.sleep(1)
+from webpages import turn
+API = 36
+fresh_start(); tap("Download"); time.sleep(5)
+bad = {}
+for n in range(32):
+    turn[0] = n
+    way = ("upload, at once", "at once", "upload, slowly", "upload, new process, at once")[n % 4]
+    fresh_start()
+    if "upload" in way: print("   upload", upload("a file"), flush=True)
+    if "new process" in way: shell(f"kill -9 $(pidof {APP}:web)"); time.sleep(1)
     fresh_start(); signed_in.clear(); shell("logcat -c"); tap("Secret")
-    asked = sees("10.0.2.2 asks for a username and a password.", seconds=15)
-    write("mia"); a = said()
-    shell("input keyevent KEYCODE_ENTER"); write("geheim", "\u2022" * 6); b = said()
-    shell("input keyevent KEYCODE_ENTER"); time.sleep(0.5); c = said()
-    good = sees("Secret page", seconds=10); bad += not good
+    came = sees("10.0.2.2 asks for a username and a password.", seconds=15)
+    write("mia")
+    if "slowly" in way: time.sleep(2)
+    shell("input keyevent KEYCODE_ENTER"); write("geheim", "\u2022" * 6)
+    if "slowly" in way: time.sleep(2)
+    shell("input keyevent KEYCODE_ENTER")
+    good = sees("Secret page", seconds=12); bad[way] = bad.get(way, 0) + (not good)
     got = [it and base64.b64decode(it.split()[1]).decode(errors="replace") if it else None for it in signed_in]
-    print("TURN", n, "asked", bool(asked), "GOOD" if good else "BAD", "server got", got, flush=True)
+    print("TURN", n, way, "asked", bool(came), "GOOD" if good else "BAD", "server got", got, flush=True)
     if not good:
-        print("   after name", a, "\n   after password", b, "\n   after enter", c, "\n   now", said(), flush=True)
-        print(shell("logcat -d | grep -iE 'Guppy|chromium|LatinIme|autofill|FATAL|ANR' | tail -15"), flush=True)
+        print("   now", said(), flush=True)
+        print(shell("logcat -d | grep -iE 'Guppy|chromium|LatinIme|autofill|FATAL|ANR|KEYCODE' | tail -20"), flush=True)
         if find("Cancel"): tap("Cancel")
-print("TURNS bad:", bad, "of 30"); end()
+print("TURNS bad:", bad); end()
