@@ -127,6 +127,7 @@ class UpdaterTest {
     }
 
     private var told = 0
+
     /** A cache that has loaded [files] from the internet, or something else. */
     private class FakeCache(val files: MutableMap<String, String>) : AppCache {
         override val name = "r1-1"

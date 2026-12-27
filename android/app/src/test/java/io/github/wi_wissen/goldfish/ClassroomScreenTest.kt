@@ -2,17 +2,33 @@ package io.github.wi_wissen.goldfish
 
 import android.view.KeyEvent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.IntSize
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.classroom.Block
@@ -27,6 +43,7 @@ import io.github.wi_wissen.goldfish.classroom.Mark
 import io.github.wi_wissen.goldfish.classroom.PictureState
 import io.github.wi_wissen.goldfish.classroom.RemoteView
 import io.github.wi_wissen.goldfish.classroom.RoomSwitch
+import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.Sign
 import io.github.wi_wissen.goldfish.classroom.SwitchState
 import io.github.wi_wissen.goldfish.classroom.TeacherController
@@ -96,10 +113,7 @@ class ClassroomScreenTest {
         if (it.picture == PictureState.OK) pictures[it.seat.toInt() % pictures.size] else null
     }
 
-    private fun shot(name: String, content: @Composable () -> Unit) {
-        compose.setContent { GuppyTheme(content = content) }
-        save(name)
-    }
+    private fun shot(name: String, content: @Composable () -> Unit) = compose.bothLooks(name.removeSuffix("-dark"), content)
 
     private fun save(name: String) {
         compose.waitForIdle()
@@ -141,13 +155,122 @@ class ClassroomScreenTest {
         compose.onNodeWithText("r204-01 zurücksetzen?").assertExists()
         assertTrue("asks first", calls.none { it.startsWith("reset") })
         compose.onNodeWithText("Zurücksetzen").performClick()
-        compose.onNodeWithText("Kiosk für alle Tablets …").performScrollTo().performClick()
+        compose.onNodeWithText("Kiosk für alle Geräte …").performScrollTo().performClick()
         compose.onNodeWithText("GeoGebra").performClick()
         compose.onNodeWithText("Starten").performClick()
         assertEquals(
             listOf("r204-01 WATCH", "room Lock true", "r204-01 CONTROL", "reset [r204-01]", "kiosk null [org.geogebra]"),
             calls,
         )
+    }
+
+    /** Who was reached, by which action. "all": the whole room. */
+    private val reached = mutableListOf<Pair<String, Collection<String>>>()
+    private val everything = object : ClassroomActions {
+        private fun note(what: String, names: Collection<String>?) { reached += what to (names ?: listOf("all")) }
+        override fun setRoom(switch: RoomSwitch, on: Boolean) = note("$switch", null)
+        override fun setDevice(name: String, switch: RoomSwitch, on: Boolean) = note("$switch $on", listOf(name))
+        override fun setWebfilter(settings: WebfilterSettings) = note("sites", null)
+        override fun open(name: String, mode: ViewMode) = note("$mode", listOf(name))
+        override fun show(mode: ShowMode, names: Collection<String>?) = note("show", names)
+        override fun stopShow() = note("stop", null)
+        override fun clearSigns(names: Collection<String>?) = note("signs", names)
+        override fun reboot(names: Collection<String>?) = note("reboot", names)
+        override fun reset(names: Collection<String>?) = note("reset", names)
+        override fun powerOff(names: Collection<String>?) = note("off", names)
+        override fun wake(names: Collection<String>?) = note("wake", names)
+        override fun kiosk(names: Collection<String>?, packages: List<String>) = note("kiosk", names)
+    }
+
+    private fun choose(showing: Boolean, vararg seats: String, wide: Boolean = true) {
+        // Without a tile below the edge, which could not be touched.
+        compose.setContent { GuppyTheme { ClassroomScreen(room.copy(devices = devices.take(3) + devices[9]), showing, everything, pictureOf = pictureOf) } }
+        compose.onNodeWithText(seats.first()).performTouchInput { longClick() }
+        seats.drop(1).forEach { compose.onNodeWithText(it).performClick() }
+        if (!wide) compose.onNodeWithText("Aktionen").performClick()
+        compose.waitForIdle()
+    }
+
+    /** Touches everything one can touch, except the tiles and what ends the choice, and says yes to every question. */
+    private fun touchEverything(tiles: List<String>) {
+        val touchable = hasClickAction() and tiles.map { hasText(it).not() }.reduce(SemanticsMatcher::and) and
+            hasContentDescription("Auswahl beenden").not() and hasText("Aktionen").not()
+        val count = compose.onAllNodes(touchable).fetchSemanticsNodes().size
+        assertTrue("there is something to touch", count > 10)
+        for (at in 0 until count) {
+            // The handle of the sheet closes it.
+            if (compose.onAllNodesWithText("Internet").fetchSemanticsNodes().isEmpty()) compose.onNodeWithText("Aktionen").performClick()
+            compose.waitForIdle()
+            val node = compose.onAllNodes(touchable)[at]
+            if (SemanticsProperties.Disabled in node.fetchSemanticsNode().config) continue
+            node.performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitForIdle()
+            if (compose.onAllNodesWithText("GeoGebra").fetchSemanticsNodes().isNotEmpty()) {
+                compose.onNodeWithText("GeoGebra").performClick()
+                compose.onNodeWithText("Starten").performClick()
+            } else if (compose.onAllNodesWithText("Abbrechen").fetchSemanticsNodes().isNotEmpty()) {
+                compose.onAllNodes(hasClickAction() and hasAnyAncestor(isDialog()) and hasText("Abbrechen").not()).onLast().performClick()
+            }
+            compose.waitForIdle()
+        }
+    }
+
+    private fun onlyTheTwo(vararg wanted: String) {
+        assertEquals(emptyList<Any>(), reached.filter { (_, names) -> names.any { it !in listOf("r204-01", "r204-02") } })
+        wanted.forEach { what -> assertTrue("$what in $reached", reached.any { it.first.startsWith(what) }) }
+    }
+
+    private val tiles = listOf("r204-01", "r204-02", "Mia Muster", "r204-10")
+
+    @Test
+    fun `with two chosen nothing on the page reaches a third device`() {
+        choose(false, "r204-01", "r204-02")
+        compose.onAllNodesWithText("2 ausgewählt").assertCountEquals(2)
+        compose.onNodeWithText("Alle Geräte").assertDoesNotExist()
+        touchEverything(tiles)
+        onlyTheTwo("Lock", "Blocked", "show", "signs", "reboot", "reset", "kiosk")
+        compose.onAllNodesWithText("2 ausgewählt").assertCountEquals(2)
+        compose.onNodeWithContentDescription("Auswahl beenden").performClick()
+        compose.onNodeWithText("Alle Geräte").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "de-w800dp-h1280dp-port-mdpi")
+    fun `nor in portrait, where the panel is a sheet`() {
+        choose(false, "r204-01", "r204-02", wide = false)
+        compose.onNodeWithText("Alle Geräte").assertDoesNotExist()
+        touchEverything(tiles)
+        onlyTheTwo("Lock", "Blocked", "show", "reset", "kiosk")
+    }
+
+    @Test
+    fun `nor while a screen is shown to everybody`() {
+        choose(true, "r204-01", "r204-02")
+        compose.onNodeWithText("Zeigen beenden").assertDoesNotExist()
+        touchEverything(tiles)
+        onlyTheTwo("Lock", "reset")
+    }
+
+    @Test
+    fun `the choice does not end by itself when the devices are gone`() {
+        var devices by mutableStateOf(devices.take(3))
+        compose.setContent { GuppyTheme { ClassroomScreen(room.copy(devices = devices), false, everything, pictureOf = pictureOf) } }
+        compose.onNodeWithText("r204-01").performTouchInput { longClick() }
+        devices = devices.drop(1)
+        compose.waitForIdle()
+        compose.onNodeWithText("Alle Geräte").assertDoesNotExist()
+        compose.onNodeWithText("Bildschirme").assertDoesNotExist()
+    }
+
+    @Test fun chosen() {
+        compose.setContent { GuppyTheme { ClassroomScreen(room, false, everything, pictureOf = pictureOf) } }
+        compose.onNodeWithText("r204-01").performTouchInput { longClick() }
+        compose.onNodeWithText("r204-02").performClick()
+        save("teacher-chosen")
+        compose.onNodeWithText("r204-02").performClick()
+        compose.onNodeWithText("r204-01").performClick()
+        compose.onNodeWithText("r204-01").performClick()
+        assertEquals("choosing opens nothing", listOf("WATCH" to listOf("r204-01")), reached.toList())
     }
 
     @Test
