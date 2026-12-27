@@ -18,6 +18,7 @@ import java.net.StandardProtocolFamily
 import java.net.StandardSocketOptions
 import java.nio.ByteBuffer
 import java.nio.channels.DatagramChannel
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
@@ -34,7 +35,36 @@ internal abstract class Mdns(name: String, private val loopback: Boolean, privat
     protected val log = LoggerFactory.getLogger(Mdns::class.java)!!
     protected val timer = ScheduledThreadPoolExecutor(1) { Thread(it, name).apply { isDaemon = true } }
         .apply { removeOnCancelPolicy = true; executeExistingDelayedTasksAfterShutdownPolicy = false }
-    private var channel: DatagramChannel? = null
+    private var open: Open? = null
+
+    /**
+     * Closing wakes the thread that listens and then sends it a signal. If that thread has ended in between, Android
+     * takes this for a fault and ends the whole app. So it stays until [closed].
+     */
+    private class Open(val channel: DatagramChannel) {
+        private val closed = CountDownLatch(1)
+
+        /** Only on the timer thread: closing sends the signal to a thread that sends as well. */
+        fun close() {
+            try {
+                channel.close()
+            } finally {
+                closed.countDown()
+            }
+        }
+
+        fun listen(receive: (DatagramChannel) -> Unit) {
+            Thread({
+                try {
+                    receive(channel)
+                } finally {
+                    // Not for ever: what nobody closes sends no signal either.
+                    closed.await(STAY_SECONDS, TimeUnit.SECONDS)
+                }
+            }, "classroom-mdns-in").apply { isDaemon = true; start() }
+        }
+    }
+
     private var networks: Map<NetworkInterface, List<Inet4Address>> = emptyMap()
 
     /** Why nothing can be sent or heard at the moment. Null: it works. */
@@ -91,9 +121,8 @@ internal abstract class Mdns(name: String, private val loopback: Boolean, privat
             new.close()
             return failed(error.toString())
         }
-        channel = new
         problem = null
-        Thread({ receive(new) }, "classroom-mdns-in").apply { isDaemon = true; start() }
+        open = Open(new).also { it.listen(::receive) }
         restarted()
     }
 
@@ -101,7 +130,7 @@ internal abstract class Mdns(name: String, private val loopback: Boolean, privat
     private fun failed(reason: String) {
         if (reason != problem) log.warn("mDNS does not work: {}", reason)
         problem = reason
-        later(RETRY_MILLIS) { if (channel == null) open() }
+        later(RETRY_MILLIS) { if (open == null) open() }
     }
 
     private fun privateNetworks(): Map<NetworkInterface, List<Inet4Address>> = try {
@@ -127,13 +156,13 @@ internal abstract class Mdns(name: String, private val loopback: Boolean, privat
             val message = DnsMessage.decode(buffer.array(), buffer.position()) ?: continue
             // Answers come from the port of mDNS, or they are not from a responder.
             if (message.response && from.port != PORT) continue
-            later(0) { if (this.channel === channel) received(message, from) }
+            later(0) { if (open?.channel === channel) received(message, from) }
         }
     }
 
     /** The addresses of the tablet in the network [message] goes to are filled in by [build]. */
     protected fun send(to: InetSocketAddress = EVERYONE, build: (List<Inet4Address>) -> DnsMessage) {
-        val channel = channel ?: return
+        val channel = open?.channel ?: return
         for ((network, addresses) in networks) {
             try {
                 channel.setOption(StandardSocketOptions.IP_MULTICAST_IF, network)
@@ -148,18 +177,23 @@ internal abstract class Mdns(name: String, private val loopback: Boolean, privat
     protected fun isOwn(address: InetAddress): Boolean = networks.values.any { address in it }
 
     private fun closeChannel() {
-        channel?.close()
-        channel = null
+        open?.close()
+        open = null
     }
 
     override fun close() {
         try {
-            timer.submit { goodbye() }.get(2, TimeUnit.SECONDS)
+            timer.submit {
+                try {
+                    goodbye() // a courtesy
+                } finally {
+                    closeChannel()
+                    timer.shutdown() // not "now": the interruption would close the channel under a thread that sends
+                }
+            }.get(2, TimeUnit.SECONDS)
         } catch (_: Exception) {
-            // It is a courtesy.
+            // Closed before, or it takes longer and ends by itself.
         }
-        timer.shutdownNow()
-        closeChannel()
     }
 
     protected open fun goodbye() = Unit
@@ -169,6 +203,7 @@ internal abstract class Mdns(name: String, private val loopback: Boolean, privat
         private const val MAX_PACKET = 9000
         private const val MAX_WAITING = 2000
         private const val RETRY_MILLIS = 5000L
+        private const val STAY_SECONDS = 10L
         private val GROUP: InetAddress = InetAddress.getByAddress(byteArrayOf(224.toByte(), 0, 0, 251.toByte()))
         private val ANY: InetAddress = InetAddress.getByAddress(ByteArray(4))
         val EVERYONE = InetSocketAddress(GROUP, PORT)
