@@ -55,7 +55,7 @@ Die App ist Device Owner und Startbildschirm des Tablets. Diese Teile entstehen 
 4. Hintergrundbild, Helligkeit, Lautstärke und WLAN gehen auf die Vorgabe der Schule zurück.
 5. Die Abdeckung verschwindet, der Startbildschirm erscheint.
 
-Derselbe Ablauf startet auch ohne Neustart: über „Zurücksetzen“ auf dem Startbildschirm und aus dem Klassenraum. Die App selbst und ihre Konfiguration bleiben erhalten.
+Derselbe Ablauf startet auch ohne Neustart: über „Zurücksetzen“ auf dem Startbildschirm und aus dem Klassenraum. Auf Schülertablets beginnt außerdem mit jedem neuen Tag eine neue Sitzung: Ein benutztes Tablet wird um Mitternacht bei ausgeschaltetem Bildschirm geleert. Hat das nicht geklappt, geschieht es hinter der Abdeckung, sobald es am nächsten Tag jemand einschaltet. Solange jemand daran arbeitet, passiert nichts. Die App selbst und ihre Konfiguration bleiben erhalten.
 
 ### Schutz
 
@@ -249,7 +249,7 @@ Die Anmeldung verbindet Laufwerke in der laufenden Gastsitzung. Das Konto auf de
 - **In den Apps:** Ein `DocumentsProvider` zeigt jedes Laufwerk im Dateidialog von Android, zum Öffnen und Speichern. Für Apps ohne diesen Dialog gibt es „In Meine Dateien speichern“ im Teilen-Menü.
 - **Passwort:** bleibt nur im Arbeitsspeicher und wird nach einem Fehler nicht an weiteren Laufwerken probiert.
 - **Abmelden:** wartet laufende Übertragungen ab, trennt die Laufwerke und bietet das Zurücksetzen des Tablets an. Ein Neustart meldet immer ab.
-- **Noch nicht gespeichert:** Startbildschirm und „Meine Dateien“ zeigen Dateien, die noch unterwegs sind oder die das Laufwerk nicht angenommen hat, mit Name und „Erneut versuchen“. Sie bleiben bis zum Abmelden erhalten. Vor jedem Zurücksetzen versucht das Tablet es hinter der Abdeckung noch höchstens 30 Sekunden. Geht etwas verloren, sagt es der nächste Startbildschirm ohne Namen.
+- **Noch nicht gespeichert:** Startbildschirm und „Meine Dateien“ zeigen Dateien, die noch unterwegs sind oder die das Laufwerk nicht angenommen hat, mit Name und „Erneut versuchen“. Sie bleiben bis zum Abmelden erhalten, und das Tablet versucht es von selbst wieder, wenn Netz oder Laufwerk zurück sind. Vor jedem Zurücksetzen versucht das Tablet es hinter der Abdeckung noch höchstens 30 Sekunden. Geht etwas verloren, sagt es der nächste Startbildschirm ohne Namen.
 - **Darstellung:** Hell oder dunkel, Akzentfarbe und Hintergrundbild kommen aus `.goldfish.json` im persönlichen Laufwerk, mit denselben Prüfregeln wie in Goldfish OS. Was es nur auf Android gibt (eigene Hintergründe, freie Farbe, Farbe aus dem Bild, Icons in der Farbe), steht daneben in `.guppy.json`. Es gilt zuerst `.guppy.json`, dann `.goldfish.json`, dann `desktop.json` der Schule.
 - **App-Icons:** die echten Icons der Apps, alle in derselben Form. Auf Wunsch als Zeichnung in der Farbe: zuerst die der App, dann die von Lawnicons, dann eine berechnete, sonst bleibt das Original.
 - **Startbildschirm:** nach dem Vorbild des Pixel Launchers auf einem Tablet: oben links Datum, Person und Gerät, darunter die Icons im Raster, unten ein Dock (Klassenraum auf Lehrertablets, „Meine Dateien“ und die ersten drei Apps der App-Liste, ohne Liste zuerst der Browser). Wischen nach oben zeigt alle Apps mit Suche, die auch Lesezeichen und Seiten der Einstellungen findet. Wischen nach unten öffnet die Schnelleinstellungen. Apps und Lesezeichen sehen gleich aus. Nichts lässt sich verschieben oder entfernen. Im Kiosk gibt es nur die erlaubten Apps.

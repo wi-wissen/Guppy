@@ -5,6 +5,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
@@ -22,15 +24,20 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -96,8 +103,11 @@ class Uploads(
         /** Closed by the app and not yet stored. */
         var newest: File? = null
 
-        /** The drive did not take [newest], which waits for [retry]. */
+        /** The drive did not take [newest]. Stays while the tablet tries again by itself, so the sign does not flicker. */
         var failed: DriveProblem? = null
+
+        /** [newest] is on its way. */
+        var sending = false
     }
 
     private data class Place(val session: DriveSession, val drive: String, val path: DrivePath)
@@ -117,7 +127,40 @@ class Uploads(
             failed.map { it.key.path.name },
             failed.firstOrNull()?.value?.failed,
         )
+        if (again?.isActive != true && session != null && passing().isNotEmpty()) again = scope.launch { tryAgain(session) }
     }
+
+    private var again: Job? = null
+
+    /** Under the lock. Failed for a reason that may be gone soon. A refused password, for example, is not tried again. */
+    private fun passing() = slots.filter { it.key.session === files.session.value && it.value.failed in PASSING }
+
+    /** By itself, with growing pauses, and soon after the network has come back. Ends with the session. */
+    private suspend fun tryAgain(session: DriveSession) {
+        val network = networkBack(context).conflate().produceIn(scope)
+        try {
+            var pause = firstPauseMs
+            while (true) {
+                val isBack = withTimeoutOrNull(pause) { network.receive() } != null
+                pause = if (isBack) firstPauseMs else minOf(pause * 2, LONGEST_PAUSE_MS)
+                val sent = synchronized(this) {
+                    if (files.session.value !== session) return
+                    passing().filterValues { !it.sending }.onEach { (place, slot) -> send(place, slot) }.values.mapNotNull { it.last }
+                }
+                sent.joinAll()
+                synchronized(this) {
+                    if (passing().isEmpty()) {
+                        again = null // whoever fails from here on starts it anew
+                        return
+                    }
+                }
+            }
+        } finally {
+            network.cancel()
+        }
+    }
+
+    internal var firstPauseMs = 5_000L
 
     /** Opens [path] for writing. [existing] asks for the entry as it is now, null for a new file. */
     fun open(session: DriveSession, drive: String, path: DrivePath, mode: String, existing: () -> DriveEntry?): ParcelFileDescriptor {
@@ -151,7 +194,7 @@ class Uploads(
     /** One upload after the other for each file, in the order in which the app closed it. */
     private fun closed(place: Place, slot: Slot, written: File) = synchronized(this) {
         val local = complete(written)
-        if (slot.failed != null) slot.newest?.delete()
+        if (slot.failed != null && !slot.sending) slot.newest?.delete()
         slot.newest = local
         slot.failed = null
         upload(place, slot, local)
@@ -161,14 +204,21 @@ class Uploads(
     fun retry() = synchronized(this) {
         slots.filterValues { it.failed != null }.forEach { (place, slot) ->
             slot.failed = null
-            slot.users++
-            running.value += 1
-            upload(place, slot, checkNotNull(slot.newest))
+            if (!slot.sending) send(place, slot)
         }
+        publish()
+    }
+
+    /** Under the lock. */
+    private fun send(place: Place, slot: Slot) {
+        slot.users++
+        running.value += 1
+        upload(place, slot, checkNotNull(slot.newest))
     }
 
     /** Under the lock. */
     private fun upload(place: Place, slot: Slot, local: File) {
+        slot.sending = true
         publish()
         val previous = slot.last
         slot.last = scope.launch(Dispatchers.IO) {
@@ -179,7 +229,9 @@ class Uploads(
             } finally {
                 synchronized(this@Uploads) {
                     val isNewest = slot.newest === local
+                    if (isNewest) slot.sending = false
                     if (isNewest && problem != null && files.session.value === place.session) {
+                        if (slot.failed == null) tellFailure(place.session, place.path.name) // once, not with every try
                         slot.failed = problem
                     } else {
                         if (isNewest) slot.newest = null
@@ -265,7 +317,6 @@ class Uploads(
             null
         } catch (e: DriveException) {
             Log.w("Guppy", "not stored on the drive: ${e.problem}")
-            tellFailure(session, path.name)
             e.problem
         }
     }
@@ -323,6 +374,8 @@ class Uploads(
     fun forgetAll() {
         synchronized(this) {
             slots.values.removeAll { it.failed != null && it.users == 0 }
+            again?.cancel() // the next person gets a round of their own
+            again = null
             publish()
             manager.activeNotifications.filter { it.tag == TAG }.forEach { manager.cancel(TAG, it.id) }
         }
@@ -375,6 +428,8 @@ class Uploads(
         private const val TAG = "files"
         private const val LOST = 0
         private const val COMPLETE = ".saved"
+        private const val LONGEST_PAUSE_MS = 60_000L
+        private val PASSING = setOf(DriveProblem.UNREACHABLE, DriveProblem.BUSY)
 
         /** "Name.txt", "Name (2).txt", … */
         fun names(name: String): Sequence<String> {
@@ -382,6 +437,24 @@ class Uploads(
             return sequenceOf(name) + (2..99).asSequence().map { "${name.substring(0, dot)} ($it)${name.substring(dot)}" }
         }
     }
+}
+
+/** Every time the tablet is in a network again after it was in none. */
+private fun networkBack(context: Context): Flow<Unit> = callbackFlow {
+    val connectivity = context.getSystemService(ConnectivityManager::class.java)
+    var connected = connectivity.activeNetwork != null
+    val callback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            if (!connected) trySend(Unit)
+            connected = true
+        }
+
+        override fun onLost(network: Network) {
+            connected = false
+        }
+    }
+    connectivity.registerDefaultNetworkCallback(callback)
+    awaitClose { connectivity.unregisterNetworkCallback(callback) }
 }
 
 /** The whole file of a drive into a local one. */

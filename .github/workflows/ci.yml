@@ -17,14 +17,27 @@ on:
         description: The emulator tests several times, as at night
         type: boolean
         default: false
+      # Before a merge: the tests the change concerns and those that were red lately.
+      tests:
+        description: >-
+          Or only these several times, the others once: emulator, pupil, blocks, exam, teacher, finding, school_apps.
+          Name what the change concerns and what was red lately
+        type: string
+        default: ""
+      times:
+        description: How often the named tests run
+        type: choice
+        options: ["3", "4", "5"]
+        default: "3"
 
 permissions:
   contents: read
 
 concurrency:
-  # Only a pull request replaces its older run. Every commit on main has a group of its own: within a group GitHub
-  # keeps one waiting run and cancels the others, so a commit could stay untested.
-  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  # A pull request replaces its older run. On main the run under way ends, and of those that wait only the newest stays:
+  # every pull request had its full run against main before, and the night runs everything. So a commit on main can stay
+  # without a run of its own; if main is red, the merges since the last green run are tried one by one, by hand.
+  group: ci-${{ github.event.pull_request.number || (github.event_name == 'push' && 'main') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -179,18 +192,30 @@ jobs:
           path: android/server/build/reports/tests
           retention-days: 7
 
-  # What this run needs. GitHub runs 20 jobs at a time for all of us, and one run with every emulator takes most of them.
+  # What this run needs. GitHub runs 40 jobs at a time for all repositories of the owner (measured on
+  # 2026-12-27), and one run with every emulator takes half of them.
   #   app   the app and the installer can have changed: not for documentation only
   #   e2e   the app itself can have changed: not for the website only
   #   apis  a draft is tried on the newest Android only; before a merge, "ready for review" tries both
+  #   try_  how often each emulator test runs: at night all several times, by hand the ones that are named
   parts:
     name: What is needed
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
+      draft: ${{ steps.look.outputs.draft }}
       app: ${{ steps.look.outputs.app }}
       e2e: ${{ steps.look.outputs.e2e }}
       apis: ${{ steps.look.outputs.apis }}
+      try_emulator: ${{ steps.look.outputs.try_emulator }}
+      try_finding: ${{ steps.look.outputs.try_finding }}
+      try_school_apps: ${{ steps.look.outputs.try_school_apps }}
+      try_teacher: ${{ steps.look.outputs.try_teacher }}
+      try_pupil: ${{ steps.look.outputs.try_pupil }}
+      pupil_leaves_out: ${{ steps.look.outputs.pupil_leaves_out }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -199,8 +224,19 @@ jobs:
       - id: look
         env:
           EVENT: ${{ github.event_name }}
-          DRAFT: ${{ github.event.pull_request.draft }}
-        run: scripts/ci-parts.sh "$EVENT" "$DRAFT" | tee -a "$GITHUB_OUTPUT"
+          PULL: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          OFTEN: ${{ inputs.often }}
+          TESTS: ${{ inputs.tests }}
+          TIMES: ${{ inputs.times }}
+        # Is it a draft now? The event only knows what was true when it happened: a push seconds before "ready for review"
+        # may start the later run, which would replace the full one. Without an answer it counts as ready.
+        run: |
+          draft=false
+          if [ -n "$PULL" ]; then
+            draft=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL" --jq .draft) || { draft=false; echo "::warning::GitHub did not say whether this is a draft, so everything runs"; }
+          fi
+          scripts/ci-parts.sh "$EVENT" "$draft" "$OFTEN" "$TESTS" "$TIMES" | tee -a "$GITHUB_OUTPUT"
 
   # The emulators wait for this job only, not for the tests of the next one.
   app:
@@ -263,7 +299,7 @@ jobs:
         working-directory: android
       # R8 removes what looks unused; a release that does not build is found here. The app for the emulators is shrunk
       # the same way, so a draft can do without.
-      - if: github.event.pull_request.draft != true
+      - if: needs.parts.outputs.draft != 'true'
         run: ./gradlew :app:assembleRelease
         working-directory: android
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -295,7 +331,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
-        try: ${{ fromJSON((github.event_name == 'schedule' || inputs.often) && '[1, 2, 3, 4, 5]' || '[1]') }}
+        try: ${{ fromJSON(needs.parts.outputs.try_emulator) }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -346,7 +382,7 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           # Once with animations, as on a real tablet: Android shows some of its windows only then.
-          disable-animations: ${{ matrix.try != 5 }}
+          disable-animations: ${{ matrix.try != 3 }}
           # Each line runs in a shell of its own; the second test also runs if the first one fails.
           script: |
             ./android/e2e/run.sh || touch "$GUPPY_OUT/failed"
@@ -374,7 +410,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
-        try: ${{ fromJSON((github.event_name == 'schedule' || inputs.often) && '[1, 2, 3]' || '[1]') }}
+        try: ${{ fromJSON(needs.parts.outputs.try_finding) }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -431,7 +467,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
-        try: ${{ fromJSON((github.event_name == 'schedule' || inputs.often) && '[1, 2, 3]' || '[1]') }}
+        try: ${{ fromJSON(needs.parts.outputs.try_teacher) }}
     env:
       GOLDFISH_OS: ${{ github.workspace }}/goldfish-os
       GUPPY_API: ${{ matrix.api }}
@@ -497,7 +533,8 @@ jobs:
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
         test: [blocks, pupil, exam]
-        try: ${{ fromJSON((github.event_name == 'schedule' || inputs.often) && '[1, 2, 3]' || '[1]') }}
+        try: ${{ fromJSON(needs.parts.outputs.try_pupil) }}
+        exclude: ${{ fromJSON(needs.parts.outputs.pupil_leaves_out) }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -630,7 +667,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
-        try: ${{ fromJSON((github.event_name == 'schedule' || inputs.often) && '[1, 2, 3, 4, 5]' || '[1]') }}
+        try: ${{ fromJSON(needs.parts.outputs.try_school_apps) }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk

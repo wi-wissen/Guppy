@@ -254,11 +254,19 @@ if check("sign-in", answer == "ok", answer):
     tablet.shot("06-files-not-saved")
     answer = hook("sign_out")
     check("no sign-out that loses it", answer == "busy", answer)
-    away, slow = False, 6
+    away, slow = False, 20  # so slow that the tablet, which tries again by itself, is not faster than the tap
     again = "Try again" if tablet.find("Try again") else "Erneut versuchen"
     tablet.tap(again)
     check("sent again to a slow drive", unsaved("1 [] null lost=false", 5), hook("unsaved"))
     check("and stored", unsaved("0 [] null lost=false") and essay.read_text() == "im Funkloch\n", essay.read_text())
+    slow, away = 0, True
+    write("diesmal von selbst")  # longer than the text before: "content write" does not shorten a file
+    check("away once more", unsaved("0 [Aufsatz.txt] UNREACHABLE lost=false"), hook("unsaved"))
+    time.sleep(20)  # several tries
+    check("the sign stays while the tablet tries again", hook("unsaved") == "0 [Aufsatz.txt] UNREACHABLE lost=false", hook("unsaved"))
+    away = False
+    check("stored without a touch", unsaved("0 [] null lost=false", 75) and essay.read_text() == "diesmal von selbst\n", essay.read_text())
+    slow = 6
     check("the sign is gone", until(lambda: tablet.find("Meine Dateien", "My files") and not tablet.find(again), 20), tablet.said())
 
     def reset():
@@ -290,6 +298,6 @@ if check("sign-in", answer == "ok", answer):
     tablet.shot("06-files-lost")
     tablet.tap("Got it" if tablet.find("Got it") else "Verstanden")
     check("until it was read", hook("unsaved") == "0 [] null lost=false", hook("unsaved"))
-    left = shell(f"grep -rl 'vom Tablet\\|im Funkloch\\|kurz vor dem\\|zu lange\\|{PASSWORD}' /data/data/{APP} /data/user_de/0/{APP} /sdcard 2>/dev/null")
+    left = shell(f"grep -rl 'vom Tablet\\|im Funkloch\\|von selbst\\|kurz vor dem\\|zu lange\\|{PASSWORD}' /data/data/{APP} /data/user_de/0/{APP} /sdcard 2>/dev/null")
     check("nothing of it is left on the tablet", left.strip() == "", left)
 shutil.rmtree(ROOT)

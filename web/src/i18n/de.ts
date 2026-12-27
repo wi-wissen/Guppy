@@ -54,7 +54,7 @@ const de: Texts = {
     demoText: "Hier ist nichts echt. Es wird kein Tablet gebraucht und keines verändert.",
     demoEnd: "Demo beenden",
     demoScenario: "Was passiert",
-    scenarios: { ok: "Alles klappt", account: "Ein Google-Konto ist übrig", cable: "Das Kabel wird gezogen" },
+    scenarios: { ok: "Alles klappt", account: "Ein Google-Konto ist übrig", cable: "Das Kabel wird gezogen", switch: "Ein Schalter bleibt für Menschen" },
     prepare: "Tablet vorbereiten",
     prepareSteps: [
       "Das Tablet zurücksetzen: Einstellungen → System → Optionen zum Zurücksetzen. Die Einrichtung löscht ohnehin alles darauf.",
@@ -126,6 +126,10 @@ const de: Texts = {
     missing: { files: "eine vollständige Konfiguration", device: "Raum und Nummer", tablet: "ein verbundenes Tablet", app: "die App" },
     stepStates: { waiting: "wartet", running: "läuft", done: "fertig", failed: "fehlgeschlagen" },
     done: (name) => `${name} ist eingerichtet.`,
+    almostDone: (name) => `${name}: weiter am Tablet.`,
+    almostDoneText: (switches) => `Noch nicht fertig: Das Tablet setzt sich zurück und zeigt dann die Seite „Fast fertig“. Dort noch einschalten: ${switches.join(", ")}. Vorher lässt sich das Tablet nicht benutzen. Das Kabel kann ab.`,
+    switches: { remote_control: "Fernsteuerung" },
+    someSwitch: "ein Schalter",
     doneText: "Das Tablet setzt sich jetzt zurück und zeigt dann den Startbildschirm. Das Kabel kann ab.",
     next: (name) => `Nächstes Tablet: ${name}`,
     report: "Antwort des Tablets",
@@ -277,7 +281,7 @@ const de: Texts = {
   qr: {
     title: "Mit QR-Code einrichten",
     lead: "Ein QR-Code richtet alle Tablets eines Raums ohne Kabel ein. Die Konfiguration bleibt in diesem Browser-Tab.",
-    limits: "Für Bildschirmbild und Fernsteuerung im Klassenraum schaltet jemand an jedem Tablet einmal einen Schalter ein. Guppy führt dorthin.",
+    limits: "Für Bildschirmbild und Fernsteuerung im Klassenraum schaltet jemand an jedem Tablet einmal einen Schalter ein. Guppy führt dorthin, vorher lässt sich das Tablet nicht benutzen.",
     playProtect: "Google blockiert die Installation womöglich, bis Guppy auf der Liste der geprüften Geräteverwaltungen steht.",
     noRelease: "Der QR-Code braucht eine veröffentlichte Version von Guppy. Es gibt noch keine.",
     room: "Raum und Rolle",
@@ -299,7 +303,7 @@ const de: Texts = {
       "Auf dem ersten Bildschirm sechsmal auf dieselbe Stelle tippen, bis die Kamera aufgeht.",
       "Den QR-Code scannen. Das Tablet verbindet sich mit dem WLAN und lädt Guppy.",
       "Einrichtungscode und Nummer eintippen.",
-      "„Öffnen“ antippen, dann „Guppy: Fernsteuerung“ wählen, den Schalter einschalten und „Zulassen“ antippen.",
+      "Die Seite „Fast fertig“ erscheint. „Einstellung öffnen“ antippen, „Guppy: Fernsteuerung“ wählen, den Schalter einschalten und „Zulassen“ antippen. Danach kommt der Startbildschirm.",
     ],
   },
 };

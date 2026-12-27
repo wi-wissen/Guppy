@@ -83,7 +83,7 @@ fun DesktopScreen(state: StartState, actions: StartActions, menuOpen: Boolean = 
                 UnsavedSign(state.unsaved, actions.saveAgain, Modifier.widthIn(max = 640.dp))
                 state.bookmarks.take(MAX_BOOKMARKS).forEach { DesktopIcon(it, state.themedIcons) { actions.openPage(it.id) } }
             }
-            if (state.lockMissing) LockMissing(actions.setLock, Modifier.padding(bottom = 16.dp))
+            Notices(state, actions, Modifier.padding(bottom = 16.dp))
             Taskbar(state, actions, { menu = !menu })
         }
         if (menu) {
