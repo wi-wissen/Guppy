@@ -42,6 +42,14 @@ class NoticesTest {
         Notice(key, app, "Anna", text, at, listOf(Notice.Action(1, "Answer")), opens = true)
 
     @Test
+    fun `only allowed apps, calls and alarms may open a page of their own`() = runTest {
+        val notices = notices()
+        assertEquals(listOf(true, false, true, true), listOf("org.chat" to null, "org.game" to "msg", "org.game" to "call", "org.game" to "alarm").map { (app, kind) -> notices.mayComeForward(app, kind) })
+        notices.follow(settings("teacher"))
+        assertTrue("a teacher's tablet is as Android has it", notices.mayComeForward("org.game", null))
+    }
+
+    @Test
     fun `only apps the school allows get a card, a sound and a place in the list`() = runTest {
         val notices = notices()
         notices.post(notice("a", "org.game"), alert = true)
