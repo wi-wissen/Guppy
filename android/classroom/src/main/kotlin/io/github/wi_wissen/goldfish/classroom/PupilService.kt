@@ -38,7 +38,7 @@ public class PupilConfig(
         .distinctBy { it.packageName }.take(MAX_KIOSK_APPS)
 
     /** The start page, the lists of the school and the websites he or she may choose instead. */
-    public val kioskOffers: KioskOffers = kioskOffers.clean()
+    public val kioskOffers: KioskOffers = kioskOffers.clean().fitting(this.kioskApps)
 
     init {
         require(DEVICE_NAME.matches(name)) { "the device name must be room and number, as r204-07" }
@@ -354,9 +354,9 @@ public class PupilService(
             "webfilter_closed" to 0, "sign" to (sign?.id ?: ""), "user" to user,
             "sign_age" to if (sign == null) 0 else (now() - signSince) / 1000, "room" to config.room, "seat" to config.seat,
             "macs" to emptyList<String>(), "shown" to (showing?.id ?: ""), "platform" to "android",
-            "features" to config.features.map { it.id }, "kiosk" to kiosk.packages,
+            "features" to config.features.map { it.id }, "kiosk" to kiosk.packages.take(MAX_KIOSK_APPS), // a start page may have more
             "kiosk_apps" to config.kioskApps.map { linkedMapOf("package" to it.packageName, "name" to cleanText(it.label, 40)) },
-            "kiosk_addresses" to kiosk.addresses, "kiosk_set" to kiosk.set, "kiosk_home" to kiosk.home, "kiosk_offers" to config.kioskOffers.toMap(),
+            "kiosk_addresses" to cleanAddresses(kiosk.addresses), "kiosk_set" to kiosk.set, "kiosk_home" to kiosk.home, "kiosk_offers" to config.kioskOffers.toMap(),
         )
         Message(header)
     }

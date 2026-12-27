@@ -41,6 +41,17 @@ public data class KioskOffers(val home: Boolean = false, val sets: List<String> 
             .map { KioskPage(it.address, visibleName(it.label).ifEmpty { it.address }) },
     )
 
+    /** Without its last websites and sets, if it would not fit into a message beside [apps]: umlauts take six bytes there. */
+    internal fun fitting(apps: List<KioskApp>): KioskOffers {
+        val room = OFFERS_ROOM - apps.sumOf { 2 * it.packageName.length + Json.write(mapOf("name" to it.label)).length }
+        var fitting = this
+        // Twice, because all of it can be in force as well.
+        while (2 * Json.write(fitting.toMap()).length > room && fitting.pages.size + fitting.sets.size > 0) {
+            fitting = if (fitting.pages.size * 2 >= fitting.sets.size) fitting.copy(pages = fitting.pages.dropLast(1)) else fitting.copy(sets = fitting.sets.dropLast(1))
+        }
+        return fitting
+    }
+
     internal fun toMap() = linkedMapOf("home" to home, "sets" to sets, "pages" to pages.map { linkedMapOf("address" to it.address, "name" to it.label) })
 
     internal companion object {
@@ -86,11 +97,14 @@ internal fun Restriction.toWish(): List<Pair<String, Any?>> = when {
 }
 
 internal const val MAX_KIOSK_APPS = 60
-internal const val MAX_KIOSK_SETS = 20
+internal const val MAX_KIOSK_SETS = 100
 
 /** Also so that everything fits into one message beside the apps. */
 internal const val MAX_KIOSK_PAGES = 40
 internal val KIOSK_MINUTES = 1..480
+
+/** What a message of 64 KiB has for all of this. */
+private const val OFFERS_ROOM = 54 * 1024
 private const val MAX_ADDRESS = 300
 private const val MAX_NAME = 40
 private val ADDRESS = Regex("https?://[^/?#@\\\\]+([/?#].*)?", RegexOption.IGNORE_CASE)

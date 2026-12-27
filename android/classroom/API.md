@@ -333,7 +333,7 @@ Both directions stay compatible: an unknown key or command is ignored, a missing
 | `state` | `"picture": "private"`: the device setup is open. Pictures are neutral, input is refused |
 | command | `{"cmd": "reset"}` |
 | command | `{"cmd": "kiosk", "packages": ["…"], "minutes": 60}`; empty `packages` ends it |
-| `state` | `"kiosk_offers": {"home": true, "sets": ["Klassenarbeit"], "pages": [{"address": "https://…", "name": "…"}]}`: what else can be chosen: the start page, at most 20 lists of the school by name, at most 40 websites |
+| `state` | `"kiosk_offers": {"home": true, "sets": ["Klassenarbeit"], "pages": [{"address": "https://…", "name": "…"}]}`: what else can be chosen: the start page, at most 100 lists of the school by name, at most 40 websites |
 | `state` | `"kiosk_addresses": […]`, `"kiosk_set": "Klassenarbeit"`, `"kiosk_home": true`: in force, beside `kiosk` |
 | command | `{"cmd": "kiosk", "home": true}`, `{"cmd": "kiosk", "set": "Klassenarbeit"}`, or `"addresses": […]` beside `packages` |
 
