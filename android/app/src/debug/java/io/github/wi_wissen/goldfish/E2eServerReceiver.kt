@@ -3,6 +3,8 @@ package io.github.wi_wissen.goldfish
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import io.github.wi_wissen.goldfish.config.AndroidConfig
+import io.github.wi_wissen.goldfish.config.AppSet
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.server.ServerException
 import kotlinx.coroutines.launch
@@ -44,6 +46,7 @@ class E2eServerReceiver : BroadcastReceiver() {
             .put("channel", graph.server.channel)
             .put("teacher_until", graph.server.teacherPass.value?.certificate?.validUntil?.epochSecond)
             .put("bookmarks", graph.config.settings()?.desktop?.bookmarks?.joinToString { it.title })
+            .put("start_screen", (graph.config.model(ConfigFile.ANDROID) as? AndroidConfig)?.let { "${it.home?.dock} ${it.appSets.map(AppSet::name)}" })
             .put("school_key", graph.config.model(ConfigFile.CLASSROOM) != null)
             .toString()
     }
