@@ -239,6 +239,11 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         return before
     }
 
+    override fun hideFullScreenNotice() {
+        // The name is not part of Android's public API; Android itself writes this once somebody has touched "Got it".
+        check(Settings.Secure.putString(context.contentResolver, "immersive_mode_confirmations", "confirmed"))
+    }
+
     private fun enabledServices(): List<String> = Settings.Secure
         .getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
         ?.split(':')?.filter(String::isNotEmpty).orEmpty()
@@ -248,14 +253,20 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         // As always-on VPN Android starts the service itself, without a question. No lockdown: with
         // it the school network would be cut off as well.
         dpm.setAlwaysOnVpnPackage(admin, if (blocked) context.packageName else null, false)
-        if (blocked) return InternetProbe.await(VPN_TIMEOUT_MS).also { if (!it) Log.w("Guppy", "the internet block does not take effect") }
+        if (blocked) return (InternetProbe.await(VPN_TIMEOUT_MS) && !leadsThroughProxy()).also { if (!it) Log.w("Guppy", "the internet block does not take effect") }
         context.stopService(Intent(context, InternetBlockService::class.java))
         val end = SystemClock.elapsedRealtime() + VPN_TIMEOUT_MS
         while (leadsThroughVpn() && SystemClock.elapsedRealtime() < end) Thread.sleep(50)
         return leadsThroughVpn()
     }
 
-    override fun internetBlockHolds(): Boolean = InternetProbe.await(HOLDS_MS)
+    override fun internetBlockHolds(): Boolean = !leadsThroughProxy() && InternetProbe.await(HOLDS_MS)
+
+    /**
+     * The school network stays open, and so does a web proxy in it. What counts is the proxy Android gives to the apps
+     * at this moment; one that is set in an app itself cannot be seen from here.
+     */
+    private fun leadsThroughProxy(): Boolean = context.getSystemService(ConnectivityManager::class.java).defaultProxy != null
 
     override fun onInternetBlockLost(action: () -> Unit) {
         val vpn = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_VPN)
@@ -295,12 +306,8 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
 
     override fun setUsbDebugging(active: Boolean) {
         val value = if (active) "1" else "0"
+        Settings.Global.putString(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, value)
         dpm.setGlobalSetting(admin, Settings.Global.ADB_ENABLED, value)
-        try {
-            Settings.Global.putString(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, value)
-        } catch (_: SecurityException) {
-            // A tablet set up with a QR code has no right for this one. It only shows the page of the options.
-        }
     }
 
     override fun reboot() = dpm.reboot(admin)
@@ -309,7 +316,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     override fun giveUpOwnership() = dpm.clearDeviceOwnerApp(context.packageName)
 
     private companion object {
-        const val VPN_TIMEOUT_MS = 8_000L
+        const val VPN_TIMEOUT_MS = 15_000L
         const val HOLDS_MS = 1_500L
         const val MAX_NETWORKS = 64
         val HEX_KEY = Regex("[0-9A-Fa-f]{64}")

@@ -2,7 +2,6 @@ package io.github.wi_wissen.goldfish.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -90,7 +89,6 @@ enum class AdminSection(@StringRes val title: Int) {
     WIFI(R.string.section_wifi),
     APPS(R.string.section_apps),
     KIOSK(R.string.section_kiosk),
-    SERVER(R.string.section_server),
     PROTECTION(R.string.section_protection),
     TEST(R.string.section_test),
     MANAGEMENT(R.string.section_management),
@@ -127,18 +125,7 @@ data class AdminState(
     val lastReset: Pair<String, String?>? = null,
     val test: Map<TestItem, TestResult> = emptyMap(),
     val testRunning: Boolean = false,
-    val server: ServerView = ServerView(),
-    /** Rights only a setup over USB or the admin can give. */
-    val missing: List<MissingRight> = emptyList(),
 )
-
-enum class MissingRight(val title: Int, val hint: Int, val canAsk: Boolean) {
-    FILES(R.string.right_files, R.string.right_files_hint, true),
-    INPUT(R.string.right_input, R.string.right_input_hint, true),
-    CAPTURE(R.string.right_capture, R.string.right_capture_hint, false),
-}
-
-data class ServerView(val name: String? = null, val code: String = "", val problem: String? = null, val keepsOldPassword: Boolean = false)
 
 /** Everything that stores something returns the problem as text, or null when it worked. */
 interface AdminActions {
@@ -151,12 +138,6 @@ interface AdminActions {
     fun stopKiosk() = Unit
     fun setUsbOpen(open: Boolean) = Unit
     fun runTest() = Unit
-    /** The code of the server at [address] to compare, or null and a sentence. */
-    suspend fun inspectServer(address: String): Pair<String?, String?> = null to null
-    suspend fun pairServer(password: CharArray): String? = null
-    suspend fun unpairServer() = Unit
-    suspend fun syncServer() = Unit
-    fun askRight(right: MissingRight) = Unit
     fun noteTest(item: TestItem, ok: Boolean) = Unit
     fun showLockPage() = Unit
     fun reset() = Unit
@@ -312,7 +293,6 @@ private fun AdminSection.icon(): Painter = when (this) {
     AdminSection.WIFI -> painterResource(R.drawable.ic_wifi)
     AdminSection.APPS -> painterResource(R.drawable.ic_apps)
     AdminSection.KIOSK -> rememberVectorPainter(Icons.Filled.Lock)
-    AdminSection.SERVER -> painterResource(R.drawable.ic_web)
     AdminSection.PROTECTION -> painterResource(R.drawable.ic_shield)
     AdminSection.TEST -> rememberVectorPainter(Icons.Filled.Build)
     AdminSection.MANAGEMENT -> rememberVectorPainter(Icons.Filled.Settings)
@@ -329,7 +309,6 @@ private fun Page(section: AdminSection, state: AdminState, actions: AdminActions
             AdminSection.WIFI -> WifiPage(state, actions, messages)
             AdminSection.APPS -> AppsPage(state, actions)
             AdminSection.KIOSK -> KioskPage(state, actions, messages)
-            AdminSection.SERVER -> ServerPage(state.server, actions)
             AdminSection.PROTECTION -> ProtectionPage(state, actions)
             AdminSection.TEST -> TestPage(state, actions)
             AdminSection.MANAGEMENT -> ManagementPage(state, actions, messages)
@@ -479,99 +458,7 @@ private fun KioskPage(state: AdminState, actions: AdminActions, messages: Snackb
 }
 
 @Composable
-private fun ServerPage(server: ServerView, actions: AdminActions) {
-    var address by rememberSaveable { mutableStateOf("") }
-    var code by remember { mutableStateOf<String?>(null) }
-    var problem by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    val run = rememberAction()
-    fun work(action: suspend () -> Unit) = run {
-        busy = true
-        problem = null
-        try {
-            action()
-        } finally {
-            busy = false
-        }
-    }
-    Text(stringResource(if (server.name == null) R.string.server_none_hint else R.string.server_admin_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (server.name != null) {
-        if (server.keepsOldPassword) Text(stringResource(R.string.server_old_password), color = MaterialTheme.colorScheme.error)
-        Group {
-            StatusRow(stringResource(R.string.server_connected, server.name), server.problem, server.problem == null)
-            InfoRow(stringResource(R.string.server_code), server.code)
-            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
-                OutlinedButton({ work { actions.unpairServer() } }, enabled = !busy) { Text(stringResource(R.string.server_disconnect)) }
-                Button({ work { actions.syncServer() } }, enabled = !busy) { Text(stringResource(R.string.server_sync)) }
-            }
-        }
-        return
-    }
-    Group {
-        StatusRow(stringResource(R.string.server_none), server.problem, if (server.problem == null) null else false)
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            OutlinedTextField(
-                address,
-                { address = it; problem = null },
-                Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.server_address)) },
-                singleLine = true,
-                isError = problem != null && code == null,
-                supportingText = problem?.takeIf { code == null }?.let { { Text(it) } },
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button({
-                    work {
-                        val (found, text) = actions.inspectServer(address.trim())
-                        code = found
-                        problem = text
-                    }
-                }, enabled = !busy && address.isNotBlank()) { Text(stringResource(R.string.server_connect)) }
-            }
-        }
-    }
-    code?.let { shown ->
-        var password by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { code = null },
-            title = { Text(stringResource(R.string.server_code)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(shown, style = MaterialTheme.typography.headlineSmall)
-                    Text(stringResource(R.string.server_compare))
-                    PasswordField(password, { password = it }, stringResource(R.string.login_password), Modifier.fillMaxWidth(), error = problem, enabled = !busy)
-                }
-            },
-            confirmButton = {
-                Button({
-                    val typed = password.toCharArray()
-                    password = ""
-                    work {
-                        problem = actions.pairServer(typed)
-                        if (problem == null) code = null
-                    }
-                }, enabled = !busy && password.isNotEmpty()) { Text(stringResource(R.string.server_connect)) }
-            },
-            dismissButton = { TextButton({ code = null; problem = null }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
-}
-
-@Composable
 private fun ProtectionPage(state: AdminState, actions: AdminActions) {
-    if (state.missing.isNotEmpty()) {
-        Group {
-            state.missing.forEach { right ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { StatusRow(stringResource(right.title), stringResource(right.hint), false) }
-                    if (right.canAsk) {
-                        OutlinedButton({ actions.askRight(right) }, Modifier.padding(end = 16.dp)) { Text(stringResource(R.string.right_allow)) }
-                    }
-                }
-            }
-        }
-    }
     Group {
         state.rules.forEach { (text, active) -> StatusRow(stringResource(text), null, active) }
         StatusRow(

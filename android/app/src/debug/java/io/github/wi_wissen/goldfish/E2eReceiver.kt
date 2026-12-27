@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.SharedPreferences
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
-import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.reset.ResetAttempts
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -56,7 +55,7 @@ class E2eReceiver : BroadcastReceiver() {
                 graph.files.services.first(),
                 intent.getStringExtra("user")!!,
                 intent.getStringExtra("password")!!.toCharArray(),
-            ).let { if (it is SignInAnswer.Refused) graph.context.resources.getResourceEntryName(it.text) else null }
+            )?.name
             "sign_out" -> return if (graph.files.signOut()) null else "busy"
             "look" -> return graph.files.look.value?.let { "${it.style} ${it.wallpaper}" }
             "install" -> {

@@ -30,15 +30,6 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
-    /** The display somebody is working on: the one with the window in use. */
-    fun displayInUse(): Int {
-        val all = windowsOnAllDisplays
-        for (at in 0 until all.size()) {
-            if (all.valueAt(at).any { it.isFocused }) return all.keyAt(at)
-        }
-        return Display.DEFAULT_DISPLAY
-    }
-
     /** The package of the window in use, null if Android does not tell. */
     fun appInFront(): String? = rootInActiveWindow?.packageName?.toString()
 
@@ -50,9 +41,9 @@ class GuppyAccessibilityService : AccessibilityService() {
     }
 
     /** One picture of the screen, null if Android refuses. At most one a second. */
-    suspend fun takePicture(display: Int = Display.DEFAULT_DISPLAY): Frame? = suspendCancellableCoroutine { waiting ->
+    suspend fun takePicture(): Frame? = suspendCancellableCoroutine { waiting ->
         takeScreenshot(
-            display,
+            Display.DEFAULT_DISPLAY,
             { it.run() },
             object : TakeScreenshotCallback {
                 override fun onSuccess(screenshot: ScreenshotResult) {

@@ -184,6 +184,12 @@ to_start_screen() {
     sleep 1
     sh_ input keyevent HOME
     check "start screen in front" until_ 30 on_top HomeActivity
+    # Android's own lock screen may come late; it would stand between the pupil and the tablet.
+    check "no lock screen of Android" no_keyguard
+}
+no_keyguard() {
+    local said; said=$(sh_ "dumpsys window; dumpsys activity activities" | grep -oE '(is|m)KeyguardShowing=[a-z]+' | sort -u)
+    [ -n "$said" ] && ! grep -q '=true' <<<"$said"
 }
 
 say "Finish"
@@ -210,32 +216,35 @@ sleep 3; shot 03-start
 
 
 kill %1 2>/dev/null
-trace() {
-    echo "--- $1"
-    sh_ "logcat -d -v time -b events,main,system" | grep -E 'GuppyE2e|Guppy *\(|wm_(on_|set_|resume|pause|restart|create|finish|add_to|task_to|boot|focused|stop)|lock_task|LockTask|START u0|screen_toggled|keyguard|Keyguard|Displayed|TransitionController|Transition.*(timeout|abort)|ShellRecents|ANR' |
-        grep -vE 'E2eReceiver|KeyguardUpdateMonitor|Broadcast' | grep -E 'goldfish|GuppyE2e|Guppy|nexuslauncher|lock_task|LockTask|eyguard|Transition|screen_|ANR' | tail -${2:-110} | cut -c1-230 | sed 's/^/   > /'
-    sh_ dumpsys activity activities | grep -E 'ResumedActivity|mFocusedApp|isSleeping|KeyguardShowing|mLockTaskModeState' | sort -u | cut -c1-200 | sed 's/^/   | /'
-    sh_ dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|isKeyguardShowing|showing=|mAwake|mDreaming' | sort -u | head -12 | cut -c1-200 | sed 's/^/   | /'
+pid() { sh_ pidof $APP; }
+crash() { before=$(pid); sh_ "kill -9 $before"; }
+again() { local now; now=$(pid); [ -n "$now" ] && [ "$now" != "$before" ] && on_top HomeActivity; }
+stuck() { local s; s=$(state); [ "$(field "$s" stuck)" = True ] && [ "$(field "$s" lock_task)" = 1 ] && on_top HomeActivity; }
+look() { echo "      $1: $(top | cut -c1-110) | $(sh_ dumpsys window | grep -E 'mCurrentFocus=Window|isKeyguardShowing' | sort -u | tr -s ' \n' ' ' | cut -c1-200)"; }
+wayout() {
+    do_ crashed_resets >/dev/null; crash; until_ 60 again
+    check "stuck: closed" until_ 60 stuck; look "stuck"
+    sh_ input keyevent SLEEP; sleep 3; sh_ input keyevent WAKEUP; sleep 3; look "after power off and on"; shot stuck-$round-wake
+    sh_ input swipe 1280 1400 1280 200 300; sleep 2; look "after a swipe up"
+    sh_ input swipe 1280 5 1280 1200 300; sleep 2; look "after a swipe down"; shot stuck-$round-down
+    sh_ "input keyevent POWER; input keyevent POWER"; sleep 3; look "after power twice"
+    sh_ am start -a android.media.action.STILL_IMAGE_CAMERA_SECURE >/dev/null; sleep 2; look "after the camera of the lock screen"
+    sh_ input keyevent WAKEUP; sh_ input keyevent HOME; sh_ input keyevent APP_SWITCH; sh_ input keyevent BACK
+    sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 3; look "after home, overview, back, settings"
+    check "stuck: still closed after all that" stuck
+    check "stuck: no lock screen" no_keyguard
+    do_ reset >/dev/null; open_again() { [ "$(field "$(state)" stuck)" = False ] && [ "$(field "$(state)" lock_task)" = 0 ]; }
+    check "stuck: a reset opens it" until_ 180 open_again; until_ 60 reset_done
+    to_start_screen
 }
-good=0 offers=0 homes=0
-sh_ settings put global guppy_trial "$GUPPY_TRIAL"; echo "TRIAL $(sh_ settings get global guppy_trial)"
-keyguards=0
 for round in $(seq 1 14); do
     say "Restart $round"
     timeout 60 adb reboot; sleep 15
     timeout 300 adb wait-for-device; until_ 240 booted; until_ 120 answers
     wait_after_lock "restart"
     until_ 240 reset_done
-    sleep 6; if sh_ dumpsys window | grep -q "isKeyguardShowing=true"; then keyguards=$((keyguards + 1)); echo "keyguard is up"; fi
-    sh_ "logcat -d -s GuppyE2e" | grep -c "away with it" | sed "s/^/dismissed: /"
-    if until_ 30 on_top FilesActivity; then
-        good=$((good + 1)); [ $round -gt 1 ] || trace "GOOD for comparison" 70
-        sh_ input tap 20 400; sleep 1; sh_ input keyevent HOME
-        if until_ 20 on_top HomeActivity; then :; else homes=$((homes + 1)); trace "HOME DOES NOT COME (round $round)"; fi
-    else
-        offers=$((offers + 1)); trace "NOT OFFERED (round $round)"
-        sh_ input keyevent HOME; sleep 4; echo "after HOME: $(top)"; trace "after HOME" 12
-    fi
+    to_start_screen; sleep 6
+    check "no lock screen later either" no_keyguard
+    case $round in 1|6|11) wayout ;; esac
 done
-echo "RESULT $good offered, $offers not offered, home did not come $homes, keyguard $keyguards, trial $GUPPY_TRIAL"
 complete=yes

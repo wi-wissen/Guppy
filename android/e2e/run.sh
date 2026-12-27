@@ -184,6 +184,12 @@ to_start_screen() {
     sleep 1
     sh_ input keyevent HOME
     check "start screen in front" until_ 30 on_top HomeActivity
+    # Android's own lock screen may come late; it would stand between the pupil and the tablet.
+    check "no lock screen of Android" no_keyguard
+}
+no_keyguard() {
+    local said; said=$(sh_ "dumpsys window; dumpsys activity activities" | grep -oE '(is|m)KeyguardShowing=[a-z]+' | sort -u)
+    [ -n "$said" ] && ! grep -q '=true' <<<"$said"
 }
 
 say "Finish"
@@ -224,6 +230,8 @@ do_ lock >/dev/null
 locked() { [ "$(field "$(state)" locked_page)" = True ] && on_top HomeActivity; }
 check "lock page in front" until_ 20 locked
 sleep 2; shot 04-lock
+hasnot "no notice of Android lies over it" "$(sh_ dumpsys window windows)" 'ImmersiveModeConfirmation'
+has "Android takes the notice as read" "$(sh_ settings get secure immersive_mode_confirmations)" '^confirmed$'
 sh_ input keyevent HOME; sh_ input keyevent BACK; sh_ input keyevent APP_SWITCH
 sh_ am start -a android.settings.SETTINGS >/dev/null
 sleep 3

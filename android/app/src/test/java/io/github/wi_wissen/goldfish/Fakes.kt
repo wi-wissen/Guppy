@@ -70,6 +70,7 @@ class FakeDevice : DeviceControl {
         call("accessibility")
         return true
     }
+    override fun hideFullScreenNotice() = call("full_screen_notice")
     var accessibilityOn = true
     override fun isAccessibilityEnabled() = accessibilityOn
     var internetBlocked = false

@@ -25,7 +25,6 @@ import io.github.wi_wissen.goldfish.drives.DriveFile
 import io.github.wi_wissen.goldfish.drives.DrivePath
 import io.github.wi_wissen.goldfish.drives.DriveProblem
 import io.github.wi_wissen.goldfish.files.DriveDocumentsProvider
-import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.files.Uploads
 import io.github.wi_wissen.goldfish.ui.FileRow
 import io.github.wi_wissen.goldfish.ui.FolderActions
@@ -36,6 +35,11 @@ import io.github.wi_wissen.goldfish.ui.ServiceChoice
 import io.github.wi_wissen.goldfish.ui.SignInScreen
 import io.github.wi_wissen.goldfish.ui.SignInState
 import io.github.wi_wissen.goldfish.ui.SignedOutDialog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -109,8 +113,10 @@ class FakeServer : DriveFactory {
         override fun createFolder(path: DrivePath) { files[key(path)] = null }
         override fun delete(path: DrivePath) { files.keys.filter { it == key(path) || it.startsWith(key(path) + "/") }.forEach(files::remove) }
         override fun move(from: DrivePath, to: DrivePath) { files[key(to)] = files.remove(key(from)) }
-        override fun close() = Unit
+        override fun close() { closed++ }
     }
+
+    @Volatile var closed = 0
 }
 
 class TestApp : GoldfishApp() {
@@ -141,11 +147,7 @@ class FilesTest {
         app.server.files["$own/.goldfish.json"] = """{"style": "dark", "wallpaper": "../../evil"}""".toByteArray()
     }
 
-    /** The text of the refusal, null: signed in. */
-    private fun signIn(): Int? = runBlocking {
-        val answer = graph.files.signIn(graph.files.services[0], "mia", "right".toCharArray())
-        if (answer == SignInAnswer.Done) null else (answer as SignInAnswer.Refused).text
-    }
+    private fun signIn(): DriveProblem? = runBlocking { graph.files.signIn(graph.files.services[0], "mia", "right".toCharArray()) }
 
     private val provider by lazy { Robolectric.buildContentProvider(DriveDocumentsProvider::class.java).create(
             app.packageManager.resolveContentProvider(DriveDocumentsProvider.AUTHORITY, 0),
@@ -162,7 +164,7 @@ class FilesTest {
     fun `signing in and out`() {
         setUp()
         app.server.accept = false
-        assertEquals(R.string.drive_sign_in, signIn())
+        assertEquals(DriveProblem.SIGN_IN, signIn())
         assertNull(graph.files.session.value)
         assertEquals("the refused password is tried on no further drive", 1, app.server.tries)
         app.server.accept = true
@@ -199,7 +201,7 @@ class FilesTest {
         val end = System.currentTimeMillis() + 5_000
         while (graph.files.session.value != null && System.currentTimeMillis() < end) Thread.sleep(20)
         assertNull("the teacher disconnects them", graph.files.session.value)
-        assertEquals(R.string.files_locked, signIn())
+        assertEquals(DriveProblem.CLOSED, signIn())
         graph.blocks.set(Block.DRIVES, false, null)
         assertNull(signIn())
     }
@@ -245,12 +247,12 @@ class FilesTest {
         setUp()
         val answered = CountDownLatch(1)
         app.server.beforeConnect = { graph.files.end(); answered.countDown() } // what the reset does
-        assertEquals(R.string.drive_closed, signIn())
+        assertEquals(DriveProblem.CLOSED, signIn())
         assertEquals(0, answered.count)
         assertNull(graph.files.session.value)
         assertNull(graph.files.look.value)
         app.server.beforeConnect = { graph.blocks.set(Block.DRIVES, true, null) }
-        assertEquals(R.string.files_locked, signIn())
+        assertEquals(DriveProblem.CLOSED, signIn())
         assertNull(graph.files.session.value)
         graph.blocks.set(Block.DRIVES, false, null)
         app.server.beforeConnect = {}
@@ -299,6 +301,52 @@ class FilesTest {
     }
 
     private fun notices() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.map { it.extras.getString("android.text") }
+
+    @Test
+    fun `signing out and in goes on or is undone when the page is closed`() {
+        setUp()
+        fun until(what: String, condition: () -> Boolean) {
+            val end = System.nanoTime() + 10_000_000_000
+            while (!condition()) { assertTrue(what, System.nanoTime() < end); Thread.sleep(10) }
+        }
+        // A closed page cancels what it has started.
+        fun leaveDuring(work: suspend () -> Unit) = runBlocking { launch(start = CoroutineStart.UNDISPATCHED) { work() }.cancelAndJoin() }
+
+        assertNull(signIn())
+        val gate = CountDownLatch(1)
+        app.server.beforeWrite = { gate.await() }
+        save("neu")
+        closeArrives()
+        leaveDuring { graph.files.signOut() }
+        assertEquals("the upload is not cut off", "mia", graph.files.session.value?.user)
+        gate.countDown()
+        until("signed out afterwards") { graph.files.session.value == null }
+        assertEquals("neu", app.server.files["$own/Aufsatz.txt"]!!.decodeToString())
+
+        assertNull(signIn())
+        val never = CountDownLatch(1)
+        app.server.beforeWrite = { never.await() }
+        graph.files.waitMs = 300
+        save("zu spät")
+        closeArrives()
+        leaveDuring { graph.files.signOut() }
+        until("signed out although a transfer hangs") { graph.files.session.value == null }
+        never.countDown()
+
+        var asked = false
+        val answer = CountDownLatch(1)
+        app.server.closed = 0
+        app.server.beforeConnect = { asked = true; answer.await() }
+        runBlocking {
+            val page = CoroutineScope(Dispatchers.Default).launch { graph.files.signIn(graph.files.services[0], "mia", "right".toCharArray()) }
+            until("the server is asked") { asked }
+            page.cancel()
+            answer.countDown()
+            page.join()
+        }
+        assertNull(graph.files.session.value)
+        until("the unused connection is closed") { app.server.closed > 0 }
+    }
 
     @Test
     fun `nobody reads the name of a file of the person before`() {
@@ -391,7 +439,7 @@ class FilesTest {
     @Test
     @Config(qualifiers = "de-w600dp-h960dp-port-night-mdpi", application = TestApp::class)
     fun signInProblem() = shot("files-sign-in-problem-dark") {
-        SignInScreen(SignInState(services.drop(1), problem = "Benutzername oder Passwort ist falsch."), {}) { _, _, _ -> }
+        SignInScreen(SignInState(services.drop(1), problem = R.string.drive_sign_in), {}) { _, _, _ -> }
     }
 
     @Test fun drives() = shot("files-drives") {

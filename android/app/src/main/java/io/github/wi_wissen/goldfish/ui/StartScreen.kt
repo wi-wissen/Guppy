@@ -78,10 +78,6 @@ data class StartState(
     /** Who is signed in there, null: the guest. */
     val user: String? = null,
     val blocks: Set<Block> = emptySet(),
-    /** The desktop mode can be chosen. */
-    val desktop: Boolean = false,
-    /** So many of the apps, from the first on, stand in the taskbar. */
-    val pinned: Int = 5,
     val wallpaper: ImageBitmap? = null,
 )
 
@@ -93,7 +89,6 @@ class StartActions(
     val setLock: () -> Unit = {},
     val classroom: () -> Unit = {},
     val files: () -> Unit = {},
-    val desktop: (Boolean) -> Unit = {},
 )
 
 @Composable
@@ -118,7 +113,6 @@ fun StartScreen(state: StartState, actions: StartActions) {
                     BarButton(painterResource(R.drawable.ic_folder), stringResource(if (state.user == null) R.string.files_sign_in else R.string.files_title), actions.files)
                     Spacer(Modifier.weight(1f))
                 }
-                if (state.desktop) BarButton(painterResource(R.drawable.ic_desktop), stringResource(R.string.desktop_open)) { actions.desktop(true) }
                 BarButton(Icons.Filled.Refresh, stringResource(R.string.start_reset)) { asking = true }
                 BarButton(Icons.Filled.Settings, stringResource(R.string.admin_title), actions.admin)
             }

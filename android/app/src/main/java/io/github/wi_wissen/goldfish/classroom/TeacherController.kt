@@ -42,26 +42,14 @@ class TeacherController(private val context: Context, private val graph: AppGrap
         }
     }
 
-    /** False without a school key, and on a pupil tablet unless a teacher is signed in. */
+    /**
+     * False without a school key, on a pupil tablet, and while the teacher tablet has no screen lock: whoever finds
+     * it would lead the room.
+     */
     val isAvailable: Boolean
-        get() = permission() != null
+        get() = graph.config.settings()?.device?.role == DeviceRole.TEACHER && schoolKey() != null && graph.control.isScreenLockSet
 
     private fun schoolKey() = (graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.schoolKey
-
-    /** A fixed teacher tablet holds the school key. On others a teacher signs in at the school server. */
-    private fun permission(): TeacherPermission? {
-        val key = schoolKey() ?: return null
-        if (graph.config.settings()?.device?.role == DeviceRole.TEACHER) {
-            // Whoever finds a tablet without a screen lock would lead the room.
-            return if (graph.control.isScreenLockSet) TeacherPermission.WithSchoolKey(key) else null
-        }
-        val pass = graph.server.teacherPass.value ?: return null
-        return try {
-            TeacherPermission.WithCertificate(pass.key, pass.certificate.text, key.publicKeyLine())
-        } catch (_: IllegalArgumentException) {
-            null // the server signs with another school key
-        }
-    }
 
     @Synchronized
     fun open(): Classroom? {
@@ -69,10 +57,10 @@ class TeacherController(private val context: Context, private val graph: AppGrap
         pageOpen = true
         current.value?.let { return it }
         val device = graph.config.settings()?.device ?: return null
-        val permission = permission() ?: return null
+        val key = schoolKey() ?: return null
         val classroom = Classroom(
             ClassroomSettings(
-                permission = permission,
+                permission = TeacherPermission.WithSchoolKey(key),
                 ownName = device.name,
                 room = prefs.getString("room", null) ?: device.room,
                 webfilter = prefs.getString("webfilter", null)?.let(WebfilterSettings::parse) ?: WebfilterSettings.DEFAULT,

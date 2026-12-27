@@ -71,6 +71,8 @@ class Blocks(
         if (Block.INTERNET !in current.value) return
         Log.w("Guppy", "the internet block has fallen away")
         current.value -= Block.INTERNET
+        guard?.cancel() // it may be in the middle of its long pause
+        guard = null
         guardInternet()
     }
 

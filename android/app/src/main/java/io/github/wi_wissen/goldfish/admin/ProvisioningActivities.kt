@@ -2,28 +2,8 @@ package io.github.wi_wissen.goldfish.admin
 
 import android.app.Activity
 import android.app.admin.DevicePolicyManager
-import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
-import android.os.PersistableBundle
-import android.provider.Settings
-import androidx.activity.ComponentActivity
-import androidx.activity.addCallback
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.getValue
-import androidx.core.content.IntentCompat
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
-import io.github.wi_wissen.goldfish.graph
-import io.github.wi_wissen.goldfish.setup.qr.QrActions
-import io.github.wi_wissen.goldfish.setup.qr.QrSetupFlow
-import io.github.wi_wissen.goldfish.setup.qr.QrSetupScreen
-import io.github.wi_wissen.goldfish.setup.qr.QrState
-import io.github.wi_wissen.goldfish.ui.GuppyTheme
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 
 /** QR setup, step 1: Android asks for the kind of management. Always a fully managed device. */
 class ProvisioningModeActivity : Activity() {
@@ -41,58 +21,13 @@ class ProvisioningModeActivity : Activity() {
 }
 
 /**
- * QR setup, step 2, before Android's assistant ends. The QR code of the website brings a sealed configuration:
- * code and number are asked for here. Without one there is nothing to do yet, the configuration comes over USB.
+ * QR setup, step 2: Android lets the app apply its rules. The configuration arrives later, so there
+ * is nothing to apply yet; the start screen then says that the tablet still needs its setup.
  */
-class PolicyComplianceActivity : ComponentActivity() {
-    private var flow: QrSetupFlow? = null
-
+class PolicyComplianceActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val sealed = IntentCompat.getParcelableExtra(
-            intent, DevicePolicyManager.EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE, PersistableBundle::class.java,
-        )?.getString(CONFIGURATION)
-        if (sealed == null || graph.state.finished) return end()
-        enableEdgeToEdge()
-        // Leaving without an answer would make Android give up the setup and reset the tablet.
-        onBackPressedDispatcher.addCallback(this) { }
-        val flow = graph.qrSetup(sealed).also { flow = it }
-        val actions = QrActions(
-            enter = { code, number -> lifecycleScope.launch { flow.enter(code, number) } },
-            openFilesPage = ::openFilesPage,
-            useUsb = { lifecycleScope.launch { flow.useUsbInstead() } },
-        )
-        lifecycleScope.launch {
-            flow.state.first { it == QrState.Done }
-            end()
-        }
-        setContent {
-            val state by flow.state.collectAsStateWithLifecycle()
-            GuppyTheme { QrSetupScreen(state, actions) }
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        flow?.let { lifecycleScope.launch { it.returned() } }
-    }
-
-    private fun end() {
         setResult(RESULT_OK)
         finish()
-    }
-
-    private fun openFilesPage() {
-        val own = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", packageName, null))
-        try {
-            startActivity(own)
-        } catch (_: ActivityNotFoundException) {
-            startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) // the list of all apps
-        }
-    }
-
-    private companion object {
-        /** The key in the extras, see docs/SETUP-PROTOCOL.md. */
-        const val CONFIGURATION = "guppy"
     }
 }

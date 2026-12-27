@@ -40,8 +40,8 @@ jobs:
       fail-fast: false
       matrix:
         api: [36]
-        try: [1, 2]
-        trial: [feature, dismiss]
+        try: [1, 2, 3, 4]
+        trial: [final]
     env:
       GUPPY_API: 36
       GUPPY_TRIAL: ${{ matrix.trial }}
