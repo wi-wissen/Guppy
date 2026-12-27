@@ -37,6 +37,6 @@ Requirement by requirement: [SPEC-CHECK.md](SPEC-CHECK.md).
 
 Known problems:
 
-- "Show screen" on API 30: in two runs of `teacher.py` the class kept an old picture for 15 s after the teacher had
-  left the app. One cause is corrected in #21 (a last change that came too early was dropped); the first of the two runs
-  was without that code, so there may be a second cause.
+- "Show screen" on API 30: in runs of `teacher.py` the start screen came to the front when the recording started, and the
+  class kept seeing it. Likely cause: the invisible page that asks for the recording shared a task with the start screen.
+  It has its own in #21; `classroom.py` checks that an open app stays in front.
