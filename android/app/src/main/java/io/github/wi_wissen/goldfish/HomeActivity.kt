@@ -73,11 +73,18 @@ class HomeActivity : ComponentActivity() {
         val clear = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(clear, clear)
         onBackPressedDispatcher.addCallback(this) { } // there is nothing behind the home screen
-        followScreenRule()
+        if (isHome) followScreenRule()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, graph.blocks.active, changes()) { reset, _, _, _, _ -> reset }
-                    .collectLatest { if (it is ResetState.Idle) page.value = load() }
+                    .collectLatest {
+                        if (graph.state.finished && !isHome) {
+                            graph.showHome()
+                            finishAndRemoveTask()
+                        } else if (it is ResetState.Idle) {
+                            page.value = load()
+                        }
+                    }
             }
         }
         lifecycleScope.launch {
@@ -124,6 +131,9 @@ class HomeActivity : ComponentActivity() {
             }
         }
     }
+
+    /** Opened by hand from the app list before the setup, it is an ordinary window and gives way afterwards. */
+    private val isHome get() = intent.hasCategory(Intent.CATEGORY_HOME)
 
     override fun onStart() {
         super.onStart()

@@ -73,6 +73,7 @@ const de: Texts = {
     fileOk: "in Ordnung",
     fileProblems: (count) => (count === 1 ? "1 Problem" : `${count} Probleme`),
     line: (line) => `Zeile ${line}: `,
+    openDrives: (names) => `Ohne Verschlüsselung: ${names.join(", ")}. Bei dav:// kann jede:r im Netzwerk die Passwörter mitlesen. Besser davs:// verwenden, wenn der Server es anbietet.`,
     adminMissing: "admin.json mit dem Admin-Passwort fehlt noch.",
     fileNames: {
       "device.json": "Raum, Nummer und Rolle", "admin.json": "Admin-Passwort", "network.json": "WLAN",

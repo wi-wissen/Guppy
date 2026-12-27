@@ -42,9 +42,10 @@ class SiteTest(unittest.TestCase):
             site = pathlib.Path(directory)
             signer = site / "signer.sha256"
             signer.write_text("ab" * 32 + "\n")
-            result = site_releases.build("o/r", site, releases, lambda _, asset: self.files[asset], signer)
+            result = site_releases.build("o/r", site, releases, "https://example.org/guppy/", lambda _, asset: self.files[asset], signer)
             self.assertEqual(json.loads((site / "apk/releases.json").read_text()), result)
             self.assertEqual(result.pop("signer", None), "ab" * 32 if releases and result else None)
+            self.updates = {path.stem: json.loads(path.read_text()) for path in (site / "app").glob("*.json")}
             for channel, entry in result.items():
                 self.assertEqual((site / f"apk/guppy-{channel}.apk").read_bytes(), (site / "apk" / entry["file"]).read_bytes())
                 self.assertEqual((site / "apk" / entry["file"]).stat().st_size, entry["size"])
@@ -60,8 +61,22 @@ class SiteTest(unittest.TestCase):
     def test_old_candidate_is_left_out(self):
         self.assertEqual(self.build(self.release("v1.0.0-rc.3", True), self.release("v1.0.0")), {"stable": "1.0.0"})
 
+    def test_updates_of_the_app(self):
+        self.build(self.release("v1.1.0"), self.release("v1.2.0-rc.2", True))
+        self.assertEqual({name: update["version_code"] for name, update in self.updates.items()},
+                         {"stable": 1010099, "testing": 1020002})
+        self.assertEqual(self.updates["stable"], {
+            "version_name": "1.1.0", "version_code": 1010099, "url": "https://example.org/guppy/apk/guppy-1.1.0.apk",
+            "sha256": hashlib.sha256(b"apk of v1.1.0").hexdigest()})
+        # The candidate has become the stable version: tablets on "testing" get that.
+        self.build(self.release("v1.2.0-rc.2", True), self.release("v1.2.0"))
+        self.assertEqual(self.updates["testing"], self.updates["stable"])
+        self.build(self.release("v1.0.0-rc.1", True))
+        self.assertEqual(list(self.updates), ["testing"])
+
     def test_nothing_released(self):
         self.assertEqual(self.build(), {})
+        self.assertEqual(self.updates, {})
 
     def test_wrong_checksum(self):
         with self.assertRaises(SystemExit):
