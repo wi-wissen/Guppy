@@ -399,6 +399,7 @@ tap("Secret")
 check("the password of a website is asked for", sees("10.0.2.2 asks for a username and a password.", seconds=15), said())
 tap("Username")
 shell("input text mia; input keyevent KEYCODE_ENTER")  # leads to the password
+time.sleep(2)
 shell("input text geheim")
 shell("input keyevent KEYCODE_ENTER")
 check("and opens it", sees("Secret page", seconds=15), said())
