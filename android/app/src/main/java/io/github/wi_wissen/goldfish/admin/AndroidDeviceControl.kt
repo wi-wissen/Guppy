@@ -11,16 +11,20 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.UserManager
 import android.provider.Settings
+import android.util.Log
 import io.github.wi_wissen.goldfish.HomeActivity
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.InternetBlockService
 import io.github.wi_wissen.goldfish.config.Wifi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -233,11 +237,20 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         dpm.setAlwaysOnVpnPackage(admin, if (blocked) context.packageName else null, false)
         if (!blocked) context.stopService(Intent(context, InternetBlockService::class.java))
         runBlocking {
-            withTimeoutOrNull(VPN_TIMEOUT_MS) { InternetBlockService.isActive.first { it == blocked } }
+            withTimeoutOrNull(VPN_TIMEOUT_MS) {
+                InternetBlockService.isActive.first { it == blocked }
+                // Its rules count a moment later. Only then may a teacher read "blocked".
+                while (blocked && !leadsThroughVpn()) delay(50)
+            } ?: Log.w("Guppy", "the internet block took longer than expected")
         }
         val active = InternetBlockService.isActive.value
         if (blocked && !active) dpm.setAlwaysOnVpnPackage(admin, null, false)
         return active
+    }
+
+    private fun leadsThroughVpn(): Boolean {
+        val networks = context.getSystemService(ConnectivityManager::class.java)
+        return networks.getNetworkCapabilities(networks.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
     }
 
     override fun setSuspended(packages: List<String>, suspended: Boolean): List<String> {
