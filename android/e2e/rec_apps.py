@@ -49,7 +49,7 @@ def owner():
     code = apps.OWNER_CODE.replace("  public static class Admin extends", MORE + "  public static class Admin extends", 1).replace("      switch (what) {", "      switch (what) {" + CASES, 1)
     inside = """<activity android:name="@.Main" android:exported="true" android:launchMode="singleTask" android:label="Owner"><intent-filter><action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.HOME" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>
-        <activity android:name="@.Main$Ask" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:taskAffinity="ask" android:excludeFromRecents="true" android:exported="false" />
+        <activity android:name="@.Main$Ask" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:taskAffinity="org.example.ask" android:excludeFromRecents="true" android:exported="false" />
         <service android:name="@.Main$Cap" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <receiver android:name="@.Main$Boot" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter></receiver>
         <receiver android:name="@.Main$Do" android:exported="true" /><receiver android:name="@.Main$Admin" android:exported="true" android:permission="android.permission.BIND_DEVICE_ADMIN">

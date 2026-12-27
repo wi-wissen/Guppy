@@ -76,7 +76,8 @@ def step(name):
 adb("wait-for-device"); until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180); time.sleep(5)
 shell("svc power stayon true; wm dismiss-keyguard; settings put system screen_off_timeout 1800000")
 for apk in (rec_apps.owner(), apps.guest(GUEST), apps.guest(OTHER)):
-    print("INSTALL", "Success" in adb("install", "-r", apk), flush=True)
+    said = adb("install", "-r", apk); print("INSTALL", said.strip()[-300:], flush=True)
+    if "Success" not in said: raise SystemExit("not installed")
 print("OWNER", shell(f"dpm set-device-owner '{OWNER}/{OWNER}.Main$Admin' 2>&1").strip()[:200], flush=True)
 do("home"); shell("input keyevent KEYCODE_HOME"); time.sleep(3)
 OPS = "android:system_alert_window,android:project_media"
