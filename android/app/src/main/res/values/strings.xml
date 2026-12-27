@@ -103,6 +103,8 @@
     <string name="rule_recovery">Reset in the recovery menu: only the school’s Google accounts unlock the tablet</string>
     <string name="rule_recovery_none">No Google accounts in android.json, so a reset in the recovery menu frees the tablet</string>
     <string name="rule_recovery_unsupported">This tablet does not support the protection of the recovery menu</string>
+    <string name="rule_settings">Android\'s settings closed for pupils</string>
+    <string name="rule_settings_gaps">Android\'s settings are not closed completely</string>
     <string name="rule_safe_boot">Safe mode blocked</string>
     <string name="rule_users">New users blocked</string>
     <string name="rule_accounts">New accounts blocked</string>
@@ -126,6 +128,7 @@
     <string name="test_device_owner">Guppy is the device owner</string>
     <string name="test_capture">Screen capture starts without a question</string>
     <string name="test_accessibility">The accessibility service is running</string>
+    <string name="test_settings">Pupils do not get into Android\'s settings</string>
     <string name="test_network">Find the devices of the classroom</string>
     <string name="test_clear_apps">All listed apps were emptied</string>
     <string name="test_factory_reset">Reset is blocked in the settings and the recovery menu</string>

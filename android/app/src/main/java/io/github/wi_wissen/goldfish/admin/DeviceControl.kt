@@ -55,6 +55,9 @@ interface DeviceControl {
     /** Makes [wifi] the only saved network and turns Wi-Fi on. */
     fun setOnlyWifi(wifi: Wifi)
 
+    /** From Android 13 on nobody else can on a pupil tablet. Does nothing if it is on. */
+    fun turnOnWifi()
+
     /** Prepares [removeScreenLock]. Works at once while no screen lock is set. */
     fun isScreenLockTokenActive(): Boolean
     fun registerScreenLockToken(token: ByteArray): Boolean

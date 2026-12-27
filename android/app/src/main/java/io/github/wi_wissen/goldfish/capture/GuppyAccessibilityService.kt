@@ -10,7 +10,6 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import io.github.wi_wissen.goldfish.R
-import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.desktop.monitors
@@ -27,7 +26,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 class GuppyAccessibilityService : AccessibilityService() {
     val injector = InputInjector(this)
     private var overlay: ClassroomOverlay? = null
-    private val permissionPages by lazy { PermissionPages.of(this) }
     private val settingsPackage by lazy { graph.catalog.settingsPackage() }
     private var quietUntil = 0L
 
@@ -58,7 +56,7 @@ class GuppyAccessibilityService : AccessibilityService() {
         return (0 until all.size()).any { at ->
             all.valueAt(at).any { window ->
                 window.type == AccessibilityWindowInfo.TYPE_APPLICATION && window.isActive &&
-                    permissionPages.isPage(window.title?.toString()) { window.root?.packageName?.toString() }
+                    graph.permissionPages.isPage(window.title?.toString()) { window.root?.packageName?.toString() }
             }
         }
     }

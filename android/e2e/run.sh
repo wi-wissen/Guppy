@@ -284,6 +284,14 @@ sleep 2; check "the gear leads nowhere" until_ 10 led_back
 sleep 2; check "and stays closed" no_settings
 sh_ cmd statusbar collapse; sh_ input keyevent HOME; sleep 1
 sh_ settings put system screen_brightness_mode 0
+# Nobody but an admin can switch the Wi-Fi of a pupil tablet, so the app switches it on again.
+wifi_is() { [ "$(sh_ settings get global wifi_on)" = "$1" ]; }
+do_ admin >/dev/null; sh_ svc wifi disable; check "the Wi-Fi is off" until_ 15 wifi_is 0
+sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 2; sh_ input keyevent HOME; sleep 2
+sh_ input keyevent SLEEP; sleep 2; sh_ input keyevent WAKEUP
+check "and comes back when the screen goes on" until_ 20 wifi_is 1
+sleep 5; until_ 60 answers
+gaps=$(do_ gaps); if [ "$gaps" = "[]" ]; then ok "the admin sees no gap in this"; else bad "the admin sees no gap in this" "$gaps"; fi
 sh_ cmd statusbar expand-settings; sleep 3; before=$(sh_ settings get system screen_brightness)
 check "a pupil may change the brightness" tap_desc 'Display brightness'
 sleep 1; hasnot "and it changes" "$(sh_ settings get system screen_brightness)" "^$before\$"

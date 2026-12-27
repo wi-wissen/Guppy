@@ -17,8 +17,9 @@ import android.util.Log
 import android.view.Display
 import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
 import io.github.wi_wissen.goldfish.admin.DeviceControl
-import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.admin.OwnRight
+import io.github.wi_wissen.goldfish.admin.PermissionPages
+import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppCatalog
@@ -64,14 +65,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.random.Random
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** Builds the parts of the app once per process and connects them. */
 class AppGraph(
@@ -102,6 +103,24 @@ class AppGraph(
     /** Closed only in a session that has begun with a reset. */
     val settingsGuard = SettingsGuard(control, catalog::settingsPackage) {
         state.finished && state.lastResetBoot == bootCount() && isPupil()
+    }
+
+    val permissionPages = PermissionPages.of(context)
+
+    /** What keeps pupils from being shut out of Android's settings completely, in short technical words. */
+    fun settingsGaps(): List<String> = buildList {
+        if (GuppyAccessibilityService.instance.value == null) add("accessibility service")
+        addAll(permissionPages.missing())
+    }
+
+    /** On a pupil tablet nobody can switch the Wi-Fi on, so it must not stay off. */
+    private fun keepWifiOn() {
+        if (!settingsGuard.isClosed) return
+        try {
+            control.turnOnWifi()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Wi-Fi not switched on: ${e.javaClass.simpleName}")
+        }
     }
 
     private fun isPupil() = config.settings()?.device?.role == DeviceRole.PUPIL
@@ -168,6 +187,7 @@ class AppGraph(
         afterwards = {
             newSession.value = true
             settingsGuard.close()
+            keepWifiOn()
         },
     )
     val packages = AndroidPackages(context, policies)
@@ -202,6 +222,14 @@ class AppGraph(
                 override fun onReceive(context: Context, intent: Intent) = settingsGuard.open()
             },
             IntentFilter(Intent.ACTION_SHUTDOWN),
+        )
+        context.registerReceiver(
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    scope.launch { keepWifiOn() }
+                }
+            },
+            IntentFilter(Intent.ACTION_SCREEN_ON),
         )
         onUnlocked()
         desktop.start()
