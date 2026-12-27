@@ -31,11 +31,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,6 +60,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -316,11 +320,31 @@ private fun Bar(state: StartState, actions: StartActions, modifier: Modifier, re
             }
             if (state.appearance) BarButton(painterResource(R.drawable.ic_palette), stringResource(R.string.look_title), actions.appearance)
             if (state.desktop) BarButton(painterResource(R.drawable.ic_desktop), stringResource(R.string.desktop_open)) { actions.desktop(true) }
-            BarButton(rememberVectorPainter(Icons.Filled.Refresh), stringResource(R.string.start_reset), reset)
-            BarButton(rememberVectorPainter(Icons.Filled.Settings), stringResource(R.string.admin_title), actions.admin)
+            More(reset, actions.admin)
         }
     }
 }
+
+/** What is seldom needed. */
+@Composable
+private fun More(reset: () -> Unit, admin: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        BarButton(rememberVectorPainter(Icons.Filled.MoreVert), stringResource(R.string.start_more)) { open = true }
+        DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) {
+            MoreItem(Icons.Filled.Refresh, R.string.start_reset) { open = false; reset() }
+            MoreItem(Icons.Filled.Settings, R.string.admin_title) { open = false; admin() }
+        }
+    }
+}
+
+@Composable
+private fun MoreItem(icon: ImageVector, text: Int, onClick: () -> Unit) = DropdownMenuItem(
+    text = { Text(stringResource(text), style = MaterialTheme.typography.bodyLarge) },
+    onClick = onClick,
+    leadingIcon = { Icon(icon, null) },
+    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+)
 
 @Composable
 private fun BarButton(icon: Painter, text: String, onClick: () -> Unit) {

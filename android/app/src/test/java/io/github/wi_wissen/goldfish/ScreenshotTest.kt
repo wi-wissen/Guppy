@@ -173,6 +173,8 @@ class ScreenshotTest {
     fun resetAsksFirst() {
         var resets = 0
         compose.setContent { GuppyTheme { StartScreen(start, StartActions(reset = { resets++ })) } }
+        compose.onNodeWithText("Mehr").performClick()
+        compose.onNodeWithText("Geräte-Einrichtung").assertExists()
         compose.onNodeWithText("Zurücksetzen").performClick()
         compose.onNodeWithText("Tablet zurücksetzen?").assertExists()
         save("reset-dialog")

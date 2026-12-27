@@ -163,12 +163,13 @@ def wave(base, *parts):
 
 
 def goldfish(dark):
+    # Small and high enough to stand free between the clock and the apps, also in portrait, which shows x 780 to 1780.
     p = Picture("#24386A", "#0B1220") if dark else Picture("#DCE9FF", "#A9C6F5")
     p.glow(1850, 100, 1500, "#4B6CB8" if dark else "#FFFFFF", 0.55)
-    p.fill(cookie(1780, 560, 500, 12, 0.045, 8), "#2C4580" if dark else "#C3D8FC", "#1B2B4B" if dark else "#8FB4F0", shadow=0.16)
+    p.fill(cookie(1400, 400, 330, 12, 0.045, 8), "#2C4580" if dark else "#C3D8FC", "#1B2B4B" if dark else "#8FB4F0", shadow=0.16)
     p.fill(below(wave(1370, (60, 2100, 0.4), (24, 900, 1.8))), "#1B2B4B" if dark else "#7FA6E6", "#0F1829" if dark else "#5E8AD6", shadow=0.12)
     bubbles(p, [(2330, 330, 62), (2230, 190, 34), (2425, 180, 24), (640, 1060, 46), (560, 930, 24)], "#A9C2F5" if dark else "#FFFFFF", 0.5)
-    fish(p, 1830, 575, 235, "#F5821F", "#FFB000", "#E0600B" if dark else "#F06A10", "#1B2B4B")
+    fish(p, 1440, 385, 150, "#F5821F", "#FFB000", "#E0600B" if dark else "#F06A10", "#1B2B4B")
     return p
 
 

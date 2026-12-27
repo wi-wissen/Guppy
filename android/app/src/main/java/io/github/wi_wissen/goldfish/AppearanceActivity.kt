@@ -55,7 +55,7 @@ class AppearanceActivity : ComponentActivity() {
                     ::finish,
                     messages,
                     { picture, dark -> withContext(Dispatchers.IO) { pictures.thumbnail(picture, dark) } },
-                    graph.look::change,
+                    change = graph.look::change,
                 )
             }
         }

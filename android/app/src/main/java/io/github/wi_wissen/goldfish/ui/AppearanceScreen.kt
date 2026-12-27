@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -47,6 +48,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
@@ -92,6 +94,7 @@ import io.github.wi_wissen.goldfish.look.Look
 import io.github.wi_wissen.goldfish.look.Picture
 import io.github.wi_wissen.goldfish.look.Wallpapers
 import io.github.wi_wissen.goldfish.look.rgb
+import kotlin.math.roundToInt
 
 class AppearanceState(
     val choice: Choice,
@@ -101,7 +104,12 @@ class AppearanceState(
     /** How long the choice lasts. */
     @get:StringRes val lasts: Int = R.string.look_lasts_guest,
     val backdrop: Backdrop? = null,
+    /** Null: this tablet does not let us set them. */
+    val aids: Aids? = null,
 )
+
+/** Of the tablet, not of the person: both end with the reset. */
+data class Aids(val fontScale: Float = 1f, val magnification: Boolean = false)
 
 /** Light or dark, colour and wallpaper. Everything applies at once, so the page itself is the preview too. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,6 +119,7 @@ fun AppearanceScreen(
     onClose: () -> Unit,
     messages: SnackbarHostState = remember { SnackbarHostState() },
     thumbnail: suspend (Picture, Boolean) -> ImageBitmap? = { _, _ -> null },
+    setAids: (Aids) -> Unit = {},
     change: ((Choice) -> Choice) -> Unit,
 ) {
     Scaffold(
@@ -130,6 +139,7 @@ fun AppearanceScreen(
             val options: @Composable () -> Unit = {
                 Styles(state.choice.account.style) { style -> change { it.with(style) } }
                 Colors(state, change)
+                state.aids?.let { Reading(it, setAids) }
                 Pictures(state, thumbnail) { id -> change { it.withWallpaper(id) } }
                 Text(stringResource(state.lasts), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
@@ -319,6 +329,46 @@ private fun ColorSlider(value: Float, range: ClosedFloatingPointRange<Float>, la
         },
         track = { Box(Modifier.fillMaxWidth().height(16.dp).background(colors, CircleShape)) },
     )
+}
+
+private val FONT_SCALES = listOf(0.85f, 1f, 1.15f, 1.3f, 1.5f, 1.8f, 2f)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Reading(aids: Aids, set: (Aids) -> Unit) = Section(stringResource(R.string.look_reading)) {
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.extraLarge) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
+            val now = FONT_SCALES.indices.minBy { kotlin.math.abs(FONT_SCALES[it] - aids.fontScale) }
+            var step by remember(now) { mutableFloatStateOf(now.toFloat()) }
+            val label = stringResource(R.string.look_text_size)
+            val says = stringResource(R.string.look_percent, (FONT_SCALES[step.roundToInt()] * 100).roundToInt())
+            Row(Modifier.fillMaxWidth().clearAndSetSemantics { }, Arrangement.SpaceBetween) {
+                Text(label, style = MaterialTheme.typography.titleMedium)
+                Text(says, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+            }
+            // The whole tablet changes, so not before the finger is lifted.
+            Slider(
+                step, { step = it },
+                Modifier.semantics {
+                    contentDescription = label
+                    stateDescription = says
+                },
+                valueRange = 0f..FONT_SCALES.lastIndex.toFloat(),
+                steps = FONT_SCALES.size - 2,
+                onValueChangeFinished = { set(aids.copy(fontScale = FONT_SCALES[step.roundToInt()])) },
+            )
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(aids.magnification, role = Role.Switch) { set(aids.copy(magnification = it)) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                    Text(stringResource(R.string.look_magnify), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.look_magnify_text), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                }
+                Switch(aids.magnification, null)
+            }
+        }
+    }
 }
 
 private class Item(val id: String, val name: String, val picture: Picture)

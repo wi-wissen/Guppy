@@ -9,12 +9,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.classroom.Block
@@ -24,6 +26,7 @@ import io.github.wi_wissen.goldfish.config.Style
 import io.github.wi_wissen.goldfish.look.Choice
 import io.github.wi_wissen.goldfish.look.Look
 import io.github.wi_wissen.goldfish.look.Pictures
+import io.github.wi_wissen.goldfish.ui.Aids
 import io.github.wi_wissen.goldfish.ui.AppearanceScreen
 import io.github.wi_wissen.goldfish.ui.AppearanceState
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
@@ -90,6 +93,7 @@ class LookScreenshotTest {
     }
 
     private var choice by mutableStateOf(Choice())
+    private var aids by mutableStateOf<Aids?>(null)
 
     private fun page(first: Choice = Choice()) {
         choice = first
@@ -97,8 +101,9 @@ class LookScreenshotTest {
             val look = looks(choice)
             Themed(look) { dark ->
                 AppearanceScreen(
-                    AppearanceState(choice, look, null, R.string.look_lasts_person, pictures.backdrop(look.picture, dark)), {},
+                    AppearanceState(choice, look, null, R.string.look_lasts_person, pictures.backdrop(look.picture, dark), aids), {},
                     thumbnail = pictures::thumbnail,
+                    setAids = { aids = it },
                 ) { choice = it(choice) }
             }
         }
@@ -132,6 +137,26 @@ class LookScreenshotTest {
 
     @Test @Config(qualifiers = PORTRAIT, fontScale = 2f)
     fun startLargeText() = startShot("look-start-large-text", Choice(), start.copy(user = "mia.muster"))
+
+    @Test
+    fun reading() {
+        page()
+        compose.onNodeWithText("Lesbarkeit").assertDoesNotExist()
+        aids = Aids()
+        compose.onNodeWithText("Vergrößern durch dreimaliges Tippen").performScrollTo().performClick()
+        assertEquals(Aids(1f, true), aids)
+        compose.onNodeWithContentDescription("Schriftgröße").performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
+        compose.waitForIdle()
+        assertEquals(Aids(1.5f, true), aids)
+        save("look-appearance-reading")
+    }
+
+    @Test
+    fun more() {
+        compose.setContent { Themed(Look()) { StartScreen(start.copy(backdrop = pictures.backdrop(Look().picture, false)), StartActions()) } }
+        compose.onNodeWithText("Mehr").performClick()
+        save("look-start-more")
+    }
 
     @Test
     fun choosing() {

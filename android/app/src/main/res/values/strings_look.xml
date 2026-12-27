@@ -45,4 +45,9 @@
     <string name="wallpaper_stars">Starry sky</string>
     <string name="wallpaper_flowers">Flowers</string>
     <string name="wallpaper_jellyfish">Jellyfish</string>
+    <string name="look_reading">Reading</string>
+    <string name="look_text_size">Text size</string>
+    <string name="look_magnify">Magnify by tapping three times</string>
+    <string name="look_magnify_text">Tap three times anywhere, then move with two fingers. Tap three times again to go back.</string>
+    <string name="look_percent">%1$d %%</string>
 </resources>

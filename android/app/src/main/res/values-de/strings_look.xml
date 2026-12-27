@@ -45,4 +45,9 @@
     <string name="wallpaper_stars">Sternenhimmel</string>
     <string name="wallpaper_flowers">Blumen</string>
     <string name="wallpaper_jellyfish">Quallen</string>
+    <string name="look_reading">Lesbarkeit</string>
+    <string name="look_text_size">Schriftgröße</string>
+    <string name="look_magnify">Vergrößern durch dreimaliges Tippen</string>
+    <string name="look_magnify_text">Irgendwo dreimal tippen, dann mit zwei Fingern verschieben. Dreimal tippen führt zurück.</string>
+    <string name="look_percent">%1$d %%</string>
 </resources>
