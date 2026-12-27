@@ -51,6 +51,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -96,6 +97,8 @@ class AppGraph(
         removeScreenLock = policies::removeScreenLock,
         ownPackage = context.packageName,
     )
+    /** The tablet was emptied. The start screen begins the new session, even if it opens only after the reset. */
+    val newSession = MutableStateFlow(false)
     val reset = ResetController(
         scope = scope,
         state = state,
@@ -107,6 +110,7 @@ class AppGraph(
             kiosk.setScreenLocked(false)
             showHome()
         },
+        afterwards = { newSession.value = true },
     )
     val packages = AndroidPackages(context, policies)
     val updater = AppUpdater(

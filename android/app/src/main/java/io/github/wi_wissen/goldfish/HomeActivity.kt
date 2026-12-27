@@ -91,14 +91,16 @@ class HomeActivity : ComponentActivity() {
         lifecycleScope.launch {
             // What was copied must not reach the next pupil. Only the app in front may empty this.
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                graph.reset.status.first { it is ResetState.Running }
-                graph.reset.status.first { it is ResetState.Idle }
-                runCatching { getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
-                // A new session begins as in Goldfish OS: with the sign-in, which can be skipped.
-                val rule = graph.kiosk.screen.first { !it.covered }
-                if (graph.files.services.isNotEmpty() && !rule.pinned) {
+                graph.newSession.collect { isNew ->
+                    if (!isNew) return@collect
+                    runCatching { getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
+                    // A new session begins as in Goldfish OS: with the sign-in, which can be skipped.
+                    val rule = graph.kiosk.screen.first { !it.covered }
                     delay(300) // lock task mode ends first
-                    startActivity(Intent(this@HomeActivity, FilesActivity::class.java))
+                    graph.newSession.value = false // not before, or a window in between would swallow the sign-in
+                    if (graph.files.services.isNotEmpty() && !rule.pinned) {
+                        startActivity(Intent(this@HomeActivity, FilesActivity::class.java))
+                    }
                 }
             }
         }
