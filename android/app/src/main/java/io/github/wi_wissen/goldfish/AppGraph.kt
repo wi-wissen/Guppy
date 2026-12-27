@@ -278,7 +278,7 @@ class AppGraph(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
         // The lock page and the cover belong on every screen.
-        if (kiosk.screen.value.held || reset.status.value is ResetState.Running) desktop.showOnMonitor()
+        if (kiosk.screen.value.held || reset.status.value !is ResetState.Idle) desktop.showOnMonitor()
     }
 
     /**
