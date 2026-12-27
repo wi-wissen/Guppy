@@ -217,9 +217,9 @@ const en = {
     howTitle: "Add the dark design",
     howLead: "After a setup with a QR code there is no dark design. It can be added over USB, without a new setup:",
     how: [
-      "On the tablet, open “Device setup” and turn on “Allow USB debugging”.",
+      "On the tablet, open “Device setup” and turn on “Allow USB debugging”. If a kiosk is on, end it there first.",
       "Connect the cable, open the page “Set up a tablet” and click “Connect tablet”.",
-      "Tap “Allow” on the tablet.",
+      "Tap “Allow” on the tablet, without the tick at “Always allow from this computer”.",
       "Click “Add missing rights”. The tablet restarts.",
     ],
   },

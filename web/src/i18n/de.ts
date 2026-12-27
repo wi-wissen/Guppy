@@ -206,9 +206,9 @@ const de: Texts = {
     howTitle: "Dunkles Design nachrüsten",
     howLead: "Nach der Einrichtung mit QR-Code gibt es kein dunkles Design. Es lässt sich über USB nachrüsten, ohne das Tablet neu einzurichten:",
     how: [
-      "Am Tablet die „Geräte-Einrichtung“ öffnen und „USB-Debugging erlauben“ einschalten.",
+      "Am Tablet die „Geräte-Einrichtung“ öffnen und „USB-Debugging erlauben“ einschalten. Läuft ein Kiosk, ihn dort vorher beenden.",
       "Das Kabel anstecken, die Seite „Tablet einrichten“ öffnen und „Tablet verbinden“ anklicken.",
-      "Am Tablet „Zulassen“ antippen.",
+      "Am Tablet „Zulassen“ antippen, ohne Haken bei „Von diesem Computer immer zulassen“.",
       "„Fehlende Rechte ergänzen“ anklicken. Das Tablet startet neu.",
     ],
   },

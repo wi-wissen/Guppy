@@ -148,4 +148,8 @@ which holds until the next restart. The installer then
 3. gives only the missing ones and reads them again,
 4. restarts the tablet with `reboot`, also if nothing was missing. With the start the app locks USB debugging again.
 
+Between the start and the moment the app applies its rules, adb is still open, but only to a computer that was allowed for
+good: therefore the page asks not to tick "Always allow from this computer". In a kiosk Android may not show its question
+(not measured), so the kiosk has to end first.
+
 It installs nothing, sends no file and does not call the finish. A pupil tablet is emptied by the restart, as by every one.
