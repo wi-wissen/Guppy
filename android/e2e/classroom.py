@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """A teacher for the emulator test: signs in with OpenSSH as Goldfish OS does and tries every command.
 
-    classroom.py KEY DEVICE TEST-APP     (called by run.sh; "adb forward tcp:47100 tcp:47100" must be set)
+    classroom.py KEY DEVICE TEST-APP [crash]     (called by run.sh; "adb forward tcp:47100 tcp:47100" must be set)
 
+"crash": only what happens to the internet block when the app dies.
 Prints "ok" and "FAIL" lines as run.sh does. Only the standard library is needed.
 """
 import http.server
@@ -16,6 +17,7 @@ import threading
 import time
 
 KEY, DEVICE, TEST_APP = sys.argv[1:4]
+CRASH = sys.argv[4:] == ["crash"]
 APP = "io.github.wi_wissen.goldfish"
 
 
@@ -213,6 +215,79 @@ if not check("the tablet lets the school key in and proves its name", until(lamb
     control.process.kill()
     print("      " + control.process.stderr.read(2000).decode(errors="replace"))
     sys.exit(1)
+class Neighbour(http.server.BaseHTTPRequestHandler):
+    """Refuses every request, which is an answer too, and remembers when one came from the "internet"."""
+    arrived = []
+
+    def handle_one_request(self):
+        if self.client_address[0] == OUTSIDE_ADDRESS:
+            Neighbour.arrived.append(time.monotonic())
+        super().handle_one_request()
+
+    def log_message(self, *_):
+        pass
+
+
+OUTSIDE_ADDRESS = "198.51.100.7"
+neighbour = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Neighbour)
+threading.Thread(target=neighbour.serve_forever, daemon=True).start()
+NEIGHBOUR = ("10.0.2.2", neighbour.server_port)  # this computer, as the emulator sees it
+check("the school network answers", until(lambda: reaches(*NEIGHBOUR), 20), last_answer + shell("ip route"))
+# An address outside every private network that leads to this computer as well, so the test needs no internet.
+# 198.51.100.0/24 is reserved for documentation.
+OUTSIDE = (OUTSIDE_ADDRESS, neighbour.server_port)
+subprocess.run(["sudo", "-n", "ip", "address", "replace", OUTSIDE[0] + "/32", "dev", "lo"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+outside = check("a public address answers", until(lambda: reaches(*OUTSIDE), 20), last_answer)
+
+
+def crash_while_blocked():
+    if not check("internet blocked", control.becomes("internet", True), control.state):
+        return
+    # On the tablet itself, because adb goes away for a moment when the app starts again.
+    loop = f'end=$(($(date +%s) + 40)); while [ $(date +%s) -lt $end ]; do printf "GET / HTTP/1.0\\r\\n\\r\\n" | timeout 1 nc -w 1 {OUTSIDE[0]} {OUTSIDE[1]}; done'
+    for _ in range(4):
+        subprocess.Popen(["adb", "shell", f"setsid su 2000,2000,3003 sh -c '{loop}' >/dev/null 2>&1 &"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(4)
+    before = [at for at in Neighbour.arrived if at > started]
+    check("nothing gets out before", not before, before)
+    old, killed = shell(f"pidof {APP}").strip(), time.monotonic()
+    shell(f"kill -9 {old}")
+    time.sleep(30)
+    came = [round(at - killed, 2) for at in Neighbour.arrived if at > killed]
+    print(f"note  {len(came)} requests got out after the app had died{f', the last one after {came[-1]} s' if came else ''}")
+    check("the block outlives the app", not came, came[:20])
+
+    def again():
+        now = shell(f"pidof {APP}").strip()
+        return now.isdigit() and now != old
+
+    if not until(again, 60):
+        adb("kill-server")
+        until(again, 60)
+    adb("forward", "tcp:47100", "tcp:47100")
+    time.sleep(12)  # it closes USB debugging, and the test opens it again
+    until(again, 60)
+    adb("root")
+    time.sleep(3)
+    adb("wait-for-device")
+    adb("forward", "tcp:47100", "tcp:47100")
+    for _ in range(6):
+        second = Control()
+        if second.becomes("internet", True, 10):
+            break
+        second.process.kill()
+    check("the teacher sees the block again", second.state.get("internet") is True, second.state)
+    second.send(cmd="internet", on=False)
+    check("and can lift it", second.becomes("internet", False) and until(lambda: reaches(*OUTSIDE), 20), second.state)
+
+
+if CRASH:
+    if outside:
+        started = time.monotonic() + 1
+        control.send(cmd="internet", on=True)
+        crash_while_blocked()
+    sys.exit(0)
+
 state = control.state
 check("it says that it is Android", state.get("platform") == "android", state)
 check("room and seat", (state.get("room"), state.get("seat")) == ("e2e", "01"), state)
@@ -228,15 +303,6 @@ check("lock", until(held) and control.becomes("locked", True), control.state)
 control.send(cmd="unlock")
 check("unlock", until(lambda: not inside("locked_page")) and control.becomes("locked", False), control.state)
 
-neighbour = http.server.ThreadingHTTPServer(("0.0.0.0", 0), http.server.BaseHTTPRequestHandler)
-threading.Thread(target=neighbour.serve_forever, daemon=True).start()
-NEIGHBOUR = ("10.0.2.2", neighbour.server_port)  # this computer, as the emulator sees it
-check("the school network answers", until(lambda: reaches(*NEIGHBOUR), 20), last_answer + shell("ip route"))
-# An address outside every private network that leads to this computer as well, so the test needs no internet.
-# 198.51.100.0/24 is reserved for documentation.
-OUTSIDE = ("198.51.100.7", neighbour.server_port)
-subprocess.run(["sudo", "-n", "ip", "address", "replace", OUTSIDE[0] + "/32", "dev", "lo"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-outside = check("a public address answers", until(lambda: reaches(*OUTSIDE), 20), last_answer)
 control.send(cmd="internet", on=True)
 if check("internet blocked", control.becomes("internet", True), control.state):
     if outside:

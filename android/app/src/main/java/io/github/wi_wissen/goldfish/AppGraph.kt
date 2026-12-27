@@ -85,7 +85,7 @@ class AppGraph(
         catalog.isInstalled(it)
     }
 
-    val blocks = Blocks(control, state, ::bootCount, catalog::browsers, context.packageName)
+    val blocks = Blocks(control, state, ::bootCount, catalog::browsers, context.packageName, scope)
 
     private val resetSteps = ResetSteps(
         control = control,

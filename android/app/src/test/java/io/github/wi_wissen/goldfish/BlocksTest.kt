@@ -7,10 +7,15 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wi_wissen.goldfish.classroom.AndroidJpeg
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.classroom.Blocks
+import io.github.wi_wissen.goldfish.classroom.InternetProbe
 import io.github.wi_wissen.goldfish.classroom.PublicRoutes
 import io.github.wi_wissen.goldfish.classroom.WebfilterSettings
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -29,7 +34,15 @@ class BlocksTest {
     private val state = LocalState(ApplicationProvider.getApplicationContext<Context>())
     private val device = FakeDevice().apply { installed = mutableSetOf(Blocks.LOCALSEND) }
     private var boot = 1
-    private fun blocks() = Blocks(device, state, { boot }, { listOf(Blocks.CHROME, "org.mozilla.firefox", "own") }, "own")
+    private fun blocks() = Blocks(device, state, { boot }, { listOf(Blocks.CHROME, "org.mozilla.firefox", "own") }, "own", scope)
+    private val scope = CoroutineScope(Dispatchers.Default)
+
+    @After fun stop() = scope.cancel()
+
+    private fun until(what: String, condition: () -> Boolean) {
+        repeat(500) { if (condition()) return else Thread.sleep(10) }
+        assertTrue(what, condition())
+    }
 
     @Test
     fun `the internet is everything but the school network`() {
@@ -104,6 +117,68 @@ class BlocksTest {
             assertTrue(active.value.isEmpty())
         }
         assertFalse(UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA in device.restrictions)
+    }
+
+    @Test
+    fun `an internet block that falls away is not claimed and comes back`() {
+        val blocks = blocks()
+        assertTrue(blocks.set(Block.INTERNET, true, null))
+        device.blockFails = true
+        device.loseInternetBlock()
+        assertFalse("at once", Block.INTERNET in blocks.active.value)
+        device.blockFails = false
+        until("set again") { Block.INTERNET in blocks.active.value && device.internetBlocked }
+        assertFalse(blocks.set(Block.INTERNET, false, null))
+        device.loseInternetBlock()
+        Thread.sleep(800)
+        assertFalse("lifted stays lifted", device.internetBlocked)
+    }
+
+    @Test
+    fun `a block that never takes effect is undone`() {
+        device.blockFails = true
+        val blocks = blocks()
+        assertFalse(blocks.set(Block.INTERNET, true, null))
+        assertEquals("set and undone", 2, device.calls.count { it == "internet_blocked" })
+        assertTrue(blocks.active.value.isEmpty())
+    }
+
+    @Test
+    fun `after a crash of the app the internet block is proven before it is claimed`() {
+        blocks().set(Block.INTERNET, true, null)
+        device.blockFails = true
+        val next = blocks()
+        next.restore()
+        assertFalse(Block.INTERNET in next.active.value)
+        device.blockFails = false
+        until("proven") { Block.INTERNET in next.active.value }
+    }
+
+    @Test
+    fun `the tunnel answers a probe and nothing else`() {
+        val nonce = ByteArray(16) { it.toByte() }
+        fun packet(to: Int = 1, port: Int = 9, protocol: Int = 17, data: ByteArray = nonce) = java.nio.ByteBuffer.allocate(28 + data.size)
+            .put(0x45).put(0).putShort((28 + data.size).toShort()).putInt(0).put(64).put(protocol.toByte()).putShort(0)
+            .put(byteArrayOf(192.toByte(), 0, 2, 1)).put(byteArrayOf(198.toByte(), 51, 100, to.toByte()))
+            .putShort(40_000.toShort()).putShort(port.toShort()).putShort((8 + data.size).toShort()).putShort(0).put(data).array()
+        val answer = InternetProbe.answer(packet().copyOf(2_000), 44)!!
+        assertEquals(44, answer.size)
+        assertEquals("198.51.100.1 to 192.0.2.1", listOf(198, 51, 100, 1, 192, 0, 2, 1), answer.slice(12..19).map { it.toInt() and 255 })
+        assertEquals("back to the port it came from", listOf(0, 9, 0x9c, 0x40), answer.slice(20..23).map { it.toInt() and 255 })
+        assertEquals(nonce.map { it.toInt() xor 0x5a }, answer.drop(28).map { it.toInt() })
+        var sum = 0
+        for (at in 0 until 20 step 2) sum += (answer[at].toInt() and 255 shl 8) + (answer[at + 1].toInt() and 255)
+        assertEquals("checksum of the header", 0xffff, (sum and 0xffff) + (sum ushr 16))
+        listOf(packet(to = 2), packet(port = 53), packet(protocol = 6), packet(data = ByteArray(15)), ByteArray(10), ByteArray(44) { 0x60 })
+            .forEach { assertNull(InternetProbe.answer(it, it.size)) }
+    }
+
+    @Test
+    fun `only packets in a row prove the block`() {
+        val results = ArrayDeque(listOf(true, true, true, true, false, true, true, true, true, true))
+        assertTrue(InternetProbe.await(5_000) { results.removeFirst() })
+        assertTrue(results.isEmpty())
+        assertFalse(InternetProbe.await(300) { false })
     }
 
     @Test
