@@ -37,7 +37,7 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Android's own file app is to show the drives, Guppy's page is the way out where it is missing. Not Material Files: its FTP server
   gave files away without a password, and an account of one's own got past the block.
 - 2026-12-27: The battery and deep sleep were never tested; the emulators are always awake. Being looked into now, together with faster tests.
-- 2026-12-27: Tablets fetch their apps from the school server, or from each other through one tablet that keeps them (#46). The server side is a
+- 2026-12-27: Tablets fetch their apps from the school server or its caches (#46). The server side is a
   draft in goldfish-os (8). A Windows server and Nextcloud are untested.
 - 2026-12-27: A website can be the only allowed app; it opens in Guppy's own window and never lets the browser in (#48, #91, #93).
 - 2026-12-27: Android 17 cannot be tested yet: with software graphics Google's emulator lacks a function every image of it needs.
