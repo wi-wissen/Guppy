@@ -157,7 +157,7 @@ The emulator has no Wi-Fi Direct. With one Samsung tablet and one projector, abo
 - `projector/Projector.kt`: whether the tablet offers it, which page opens, the name of the connected projector, and disconnecting. No tile yet (track D).
 - A page before it that says what the class will see, and that ends the connection while there is one.
 - "Bildschirm zeigen" asks first and names the projector it ends. That any recording ends it is read in Android's code, not seen.
-- The pictures of pupils are covered on every second display, by cable too, until "Trotzdem zeigen". Names, seats and signs stay visible: without them nobody can lead the class at the projector.
+- The pictures of pupils are covered on every second display, by cable too, and while "Bildschirm zeigen" puts the page on the tablets of the class, until "Trotzdem zeigen". Names, seats and signs stay visible: without them nobody can lead the class at the projector.
 - The classroom page leaves no picture in the recent apps, from Android 13 on.
 - Pupils: `DISALLOW_WIFI_DIRECT` from Android 13 on.
 

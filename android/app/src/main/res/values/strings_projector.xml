@@ -8,7 +8,7 @@
     <string name="projector_disconnect">Disconnect</string>
     <string name="projector_ends_title">Disconnect the projector?</string>
     <string name="projector_ends_text">Android cannot send to the projector and to the tablets of the class at the same time. The connection to %1$s ends.</string>
-    <string name="pictures_covered">The pictures of the pupils are covered because a second display is connected.</string>
+    <string name="pictures_covered">The pictures of the pupils are covered because the class can see this screen.</string>
     <string name="pictures_covered_show">Show anyway</string>
     <string name="picture_covered">Picture covered</string>
 </resources>

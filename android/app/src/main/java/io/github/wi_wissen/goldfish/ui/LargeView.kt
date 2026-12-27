@@ -74,7 +74,7 @@ data class LargeViewState(
     val mayControl: Boolean = true,
     /** The device setup is open over there. */
     val secluded: Boolean = false,
-    /** A second display is connected: no picture of a pupil. */
+    /** The class can see this page: no picture of a pupil. */
     val covered: Boolean = false,
 )
 

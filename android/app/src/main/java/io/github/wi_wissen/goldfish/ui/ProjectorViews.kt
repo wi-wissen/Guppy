@@ -53,7 +53,7 @@ fun ShowEndsProjectorDialog(name: String, onShow: () -> Unit, onClose: () -> Uni
     )
 }
 
-/** Above the classroom page while a second display is connected: why the pictures of the pupils are covered. */
+/** Above the classroom page while the class can see it, on a second display or by "Bildschirm zeigen": why the pictures of the pupils are covered. */
 @Composable
 fun PicturesCovered(onShow: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer) {

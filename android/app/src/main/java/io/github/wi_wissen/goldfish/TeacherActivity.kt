@@ -101,8 +101,9 @@ class TeacherActivity : ComponentActivity() {
         val show by classroom.show.state.collectAsStateWithLifecycle()
         val messages = remember { SnackbarHostState() }
         val second by graph.projector.secondDisplay.collectAsStateWithLifecycle()
-        var uncovered by remember(second) { mutableStateOf(false) } // forgotten with the display and with the page
-        val covered = second && !uncovered
+        val seen = second || show.active // on a projector, or on the tablets of the class
+        var uncovered by remember(seen) { mutableStateOf(false) } // forgotten as soon as nobody looks on, and with the page
+        val covered = seen && !uncovered
         val resources = LocalResources.current
         LaunchedEffect(classroom) {
             classroom.events.collect { event ->

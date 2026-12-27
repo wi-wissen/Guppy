@@ -180,7 +180,7 @@ fun ClassroomScreen(
     showing: Boolean,
     actions: ClassroomActions,
     messages: SnackbarHostState = remember { SnackbarHostState() },
-    /** A second display is connected: no pictures of pupils. */
+    /** The class can see this page: no pictures of pupils. */
     covered: Boolean = false,
     pictureOf: @Composable (ClassroomDevice) -> ImageBitmap? = { it.decoded() },
 ) {
