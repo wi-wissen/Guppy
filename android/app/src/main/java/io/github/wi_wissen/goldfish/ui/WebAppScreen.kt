@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toArgb
@@ -145,13 +148,15 @@ private fun Problem(problem: PageProblem, actions: WebAppActions) {
 private fun SignInDialog(host: String, actions: WebAppActions) {
     var user by remember(host) { mutableStateOf("") }
     var password by remember(host) { mutableStateOf("") }
+    val first = remember { FocusRequester() }
     AlertDialog(
         onDismissRequest = actions.cancelSignIn,
         title = { Text(stringResource(R.string.web_sign_in)) },
         text = {
+            LaunchedEffect(host) { first.requestFocus() } // in here: the dialog is a window of its own
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.web_sign_in_text, host))
-                OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.files_user)) }, singleLine = true, keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next))
+                OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth().focusRequester(first), label = { Text(stringResource(R.string.files_user)) }, singleLine = true, keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next))
                 OutlinedTextField(
                     password,
                     { password = it },

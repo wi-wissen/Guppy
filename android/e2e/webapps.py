@@ -397,7 +397,7 @@ upload("a file can be chosen and sent")
 fresh_start()
 tap("Secret")
 check("the password of a website is asked for", sees("10.0.2.2 asks for a username and a password.", seconds=15), said())
-tap("Username")
+time.sleep(1)
 shell("input text mia; input keyevent KEYCODE_ENTER")  # leads to the password
 time.sleep(2)
 shell("input text geheim")
