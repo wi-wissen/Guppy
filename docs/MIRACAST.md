@@ -12,11 +12,13 @@ A finding of 27 December 2026. Nothing is built. The maintainer's projectors spe
 ## Result
 
 1. **It depends on the tablet, not on Guppy.** Android has Miracast built in but switched off; each maker decides **[C]**. An app cannot add it: connecting needs a right only the system has (`CONFIGURE_WIFI_DISPLAY`) **[C]**.
-2. **Teacher tablets: a button "Auf Beamer zeigen"** that opens the maker's page. Little work. It is shown only where the tablet can do it.
+2. **Teacher tablets: a tile "Auf Beamer zeigen"** in Guppy's own quick settings (track D). It opens the maker's page and is shown only where the tablet can do it. Android has no way for an app to open the bare choice
+   of projectors; Samsung perhaps does.
 3. **Pupils' tablets: no.** The teacher watches the pupil's screen in full on the teacher's tablet, and that one is on the projector. This needs no new right and no uninvited picture can appear.
-4. **One collision:** Android does not mirror and record at the same time. "Bildschirm zeigen" from a teacher's tablet to the class and the projector exclude each other, see below.
-5. **AirPlay: no.** Android cannot send it, and we should not build it.
-6. **A cable stays the safest way** where the tablet gives a picture over USB-C. Not every tablet does **[?]**.
+4. **The reset has to end the mirroring.** Teachers share tablets, and otherwise the next person is on the projector. The name of a projector stays behind, see below.
+5. **One collision:** Android does not mirror and record at the same time. "Bildschirm zeigen" from a teacher's tablet to the class and the projector exclude each other, see below.
+6. **AirPlay: no.** Android cannot send it, and we should not build it.
+7. **A cable stays the safest way** where the tablet gives a picture over USB-C. Not every tablet does **[?]**.
 
 ## Which makers
 
@@ -47,7 +49,15 @@ What is left is a wrong "yes". So the button's page says what to do if no projec
 - **Samsung:** users of kiosk software report `com.samsung.android.smartmirroring/.CastingActivity`; on some tablets it was not found ([SOTI](https://pulse.soti.net/community/thread/aebc2976-1f38-4064-b630-1259e8b1001c)) **[S]**. Undocumented, so it may break with any update, and it may
   refuse to be opened by an app **[?]**. Order: Samsung's page, Android's page, otherwise an explanation with Samsung's way (quick settings, "Smart View").
 
-"Nothing around it" holds only for a page like Samsung's. Android's page is part of the settings app, with a way back into it. For teachers that is no problem.
+### Only the choice of the projector, nothing around it
+
+Asked for because the tile comes down over every app and teachers share their tablets.
+
+- **Android's own small dialog cannot be opened by an app.** It belongs to the tile "Cast" in Android's quick settings; that tile has no address to call, and the dialog's code works only with the system's right
+  **[C]**. Building the list ourselves fails for the same reason: searching and connecting both need that right **[C]**.
+- **Samsung:** `CastingActivity` may be exactly that dialog, since kiosk software shows it alone **[S]**. This is the best candidate, and the first thing to try on a real tablet.
+- **Everywhere else** it is a page of the settings app. Guppy can fence it in: the tile opens this one page, and the accessibility service, which already leads pupils away from settings pages **[G]**, leads back as soon as another page
+  of the settings appears, and at the latest after some minutes. Up to Android 14, if the settings of shared teacher tablets are closed too, they have to be opened for that time, because there the whole app is suspended **[G]**.
 
 ## Do our own rules stand in the way?
 
@@ -81,12 +91,25 @@ What this means:
 
 **Desktop mode:** Guppy takes a display for presentations as a monitor and opens its taskbar there if `desktop_mode` is on **[G]**. A projector over Miracast may count as one **[?]**: then it would show the desktop and not the tablet. To be tried; if so, Guppy should leave displays of the type Wi-Fi alone.
 
+## What stays after the reset
+
+| What | Android's own way | Samsung |
+| --- | --- | --- |
+| **The connection itself** | stays until somebody ends it. A restart ends it **[?]**; a reset without a restart does not **[?]** | the same **[?]** |
+| **The projector's name and address** | Android remembers every projector once connected, in a file of the system **[C]**. Forgetting needs the system's right **[C]**, so Guppy cannot remove it | perhaps in the data of the Smart View app. Guppy could empty that app **[?]** |
+| **The pairing of Wi-Fi Direct** | kept by Android's Wi-Fi **[?]** | the same **[?]** |
+
+- **It says nothing about a person,** only which projectors this tablet has seen, for example "Beamer Raum 204". That is acceptable for a school's tablet. The one gap: a projector at home would be named there too.
+- **It may save the next person the PIN [?].** So the next person could reach a projector that asked for a PIN the first time. A teacher may; for pupils it is one more reason for "off".
+- **The reset must cut the connection.** Any app may do that: Android asks for no right to disconnect **[C]**. Guppy selects the tablet's own screen again (`MediaRouter`, public), and if that does not work, starting a recording for a moment ends it as
+  well **[C]**. The same goes for "Abmelden" and for the lock page of a teacher's tablet. Whether Samsung's Smart View follows either way: **[?]**
+
 ## Proposal
 
-**Teacher's tablet.** A button "Auf Beamer zeigen" on the classroom page. First a short page of our own:
+**Teacher's tablet.** A tile "Auf Beamer zeigen" in Guppy's quick settings. While it is connected the tile is lit and ends the mirroring with one touch. Before connecting, a short page of our own:
 
 - "Alles auf diesem Bildschirm ist dann für die Klasse zu sehen, auch die Übersicht mit den Bildschirmen der Schüler und Benachrichtigungen."
-- "Weiter" opens the maker's page. Ending it is done there or on the projector.
+- "Weiter" opens the choice of the projector.
 
 As long as a wireless display is connected, "Bildschirm zeigen" asks first.
 
@@ -117,15 +140,16 @@ The maintainer's own project: [wi-wissen/CometCast](https://github.com/wi-wissen
 
 The emulator has no Wi-Fi Direct. With one Samsung tablet and one projector, about an hour:
 
-1. Do the three questions above give the right answer? Which page opens, and does it open from an app?
+1. Do the three signs above give the right answer? Does Samsung's dialog open from an app, and alone?
 2. Does the classroom stay connected, and how fast is the Wi-Fi during mirroring?
 3. "Bildschirm zeigen" while the projector runs, and the other way round.
 4. Does the desktop mode start on the projector?
 5. A pupil's tablet with `DISALLOW_WIFI_DIRECT`: is Smart View closed?
-6. The same with the tablet the school really wants to buy.
+6. After a reset: is the projector free, is it still in the list, and does it ask for the PIN again?
+7. The same with the tablet the school really wants to buy.
 
 ## Next steps, if the maintainer agrees
 
 1. Now, without a device: `DISALLOW_WIFI_DIRECT` for pupils, one line and a test that Android accepts it.
-2. The button, its page and the question before "Bildschirm zeigen", as a draft, marked as not tried.
+2. The tile (with track D), the page before it, the question before "Bildschirm zeigen", and the end of the mirroring at the reset, as a draft, marked as not tried.
 3. The hour with a real tablet. Before that nothing about it in the README or on the website.
