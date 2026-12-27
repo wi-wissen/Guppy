@@ -18,7 +18,7 @@ const GEO = "org.geogebra.android";
 const SUITE = "org.geogebra.android.calculator.suite";
 const start: Layout = {
   dock: ["a.b", "https://anton.app"], grid: ["c.d", { folder: "Mathe", items: [GEO, "e.f"] }, "g.h"], allApps: true, sets: [{ name: "Test", items: [GEO] }],
-  kiosk: { enabled: false, items: [] },
+  kiosk: { enabled: false, items: [] }, notifying: [],
 };
 
 describe("the file", () => {
@@ -47,6 +47,17 @@ describe("the file", () => {
     expect(all.map((it) => [it.label, inKiosk(it)])).toEqual([
       ["GeoGebra Graphing Calculator", true], ["ANTON", true], ["meet.example.org", false], ["Plan", true], ["other.example.org", false],
     ]);
+  });
+
+  it("ticks the notifications of single apps, also without a start screen", () => {
+    const before = file({ version: 1, apps: [{ package: "a.b", source: "fdroid", notifications: true }, { package: "c.d", source: "fdroid", notifications: false }, { package: "e.f", source: "fdroid" }] });
+    const layout = readLayout(before)!;
+    expect(layout.notifying).toEqual(["a.b"]);
+    const after = writeLayout(before, { ...layout, notifying: ["e.f"] });
+    expect(json(after).apps).toEqual([{ package: "a.b", source: "fdroid" }, { package: "c.d", source: "fdroid", notifications: false }, { package: "e.f", source: "fdroid", notifications: true }]);
+    expect(checkFile("android.json", after)).toEqual([]);
+    // A QR code without the start screen keeps them.
+    expect(json(withoutLayout(writeLayout(after, { ...start, notifying: ["e.f"] })))).toEqual(json(after));
   });
 
   it("is refused with a problem", () => {

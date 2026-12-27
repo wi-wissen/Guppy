@@ -189,6 +189,16 @@ test("a single website can be the kiosk, but only one of the school", async ({ p
   await expect(page.getByTestId("save")).toBeDisabled();
 });
 
+test("allows notifications per app, off for every app at first", async ({ page }) => {
+  const ticks = page.getByTestId("notifications").getByRole("checkbox");
+  await expect(ticks).toHaveCount(IDS.length);
+  for (const tick of await ticks.all()) await expect(tick).not.toBeChecked();
+  await page.getByTestId("notifications").getByLabel("Krita").check();
+  expect(await save(page)).toEqual({ ...APPS, apps: APPS.apps.map((it) => (it.package === "org.krita" ? { ...it, notifications: true } : it)) });
+  await page.getByTestId("undo").click();
+  await expect(page.getByTestId("notifications").getByLabel("Krita")).not.toBeChecked();
+});
+
 test("takes another app by its ID, and refuses what is none", async ({ page }) => {
   const field = page.getByLabel("Another app or website");
   await field.fill("no app");

@@ -10,6 +10,7 @@ import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.NetworkCheck
+import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.reset.ResetStepId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -22,6 +23,7 @@ enum class TestItem(val manual: Boolean) {
     CAPTURE(false),
     FILES(false),
     ACCESSIBILITY(false),
+    NOTICES(false),
     SETTINGS(false),
     NETWORK(false),
     CLEAR_APPS(false),
@@ -40,11 +42,12 @@ data class TestResult(val verdict: TestVerdict, val detail: String = "")
 class DeviceTest(private val context: Context, private val graph: AppGraph) {
     /** As remembered, but a service that was switched off since then does not count as running. */
     fun results(): Map<TestItem, TestResult> = parse(graph.state.deviceTest).let { found ->
-        val helped = found[TestItem.ACCESSIBILITY]?.verdict == TestVerdict.OK
-        if (helped && !isHelping) found + (TestItem.ACCESSIBILITY to TestResult(TestVerdict.FAILED)) else found
+        val running = mapOf(TestItem.ACCESSIBILITY to isHelping, TestItem.NOTICES to isListening)
+        found.mapValues { (item, result) -> if (result.verdict == TestVerdict.OK && running[item] == false) TestResult(TestVerdict.FAILED) else result }
     }
 
     private val isHelping get() = GuppyAccessibilityService.instance.value != null
+    private val isListening get() = NoticeListener.instance.value != null
 
     fun note(item: TestItem, ok: Boolean) =
         store(results() + (item to TestResult(if (ok) TestVerdict.OK else TestVerdict.FAILED, hint(item))))
@@ -56,6 +59,7 @@ class DeviceTest(private val context: Context, private val graph: AppGraph) {
         found[TestItem.DEVICE_OWNER] = verdict(graph.control.isDeviceOwner)
         // Android connects the service itself after a restart; being switched on is not enough.
         found[TestItem.ACCESSIBILITY] = verdict(isHelping)
+        found[TestItem.NOTICES] = verdict(isListening)
         found[TestItem.CAPTURE] = verdict(graph.capture.probe())
         found[TestItem.FILES] = verdict(graph.control.holds(OwnRight.FILES))
         found[TestItem.NETWORK] = withContext(Dispatchers.IO) { NetworkCheck.run() }
