@@ -10,8 +10,10 @@ import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.apps.SchoolNetwork
 import io.github.wi_wissen.goldfish.classroom.DeviceKey
 import io.github.wi_wissen.goldfish.classroom.SchoolServerFinder
+import io.github.wi_wissen.goldfish.classroom.TeacherPermission
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.config.SchoolKey
 import io.github.wi_wissen.goldfish.config.ServerConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,7 +43,14 @@ data class ServerStatus(
 )
 
 /** The permission of a signed-in teacher: a key made for this session and its certificate until midnight. */
-class TeacherPass(val user: String, val key: DeviceKey, val certificate: TeacherCertificate)
+class TeacherPass(val user: String, val key: DeviceKey, val certificate: TeacherCertificate) {
+    /** Null if it has ended, or if the server signs with another key than the one of the school. */
+    fun permission(school: SchoolKey): TeacherPermission? = try {
+        TeacherPermission.WithCertificate(key, certificate.text, school.publicKeyLine())
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}
 
 /**
  * The optional school server. Without `server.json` and without a pairing by hand nothing here runs, and a server
@@ -200,6 +209,7 @@ class ServerController(private val context: Context, private val graph: AppGraph
             val key = DeviceKey.generate()
             val certificate = opened.teacherCertificate(key.publicKeyLine) ?: return
             teacher.value = TeacherPass(opened.person.username, key, certificate)
+            graph.rights.refresh()
             ending = graph.scope.launch {
                 while (Instant.now() < certificate.validUntil) {
                     delay(Duration.between(Instant.now(), certificate.validUntil).toMillis().coerceIn(1, 60_000))
@@ -214,6 +224,7 @@ class ServerController(private val context: Context, private val graph: AppGraph
     private fun dropPass() {
         if (teacher.value == null) return
         teacher.value = null
+        graph.rights.refresh()
         graph.teacher.end()
     }
 
