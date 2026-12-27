@@ -14,8 +14,7 @@ Guppy read more of pupils than today.
 
 1. **Most of what was asked for needs no further right.** As device owner Guppy may already turn on "do not disturb", mute the tablet (still to be heard on a real one) and pause music.
 2. **Worth having: the access to notifications**, already decided. The installer can switch it on over USB with one command; with a QR code a person does it.
-3. **Worth changing: magnification by way of the accessibility service.** It needs no right beyond the switch that is required anyway, and it would then also
-   work after a QR setup.
+3. **Magnification stays as it is.** The way through the accessibility service was tried and is no substitute, see below.
 4. **Keep `WRITE_SECURE_SETTINGS` for USB,** but build nothing new on it: a QR tablet can never have it.
 5. **Everything else: no.**
 
@@ -33,7 +32,7 @@ Guppy read more of pupils than today.
 | Dark theme for all apps | open, track D is measuring it | Android's own dark theme | – | wait for D |
 | Text size | owner: `WRITE_SETTINGS` (#50) | done | – | done |
 | Display size | `WRITE_SECURE_SETTINGS` and an interface that is not public **[C]** | everything larger, not only text | layouts break; USB only | **no**; text size and magnification cover it |
-| Magnification | today `WRITE_SECURE_SETTINGS`. **Other way: the accessibility service** with `canControlMagnification` **[C]** | the same aid on QR tablets | one more ability of the service. Whether Android asks again after an update is open **[?]** | **yes**, try it on one emulator first |
+| Magnification | `WRITE_SECURE_SETTINGS`, so USB only. The other way, the accessibility service with `canControlMagnification`, was tried **[M]** | the same aid on QR tablets | see "Magnification" below | **no change** |
 | Draw above other apps (`SYSTEM_ALERT_WINDOW`) | owner, app-op **[M]** | notes and lock page without the accessibility service | Android hides such windows above its own pages; the lock page would be weaker | **no.** The switch is required now, so there is no gap |
 | Usage access (`PACKAGE_USAGE_STATS`) | owner, app-op **[M]** | which app was used when | **a record of what pupils do** | **no, never** |
 | Exact alarms | in the manifest: `USE_EXACT_ALARM` from Android 13 on **[M]**, `SCHEDULE_EXACT_ALARM` before | the new day at midnight | Google Play allows it only to some kinds of apps; Guppy is not there | **done** in `claude/app-new-day` |
@@ -50,7 +49,7 @@ Guppy read more of pupils than today.
 | **#49** leads pupils away from Android's settings with the accessibility service (Android 15 and later) | **None.** Android refuses there to suspend the settings, also for a device owner |
 | **#49** recognises the pages of the app for permissions by their titles | **None.** Android hides the content from accessibility services since Android 14 |
 | **#49** switches the Wi-Fi on again after every reset and whenever the screen goes on | **None needed.** From Android 13 on a rule keeps pupils away; the detour remains for Android 11 and 12 |
-| **#49** resets text size and magnification | Text size: `WRITE_SETTINGS`, done. Magnification: the accessibility service, see above |
+| **#49** resets text size and magnification | Text size: `WRITE_SETTINGS`, done. Magnification: none |
 | **#52** closes Android's quick settings *and with them the notifications* | **Access to notifications**: Guppy shows them itself |
 | **#52** on Android 16 the quick settings stay closed for an admin until the screen has been off | **None.** The permission for the status bar is only for apps of the system **[C]** |
 | **#55** needs a permission for the serial number and gives it back after use | **None better.** `Build.getSerial()` asks for it also from a device owner |
@@ -62,17 +61,26 @@ Guppy read more of pupils than today.
 | Accessibility service, access to notifications | the installer or the app switches them on | a person does, required by the setup |
 | Accessibility service lost later | Guppy switches it on again | start screen and teacher see it, an admin turns it on |
 | Access to notifications lost later | needs a person as well: the command works only over USB | needs a person |
-| Magnification | works | **not today**; it would by way of the accessibility service |
+| Magnification | works | **does not**; text size does |
 | Android's notice at the first full screen | hidden | appears once, until somebody taps it **[?]** |
 | Everything in the table above under "nothing to do" or "owner" | works | works |
 
 A service can hardly get lost on a pupil tablet: the settings are closed for pupils, and nobody can stop Guppy from there.
 
+## Magnification through the accessibility service
+
+Tried on 27 December 2026 with a small app, one run each **[M]**:
+
+- **Android 11:** the service can enlarge the screen, but the next page already shows everything at its normal size again: Android resets it at every
+  change of the page **[C]**. A pupil would have to enlarge again after each tap.
+- **Android 16:** `setScale` answered "done", and nothing was enlarged. The cause is not known; the newer call
+  `setMagnificationConfig` was not tried.
+- Tapping three times, as Android's own magnification offers it, would not come with it: Android switches that on only with the setting **[C]**.
+
 ## Next steps, if the maintainer agrees
 
 1. **Classroom:** "silence" (mute) and "pause" as commands. The protocol comes first, in `goldfish-os`; the tablet needs no new right.
-2. **Magnification** by way of the accessibility service, instead of the setting. One trial on an emulator before that.
-3. **Installer:** `cmd notification allow_listener` as soon as the service exists.
+2. **Installer:** `cmd notification allow_listener` as soon as the service exists.
 
 ## Limits of the measurement
 
