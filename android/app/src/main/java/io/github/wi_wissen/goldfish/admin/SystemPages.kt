@@ -16,7 +16,9 @@ class SystemPages(
     }
 
     private companion object {
-        val NAME = Regex("settings|preference", RegexOption.IGNORE_CASE)
+        /** Google's pages for adding an account, which a rule forbids anyway. */
+        const val ACCOUNTS = "auth\\.uiflows"
+        val NAME = Regex("settings|preference|$ACCOUNTS", RegexOption.IGNORE_CASE)
 
         /** Storage, wallpaper and other parts of Android with nothing in them for a pupil. */
         val WHOLE_APPS = setOf(

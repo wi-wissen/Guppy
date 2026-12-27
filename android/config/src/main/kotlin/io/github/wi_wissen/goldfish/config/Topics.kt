@@ -25,7 +25,7 @@ private val SERVER_NAME = Regex("[a-z0-9]+-[a-z0-9]+")
 
 private fun length(text: String) = text.codePointCount(0, text.length)
 
-private fun Checker.addAt(parent: Node.Obj, key: String, code: ProblemCode, en: String, de: String) =
+internal fun Checker.addAt(parent: Node.Obj, key: String, code: ProblemCode, en: String, de: String) =
     add(parent.entries.getValue(key), code, en, de)
 
 private fun Checker.oneOfTwo(root: Node.Obj, key: String, first: String, second: String): String? {
@@ -304,7 +304,7 @@ internal fun checkDesktop(c: Checker, root: Node.Obj): DesktopConfig {
     return DesktopConfig(bookmarks, wallpaper, pointer, layout, checkAppearance(c, root))
 }
 
-private fun isWebAddress(url: String): Boolean {
+internal fun isWebAddress(url: String): Boolean {
     val rest = when {
         url.startsWith("https://") -> url.substring(8)
         url.startsWith("http://") -> url.substring(7)
