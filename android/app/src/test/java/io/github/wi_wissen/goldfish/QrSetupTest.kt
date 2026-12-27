@@ -39,12 +39,10 @@ class QrSetupTest {
     private val staged by lazy { SetupStore(folder.root.resolve("setup-qr"), testBox()) }
     private val config by lazy { ConfigStore(folder.root.resolve("config"), testBox()) }
     private var allFiles = true
-    private var helps = true
     private val asked = mutableListOf<String>()
     private val tablet = object : QrSetupFlow.Tablet {
         override fun grantOwnRights() { asked += "rights" }
         override val hasAllFiles get() = allFiles
-        override val helps get() = this@QrSetupTest.helps
     }
     private var owner = true
     private var accepted = 0
@@ -111,42 +109,18 @@ class QrSetupTest {
     }
 
     @Test
-    fun `asks for the switch of the remote control, last`() = runBlocking {
-        allFiles = false
-        helps = false
-        val flow = flow(seal(mapOf("admin.json" to ADMIN_JSON)))
-        assertEquals("nothing before the setup code", emptyList<String>(), asked)
-        flow.enter(CODE, "07")
-        assertEquals("nor before somebody has looked at the name", emptyList<String>(), asked)
-        flow.confirm()
-        assertEquals(listOf("rights"), asked)
-        allFiles = true
-        flow.returned()
-        flow.returned()
-        assertEquals(QrState.Help("r204-07"), flow.state.value)
-        assertFalse(state.finished)
-        helps = true
-        flow.returned()
-        assertEquals(QrState.Done, flow.state.value)
-        assertEquals(1, accepted)
-    }
-
-    @Test
-    fun `the remote control can wait, and a teacher tablet does not need it`() = runBlocking {
-        helps = false
-        val teacher = flow(seal(mapOf("admin.json" to ADMIN_JSON), role = "teacher"))
-        teacher.skipHelp()
-        assertTrue("nothing to skip yet", teacher.state.value is QrState.Code)
-        teacher.enter(CODE, "00")
-        teacher.confirm()
-        assertEquals(QrState.Done, teacher.state.value)
-        state.finished = false
-        val pupil = flow(seal(mapOf("admin.json" to ADMIN_JSON)))
-        pupil.enter(CODE, "07")
-        pupil.confirm()
-        pupil.skipHelp()
-        assertEquals(QrState.Done, pupil.state.value)
-        assertTrue(state.finished)
+    fun `takes rights only after somebody has looked at the name, and leaves the switches to the home screen`() = runBlocking {
+        for (role in listOf("pupil", "teacher")) {
+            asked.clear()
+            state.clear()
+            val flow = flow(seal(mapOf("admin.json" to ADMIN_JSON), role = role))
+            flow.enter(CODE, "07")
+            assertEquals(emptyList<String>(), asked)
+            flow.confirm()
+            assertEquals(listOf("rights"), asked)
+            assertEquals(QrState.Done, flow.state.value)
+            assertTrue(role, state.finished && state.switchesPending)
+        }
     }
 
     @Test

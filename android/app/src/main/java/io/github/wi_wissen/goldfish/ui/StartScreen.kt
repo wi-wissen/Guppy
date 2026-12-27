@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -72,6 +73,8 @@ data class StartState(
     val kiosk: Boolean = false,
     val kioskUntil: String? = null,
     val lockMissing: Boolean = false,
+    /** The accessibility service was on once and is off now. */
+    val helpMissing: Boolean = false,
     val classroom: Boolean = false,
     /** "Meine Dateien" is set up. */
     val files: Boolean = false,
@@ -107,7 +110,8 @@ fun StartScreen(state: StartState, actions: StartActions) {
         }
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 32.dp, vertical = 24.dp)) {
             Head(state)
-            if (state.lockMissing) LockMissing(actions.setLock)
+            if (state.lockMissing) Notice(R.string.start_lock_required, R.string.start_lock_set, actions.setLock)
+            if (state.helpMissing) Notice(R.string.start_help_missing, R.string.admin_title, actions.admin)
             if (state.classroom) ClassroomButton(actions.classroom)
             Tiles(state, actions, Modifier.weight(1f))
             Row(
@@ -170,7 +174,7 @@ private fun KioskMark(until: String?) {
 }
 
 @Composable
-private fun LockMissing(onSet: () -> Unit) {
+private fun Notice(@StringRes text: Int, @StringRes button: Int, onClick: () -> Unit) {
     Surface(
         Modifier.fillMaxWidth().padding(top = 20.dp),
         color = Brand.Amber,
@@ -178,9 +182,9 @@ private fun LockMissing(onSet: () -> Unit) {
         shape = RoundedCornerShape(16.dp),
     ) {
         Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.start_lock_required), Modifier.weight(1f), fontWeight = FontWeight.Medium)
-            TextButton(onSet, colors = ButtonDefaults.textButtonColors(contentColor = Brand.DeepNavy)) {
-                Text(stringResource(R.string.start_lock_set))
+            Text(stringResource(text), Modifier.weight(1f), fontWeight = FontWeight.Medium)
+            TextButton(onClick, colors = ButtonDefaults.textButtonColors(contentColor = Brand.DeepNavy)) {
+                Text(stringResource(button))
             }
         }
     }

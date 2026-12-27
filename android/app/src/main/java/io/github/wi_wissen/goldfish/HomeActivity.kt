@@ -34,6 +34,7 @@ import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.kiosk.isPinned
 import io.github.wi_wissen.goldfish.reset.ResetState
+import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
 import io.github.wi_wissen.goldfish.ui.DesktopScreen
@@ -45,6 +46,7 @@ import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StartTile
 import io.github.wi_wissen.goldfish.ui.StuckScreen
+import io.github.wi_wissen.goldfish.ui.SwitchesScreen
 import io.github.wi_wissen.goldfish.ui.clockTime
 import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.longDate
@@ -74,6 +76,9 @@ open class HomeActivity : ComponentActivity() {
         data object Blank : Page
         class SetupNeeded(val connected: Boolean) : Page
         data object Broken : Page
+
+        /** The setup is not finished: a person still has to switch something on. */
+        class Switches(val name: String, val missing: List<GuidedSwitch>) : Page
         class Start(val state: StartState) : Page
     }
 
@@ -89,6 +94,7 @@ open class HomeActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 launch(Dispatchers.Default) { graph.settingsGuard.close() } // an admin may have opened them
                 graph.stopWaitingForHelp()
+                graph.switches.check()
                 // The way back may be so short that the page has never stopped, for example from setting the screen lock.
                 launch { if (graph.reset.status.value is ResetState.Idle && page.value is Page.Start) page.value = load() }
                 // Somebody is back from the repair.
@@ -102,7 +108,7 @@ open class HomeActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.files.look, graph.server.teacherPass), changes()) { reset, _, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.files.look, graph.server.teacherPass, graph.switches.missing), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest {
                         if (graph.state.finished && !isHome && !onMonitor) {
                             graph.showHome()
@@ -121,6 +127,8 @@ open class HomeActivity : ComponentActivity() {
                     runCatching { getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
                     // A new session begins as in Goldfish OS: with the sign-in, which can be skipped.
                     // A class that was locked meanwhile gets it after the lock.
+                    // Nor before the setup is finished.
+                    graph.switches.missing.first { it.isEmpty() }
                     var rule: ScreenRule
                     do {
                         rule = graph.kiosk.screen.first { !it.covered && !it.held }
@@ -167,6 +175,7 @@ open class HomeActivity : ComponentActivity() {
                     picture != null -> ShownScreen(picture)
                     rule.held -> LockScreen()
                     shown is Page.SetupNeeded -> SetupNeededScreen(BuildConfig.VERSION_NAME, shown.connected)
+                    shown is Page.Switches -> SwitchesScreen(shown.name, shown.missing, ::openSwitch, ::openAdmin)
                     shown is Page.Broken -> BrokenScreen(::openAdmin)
                     shown is Page.Start -> {
                         val desktop by graph.desktop.state.collectAsStateWithLifecycle()
@@ -220,6 +229,12 @@ open class HomeActivity : ComponentActivity() {
         openAdmin()
     }
 
+    /** The service itself says when it runs, and that brings this page back, see [AppGraph.switches]. */
+    private fun openSwitch(switch: GuidedSwitch) {
+        graph.settingsGuard.open()
+        startActivity(Intent(switch.page))
+    }
+
     private fun openAdmin() = startActivity(Intent(this, AdminActivity::class.java))
 
     /** The minute, installed apps, and the first moment. */
@@ -251,6 +266,8 @@ open class HomeActivity : ComponentActivity() {
             return@withContext Page.SetupNeeded(connected = graph.control.isDeviceOwner && graph.setupStore.hasFiles())
         }
         val settings = graph.config.settings() ?: return@withContext Page.Broken
+        val missing = graph.switches.check()
+        if (missing.isNotEmpty()) return@withContext Page.Switches(settings.device.name, missing)
         val rule = graph.kiosk.screen.value
         val kiosk = rule.kiosk
         val apps = graph.catalog.startApps(
@@ -269,6 +286,7 @@ open class HomeActivity : ComponentActivity() {
                 kiosk = kiosk != null,
                 kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
                 lockMissing = teacher && !graph.control.isScreenLockSet,
+                helpMissing = !graph.control.isAccessibilityEnabled(),
                 classroom = graph.teacher.isAvailable,
                 files = graph.files.services.isNotEmpty(),
                 user = graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,

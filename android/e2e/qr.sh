@@ -118,16 +118,65 @@ shot qr-1-code
 sh_ input keyevent ENTER
 if until_ 40 shows "This tablet is called qr-03"; then ok "shows the name before it is taken"; else bad "shows the name before it is taken" "$(top)"; on_screen; shot qr-1-name; exit 1; fi
 has "takes no rights before that" "$(field missing_rights)" 'project_media.*manage_external_storage'
-tap "Correct"
-if until_ 40 shows "Turn on remote control"; then ok "asks for the switch of the remote control"; else bad "asks for the switch of the remote control" "$(top)"; on_screen; shot qr-2; exit 1; fi
-has "Guppy gave itself its three rights" "$(field missing_rights)" '^\[\]$'
-has "but not the one that needs USB" "$(field secure_settings)" '^False$'
-has "not finished before the answer" "$(field finished)" False
-shot qr-2-help
-# Before the finish: the first reset begins as soon as the page has closed.
+# Before the finish: the first reset begins as soon as the home screen appears.
 adb shell "echo secret > /sdcard/Download/qr.txt"
 has "a download is there" "$(sh_ "ls /sdcard/Download/qr.txt")" '^/sdcard/Download/qr.txt$'
-tap "Open"
+tap "Correct"
+finished() { [ "$(field finished)" = True ]; }
+reconnect # the finish locks USB debugging at once
+if until_ 60 finished; then ok "takes the configuration over"; else bad "takes the configuration over" "$(top)"; on_screen; shot qr-2; exit 1; fi
+reconnect
+has "name of the tablet" "$(field name)" '^qr-03$'
+has "Guppy gave itself its three rights" "$(field missing_rights)" '^\[\]$'
+has "but not the one that needs USB" "$(field secure_settings)" '^False$'
+gone() { ! on_top PolicyComplianceActivity; }
+if until_ 20 gone; then ok "the page is closed"; else bad "the page is closed" "$(top)"; fi
+
+# The assistant ends with the home screen.
+sh_ input keyevent HOME
+reconnect
+reset_done() { [ "$(field reset_boot)" = "$(field boot)" ] && [ "$(field resetting)" = False ]; }
+if until_ 120 reset_done; then ok "the home screen begins with a reset"; else bad "the home screen begins with a reset" "$(state)"; fi
+has "which worked" "$(field reset_failures)" '^\[\]$'
+has "and deleted a download" "$(sh_ "ls /sdcard/Download/qr.txt")" 'No such file'
+
+say "No way past a missing switch"
+# asks_for_switch <after what>: the page with the missing switch is there, not the start screen.
+almost_done() { on_top HomeActivity && shows "Almost done"; }
+asks_for_switch() {
+    if until_ 40 almost_done; then ok "$1: the page with the missing switch"; else bad "$1: the page with the missing switch" "$(top)"; on_screen; shot "qr-missed-$passed"; fi
+    has "$1: the switch is still missing" "$(field missing_switches)" "^\['remote_control'\]$"
+}
+asks_for_switch "after the reset"
+shot qr-2-switches
+sh_ input keyevent BACK; sleep 1
+asks_for_switch "back"
+sh_ input keyevent HOME; sleep 1
+asks_for_switch "home"
+settings_open() { on_top com.android.settings; }
+for way in BACK HOME; do
+    tap "Open setting"
+    if until_ 20 settings_open; then ok "Android's page opens"; else bad "Android's page opens" "$(top)"; fi
+    sh_ input keyevent $way; sleep 1
+    asks_for_switch "$way without the switch"
+done
+tap "Device setup"
+admin_open() { on_top AdminActivity; }
+if until_ 20 admin_open; then ok "the device setup stays reachable"; else bad "the device setup stays reachable" "$(top)"; fi
+sh_ input keyevent HOME; sleep 1
+
+restart() {
+    timeout 60 adb reboot
+    sleep 15; timeout 300 adb wait-for-device
+    until_ 240 booted
+    reconnect locked_since_start 60
+}
+booted() { [ "$(sh_ getprop sys.boot_completed)" = 1 ]; }
+restart
+if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
+asks_for_switch "after a restart"
+
+tap "Open setting"
 until_ 20 shows "Guppy: remote control"
 shot qr-3-list
 tap "Guppy: remote control"
@@ -136,24 +185,12 @@ tap "Use Guppy: remote control"
 until_ 20 shows "Allow"
 shot qr-4-question
 tap "Allow"
-finished() { [ "$(field finished)" = True ]; }
-reconnect # the finish locks USB debugging at once
-if until_ 60 finished; then ok "comes back and finishes by itself"; else bad "comes back and finishes by itself" "$(top)"; shot qr-4; exit 1; fi
-reconnect
-has "name of the tablet" "$(field name)" '^qr-03$'
-gone() { ! on_top PolicyComplianceActivity; }
-if until_ 20 gone; then ok "the page is closed"; else bad "the page is closed" "$(top)"; fi
-
-# The assistant ends with the start screen.
-sh_ input keyevent HOME
-reconnect
-reset_done() { [ "$(field reset_boot)" = "$(field boot)" ] && [ "$(field resetting)" = False ]; }
-if until_ 120 reset_done; then ok "the start screen begins with a reset"; else bad "the start screen begins with a reset" "$(state)"; fi
-has "which worked" "$(field reset_failures)" '^\[\]$'
-has "and deleted a download" "$(sh_ "ls /sdcard/Download/qr.txt")" 'No such file'
-if until_ 30 on_top HomeActivity; then ok "start screen in front"; else bad "start screen in front" "$(top)"; fi
+complete_() { [ "$(field missing_switches)" = "[]" ] && on_top HomeActivity; }
+if until_ 30 complete_; then ok "comes back by itself, and nothing is missing"; else bad "comes back by itself, and nothing is missing" "$(top) $(state)"; shot qr-4; fi
+start_screen() { on_top HomeActivity && shows "Reset" && ! shows "Almost done"; }
+if until_ 40 start_screen; then ok "the start screen"; else bad "the start screen" "$(top)"; on_screen; fi
 echo "      $(state)"
-sleep 2; shot qr-5-start
+shot qr-5-start
 
 # Lines of a Python test count as checks of this one.
 helped() {
@@ -168,12 +205,18 @@ helped
 
 say "The same after a restart, with a right that got lost"
 sh_ cmd appops set $APP PROJECT_MEDIA default
-timeout 60 adb reboot
-sleep 15; timeout 300 adb wait-for-device
-booted() { [ "$(sh_ getprop sys.boot_completed)" = 1 ]; }
-until_ 240 booted
-reconnect locked_since_start 60
+restart
 if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
 has "Guppy repaired its rights" "$(field missing_rights)" '^\[\]$'
 helped
+
+say "The switch gets lost later"
+services=$(sh_ settings get secure enabled_accessibility_services)
+sh_ settings delete secure enabled_accessibility_services
+sh_ input keyevent HOME
+tells() { on_top HomeActivity && shows "Remote control and remote view are off on this tablet."; }
+if until_ 90 tells; then ok "the start screen says so"; else bad "the start screen says so" "$(top)"; on_screen; fi
+if shows "Reset"; then ok "and stays usable"; else bad "and stays usable"; on_screen; fi
+shot qr-6-lost
+sh_ settings put secure enabled_accessibility_services "$services"
 complete=yes

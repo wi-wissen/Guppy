@@ -42,7 +42,7 @@ import io.github.wi_wissen.goldfish.reset.ResetStepId
 private val DeepWater = Brush.verticalGradient(listOf(Brand.Navy, Brand.DeepNavy))
 
 @Composable
-private fun FullScreen(@DrawableRes picture: Int, title: String, text: String, below: @Composable ColumnScope.() -> Unit = {}) {
+internal fun FullScreen(@DrawableRes picture: Int, title: String, text: String, below: @Composable ColumnScope.() -> Unit = {}) {
     Box(Modifier.fillMaxSize().background(DeepWater), contentAlignment = Alignment.Center) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(32.dp).widthIn(max = 560.dp),
