@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 SCRIPT = pathlib.Path(__file__).resolve().parent.parent / "ci-parts.sh"
-ONCE = {"try_emulator": "[1]", "emulator_leaves_out": "[]", "try_finding": "[1]", "try_school_apps": "[1]", "try_teacher": "[1]", "try_pupil": "[1]", "pupil_leaves_out": "[]"}
+ONCE = {"try_emulator": "[1]", "emulator_leaves_out": "[]", "try_finding": "[1]", "try_school_apps": "[1]", "try_teacher": "[1]", "try_websites": "[1]", "try_pupil": "[1]", "pupil_leaves_out": "[]"}
 os.environ.pop("GITHUB_STEP_SUMMARY", None)  # the tests of the script have nothing to say in the summary of a run
 
 
@@ -52,8 +52,8 @@ class PartsTest(unittest.TestCase):
         """How often each emulator test runs, as GitHub makes the jobs from it: every combination without the excluded."""
         out = subprocess.run([SCRIPT, *args], check=True, stdout=subprocess.PIPE, text=True).stdout
         found = {name: json.loads(value) for name, value in (line.split("=", 1) for line in out.splitlines()) if "_" in name}
-        times = {name: len(found[f"try_{name}"]) for name in ("finding", "school_apps", "teacher")}
-        for job, names in (("emulator", ("rules", "lessons", "setups")), ("pupil", ("blocks", "pupil", "notices"))):
+        times = {name: len(found[f"try_{name}"]) for name in ("finding", "school_apps", "teacher", "websites")}
+        for job, names in (("emulator", ("rules", "lessons", "setups")), ("pupil", ("blocks", "pupil", "notices", "tap"))):
             for name in names:
                 times[name] = len([it for it in found[f"try_{job}"] if {"test": name, "try": it} not in found[f"{job}_leaves_out"]])
         return times
@@ -107,19 +107,20 @@ class PartsTest(unittest.TestCase):
         self.assertNotIn("pull_request.draft", (SCRIPT.parent.parent / ".github/workflows/ci.yml").read_text())
 
     def test_the_night_repeats_every_emulator_test_and_leaves_nothing_out(self):
-        night = {"rules": 5, "lessons": 5, "setups": 5, "finding": 3, "school_apps": 5, "teacher": 3, "blocks": 3, "pupil": 3, "notices": 3}
+        night = {"rules": 5, "lessons": 5, "setups": 5, "finding": 3, "school_apps": 5, "teacher": 3, "blocks": 3, "pupil": 3, "notices": 3, "tap": 3, "websites": 3}
         self.assertEqual(self.tries("schedule", ""), night)
         self.assertEqual(self.tries("workflow_dispatch", "", "true", ""), night)
         out = subprocess.run([SCRIPT, "schedule", ""], check=True, stdout=subprocess.PIPE, text=True).stdout
         self.assertTrue(out.startswith("draft=false\napp=true\ne2e=true\napis=[30, 36]\n"), out)
 
     def test_by_hand_only_the_named_tests_repeat(self):
-        once = {"rules": 1, "lessons": 1, "setups": 1, "finding": 1, "school_apps": 1, "teacher": 1, "blocks": 1, "pupil": 1, "notices": 1}
+        once = {"rules": 1, "lessons": 1, "setups": 1, "finding": 1, "school_apps": 1, "teacher": 1, "blocks": 1, "pupil": 1, "notices": 1, "tap": 1, "websites": 1}
         self.assertEqual(self.tries("workflow_dispatch", "", "false", ""), once)
         self.assertEqual(self.tries("workflow_dispatch", "", "false", "emulator pupil blocks"), {**once, "rules": 3, "lessons": 3, "setups": 3, "pupil": 3, "blocks": 3})
         self.assertEqual(self.tries("workflow_dispatch", "", "false", "pupil, teacher", "5"), {**once, "pupil": 5, "teacher": 5})
         self.assertEqual(self.tries("workflow_dispatch", "", "false", "blocks")["pupil"], 1)
         self.assertEqual(self.tries("workflow_dispatch", "", "false", "lessons"), {**once, "lessons": 3})
+        self.assertEqual(self.tries("workflow_dispatch", "", "false", "tap"), {**once, "tap": 3})
         night = self.tries("schedule", "")
         self.assertEqual(self.tries("workflow_dispatch", "", "true", "finding emulator", "4"), {**night, "finding": 4})  # never less than at night
         for times in ("2", "6", "30", "x"):
@@ -129,13 +130,13 @@ class PartsTest(unittest.TestCase):
     def test_an_unknown_name_is_refused(self):
         said = subprocess.run([SCRIPT, "workflow_dispatch", "", "false", "emulator pupill"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.assertEqual((said.returncode, said.stdout), (1, ""))
-        self.assertIn('no test "pupill"; there are: blocks finding lessons notices pupil rules school_apps setups teacher', said.stderr)
+        self.assertIn('no test "pupill"; there are: blocks finding lessons notices pupil rules school_apps setups tap teacher websites', said.stderr)
 
     def test_the_workflow_has_no_repeated_test_the_script_does_not_know(self):
         workflow = (SCRIPT.parent.parent / ".github/workflows/ci.yml").read_text()
         self.assertEqual(re.findall(r"^        try: (.*)$", workflow, re.M),
-                         [f"${{{{ fromJSON(needs.parts.outputs.try_{name}) }}}}" for name in ("emulator", "finding", "teacher", "pupil", "school_apps")])
-        self.assertEqual(re.findall(r"^        test: (.*)$", workflow, re.M), ["[rules, lessons, setups]", "[teacher, two_networks]", "[blocks, pupil, notices]"])
+                         [f"${{{{ fromJSON(needs.parts.outputs.try_{name}) }}}}" for name in ("emulator", "finding", "teacher", "pupil", "websites", "school_apps")])
+        self.assertEqual(re.findall(r"^        test: (.*)$", workflow, re.M), ["[rules, lessons, setups]", "[teacher, two_networks]", "[blocks, pupil, notices, tap]"])
 
 
 if __name__ == "__main__":

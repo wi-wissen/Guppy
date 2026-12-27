@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "web_apps": [
+    { "url": "https://anton.app/", "name": "ANTON", "hosts": ["login.example.org", "Video.example.org"] },
+    { "url": "https://www.lernsax.de" },
+    { "url": "https://meet.example.org/room", "open": "browser" },
+    { "url": "http://plan.r204.example.org:8080/plan?class=7a", "open": "window", "hosts": [] }
+  ],
+  "kiosk": {
+    "enabled": true,
+    "web_apps": ["https://ANTON.app", "https://www.example.org/"]
+  }
+}
