@@ -24,4 +24,8 @@
     <style name="Theme.Guppy.Invisible" parent="android:Theme.Translucent.NoTitleBar">
         <item name="android:windowAnimationStyle">@null</item>
     </style>
+
+    <!-- Its own page with the icon of the website follows at once, so not the fish before it. -->
+    <style name="Theme.Guppy.Website">
+    </style>
 </resources>
