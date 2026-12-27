@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.wi_wissen.goldfish.config.DeviceRole
@@ -54,6 +55,8 @@ class SettingsActivity : ComponentActivity() {
                 val asked by wanted.collectAsStateWithLifecycle()
                 val messages = remember { SnackbarHostState() }
                 val problem by graph.look.problem.collectAsStateWithLifecycle()
+                val refused by graph.aids.refused.collectAsStateWithLifecycle()
+                LaunchedEffect(refused) { if (refused) messages.showSnackbar(getString(R.string.look_aids_refused)) }
                 LaunchedEffect(problem) { problem?.let { messages.showSnackbar(getString(R.string.look_not_saved, getString(it.text()))) } }
                 val leave by leaving.collectAsStateWithLifecycle()
                 val unsaved by graph.files.uploads.unsaved.collectAsStateWithLifecycle()
@@ -150,6 +153,11 @@ class SettingsActivity : ComponentActivity() {
         val look by graph.look.current.collectAsStateWithLifecycle()
         val choice by graph.look.choice.collectAsStateWithLifecycle()
         val session by graph.files.session.collectAsStateWithLifecycle()
+        val aids by graph.aids.state.collectAsStateWithLifecycle()
+        LifecycleResumeEffect(Unit) {
+            lifecycleScope.launch(Dispatchers.IO) { graph.aids.refresh() }
+            onPauseOrDispose { }
+        }
         val open = session
         val lasts = when {
             open != null && open.drives.any { it.personal && it.problem == null } -> R.string.look_lasts_person
@@ -159,8 +167,9 @@ class SettingsActivity : ComponentActivity() {
         }
         val pictures = graph.look.pictures
         AppearancePane(
-            AppearanceState(choice, look, graph.look.schoolChoice(), lasts, backdrop(look), canBeDark = graph.control.canSetNight),
+            AppearanceState(choice, look, graph.look.schoolChoice(), lasts, backdrop(look), aids, canBeDark = graph.control.canSetNight),
             { picture, dark -> withContext(Dispatchers.IO) { pictures.thumbnail(picture, dark, look.seed) } },
+            setAids = graph.aids::set,
             change = graph.look::change,
         )
     }

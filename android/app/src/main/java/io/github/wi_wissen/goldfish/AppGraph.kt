@@ -58,6 +58,7 @@ import io.github.wi_wissen.goldfish.notices.Notices
 import io.github.wi_wissen.goldfish.reset.NewDay
 import io.github.wi_wissen.goldfish.reset.NewDayReceiver
 import io.github.wi_wissen.goldfish.look.LookController
+import io.github.wi_wissen.goldfish.look.ReadingAids
 import io.github.wi_wissen.goldfish.network.SchoolSockets
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
@@ -212,15 +213,7 @@ class AppGraph(
         }
     }
 
-    /** What one person needs for reading does not stay for the next. */
-    fun resetAids() {
-        try {
-            if (control.fontScale != 1f && (control.canSetAids || control.holds(OwnRight.SETTINGS))) control.setFontScale(1f)
-            if (control.canSetAids && control.isMagnificationOn) control.setMagnification(false)
-        } catch (e: RuntimeException) {
-            Log.w(TAG, "aids not reset: ${e.javaClass.simpleName}")
-        }
-    }
+    val aids = ReadingAids(control, scope)
 
     fun removePupilsScreenLock() {
         if (state.finished && isPupil() && control.isScreenLockSet) policies.removeScreenLock()
@@ -292,7 +285,7 @@ class AppGraph(
             browser.showListed()
             forgetNotices()
             look.forget()
-            resetAids()
+            aids.reset()
             controls.forget()
             desktop.choose(null)
             kiosk.forgetOpened()

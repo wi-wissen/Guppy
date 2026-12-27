@@ -55,4 +55,6 @@
     <string name="start_all_apps">Alle Apps</string>
     <string name="start_nothing_found">Nichts gefunden</string>
     <string name="start_who_where">%1$s · %2$s</string>
+    <string name="look_aids_last">Gilt bis zum Abmelden oder Zurücksetzen.</string>
+    <string name="look_aids_refused">Android lässt diese Änderung nicht zu.</string>
 </resources>
