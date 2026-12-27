@@ -1,4 +1,4 @@
-name: Trial: stays in the app
+name: Trial, stays in the app
 
 on:
   push:
