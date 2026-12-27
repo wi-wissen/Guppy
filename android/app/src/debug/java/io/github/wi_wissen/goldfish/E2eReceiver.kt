@@ -90,6 +90,34 @@ class E2eReceiver : BroadcastReceiver() {
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()
             "day_before" -> graph.state.sessionBegan = graph.bootCount() to SystemClock.elapsedRealtime() - 86_400_000L
+            "hide" -> { // trial
+                val dpm = graph.context.getSystemService(android.app.admin.DevicePolicyManager::class.java)
+                val admin = android.content.ComponentName(graph.context, io.github.wi_wissen.goldfish.admin.AdminReceiver::class.java)
+                val begun = android.os.SystemClock.elapsedRealtime()
+                val done = dpm.setApplicationHidden(admin, intent.getStringExtra("package")!!, intent.getBooleanExtra("on", true))
+                return "$done ${android.os.SystemClock.elapsedRealtime() - begun} ms"
+            }
+            "prefer" -> { // trial
+                val dpm = graph.context.getSystemService(android.app.admin.DevicePolicyManager::class.java)
+                val admin = android.content.ComponentName(graph.context, io.github.wi_wissen.goldfish.admin.AdminReceiver::class.java)
+                val name = android.content.ComponentName.unflattenFromString(intent.getStringExtra("component")!!)!!
+                if (!intent.getBooleanExtra("on", true)) {
+                    dpm.clearPackagePersistentPreferredActivities(admin, name.packageName)
+                } else {
+                    val filter = android.content.IntentFilter(Intent.ACTION_VIEW)
+                    filter.addCategory(Intent.CATEGORY_DEFAULT)
+                    filter.addDataType("text/plain")
+                    filter.addDataScheme("content")
+                    dpm.addPersistentPreferredActivity(admin, filter, name)
+                }
+            }
+            "preferred" -> { // trial
+                val filters = mutableListOf<android.content.IntentFilter>()
+                val names = mutableListOf<android.content.ComponentName>()
+                @Suppress("DEPRECATION")
+                graph.context.packageManager.getPreferredActivities(filters, names, null)
+                return names.joinToString { it.flattenToShortString() }
+            }
             "crashed_resets" -> { // as if the app had died in every reset since the start
                 graph.state.resetAttempts = ResetAttempts(graph.bootCount(), ResetController.MAX_ATTEMPTS)
                 graph.state.lastResetBoot = -1

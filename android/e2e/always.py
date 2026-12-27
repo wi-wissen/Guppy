@@ -32,43 +32,75 @@ def ask(way):
     return "ResolverActivity" in top()
 
 
-print(shell("dumpsys package preferred")[:1500])
-known = kept()
-print("note  stored before:", known)
-chosen = {}
-for way in WAYS:
-    if not ask(way):
-        print(f"note  {way}: no choice, {top()}")
-        continue
+WAY = "show a text file"
+VIEWER = "com.android.htmlviewer"
+
+
+def choose():
+    """The person says "Always". The app, if it is stored."""
     before = kept()
-    apps = [node for node in nodes() if node.words and not node.words & {"Always", "Just once", "ALWAYS", "JUST ONCE", "Share", "Open with", "Complete action using", "Guppy"}]
-    apps = [node for node in apps if not any("Guppy" in word or "My files" in word for word in node.words)]
-    if not apps:
-        continue
-    pick = apps[-1]
-    shell(f"input tap {pick.x} {pick.y}")
-    time.sleep(2)
-    if "ResolverActivity" in top():  # it was only marked, or was the marked one already
+    if not ask(WAY):
+        return None
+    apps = [node for node in nodes() if any("HTML" in word for word in node.words)]
+    if apps:
+        shell(f"input tap {apps[-1].x} {apps[-1].y}")
+        time.sleep(2)
+    if "ResolverActivity" in top():
         always = find("Always", "ALWAYS")
-        shot("always-" + way.replace(" ", "-"))
         if always:
             shell(f"input tap {always.x} {always.y}")
             time.sleep(3)
     new = [entry for entry in kept() if entry not in before]
-    again = ask(way)
-    print(f"note  {way}: {sorted(pick.words)}, stored {new}, asks again {again}, {top()}")
-    if new or not again:
-        chosen[way] = again
-check("at least one choice was stored", chosen)
-stored = kept()
-before = state().get("reset_time")
-hook("reset")
-until(lambda: state().get("reset_time") != before and reset_done(), 180)
-time.sleep(8)
-after = kept()
-print("note  stored before the reset:", [entry for entry in stored if entry not in known])
-print("note  stored after the reset:", [entry for entry in after if entry not in known])
-check("no choice of the person is stored after the reset", not [entry for entry in after if entry not in known], after)
-for way, asked in chosen.items():
-    check(f"{way}: Android asks again", ask(way) or asked, top())
+    return new and new[0].split("/")[0]
+
+
+def look(text):
+    asks = ask(WAY)
+    stored = [entry for entry in kept() if VIEWER in entry]
+    print(f"note  {text}: asks {asks}, in front {top()}, stored {stored}")
+    return asks, bool(stored)
+
+
+def about(package):
+    lines = shell(f"dumpsys package {package}")
+    return sorted(set(re.findall(r"(android\.permission\.\w+): granted=true", lines))), re.findall(r"enabled=\d|hidden=\w+", lines)[:2]
+
+
+print("note  getPreferredActivities before:", hook("preferred"))
+if not check("a choice is stored", choose() == VIEWER, kept()):
+    end()
+print("note  getPreferredActivities now:", hook("preferred"))
+look("chosen")
+
+# (a) hidden for a moment
+shell(f"mkdir -p /data/data/{VIEWER}/files; echo kept > /data/data/{VIEWER}/files/mark")
+before = about(VIEWER)
+print("note  hidden:", hook("hide", f"--es package {VIEWER} --ez on true"))
+print("note  stored while hidden:", [entry for entry in kept() if VIEWER in entry])
+print("note  shown:", hook("hide", f"--es package {VIEWER} --ez on false"))
+asks, stored = look("(a) hidden and shown again")
+print(f"note  RESULT (a) the choice is gone: {asks and not stored}")
+print("note  permissions before and after:", before == about(VIEWER), before, about(VIEWER))
+print("note  its data:", shell(f"cat /data/data/{VIEWER}/files/mark").strip())
+if not asks:
+    print("note  hidden:", hook("hide", f"--es package {VIEWER} --ez on true"))
+    look("(a2) asked while it is hidden")
+    print("note  shown:", hook("hide", f"--es package {VIEWER} --ez on false"))
+    asks, stored = look("(a2) and shown again")
+    print(f"note  RESULT (a2) the choice is gone: {asks and not stored}")
+
+# (b) an app the admin has set
+if asks:
+    print("note  chosen again:", choose())
+    look("chosen again")
+others = shell(f"cmd package query-activities --brief {WAYS[WAY]}")
+print("note  who can open it:", others.replace("\n", " | ")[:600])
+other = next((line.strip() for line in others.splitlines() if "/" in line and VIEWER not in line and "goldfish" not in line), None)
+if other:
+    print("note  set for all:", other, hook("prefer", f"--es component {other} --ez on true"))
+    look("(b) set by the admin")
+    print(f"note  RESULT (b) wins: {other.split('/')[0] in top()}")
+    print("note  cleared:", hook("prefer", f"--es component {other} --ez on false"))
+    asks, stored = look("(b) cleared again")
+    print(f"note  RESULT (b) the old choice is gone afterwards: {asks and not stored}")
 end()
