@@ -377,6 +377,8 @@
     <string name="control_off">Remote control off</string>
 
     <!-- Websites in windows of their own -->
+    <string name="kiosk_idle">Nothing of this can be opened on this device, so it does not hold at the moment.</string>
+    <string name="kiosk_no_page">%1$s – no website of the school, does not open</string>
     <string name="web_again">Try again</string>
     <string name="web_not_part">%1$s does not belong to %2$s.</string>
     <string name="web_no_page">This link leads to another app and does not open here.</string>
@@ -390,6 +392,7 @@
     <string name="web_foreign_text">The website leads to an address that is not allowed in this window.</string>
     <string name="web_dangerous">Android warns about this page, so it does not open.</string>
     <string name="web_no_camera">Camera and microphone do not work here.</string>
+    <string name="web_no_files">Files are closed at the moment.</string>
     <string name="web_sign_in">Sign in</string>
     <string name="web_sign_in_text">%1$s asks for a username and a password.</string>
     <string name="web_downloading">Loading the file …</string>

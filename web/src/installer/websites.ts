@@ -64,7 +64,7 @@ export function androidFile(sites: readonly Site[], kiosk: boolean, desktop: Uin
     if (it.bookmark && !it.open && !hosts.length && !name) return [];
     return [{ url: it.url.trim(), ...(name && { name }), ...(hosts.length && { hosts }), ...(it.open && { open: it.open }) }];
   });
-  const shown = sites.filter((it) => it.kiosk && it.open !== "browser").map((it) => it.url.trim());
+  const shown = sites.filter((it) => it.kiosk).map((it) => it.url.trim());
   const packages = oldKiosk?.packages ?? [];
   const data = {
     version: 1,

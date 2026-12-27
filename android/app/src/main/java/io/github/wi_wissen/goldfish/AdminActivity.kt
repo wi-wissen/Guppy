@@ -174,10 +174,11 @@ class AdminActivity : ComponentActivity() {
             updating = updates.running,
             selfUpdate = updates.results[packageName],
             kioskEnabled = kiosk?.enabled ?: false,
+            kioskIdle = kiosk?.enabled == true && rule.kiosk == null && !graph.switches.pending,
             kioskPackages = (kiosk?.packages.orEmpty() + kioskPages).toSet(),
             kioskChoices = installed.map { KioskChoice(it.packageName, it.label) } +
                 kiosk?.packages.orEmpty().filter { it !in labels }.map { KioskChoice(it, it) } +
-                (pages.map { KioskChoice(it.url, it.name) } + kioskPages.map { KioskChoice(it, WebAddress.host(it) ?: it) }).distinctBy { it.packageName },
+                (pages.map { KioskChoice(it.url, it.name) } + kioskPages.map { KioskChoice(it, getString(R.string.kiosk_no_page, WebAddress.host(it) ?: it)) }).distinctBy { it.packageName },
             kioskUntil = rule.kioskUntil?.let { clockTime(this@AdminActivity, inMs = it - SystemClock.elapsedRealtime()) },
             kioskFilesGap = graph.fileGuard.gap.value,
             rules = RULES.map { (key, text) -> text to graph.policies.isActive(key) },

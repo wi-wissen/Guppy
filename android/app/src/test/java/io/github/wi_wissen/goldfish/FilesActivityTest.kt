@@ -101,6 +101,7 @@ class FilesActivityTest {
 
     @Test
     fun `a kiosk without files closes the page and opens none`() {
+        install("org.example.geo", permission = false) // a kiosk of nothing is none
         graph.config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.NETDRIVES to DRIVES)
         val open = Robolectric.buildActivity(FilesActivity::class.java).setup()
         assertFalse(open.get().isFinishing)

@@ -3,6 +3,8 @@ package io.github.wi_wissen.goldfish
 import android.app.Application
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.PowerManager
@@ -24,7 +26,8 @@ import java.util.concurrent.TimeUnit
 @RunWith(AndroidJUnit4::class)
 class NightlyLookTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
-    private val graph = AppGraph(app, FakeDevice(), testBox())
+    private val device = FakeDevice()
+    private val graph = AppGraph(app, device, testBox())
     private val scheduler = app.getSystemService(JobScheduler::class.java)
     private var now = TimeUnit.DAYS.toMillis(20_000)
     private val look = NightlyLook(app, graph.state) { now }
@@ -120,5 +123,22 @@ class NightlyLookTest {
         graph.removeManagement()
         assertNull(scheduler.getPendingJob(NightlyLook.NIGHT))
         assertNull(scheduler.getPendingJob(NightlyLook.OVERDUE))
+    }
+
+    @Test
+    fun `a restriction whose only app comes later begins with it, however it comes`() {
+        graph.config.fill(
+            ConfigFile.DEVICE to DEVICE_JSON,
+            ConfigFile.ANDROID to """{"version": 1, "apps": [{"package": "org.example.app", "source": "fdroid", "notifications": true}],
+                "kiosk": {"enabled": true, "packages": ["org.example.app"]}}""",
+        )
+        graph.applySettings()
+        assertNull("nothing could be opened", graph.kiosk.screen.value.kiosk)
+        shadowOf(app.packageManager).installPackage(PackageInfo().apply {
+            packageName = "org.example.app"
+            applicationInfo = ApplicationInfo().apply { packageName = "org.example.app"; enabled = true }
+        })
+        graph.afterInstallation()
+        assertEquals(setOf("org.example.app"), graph.kiosk.screen.value.kiosk)
     }
 }

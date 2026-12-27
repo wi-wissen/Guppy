@@ -136,7 +136,7 @@ class AppGraph(
         control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope,
         companions = { setOfNotNull(fileAppBehind()) }, beforeOpen = { schoolHome.apply(alsoOpen = it) },
     ) {
-        catalog.isInstalled(it)
+        if (StartPages.isAddress(it)) isSchoolPage(it) else catalog.isInstalled(it)
     }
 
     val fileApp = FileApp(context)
@@ -147,6 +147,9 @@ class AppGraph(
 
     /** Android's file app, if "Meine Dateien" is there to open it. */
     private fun fileAppBehind(): String? = if (files.services.isEmpty()) null else fileApp.packageName
+
+    /** Only then the kiosk can open it. */
+    fun isSchoolPage(address: String): Boolean = config.settings()?.let { StartPages.inKiosk(StartPages.of(it), setOf(address)).isNotEmpty() } ?: false
 
     val controls = DeviceControls(context, control)
 
@@ -356,21 +359,25 @@ class AppGraph(
         ownVersion = checkNotNull(packages.installed(context.packageName)).versionCode,
         updateBase = BuildConfig.UPDATE_BASE,
         channel = { server.channel },
-        onInstalled = {
-            appSettings.apply()
-            blocks.onInstalled()
-            schoolHome.apply()
-            scope.launch { chooseBrowser() }
-        },
+        onInstalled = ::afterInstallation,
         school = downloads,
     )
     val nightlyLook = NightlyLook(context, state)
+
+    /** An app has just come, at a start, at night, or because a teacher or an admin wanted it. */
+    internal fun afterInstallation() {
+        appSettings.apply()
+        blocks.onInstalled()
+        schoolHome.apply()
+        applyKiosk() // it may be the only one that is allowed
+        applyNotifications()
+        scope.launch { chooseBrowser() }
+    }
 
     /** Settings of the school server first, they may change the list of apps. False: nothing could be reached. */
     suspend fun lookForNews(): Boolean {
         server.run()
         updater.run()
-        applyNotifications() // also for an app that has just come
         return updater.hasReached
     }
 
@@ -490,7 +497,6 @@ class AppGraph(
             server.run()
             updater.runAtStart(immediately = afterSetup)
             if (updater.hasReached) nightlyLook.done()
-            applyNotifications()
         }
     }
 
@@ -592,7 +598,6 @@ class AppGraph(
             applyNotifications()
             updater.runAtStart(immediately = true)
             if (updater.hasReached) nightlyLook.done()
-            applyNotifications()
         }
     }
 

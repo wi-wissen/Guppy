@@ -140,3 +140,25 @@ Output: `Broadcast completed: result=<code>, data="<json>"`.
 - `result=0`: the receiver did not run, or the setup is already finished (then `status` fails too).
 
 After a successful finish the provider and the receiver are disabled.
+
+## Adding rights
+
+A tablet that is set up can get missing rights over USB without a new setup. After a QR setup this is
+`WRITE_SECURE_SETTINGS`, without which there is no dark design; a tablet that was set up before Guppy showed notifications lacks the
+access to them as well. An admin turns on "Allow USB debugging" in "Device setup",
+which holds until the next restart. The installer then
+
+1. sees that Guppy is the device owner and that `content://io.github.wi_wissen.goldfish.setup/status` gives no answer: the
+   setup is finished,
+2. reads the four rights of "Checks and rights" from Android (`dumpsys package`, `cmd appops get`,
+   `settings get secure enabled_notification_listeners`),
+3. gives only the missing ones and reads them again, for up to five seconds: Android 16 notes the access to notifications a moment
+   later,
+4. waits twelve seconds, because Android stores a new right only some seconds later, and restarts the tablet with
+   `svc power reboot`, also if nothing was missing. With the start the app locks USB debugging again.
+
+Between the start and the moment the app applies its rules, adb is still open, but only to a computer that was allowed for
+good: therefore the page asks not to tick "Always allow from this computer". In a kiosk Android may not show its question
+(not measured), so the kiosk has to end first.
+
+It installs nothing, sends no file and does not call the finish. A pupil tablet is emptied by the restart, as by every one.
