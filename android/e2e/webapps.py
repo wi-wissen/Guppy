@@ -174,7 +174,6 @@ class Web(http.server.BaseHTTPRequestHandler):
         if path == "/long":
             return self.answer(200, page("Long page", "".join(f"<p>Line {i}</p>" for i in range(1, 80))))
         if path == "/secret":
-            print("SECRET", self.headers.get("Authorization"), flush=True)
             if self.headers.get("Authorization") == "Basic bWlhOmdlaGVpbQ==":  # mia:geheim
                 return self.answer(200, page("Secret page", "open"))
             return self.answer(401, page("Refused", ""), WWW_Authenticate='Basic realm="e2e"')
@@ -245,30 +244,6 @@ def block(name, on, sites=None):
     return 'data="true"' in text
 
 
-def look(name):
-    picture = Picture()
-    step = max(1, picture.width // 400)
-    rows = b"".join(b"\0" + b"".join(bytes(picture.at(x, y)) for x in range(0, picture.width - step, step)) for y in range(0, picture.height - step, step))
-    width = len(range(0, picture.width - step, step))
-    def part(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    data = b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", width, len(rows) // (width * 3 + 1), 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows, 9)) + part(b"IEND", b"")
-    text = base64.b64encode(data).decode()
-    print(f"PICTURE {name}", flush=True)
-    for at in range(0, len(text), 4000):
-        print("PIX " + text[at:at + 4000], flush=True)
-
-
-plain_check = check
-
-
-def check(name, good, detail=""):
-    if not good:
-        look(name)
-        print(shell("logcat -d -v time | grep -iE 'chromium|cr_|guppy' | tail -25"), flush=True)
-    return plain_check(name, good, detail)
-
-
 def pid(process=""):
     return shell(f"pidof {APP}{process}").strip()
 
@@ -309,6 +284,81 @@ check("the status bar has the colour of the website", close(Picture().at(5, 5), 
 check("in a process of its own", pid(":web") not in ("", main), pid(":web"))
 tasks = shell("dumpsys activity | grep -i description")
 check("with its name among the recent apps", "Schule" in tasks, tasks[:1500])
+check("the window has no controls of its own", not {"Reload", "Back", "Schule"} & set(said()), said())
+forget()
+pull(0.1)
+time.sleep(2)
+check("pulling a little does nothing", not seen("/start"), asked)
+pull()
+check("pulling down loads the page again", arrives("/start", seconds=10), asked)
+sees("Inside")
+forget()
+tap("Long")
+sees("Line 1", seconds=15)
+shell("input swipe 600 900 600 300 300")
+time.sleep(1)
+forget()
+shell("input swipe 600 400 600 700 300")
+time.sleep(2)
+check("scrolling back up does not", not seen("/long"), asked)
+shell("input keyevent KEYCODE_BACK")
+sees("Inside")
+forget()
+tap("Inside")
+check("a link inside works", arrives("/inside", "10.0.2.2"), asked)
+shell("input keyevent KEYCODE_BACK")
+check("back works", sees("Foreign link", seconds=15), said())
+shell("input keyevent KEYCODE_BACK")
+check("at the first page it leads to the start screen", until(lambda: on_top("HomeActivity"), 10), shell("dumpsys activity activities | grep ResumedActivity"))
+open_start()
+
+say("Staying inside")
+refused("a link", "Foreign link", "/link")
+forget()
+tap("Foreign link")
+check("a note says why", sees("foreign.localhost does not belong to Schule.", seconds=10), said())
+refused("a redirect", "Redirect", "/redirected", "/to-foreign")
+refused("a script", "Script", "/script")
+refused("a new window", "Foreign window", "/blank")
+refused("a form", "Foreign form", "/post")
+refused("another app", "Other app", "-")
+refused("a file of the tablet", "Local file", "-")
+fresh_start()
+forget()
+tap("Form redirect")
+check("a form with a redirect is sent", arrives("/post-on"), asked)
+time.sleep(3)
+check("but the window comes back to the website", on_top(WINDOW) and sees("Inside", seconds=15), said())
+fresh_start()
+tap("Listed link")
+check("a listed website opens", arrives("/listed", "login.localhost") and sees("Listed", seconds=10), said())
+fresh_start()
+forget()
+tap("Own window")
+check("a new window of the website opens", arrives("/inside") and until(lambda: not find("Foreign link"), 10), said())
+shell("input keyevent KEYCODE_BACK")
+check("and back closes it", sees("Foreign link", seconds=10), said())
+tap("Popup")
+check("a window to sign in opens", arrives("/popup", "login.localhost") and sees("Finish", seconds=10), said())
+time.sleep(1)
+tap("Finish")
+check("and tells the page that opened it", arrives("/told", seconds=10) and sees("signed in by the popup", seconds=10), said())
+fresh_start()
+forget()
+tap("Frames")
+check("a page may use a frame of another website", arrives("/player", "video.localhost") and sees("Surf", seconds=15), said())
+tap("Surf")
+time.sleep(3)
+check("a tap in that frame leads nowhere", not seen("/from-frame"), asked)
+
+say("Files")
+fresh_start()
+forget()
+tap("Download")
+downloads = "/sdcard/Download/aufgabe.txt"
+check("a download is where the browser puts it", until(lambda: "from the website" in shell(f"cat {downloads}"), 20), shell("ls -la /sdcard/Download"))
+check("with the sign-in", any(MARK in it[3] for it in seen("/file")), seen("/file"))
+
 
 def finger(x, y):
     """The file dialog listens to fingers only, and "input tap" of Android 11 does not say that it is one: there at the
@@ -346,26 +396,36 @@ def upload(name):
     return check(name, arrives("/upload") and b"from the website" in seen("/upload")[-1][4], asked)
 
 
+tap("Made here")
+check("a file the page makes itself gets a note", sees("This file cannot be saved here.", seconds=10), said())
+upload("a file can be chosen and sent")
+def look(name):
+    picture = Picture()
+    step = max(1, picture.width // 400)
+    rows = b"".join(b"\0" + b"".join(bytes(picture.at(x, y)) for x in range(0, picture.width - step, step)) for y in range(0, picture.height - step, step))
+    width = len(range(0, picture.width - step, step))
+    def part(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    data = b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", width, len(rows) // (width * 3 + 1), 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows, 9)) + part(b"IEND", b"")
+    text = base64.b64encode(data).decode()
+    print(f"PICTURE {name}", flush=True)
+    for at in range(0, len(text), 4000):
+        print("PIX " + text[at:at + 4000], flush=True)
 
+
+
+KEYBOARD = shell("settings get secure default_input_method").split("/")[0].strip()
 def ask(kind):
     fresh_start(); forget(); tap("Secret")
-    sees("10.0.2.2 asks for a username and a password.", seconds=15); time.sleep(1)
-    shell("input text mia; input keyevent KEYCODE_ENTER"); time.sleep(2); look("enter " + kind)
-    print("WINDOWS", kind, shell("dumpsys window | grep -E 'mCurrentFocus|InputMethod.*Window|imeLayering' | head -4; dumpsys input | grep -iE 'stylus|ToolType' | head -5; settings get secure stylus_handwriting_enabled; settings get secure show_ime_with_hard_keyboard"), flush=True)
-    shell("input text geheim; input keyevent KEYCODE_ENTER")
-    print("ATTEMPT", kind, sees("Secret page", seconds=8), flush=True)
+    sees("10.0.2.2 asks for a username and a password.", seconds=15); time.sleep(1); look("dialog " + kind)
+    print("WINDOWS", kind, shell("dumpsys window windows | grep -E 'Window #|isVisible=true' | grep -B1 'isVisible=true' | grep 'Window #' | head -12"), flush=True)
+    shell("input text mia; input keyevent KEYCODE_ENTER"); time.sleep(2); look("mia " + kind)
+    shell("input text geheim"); time.sleep(1); look("geheim " + kind); shell("input keyevent KEYCODE_ENTER")
+    good = sees("Secret page", seconds=10); print("ATTEMPT", kind, bool(good), flush=True)
     shell(f"kill -9 {pid(':web')}"); time.sleep(3)
-
-def clean():
-    """Google's keyboard as on a fresh tablet."""
-    ime = shell("settings get secure default_input_method").split("/")[0]
-    print("IME", ime, shell(f"pm clear {ime}").strip(), flush=True); time.sleep(3)
-
-ask("before any upload")
-upload("upload"); ask("after upload")
-clean(); ask("keyboard cleared")
-upload("upload 2"); ask("after upload 2")
-shell("settings put secure stylus_handwriting_enabled 0"); clean()
-for n in (1, 2, 3):
-    upload(f"upload stylus off {n}"); ask(f"stylus off {n}")
+ask("as it is 1"); ask("as it is 2")
+print(shell(f"pm disable-user --user 0 {KEYBOARD}")); time.sleep(3)
+ask("no keyboard 1"); ask("no keyboard 2")
+print(shell(f"pm enable {KEYBOARD}; ime set {KEYBOARD}/com.android.inputmethod.latin.LatinIME")); time.sleep(3)
+ask("keyboard again 1"); ask("keyboard again 2")
 end()
