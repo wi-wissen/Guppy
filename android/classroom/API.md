@@ -20,8 +20,9 @@ PupilService                                Classroom
 ## Before anything else
 
 ```kotlin
-/** Call once, before the first PupilService or Classroom (Application.onCreate). Android's own provider "BC"
- *  is a cut-down one without Ed25519; this puts the complete Bouncy Castle in its place, in this process. */
+/** Call once, before the first PupilService or Classroom. Android's own provider "BC" is a cut-down one without
+ *  Ed25519; this puts the complete Bouncy Castle in its place, in this process. From Application.attachBaseContext,
+ *  not onCreate: content providers start in between, and TLS on another thread fails during the exchange. */
 object ClassroomCrypto { fun install() }
 
 /** Ed25519 key of this tablet. Pupil: the SSH host key. Make it once, keep `seed` encrypted (Android Keystore). */
