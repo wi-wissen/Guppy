@@ -15,8 +15,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          gh run download 52114593481 --repo "$GITHUB_REPOSITORY" --name emulator-36-1 --dir out
-          ls out | tr '\n' ' '
-          cat out/logcat-*.txt | awk '$2>="13:47:20" && $2<"13:48:36"' | sort -u -k2,6 | grep -aiE "guppy|goldfish|screenshot|ScreenCapture|MediaProjection|display.*remov|remov.*display|DisplayDevice|overlay_display|CapturePermission|focus.*display|a11y|Accessibility" | grep -avE "Force stopp|SELinux|avc:|InputDispatcher.*touch" | cut -c1-240 | tail -170
+          gh run download 52124548541 --repo wi-wissen/goldfish-os --name vm-secrets-test-fast --dir out
+          ls -l out
+          echo "== device"; tr -d '\r' < out/serial-device.log | tail -60 | cut -c1-220
+          echo "== server"; tr -d '\r' < out/serial-server.log | tail -5 | cut -c1-200
+          cat out/*swtpm* 2>/dev/null | tail -20
         env:
           GH_TOKEN: ${{ github.token }}
