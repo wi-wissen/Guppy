@@ -149,9 +149,9 @@ UTF-8, at most 256 KiB, `home` with the rules of `android.json`. Any other key i
 out: they stand there by themselves. If nobody has arranged anything by hand, it is `{ "version": 1 }`. `all_apps` is the value in force.
 Gaps between tiles are not in the format: `grid` is one list, and where a page ends depends on the size of the tablet.
 
-- `names`, optional: what the tablet calls the apps in `home`. A hint for people, shown as text; it never gets into `android.json`.
-- `not_installed`, optional: apps of the school that this tablet does not have, so nobody could arrange them. The website keeps those it
-  has on the start screen, and says so.
+- `names`, optional: what the tablet calls the apps in `home`, not the bookmarks. A hint for people, shown as text; it never gets into `android.json`.
+- `not_installed`, optional: what stood in the arrangement the admin began with and is not on this tablet. It is not in `home`. The website
+  keeps those it has on the start screen, and says so.
 
 The ways out of the tablet:
 

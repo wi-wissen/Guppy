@@ -207,7 +207,7 @@ const de: Texts = {
     accepted: "Ordner übernommen.",
     discarded: "Vorschlag verworfen.",
     take: "Vom Tablet übernehmen",
-    takeHint: "Lieber am Tablet anordnen? Dort als guppy-startseite.json sichern und die Datei hier öffnen.",
+    takeHint: "Lieber am Tablet anordnen? Geräte-Einrichtung, „Startbildschirm anordnen“, dann „Für die ganze Schule sichern“. Die Datei guppy-startseite.json hier öffnen.",
     takeProblem: "Diese Datei passt nicht.",
     takeNothing: "Auf diesem Tablet hat noch niemand etwas angeordnet.",
     takeSame: "Hier ist schon alles so angeordnet wie auf dem Tablet.",

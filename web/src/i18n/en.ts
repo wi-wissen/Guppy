@@ -217,7 +217,7 @@ const en = {
     accepted: "Folders accepted.",
     discarded: "Proposal discarded.",
     take: "Take over from a tablet",
-    takeHint: "Rather arrange it on a tablet? Save it there as guppy-startseite.json and open the file here.",
+    takeHint: "Rather arrange it on a tablet? Device setup, “Arrange the start screen”, then “Save for the whole school”. Open the file guppy-startseite.json here.",
     takeProblem: "This file does not fit.",
     takeNothing: "Nobody has arranged anything on that tablet yet.",
     takeSame: "Everything here is arranged as on the tablet already.",
