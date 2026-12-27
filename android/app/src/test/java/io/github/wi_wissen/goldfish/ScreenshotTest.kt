@@ -40,6 +40,7 @@ import io.github.wi_wissen.goldfish.ui.AdminState
 import io.github.wi_wissen.goldfish.ui.AppRow
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
+import io.github.wi_wissen.goldfish.ui.DesktopScreen
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.KioskChoice
 import io.github.wi_wissen.goldfish.ui.LockScreen
@@ -132,6 +133,25 @@ class ScreenshotTest {
     @Config(qualifiers = PORTRAIT)
     fun startKiosk() = shot("start-kiosk-portrait") {
         StartScreen(start.copy(kiosk = true, kioskUntil = "10:30", apps = start.apps.take(2), bookmarks = emptyList()), StartActions())
+    }
+
+    private val desktop = start.copy(desktop = true, files = true, user = "mia.muster", blocks = setOf(Block.INTERNET), pinned = 4)
+
+    @Test fun desktop() = shot("desktop") { DesktopScreen(desktop, StartActions()) }
+
+    @Test
+    @Config(qualifiers = TABLET_DARK)
+    fun desktopMenu() = shot("desktop-menu-dark") { DesktopScreen(desktop.copy(user = null), StartActions(), menuOpen = true) }
+
+    @Test
+    fun desktopMenuFindsApps() {
+        val opened = mutableListOf<String>()
+        compose.setContent { GuppyTheme { DesktopScreen(desktop, StartActions(openApp = opened::add), menuOpen = true) } }
+        compose.onNodeWithText("Apps suchen").performTextInput("geo")
+        compose.onNodeWithText("Kamera").assertDoesNotExist()
+        compose.onNodeWithText("GeoGebra").performClick()
+        assertEquals(listOf("org.example.geogebra"), opened)
+        compose.onNodeWithText("GeoGebra").assertDoesNotExist()
     }
 
     @Test fun startTeacher() = shot("start-teacher") { StartScreen(start.copy(teacher = true, lockMissing = true, classroom = true), StartActions()) }

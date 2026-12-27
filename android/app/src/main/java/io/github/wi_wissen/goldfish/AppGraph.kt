@@ -24,6 +24,7 @@ import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
+import io.github.wi_wissen.goldfish.desktop.DesktopController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.config.AccountLook
 import io.github.wi_wissen.goldfish.drives.DriveFactory
@@ -102,6 +103,7 @@ class AppGraph(
         bootCount = ::bootCount,
         prepare = {
             files.end()
+            desktop.choose(null)
             kiosk.endTemporary()
             kiosk.setScreenLocked(false)
             showHome()
@@ -120,6 +122,7 @@ class AppGraph(
     )
     val capture = ScreenCapture(context)
     val pupil = PupilController(context, this)
+    val desktop = DesktopController(context, this)
     val teacher = TeacherController(context, this)
     val files = drives?.let { FilesController(context, this, it) } ?: FilesController(context, this)
     val deviceTest = DeviceTest(context, this)
@@ -132,6 +135,7 @@ class AppGraph(
             reset.status.map { it is ResetState.Running }.distinctUntilChanged().collect(kiosk::setCovered)
         }
         onUnlocked()
+        desktop.start()
     }
 
     /** Once per process, as soon as the configuration is readable. Called from every entry point. */
@@ -156,6 +160,7 @@ class AppGraph(
         BuildHooks.onUsbLocked(this)
         kiosk.setPermanent(settings.android.kiosk)
         pupil.refresh()
+        desktop.refresh()
     }
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */
@@ -253,6 +258,8 @@ class AppGraph(
             Intent(context, HomeActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         )
+        // The lock page and the cover belong on every screen.
+        if (kiosk.screen.value.held || reset.status.value is ResetState.Running) desktop.showOnMonitor()
     }
 
     /**

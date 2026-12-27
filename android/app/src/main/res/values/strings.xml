@@ -281,5 +281,9 @@
     <string name="drive_bad_name">The network drive cannot store this name.</string>
     <string name="drive_closed">Signed out. Please sign in again.</string>
     <string name="drive_other">The network drive has refused this.</string>
+    <string name="desktop_open">Desktop</string>
+    <string name="desktop_leave">Tablet view</string>
+    <string name="desktop_menu">Start menu</string>
+    <string name="desktop_search">Search apps</string>
     <string name="file_error">The change was not saved: %1$s</string>
 </resources>

@@ -3,10 +3,12 @@ package io.github.wi_wissen.goldfish.capture
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Display
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
@@ -21,6 +23,10 @@ class InputInjector(private val service: AccessibilityService) {
     // Android runs one gesture at a time and cancels the running one when the next arrives.
     private val waiting = ArrayDeque<GestureDescription>()
     private var running = false
+
+    /** Where the teacher's view comes from, so that is where clicks go. */
+    @Volatile
+    var display: Int = Display.DEFAULT_DISPLAY
 
     fun input(event: RemoteInput) {
         main.post {
@@ -44,7 +50,7 @@ class InputInjector(private val service: AccessibilityService) {
         }
         val duration = durationMs.coerceIn(MIN_MS, GestureDescription.getMaxGestureDuration())
         if (waiting.size >= MAX_WAITING) return
-        waiting += GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, duration)).build()
+        waiting += GestureDescription.Builder().setDisplayId(display).addStroke(GestureDescription.StrokeDescription(path, 0, duration)).build()
         next()
     }
 
@@ -66,7 +72,8 @@ class InputInjector(private val service: AccessibilityService) {
 
     /** A step of the wheel moves the content by a fixed piece, as a short swipe the other way. */
     private fun scroll(event: RemoteInput.Scroll) {
-        val metrics = service.resources.displayMetrics
+        val screen = service.getSystemService(DisplayManager::class.java).getDisplay(display) ?: return
+        val metrics = service.createDisplayContext(screen).resources.displayMetrics
         val step = (SCROLL_DP * metrics.density).toInt()
         val toX = (event.x - event.dx * step).coerceIn(1, metrics.widthPixels - 1)
         val toY = (event.y - event.dy * step).coerceIn(1, metrics.heightPixels - 1)

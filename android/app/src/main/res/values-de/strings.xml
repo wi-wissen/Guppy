@@ -280,5 +280,9 @@
     <string name="drive_bad_name">Diesen Namen kann das Netzlaufwerk nicht speichern.</string>
     <string name="drive_closed">Abgemeldet. Bitte noch einmal anmelden.</string>
     <string name="drive_other">Das Netzlaufwerk hat das abgelehnt.</string>
+    <string name="desktop_open">Desktop</string>
+    <string name="desktop_leave">Tablet-Ansicht</string>
+    <string name="desktop_menu">Startmenü</string>
+    <string name="desktop_search">Apps suchen</string>
     <string name="file_error">Die Änderung wurde nicht gespeichert: %1$s</string>
 </resources>
