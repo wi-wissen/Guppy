@@ -136,7 +136,7 @@ open class FilesActivity : ComponentActivity() {
                 problem = (answer as? SignInAnswer.Refused)?.let { getString(it.text, it.detail) }
                 renewing = graph.files.isPasswordDue
                 busy = false
-                if (leadsToClassroom && !renewing && graph.server.teacherPass.value != null) {
+                if (leadsToClassroom && !renewing && graph.teacher.isAvailable) {
                     leadsToClassroom = false
                     startActivity(Intent(this, TeacherActivity::class.java))
                 } else if (answer == SignInAnswer.Done && shared.isEmpty()) {

@@ -76,7 +76,7 @@ class TeacherActivity : ComponentActivity() {
             // Only certain apps, or the lock page: then there is no way in here either.
             launch { graph.kiosk.screen.first { it.pinned }; finishAndRemoveTask() }
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                graph.server.teacherPass.first { it != null && graph.teacher.isAvailable }
+                graph.rights.teacher.first { it && graph.teacher.isAvailable }
                 recreate()
             }
         }

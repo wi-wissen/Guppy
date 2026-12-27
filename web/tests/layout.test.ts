@@ -6,7 +6,7 @@ import { bestQr, EASY_QR_BYTES, MAX_QR_BYTES } from "../src/installer/qr";
 import { appName, CATEGORIES, type Category } from "../src/layout/catalog";
 import {
   choices, combine, dissolve, emptyLayout, itemProblems, type Layout, newFolder, place, readLayout, remove, renameFolder, shift,
-  suggestFolders, writeLayout,
+  suggestFolders, withoutLayout, writeLayout,
 } from "../src/layout/model";
 import { tileColour, tileLetter } from "../src/layout/tile";
 
@@ -17,7 +17,7 @@ const names = Object.fromEntries(CATEGORIES.map((it) => [it, it])) as Record<Cat
 const GEO = "org.geogebra.android";
 const SUITE = "org.geogebra.android.calculator.suite";
 const start: Layout = {
-  dock: ["a.b", "https://anton.app"], grid: ["c.d", { folder: "Mathe", items: [GEO, "e.f"] }, "g.h"], allApps: true, sets: [{ name: "Test", items: [GEO] }],
+  dock: ["a.b", "https://anton.app"], grid: ["c.d", { folder: "Mathe", items: [GEO, "e.f"] }, "g.h"], allApps: true, sets: [{ name: "Test", items: [GEO] }], notifying: [],
 };
 
 describe("the file", () => {
@@ -32,6 +32,17 @@ describe("the file", () => {
     expect(sets).toEqual(start.sets);
     expect(json(writeLayout(after, emptyLayout()))).toEqual(json(before));
     expect(checkFile("android.json", writeLayout(null, start))).toEqual([]);
+  });
+
+  it("ticks the notifications of single apps, also without a start screen", () => {
+    const before = file({ version: 1, apps: [{ package: "a.b", source: "fdroid", notifications: true }, { package: "c.d", source: "fdroid", notifications: false }, { package: "e.f", source: "fdroid" }] });
+    const layout = readLayout(before)!;
+    expect(layout.notifying).toEqual(["a.b"]);
+    const after = writeLayout(before, { ...layout, notifying: ["e.f"] });
+    expect(json(after).apps).toEqual([{ package: "a.b", source: "fdroid" }, { package: "c.d", source: "fdroid", notifications: false }, { package: "e.f", source: "fdroid", notifications: true }]);
+    expect(checkFile("android.json", after)).toEqual([]);
+    // A QR code without the start screen keeps them.
+    expect(json(withoutLayout(writeLayout(after, { ...start, notifying: ["e.f"] })))).toEqual(json(after));
   });
 
   it("is refused with a problem", () => {

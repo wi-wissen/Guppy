@@ -11,7 +11,6 @@ import androidx.core.content.edit
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
-import io.github.wi_wissen.goldfish.config.DeviceRole
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,35 +43,18 @@ class TeacherController(private val context: Context, private val graph: AppGrap
 
     /** False without a school key, and on a pupil tablet unless a teacher is signed in. */
     val isAvailable: Boolean
-        get() = permission() != null
+        get() = graph.rights.permission() != null
 
     /**
      * A teacher could sign in here: there is a school key, and a school server that knows who is one. This only decides
-     * whether the page offers it; what somebody may do is decided by [permission].
+     * whether the page offers it; what somebody may do is decided by [io.github.wi_wissen.goldfish.admin.Rights].
      */
     val canSignIn: Boolean
-        get() = graph.config.settings()?.device?.role == DeviceRole.PUPIL && schoolKey() != null && graph.server.pairing != null
+        get() = graph.state.finished && !graph.rights.isTeachersDevice && graph.config.model(ConfigFile.CLASSROOM) is ClassroomConfig && graph.server.pairing != null
 
     /** Whether "Klassenraum" is offered on this device: somebody else than a teacher finds the way to the sign-in there. */
     val isOffered: Boolean
         get() = isAvailable || canSignIn
-
-    private fun schoolKey() = (graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.schoolKey
-
-    /** A fixed teacher tablet holds the school key. On others a teacher signs in at the school server. */
-    private fun permission(): TeacherPermission? {
-        val key = schoolKey() ?: return null
-        if (graph.config.settings()?.device?.role == DeviceRole.TEACHER) {
-            // Whoever finds a tablet without a screen lock would lead the room.
-            return if (graph.control.isScreenLockSet) TeacherPermission.WithSchoolKey(key) else null
-        }
-        val pass = graph.server.teacherPass.value ?: return null
-        return try {
-            TeacherPermission.WithCertificate(pass.key, pass.certificate.text, key.publicKeyLine())
-        } catch (_: IllegalArgumentException) {
-            null // the server signs with another school key
-        }
-    }
 
     @Synchronized
     fun open(): Classroom? {
@@ -80,7 +62,7 @@ class TeacherController(private val context: Context, private val graph: AppGrap
         pageOpen = true
         current.value?.let { return it }
         val device = graph.config.settings()?.device ?: return null
-        val permission = permission() ?: return null
+        val permission = graph.rights.permission() ?: return null
         val classroom = Classroom(
             ClassroomSettings(
                 permission = permission,
