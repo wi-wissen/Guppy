@@ -70,6 +70,7 @@
             android:label="@string/admin_title"
             android:launchMode="singleTask"
             android:taskAffinity="io.github.wi_wissen.goldfish.admin"
+            android:theme="@style/Theme.Guppy.Secluded"
             android:windowSoftInputMode="adjustResize" />
 
         <activity

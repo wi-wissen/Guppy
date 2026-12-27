@@ -20,5 +20,11 @@
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 
+    <!-- Without a starting window: on Android 16 a rest of its animation stayed above everything, because no picture
+         may be taken of this page. -->
+    <style name="Theme.Guppy.Secluded">
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+
     <style name="Theme.Guppy.Invisible" parent="android:Theme.Translucent.NoTitleBar" />
 </resources>
