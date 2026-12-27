@@ -35,9 +35,11 @@ On pupil tablets Android's quick settings and notifications are closed, otherwis
 off. Sound, brightness and rotation are in Guppy's own settings instead. `"quick_settings": "open"` in
 `android.json` keeps Android's. Seen on emulators with Android 11 and 16:
 
-- No notifications: LocalSend is only noticed while it is open. For a finished download the browser may show a message of its own.
-- A finished timer rings. On Android 16 nothing appears on the screen; opening the clock shows it.
-- Android's sign for a running camera still appears. Android 16 hides its red sign for a screen
+- No notifications: LocalSend is only noticed while it is open. After a download Brave and
+  Chrome show a message of their own with "Open".
+- A finished timer rings. On Android 16 nothing appears on the screen; opening the clock
+  shows it with a button to stop it.
+- Android's signs for a running camera or microphone still appear (Android 11 has none). Android 16 hides its red sign for a screen
   recording; Guppy's own note "Remote view active" stays.
 - When an admin has opened Android's settings on Android 16, the quick settings may stay closed until the
   screen has been off once.
