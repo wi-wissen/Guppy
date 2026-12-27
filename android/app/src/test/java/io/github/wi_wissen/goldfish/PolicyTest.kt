@@ -204,6 +204,21 @@ class PolicyTest {
     }
 
     @Test
+    fun `a website can be the only thing in the kiosk`() = runTest {
+        val kiosk = kiosk()
+        kiosk.setPermanent(Kiosk(true, listOf("org.a"), listOf("https://anton.app/")))
+        assertEquals(setOf("org.a", "https://anton.app/"), kiosk.screen.value.kiosk)
+        assertEquals("Android gets packages only", setOf("own", "org.a"), device.lockTask.first)
+        kiosk.setPermanent(Kiosk(true, emptyList(), listOf("https://anton.app/")))
+        assertTrue(kiosk.screen.value.pinned)
+        assertEquals(setOf("own"), device.lockTask.first)
+        kiosk.startTemporary(listOf("https://school.example/"), 60)
+        assertEquals("also after the app was started again", setOf("https://school.example/"), kiosk().apply { setPermanent(Kiosk()) }.screen.value.kiosk)
+        kiosk.stop()
+        advanceUntilIdle()
+    }
+
+    @Test
     fun `a kiosk without any installed app is refused`() = runTest {
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("com.missing", "own"), 60) }
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 0) }

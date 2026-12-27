@@ -151,7 +151,10 @@ class Blocks(
         // Written down before it is set, so that [restore] also finds a filter whose setting broke off.
         if (wanted != null) state.webfilter = wanted.toJson()
         if (!on) pauseOthers(false) // first, so that a browser that refuses its settings does not leave the others paused
-        apps.setFilter(wanted?.let(ChromePolicy::of))
+        val policy = wanted?.let(ChromePolicy::of)
+        // The windows of websites read the lists here, and a newer WebView obeys them by itself as well.
+        control.setAppPolicy(ownPackage, policy?.let { mapOf(WEBVIEW + "URLBlocklist" to it.urlBlocklist, WEBVIEW + "URLAllowlist" to it.urlAllowlist) }.orEmpty())
+        apps.setFilter(policy)
         check(!on || pauseOthers(true)) { "a browser without filter" }
         if (!on) state.webfilter = null
         return on
@@ -171,6 +174,8 @@ class Blocks(
     companion object {
         private const val LOOK_MS = 10_000L
         private const val AGAIN_MS = 500L
+        /** In front of the names of Chrome's policies when they are for WebView inside another app. */
+        const val WEBVIEW = "com.android.browser:"
         const val LOCALSEND = "org.localsend.localsend_app"
     }
 }
