@@ -158,11 +158,9 @@ class AppGraph(
     val controls = DeviceControls(context, control)
 
     /** Closed only in a session that has begun with a reset. */
-    val settingsGuard = SettingsGuard(
-        control, catalog::settingsPackage,
-        mayClose = { state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil() },
-        mayCloseBar = { state.finished && !state.switchesPending && state.lastResetBoot == bootCount() },
-    )
+    val settingsGuard = SettingsGuard(control, catalog::settingsPackage) {
+        state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil()
+    }
 
     val switches = GuidedSwitches(state, ::isOn) { complete ->
         scope.launch {

@@ -35,8 +35,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 class GuppyAccessibilityService : AccessibilityService() {
     val injector = InputInjector(this)
-    var topPanel: TopPanel? = null
-        private set
+    val topStrip = TopStrip(this)
     private var overlay: ClassroomOverlay? = null
     private val settingsPackage by lazy { graph.catalog.settingsPackage() }
     private var quietUntil = 0L
@@ -56,7 +55,6 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         overlay = overlay ?: ClassroomOverlay(this, graph)
-        topPanel = topPanel ?: TopPanel(this, graph)
         guarding = guarding ?: scope.launch { homeGuard.run() }
         current.value = this
     }
@@ -66,7 +64,6 @@ class GuppyAccessibilityService : AccessibilityService() {
      * of the app and, for the pages of the app for permissions, the title is looked at, and nothing is kept.
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        topPanel?.windowsChanged()
         homeGuard.onEvent(event)
         rememberPage(event)
         if (choosesPictures(event)) closePictures(event.packageName.toString())
@@ -208,8 +205,7 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         current.compareAndSet(this, null)
-        topPanel?.end()
-        topPanel = null
+        topStrip.hide()
         overlay?.close()
         overlay = null
         scope.cancel()

@@ -18,12 +18,18 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -228,12 +234,12 @@ class HomeActivity : ComponentActivity() {
                     // The clock of Android stands on the picture too.
                     backdrop?.let { SideEffect { darkSystemIcons(it.ink.black) } }
                     val home by homePressed.collectAsStateWithLifecycle()
+                    val top by topTouched.collectAsStateWithLifecycle()
                     val own by graph.settingsGuard.isStatusBarClosed.collectAsStateWithLifecycle()
                     val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
-                    val service by GuppyAccessibilityService.instance.collectAsStateWithLifecycle()
-                    val above by (service?.topPanel?.hasMarks ?: NO_MARKS).collectAsStateWithLifecycle()
+                    if (own && !state.kiosk) TouchesAtTheTop()
                     CompositionLocalProvider(LocalOrigin provides { origin = Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }) {
-                        StartScreen(state.copy(controls = controls, ownQuickSettings = own, marksAbove = above), actions, home)
+                        StartScreen(state.copy(controls = controls, ownQuickSettings = own), actions, home, top)
                     }
                 }
             }
@@ -243,18 +249,30 @@ class HomeActivity : ComponentActivity() {
     /** Opened by hand from the app list before the setup, it is an ordinary window and gives way afterwards. */
     private val isHome get() = intent.hasCategory(Intent.CATEGORY_HOME)
 
+    private val topTouched = MutableStateFlow(0)
+
+    /** Only while this page is in front, and gone as soon as a dialog of Android has the focus. */
+    @Composable
+    private fun TouchesAtTheTop() {
+        val service by GuppyAccessibilityService.instance.collectAsStateWithLifecycle()
+        val height = WindowInsets.statusBars.getTop(LocalDensity.current)
+        val focused = LocalWindowInfo.current.isWindowFocused
+        LifecycleResumeEffect(service, height, focused) {
+            if (focused) service?.topStrip?.show(height) { topTouched.value++ }
+            onPauseOrDispose { service?.topStrip?.hide() }
+        }
+    }
+
     /** Closes what lies over the start screen, as in every launcher. */
     private val homePressed = MutableStateFlow(0)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        GuppyAccessibilityService.instance.value?.topPanel?.close()
         homePressed.value++
     }
 
     override fun onStart() {
         super.onStart()
-        GuppyAccessibilityService.instance.value?.topPanel?.close() // home was pressed over an app
         graph.onUnlocked()
     }
 
@@ -277,11 +295,7 @@ class HomeActivity : ComponentActivity() {
         controls = graph.controls.actions(),
         dark = { on -> graph.look.change { it.with(if (on) Style.DARK else Style.LIGHT) } },
         signOut = { startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.SECTION, SettingsSection.ACCOUNT.name).putExtra(SettingsActivity.SIGN_OUT, true)) },
-        androidShade = { left ->
-            val what = if (left) AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS else AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS
-            GuppyAccessibilityService.instance.value?.performGlobalAction(what)
-        },
-        panel = { side -> GuppyAccessibilityService.instance.value?.topPanel?.open(side) == true },
+        androidShade = { GuppyAccessibilityService.instance.value?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) },
     ) }
 
     /** Opens the one app or website of a kiosk that has nothing else. Counted is what this tablet really has. */
@@ -378,6 +392,5 @@ class HomeActivity : ComponentActivity() {
         const val REPAIR_MS = 10_000L
         const val OPENED_MS = 2_500L
         val NOTHING = MutableStateFlow<ShownPicture?>(null)
-        val NO_MARKS = MutableStateFlow(false)
     }
 }
