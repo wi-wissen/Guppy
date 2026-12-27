@@ -90,7 +90,7 @@ export function parseSetOwner(result: ShellResult): OwnerRefusal | null {
 export type InstallRefusal =
   | "signature" | "downgrade" | "storage" | "oldAndroid" | "blocked" | "damaged" | "other";
 
-/** Why `pm install` failed, null if it worked. */
+/** Why `pm install` failed, null if it worked. [code]: Android's name for it, or its text if it has none. */
 export function parseInstall(result: ShellResult): { refusal: InstallRefusal; code: string } | null {
   const output = allOutput(result);
   if (/^Success\b/m.test(output)) return null;
@@ -103,7 +103,9 @@ export function parseInstall(result: ShellResult): { refusal: InstallRefusal; co
     [/VERIFICATION|USER_RESTRICTED|ABORTED|TEST_ONLY/, "blocked"],
     [/PARSE_FAILED|INVALID_APK|NO_MATCHING_ABIS/, "damaged"],
   ];
-  return { refusal: refusals.find(([pattern]) => pattern.test(code))?.[1] ?? "other", code };
+  // Where a rule forbids installations, Android stops with an exception instead of a code.
+  if (!code && /User restriction prevents|SecurityException/i.test(output)) return { refusal: "blocked", code: output.trim().slice(0, 300) };
+  return { refusal: refusals.find(([pattern]) => pattern.test(code))?.[1] ?? "other", code: code || output.trim().slice(0, 300) };
 }
 
 // --- The app's own answers (docs/SETUP-PROTOCOL.md) ------------------------------------

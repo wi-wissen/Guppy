@@ -2,21 +2,23 @@
 package io.github.wi_wissen.goldfish.classroom
 
 import io.github.wi_wissen.goldfish.config.SchoolKey
-import org.apache.sshd.certificate.OpenSshCertificateBuilder
-import org.apache.sshd.common.config.keys.KeyUtils
-import org.apache.sshd.common.config.keys.OpenSshCertificate
-import org.apache.sshd.common.config.keys.PublicKeyEntry
-import org.apache.sshd.common.signature.BuiltinSignatures
-import org.apache.sshd.common.util.buffer.ByteArrayBuffer
-import org.apache.sshd.common.util.security.SecurityUtils
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
-import org.bouncycastle.jce.provider.BouncyCastleProvider
+import java.nio.file.Paths
 import java.security.KeyPair
 import java.security.PublicKey
 import java.security.SecureRandom
 import java.security.Security
 import java.time.Instant
 import java.util.Base64
+import org.apache.sshd.certificate.OpenSshCertificateBuilder
+import org.apache.sshd.common.config.keys.KeyUtils
+import org.apache.sshd.common.config.keys.OpenSshCertificate
+import org.apache.sshd.common.config.keys.PublicKeyEntry
+import org.apache.sshd.common.signature.BuiltinSignatures
+import org.apache.sshd.common.util.buffer.ByteArrayBuffer
+import org.apache.sshd.common.util.io.PathUtils
+import org.apache.sshd.common.util.security.SecurityUtils
+import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
+import org.bouncycastle.jce.provider.BouncyCastleProvider
 
 /** The cryptography of this module: Bouncy Castle, complete. */
 public object ClassroomCrypto {
@@ -26,12 +28,17 @@ public object ClassroomCrypto {
      */
     @Synchronized
     public fun install() {
+        // MINA wants a home directory as soon as its classes load, and Android has none ("user.home" is empty).
+        // Nothing is read there: keys and host names come from this module only.
+        PathUtils.setUserHomeFolderResolver { NO_HOME }
         val present = Security.getProvider(BouncyCastleProvider.PROVIDER_NAME)
         if (present is BouncyCastleProvider) return
         val position = Security.getProviders().indexOf(present) + 1
         if (present != null) Security.removeProvider(BouncyCastleProvider.PROVIDER_NAME)
         if (position > 0) Security.insertProviderAt(BouncyCastleProvider(), position) else Security.addProvider(BouncyCastleProvider())
     }
+
+    private val NO_HOME = Paths.get("/nonexistent")
 }
 
 /** An Ed25519 key of this tablet. Make it once and keep [seed] encrypted. */
