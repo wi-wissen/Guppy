@@ -361,6 +361,8 @@ sh_ input keyevent HOME; check "it is back" until_ 10 strip 1
 sh_ input keyevent --longpress POWER; sleep 2
 check "none under Android's power menu" until_ 5 strip 0
 sh_ input keyevent BACK; sleep 1; sh_ input keyevent HOME
+# On some images it is Google's assistant. After the lock page Guppy would lead back to it.
+check "it is back when that has gone" until_ 20 strip 1
 do_ lock >/dev/null; until_ 20 on_top HomeActivity; check "none over the lock page" until_ 10 strip 0
 do_ unlock >/dev/null; check "it is back after the lock page" until_ 15 strip 1
 do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null; check "none in the kiosk" until_ 15 strip 0
@@ -405,9 +407,12 @@ sh_ input keyevent HOME; sleep 1
 say "The start screen of the school"
 # Another app than the one in the folder, that the start screen offers too.
 other=$(tr ';' '\n' <<<"$offered" | cut -d= -f1 | grep -vxF "$VICTIM" | head -1)
-paused() { sh_ dumpsys package "$1" | grep -q 'suspended=true'; }
+# The tablet itself searches the long list, see "camera".
+paused() { [ -n "$(sh_ "dumpsys package $1 | grep -m1 'suspended=true'")" ]; }
 runs() { ! paused "$1"; }
-do_ home --es package "$VICTIM" >/dev/null
+# New settings lock USB debugging for a moment; what is asked meanwhile gets lost.
+settled() { sleep 5; until_ 60 answers; }
+do_ home --es package "$VICTIM" >/dev/null; settled
 [ -z "$other" ] || check "what is not on it pauses ($other)" until_ 20 paused "$other"
 check "what is on it does not" runs "$VICTIM"
 do_ desktop --ez on false >/dev/null; sh_ input keyevent HOME
@@ -424,7 +429,7 @@ at=$(middle_of "$label")
 [ -z "$at" ] || sh_ input tap $at
 check "and the app in it" until_ 20 on_top "$VICTIM"
 sh_ input keyevent HOME; sleep 1; check "home leads back, the folder is closed" until_ 10 folder
-do_ home >/dev/null
+do_ home >/dev/null; settled
 [ -z "$other" ] || check "without a layout every app opens again" until_ 20 runs "$other"
 do_ desktop --ez on true >/dev/null; sleep 1
 
