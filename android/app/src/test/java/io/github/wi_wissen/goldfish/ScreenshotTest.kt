@@ -24,6 +24,7 @@ import io.github.wi_wissen.goldfish.ui.ShownWindow
 import io.github.wi_wissen.goldfish.ui.SignMenu
 import io.github.wi_wissen.goldfish.ui.ViewedPill
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -133,6 +134,16 @@ class ScreenshotTest {
     }
 
     private val desktop = start.copy(desktop = true, files = true, user = "mia.muster", blocks = setOf(Block.INTERNET), pinned = 4)
+
+    /** A tablet with a keyboard starts with the desktop. */
+    @Test
+    fun `a teacher sees on the desktop too that the screen lock is missing`() {
+        var set = 0
+        compose.setContent { GuppyTheme { DesktopScreen(desktop.copy(teacher = true, lockMissing = true), StartActions(setLock = { set++ })) } }
+        compose.onNodeWithText("Ein Lehrertablet braucht eine Bildschirmsperre.").assertIsDisplayed()
+        compose.onNodeWithText("Einrichten").performClick()
+        assertEquals(1, set)
+    }
 
     @Test fun desktop() = shot("desktop") { DesktopScreen(desktop, StartActions()) }
 
