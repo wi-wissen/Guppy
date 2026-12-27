@@ -4,6 +4,8 @@
 
     GUPPY_APK=… MATERIAL_APK=… trial_material.py       (a fresh emulator, Samba installed, sudo)
 """
+import ftplib
+
 from trial_lib import *  # noqa: F403
 
 MATERIAL = "me.zhanghai.android.files"
@@ -40,11 +42,79 @@ def alone():
     dismiss()
 
 
-# Before the setup is finished: afterwards nobody may install anything.
-adb("wait-for-device")
-say(adb("install", os.environ["MATERIAL_APK"], timeout=180).strip())
+def by_guppy(apk):
+    """Guppy installs it, as it would install a file app of its own choice. Nobody else may."""
+    adb("push", apk, "/sdcard/Download/file-app.apk", timeout=180)
+    answer = hook("install", "--es", "file", "/sdcard/Download/file-app.apk")
+    until(lambda: MATERIAL in shell("pm list packages " + MATERIAL), 60)
+    time.sleep(3)
+    shell("rm /sdcard/Download/file-app.apk")
+    version = re.findall(r"versionName=\S+", shell(f"dumpsys package {MATERIAL}"))[:1]
+    say(f"installed by Guppy: {answer or 'ok'} {version}")
+    return "".join(version)
+
+
+def right():
+    return hook("files_right")
+
+
+def own_storage():
+    """Started by its icon: does it ask for the access, and what does it show?"""
+    shell(f"am force-stop {MATERIAL}")
+    shell(f"monkey -p {MATERIAL} -c android.intent.category.LAUNCHER 1")
+    time.sleep(6)
+    if find("Allow", seconds=1) and "notification" in shown(12):
+        press("Don’t allow", "Don't allow")
+        time.sleep(2)
+    words = shown(40)
+    return "manage all files" not in words, words
+
+
 samba()
 set_up()
+
+
+@step("The right to all files, given by Guppy")
+def _():
+    result("the version before is installed", by_guppy(os.environ["MATERIAL_OLD"]) == "versionName=1.7.4")
+    say(f"before: {right()}")
+    quiet, words = own_storage()
+    say(f"asks before: {not quiet}   [{words[:300]}]")
+    picture("right-before")
+    say("Guppy sets it: " + hook("files_right", "--ei", "mode", "0"))
+    quiet, words = own_storage()
+    result("it does not ask any more", quiet, words)
+    result("and shows the storage of the tablet", "Download" in words, words)
+    picture("right-after")
+    shell(f"echo rest > /sdcard/Pictures/fremd.txt")
+    say(f"grants beside it: " + shell(f"cmd appops get {MATERIAL} MANAGE_EXTERNAL_STORAGE").strip())
+    hook("reset")
+    until(lambda: '"resetting":false' in hook("state"), 90)
+    time.sleep(3)
+    result("the right survives the reset", right() == "mode 0", right())
+    quiet, words = own_storage()
+    result("and it does not ask after the reset", quiet, words)
+    picture("right-after-reset")
+    result("the update by Guppy", by_guppy(os.environ["MATERIAL_APK"]) == "versionName=1.7.5")
+    result("the right survives the update", right() == "mode 0", right())
+    adb("reboot")
+    time.sleep(20)
+    adb("wait-for-device", timeout=240)
+    for _ in range(8):
+        if until(lambda: '"finished":true' in hook("state"), 25):
+            break
+        adb("kill-server")
+        adb("start-server")
+    adb("root")
+    time.sleep(3)
+    adb("wait-for-device")
+    until(lambda: '"resetting":false' in hook("state"), 90)
+    shell("svc power stayon true; input keyevent WAKEUP")
+    result("the right survives a restart of the tablet", right() == "mode 0", right())
+    quiet, words = own_storage()
+    result("and it does not ask after it", quiet, words)
+
+
 say("version " + " ".join(re.findall(r"versionName=\S+", shell(f"dumpsys package {MATERIAL}"))[:1]))
 say("sign-in " + sign_in())
 
@@ -276,12 +346,35 @@ def _():
     say("listens: " + listens)
     adb("shell", "echo Foto-einer-Person > /sdcard/Pictures/privat.txt")
     adb("forward", "tcp:12121", f"tcp:{port}")
-    said = subprocess.run(["curl", "-sS", "--max-time", "15", "ftp://127.0.0.1:12121/"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    say("somebody else in the network, control connection: " + said.stdout.decode(errors="replace")[:300])
+
+    class Outside(ftplib.FTP):
+        """Somebody else: the connection for the data goes by way of adb too."""
+        def makepasv(self):
+            _, data = super().makepasv()
+            adb("forward", f"tcp:{data}", f"tcp:{data}")
+            return "127.0.0.1", data
+
+    def reads():
+        for user, password in (("anonymous", "x"), ("admin", "")):
+            try:
+                with Outside() as ftp:
+                    ftp.connect("127.0.0.1", 12121, 10)
+                    ftp.login(user, password)
+                    names, lines = ftp.nlst(), []
+                    ftp.retrlines("RETR Pictures/privat.txt", lines.append)
+                    return f"{user}: {names} {lines}"
+            except Exception as error:  # noqa: BLE001
+                say(f"as {user}: {type(error).__name__} {error}")
+        return ""
+    words = reads()
+    result("somebody else reads the files of the tablet without a password", "Foto-einer-Person" in words, words)
     result("the server answers", "220" in subprocess.run(
         "(sleep 2; echo QUIT; sleep 1) | timeout 8 nc 127.0.0.1 12121", shell=True, stdout=subprocess.PIPE).stdout.decode(errors="replace"))
     hook("block_drives", "--es", "block", "INTERNET")
     time.sleep(6)
+    words = reads()
+    say(f"with the internet block: {words or 'nothing to read'}")
+    say("(by way of adb, so this does not show whether the block stops the Wi-Fi)")
     say("with the internet block it still listens: " + shell("ss -ltn 2>/dev/null | grep " + port).strip())
     hook("block_drives", "--es", "block", "INTERNET", "--ez", "on", "false")
     shell(f"am force-stop {MATERIAL}")

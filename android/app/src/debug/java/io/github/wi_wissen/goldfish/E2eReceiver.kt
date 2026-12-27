@@ -144,6 +144,19 @@ class E2eReceiver : BroadcastReceiver() {
                 graph.context.startActivity(wanted)
                 return "started"
             }
+            // Trial: the owner of the device gives another app the right to all files, without the shell and Android's settings.
+            "files_right" -> {
+                val name = "me.zhanghai.android.files"
+                val uid = graph.context.packageManager.getApplicationInfo(name, 0).uid
+                val ops = graph.context.getSystemService(android.app.AppOpsManager::class.java)
+                val op = "android:manage_external_storage"
+                if (intent.hasExtra("mode")) {
+                    android.app.AppOpsManager::class.java
+                        .getMethod("setMode", String::class.java, Integer.TYPE, String::class.java, Integer.TYPE)
+                        .invoke(ops, op, uid, name, intent.getIntExtra("mode", 0))
+                }
+                return "mode ${ops.unsafeCheckOpNoThrow(op, uid, name)}" // 0 allowed, 1 ignored, 2 errored, 3 default
+            }
             "block_drives" -> graph.blocks.set(
                 io.github.wi_wissen.goldfish.classroom.Block.valueOf(intent.getStringExtra("block") ?: "DRIVES"), intent.getBooleanExtra("on", true), null,
             ).let {}

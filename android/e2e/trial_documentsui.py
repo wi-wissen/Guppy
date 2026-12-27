@@ -132,9 +132,9 @@ def _():
     select(r"Aufsatz(\.txt)?")
     more()
     tap("Copy to.*")
-    place("Downloads")
-    time.sleep(2)
-    press("COPY", "Copy", "SELECT", "Select")
+    say("destination: " + shown(30))        # it begins in the downloads of the tablet
+    picture("destination-tablet")
+    press("COPY", "Copy")
     result("copied to the tablet", until(lambda: "Aufsatz" in shell("ls /sdcard/Download"), 20), shell("ls /sdcard/Download"))
 
 

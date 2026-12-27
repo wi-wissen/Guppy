@@ -57,6 +57,8 @@ jobs:
         run: |
           curl -sSfL -o apk/material.apk https://github.com/zhanghai/MaterialFiles/releases/download/v1.7.5/app-release-universal.apk
           echo "f2e7f028fbddf51d7ee90ace27a1ae4b247511e12514d1def6c9e52435feac40  apk/material.apk" | sha256sum -c
+          curl -sSfL -o apk/material-old.apk https://github.com/zhanghai/MaterialFiles/releases/download/v1.7.4/app-release-universal.apk
+          echo "c375592402fa62249ba3114e313efacb11399ebdb2f94f8663c34e828efea1c1  apk/material-old.apk" | sha256sum -c
       - run: |
           sudo apt-get update -q
           sudo apt-get install -qy samba webp
@@ -68,6 +70,7 @@ jobs:
         env:
           GUPPY_APK: ${{ github.workspace }}/apk/app-debug.apk
           MATERIAL_APK: ${{ github.workspace }}/apk/material.apk
+          MATERIAL_OLD: ${{ github.workspace }}/apk/material-old.apk
         with:
           api-level: ${{ matrix.api }}
           target: ${{ matrix.target }}
