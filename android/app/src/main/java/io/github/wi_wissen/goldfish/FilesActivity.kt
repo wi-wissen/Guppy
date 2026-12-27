@@ -45,7 +45,7 @@ import io.github.wi_wissen.goldfish.ui.NewPasswordScreen
 import io.github.wi_wissen.goldfish.ui.ServiceChoice
 import io.github.wi_wissen.goldfish.ui.SignInScreen
 import io.github.wi_wissen.goldfish.ui.SignInState
-import io.github.wi_wissen.goldfish.ui.SignedOutDialog
+import io.github.wi_wissen.goldfish.ui.SignOutDialog
 import io.github.wi_wissen.goldfish.ui.StillOpenDialog
 import io.github.wi_wissen.goldfish.ui.WithoutDrivesScreen
 import io.github.wi_wissen.goldfish.ui.dateAndTime
@@ -115,18 +115,12 @@ open class FilesActivity : ComponentActivity() {
         val open = session
         if (open == null) {
             LaunchedEffect(Unit) { place.value = null }
-            if (leaving == Leaving.OUT) {
-                SignedOutDialog(::finish) {
-                    graph.reset.start()
-                    finish()
-                }
-                return
-            }
             val answered = { answer: SignInAnswer ->
                 problem = (answer as? SignInAnswer.Refused)?.let { getString(it.text, it.detail) }
                 renewing = graph.files.isPasswordDue
                 busy = false
                 if (answer == SignInAnswer.Done && shared.isEmpty()) greet()
+                if (answer == SignInAnswer.Done && graph.kiosk.screen.value.asking) finish() // back to their apps
             }
             if (renewing) {
                 NewPasswordScreen(busy, problem, { renewing = false; problem = null; graph.files.end() }) { new ->
@@ -136,10 +130,8 @@ open class FilesActivity : ComponentActivity() {
                 return
             }
             pass?.takeIf { !busy }?.let { // while busy the drives are still being connected
-                WithoutDrivesScreen(it.user, problem, ::finish) {
-                    problem = null
-                    lifecycleScope.launch { if (graph.files.signOut()) leaving = Leaving.OUT }
-                }
+                WithoutDrivesScreen(it.user, problem, ::finish) { leaving = Leaving.ASKED }
+                if (leaving == Leaving.ASKED) SignOutDialog({ leaving = null }) { signOut { leaving = it } }
                 return
             }
             val services = remember { graph.files.services }
@@ -162,15 +154,27 @@ open class FilesActivity : ComponentActivity() {
         BackHandler(enabled = current != null) { up() }
         val unsaved by remember { graph.files.uploads.unsaved.settled() }.collectAsStateWithLifecycle(Unsaved())
         FolderScreen(state.copy(unsaved = unsaved), actions(open) { leaving = it }, messages)
-        if (leaving == Leaving.BUSY) {
-            StillOpenDialog(unsaved.failed.isNotEmpty(), { leaving = null }) {
-                graph.files.end()
-                leaving = Leaving.OUT
+        when (leaving) {
+            Leaving.ASKED -> SignOutDialog({ leaving = null }) { signOut { leaving = it } }
+            Leaving.BUSY -> StillOpenDialog(unsaved.failed.isNotEmpty(), { leaving = null }) {
+                graph.signOutAnyway()
+                finish()
             }
+            null -> Unit
         }
     }
 
-    private enum class Leaving { BUSY, OUT }
+    private enum class Leaving { ASKED, BUSY }
+
+    private fun signOut(leave: (Leaving?) -> Unit) {
+        leave(null)
+        folder.value = folder.value.copy(signingOut = true)
+        lifecycleScope.launch {
+            if (graph.signOut()) return@launch finish()
+            folder.value = folder.value.copy(signingOut = false)
+            leave(Leaving.BUSY)
+        }
+    }
 
     /** Some drives may be missing although the sign-in worked. */
     private fun greet() {
@@ -260,10 +264,7 @@ open class FilesActivity : ComponentActivity() {
 
         override fun saveHere() = copyHere(shared, finish = true)
 
-        override fun signOut() {
-            folder.value = FolderState(null, session.user, folder.value.rows, signingOut = true)
-            lifecycleScope.launch { leave(if (graph.files.signOut()) Leaving.OUT else Leaving.BUSY) }
-        }
+        override fun signOut() = leave(Leaving.ASKED)
     }
 
     /** The app gets the file through the same way as every file dialog, so it can also save it. */

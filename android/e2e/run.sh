@@ -30,6 +30,8 @@ check() { local name=$1; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else b
 explain() {
     sh_ dumpsys activity activities | grep -E -A2 'ResumedActivity|mLockTaskModeTasks' | grep -v rootWasReset | head -9 | sed 's/^ */      | /'
     sh_ "logcat -d -v time -s Guppy:* GuppyE2e:* AndroidRuntime:E ActivityTaskManager:I LockTaskController:* MediaProjectionManagerService:* MediaProjectionPermissionActivity:* ActivityManager:I" | grep -vE "ActivityManager.*(Start proc|Background|Slow|START|Flag|Displayed)" | grep -vE "beginning of" | grep -vE 'ProcessObserver|frozen apps|E2eReceiver|BIND_PLAY' | tail -60 | cut -c1-260 | sed 's/^/      > /'
+    # Which page Android opened and closed, and why.
+    sh_ "logcat -b events -d -v time | grep -E 'wm_(create|finish|destroy|new_intent|task_created|task_removed)' | grep -E '$APP|wm_task'" | tail -25 | cut -c1-220 | sed 's/^/      % /'
 }
 # has <name> <text> <regular expression>
 has() { if grep -Eq -- "$3" <<<"$2"; then ok "$1"; else bad "$1" "no match for /$3/ in: $(head -c 600 <<<"$2")"; fi; }
@@ -276,8 +278,7 @@ has "not removable" "$(sh_ pm uninstall "$APP")" 'Failure|rror'
 # "am force-stop" refuses a device owner, so this is a crash. Nobody asks the app anything: it must come by itself.
 crash() { before=$(pid); sh_ "kill -9 $before"; }
 again() { local now; now=$(pid); [ -n "$now" ] && [ "$now" != "$before" ] && on_top HomeActivity; }
-crash
-check "comes back after a crash" until_ 60 again
+for _ in 1 2 3; do crash; check "comes back after a crash" until_ 60 again; done
 
 say "Android's settings are not for pupils"
 # tap_desc <beginning of a description>: touches the middle of that element
@@ -480,7 +481,17 @@ sh_ am start -a android.settings.SETTINGS >/dev/null
 sleep 3
 check "still in front after home, back, overview and settings" locked
 has "lock task mode" "$(field "$(state)" lock_task)" '^1$'
-do_ unlock >/dev/null
+bars=$(sh_ cmd overlay list | grep -oE '\[x\] com.android.internal.systemui.navbar.[a-z]+' | cut -d' ' -f2 | head -1)
+for bar in threebutton gestural; do
+    sh_ cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.$bar 2>/dev/null; sleep 4
+    for _ in 1 2 3; do
+        sh_ "input keyevent APP_SWITCH; input keyevent HOME; input keyevent BACK; input swipe 1280 1598 1280 700 900; input keyevent APP_SWITCH"
+        sleep 1; check "nobody gets past it ($bar)" until_ 8 locked
+    done
+    sleep 3; check "and it stays ($bar)" locked
+done
+[ -z "$bars" ] || sh_ cmd overlay enable-exclusive --category "$bars"
+sleep 3; do_ unlock >/dev/null
 unlocked() { [ "$(field "$(state)" locked_page)" = False ] && [ "$(field "$(state)" lock_task)" = 0 ]; }
 check "lifted" until_ 20 unlocked
 has "lock task mode ended" "$(field "$(state)" lock_task)" '^0$'
@@ -494,6 +505,14 @@ check "lock page in front of the app" until_ 20 locked
 sleep 2; do_ unlock >/dev/null
 check "the app comes back" until_ 20 on_top "$VICTIM"
 sh_ input keyevent HOME
+# Right after an app has opened, Android does not say yet that it is in front.
+for _ in 1 2 3; do
+    sleep 2; sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null
+    until_ 20 on_top "$VICTIM"; do_ lock >/dev/null
+    until_ 20 locked; sleep 2; do_ unlock >/dev/null
+    check "also one that has just opened" until_ 20 on_top "$VICTIM"
+    sh_ input keyevent HOME
+done
 
 say "Lock while a page of this app is open"
 # Where lock task mode began decides who can end it, so several times.
@@ -507,6 +526,20 @@ for _ in 1 2 3; do
 done
 sleep 2
 check "start screen in front" on_top HomeActivity
+
+say "The page that holds somebody gets lost"
+# Android ends its lock task mode only for the page that began it. Another start screen that tries is closed itself.
+home_starts() { sh_ "logcat -d -s ActivityTaskManager:I | grep 'START u0' | grep -c 'category.HOME'"; }
+do_ lock >/dev/null; check "lock page in front" until_ 20 locked
+sleep 2; sh_ am start -n $APP/.FilesActivity >/dev/null; sleep 2
+echo "note  start screens closed: $(do_ lose_home)"; sleep 3
+sh_ "dumpsys activity activities | grep -A3 mLockTaskModeTasks; dumpsys activity activities | grep -E 'Hist|Task\{'" | cut -c1-160 | head -20
+starts=$(home_starts); do_ unlock >/dev/null
+check "lifted" until_ 20 unlocked
+sh_ input keyevent HOME; check "start screen in front" until_ 20 on_top HomeActivity
+sleep 6; starts=$(($(home_starts) - starts)); echo "note  $starts starts of the start screen"
+check "it opens a few times and not in a circle" test "$starts" -le 6
+check "and stays" on_top HomeActivity
 
 say "Kiosk"
 do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null
@@ -549,6 +582,7 @@ traces_gone "on demand"
 has "the font size is back" "$(sh_ settings get system font_scale)" '^1(\.0)?$'
 has "and the magnification off" "$(sh_ settings get secure accessibility_display_magnification_enabled)" '^0$'
 to_start_screen
+for _ in 1 2 3; do crash; check "comes back after a crash that follows a reset" until_ 60 again; done
 
 say "Reset while the class is locked"
 do_ lock >/dev/null
@@ -638,7 +672,9 @@ sleep 2
 check "start screen in front again" until_ 20 on_top HomeActivity
 
 say "Meine Dateien"
-with_python files.py
+no_crash "before the files"
+with_python files.py # kills the app on purpose
+alive_since
 
 say "Classroom, after the restart"
 adb forward tcp:47100 tcp:47100 >/dev/null
