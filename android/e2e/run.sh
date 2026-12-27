@@ -250,7 +250,8 @@ tap_desc() {
 }
 # Where Android lets the app be suspended, it shows its own notice instead.
 no_settings() { ! top | grep "settings" | grep -qv ActionDisabledByAdminDialog; }
-led_back() { on_top HomeActivity || top | grep -q ActionDisabledByAdminDialog; }
+# On top of the start screen may be the sign-in of Guppy.
+led_back() { on_top HomeActivity || on_top FilesActivity || top | grep -q ActionDisabledByAdminDialog; }
 for page in SETTINGS WIFI_SETTINGS ACCESSIBILITY_SETTINGS DATE_SETTINGS APPLICATION_SETTINGS SECURITY_SETTINGS; do
     sh_ am start -a android.settings.$page >/dev/null 2>&1; sleep 1
     check "$page leads nowhere" until_ 10 led_back
