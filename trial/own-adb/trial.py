@@ -35,7 +35,9 @@ def do(what, **extras):
 
 
 def nodes():
-    sh("uiautomator dump /sdcard/ui.xml")
+    for _ in range(3):  # never read an old one: a dump fails while the screen moves
+        sh("rm -f /sdcard/ui.xml")
+        if "dumped" in sh("uiautomator dump /sdcard/ui.xml"): break
     text = sh("cat /sdcard/ui.xml")
     try: return [n.attrib for n in E.fromstring(text[text.index("<?xml"):]).iter("node")]
     except (ValueError, E.ParseError): return []
@@ -101,7 +103,7 @@ say("text size      ", do("font"))
 say("write settings ", do("appop", name="android:write_settings"))
 say("text size      ", do("font"), "| ADB sees", sh("settings get system font_scale"))
 sh("settings put system font_scale 1.0")
-say("seen from ADB  ", sh(f"cmd appops get {APP}").splitlines())
+say("seen from ADB  ", [l for l in sh(f"cmd appops get {APP}").splitlines() if re.search("PROJECT_MEDIA|MANAGE_EXT|WRITE_SETTINGS|RESTRICTED", l)])
 say("not own file   ", do("files", name="before.txt"))
 sh(f"am start -n {APP}/trial.Ask"); time.sleep(8)
 say("capture        ", do("capture"), "| on the screen:", texts()[:6]); shot("0-capture")
@@ -119,8 +121,6 @@ say("listens on     ", repr(sh("getprop service.adb.tls.port")))
 say("over mDNS      ", do("find", type="_adb-tls-connect._tcp"))
 
 say("\n== The way to the pairing code")
-say("activities     ", [l.strip() for l in sh("dumpsys package com.android.settings").splitlines()
-                        if re.search(r"(debug|adb|develop)", l, re.I) and "/" in l][:12])
 sh("am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS"); time.sleep(4)
 say("developer page ", texts()[:6])
 settings("android.settings.DEVICE_INFO_SETTINGS", "About .*|Device name|Tablet name")
@@ -164,7 +164,7 @@ for _ in range(60):
     time.sleep(3)
 time.sleep(20)
 say("after restart  ", do("state"), "| listens on", repr(sh("getprop service.adb.tls.port")))
-say("appops kept    ", sh(f"cmd appops get {APP}").splitlines())
+say("appops kept    ", [l for l in sh(f"cmd appops get {APP}").splitlines() if re.search("PROJECT_MEDIA|MANAGE_EXT|WRITE_SETTINGS|RESTRICTED", l)])
 sh(f"am start -n {APP}/trial.Ask"); time.sleep(8)
 say("capture again  ", do("capture"), "| on the screen:", texts()[:4])
 found = do("find", type="_adb-tls-connect._tcp"); say("over mDNS      ", found)

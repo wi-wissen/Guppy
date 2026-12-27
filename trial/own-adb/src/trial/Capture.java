@@ -37,6 +37,9 @@ public class Capture extends Service {
                     java.nio.IntBuffer pixels = image.getPlanes()[0].getBuffer().asIntBuffer();
                     while (pixels.hasRemaining()) colours.add(pixels.get());
                     result = "picture with " + colours.size() + " colours";
+                    screen.stop(); // its clock in the status bar keeps the screen from coming to rest
+                    stopForeground(true);
+                    stopSelf();
                 }
             }, handler);
             screen.createVirtualDisplay("trial", 480, 300, 160, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
