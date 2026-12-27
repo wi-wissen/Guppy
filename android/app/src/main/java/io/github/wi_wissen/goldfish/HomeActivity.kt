@@ -93,6 +93,7 @@ open class HomeActivity : ComponentActivity() {
         if (!onMonitor) lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 launch(Dispatchers.Default) { graph.settingsGuard.close() } // an admin may have opened them
+                graph.stopWaitingForHelp()
                 // The way back may be so short that the page has never stopped, for example from setting the screen lock.
                 launch { if (graph.reset.status.value is ResetState.Idle && page.value is Page.Start) page.value = load() }
                 // Somebody is back from the repair.

@@ -19,6 +19,15 @@ interface DeviceControl {
     /** An empty list removes the policy. */
     fun setFactoryResetAccounts(accounts: List<String>): FactoryResetProtection
 
+    /** Whether the right really holds at this moment. */
+    fun holds(right: OwnRight): Boolean
+
+    /**
+     * Sets [right] for this app itself. Android lets the device owner do that, but the call is not part of the public
+     * API: a manufacturer or a later version may refuse it, so ask [holds] afterwards.
+     */
+    fun grantOwn(right: OwnRight)
+
     /** From Android 13 on an app needs a permission for that. */
     fun allowOwnNotifications()
 

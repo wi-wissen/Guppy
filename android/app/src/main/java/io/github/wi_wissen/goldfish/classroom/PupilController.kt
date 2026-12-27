@@ -137,6 +137,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
         blocks.forEach { pupil.blockChanged(it, true) }
         pupil.follow(graph.kiosk.screen.value)
         pupil.setPrivate(secluded)
+        pupil.setAble(Feature.CONTROL, GuppyAccessibilityService.instance.value != null)
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         val networks = object : ConnectivityManager.NetworkCallback() {
             override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) = pupil.networkChanged()
@@ -173,6 +174,9 @@ class PupilController(private val context: Context, private val graph: AppGraph)
                             }
                         }
                     }
+                }
+                launch {
+                    GuppyAccessibilityService.instance.collect { pupil.setAble(Feature.CONTROL, it != null) }
                 }
                 launch {
                     // A block can fall away and come back without the teacher.
