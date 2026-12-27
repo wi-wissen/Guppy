@@ -244,8 +244,8 @@ class AppGraph(
         prepare = {
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome() // covers everything, then there is time for the last files
+            projector.disconnect() // or the next person is on it; the files may take half a minute
             files.leave()
-            projector.disconnect() // or the next person is on it
             look.forget()
             resetAids()
             desktop.choose(null)
