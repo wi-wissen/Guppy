@@ -213,6 +213,8 @@ echo "      $s"
 # The emulator knew this network before, as a tablet does that was connected in Android's assistant.
 wifi_is_there() { sh_ cmd wifi list-networks | grep -q AndroidWifi; }
 check "the Wi-Fi of the school is stored" until_ 20 wifi_is_there
+wifi_is_connected() { sh_ cmd wifi status | grep -q 'is connected to.*AndroidWifi'; }
+check "and the tablet is connected to it" until_ 60 wifi_is_connected
 has "every rule was accepted" "$(field "$s" policy_failures)" '^\[\]$'
 has "only the opened USB rule is missing" "$(field "$s" missing_rules)" "^\['no_debugging_features'\]$"
 hasnot "the status is closed" "$(status)" '"protocol"'
