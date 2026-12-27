@@ -47,13 +47,23 @@ class SystemPages(
 /**
  * "Blocked by your IT admin" belongs to Android's settings, but it is only a notice above the app somebody works in,
  * for example when Google Drive asks for an account. Leading away from it would throw them out of that app.
+ *
+ * It reports itself twice: as a dialog without a name of its own, and with its name, in either order and up to a
+ * second apart (Android 11 and 16). So a dialog is judged only when its name had the time to come.
  */
 class AdminNotice {
+    enum class Page { NOTICE, SETTINGS, DIALOG }
+
     private var isLast = false
 
-    /** For each page and window of the settings, in their order. The dialog reports itself a second time under a general name. */
-    fun isIt(page: String): Boolean {
-        isLast = page.endsWith(".ActionDisabledByAdminDialog") || isLast && page.endsWith("AlertDialog")
-        return isLast
+    /** For each page and window of the settings, in their order. [Page.DIALOG]: nobody knows yet, see [NAME_MS]. */
+    fun judge(page: String): Page {
+        val dialog = page.endsWith("AlertDialog")
+        isLast = page.endsWith(".ActionDisabledByAdminDialog") || isLast && dialog
+        return if (isLast) Page.NOTICE else if (dialog) Page.DIALOG else Page.SETTINGS
+    }
+
+    companion object {
+        const val NAME_MS = 1_500L
     }
 }
