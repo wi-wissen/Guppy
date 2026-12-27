@@ -9,9 +9,6 @@ import android.net.NetworkRequest
 import android.net.wifi.WifiManager
 import androidx.core.content.edit
 import io.github.wi_wissen.goldfish.AppGraph
-import io.github.wi_wissen.goldfish.config.ClassroomConfig
-import io.github.wi_wissen.goldfish.config.ConfigFile
-import io.github.wi_wissen.goldfish.config.DeviceRole
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,24 +41,7 @@ class TeacherController(private val context: Context, private val graph: AppGrap
 
     /** False without a school key, and on a pupil tablet unless a teacher is signed in. */
     val isAvailable: Boolean
-        get() = permission() != null
-
-    private fun schoolKey() = (graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.schoolKey
-
-    /** A fixed teacher tablet holds the school key. On others a teacher signs in at the school server. */
-    private fun permission(): TeacherPermission? {
-        val key = schoolKey() ?: return null
-        if (graph.config.settings()?.device?.role == DeviceRole.TEACHER) {
-            // Whoever finds a tablet without a screen lock would lead the room.
-            return if (graph.control.isScreenLockSet) TeacherPermission.WithSchoolKey(key) else null
-        }
-        val pass = graph.server.teacherPass.value ?: return null
-        return try {
-            TeacherPermission.WithCertificate(pass.key, pass.certificate.text, key.publicKeyLine())
-        } catch (_: IllegalArgumentException) {
-            null // the server signs with another school key
-        }
-    }
+        get() = graph.rights.permission() != null
 
     @Synchronized
     fun open(): Classroom? {
@@ -69,7 +49,7 @@ class TeacherController(private val context: Context, private val graph: AppGrap
         pageOpen = true
         current.value?.let { return it }
         val device = graph.config.settings()?.device ?: return null
-        val permission = permission() ?: return null
+        val permission = graph.rights.permission() ?: return null
         val classroom = Classroom(
             ClassroomSettings(
                 permission = permission,
