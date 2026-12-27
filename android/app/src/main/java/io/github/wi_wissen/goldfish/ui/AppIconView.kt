@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -54,10 +55,13 @@ object IconShape : Shape {
 
 /** The picture of a tile. [themed]: the drawing of an app in the colour of the theme, if there is one. */
 @Composable
-fun AppIconView(tile: StartTile, themed: Boolean, modifier: Modifier) {
+fun AppIconView(tile: StartTile, themed: Boolean, modifier: Modifier) = TilePicture(tile, themed, modifier.testTag(ICON))
+
+@Composable
+internal fun TilePicture(tile: StartTile, themed: Boolean, shaped: Modifier) {
     val mark = tile.mark
-    val shaped = modifier.testTag(ICON)
     when {
+        tile.inside.isNotEmpty() -> FolderPicture(tile.inside, themed, shaped)
         tile.symbol != null -> {
             val ground = if (themed) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary
             BoxWithConstraints(shaped.background(ground, IconShape), contentAlignment = Alignment.Center) {
@@ -95,7 +99,8 @@ fun AppTile(
     val focused by touch.collectIsFocusedAsState()
     // The icon gives way under the finger and springs back.
     val scale by animateFloatAsState(if (pressed) 0.88f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "tile")
-    val spoken = if (name == null) Modifier.semantics { contentDescription = tile.label } else Modifier
+    val said = if (tile.inside.isEmpty()) tile.label else pluralStringResource(R.plurals.start_folder, tile.inside.size, tile.label, tile.inside.size)
+    val spoken = if (name == null || tile.inside.isNotEmpty()) Modifier.semantics { contentDescription = said } else Modifier
     Column(
         modifier.then(spoken).combinedClickable(
             touch,

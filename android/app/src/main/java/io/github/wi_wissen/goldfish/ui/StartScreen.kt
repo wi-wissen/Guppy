@@ -65,6 +65,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -96,6 +97,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.apps.Shortcut
 import io.github.wi_wissen.goldfish.classroom.Block
+import io.github.wi_wissen.goldfish.config.HomeEntry
+import io.github.wi_wissen.goldfish.config.HomeLayout
+import io.github.wi_wissen.goldfish.config.WebAddress
 import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.look.AppIcon
 import io.github.wi_wissen.goldfish.look.Backdrop
@@ -103,10 +107,20 @@ import io.github.wi_wissen.goldfish.look.Ink
 import java.text.Collator
 import kotlin.math.abs
 
-/** With an [icon] in the common shape, see AppIcons, and its drawing in one colour, or with a [symbol] of Guppy. */
-class StartTile private constructor(val id: String, val label: String, val icon: ImageBitmap?, val mark: ImageBitmap?, val symbol: Int?, val shortcuts: List<Shortcut> = emptyList()) {
+/** With an [icon] in the common shape, see AppIcons, and its drawing in one colour, or with a [symbol] of Guppy, or a folder. */
+class StartTile private constructor(
+    val id: String,
+    val label: String,
+    val icon: ImageBitmap?,
+    val mark: ImageBitmap?,
+    val symbol: Int?,
+    val shortcuts: List<Shortcut> = emptyList(),
+    /** Of a folder. */
+    val inside: List<StartTile> = emptyList(),
+) {
     constructor(id: String, label: String, icon: AppIcon, shortcuts: List<Shortcut> = emptyList()) : this(id, label, icon.icon.asImageBitmap(), icon.mark?.asImageBitmap(), null, shortcuts)
     constructor(label: String, symbol: Int) : this("", label, null, null, symbol)
+    constructor(label: String, inside: List<StartTile>) : this("", label, null, null, null, inside = inside)
 }
 
 /** First the school's apps in its order, then apps and pages together by name. True: a page, which looks no different. */
@@ -147,7 +161,15 @@ data class StartState(
     val controls: ControlsState = ControlsState(),
     /** Android's quick settings are closed, so Guppy's own come from the top. */
     val ownQuickSettings: Boolean = false,
-)
+    /** What the school has put where. Null: Guppy arranges it. */
+    val home: HomeLayout? = null,
+    /** False: there is nothing but the start screen. */
+    val allApps: Boolean = true,
+    /** A teacher has limited the tablet to what is here. */
+    val limited: Boolean = false,
+) {
+    val hasDrawer get() = allApps && !kiosk && !limited
+}
 
 class StartActions(
     val openApp: (String) -> Unit = {},
@@ -179,14 +201,26 @@ fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, 
     val drawer = rememberDrawer(allAppsOpen)
     var quick by rememberSaveable { mutableStateOf(quickOpen) }
     var pressed by remember(homePressed) { mutableStateOf<IntOffset?>(null) }
+    var folder by remember { mutableStateOf<Pair<Place, Rect>?>(null) }
+    var folderCloses by remember { mutableStateOf(false) }
+    val origin = LocalOrigin.current
+    val touched = remember { arrayOf(Rect.Zero) }
+    val openFolder = { place: Place ->
+        folderCloses = false
+        folder = place to touched[0]
+    }
     LaunchedEffect(homePressed) {
         if (homePressed == 0) return@LaunchedEffect
         drawer.close()
         quick = false
+        folderCloses = true
     }
     LaunchedEffect(topTouched) { if (topTouched > 0) quick = !quick }
     // An app has grown out of all apps. Nobody comes back to them, as in Launcher3.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { drawer.shut() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        drawer.shut()
+        folder = null
+    }
     val down = {
         when {
             state.kiosk -> Unit
@@ -195,10 +229,10 @@ fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, 
         }
     }
     val haptic = LocalHapticFeedback.current
-    CompositionLocalProvider(LocalHomePressed provides homePressed) {
+    CompositionLocalProvider(LocalHomePressed provides homePressed, LocalOrigin provides { touched[0] = it; origin(it) }) {
         BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
             val height = constraints.maxHeight.toFloat()
-            val swipes = Modifier.verticalSwipes(drawer.takeIf { !state.kiosk && !quick }, height, { quick = false }, down)
+            val swipes = Modifier.verticalSwipes(drawer.takeIf { state.hasDrawer && !quick }, height, { quick = false }, down)
             val presses = if (!state.settings) Modifier else Modifier.pointerInput(Unit) {
                 detectTapGestures(onLongPress = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -206,14 +240,15 @@ fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, 
                 })
             }
             if (state.backdrop != null) Image(state.backdrop.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            val aside = if (!drawer.isThere) Modifier else Modifier.clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
+            val aside = if (!drawer.isThere && folder == null) Modifier else Modifier.clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
             Box(
                 Modifier.fillMaxSize().then(swipes).then(presses).then(aside).graphicsLayer {
                     scaleX = 1 - AWAY * drawer.part
                     scaleY = scaleX
                 },
-            ) { Home(state, actions, drawer::open, helped) { asking = true } }
-            if (!state.kiosk) AllApps(drawer, state, arrange(state, actions, 6).all, actions, height)
+            ) { Home(state, actions, drawer::open, openFolder, helped) { asking = true } }
+            if (state.hasDrawer) AllApps(drawer, state, arrange(state, actions, 6, openFolder).all, actions, height)
+            folder?.let { (place, from) -> OpenFolder(place, from, folderCloses, state, actions, helped, { folderCloses = true }) { folder = null } }
             QuickPanel(quick, state, actions) { quick = false }
             pressed?.let { finger ->
                 val look = PressEntry(stringResource(R.string.start_style), painterResource(R.drawable.ic_palette), tinted = true) { actions.openSettings(SettingsSection.LOOK) }
@@ -271,7 +306,7 @@ private fun veil(state: StartState, strength: (Ink) -> Float): Color {
 private class Arranged(val dock: List<Place>, val grid: List<Place>, val all: List<Place>)
 
 @Composable
-private fun arrange(state: StartState, actions: StartActions, columns: Int): Arranged {
+private fun arrange(state: StartState, actions: StartActions, columns: Int, openFolder: (Place) -> Unit): Arranged {
     val files = Place(stringResource(R.string.files_title), R.drawable.ic_folder, actions.files).takeIf { state.files }
     val classroom = Place(stringResource(R.string.classroom), R.drawable.ic_tablet, actions.classroom).takeIf { state.classroom }
     val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
@@ -279,16 +314,29 @@ private fun arrange(state: StartState, actions: StartActions, columns: Int): Arr
     val pages = state.bookmarks.map { page -> Place(page) { actions.openPage(page.id) } }
     val collator = Collator.getInstance()
     val byName = Comparator<Place> { a, b -> collator.compare(a.tile.label, b.tile.label) }
+    val all = (listOfNotNull(classroom, files, settings) + apps + pages).sortedWith(byName)
+    state.home?.let { home ->
+        val known = apps.associateBy { it.tile.id } + pages.associateBy { WebAddress.key(it.tile.id) }
+        fun find(item: String) = known[WebAddress.key(item)]
+        val dock = listOfNotNull(classroom, files) + home.dock.mapNotNull(::find)
+        val grid = home.grid.mapNotNull { entry ->
+            when (entry) {
+                is HomeEntry.Item -> find(entry.item)
+                is HomeEntry.Folder -> entry.items.mapNotNull(::find).takeIf { it.isNotEmpty() }?.let { Place(entry.name, it, openFolder) }
+            }
+        }
+        return Arranged(dock.take(columns), dock.drop(columns) + grid, all)
+    }
     // The school's order, otherwise the browser and then the first ones. A kiosk has few apps, they keep their names.
     val own = apps.take(state.first.coerceAtMost(apps.size))
     val favourites = (own.ifEmpty { apps.filter { it.tile.id == state.browser } } + apps).distinct()
     val dock = if (state.kiosk) emptyList() else (listOfNotNull(classroom, files) + favourites.take(DOCK_APPS)).take(columns)
     val others = (listOfNotNull(classroom, files) + own + ((apps - own.toSet()) + pages).sortedWith(byName)) - dock.toSet()
-    return Arranged(dock, others, (listOfNotNull(classroom, files, settings) + apps + pages).sortedWith(byName))
+    return Arranged(dock, others, all)
 }
 
 @Composable
-private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, helped: Boolean, reset: () -> Unit) {
+private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, openFolder: (Place) -> Unit, helped: Boolean, reset: () -> Unit) {
     val insets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > maxHeight
@@ -298,7 +346,7 @@ private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, 
         }
         // Larger text needs wider places, or long names break in the middle of a word.
         val columns = ((maxWidth - margin * 2) / (100.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f))).toInt().coerceIn(3, 6)
-        val arranged = arrange(state, actions, columns)
+        val arranged = arrange(state, actions, columns, openFolder)
         val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
         Column(Modifier.fillMaxSize()) {
             Glance(state, actions, margin, reset)
@@ -345,6 +393,7 @@ private fun Glance(state: StartState, actions: StartActions, margin: Dp, reset: 
                 FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val who = state.user ?: stringResource(if (state.teacher) R.string.start_teacher else R.string.start_guest)
                     Text(stringResource(R.string.start_who_where, who, state.deviceName), color = color, style = MaterialTheme.typography.bodyLarge)
+                    if (state.limited) Text(stringResource(R.string.start_limited), color = color, style = MaterialTheme.typography.bodyLarge)
                     if (state.kiosk) KioskMark(state.kioskUntil, actions, reset)
                     BlockMarks(state.blocks, color)
                 }
@@ -402,9 +451,12 @@ internal fun LockMissing(onSet: () -> Unit, modifier: Modifier) {
     }
 }
 
-/** One icon: an app, a page of the school, or "Meine Dateien". */
-internal class Place(val tile: StartTile, val open: () -> Unit) {
-    constructor(label: String, symbol: Int, open: () -> Unit) : this(StartTile(label, symbol), open)
+/** One icon: an app, a page of the school, "Meine Dateien", or a folder with what is [inside]. */
+internal class Place(val tile: StartTile, val inside: List<Place> = emptyList(), action: (Place) -> Unit) {
+    constructor(label: String, symbol: Int, open: () -> Unit) : this(StartTile(label, symbol), action = { open() })
+    constructor(label: String, inside: List<Place>, open: (Place) -> Unit) : this(StartTile(label, inside.map { it.tile }), inside, open)
+
+    val open: () -> Unit = { action(this) }
 }
 
 @Composable
@@ -416,7 +468,7 @@ private fun Grid(places: List<Place>, settings: Place?, state: StartState, actio
         val pager = rememberPagerState { pages.size }
         // A few stand at the bottom, within reach. Full pages all begin at the same height.
         Column(Modifier.fillMaxSize(), Arrangement.Bottom, Alignment.CenterHorizontally) {
-            if (state.apps.isEmpty() && state.bookmarks.isEmpty()) {
+            if (state.apps.isEmpty() && state.bookmarks.isEmpty() && !state.limited) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Text(
                         stringResource(R.string.start_no_apps),
@@ -438,7 +490,7 @@ private fun Grid(places: List<Place>, settings: Place?, state: StartState, actio
                     }
                 }
             }
-            if (helped && !state.kiosk) Handle(pager, state, showAll) else Box(Modifier.height(DOTS), contentAlignment = Alignment.Center) { Dots(pager, state) }
+            if (helped && state.hasDrawer) Handle(pager, state, showAll) else Box(Modifier.height(DOTS), contentAlignment = Alignment.Center) { Dots(pager, inkColor(state), veil(state, Ink::labels)) }
         }
     }
 }
@@ -452,7 +504,7 @@ private fun Handle(pager: PagerState, state: StartState, showAll: () -> Unit) {
         Arrangement.Center,
         Alignment.CenterHorizontally,
     ) {
-        Dots(pager, state)
+        Dots(pager, inkColor(state), veil(state, Ink::labels))
         Icon(Icons.Filled.KeyboardArrowUp, null, Modifier.softVeil(veil(state, Ink::labels)).size(24.dp), tint = inkColor(state))
     }
 }
@@ -478,7 +530,7 @@ private const val AWAY = 0.03f
 private const val DOCK_APPS = 3
 
 @Composable
-private fun Dots(pager: PagerState, state: StartState) = Row(
+internal fun Dots(pager: PagerState, ink: Color, veil: Color) = Row(
     Modifier.clearAndSetSemantics { },
     Arrangement.spacedBy(6.dp),
     Alignment.CenterVertically,
@@ -487,7 +539,7 @@ private fun Dots(pager: PagerState, state: StartState) = Row(
     repeat(pager.pageCount) {
         val here = pager.currentPage == it
         val width by animateDpAsState(if (here) 18.dp else 6.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "dot")
-        Box(Modifier.softVeil(veil(state, Ink::labels)).size(width.coerceAtLeast(6.dp), 6.dp).background(inkColor(state).copy(alpha = if (here) 1f else 0.5f), CircleShape))
+        Box(Modifier.softVeil(veil).size(width.coerceAtLeast(6.dp), 6.dp).background(ink.copy(alpha = if (here) 1f else 0.5f), CircleShape))
     }
 }
 
