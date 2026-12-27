@@ -36,10 +36,10 @@ class ClassroomTest {
         open.reversed().forEach(AutoCloseable::close)
     }
 
-    private inner class Pupil(seat: String, boot: String = "1", features: Set<Feature> = Feature.ANDROID) {
+    private inner class Pupil(seat: String, boot: String = "1", features: Set<Feature> = Feature.ANDROID, offers: KioskOffers = KIOSK_OFFERS) {
         val name = "$room-$seat"
         val device = FakeDevice()
-        val service = PupilService(pupilConfig(school, name, boot, features = features), device, Pictures, loopback = true).also { open += it; it.start() }
+        val service = PupilService(pupilConfig(school, name, boot, features = features, offers = offers), device, Pictures, loopback = true).also { open += it; it.start() }
         fun close() { service.close(); open -= service }
     }
 
@@ -104,6 +104,28 @@ class ClassroomTest {
         eventually("filtered") { teacher.state.value.devices.all { Block.WEBFILTER in it.blocks }.takeIf { it } }
         teacher.setWebfilter(WebfilterSettings(WebfilterSettings.Mode.ALLOW, emptySet(), emptyList(), listOf("example.org")))
         assertTrue("\"allow\":[\"example.org\"]" in pupils[2].device.next())
+    }
+
+    @Test
+    fun `a tablet that knows only apps, beside a new one`() {
+        val old = Pupil("01", offers = KioskOffers())
+        val new = Pupil("02")
+        val teacher = teacher()
+        listOf(old, new).forEach { teacher.device(it.name) }
+        // It would take a list or the start page for the end of the restriction, so it hears nothing of them.
+        for (wanted in listOf(Restriction(set = "Klassenarbeit"), Restriction(home = true), Restriction(addresses = listOf("https://anton.example/a?b=1")))) {
+            assertEquals(listOf(new.name), teacher.kiosk(null, wanted, 30))
+            assertTrue(new.device.next().startsWith("kiosk"))
+        }
+        teacher.askKioskIcons()
+        // Of a mixed choice it gets the apps.
+        assertEquals(2, teacher.kiosk(null, Restriction(listOf("org.example.maths"), listOf("https://anton.example/a?b=1")), 30).size)
+        assertEquals("kiosk [org.example.maths] 30", old.device.next())
+        assertEquals("kiosk [org.example.maths] [https://anton.example/a?b=1] 30", new.device.next())
+        teacher.device(old.name, "in force") { it.kiosk == Restriction(listOf("org.example.maths")) }
+        teacher.kiosk(null, Restriction.NONE, 30)
+        assertEquals("kiosk [] 30", old.device.next())
+        assertTrue(old.device.calls.isEmpty())
     }
 
     @Test

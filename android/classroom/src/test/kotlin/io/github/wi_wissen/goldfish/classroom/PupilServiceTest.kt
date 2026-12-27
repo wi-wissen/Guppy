@@ -166,6 +166,24 @@ class PupilServiceTest {
     }
 
     @Test
+    fun `a teacher's device that knows only apps`() {
+        val teacher = Teacher()
+        val state = teacher.state("type", "state")
+        // What such a device reads has not changed its shape.
+        assertEquals(listOf("org.example.maths", "org.example.text"), (state["kiosk_apps"] as List<*>).map { (it as Map<*, *>)["package"] })
+        teacher.say("""{"cmd":"kiosk","packages":["org.example.maths"],"minutes":60}""")
+        assertEquals("kiosk [org.example.maths] 60", device.next())
+        teacher.state("kiosk", listOf("org.example.maths"))
+        // Somebody else restricts the tablet to a website: here it looks like no app at all, and the end works all the same.
+        service.kioskChanged(Restriction(addresses = listOf("https://anton.example/a?b=1")))
+        teacher.state("kiosk", emptyList<Any>())
+        teacher.say("""{"cmd":"kiosk","packages":[]}""")
+        assertEquals("kiosk [] 60", device.next())
+        teacher.state("kiosk_addresses", emptyList<Any>())
+        assertTrue(teacher.messages.none { it.header["type"] == "icon" })
+    }
+
+    @Test
     fun `a website alone, and icons`() {
         val teacher = Teacher()
         teacher.say("""{"cmd":"kiosk","addresses":["https://anton.example/a?b=1"],"minutes":5}""")
