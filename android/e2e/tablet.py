@@ -12,6 +12,8 @@ import threading
 import time
 import xml.etree.ElementTree
 
+from frozen import report
+
 APP = "io.github.wi_wissen.goldfish"
 OUT = os.environ.get("GUPPY_OUT", "e2e-out")
 os.makedirs(OUT, exist_ok=True)
@@ -34,6 +36,11 @@ def check(name, good, detail=""):
 
 def end():
     """The last call of a test: only who gets here has done everything."""
+    if "reason=6 (ANR)" in shell(f"dumpsys activity exit-info {APP}"):
+        root()  # says nothing where that is closed by now
+        trace = shell('newest=$(ls -t /data/anr/anr_* 2>/dev/null | head -1); [ -n "$newest" ] && cat "$newest"')
+        check("the app has not stood still", False)
+        print("\n".join("      @ " + line for line in report(trace, APP)), flush=True)
     print(f"\n{counts[True]} checks passed, {counts[False]} failed (API {shell('getprop ro.build.version.sdk').strip()})", flush=True)
     os._exit(1 if counts[False] else 0)
 
