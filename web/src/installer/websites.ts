@@ -1,5 +1,5 @@
 /* What the page "Websites as apps" reads from desktop.json and android.json and writes to android.json. */
-import { addressKey } from "../config/checks";
+import { addressKey } from "../config/address";
 import { decode } from "../config/json";
 
 export interface Site {

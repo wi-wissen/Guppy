@@ -186,7 +186,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     @SuppressLint("MissingPermission")
     override fun setOnlyWifi(wifi: Wifi) {
         val manager = context.getSystemService(WifiManager::class.java)
-        if (!manager.isWifiEnabled) manager.isWifiEnabled = true
+        turnOnWifi()
         val config = WifiConfiguration().apply {
             SSID = "\"${wifi.ssid}\""
             hiddenSSID = wifi.hidden
@@ -226,6 +226,12 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         manager.enableNetwork(id, false)
     }
 
+    @Suppress("DEPRECATION") // still open to a device owner
+    override fun turnOnWifi() {
+        val manager = context.getSystemService(WifiManager::class.java)
+        if (!manager.isWifiEnabled) manager.isWifiEnabled = true
+    }
+
     override fun isScreenLockTokenActive(): Boolean = dpm.isResetPasswordTokenActive(admin)
 
     override fun registerScreenLockToken(token: ByteArray): Boolean = dpm.setResetPasswordToken(admin, token)
@@ -248,6 +254,21 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         }
         Settings.Secure.putInt(resolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
         return before
+    }
+
+    override val canSetAids: Boolean
+        get() = context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+
+    override val fontScale: Float get() = Settings.System.getFloat(context.contentResolver, Settings.System.FONT_SCALE, 1f)
+
+    override fun setFontScale(scale: Float) {
+        check(Settings.System.putFloat(context.contentResolver, Settings.System.FONT_SCALE, scale)) { "not stored" }
+    }
+
+    override val isMagnificationOn: Boolean get() = Settings.Secure.getInt(context.contentResolver, MAGNIFICATION, 0) == 1
+
+    override fun setMagnification(on: Boolean) {
+        check(Settings.Secure.putInt(context.contentResolver, MAGNIFICATION, if (on) 1 else 0)) { "not stored" }
     }
 
     override fun hideFullScreenNotice() {
@@ -346,6 +367,9 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     private companion object {
         const val VPN_TIMEOUT_MS = 15_000L
         const val HOLDS_MS = 1_500L
+
+        /** The name is not part of the public API. */
+        const val MAGNIFICATION = "accessibility_display_magnification_enabled"
         const val MAX_NETWORKS = 64
         val HEX_KEY = Regex("[0-9A-Fa-f]{64}")
         val SERVICE: String =

@@ -11,6 +11,17 @@ const PHONE = { viewport: { width: 390, height: 844 } };
 
 const connect = (page) => page.getByTestId("connect").click();
 const start = (page) => page.getByTestId("start").click();
+const loadApps = async (page) => {
+  const apps = ["org.geogebra.android", "org.geogebra.android.calculator.suite", "de.rwth_aachen.phyphox", "com.noctuasoftware.stellarium_free",
+    "com.solocode.anton", "org.krita", "org.catrobat.paintroid", "org.scratch", "org.scratchjr.android", "org.videolan.vlc"];
+  await page.getByTestId("files").setInputFiles([
+    ["android.json", { version: 1, apps: apps.map((it) => ({ package: it, source: "fdroid" })), home: { dock: ["com.brave.browser", "https://moodle.example.org"] },
+      app_sets: [{ name: "Klassenarbeit", items: ["org.geogebra.android", "org.krita"] }] }],
+    ["desktop.json", { version: 1, bookmarks: [{ title: "Moodle", url: "https://moodle.example.org" }, { title: "Vertretungsplan", url: "https://plan.example.org" }] }],
+  ].map(([name, data]) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) })));
+  await page.getByTestId("suggest").click();
+  await page.getByTestId("accept").click();
+};
 const shots = [
   { name: "start", path: "de/" },
   { name: "start-dark", path: "de/", options: { colorScheme: "dark" }, visible: true },
@@ -40,6 +51,11 @@ const shots = [
     ].map(([name, data]) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) })));
     await page.getByTestId("site").nth(1).waitFor();
   } },
+  { name: "start-screen", path: "de/start-screen/", async act(page) {
+    await loadApps(page);
+    await page.getByTestId("grid").getByRole("button", { name: /Mathe/ }).click();
+  } },
+  { name: "start-screen-phone", path: "de/start-screen/", options: PHONE, act: loadApps },
   { name: "qr", path: "de/qr/", release: true, async act(page) {
     await page.locator("#room").fill("r204");
     await page.getByTestId("files").setInputFiles([

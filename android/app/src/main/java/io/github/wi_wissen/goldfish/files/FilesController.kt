@@ -235,6 +235,7 @@ class FilesController(
             current.value?.also { change(null) }
         }
         graph.server.endSession()
+        if (open != null) graph.resetAids()
         open?.abort()
         uploads.forgetAll()
         if (open != null) context.revokeUriPermission(DriveDocumentsProvider.ALL, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)

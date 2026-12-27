@@ -32,10 +32,10 @@ object StartPages {
     fun of(settings: DeviceSettings): List<StartPage> =
         of(settings.desktop?.bookmarks.orEmpty(), settings.android, settings.device.role == DeviceRole.TEACHER)
 
-    /** The websites among the entries of the kiosk, in its order. There they always have a window. */
-    fun inKiosk(pages: List<StartPage>, kiosk: Set<String>): List<StartPage> = kiosk.filter(::isAddress).map { url ->
-        (pages.find { it.key == WebAddress.key(url) } ?: StartPage(url, WebAddress.host(url) ?: url)).copy(inBrowser = false)
-    }
+    /** The websites of the kiosk, in its order. There they always have a window. What the school has no page for is left out. */
+    fun inKiosk(pages: List<StartPage>, kiosk: Set<String>): List<StartPage> = kiosk.filter(::isAddress).mapNotNull { url ->
+        pages.find { it.key == WebAddress.key(url) }?.copy(inBrowser = false)
+    }.distinctBy { it.key }
 
     /** The kiosk names apps by their package and websites by their address. */
     fun isAddress(entry: String): Boolean = "://" in entry

@@ -28,6 +28,7 @@ LISTED = f"http://login.localhost:{PORT}"
 VIDEO = f"http://video.localhost:{PORT}"
 FOREIGN = f"http://foreign.localhost:{PORT}"
 WINDOW = "webapp.WebAppActivity"
+API = int(os.environ["GUPPY_API"])
 MARK = "guppy-e2e-sign-in"
 COLOR = (0x20, 0x40, 0x60)
 layouts = {}     # title of a page: what it has said about its parts
@@ -310,8 +311,12 @@ tasks = shell("dumpsys activity | grep -i description")
 check("with its name among the recent apps", "Schule" in tasks, tasks[:1500])
 
 def finger(x, y):
-    """At the touchscreen of the emulator. The file dialog listens to fingers only, and neither "input tap" of Android 11
-    nor the gestures of an accessibility service say that they are one."""
+    """The file dialog listens to fingers only, and "input tap" of Android 11 does not say that it is one: there at the
+    touchscreen of the emulator. Not on Android 16, where Google's keyboard takes that for a stylus and lays its page
+    "Try out your stylus" over the next text field."""
+    if API >= 33:
+        shell(f"input tap {x} {y}")
+        return
     for down in (1, 0):
         adb("emu", "event", "mouse", str(x), str(y), "0", str(down))
         time.sleep(0.1)

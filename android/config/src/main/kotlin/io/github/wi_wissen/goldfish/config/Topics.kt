@@ -25,7 +25,7 @@ private val SERVER_NAME = Regex("[a-z0-9]+-[a-z0-9]+")
 
 private fun length(text: String) = text.codePointCount(0, text.length)
 
-private fun Checker.addAt(parent: Node.Obj, key: String, code: ProblemCode, en: String, de: String) =
+internal fun Checker.addAt(parent: Node.Obj, key: String, code: ProblemCode, en: String, de: String) =
     add(parent.entries.getValue(key), code, en, de)
 
 internal fun Checker.oneOfTwo(root: Node.Obj, key: String, first: String, second: String): String? {

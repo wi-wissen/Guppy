@@ -1,0 +1,170 @@
+import { existsSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import type { ConfigFileName } from "../src/config/checks";
+import { checkFile } from "../src/config/package";
+import { bestQr, EASY_QR_BYTES, MAX_QR_BYTES } from "../src/installer/qr";
+import { appName, CATEGORIES, type Category } from "../src/layout/catalog";
+import {
+  choices, combine, dissolve, emptyLayout, itemProblems, type Layout, newFolder, place, readLayout, remove, renameFolder, shift,
+  suggestFolders, writeLayout,
+} from "../src/layout/model";
+import { tileColour, tileLetter } from "../src/layout/tile";
+
+
+const file = (data: unknown) => new TextEncoder().encode(JSON.stringify(data));
+const json = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
+const names = Object.fromEntries(CATEGORIES.map((it) => [it, it])) as Record<Category, string>;
+const GEO = "org.geogebra.android";
+const SUITE = "org.geogebra.android.calculator.suite";
+const start: Layout = {
+  dock: ["a.b", "https://anton.app"], grid: ["c.d", { folder: "Mathe", items: [GEO, "e.f"] }, "g.h"], allApps: true, sets: [{ name: "Test", items: [GEO] }],
+};
+
+describe("the file", () => {
+  it("keeps everything else, and comes back the same", () => {
+    const before = file({ version: 1, apps: [{ package: GEO, source: "fdroid" }], desktop_mode: false, kiosk: { enabled: true, packages: ["k.k"] } });
+    const after = writeLayout(before, start);
+    expect(checkFile("android.json", after)).toEqual([]);
+    expect(readLayout(after)).toEqual(start);
+    const { home, app_sets: sets, ...rest } = json(after);
+    expect(rest).toEqual(json(before));
+    expect(home).toEqual({ dock: start.dock, grid: start.grid });
+    expect(sets).toEqual(start.sets);
+    expect(json(writeLayout(after, emptyLayout()))).toEqual(json(before));
+    expect(checkFile("android.json", writeLayout(null, start))).toEqual([]);
+  });
+
+  it("is refused with a problem", () => {
+    expect(readLayout(file({ version: 1, home: { dock: "x" } }))).toBeNull();
+    expect(readLayout(file({ version: 2 }))).toBeNull();
+    expect(readLayout(null)).toEqual(emptyLayout());
+  });
+
+  it("reads every valid fixture and writes it back valid", () => {
+    const fixture = new URL("../../shared/config-fixtures/valid/android-home.json", import.meta.url);
+    expect(existsSync(fixture)).toBe(true);
+    const bytes = new Uint8Array(readFileSync(fixture));
+    const again = writeLayout(bytes, readLayout(bytes)!);
+    expect(checkFile("android.json", again)).toEqual([]);
+    expect(readLayout(again)).toEqual(readLayout(bytes));
+  });
+
+  it("offers apps, kiosk and bookmarks once, and names the rest as loose", () => {
+    const android = file({ version: 1, apps: [{ package: GEO, source: "fdroid" }], kiosk: { enabled: true, packages: [GEO, "k.k"] }, home: { grid: ["https://anton.app/", "x.y"] } });
+    const desktop = file({ version: 1, bookmarks: [{ title: "Mein Anton", url: "https://Anton.app" }] });
+    expect(choices(android, desktop, readLayout(android)!)).toEqual([
+      { item: GEO, label: "GeoGebra Graphing Calculator", loose: false }, { item: "k.k", label: "K", loose: false },
+      { item: "https://Anton.app", label: "Mein Anton", loose: false }, { item: "x.y", label: "Y", loose: true },
+    ]);
+    expect(appName("com.example.notes.android")).toBe("Notes");
+    expect(appName("constructor")).toBe("Constructor");
+  });
+});
+
+describe("the steps", () => {
+  it("move between dock, pages and folders", () => {
+    const copy = structuredClone(start);
+    expect(place(start, "g.h", { list: "grid", before: "c.d" })!.grid[0]).toBe("g.h");
+    expect(place(start, "g.h", { list: "folder:mathe", before: "e.f" })!.grid[1]).toEqual({ folder: "Mathe", items: [GEO, "g.h", "e.f"] });
+    expect(place(start, "new.app", { list: "dock", before: null })!.dock).toEqual([...start.dock, "new.app"]);
+    // The same address in other words is the same bookmark.
+    expect(place(start, "https://ANTON.app/", { list: "grid", before: null })).toMatchObject({ dock: ["a.b"], grid: { length: 4 } });
+    expect(start).toEqual(copy);
+  });
+
+  it("know the limits", () => {
+    const full = { ...start, dock: ["a.a", "a.b", "a.c", "a.d"] };
+    expect(place(full, "c.d", { list: "dock", before: null })).toBeNull();
+    expect(place(full, "a.a", { list: "dock", before: null })!.dock).toEqual(["a.b", "a.c", "a.d", "a.a"]);
+    expect(place(start, { folder: "Mathe", items: [] }, { list: "dock", before: null })).toBeNull();
+    expect(place({ ...start, grid: Array.from({ length: 200 }, (_, i) => `a.b${i}`) }, "x.y", { list: "grid", before: null })).toBeNull();
+    expect(shift(start, "c.d", -1)).toBeNull();
+    expect(shift(start, "c.d", 6)!.grid.at(-1)).toBe("c.d");
+  });
+
+  it("make, rename and dissolve folders", () => {
+    const made = combine(start, "g.h", "c.d", "Mathe")!;
+    expect(made.grid).toEqual([{ folder: "Mathe 2", items: ["c.d", "g.h"] }, start.grid[1]]);
+    expect(combine(start, "g.h", "folder:mathe", "")!.grid[1]).toEqual({ folder: "Mathe", items: [GEO, "e.f", "g.h"] });
+    expect(renameFolder(made, "folder:mathe 2", " MATHE ")).toBeNull();
+    expect(renameFolder(made, "folder:mathe 2", "x".repeat(41))).toBeNull();
+    expect(renameFolder(made, "folder:mathe 2", " Physik ")!.grid[0]).toMatchObject({ folder: "Physik" });
+    expect(dissolve(start, "folder:mathe")!.grid).toEqual(["c.d", GEO, "e.f", "g.h"]);
+    // An empty folder is not allowed in the file.
+    const one = newFolder(start, "a.b", "Neu")!;
+    expect(one.grid.at(-1)).toEqual({ folder: "Neu", items: ["a.b"] });
+    expect(remove(one, "a.b").grid).toEqual(start.grid);
+  });
+
+  it("check what a person typed", () => {
+    expect(itemProblems("org.example.app")).toEqual([]);
+    expect(itemProblems("https://schule.example/x?y=1")).toEqual([]);
+    expect(itemProblems("no app")).toHaveLength(1);
+    expect(itemProblems("https://user@schule.example")).toHaveLength(1);
+  });
+});
+
+describe("the proposal", () => {
+  it("sorts two of a kind, adds to a folder that is there, and leaves the rest", () => {
+    const next = suggestFolders({ ...emptyLayout(), dock: ["org.scratch"], grid: ["x.y", GEO, { folder: "Maps", items: ["q.q"] }] },
+      [GEO, SUITE, "app.organicmaps", "org.krita", "https://de.wikipedia.org/", "org.kiwix.kiwixmobile", "org.scratchjr.android"], names)!;
+    expect(next.dock).toEqual(["org.scratch"]);
+    expect(next.grid).toEqual([
+      "x.y", { folder: "math", items: [GEO, SUITE] }, { folder: "Maps", items: ["q.q", "app.organicmaps"] },
+      { folder: "reference", items: ["https://de.wikipedia.org/", "org.kiwix.kiwixmobile"] }, "org.krita", "org.scratchjr.android",
+    ]);
+    expect(checkFile("android.json", writeLayout(null, next))).toEqual([]);
+    expect(suggestFolders(next, [], names)).toBeNull();
+  });
+});
+
+describe("the tile", () => {
+  it("has the letter and the colour of the tablet", () => {
+    // Java: Math.floorMod("anton.app".hashCode(), 8), and the same for "www.lernsax.de".
+    expect(tileColour("https://Anton.app/x")).toBe(tileColour("https://anton.app"));
+    expect([tileColour("https://anton.app"), tileColour("https://www.lernsax.de")]).toEqual(["#3d5a98", "#3d5a98"]);
+    expect(["(ärzte)", "3D", "🙂"].map(tileLetter)).toEqual(["Ä", "3", "·"]);
+  });
+});
+
+describe("the QR code", () => {
+  const apk = new URL("https://guppy.example/apk/guppy-stable.apk");
+  const wifi = { ssid: "Schule", password: "example-wifi-password", hidden: false };
+  // Real names: they decide how well the list packs.
+  const ids = Array.from({ length: 40 }, (_, i) => [
+    GEO, "de.rwth_aachen.phyphox", "com.solocode.anton", "org.kiwix.kiwixmobile", "com.ichi2.anki", "org.catrobat.catroid", "org.krita", "com.duolingo",
+    "com.collabora.libreoffice", "app.organicmaps",
+  ][i % 10]! + (i < 10 ? "" : `.${["lessons", "pupils", "reader", "studio"][Math.floor(i / 10)]}`));
+  const grid = [...ids.slice(0, 16), ...[0, 1, 2].map((it) => ({ folder: `Ordner ${it}`, items: ids.slice(16 + it * 8, 24 + it * 8) }))];
+  const base = { version: 1, apps: ids.map((it) => ({ package: it, source: "fdroid" })) };
+  const make = async (android: unknown, server: boolean) => {
+    const files = new Map<ConfigFileName, Uint8Array>([
+      ["admin.json", file({ version: 1, password: "example-secret" })], ["network.json", file({ version: 1, wifi })], ["android.json", file(android)],
+      ...(server ? [["server.json", file({ version: 1, key: "ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=", server: "r12-01" })] as const] : []),
+    ]);
+    return bestQr(apk, "ab".repeat(32), wifi, { room: "r204", role: "pupil", files }, "7K3QX-9MB2D");
+  };
+
+  it("says what 40 apps cost, and leaves the start screen to the server", async () => {
+    const bare = await make(base, false);
+    const full = await make({ ...base, home: { grid } }, false);
+    // Measured: 1339 bytes for the list of 40 apps, 1558 with a start screen of the same 40.
+    expect(full.bytes.length - bare.bytes.length).toBeLessThan(300);
+    expect(full.layoutLeftOut).toBe(false);
+    expect(full.bytes.length).toBeGreaterThan(bare.bytes.length);
+    const small = await make({ version: 1, home: { grid: ids.slice(0, 5) } }, true);
+    expect(small.layoutLeftOut).toBe(false);
+    const server = await make({ ...base, home: { grid }, app_sets: [{ name: "Test", items: ids }] }, true);
+    expect(full.bytes.length).toBeGreaterThan(EASY_QR_BYTES);
+    expect(server.layoutLeftOut).toBe(true);
+    expect(server.bytes.length).toBeLessThanOrEqual(EASY_QR_BYTES);
+  });
+
+  it("does without it if the code could not hold it", async () => {
+    // Random names do not pack.
+    const random = Array.from({ length: 200 }, () => `a.x${crypto.randomUUID().replaceAll("-", "")}`);
+    const { bytes, layoutLeftOut } = await make({ ...base, home: { grid: random } }, false);
+    expect(layoutLeftOut).toBe(true);
+    expect(bytes.length).toBeLessThan(MAX_QR_BYTES);
+  });
+});
