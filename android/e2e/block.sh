@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+# Guppy on an emulator, as a real device owner, through the commands of docs/SETUP-PROTOCOL.md.
+#
+#   GUPPY_APK, GUPPY_APK_NEXT  debug builds with the same signature, the second with a higher version code
+#   GUPPY_API                  API level of the emulator (default: asked from it)
+#   GUPPY_OUT                  directory for screenshots and logs (default: e2e-out)
+#
+# Needs a fresh emulator without accounts and with "adb root" (images "default" or "google_apis").
+# Every check is counted; the script goes on after a failure and ends with 1 if there was one.
+set -uo pipefail
+
+APP=io.github.wi_wissen.goldfish
+: "${GUPPY_APK:?}" "${GUPPY_APK_NEXT:?}"
+OUT=${GUPPY_OUT:-e2e-out}
+mkdir -p "$OUT"
+KEYS=$(mktemp -d) # the school key of this run, thrown away afterwards
+passed=0 failed=0 complete=
+
+say() { printf '\n== %s\n' "$*"; }
+ok() { passed=$((passed + 1)); printf 'ok    %s\n' "$1"; }
+bad() { failed=$((failed + 1)); printf 'FAIL  %s\n' "$1"; [ -z "${2:-}" ] || printf '      %s\n' "$2"; }
+# check <name> <command...>: the command decides
+check() { local name=$1; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else bad "$name" "$*"; explain; fi; }
+# What was in front and what the app wrote, because nobody can look at the emulator afterwards.
+explain() {
+    sh_ dumpsys activity activities | grep -E -A2 'ResumedActivity|mLockTaskModeTasks' | grep -v rootWasReset | head -9 | sed 's/^ */      | /'
+    sh_ "logcat -d -v time -s Guppy:* GuppyE2e:* AndroidRuntime:E ActivityTaskManager:E LockTaskController:* MediaProjectionManagerService:* MediaProjectionPermissionActivity:* ActivityManager:I" | grep -vE "ActivityManager.*(Start proc|Background|Slow|START|Flag|Displayed)" | grep -vE "beginning of" | tail -40 | cut -c1-260 | sed 's/^/      > /'
+}
+# has <name> <text> <regular expression>
+has() { if grep -Eq -- "$3" <<<"$2"; then ok "$1"; else bad "$1" "no match for /$3/ in: $(head -c 600 <<<"$2")"; fi; }
+hasnot() { if grep -Eq -- "$3" <<<"$2"; then bad "$1" "found /$3/ in: $(head -c 600 <<<"$2")"; else ok "$1"; fi; }
+
+sh_() { timeout 60 adb shell "$@" 2>&1 | tr -d '\r'; }
+shot() { timeout 30 adb exec-out screencap -p > "$OUT/$1.png" || true; }
+# do_ <command> [am extras...]: asks the receiver of the debug build and prints its answer
+do_() {
+    local command=$1; shift
+    sh_ am broadcast -n $APP/.E2eReceiver --es do "$command" "$@" | sed -n 's/^Broadcast completed: result=1, data="\(.*\)"$/\1/p'
+}
+state() { do_ state; }
+# "dpm list-owners" exists from Android 12 on
+owners() {
+    if [ "$API" -ge 31 ]; then sh_ dpm list-owners
+    elif sh_ dumpsys device_policy | grep -q 'Device Owner:'; then echo "an owner"
+    else echo "no owners"; fi
+}
+field() { python3 -c 'import json,sys
+try: print(json.loads(sys.argv[1]).get(sys.argv[2]))
+except ValueError: print("?")' "$1" "$2"; }
+top() { sh_ dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity:' | head -1; }
+# until_ <seconds> <function>: waits until the function succeeds
+until_() { local end=$((SECONDS + $1)); shift; while ! "$@"; do [ $SECONDS -lt $end ] || return 1; sleep 2; done; }
+
+on_top() { top | grep -q "$1"; }
+answers() { [ -n "$(state)" ]; }
+reset_done() {
+    local s; s=$(state)
+    [ "$(field "$s" resetting)" = False ] && [ "$(field "$s" reset_boot)" = "$(field "$s" boot)" ]
+}
+booted() { [ "$(sh_ getprop sys.boot_completed)" = 1 ]; }
+root() { timeout 30 adb root >/dev/null 2>&1; sleep 2; timeout 60 adb wait-for-device; }
+
+# The app locks USB debugging after every start; the hook in the debug build opens it again.
+usb_was_locked() {
+    local s; s=$(state)
+    [[ "$(field "$s" usb)" == "boot=$(field "$s" boot) "* ]]
+}
+wait_after_lock() {
+    if ! until_ 90 usb_was_locked; then
+        # The adb server sometimes keeps a dead connection.
+        echo "note  $(adb devices | sed -n 2p); connecting again"
+        adb kill-server; adb start-server >/dev/null 2>&1
+        if ! until_ 90 usb_was_locked; then
+            bad "$1: the emulator answers again" "$(adb devices | sed -n 2p); state: $(state)"
+            tail -40 "$OUT/logcat-live.txt" | cut -c1-240 | sed 's/^/      > /'
+            exit 1
+        fi
+    fi
+    root
+    has "$1: USB debugging was blocked" "$(field "$(state)" usb)" 'restriction=true adb_enabled=0'
+}
+
+finish_logs() {
+    rm -rf "$KEYS"
+    timeout 60 adb logcat -d > "$OUT/logcat-end.txt" 2>/dev/null
+    timeout 60 adb shell dumpsys device_policy > "$OUT/device_policy.txt" 2>/dev/null
+    printf '\n%d checks passed, %d failed (API %s)\n' "$passed" "$failed" "${API:-?}" | tee "$OUT/summary.txt"
+    # Whatever ended the script: only a complete run without a failure is a success.
+    [ -n "$complete" ] || echo "FAIL  the test did not get to its end"
+    [ -n "$complete" ] && [ "$failed" -eq 0 ] || exit 1
+}
+trap finish_logs EXIT
+# A process that died and came back must not stay unnoticed. Not every death leaves a line "FATAL", so the process is
+# compared as well; Android knows why it ended.
+alive_since() { living=$(pid); }
+no_crash() {
+    hasnot "$1: the app has not crashed" "$(sh_ "logcat -d -b crash -v brief" | grep -A12 wi_wissen)" 'FATAL|Fatal signal|>>> '
+    [ "$(pid)" = "$living" ] && { ok "$1: it is still the same process"; return; }
+    bad "$1: it is still the same process" "$living, now $(pid)"
+    sh_ dumpsys activity exit-info $APP | grep -vE '^ *$' | head -40 | cut -c1-240 | sed 's/^/      | /'
+    sh_ "logcat -d -b crash -v time" | tail -60 | cut -c1-240 | sed 's/^/      > /'
+    sh_ 'newest=$(ls -t /data/tombstones/* 2>/dev/null | grep -v "\.pb" | head -1); [ -n "$newest" ] && head -70 "$newest"' | cut -c1-200 | sed 's/^/      # /'
+    sh_ "logcat -d -v time" | grep -iE 'lowmemorykiller|lmkd|oom|has died|am_kill|libc *\(|DEBUG *\(' | tail -15 | cut -c1-240 | sed 's/^/      + /'
+}
+
+timeout 180 adb wait-for-device
+until_ 180 booted
+API=${GUPPY_API:-$(sh_ getprop ro.build.version.sdk)}
+root
+
+# An app every image has, to leave traces in and to use in the kiosk.
+VICTIM=
+for name in com.android.chrome org.chromium.webview_shell com.google.android.calendar com.android.calendar com.android.deskclock com.google.android.deskclock com.android.contacts com.google.android.contacts; do
+    if sh_ pm path "$name" | grep -q '^package:' && sh_ cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$name" | grep -q "$name/"; then
+        VICTIM=$name
+        break
+    fi
+done
+say "API $API, test app: ${VICTIM:-none}"
+[ -n "$VICTIM" ] || { bad "a test app is installed"; exit 1; }
+
+say "Checks and rights"
+has "no accounts" "$(sh_ dumpsys account)" 'Accounts: 0'
+has "one user" "$(sh_ pm list users | grep -c UserInfo)" '^1$'
+has "no device owner" "$(owners)" 'no owners'
+has "the APK installs" "$(timeout 180 adb install -r "$GUPPY_APK" 2>&1)" Success
+status() { sh_ content read --uri "content://$APP.setup/status"; }
+finish() { sh_ am broadcast -n "$APP/.setup.FinishReceiver"; }
+has "status before the rights" "$(status)" '"device_owner":false'
+answer=$(finish)
+has "finish without rights is refused" "$answer" 'result=2'
+has "and names the reasons" "$answer" 'not_device_owner.*missing_right.*missing_file'
+# Android 16 speaks of accounts that do not exist until it has looked for them.
+set_owner() { answer=$(sh_ dpm set-device-owner "$APP/.admin.AdminReceiver"); grep -q Success <<<"$answer"; }
+if until_ 40 set_owner; then ok "device owner"; else bad "device owner" "$answer"; exit 1; fi
+sh_ cmd appops set $APP PROJECT_MEDIA allow
+sh_ cmd appops set $APP MANAGE_EXTERNAL_STORAGE allow
+sh_ pm grant $APP android.permission.WRITE_SECURE_SETTINGS
+answer=$(status)
+for right in device_owner project_media all_files secure_settings; do
+    has "status: $right" "$answer" "\"$right\":true"
+done
+
+say "Configuration"
+send() { timeout 60 adb shell "content write --uri content://$APP.setup/$1"; }
+echo '{"version": 1, "room": "e2e room"}' | send device.json
+echo '{"version": 1, "password": "e2e-password"}' | send admin.json
+answer=$(status)
+has "a wrong file is reported" "$answer" '"device.json":\{"ok":false'
+hasnot "without its content" "$answer" 'e2e room"|e2e-password'
+has "finish refuses it" "$(finish)" 'result=2.*invalid_file'
+echo '{"version": 1, "room": "e2e", "number": "01"}' | send device.json
+echo '{"version": 1, "wifi": {"ssid": "AndroidWifi", "password": ""}}' | send network.json
+printf '{"version": 1, "kiosk": {"enabled": false, "packages": ["%s"]}}' "$VICTIM" | send android.json
+ssh-keygen -q -t ed25519 -N '' -C goldfish-classroom -f "$KEYS/school"
+python3 -c 'import json,sys; print(json.dumps({"version": 1, "private_key": open(sys.argv[1]).read()}))' "$KEYS/school" | send classroom.json
+has "an unknown name is refused" "$(echo x | send other.json 2>&1)" 'Exception|rror'
+answer=$(status)
+for file in device admin network android classroom; do has "$file.json is accepted" "$answer" "\"$file.json\":\{\"ok\":true"; done
+sh_ am start -n $APP/.HomeActivity >/dev/null; sleep 4; shot 01-setup
+
+traces() {
+    adb shell "echo secret > /sdcard/Download/e2e.txt; mkdir -p /sdcard/Pictures/e2e; echo x > /sdcard/Pictures/e2e/a.jpg; echo x > /sdcard/Documents/b.txt"
+    # As many as a pupil may leave, so that deleting takes a moment.
+    adb shell 'i=0; while [ $i -lt 400 ]; do d=/sdcard/DCIM/e2e$((i % 40)); [ -d $d ] || mkdir -p $d; echo x > $d/$i.jpg; i=$((i + 1)); done'
+    adb shell "mkdir -p /data/data/$VICTIM/files; echo secret > /data/data/$VICTIM/files/e2e-marker"
+    adb shell "settings put system screen_brightness 3"
+    check "traces are there" adb shell "test -f /sdcard/Download/e2e.txt && test -f /data/data/$VICTIM/files/e2e-marker"
+}
+traces_gone() {
+    has "$1: files are gone" "$(sh_ "find /sdcard/Download /sdcard/Pictures /sdcard/Documents /sdcard/DCIM -type f 2>/dev/null | grep -v /.thumbnails/")" '^$' 
+    check "$1: app data are gone" adb shell "! test -e /data/data/$VICTIM/files/e2e-marker"
+    hasnot "$1: brightness is back" "$(sh_ settings get system screen_brightness)" '^3$'
+    local s; s=$(state)
+    has "$1: every step worked" "$(field "$s" reset_failures)" '^\[\]$'
+    [ "$(field "$s" reset_failures)" = "[]" ] || explain
+}
+
+say "Finish"
+traces
+# Shows the last moments even if the connection does not come back.
+adb logcat -v time 'Guppy:*' 'GuppyE2e:*' 'AndroidRuntime:E' 'AdbService:*' 'AdbDebuggingManager:*' 'UsbDeviceManager:*' '*:F' > "$OUT/logcat-live.txt" 2>&1 &
+do_ keep_usb >/dev/null
+answer=$(finish)
+has "finish is accepted" "$answer" 'result=1, data="\{"ok":true\}"'
+sleep 1; shot 02-cover
+sleep 4
+timeout 5 adb get-state >/dev/null 2>&1 && echo "note  adb still answers (some images keep it)" || echo "note  adb is gone, as wanted"
+wait_after_lock "finish"
+until_ 180 reset_done
+traces_gone "finish"
+s=$(state)
+echo "      $s"
+has "every rule was accepted" "$(field "$s" policy_failures)" '^\[\]$'
+has "only the opened USB rule is missing" "$(field "$s" missing_rules)" "^\['no_debugging_features'\]$"
+hasnot "the status is closed" "$(status)" '"protocol"'
+has "the finish is closed" "$(finish)" 'result=0'
+check "start screen in front" until_ 30 on_top HomeActivity
+sleep 3; shot 03-start
+
+say "Internet block, measured"
+adb forward tcp:47100 tcp:47100 >/dev/null
+timeout 1500 python3 "$(dirname "$0")/block.py" "$KEYS/school" e2e-01 "${ROUNDS:-50}" 2>&1
+[ "$failed" -eq 0 ]
