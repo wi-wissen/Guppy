@@ -3,12 +3,14 @@ package io.github.wi_wissen.goldfish.capture
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
+import android.os.SystemClock
 import android.util.Log
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import io.github.wi_wissen.goldfish.R
+import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.desktop.monitors
@@ -25,15 +27,12 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 class GuppyAccessibilityService : AccessibilityService() {
     val injector = InputInjector(this)
     private var overlay: ClassroomOverlay? = null
+    private val permissionPages by lazy { PermissionPages.of(this) }
+    private val settingsPackage by lazy { graph.catalog.settingsPackage() }
+    private var quietUntil = 0L
 
     override fun onServiceConnected() {
         overlay = overlay ?: ClassroomOverlay(this, graph)
-        serviceInfo = serviceInfo.apply {
-            val filter = Runtime.getRuntime().exec(arrayOf("getprop", "debug.guppy.filter")).inputStream.bufferedReader().readText().trim()
-            android.util.Log.w("GuppyTrial", "filter '$filter'")
-            eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOWS_CHANGED
-            packageNames = if (filter == "off") null else arrayOf(graph.catalog.settingsPackage(), "com.google.android.permissioncontroller", "com.android.permissioncontroller")
-        }
         current.value = this
         for (name in listOf("com.google.android.permissioncontroller", "com.android.permissioncontroller")) try {
             val info = packageManager.getPackageInfo(name, android.content.pm.PackageManager.GET_ACTIVITIES)
@@ -46,15 +45,31 @@ class GuppyAccessibilityService : AccessibilityService() {
         } catch (e: Exception) { android.util.Log.w("GuppyTrial", "$name: $e") }
     }
 
-    /** Only the settings of Android are reported here, see `res/xml/accessibility_service.xml`. */
+    /**
+     * Leads a pupil away from Android's settings. Android reports the windows of every app here; nothing but the name
+     * of the app and, for the pages of the app for permissions, the title is looked at, and nothing is kept.
+     */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        android.util.Log.w("GuppyTrial", "event ${AccessibilityEvent.eventTypeToString(event.eventType)} ${event.packageName} ${event.className} leads=${graph.settingsGuard.leadsAway} active=${rootInActiveWindow?.packageName} windows=${windows.map { w -> val r = android.graphics.Rect(); w.getBoundsInScreen(r); "${w.type}:${w.title}:${w.isActive}:${r.toShortString()}:${w.root?.packageName}" }}")
-        if (!graph.settingsGuard.leadsAway || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val name = event.className?.toString().orEmpty()
-        // The app for permissions is needed by other apps; only its overview of the security belongs to the settings.
-        if (event.packageName?.endsWith("permissioncontroller") == true && "safetycenter" !in name) return
+        val guard = graph.settingsGuard
+        if (!guard.isClosed) return
+        val isSettings = guard.leadsAway && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            event.packageName == settingsPackage
+        if (!isSettings && !showsPermissionPage()) return
+        val now = SystemClock.uptimeMillis()
+        if (now < quietUntil) return
+        quietUntil = now + QUIET_MS // the page reports itself several times while it closes
         performGlobalAction(GLOBAL_ACTION_HOME)
         Toast.makeText(this, R.string.settings_closed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun showsPermissionPage(): Boolean {
+        val all = windowsOnAllDisplays
+        return (0 until all.size()).any { at ->
+            all.valueAt(at).any { window ->
+                window.type == AccessibilityWindowInfo.TYPE_APPLICATION && window.isActive &&
+                    permissionPages.isPage(window.title?.toString()) { window.root?.packageName?.toString() }
+            }
+        }
     }
 
     override fun onInterrupt() = Unit
@@ -124,6 +139,7 @@ class GuppyAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        private const val QUIET_MS = 400L
         private val current = MutableStateFlow<GuppyAccessibilityService?>(null)
 
         /** Not null while Android has the service connected. */

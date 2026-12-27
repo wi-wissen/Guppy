@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish
 
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -27,6 +28,7 @@ class E2eFieldActivity : ComponentActivity() {
         sent = ""
         if (intent.hasExtra("ask")) requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 1)
         clicks = 0
+        if (intent.hasExtra("ask")) requestPermissions(arrayOf(Manifest.permission.CAMERA), 1)
         setContent {
             var text by remember { mutableStateOf("") }
             Column(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {

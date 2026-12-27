@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Remote control and single pictures of the screen (stage 2). The only event it asks for is
-     that a page of Android's settings opens: those are closed for pupils. -->
+<!-- Remote control and single pictures of the screen (stage 2). The only events it asks for are
+     that windows open: pages of Android's settings are closed for pupils. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagInputMethodEditor|flagRetrieveInteractiveWindows"
     android:canPerformGestures="true"
     android:canRetrieveWindowContent="true"
     android:canTakeScreenshot="true"
-    android:packageNames="com.android.settings"
     android:description="@string/accessibility_description"
     android:summary="@string/accessibility_summary" />
