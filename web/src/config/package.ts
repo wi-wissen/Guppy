@@ -235,6 +235,16 @@ export function openDrives(bytes: Uint8Array): string[] {
   });
 }
 
+/** Apps from F-Droid without a signer: only f-droid.org itself can vouch for them, so the first installation needs the internet. */
+export function appsWithoutSigner(bytes: Uint8Array): string[] {
+  const doc = tryParse("android.json", bytes);
+  const apps = "data" in doc && doc.data instanceof Map ? doc.data.get("apps") : null;
+  return (Array.isArray(apps) ? apps : []).flatMap((app) => {
+    const name = app instanceof Map && app.get("source") === "fdroid" && !app.has("signer") ? app.get("package") : null;
+    return typeof name === "string" ? [name] : [];
+  });
+}
+
 /** What a person has chosen, sorted by what it is. Later files of the same name win. */
 export interface SortedFiles {
   config: Map<ConfigFileName, InputFile>;
