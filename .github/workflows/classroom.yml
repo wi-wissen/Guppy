@@ -63,6 +63,7 @@ jobs:
         working-directory: android
         env:
           GUPPY_INTEROP: required
+          GUPPY_LOAD: "1"
           GUPPY_PYTHON: /usr/bin/python3
           GOLDFISH_OS: ${{ github.workspace }}/goldfish-os
           GUPPY_GOLDFISH_KEY: ${{ runner.temp }}/device/key

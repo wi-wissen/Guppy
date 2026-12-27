@@ -241,6 +241,10 @@ public class SchoolServer(private val tablet: TabletReport) {
         return finishProof(proof, pairingKey)
     }
 
+    /** For the load test: without looking for the server. */
+    internal fun pairAt(address: String, port: Int, pairingKey: String): ServerPairing =
+        finishProof(startProof(Server("", address, port), pairingKey), pairingKey)
+
     private class Proof(val server: Server, val fingerprint: String, val nonce: String, val serverNonce: String)
 
     private fun startProof(server: Server, key: String): Proof {
