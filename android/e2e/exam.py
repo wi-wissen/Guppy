@@ -93,9 +93,9 @@ def front():
 
 
 def ask(how, more=""):
-    """Afresh: a dialog that is still open would answer for the next one."""
+    """Afresh: a dialog that is still open would answer for the next one, also one of Android itself in the same window."""
     shell(f"am force-stop {EXAM}")
-    shell(f"am start -n {EXAM}/.Main --es how {how} {more}")
+    shell(f"am start --activity-clear-task -n {EXAM}/.Main --es how {how} {more}")
 
 
 def files_open(seconds=6):

@@ -28,7 +28,7 @@ fi
 
 # How often each emulator test runs, and how often at night. A new one needs its name here, a line "try_..." in the job
 # "parts" of ci.yml and that in its matrix.
-declare -A night=([emulator]=5 [finding]=3 [teacher]=3 [blocks]=3 [pupil]=3 [exam]=3 [school_apps]=5 [notices]=3 [websites]=3) times=()
+declare -A night=([emulator]=5 [finding]=3 [teacher]=3 [blocks]=3 [pupil]=3 [exam]=3 [school_apps]=5 [notices]=3 [tap]=3 [websites]=3) times=()
 for name in "${!night[@]}"; do
   times[$name]=1
   if [ "$event" = schedule ] || [ "$often" = true ]; then times[$name]=${night[$name]}; fi
@@ -42,9 +42,9 @@ done
 count() { seq -s, "$1" | sed 's/.*/[&]/'; }
 # The job "pupil" has several tests: it counts as far as the one that runs most often, and leaves out the rest of the others.
 most=1
-for name in blocks pupil exam notices; do if [ "${times[$name]}" -gt "$most" ]; then most=${times[$name]}; fi; done
+for name in blocks pupil exam notices tap; do if [ "${times[$name]}" -gt "$most" ]; then most=${times[$name]}; fi; done
 leave_out=
-for name in blocks pupil exam notices; do
+for name in blocks pupil exam notices tap; do
   for ((try = times[$name] + 1; try <= most; try++)); do leave_out+="${leave_out:+,}{\"test\":\"$name\",\"try\":$try}"; done
 done
 
