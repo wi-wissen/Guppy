@@ -355,6 +355,11 @@ class AppGraph(
         started.set(false)
     }
 
+    /** Somebody is back without having switched it on: later the start screen must not jump to the front. */
+    fun stopWaitingForHelp() {
+        waitingForHelp?.cancel()
+    }
+
     private fun setSetupOpen(open: Boolean) {
         val wanted = if (open) {
             PackageManager.COMPONENT_ENABLED_STATE_DEFAULT

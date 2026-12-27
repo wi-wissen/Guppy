@@ -88,6 +88,7 @@ open class HomeActivity : ComponentActivity() {
         if (!onMonitor) lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 launch(Dispatchers.Default) { graph.settingsGuard.close() } // an admin may have opened them
+                graph.stopWaitingForHelp()
                 // Somebody is back from the repair.
                 graph.repair.compareAndSet(AppGraph.Repair.OPEN, AppGraph.Repair.NONE)
                 combine(graph.reset.status, graph.repair) { status, repair -> Pair(status !is ResetState.Idle, repair) }

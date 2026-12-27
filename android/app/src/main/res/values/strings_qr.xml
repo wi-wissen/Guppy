@@ -20,5 +20,5 @@
     <string name="qr_help_how">On the next page, tap “Guppy: remote control”, turn on the switch and choose “Allow”. Then it goes on here by itself.</string>
     <string name="qr_help_open">Open</string>
     <string name="qr_help_skip">Skip</string>
-    <string name="qr_help_without">Without this switch the teacher can neither see nor control the screen. You can do this later in the device setup.</string>
+    <string name="qr_help_without">Without this switch the teacher can neither see nor control the screen, and on newer tablets pupils get into Android’s settings. You can do this later in the device setup.</string>
 </resources>

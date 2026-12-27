@@ -20,5 +20,5 @@
     <string name="qr_help_how">Auf der nächsten Seite „Guppy: Fernsteuerung“ antippen, den Schalter einschalten und „Zulassen“ wählen. Danach geht es hier von selbst weiter.</string>
     <string name="qr_help_open">Öffnen</string>
     <string name="qr_help_skip">Überspringen</string>
-    <string name="qr_help_without">Ohne diesen Schalter kann die Lehrkraft den Bildschirm weder sehen noch steuern. In der Geräte-Einrichtung lässt sich das nachholen.</string>
+    <string name="qr_help_without">Ohne diesen Schalter kann die Lehrkraft den Bildschirm weder sehen noch steuern, und auf neueren Tablets kommen Schüler in die Android-Einstellungen. In der Geräte-Einrichtung lässt sich das nachholen.</string>
 </resources>

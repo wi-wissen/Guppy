@@ -81,6 +81,7 @@ class AdminActivity : ComponentActivity() {
         // Before anything is drawn. FLAG_SECURE is no way: on Android 16 every later recording stays black.
         graph.pupil.setPrivate(true)
         graph.adminInFront = true
+        graph.stopWaitingForHelp()
         // Back from the test of the lock page, in which the start screen has closed them.
         if (open.value) graph.scope.launch { graph.settingsGuard.open() }
         super.onStart()
