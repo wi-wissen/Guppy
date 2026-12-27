@@ -256,7 +256,6 @@ const en = {
     toNewPage: "Onto a new page",
     pageMade: "New page made.",
     pageOverflow: "If a page does not fit on a tablet, it goes on there on another page.",
-    noPages: "Without pages of your own, each tablet breaks them by its size.",
     settings: "Settings",
     classroom: "Classroom",
     myFiles: "My files",

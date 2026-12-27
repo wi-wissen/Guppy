@@ -62,7 +62,7 @@ test("arranges by dragging, and keeps the rest of the file", async ({ page }) =>
   await drag(page, tile(page, "Krita"), page.getByTestId("store").getByRole("heading"));
   expect(await labels(grid)).toEqual(["Math folder with 3"]);
   expect(await save(page)).toEqual({
-    ...APPS, home: { dock: ["https://moodle.example.org"], grid: [{ folder: "Math", items: [IDS[0], IDS[1], IDS[3]] }] },
+    ...APPS, home: { dock: ["https://moodle.example.org"], pages: [[{ folder: "Math", items: [IDS[0], IDS[1], IDS[3]] }]] },
   });
 });
 
@@ -152,7 +152,7 @@ test("switches all apps off and makes sets for lessons", async ({ page }) => {
   await sets.getByLabel("Moodle").check();
   await sets.getByRole("button", { name: "Save app set" }).click();
   expect(await save(page)).toEqual({
-    ...APPS, home: { grid: ["org.krita"], all_apps: false }, app_sets: [{ name: "Test", items: ["org.videolan.vlc", "https://moodle.example.org"] }],
+    ...APPS, home: { pages: [["org.krita"]], all_apps: false }, app_sets: [{ name: "Test", items: ["org.videolan.vlc", "https://moodle.example.org"] }],
   });
 });
 
@@ -212,7 +212,7 @@ test("takes another app by its ID, and refuses what is none", async ({ page }) =
 
 test("turns the page under a dragged tile", async ({ page }) => {
   const grid = Array.from({ length: 30 }, (_, i) => `org.example.a${i + 10}`);
-  await page.getByTestId("files").setInputFiles([json("android.json", { version: 1, home: { grid } })]);
+  await page.getByTestId("files").setInputFiles([json("android.json", { version: 1, home: { pages: [grid] } })]);
   const first = (await tile(page, "A10").boundingBox())!;
   const second = (await page.getByRole("button", { name: "Page 2" }).boundingBox())!;
   await page.mouse.move(first.x + 20, first.y + 20);
@@ -258,7 +258,7 @@ test("the QR code leaves a large start screen to the school server", async ({ pa
   await page.getByLabel("Room", { exact: true }).fill("r7");
   await page.getByTestId("files").setInputFiles([
     json("admin.json", { version: 1, password: "example-secret" }), json("server.json", { version: 1, key: "ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=", server: "r12-01" }),
-    json("android.json", { version: 1, home: { grid } }),
+    json("android.json", { version: 1, home: { pages: [grid] } }),
   ]);
   await page.getByTestId("make").click();
   await expect(page.getByTestId("qr")).toBeVisible();
@@ -272,7 +272,7 @@ test("takes over the arrangement of a tablet, after a look at it", async ({ page
   const take = page.getByTestId("take-file");
   await drag(page, tile(page, "VLC"), page.getByTestId("grid"));
   await take.setInputFiles(arrangement({
-    dock: ["https://moodle.example.org"], grid: ["com.android.camera2", { folder: "Mathe", items: [IDS[0], IDS[1]] }, "https://fremd.example.org"], all_apps: false,
+    dock: ["https://moodle.example.org"], pages: [["com.android.camera2", { folder: "Mathe", items: [IDS[0], IDS[1]] }, "https://fremd.example.org"]], all_apps: false,
   }, { names: { "com.android.camera2": "Kamera <b>", [IDS[2]!]: "Not Krita" }, not_installed: [IDS[3]] }));
   const proposal = page.getByTestId("proposal");
   await expect(proposal.getByText("This is how the tablet is arranged.")).toBeFocused();
@@ -289,7 +289,7 @@ test("takes over the arrangement of a tablet, after a look at it", async ({ page
   await page.getByTestId("accept").click();
   await expect(page.getByTestId("layout-message")).toHaveText("Arrangement taken over.");
   expect(await save(page)).toEqual({
-    ...APPS, home: { dock: ["https://moodle.example.org"], grid: ["com.android.camera2", { folder: "Mathe", items: [IDS[0], IDS[1]] }, IDS[3]], all_apps: false },
+    ...APPS, home: { dock: ["https://moodle.example.org"], pages: [["com.android.camera2", { folder: "Mathe", items: [IDS[0], IDS[1]] }, IDS[3]]], all_apps: false },
   });
   await page.getByTestId("undo").click();
   expect(await labels(page.getByTestId("grid"))).toEqual(["Krita", "VLC"]);
@@ -298,14 +298,14 @@ test("takes over the arrangement of a tablet, after a look at it", async ({ page
 test("says why an arrangement is not taken over", async ({ page }) => {
   const take = page.getByTestId("take-file");
   // Loaded here, android.json of the school would lose its apps.
-  await take.setInputFiles(json("android.json", { ...APPS, home: { grid: [IDS[0]] } }));
+  await take.setInputFiles(json("android.json", { ...APPS, home: { pages: [[IDS[0]]] } }));
   await expect(page.getByTestId("take-problems")).toContainText('it contains "apps"');
   await expect(page.getByTestId("proposal")).toBeHidden();
   await take.setInputFiles(json("guppy-startseite.json", { version: 1 }));
   await expect(page.getByTestId("take-problems")).toBeHidden();
   await expect(page.getByText("Nobody has arranged anything on that tablet yet.")).toBeVisible();
   // Discarded, nothing has changed. Without any tile and without "all apps" it cannot be accepted.
-  await take.setInputFiles(arrangement({ grid: ["com.android.camera2"], all_apps: false }));
+  await take.setInputFiles(arrangement({ pages: [["com.android.camera2"]], all_apps: false }));
   await page.getByTestId("strangers").getByRole("checkbox").uncheck();
   await expect(page.getByTestId("accept")).toBeDisabled();
   await page.getByTestId("discard").click();

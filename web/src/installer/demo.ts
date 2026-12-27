@@ -28,7 +28,7 @@ export const demoTablets = (): TabletConnector => new FakeConnector(() => new Fa
   finished: true,
   arrangement: {
     version: 1,
-    home: { dock: ["org.krita"], grid: ["com.android.deskclock", { folder: "Mathe", items: ["org.geogebra.android", "org.example.maths"] }], all_apps: true },
+    home: { dock: ["org.krita"], pages: [["com.android.deskclock", { folder: "Mathe", items: ["org.geogebra.android", "org.example.maths"] }]], all_apps: true },
     names: { "com.android.deskclock": "Uhr", "org.krita": "Krita", "org.example.maths": "Kopfrechnen" },
   },
 }), 100);

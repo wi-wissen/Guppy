@@ -31,7 +31,7 @@ describe("the file", () => {
     expect(readLayout(after)).toEqual({ ...start, kiosk });
     const { home, app_sets: sets, ...rest } = json(after);
     expect(rest).toEqual(json(before));
-    expect(home).toEqual({ dock: start.dock, grid: start.grid });
+    expect(home).toEqual({ dock: start.dock, pages: [start.grid] });
     expect(sets).toEqual(start.sets);
     expect(json(writeLayout(after, { ...emptyLayout(), kiosk }))).toEqual(json(before));
     expect(checkFile("android.json", writeLayout(null, start))).toEqual([]);
@@ -63,12 +63,12 @@ describe("the file", () => {
 
   it("keeps the pages of the school, and writes none for a single page", () => {
     const pages = [["a.b", { folder: "Mathe", items: [GEO] }], ["https://anton.app"]];
-    const before = file({ version: 1, home: { grid: ["x.y"], pages } });
+    const before = file({ version: 1, home: { pages } });
     const layout = readLayout(before)!;
     expect(pagesOf(layout)).toEqual(pages);
     expect(json(writeLayout(before, layout)).home).toEqual({ pages });
     expect(checkFile("android.json", writeLayout(before, layout))).toEqual([]);
-    expect(json(writeLayout(before, remove(layout, itemKey("https://anton.app")))).home).toEqual({ grid: pages[0] });
+    expect(json(writeLayout(before, remove(layout, itemKey("https://anton.app")))).home).toEqual({ pages: [pages[0]] });
   });
 
   it("is refused with a problem", () => {
@@ -87,7 +87,7 @@ describe("the file", () => {
   });
 
   it("offers apps, kiosk and bookmarks once, and names the rest as loose", () => {
-    const android = file({ version: 1, apps: [{ package: GEO, source: "fdroid" }], kiosk: { enabled: true, packages: [GEO, "k.k"] }, home: { grid: ["https://anton.app/", "x.y"] } });
+    const android = file({ version: 1, apps: [{ package: GEO, source: "fdroid" }], kiosk: { enabled: true, packages: [GEO, "k.k"] }, home: { pages: [["https://anton.app/", "x.y"]] } });
     const desktop = file({ version: 1, bookmarks: [{ title: "Mein Anton", url: "https://Anton.app" }] });
     expect(choices(android, desktop, readLayout(android)!)).toEqual([
       { item: GEO, label: "GeoGebra Graphing Calculator", loose: false }, { item: "k.k", label: "K", loose: false },
@@ -184,14 +184,14 @@ describe("the QR code", () => {
 
   it("says what 40 apps cost, and leaves the start screen to the server", async () => {
     const bare = await make(base, false);
-    const full = await make({ ...base, home: { grid } }, false);
+    const full = await make({ ...base, home: { pages: [grid] } }, false);
     // Measured: 1339 bytes for the list of 40 apps, 1558 with a start screen of the same 40.
     expect(full.bytes.length - bare.bytes.length).toBeLessThan(300);
     expect(full.layoutLeftOut).toBe(false);
     expect(full.bytes.length).toBeGreaterThan(bare.bytes.length);
-    const small = await make({ version: 1, home: { grid: ids.slice(0, 5) } }, true);
+    const small = await make({ version: 1, home: { pages: [ids.slice(0, 5)] } }, true);
     expect(small.layoutLeftOut).toBe(false);
-    const server = await make({ ...base, home: { grid }, app_sets: [{ name: "Test", items: ids }] }, true);
+    const server = await make({ ...base, home: { pages: [grid] }, app_sets: [{ name: "Test", items: ids }] }, true);
     expect(full.bytes.length).toBeGreaterThan(EASY_QR_BYTES);
     expect(server.layoutLeftOut).toBe(true);
     expect(server.bytes.length).toBeLessThanOrEqual(EASY_QR_BYTES);
@@ -200,7 +200,7 @@ describe("the QR code", () => {
   it("does without it if the code could not hold it", async () => {
     // Random names do not pack.
     const random = Array.from({ length: 200 }, () => `a.x${crypto.randomUUID().replaceAll("-", "")}`);
-    const { bytes, layoutLeftOut } = await make({ ...base, home: { grid: random } }, false);
+    const { bytes, layoutLeftOut } = await make({ ...base, home: { pages: [random] } }, false);
     expect(layoutLeftOut).toBe(true);
     expect(bytes.length).toBeLessThan(MAX_QR_BYTES);
   });

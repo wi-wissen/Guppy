@@ -20,21 +20,21 @@ const NONE = { added: [], gone: [], moved: [], newFolders: [], goneFolders: [], 
 
 describe("what a tablet hands out", () => {
   it("is read with the rules of android.json", () => {
-    expect(read({ dock, grid, all_apps: true })).toEqual({ found: found({ dock, grid, allApps }) });
-    expect(read({ dock: [], grid: ["c.d", { folder: "x", items: [APP] }], all_apps: false })).toEqual({ found: found({ dock: [], grid: ["c.d"], allApps: false }) });
+    expect(read({ dock, pages: [grid], all_apps: true })).toEqual({ found: found({ dock, grid, allApps }) });
+    expect(read({ dock: [], pages: [["c.d", { folder: "x", items: [APP] }]], all_apps: false })).toEqual({ found: found({ dock: [], grid: ["c.d"], allApps: false }) });
   });
 
   it("can be nothing", () => {
     expect(readArrangement(file({ version: 1 }))).toEqual({ found: null });
-    expect(read({ dock: [], grid: [], all_apps: true })).toEqual({ found: null });
+    expect(read({ dock: [], pages: [], all_apps: true })).toEqual({ found: null });
   });
 
   it("can name apps, as a hint only", () => {
     const more = { names: { "c.d": "  Uhr\u202e\n", "e.f": 7, "g.h": "", "m.a": "x".repeat(99) }, not_installed: ["m.b"] };
-    const result = read({ grid }, more);
+    const result = read({ pages: [grid] }, more);
     expect(result).toEqual({ found: found({ dock: [], grid, allApps: true }, { names: new Map([["c.d", "Uhr"], ["m.a", "x".repeat(60)]]), notInstalled: ["m.b"] }) });
-    expect("problems" in read({ grid }, { not_installed: ["a b"] })).toBe(true);
-    expect("problems" in read({ grid }, { not_installed: "m.b" })).toBe(true);
+    expect("problems" in read({ pages: [grid] }, { not_installed: ["a b"] })).toBe(true);
+    expect("problems" in read({ pages: [grid] }, { not_installed: "m.b" })).toBe(true);
   });
 
   it("is refused with any other key, too large, or broken", () => {
@@ -49,24 +49,24 @@ describe("what a tablet hands out", () => {
     expect(code(file({ home: { dock } }))).not.toBe("read");
     expect(code(new TextEncoder().encode("{"))).not.toBe("read");
     expect(code(new Uint8Array(256 * 1024 + 1).fill(32))).toEqual(["too_large"]);
-    for (const bad of ["javascript://x", "https://user:secret@example.org", "a b", "x"]) expect(code(file({ version: 1, home: { grid: [bad] } }))).not.toBe("read");
-    expect(code(file({ version: 1, home: { dock: ["a.b"], grid: ["a.b"] } }))).toEqual(["duplicate"]);
+    for (const bad of ["javascript://x", "https://user:secret@example.org", "a b", "x"]) expect(code(file({ version: 1, home: { pages: [[bad]] } }))).not.toBe("read");
+    expect(code(file({ version: 1, home: { dock: ["a.b"], pages: [["a.b"]] } }))).toEqual(["duplicate"]);
     expect(code(file({ version: 1, home: { dock: ["a.b", "a.c", "a.d", "a.e", "a.f"] } }))).not.toBe("read");
     // The address of a person must not come back in a message.
-    expect(JSON.stringify(readArrangement(file({ version: 1, home: { grid: ["https://user:secret@example.org"] } })))).not.toContain("secret");
+    expect(JSON.stringify(readArrangement(file({ version: 1, home: { pages: [["https://user:secret@example.org"]] } })))).not.toContain("secret");
   });
 });
 
 describe("the shared examples", () => {
   const { cases } = JSON.parse(readFileSync(new URL("../../shared/home-fixtures/arrangements.json", import.meta.url), "utf8")) as {
     cases: {
-      name: string; text: string; home: { dock: string[]; grid?: Arrangement["grid"]; pages?: Arrangement["grid"][]; all_apps: boolean } | null;
+      name: string; text: string; home: { dock: string[]; pages: Arrangement["grid"][]; all_apps: boolean } | null;
       said: Record<string, string>; missing: string[];
     }[];
   };
   it.each(cases)("$name", ({ text, home, said, missing }) => {
     expect(readArrangement(new TextEncoder().encode(text))).toEqual({
-      found: home && found({ dock: home.dock, ...fromPages(home.pages ?? [home.grid ?? []]), allApps: home.all_apps }, { names: new Map(Object.entries(said)), notInstalled: missing }),
+      found: home && found({ dock: home.dock, ...fromPages(home.pages), allApps: home.all_apps }, { names: new Map(Object.entries(said)), notInstalled: missing }),
     });
   });
 });

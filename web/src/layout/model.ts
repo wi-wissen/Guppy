@@ -28,7 +28,7 @@ export interface Layout {
   dock: string[];
   /** Everything on the pages, in its order. */
   grid: Entry[];
-  /** The entries that begin a new page. Without any, each tablet breaks the pages by its own size. See [pagesOf]. */
+  /** The entries that begin a new page. See [pagesOf]. */
   breaks: string[];
   allApps: boolean;
   sets: AppSet[];
@@ -286,8 +286,7 @@ export function readLayout(android: Uint8Array | null): Layout | null {
   if (!data) return null;
   const home = mapOf(data.get("home"));
   const kiosk = mapOf(data.get("kiosk"));
-  // Both may stand there, then the pages count.
-  const pages = listIn(home.get("pages")).length ? listIn(home.get("pages")).map(listIn) : [listIn(home.get("grid"))];
+  const pages = listIn(home.get("pages")).map(listIn);
   return {
     dock: texts(home.get("dock")),
     ...fromPages(pages.map((page) => page.map((it) =>
@@ -380,7 +379,7 @@ export function writeLayout(android: Uint8Array | null, layout: Layout): Uint8Ar
   const { home: _home, app_sets: _sets, ...rest } = plain(new Map(data)) as Record<string, unknown>;
   const home = {
     ...(layout.dock.length ? { dock: layout.dock } : {}),
-    ...(layout.breaks.length ? { pages: pagesOf(layout) } : layout.grid.length ? { grid: layout.grid } : {}),
+    ...(layout.grid.length ? { pages: pagesOf(layout) } : {}),
     ...(layout.allApps ? {} : { all_apps: false }),
   };
   const before = readLayout(android)!.kiosk;

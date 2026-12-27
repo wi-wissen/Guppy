@@ -693,7 +693,7 @@ export default defineComponent({
             </ul>
           </div>
           <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.dockEmpty }}</p>
-          <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.previewNote }} {{ shown.breaks.length ? $t.layout.pageOverflow : $t.layout.noPages }}</p>
+          <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.previewNote }} {{ $t.layout.pageOverflow }}</p>
         </div>
 
         <div class="grid grid-cols-1 gap-4">

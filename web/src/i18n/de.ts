@@ -246,7 +246,6 @@ const de: Texts = {
     toNewPage: "Auf eine neue Seite",
     pageMade: "Neue Seite erstellt.",
     pageOverflow: "Passt eine Seite nicht auf ein Tablet, geht sie dort auf einer weiteren Seite weiter.",
-    noPages: "Ohne eigene Seiten teilt jedes Tablet nach seiner Größe auf.",
     settings: "Einstellungen",
     classroom: "Klassenraum",
     myFiles: "Meine Dateien",
