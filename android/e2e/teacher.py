@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 import time
 
-from tablet import (APP, OUT, Picture, Teacher, check, close, end, find, give_up, join_network, on_top, reset_done, said, say, school_key,
+from tablet import (APP, OUT, Picture, Teacher, check, close, end, find, give_up, nodes, on_top, own_address, reset_done, said, say, school_key,
                     sees, set_up, shell, shot, tap, until)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -61,18 +61,25 @@ with open(f"{OUT}/device.log", "w", encoding="utf-8") as log:
                      stdin=subprocess.DEVNULL, stdout=log, stderr=log)
 
 
-def announced():
+def log_of_device():
     try:
         with open(f"{OUT}/goldfish-classroomd.log", encoding="utf-8", errors="replace") as f:
-            return "announced as r900-07" in f.read()
+            return f.read()[-1500:]
     except OSError:
-        return False
+        return ""
+
+
+def announced():
+    return "announced as r900-07" in log_of_device()
 
 
 if not until(announced, 60):
     give_up("the device is there", open(f"{OUT}/device.log", encoding="utf-8").read()[-1500:])
 device = Teacher(key, "r900-07")
 check("it lets the school key in", until(lambda: device.state, 20))
+device.send(cmd="pictures", on=True)
+check("and sends pictures", until(lambda: device.pictures, 20), log_of_device())
+device.send(cmd="pictures", on=False)
 if os.environ.get("GUPPY_DEVICE_ONLY"):  # without an emulator
     end()
 
@@ -97,7 +104,7 @@ time.sleep(3)
 shell("input keyevent HOME")
 
 say("Find the device")
-check("the tablet is in the network of the device", join_network(), shell("ip -4 -o addr show"))
+check("the tablet is in the network of the device", until(own_address, 30), shell("ip -4 -o addr show"))
 if not tap("Classroom"):
     shot("teacher-no-classroom")
     end()
@@ -110,8 +117,12 @@ if not check("the device has a tile", sees("r900-07", seconds=40), said()):
 
 
 def tile():
-    """The picture on the tile: 16:10, as wide as the tile."""
-    found = find("r900-07")
+    """The picture on the tile: 16:10, as wide as the tile, which is the smallest thing to touch around the name."""
+    page = nodes()
+    name = next((node for node in page if "r900-07" in node.words), None)
+    around = [node for node in page if name and node.clickable and node.left <= name.left and node.right >= name.right
+              and node.top <= name.top and node.bottom >= name.bottom]
+    found = min(around, key=lambda node: node.right - node.left, default=None)
     return found and (found.left, found.top, found.right, found.top + (found.right - found.left) * 10 // 16)
 
 
@@ -120,7 +131,7 @@ def tile_shows(test):
     return bool(edges) and test(quarters(*edges))
 
 
-check("with the picture of its screen", until(lambda: tile_shows(is_device), 30), tile())
+check("with the picture of its screen", until(lambda: tile_shows(is_device), 30), (tile(), said(), log_of_device()))
 shot("teacher-2-overview")
 
 say("The whole room")
@@ -154,7 +165,7 @@ def view_shows(test):
     return test(quarters(*view()))
 
 
-check("with the picture of the device", until(lambda: view_shows(is_device), 20), quarters(*view()))
+check("with the picture of the device", until(lambda: view_shows(is_device), 20), (view(), quarters(*view()), said(), log_of_device()))
 shot("teacher-3-view")
 left, up, right, down = view()
 middle = (left + right) // 2, (up + down) // 2
@@ -168,7 +179,7 @@ shell(f"input tap {middle[0]} {middle[1]}")
 pressed = until(lambda: any(kind == "pointer" and mask & 1 for kind, mask, *_ in lines()[before:]), 15)
 clicks = [event for event in lines()[before:] if event[0] == "pointer" and event[1] & 1]
 check("a touch becomes a click at the same place", pressed and abs(clicks[0][2] - SIZE[0] // 2) < 40 and abs(clicks[0][3] - SIZE[1] // 2) < 40, clicks[:3])
-check("which is let go", until(lambda: lines()[-1][:2] == ["pointer", 0], 5), lines()[-3:])
+check("which is let go", until(lambda: lines()[-1:] and lines()[-1][:2] == ["pointer", 0], 5), lines()[-3:])
 check("and what it does comes back", until(lambda: close(Picture().at(*middle), WHITE), 15), Picture().at(*middle))
 tap("Keyboard")
 time.sleep(2)

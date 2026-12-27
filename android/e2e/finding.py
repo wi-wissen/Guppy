@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import time
 
-from tablet import APP, NETWORK, Teacher, adb, check, end, hook, join_network, own_address, reset_done, say, school_key, set_up, shell, state, until
+from tablet import APP, Teacher, adb, check, end, hook, own_address, reset_done, say, school_key, set_up, shell, state, until
 
 SERVICE = "_goldfish-classroom._tcp"
 
@@ -36,7 +36,7 @@ until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
 adb("root")
 time.sleep(2)
 adb("wait-for-device")
-if not check("the tablet is in this computer's network", join_network(), shell("ip -4 -o addr show")):
+if not check("the tablet is in this computer's network", until(own_address, 30), shell("ip -4 -o addr show")):
     end()
 check("nobody is there before the setup", "e2e-01" not in found(), found())
 set_up({
@@ -45,7 +45,6 @@ set_up({
     "classroom.json": {"private_key": private},
 }, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180), state())
-join_network()
 
 say("Found")
 if not check("the tablet announces itself", until(lambda: "e2e-01" in found(), 30), log()):
@@ -70,11 +69,12 @@ shell("ip address flush dev eth0")
 time.sleep(3)
 said = hook("network")
 check("without a network the device test names the cause", "no network" in said, said)
-check("and nobody finds the tablet", until(lambda: "e2e-01" not in found(), 20), found())
+# Avahi remembers for minutes who left without a word. Without its memory, what it finds later is newly announced.
+subprocess.run(["sudo", "-n", "systemctl", "restart", "avahi-daemon"], check=True)
+time.sleep(3)
+check("and nobody finds the tablet", "e2e-01" not in found(), found())
 shell("svc wifi enable; svc data enable")
-time.sleep(5)
-join_network()
-check("it is found again by itself", until(lambda: found().get("e2e-01", ("",))[0].startswith(NETWORK), 90), log())
+check("it is found again by itself", until(lambda: found().get("e2e-01", ("none",))[0] == own_address(), 90), log())
 check("the device test is content again", until(lambda: hook("network") == "ok", 30), hook("network"))
 print(log())
 crash = shell("logcat -d -b crash -v brief")

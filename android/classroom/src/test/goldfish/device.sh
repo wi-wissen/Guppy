@@ -52,6 +52,8 @@ echo '{"version": 1, "room": "r900", "number": "07"}' > /etc/goldfish/config/dev
 dbus-send --system --type=method_call --dest=org.freedesktop.DBus / org.freedesktop.DBus.ReloadConfig || true
 avahi-daemon --check 2> /dev/null || avahi-daemon -D --no-rlimits
 "$python" /usr/libexec/goldfish-classroom/goldfish-classroom-prepare
+# sshd would keep its log for root.
+install -m 0644 /dev/null "$out/goldfish-sshd.log"
 /usr/sbin/sshd -D -f /run/goldfish-test-sshd_config -o Port=47100 -E "$out/goldfish-sshd.log" &
 sshd=$!
 trap 'kill "$sshd" ${daemon:+"$daemon"} 2> /dev/null; rm -rf /etc/goldfish/config/classroom.json /run/goldfish-classroom' EXIT

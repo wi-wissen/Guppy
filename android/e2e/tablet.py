@@ -109,20 +109,10 @@ def reset_done():
     return now.get("resetting") is False and (now.get("reset_boot") == now.get("boot"))
 
 
-NETWORK = "192.168.77."
-
-
 def own_address():
-    """Where the tablet is in the network it shares with this computer (e2e/network.sh)."""
-    found = re.search(r"inet (" + re.escape(NETWORK) + r"\d+)/", shell("ip -4 -o addr show"))
+    """Where the tablet is in the network it shares with this computer (network.sh)."""
+    found = re.search(r"inet (10\.0\.2\.\d+)/", shell("ip -4 -o addr show dev eth0"))
     return found and found.group(1)
-
-
-def join_network():
-    """Android 11 asks the network for an address; Android 16 gives this interface a fixed one of its own."""
-    if not until(own_address, 5):
-        shell(f"ip address add {NETWORK}60/24 dev eth0")
-    return own_address()
 
 
 def set_up(files, apk):
@@ -173,6 +163,7 @@ def close(a, b, by=40):
 
 class Node:
     def __init__(self, node):
+        self.clickable = node.get("clickable") == "true"
         self.words = {part.strip() for key in ("text", "content-desc") for part in [node.get(key), *node.get(key).split(",")]} - {""}
         self.checked = node.get("checked") == "true"
         self.left, self.top, self.right, self.bottom = map(int, re.findall(r"-?\d+", node.get("bounds")))
@@ -219,6 +210,7 @@ class Teacher:
         with tempfile.NamedTemporaryFile("w", suffix=".known_hosts", delete=False) as known, open(key + ".pub", encoding="utf-8") as public:
             known.write("@cert-authority * " + public.read())
         self.state = {}
+        self.pictures = 0
         self.process = subprocess.Popen(
             ["ssh", "-T", "-p", "47100", "-i", key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
              "-o", f"HostKeyAlias={device}", "-o", f"UserKnownHostsFile={known.name}", "-o", "GlobalKnownHostsFile=/dev/null",
@@ -231,6 +223,8 @@ class Teacher:
         while line := self.process.stdout.readline():
             header = json.loads(line)
             self.process.stdout.read(header.get("size", 0))
+            if header.get("type") == "frame":
+                self.pictures += 1
             if header.get("type") == "state":
                 self.state = header
 
