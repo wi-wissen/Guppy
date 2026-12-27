@@ -63,7 +63,8 @@ class AppCatalog(private val context: Context) {
 
     fun isOffered(packageName: String): Boolean = packageName in offered()
 
-    private fun offered(): List<String> =
+    /** What anybody finds on a start screen without a layout of the school. */
+    fun offered(): List<String> =
         query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it !in hidden() }
 
     /** What learns the words somebody types. Android keeps which one is chosen, and its languages. Not what only listens. */
