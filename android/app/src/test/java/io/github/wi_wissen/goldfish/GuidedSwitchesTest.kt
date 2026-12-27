@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.setup.GuidedSwitches
@@ -34,8 +35,9 @@ class GuidedSwitchesTest {
     private val app = ApplicationProvider.getApplicationContext<TestApp>()
     private val on = mutableSetOf<GuidedSwitch>()
     private var completed = 0
+    private var steps = 0
     private val state = LocalState(app)
-    private fun switches() = GuidedSwitches(state, on::contains) { completed++ }
+    private fun switches() = GuidedSwitches(state, on::contains) { complete -> if (complete) completed++ else steps++ }
 
     @Test
     fun `keep the setup open until all were on, also after a restart, and then never again`() {
@@ -44,6 +46,11 @@ class GuidedSwitchesTest {
         assertEquals(GuidedSwitch.entries, switches().check())
         val restarted = switches()
         assertEquals("before anybody has looked", GuidedSwitch.entries, restarted.missing.value)
+        on += GuidedSwitch.entries.first()
+        assertEquals(GuidedSwitch.entries.drop(1), restarted.check())
+        restarted.check()
+        assertEquals("Guppy comes back once for the next one", 1, steps)
+        assertEquals(0, completed)
         on += GuidedSwitch.entries
         assertTrue(restarted.check().isEmpty())
         assertFalse(restarted.pending)
@@ -52,6 +59,22 @@ class GuidedSwitchesTest {
         on.clear()
         assertTrue("lost later, the tablet goes on working", restarted.check().isEmpty() && switches().missing.value.isEmpty())
         assertEquals(1, completed)
+    }
+
+    @Test
+    fun `the access to notifications is asked for on its own page`() {
+        val page = GuidedSwitch.NOTIFICATIONS.open(app)
+        assertEquals(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS, page.action)
+        assertEquals("${app.packageName}/io.github.wi_wissen.goldfish.notices.NoticeListener", page.getStringExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME))
+    }
+
+    @Test
+    fun `a switch that is on counts, even if its service is away at this moment`() {
+        app.graph.state.finished = true
+        app.graph.state.switchesPending = true
+        app.device.accessibilityOn = true
+        assertNull("no service runs in this test", GuppyAccessibilityService.instance.value)
+        assertEquals(listOf(GuidedSwitch.NOTIFICATIONS), app.graph.switches.check())
     }
 
     @Test
@@ -70,6 +93,7 @@ class GuidedSwitchesTest {
         graph.state.lastResetBoot = graph.bootCount()
         graph.newSession.value = true
         graph.applySettings()
+        app.device.accessibilityOn = false // after a setup with a QR code Guppy cannot switch it on
         assertNull("a kiosk would close Android's page", graph.kiosk.screen.value.kiosk)
         assertFalse("nor are the settings closed", graph.settingsGuard.isClosed)
         val home = Intent(app as Context, HomeActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
