@@ -10,6 +10,9 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.SystemClock
 import android.os.Build
+import io.github.wi_wissen.goldfish.store.Arranged
+import io.github.wi_wissen.goldfish.config.GoldfishConfig
+import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
@@ -139,6 +142,15 @@ class E2eReceiver : BroadcastReceiver() {
                 Thread.getAllStackTraces().filterValues { calls -> calls.any { "goldfish" in it.className } }.entries
                     .joinToString(" # ") { (thread, calls) -> "${thread.name} ${thread.state}: " + calls.take(9).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" } }
             "choose_color" -> graph.look.change { it.with(LookColor.Seed(intent.getStringExtra("color")!!.toInt(16))) }
+            // As the arranging page stores it. Without "home": back to the school's.
+            "arrange" -> {
+                val home = intent.getStringExtra("home")?.let { json ->
+                    val file = GoldfishConfig.parse(ConfigFile.ANDROID, "{\"version\": 1, \"home\": $json}".toByteArray())
+                    (file.getOrNull() as? AndroidConfig)?.home ?: return "no home"
+                }
+                if (!graph.config.arrange(Arranged.IN_FORCE, home)) return "refused"
+                graph.applySettings()
+            }
             "choose_picture" -> graph.look.change { it.withWallpaper(intent.getStringExtra("id")!!) }
             // The picture behind the apps, and the colour Android takes from it for them (from Android 12 on).
             "theme" -> return "${graph.state.systemWallpaper} " +
