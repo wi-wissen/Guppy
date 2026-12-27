@@ -100,6 +100,23 @@ def opens_links():
     return found and found[1]
 
 
+def welcome():
+    """Brave greets everybody whose data are empty, so after every reset. No setting turns that off. Returns the pages."""
+    pages = []
+    for _ in range(6):
+        time.sleep(6)       # each page comes with an animation
+        shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null")
+        button = re.search(r'resource-id="[^"]*:id/onboarding_(later|continue|start_browsing)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
+                           shell("cat /sdcard/ui.xml"))
+        if button:
+            pages.append(button[1])
+            left, top, right, bottom = map(int, button.groups()[1:])
+            shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+        elif "WelcomeOnboarding" not in shell("dumpsys activity activities | grep -m1 ResumedActivity"):
+            break
+    return pages
+
+
 def suspended(package):
     return "suspended=true" in shell(f"dumpsys package {package} | grep -m1 'suspended='")
 
@@ -143,7 +160,10 @@ shell("input keyevent HOME")
 shell(f"monkey -p {BRAVE} -c android.intent.category.LAUNCHER 1")
 until(lambda: on_top(BRAVE), 60)
 time.sleep(15)
-check("the first start asks nothing", on_top(BRAVE), (shell("dumpsys activity activities | grep ResumedActivity"), said()))
+check("Brave does not ask to become the default browser", on_top(BRAVE), (shell("dumpsys activity activities | grep ResumedActivity"), said()))
+shot("brave-0-welcome")
+pages = welcome()
+check("its welcome has two pages, not more", pages == ["later", "continue"], (pages, said()))
 page = f"/{time.time():.2f}"
 shell(f"am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'http://{FREE}:{web.server_port}{page}'")
 check("a link opens in Brave, without a question", until(lambda: on_top(BRAVE) and FREE + page in Web.asked, 90), (said(), Web.asked[-3:]))
@@ -252,6 +272,10 @@ adb("wait-for-device")
 until(lambda: boot_count() > boot, 240)
 reconnect(boot + 1)
 check("the reset ran", until(reset_done, 240), state())
+visit(FREE, "/")
+until(lambda: on_top(BRAVE), 60)
+pages = welcome()
+check("Brave is empty again: it greets again", pages, said())
 check("the filter has ended", arrives(BLOCKED, 90), said())
 kept = restrictions()
 check("the settings of the school have not", "BraveWalletDisabled" in kept and "URLAllowlist" not in kept, kept)
