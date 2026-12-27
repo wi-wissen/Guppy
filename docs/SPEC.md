@@ -93,6 +93,7 @@ Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzel
 - `settings` gibt einer App die Einstellungen vor, die sie sich zentral vorgeben lässt.
 - Die Lesezeichen aus `desktop.json` stehen auch in Brave und Chrome, im Ordner „Schule“, und überstehen das Zurücksetzen. `ManagedBookmarks` in den `settings` hat Vorrang.
 - Empfohlener Browser ist Brave: Er folgt denselben Richtlinien wie Chrome, blockt Werbung und kommt ohne Google-Konto von einer festen Adresse. Nach jedem Zurücksetzen zeigt er ein bis zwei Begrüßungsseiten zum Wegtippen; eine Einstellung dagegen gibt es nicht.
+- Will die Schule nur einen Browser, nennt sie in `android.json` genau einen, der sich filtern lässt (Brave oder Chrome). Auf Schülertablets blendet Guppy dann alle anderen aus. Stehen mehrere dort, öffnen sich Links im ersten davon. Lehrertablets behalten alle Browser.
 - Der erste unterstützte Browser der App-Liste (Brave oder Chrome) öffnet alle Links. Sobald er installiert ist, sind auf Schülertablets alle Browser ausgeblendet, die weder in der App-Liste noch im Kiosk stehen. Lehrertablets behalten alle.
 - Updates starten nach dem Hochfahren mit zufälliger Wartezeit, damit nicht alle Tablets zugleich laden.
 
