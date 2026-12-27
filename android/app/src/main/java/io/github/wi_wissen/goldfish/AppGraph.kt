@@ -345,6 +345,22 @@ class AppGraph(
         if (showing) showHome()
     }
 
+    enum class Repair { NONE, ASKED, OPEN }
+
+    /** An admin has signed in on a tablet that stays closed because its reset does not work. */
+    val repair = MutableStateFlow(Repair.NONE)
+
+    /**
+     * To repair the tablet the admin may need Android's settings, and those open only outside of the lock task mode.
+     * Only the home screen can end that, and it closes the page of the admin with it: so the home screen comes to the
+     * front, ends the mode and opens the page again. It closes the tablet as soon as somebody comes back to it.
+     */
+    fun startRepair() {
+        if (!kiosk.screen.value.covered) return
+        repair.value = Repair.ASKED
+        showHome()
+    }
+
     companion object {
         const val TAG = "Guppy"
         private const val SERVER_WAIT_MS = 60_000L

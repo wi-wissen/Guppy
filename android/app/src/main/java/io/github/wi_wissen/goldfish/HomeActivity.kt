@@ -32,6 +32,7 @@ import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.kiosk.followScreenRule
+import io.github.wi_wissen.goldfish.kiosk.isPinned
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
@@ -61,6 +62,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 /** The home screen of the tablet: start screen, cover while resetting, or "not set up yet". */
@@ -83,10 +85,15 @@ open class HomeActivity : ComponentActivity() {
         enableEdgeToEdge(clear, clear)
         onBackPressedDispatcher.addCallback(this) { } // there is nothing behind the home screen
         if (isHome) followScreenRule()
-        lifecycleScope.launch {
+        if (!onMonitor) lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                // The admin may have opened a tablet that is closed because its reset failed.
-                graph.reset.status.collect { graph.kiosk.setCovered(it !is ResetState.Idle) }
+                // Somebody is back from the repair.
+                graph.repair.compareAndSet(AppGraph.Repair.OPEN, AppGraph.Repair.NONE)
+                combine(graph.reset.status, graph.repair) { status, repair -> Pair(status !is ResetState.Idle, repair) }
+                    .collectLatest { (closed, repair) ->
+                        graph.kiosk.setCovered(closed && repair == AppGraph.Repair.NONE)
+                        if (repair == AppGraph.Repair.ASKED) openForRepair()
+                    }
             }
         }
         lifecycleScope.launch {
@@ -200,6 +207,15 @@ open class HomeActivity : ComponentActivity() {
 
     private fun failed() = Toast.makeText(this, R.string.start_app_failed, Toast.LENGTH_SHORT).show()
 
+    private suspend fun openForRepair() {
+        val free = withTimeoutOrNull(REPAIR_MS) {
+            while (isPinned()) delay(100)
+            true
+        }
+        graph.repair.value = if (free == true) AppGraph.Repair.OPEN else AppGraph.Repair.NONE
+        openAdmin()
+    }
+
     private fun openAdmin() = startActivity(Intent(this, AdminActivity::class.java))
 
     /** The minute, installed apps, and the first moment. */
@@ -283,6 +299,7 @@ open class HomeActivity : ComponentActivity() {
 
     private companion object {
         const val ICON = 192
+        const val REPAIR_MS = 10_000L
         val NOTHING = MutableStateFlow<ShownPicture?>(null)
     }
 }

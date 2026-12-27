@@ -120,6 +120,24 @@ class BlocksTest {
     }
 
     @Test
+    fun `a stick that is already in is not claimed to be blocked`() {
+        device.removableStorage = true
+        assertFalse(blocks().set(Block.STORAGE, true, null))
+        assertTrue("no other one can come", UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA in device.restrictions)
+        val blocks = blocks()
+        blocks.restore()
+        assertFalse("nor after a crash of the app", Block.STORAGE in blocks.active.value)
+        device.removableStorage = false
+        assertTrue("pulled out", Block.STORAGE in blocks.active.value)
+
+        device.removableStorage = true
+        blocks.set(Block.STORAGE, false, null)
+        device.removableStorage = false
+        assertFalse("lifted stays lifted", Block.STORAGE in blocks.active.value)
+        assertFalse(UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA in device.restrictions)
+    }
+
+    @Test
     fun `an internet block that falls away is not claimed and comes back`() {
         val blocks = blocks()
         assertTrue(blocks.set(Block.INTERNET, true, null))

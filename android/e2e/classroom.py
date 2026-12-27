@@ -269,6 +269,12 @@ def monitor():
 
     control.send(cmd="lock")
     check("the lock covers the monitor", until(covered) and until(held), overlays())
+    seen = []
+    for _ in range(6):
+        seen.append([size for display, *size in overlays() if display == number])
+        time.sleep(1)
+    # Android lists the windows from the top down.
+    check("the note stays above the cover, and both stay", all(len(s) == 2 and s[0][1] < 600 <= s[1][1] for s in seen), seen)
     control.send(cmd="unlock")
     check("the app on it is back", until(lambda: not there(1280, 600)) and until(light), (overlays(), pixel()))
 

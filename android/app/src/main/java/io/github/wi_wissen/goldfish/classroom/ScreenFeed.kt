@@ -61,6 +61,7 @@ class ScreenFeed(private val context: Context, private val capture: ScreenCaptur
         while (capture.isRunning) {
             if (monitorInUse() != null) return
             withTimeoutOrNull(LOOK_MS) { capture.awaitStop() }
+            capture.catchUp(pupil)
         }
         delay(RESTART_MS)
     }

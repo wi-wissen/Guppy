@@ -31,8 +31,6 @@ fun ComponentActivity.followScreenRule() {
 
 /** Returns whether the mode is as wanted. */
 private fun ComponentActivity.setPinned(pinned: Boolean): Boolean {
-    val manager = getSystemService(ActivityManager::class.java)
-    fun isPinned() = manager.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
     if (pinned == isPinned() || !graph.control.isDeviceOwner) return true
     try {
         if (pinned) startLockTask() else stopLockTask()
@@ -41,3 +39,7 @@ private fun ComponentActivity.setPinned(pinned: Boolean): Boolean {
     }
     return pinned == isPinned()
 }
+
+/** Android's lock task mode is on. */
+fun ComponentActivity.isPinned(): Boolean =
+    getSystemService(ActivityManager::class.java).lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
