@@ -17,6 +17,6 @@ jobs:
       - run: |
           gh run download 52148447893 --repo "$GITHUB_REPOSITORY" --name two_networks-36-1 --dir out
           echo; echo "== log"
-          grep -a . out/failed-1-logcat.txt | awk '$2>="18:14:05" && $2<"18:15:20"' | grep -aE " 5563 |Guppy|Wallpaper set|updateWallpaperBitmap|Slow|GC freed|am_wtf|lowmemory|Broadcast(ing|comp)|E2e" | grep -avE "libc|avc|Compatibility|ConnectivityManager: Reg" | cut -c1-230 | head -230
+          awk '$2>="18:13:50" && $2<"18:14:40"' out/failed-1-logcat.txt | grep -aE "updateWallpaperBitmap|set completion|Wallpaper set|sendResult|reportEngineShown|bindWallpaperComponentLocked: comp|W Guppy|I Guppy|WallpaperManager:|wallpaper.*(timeout|Timeout)|onServiceDisconn" | cut -c1-200
         env:
           GH_TOKEN: ${{ github.token }}
