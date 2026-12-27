@@ -101,9 +101,14 @@ STORES = {
 }
 
 
+CALLS = "/data/data/com.android.providers.contacts/databases/calllog.db"
+
+
 def finds(store):
     """Whether the trace is there, and what the store says."""
     said = shell(STORES[store][1])
+    if store == "the call list":  # also the file itself, which may be missing after the reset
+        said += shell(f"[ -f {CALLS} ] && sqlite3 {CALLS} 'SELECT name, number FROM calls;' 2>&1")
     return any(it in said for it in (MARK, "5550198", "5550199")), said
 
 
@@ -157,13 +162,9 @@ left = []
 for store, (leave, look) in STORES.items():
     answer = leave() if callable(leave) else shell(leave)
     there, said_ = finds(store)
-    if not there and store == "the call list":  # Android 11 took the entry without a word, but did not keep it
-        adb("emu", "gsm", "call", "5550199")
-        time.sleep(5)
-        adb("emu", "gsm", "cancel", "5550199")
-        until(lambda: finds(store)[0], 15)
+    if not there and store == "the call list":  # Android 11 takes the entry without a word, but does not keep it
+        answer += shell(f"sqlite3 {CALLS} \"INSERT INTO calls (number, name, type, date, duration, new) VALUES ('5550199', '{MARK}', 2, 1, 1, 0);\" 2>&1")
         there, said_ = finds(store)
-        shell("input keyevent HOME")
     if there:
         left.append(store)
     elif "Could not find provider" in said_ or "No result" not in said_ and "Error" in said_:

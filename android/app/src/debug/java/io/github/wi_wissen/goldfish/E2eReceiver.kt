@@ -100,7 +100,7 @@ class E2eReceiver : BroadcastReceiver() {
             // Android tells it only to the app in front.
             "clipboard" -> return graph.context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString() ?: "empty"
             // The language of the keyboard and the one of the tablet.
-            "keyboard" -> return "${graph.context.getSystemService(InputMethodManager::class.java).currentInputMethodSubtype?.languageTag} " +
+            "keyboard" -> return "${graph.context.getSystemService(InputMethodManager::class.java).currentInputMethodSubtype?.run { languageTag.ifEmpty { locale } }} " +
                 graph.context.resources.configuration.locales[0].toLanguageTag()
             "crashed_resets" -> { // as if the app had died in every reset since the start
                 graph.state.resetAttempts = ResetAttempts(graph.bootCount(), ResetController.MAX_ATTEMPTS)
