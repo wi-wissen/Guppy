@@ -407,7 +407,8 @@ sh_ input keyevent HOME; sleep 1
 say "The start screen of the school"
 # Another app than the one in the folder, that the start screen offers too.
 other=$(tr ';' '\n' <<<"$offered" | cut -d= -f1 | grep -vxF "$VICTIM" | head -1)
-paused() { sh_ dumpsys package "$1" | grep -q 'suspended=true'; }
+# The tablet itself searches the long list, see "camera".
+paused() { [ -n "$(sh_ "dumpsys package $1 | grep -m1 'suspended=true'")" ]; }
 runs() { ! paused "$1"; }
 do_ home --es package "$VICTIM" >/dev/null
 [ -z "$other" ] || check "what is not on it pauses ($other)" until_ 20 paused "$other"
