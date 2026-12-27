@@ -82,6 +82,8 @@ Nothing has been tested on a real tablet yet.
   on main and 10 of 20 with #48; two seconds after the opening 1 and 0 of 10. Open, track A.
 - 2026-12-27: The red wallpaper check on Android 16 (see #53) is cured (#121): after a setup with the start screen open all the time nothing started what
   follows a person's look. `two_networks` three of three green on Android 16.
+- 2026-12-27: A file that waits is sent as soon as the tablet wakes (#106). 23 of 25 emulator jobs green on Android 11 and 16; one red for want of #97, which was
+  not in it yet, one never started, because the Android image arrived damaged. Both are being repeated.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
