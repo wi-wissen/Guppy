@@ -18,6 +18,7 @@ import io.github.wi_wissen.goldfish.desktop.monitors
 import io.github.wi_wissen.goldfish.graph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -38,6 +39,9 @@ class GuppyAccessibilityService : AccessibilityService() {
     private var overlay: ClassroomOverlay? = null
     private val settingsPackage by lazy { graph.catalog.settingsPackage() }
     private val notice = AdminNotice()
+
+    /** Waits for the name of a dialog of the settings. */
+    private var nameless: Job? = null
     private var quietUntil = 0L
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -106,8 +110,18 @@ class GuppyAccessibilityService : AccessibilityService() {
         Toast.makeText(this, R.string.settings_closed, Toast.LENGTH_LONG).show()
     }
 
-    private fun isNotice(event: AccessibilityEvent): Boolean =
-        event.packageName == settingsPackage && notice.isIt(event.className?.toString().orEmpty())
+    private fun isNotice(event: AccessibilityEvent): Boolean {
+        if (event.packageName != settingsPackage) return false
+        nameless?.cancel()
+        val page = notice.judge(event.className?.toString().orEmpty())
+        if (page == AdminNotice.Page.DIALOG) {
+            nameless = scope.launch {
+                delay(AdminNotice.NAME_MS) // the name of the notice ends this
+                if (appInFront() == settingsPackage) leadAway("a dialog of the settings")
+            }
+        }
+        return page != AdminNotice.Page.SETTINGS
+    }
 
     private fun isSystemPage(event: AccessibilityEvent): Boolean =
         graph.systemPages.isSetting(event.packageName?.toString() ?: return false, event.className?.toString().orEmpty())
