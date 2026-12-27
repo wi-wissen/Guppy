@@ -53,7 +53,13 @@ class FakeDevice : DeviceControl {
         return packageName !in notClearable
     }
     override fun setBrightness(percent: Int) = call("brightness $percent")
+    var statusBarOff = false
+    override fun setStatusBarClosed(closed: Boolean) {
+        call("status_bar $closed")
+        statusBarOff = closed
+    }
     override fun setVolume(percent: Int) = call("volume $percent")
+    override fun setBrightnessValue(value: Int) = call("brightness value $value")
     override fun setWallpaper(picture: File?) = call("wallpaper ${picture?.name}")
     override fun setOnlyWifi(wifi: Wifi) = call("wifi ${wifi.ssid}")
     override fun turnOnWifi() = call("wifi_on")

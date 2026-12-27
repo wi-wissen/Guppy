@@ -18,6 +18,8 @@ import android.util.Log
 class SettingsGuard(
     private val control: DeviceControl,
     private val settingsPackage: () -> String,
+    /** Android's notifications and quick settings go with them, unless the school wants to keep those. */
+    private val closesStatusBar: () -> Boolean = { true },
     /** On a pupil tablet, after the reset that begins the session. */
     private val mayClose: () -> Boolean,
 ) {
@@ -29,11 +31,17 @@ class SettingsGuard(
     /** The accessibility service has to lead away from the settings. */
     val leadsAway: Boolean get() = state == State.LED_AWAY
 
+    /** The quick settings are open although they should not be. */
+    @Volatile
+    var statusBarRefused = false
+        private set
+
     val isClosed: Boolean get() = state == State.SUSPENDED || state == State.LED_AWAY
 
     @Synchronized
     fun close() {
         if (!mayClose()) return open()
+        statusBarRefused = attempt("status bar") { control.setStatusBarClosed(closesStatusBar()) } == null
         if (isClosed) return
         rules().forEach { attempt(it) { control.setRestriction(it, true) } }
         val suspended = attempt("suspend") { control.setSuspended(listOf(settingsPackage()), true).isEmpty() } == true
@@ -46,6 +54,7 @@ class SettingsGuard(
         if (state == State.OPEN) return
         attempt("suspend") { control.setSuspended(listOf(settingsPackage()), false) }
         rules().forEach { attempt(it) { control.setRestriction(it, false) } }
+        attempt("status bar") { control.setStatusBarClosed(false) }
         state = State.OPEN
     }
 
@@ -59,7 +68,7 @@ class SettingsGuard(
     companion object {
         const val OPEN_MINUTES = 10
 
-        /** Brightness, volume and rotation stay free. The app itself may still change the Wi-Fi. */
+        /** Brightness, volume and rotation stay free, see [io.github.wi_wissen.goldfish.controls.DeviceControls]. The app itself may still change the Wi-Fi. */
         fun rules(version: Int = Build.VERSION.SDK_INT): List<String> = buildList {
             add(UserManager.DISALLOW_CONFIG_WIFI)
             add(UserManager.DISALLOW_CONFIG_BLUETOOTH)

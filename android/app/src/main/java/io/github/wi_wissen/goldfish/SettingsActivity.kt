@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.files.text
 import io.github.wi_wissen.goldfish.ui.AppearancePane
 import io.github.wi_wissen.goldfish.ui.AppearanceState
@@ -24,6 +25,7 @@ import io.github.wi_wissen.goldfish.ui.SettingsScreen
 import io.github.wi_wissen.goldfish.ui.SettingsState
 import io.github.wi_wissen.goldfish.ui.SignedOutDialog
 import io.github.wi_wissen.goldfish.ui.StillOpenDialog
+import io.github.wi_wissen.goldfish.ui.actions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -76,7 +78,7 @@ class SettingsActivity : ComponentActivity() {
         lifecycleScope.launch { leaving.value = if (graph.files.signOut()) Leaving.OUT else Leaving.BUSY }
     }
 
-    private val actions = SettingsActions(
+    private val actions by lazy { SettingsActions(
         close = ::finish,
         files = { startActivity(Intent(this, FilesActivity::class.java)) },
         signOut = ::signOut,
@@ -89,13 +91,15 @@ class SettingsActivity : ComponentActivity() {
             finish()
         },
         admin = { startActivity(Intent(this, AdminActivity::class.java)) },
-    )
+        controls = graph.controls.actions(),
+    ) }
 
     @Composable
     private fun state(): SettingsState {
         val session by graph.files.session.collectAsStateWithLifecycle()
         val pass by graph.server.teacherPass.collectAsStateWithLifecycle()
         val desktop by graph.desktop.state.collectAsStateWithLifecycle()
+        val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
         val device = remember { graph.config.settings()?.device }
         return SettingsState(
             files = graph.files.services.isNotEmpty(),
@@ -106,6 +110,7 @@ class SettingsActivity : ComponentActivity() {
             model = "${Build.MANUFACTURER} ${Build.MODEL}",
             version = BuildConfig.VERSION_NAME,
             androidVersion = Build.VERSION.RELEASE,
+            controls = controls,
         )
     }
 

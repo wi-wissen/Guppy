@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -24,10 +25,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -67,20 +70,21 @@ import io.github.wi_wissen.goldfish.R
 
 /** The start screen as a small school PC: taskbar at the bottom, start menu, bookmarks on the desktop. */
 @Composable
-fun DesktopScreen(state: StartState, actions: StartActions, menuOpen: Boolean = false) {
+fun DesktopScreen(state: StartState, actions: StartActions, menuOpen: Boolean = false, panelOpen: Boolean = false) {
     var menu by rememberSaveable { mutableStateOf(menuOpen) }
+    var panel by rememberSaveable { mutableStateOf(panelOpen) }
     var asking by rememberSaveable { mutableStateOf(false) }
     val outside = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
-            .clickable(outside, null) { menu = false },
+            .clickable(outside, null) { menu = false; panel = false },
     ) {
         if (state.backdrop != null) Image(state.backdrop.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.bookmarks.take(MAX_BOOKMARKS).forEach { DesktopIcon(it) { actions.openPage(it.id) } }
             }
-            Taskbar(state, actions, { menu = !menu })
+            Taskbar(state, actions, { menu = !menu; panel = false }, { panel = !panel; menu = false })
         }
         if (menu) {
             StartMenu(
@@ -90,6 +94,7 @@ fun DesktopScreen(state: StartState, actions: StartActions, menuOpen: Boolean = 
                 reset = { asking = true },
             ) { menu = false }
         }
+        if (panel) Panel(state, actions, Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(end = 12.dp, bottom = 60.dp)) { panel = false }
     }
     if (asking) {
         ResetDialog({ asking = false }) {
@@ -121,7 +126,7 @@ private fun DesktopIcon(tile: StartTile, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Taskbar(state: StartState, actions: StartActions, onMenu: () -> Unit) {
+private fun Taskbar(state: StartState, actions: StartActions, onMenu: () -> Unit, onPanel: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             BarItem(stringResource(R.string.desktop_menu), onMenu) {
@@ -153,9 +158,38 @@ private fun Taskbar(state: StartState, actions: StartActions, onMenu: () -> Unit
                 Box(Modifier.size(10.dp).background(if (state.user != null) Color(0xFF33D17A) else Color(0xFF9A9996), CircleShape))
                 Text(state.user ?: stringResource(if (state.teacher) R.string.start_teacher else R.string.start_guest), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge)
             }
-            Column(Modifier.padding(horizontal = 8.dp), horizontalAlignment = Alignment.End) {
+            val open = stringResource(R.string.controls_open, state.time)
+            Column(
+                Modifier.fillMaxHeight().clip(RoundedCornerShape(8.dp)).semantics { contentDescription = open }
+                    .clickable(role = Role.Button, onClick = onPanel).padding(horizontal = 8.dp),
+                Arrangement.Center,
+                Alignment.End,
+            ) {
                 Text(state.time, style = MaterialTheme.typography.labelLarge)
                 Text(state.date, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
+/** Above the clock, where a computer has it too. */
+@Composable
+private fun Panel(state: StartState, actions: StartActions, modifier: Modifier, close: () -> Unit) {
+    val inside = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    BackHandler(onBack = close)
+    Surface(
+        modifier.width(380.dp).clickable(inside, null) { },
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 8.dp,
+    ) {
+        Column {
+            ControlsPane(state.controls, actions.controls, Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(20.dp))
+            if (state.settings) {
+                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 8.dp, vertical = 4.dp), Arrangement.End) {
+                    MenuButton(painterResource(R.drawable.ic_settings), R.string.settings_title) { close(); actions.settings() }
+                }
             }
         }
     }

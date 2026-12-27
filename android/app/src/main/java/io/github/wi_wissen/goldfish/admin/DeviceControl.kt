@@ -40,6 +40,9 @@ interface DeviceControl {
     fun setBrightness(percent: Int)
     fun setVolume(percent: Int)
 
+    /** 0 to 255 as Android counts, chosen by a person. */
+    fun setBrightnessValue(value: Int)
+
     /** Null brings back the picture of the manufacturer. */
     fun setWallpaper(picture: File?)
 
@@ -48,6 +51,12 @@ interface DeviceControl {
 
     /** From Android 13 on nobody else can on a pupil tablet. Does nothing if it is on. */
     fun turnOnWifi()
+
+    /**
+     * Android's notifications and quick settings, everywhere. Lifted by Android itself in lock task mode, which has its
+     * own rules, and in force again afterwards; survives a restart.
+     */
+    fun setStatusBarClosed(closed: Boolean)
 
     /** Prepares [removeScreenLock]. Works at once while no screen lock is set. */
     fun isScreenLockTokenActive(): Boolean

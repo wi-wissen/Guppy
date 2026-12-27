@@ -155,6 +155,9 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         )
     }
 
+    override fun setBrightnessValue(value: Int) =
+        dpm.setSystemSetting(admin, Settings.System.SCREEN_BRIGHTNESS, value.toString())
+
     override fun setVolume(percent: Int) {
         val audio = context.getSystemService(AudioManager::class.java)
         dpm.setMasterVolumeMuted(admin, false)
@@ -231,6 +234,8 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         val manager = context.getSystemService(WifiManager::class.java)
         if (!manager.isWifiEnabled) manager.isWifiEnabled = true
     }
+
+    override fun setStatusBarClosed(closed: Boolean) = check(dpm.setStatusBarDisabled(admin, closed)) { "status bar refused" }
 
     override fun isScreenLockTokenActive(): Boolean = dpm.isResetPasswordTokenActive(admin)
 

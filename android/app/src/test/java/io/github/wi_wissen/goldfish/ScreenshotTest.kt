@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.classroom.Block
+import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
@@ -27,6 +28,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -155,6 +157,20 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = TABLET_DARK)
     fun desktopMenu() = shot("desktop-menu-dark") { DesktopScreen(desktop.copy(user = null), StartActions(), menuOpen = true) }
+
+    private val sound = ControlsState(sound = 6, brightness = 0.7f, rotates = true, wifi = ControlsState.Wifi.INTERNET, battery = 82)
+
+    @Test fun desktopPanel() = shot("desktop-panel") { DesktopScreen(desktop.copy(controls = sound, settings = true), StartActions(), panelOpen = true) }
+
+    @Test
+    fun desktopPanelAtTheClock() {
+        compose.setContent { GuppyTheme { DesktopScreen(desktop.copy(controls = sound), StartActions()) } }
+        compose.onNodeWithText("Helligkeit").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Ton und Helligkeit", substring = true).performClick()
+        compose.onNodeWithText("82\u00A0%").assertExists()
+        compose.onNodeWithContentDescription("Startmenü").performClick()
+        compose.onNodeWithText("82\u00A0%").assertDoesNotExist()
+    }
 
     @Test
     fun desktopMenuFindsApps() {

@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.Block
+import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.look.Backdrop
 import io.github.wi_wissen.goldfish.look.Ink
 import java.text.Collator
@@ -109,6 +110,7 @@ data class StartState(
     /** False in the kiosk. */
     val settings: Boolean = false,
     val themedIcons: Boolean = false,
+    val controls: ControlsState = ControlsState(),
 )
 
 class StartActions(
@@ -121,6 +123,7 @@ class StartActions(
     val files: () -> Unit = {},
     val desktop: (Boolean) -> Unit = {},
     val settings: () -> Unit = {},
+    val controls: ControlsActions = ControlsActions(),
 )
 
 /**

@@ -32,6 +32,7 @@ import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.controls.DeviceControls
 import io.github.wi_wissen.goldfish.desktop.DesktopController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.drives.DriveFactory
@@ -96,6 +97,8 @@ class AppGraph(
         catalog.isInstalled(it)
     }
 
+    val controls = DeviceControls(context, control)
+
     /** Closed only in a session that has begun with a reset. */
     val settingsGuard = SettingsGuard(control, catalog::settingsPackage) {
         state.finished && state.lastResetBoot == bootCount() && isPupil()
@@ -107,6 +110,7 @@ class AppGraph(
     fun settingsGaps(): List<String> = buildList {
         if (GuppyAccessibilityService.instance.value == null) add("accessibility service")
         addAll(permissionPages.missing())
+        if (settingsGuard.statusBarRefused) add("status bar")
     }
 
     /** On a pupil tablet nobody can switch the Wi-Fi on, so it must not stay off. */
@@ -178,6 +182,7 @@ class AppGraph(
             files.end()
             look.forget()
             resetAids()
+            controls.forget()
             desktop.choose(null)
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome()

@@ -31,12 +31,15 @@ import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.config.Accent
 import io.github.wi_wissen.goldfish.config.LookColor
 import io.github.wi_wissen.goldfish.config.Style
+import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.look.Choice
 import io.github.wi_wissen.goldfish.look.Look
 import io.github.wi_wissen.goldfish.look.Pictures
 import io.github.wi_wissen.goldfish.ui.Aids
 import io.github.wi_wissen.goldfish.ui.AppearancePane
 import io.github.wi_wissen.goldfish.ui.AppearanceState
+import io.github.wi_wissen.goldfish.ui.ControlsActions
+import io.github.wi_wissen.goldfish.ui.ControlsPane
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.SettingsActions
 import io.github.wi_wissen.goldfish.ui.SettingsScreen
@@ -61,6 +64,7 @@ private const val PORTRAIT_DARK = "de-w600dp-h960dp-port-night-mdpi"
 
 private val SETTINGS = SettingsState(
     files = true, user = "mia.muster", desktop = true, deviceName = "r204-07", room = "r204", model = "samsung SM-X210", version = "0.1.0", androidVersion = "16",
+    controls = ControlsState(sound = 6, brightness = 0.7f, rotates = true, wifi = ControlsState.Wifi.INTERNET, battery = 82, charging = true),
 )
 
 /** The start screen and "Darstellung" as a person sees them after a choice. */
@@ -180,6 +184,29 @@ class LookScreenshotTest {
     @Test fun settingsAbout() = settings("settings-about", SettingsSection.ABOUT)
 
     @Test fun settingsAccountDark() = settings("settings-account-dark", SettingsSection.ACCOUNT, dark = true)
+
+    @Test fun controls() = settings("settings-controls", SettingsSection.CONTROLS)
+
+    @Test @Config(qualifiers = PORTRAIT_DARK, fontScale = 2f)
+    fun controlsLargeText() = settings("settings-controls-large-text", SettingsSection.CONTROLS, dark = true)
+
+    @Test
+    fun `setting sound, brightness and rotation`() {
+        val set = mutableListOf<Any>()
+        var state by mutableStateOf(SETTINGS.controls)
+        val actions = ControlsActions({ set += it; state = state.copy(sound = it) }, { set += it }, { set += it })
+        compose.setContent { GuppyTheme { ControlsPane(state, actions) } }
+        compose.onNodeWithContentDescription("Ton").performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        compose.onNodeWithContentDescription("Helligkeit").performSemanticsAction(SemanticsActions.SetProgress) { it(0.25f) }
+        compose.onNodeWithText("Bild dreht sich mit dem Tablet").performClick()
+        assertEquals(listOf<Any>(0, 0.25f, false), set)
+        compose.onNodeWithText("Verbunden").assertExists()
+        state = ControlsState(sound = null, wifi = null)
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Ton").assertDoesNotExist()
+        compose.onNodeWithText("Bild dreht sich mit dem Tablet").assertDoesNotExist()
+        compose.onNodeWithText("Nicht verbunden").assertExists()
+    }
 
     @Test @Config(qualifiers = PORTRAIT, fontScale = 2f)
     fun settingsLargeText() = settings("settings-large-text", null)

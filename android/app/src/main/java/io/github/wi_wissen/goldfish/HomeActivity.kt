@@ -34,6 +34,8 @@ import io.github.wi_wissen.goldfish.kiosk.isPinned
 import io.github.wi_wissen.goldfish.look.AppIcon
 import io.github.wi_wissen.goldfish.look.AppIcons
 import io.github.wi_wissen.goldfish.reset.ResetState
+import io.github.wi_wissen.goldfish.controls.ControlsState
+import io.github.wi_wissen.goldfish.ui.actions
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
 import io.github.wi_wissen.goldfish.ui.DesktopScreen
@@ -176,7 +178,8 @@ open class HomeActivity : ComponentActivity() {
                     val backdrop = backdrop(look)
                     val state = shown.state.copy(desktop = desktop.allowed, backdrop = backdrop, themedIcons = look.themedIcons)
                     if (onMonitor || desktop.active) {
-                        DesktopScreen(state, actions)
+                        val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
+                        DesktopScreen(state.copy(controls = controls), actions)
                     } else {
                         // The clock of Android stands on the picture too.
                         backdrop?.let { SideEffect { darkSystemIcons(it.ink.black) } }
@@ -195,7 +198,7 @@ open class HomeActivity : ComponentActivity() {
         graph.onUnlocked()
     }
 
-    private val actions = StartActions(
+    private val actions by lazy { StartActions(
         openApp = { if (!graph.catalog.open(it, options())) failed() },
         openPage = { if (!graph.catalog.openPage(it, options())) failed() },
         reset = { graph.reset.start() },
@@ -205,7 +208,8 @@ open class HomeActivity : ComponentActivity() {
         files = { startActivity(Intent(this, FilesActivity::class.java)) },
         settings = { startActivity(Intent(this, SettingsActivity::class.java)) },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
-    )
+        controls = graph.controls.actions(),
+    ) }
 
     /** A window of its own in the desktop mode, otherwise as always. */
     private fun options(): Bundle? {

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Sound and brightness": what stands in Android's quick settings, which are closed on pupil tablets. -->
+<resources>
+    <string name="controls_title">Sound and brightness</string>
+    <string name="controls_hint">Volume, screen, Wi-Fi and battery</string>
+    <string name="controls_open">%1$s, sound and brightness</string>
+    <string name="controls_sound">Sound</string>
+    <string name="controls_brightness">Brightness</string>
+    <string name="controls_rotation">Picture turns with the tablet</string>
+    <string name="controls_wifi">Wi-Fi</string>
+    <string name="controls_wifi_on">Connected</string>
+    <string name="controls_wifi_no_internet">Connected, without internet</string>
+    <string name="controls_wifi_off">Not connected</string>
+    <string name="controls_battery">Battery</string>
+    <string name="controls_percent">%1$d%%</string>
+    <string name="controls_charging">%1$d%%, charging</string>
+</resources>
