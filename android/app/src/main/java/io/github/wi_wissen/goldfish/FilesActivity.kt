@@ -19,8 +19,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.wi_wissen.goldfish.drives.DriveEntry
 import io.github.wi_wissen.goldfish.drives.DriveException
 import io.github.wi_wissen.goldfish.drives.DrivePath
@@ -40,6 +42,7 @@ import io.github.wi_wissen.goldfish.ui.SignedOutDialog
 import io.github.wi_wissen.goldfish.ui.StillOpenDialog
 import io.github.wi_wissen.goldfish.ui.dateAndTime
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -71,6 +74,16 @@ open class FilesActivity : ComponentActivity() {
             return
         }
         setContent { SchoolTheme { Content() } }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                delay(SEEN_MS)
+                graph.newSession.value = false
+            }
+        }
+    }
+
+    override fun onUserInteraction() {
+        graph.newSession.value = false
     }
 
     @Composable
@@ -266,6 +279,10 @@ open class FilesActivity : ComponentActivity() {
         graph.files.uploads.add(session, at.drive, at.path, DriveDocumentsProvider.named(clean, type)) { target ->
             (contentResolver.openInputStream(source) ?: throw IOException("empty")).use { input -> target.outputStream().use(input::copyTo) }
         }
+    }
+
+    private companion object {
+        const val SEEN_MS = 3_000L
     }
 }
 

@@ -170,6 +170,7 @@ traces_gone() {
 # A new session begins with the sign-in of "Meine Dateien".
 to_start_screen() {
     check "the sign-in is offered" until_ 30 on_top FilesActivity
+    sleep 5 # seen; gone sooner, it would open again
     sh_ input keyevent HOME
     check "start screen in front" until_ 30 on_top HomeActivity
 }
