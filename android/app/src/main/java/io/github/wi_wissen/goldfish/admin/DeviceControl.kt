@@ -75,8 +75,11 @@ interface DeviceControl {
     /** Android's own dark theme, which all other apps follow. */
     val isNight: Boolean
 
-    /** Says from when on it holds for the other apps. */
-    fun setNight(on: Boolean): Night
+    /** False after a setup with a QR code. Then the tablet has no dark design at all. */
+    val canSetNight: Boolean
+
+    /** Returns whether it holds, which all apps then show at once. */
+    fun setNight(on: Boolean): Boolean
 
     /** 1.0 is Android's default. */
     val fontScale: Float
@@ -123,13 +126,3 @@ interface DeviceControl {
 }
 
 enum class FactoryResetProtection { ACTIVE, NO_ACCOUNTS, UNSUPPORTED }
-
-enum class Night {
-    NOW,
-
-    /** Android reads it the next time it starts. */
-    LATER,
-
-    /** The right for it is missing, as after a setup with a QR code. */
-    NEVER,
-}

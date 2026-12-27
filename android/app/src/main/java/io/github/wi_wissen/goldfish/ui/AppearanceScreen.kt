@@ -71,7 +71,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
-import io.github.wi_wissen.goldfish.admin.Night
 import io.github.wi_wissen.goldfish.config.Accent
 import io.github.wi_wissen.goldfish.config.AccountLook
 import io.github.wi_wissen.goldfish.config.LookColor
@@ -94,8 +93,8 @@ class AppearanceState(
     val backdrop: Backdrop? = null,
     /** Null: this tablet does not let us set them. */
     val aids: Aids? = null,
-    /** Whether light and dark hold for them too. */
-    val otherApps: Night = Night.NOW,
+    /** False: this tablet has no dark design, and the page does not speak of it. */
+    val canBeDark: Boolean = true,
 )
 
 /** Of the tablet, not of the person: both end with the reset. */
@@ -110,7 +109,7 @@ fun AppearancePane(
     change: ((Choice) -> Choice) -> Unit,
 ) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp), Alignment.CenterHorizontally) {
     Preview(state.backdrop, Modifier.widthIn(max = if (isLow()) 300.dp else 380.dp))
-    Styles(state.look.style, state.otherApps) { style -> change { it.with(style) } }
+    if (state.canBeDark) Styles(state.look.style) { style -> change { it.with(style) } }
     Colors(state, change)
     state.aids?.let { Reading(it, setAids) }
     Pictures(state, thumbnail) { id -> change { it.withWallpaper(id) } }
@@ -166,7 +165,7 @@ private fun Section(title: String, chosen: String? = null, content: @Composable 
 }
 
 @Composable
-private fun Styles(chosen: Style, others: Night, choose: (Style) -> Unit) = Section(stringResource(R.string.look_style)) {
+private fun Styles(chosen: Style, choose: (Style) -> Unit) = Section(stringResource(R.string.look_style)) {
     val options = listOf(
         Triple(Style.LIGHT, R.string.look_light, R.drawable.ic_light),
         Triple(Style.DARK, R.string.look_dark, R.drawable.ic_dark),
@@ -190,13 +189,6 @@ private fun Styles(chosen: Style, others: Night, choose: (Style) -> Unit) = Sect
                 Text(stringResource(label), maxLines = 1)
             }
         }
-    }
-    if (others != Night.NOW) {
-        Text(
-            stringResource(if (others == Night.LATER) R.string.look_others_later else R.string.look_others_never),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
     }
 }
 

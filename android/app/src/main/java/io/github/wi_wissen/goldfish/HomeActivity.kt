@@ -104,6 +104,7 @@ open class HomeActivity : ComponentActivity() {
         if (isHome) followScreenRule()
         if (!onMonitor) lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                launch(Dispatchers.Default) { graph.look.onAndroidChanged() }
                 launch(Dispatchers.Default) { graph.settingsGuard.close() } // an admin may have opened them
                 // The way back may be so short that the page has never stopped, for example from setting the screen lock.
                 launch { if (graph.reset.status.value is ResetState.Idle && page.value is Page.Start) page.value = load() }
@@ -364,6 +365,7 @@ open class HomeActivity : ComponentActivity() {
                 pinned = if (kiosk != null) apps.size else settings.android.apps.size.coerceIn(3, 8),
                 blocks = graph.blocks.active.value,
                 settings = kiosk == null,
+                canBeDark = graph.control.canSetNight,
                 browser = graph.catalog.browsers().firstOrNull(),
                 first = settings.android.apps.count { own -> apps.any { it.packageName == own.packageName } },
             ),

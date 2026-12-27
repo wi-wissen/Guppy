@@ -186,6 +186,7 @@ class AdminActivity : ComponentActivity() {
                 if (!rights.allFiles) add(MissingRight.FILES)
                 if (GuppyAccessibilityService.instance.value == null) add(MissingRight.INPUT)
                 if (!rights.projectMedia) add(MissingRight.CAPTURE)
+                if (!graph.control.canSetNight) add(MissingRight.DARK)
             },
         )
     }

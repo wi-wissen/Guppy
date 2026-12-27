@@ -1,6 +1,5 @@
 package io.github.wi_wissen.goldfish
 
-import io.github.wi_wissen.goldfish.admin.Night
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.config.ConfigFile
@@ -88,11 +87,12 @@ class FakeDevice : DeviceControl {
     override fun onStorageChanged(action: () -> Unit) { onStorage = action }
     override var canSetAids = true
     override var isNight = false
-    var nightWorks = Night.NOW
-    override fun setNight(on: Boolean): Night {
+    override var canSetNight = true
+    var nightWorks = true
+    override fun setNight(on: Boolean): Boolean {
         call("night $on")
-        if (nightWorks == Night.NOW) isNight = on
-        return if (isNight == on) Night.NOW else nightWorks
+        if (nightWorks) isNight = on
+        return isNight == on
     }
     private var scale = 1f
     override val fontScale get() = scale

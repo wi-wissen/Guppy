@@ -345,6 +345,8 @@
     <string name="right_input_hint">Ohne ihn gibt es keine Fernsteuerung und keinen Hinweis „Fernansicht aktiv“.</string>
     <string name="right_capture">Bildschirmaufnahme ohne Abfrage</string>
     <string name="right_capture_hint">Das kann nur die Einrichtung per USB erteilen. Bis dahin bekommt der Klassenraum höchstens ein Bild pro Sekunde.</string>
+    <string name="right_dark">Dunkles Design</string>
+    <string name="right_dark_hint">Nicht verfügbar. Lässt sich per USB über den Web-Installer nachrüsten.</string>
     <string name="right_allow">Erlauben</string>
     <string name="file_error">Die Änderung wurde nicht gespeichert: %1$s</string>
 </resources>
