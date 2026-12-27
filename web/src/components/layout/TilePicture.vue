@@ -21,7 +21,7 @@ export default defineComponent({
     parts(): { key: string; colour: string; letter: string; place: string }[] {
       return this.items.slice(0, this.folder ? 4 : 1).map(({ item, label }, at) => ({
         key: item, colour: tileColour(item), letter: tileLetter(label),
-        place: this.folder ? `translate(${at % 2 ? 53 : 13} ${at > 1 ? 53 : 13}) scale(.34)` : "",
+        place: this.folder ? `translate(${at % 2 ? 52.5 : 17.5} ${at > 1 ? 52.5 : 17.5}) scale(.3)` : "",
       }));
     },
   },
@@ -30,7 +30,7 @@ export default defineComponent({
 
 <template>
   <svg viewBox="0 0 100 100" class="size-12 shrink-0 overflow-visible" aria-hidden="true">
-    <path v-if="folder || symbol" :d="OUTLINE" :class="folder ? 'fill-mist' : 'fill-navy'" />
+    <path v-if="folder || symbol" :d="OUTLINE" :class="folder ? 'fill-[#d5ddec]' : 'fill-navy'" />
     <path v-if="symbol" :d="symbol" transform="translate(25 75) scale(.052083)" fill="#fff" />
     <g v-for="it in parts" :key="it.key" :transform="it.place">
       <path :d="OUTLINE" :fill="it.colour" />

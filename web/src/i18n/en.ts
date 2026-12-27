@@ -220,7 +220,7 @@ const en = {
     classroom: "Classroom",
     myFiles: "My files",
     gridEmpty: "Nothing here yet. As long as the start screen is empty, Guppy arranges it itself.",
-    dockEmpty: "The dock below has room for 4 apps or bookmarks of your own.",
+    dockEmpty: "The dock at the bottom has room for 4 apps or bookmarks of your own, without names. “My files” and, for teachers, “Classroom” stand there by themselves.",
     previewNote: "Only a preview: the tablet shows the real icons, and 3 to 6 tiles in a row depending on its size. An app that is missing on a tablet is left out there.",
     folderWith: (count: number) => `folder with ${count}`,
     app: "App",

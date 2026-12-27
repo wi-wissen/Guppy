@@ -210,7 +210,7 @@ const de: Texts = {
     classroom: "Klassenraum",
     myFiles: "Meine Dateien",
     gridEmpty: "Noch nichts hier. Solange der Startbildschirm leer ist, ordnet Guppy ihn selbst.",
-    dockEmpty: "In der Leiste unten ist Platz für 4 eigene Apps oder Lesezeichen.",
+    dockEmpty: "In der Leiste unten ist Platz für 4 eigene Apps oder Lesezeichen, ohne Namen. „Meine Dateien“ und für Lehrkräfte „Klassenraum“ stehen von selbst dort.",
     previewNote: "Nur eine Vorschau: Das Tablet zeigt die echten Symbole und je nach Größe 3 bis 6 Kacheln pro Reihe. Eine App, die auf einem Tablet fehlt, entfällt dort.",
     folderWith: (count) => `Ordner mit ${count}`,
     app: "App",

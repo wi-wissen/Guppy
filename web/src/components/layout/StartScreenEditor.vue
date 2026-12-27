@@ -497,7 +497,7 @@ export default defineComponent({
         <div class="lg:col-span-2">
           <div class="flex flex-col rounded-3xl border-8 border-navy bg-linear-to-br from-[#e6eaf2] to-[#dbe5f6] p-2 text-navy sm:p-3 [&_:focus-visible]:outline-navy">
             <ul
-              class="grid min-h-88 grow grid-cols-4 content-start gap-1 rounded-2xl sm:grid-cols-6" :class="{ 'ring-2 ring-navy': isTarget('grid') }"
+              class="grid min-h-88 grow grid-cols-4 gap-1 rounded-2xl sm:grid-cols-6" :class="[pages.length > 1 ? 'content-start' : 'content-end', { 'ring-2 ring-navy': isTarget('grid') }]"
               :aria-label="$t.layout.grid" data-list="grid" data-testid="grid"
             >
               <li v-for="entry in pages[page] ?? []" :key="keyOf(entry)" class="min-w-0"><ItemTile v-bind="tileProps(entry)" preview /></li>
@@ -516,12 +516,11 @@ export default defineComponent({
             </nav>
             <!-- Two places are Guppy's, the other four the school's. -->
             <ul class="mt-2 grid grid-cols-6 items-start gap-1 rounded-2xl" :class="{ 'ring-2 ring-navy': isTarget('dock') }" :aria-label="$t.layout.dock" data-list="dock" data-testid="dock">
-              <li v-for="it in [['tablet_android', $t.layout.classroom], ['folder_shared', $t.layout.myFiles]] as const" :key="it[0]" class="flex min-w-0 flex-col items-center gap-1 px-0.5 py-1.5 text-center sm:px-1.5">
-                <TilePicture :icon="it[0]" class="max-w-full" />
-                <span class="w-full text-xs leading-tight wrap-anywhere hyphens-auto">{{ it[1] }}</span>
+              <li v-for="it in [['tablet_android', $t.layout.classroom], ['folder', $t.layout.myFiles]] as const" :key="it[0]" :title="it[1]" class="flex min-w-0 flex-col items-center px-0.5 py-1.5 sm:px-1.5">
+                <TilePicture :icon="it[0]" class="max-w-full" /><span class="sr-only">{{ it[1] }}</span>
               </li>
-              <li v-for="item in shown.dock" :key="keyOf(item)" class="min-w-0"><ItemTile v-bind="tileProps(item)" preview /></li>
-              <li v-for="free in maxDock - shown.dock.length" :key="free" class="grid min-w-0 place-items-center px-0.5 py-1.5"><span class="aspect-square w-12 max-w-full rounded-2xl border-2 border-dashed border-navy/40" /></li>
+              <li v-for="item in shown.dock" :key="keyOf(item)" class="min-w-0"><ItemTile v-bind="tileProps(item)" preview nameless /></li>
+              <li v-for="free in maxDock - shown.dock.length" :key="free" class="grid min-w-0 grid-cols-1 place-items-center px-0.5 py-1.5"><span class="aspect-square w-12 max-w-full rounded-2xl border-2 border-dashed border-navy/40" /></li>
             </ul>
           </div>
           <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.dockEmpty }}</p>
