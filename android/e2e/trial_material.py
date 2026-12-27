@@ -413,7 +413,7 @@ def _():
     time.sleep(2)
     say("asks: " + shown(20))
     picture("apk")
-    tap("Install.*")
+    press("Install", "INSTALL")
     time.sleep(8)
     say(f"then: {front()}; {shown(20)}")
     picture("apk-install")
