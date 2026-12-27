@@ -90,8 +90,18 @@ finish_logs() {
     [ -n "$complete" ] && [ "$failed" -eq 0 ] || exit 1
 }
 trap finish_logs EXIT
-# A process that crashed and came back must not stay unnoticed.
-no_crash() { hasnot "$1: the app has not crashed" "$(sh_ "logcat -d -b crash -v brief" | grep -A12 wi_wissen)" 'FATAL'; }
+# A process that died and came back must not stay unnoticed. Not every death leaves a line "FATAL", so the process is
+# compared as well; Android knows why it ended.
+alive_since() { living=$(pid); }
+no_crash() {
+    hasnot "$1: the app has not crashed" "$(sh_ "logcat -d -b crash -v brief" | grep -A12 wi_wissen)" 'FATAL|Fatal signal|>>> '
+    [ "$(pid)" = "$living" ] && { ok "$1: it is still the same process"; return; }
+    bad "$1: it is still the same process" "$living, now $(pid)"
+    sh_ dumpsys activity exit-info $APP | grep -vE '^ *$' | head -40 | cut -c1-240 | sed 's/^/      | /'
+    sh_ "logcat -d -b crash -v time" | tail -60 | cut -c1-240 | sed 's/^/      > /'
+    sh_ 'newest=$(ls -t /data/tombstones/* 2>/dev/null | grep -v "\.pb" | head -1); [ -n "$newest" ] && head -70 "$newest"' | cut -c1-200 | sed 's/^/      # /'
+    sh_ "logcat -d -v time" | grep -iE 'lowmemorykiller|lmkd|oom|has died|am_kill|libc *\(|DEBUG *\(' | tail -15 | cut -c1-240 | sed 's/^/      + /'
+}
 
 timeout 180 adb wait-for-device
 until_ 180 booted
@@ -250,6 +260,7 @@ say "The app dies in every reset"
 do_ crashed_resets >/dev/null
 crash
 until_ 60 again
+alive_since
 stuck() { local s; s=$(state); [ "$(field "$s" stuck)" = True ] && [ "$(field "$s" lock_task)" = 1 ] && on_top HomeActivity; }
 check "the tablet stays closed" until_ 60 stuck
 sleep 2; shot 05-stuck
@@ -279,6 +290,7 @@ has "still device owner" "$(field "$s" owner)" True
 has "configuration still there" "$(field "$s" name)" '^e2e-01$'
 accessible() { [ "$(field "$(state)" accessibility)" = True ]; }
 check "accessibility service is connected without a touch" until_ 60 accessible
+alive_since
 check "start screen in front" until_ 30 on_top HomeActivity
 sleep 2; shot 06-after-restart
 taken=$(do_ capture)
