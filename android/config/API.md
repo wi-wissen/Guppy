@@ -122,7 +122,6 @@ class ServerConfig(val pairingKey: String, val server: String?)   // server: "r1
 
 data class AndroidConfig(apps: List<AndroidApp> = emptyList(), kiosk: Kiosk = Kiosk(false, emptyList()),
                          factoryResetAccounts: List<String> = emptyList(), desktopMode: Boolean = true,
-                         quickSettings: QuickSettings = QuickSettings.CLOSED,
                          home: HomeLayout? = null, appSets: List<AppSet> = emptyList())
 data class AndroidApp(val packageName: String, val source: AppSource, val signer: String?,
                       val settings: Map<String, Any> = emptyMap())   // Boolean, Int, String or List<String>
@@ -162,7 +161,6 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `kiosk.packages` | application IDs, not twice; they need not be in `apps` (preinstalled apps are fine) |
 | `factory_reset_accounts` | Google account IDs (digits only), **not** e-mail addresses, not twice |
 | `desktop_mode` | `true` or `false` |
-| `quick_settings` | `"closed"` (default) or `"open"`: Android's notifications and quick settings on pupil tablets. Teacher tablets always have them |
 | `home.dock` | at most 4 items. "Klassenraum" and "Meine Dateien" stand in front of them by themselves |
 | `home.grid` | at most 200 items or folders, in the order of the screen; pages fill by themselves |
 | `home.grid[].folder`, `.items` | name of the folder, and 1 to 200 items; no folder in a folder |

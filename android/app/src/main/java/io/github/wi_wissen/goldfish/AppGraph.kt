@@ -34,7 +34,6 @@ import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.config.DeviceRole
-import io.github.wi_wissen.goldfish.config.QuickSettings
 import io.github.wi_wissen.goldfish.controls.DeviceControls
 import io.github.wi_wissen.goldfish.desktop.DesktopController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
@@ -104,7 +103,7 @@ class AppGraph(
     val controls = DeviceControls(context, control)
 
     /** Closed only in a session that has begun with a reset. */
-    val settingsGuard = SettingsGuard(control, catalog::settingsPackage, { config.settings()?.android?.quickSettings != QuickSettings.OPEN }) {
+    val settingsGuard = SettingsGuard(control, catalog::settingsPackage) {
         state.finished && state.lastResetBoot == bootCount() && isPupil()
     }
 

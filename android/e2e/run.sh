@@ -322,25 +322,15 @@ do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null; check "none in the k
 do_ kiosk_end >/dev/null; check "it is back after the kiosk" until_ 15 strip 1
 crash; check "the start screen comes back after a crash" until_ 60 again
 do_ desktop --ez on false >/dev/null; check "and one strip with it" until_ 15 strip 1
-do_ quick_settings --es value open --es package "$VICTIM" >/dev/null
+do_ admin >/dev/null
 check "none where Android's bar is open" until_ 15 strip 0
-do_ quick_settings --es value closed --es package "$VICTIM" >/dev/null; sleep 1
+sh_ input keyevent HOME; check "it is back when the admin is done" until_ 15 strip 1
 do_ desktop --ez on true >/dev/null; sleep 1; check "none in the desktop mode" until_ 10 strip 0
 sh_ am start -n $APP/.SettingsActivity >/dev/null; sleep 3; shot 03-controls
 before=$(sh_ settings get system screen_brightness)
 check "a pupil may change the brightness" tap_desc 'Helligkeit|Brightness'
 sleep 1; hasnot "and it changes" "$(sh_ settings get system screen_brightness)" "^$before\$"
 sh_ input keyevent HOME; sleep 1
-# A school may keep them.
-do_ quick_settings --es value open --es package "$VICTIM" >/dev/null; sleep 1
-# Android 16: a swipe on the closed bar leaves the status bar waiting for an opening that never comes
-# (mInstantExpanding in NotificationPanelViewController). It ends when the screen goes off.
-sh_ input keyevent SLEEP; sleep 2; sh_ input keyevent WAKEUP; sleep 2
-sh_ cmd statusbar expand-settings; sleep 3
-check "there is a gear" tap_desc 'Open settings'
-sleep 2; check "the gear leads nowhere" until_ 10 led_back
-sleep 2; check "and stays closed" no_settings
-sh_ cmd statusbar collapse; sh_ input keyevent HOME; sleep 1
 sh_ settings put system screen_brightness_mode 0
 # Nobody but an admin can switch the Wi-Fi of a pupil tablet, so the app switches it on again.
 wifi_is() { [ "$(sh_ settings get global wifi_on)" = "$1" ]; }
@@ -350,12 +340,7 @@ sh_ input keyevent SLEEP; sleep 2; sh_ input keyevent WAKEUP
 check "and comes back when the screen goes on" until_ 20 wifi_is 1
 sleep 5; until_ 60 answers
 gaps=$(do_ gaps); if [ "$gaps" = "[]" ]; then ok "the admin sees no gap in this"; else bad "the admin sees no gap in this" "$gaps"; fi
-sh_ cmd statusbar expand-settings; sleep 3; before=$(sh_ settings get system screen_brightness)
-check "a pupil may change the brightness there too" tap_desc 'Display brightness'
-sleep 1; hasnot "and it changes" "$(sh_ settings get system screen_brightness)" "^$before\$"
-sh_ cmd statusbar collapse; sh_ input keyevent HOME; sleep 1
-do_ quick_settings --es value closed --es package "$VICTIM" >/dev/null; sleep 1
-no_shade "closed again as the school wants it"
+no_shade "the quick settings are closed again afterwards"
 for scale in 0.85 1.15 1.3 1.5 1.8 2.0; do has "font size $scale" "$(do_ aids --es scale $scale --ez magnify true)" "^true $scale true$"; sleep 1; done
 # The change reaches the pages a moment later. Without the pause above, Android has once stayed at the size before.
 scales() { sh_ "dumpsys activity activities | grep -oE '[{ ][0-9.]+ [0-9?]+mcc' | sort | uniq -c"; }

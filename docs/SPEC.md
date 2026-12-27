@@ -59,6 +59,8 @@ Derselbe Ablauf startet auch ohne Neustart: über „Zurücksetzen“ auf dem St
 
 ### Schutz
 
+Schüler nehmen nie echte Einstellungen vor: Sie ändern nur, was ihnen gehört und mit dem Zurücksetzen verschwindet (Lautstärke, Helligkeit, Mitdrehen, Hell oder Dunkel, Farbe, Hintergrund, Schriftgröße); alles andere geben Guppy oder die Schule vor, sichtbar höchstens zum Lesen oder hinter dem Admin-Passwort.
+
 | Schutz | Umsetzung |
 | --- | --- |
 | Zurücksetzen über die Einstellungen | `DISALLOW_FACTORY_RESET` |
@@ -67,7 +69,7 @@ Derselbe Ablauf startet auch ohne Neustart: über „Zurücksetzen“ auf dem St
 | USB-Debugging | nach der Einrichtung durch `DISALLOW_DEBUGGING_FEATURES` gesperrt |
 | Apps installieren oder entfernen | nur durch die App selbst |
 | App beenden | `setUserControlDisabledPackages` |
-| Schnelleinstellungen und Benachrichtigungen | auf Schülertablets durch `setStatusBarDisabled` geschlossen; auf Lehrertablets und solange ein Admin die Einstellungen von Android geöffnet hat offen. `"quick_settings": "open"` in `android.json` lässt sie den Schülern |
+| Schnelleinstellungen und Benachrichtigungen | auf Schülertablets durch `setStatusBarDisabled` geschlossen; auf Lehrertablets und solange ein Admin die Einstellungen von Android geöffnet hat offen. |
 
 ### Kiosk
 
@@ -107,7 +109,7 @@ Die App liest die vorhandenen Dateien von Goldfish OS. Neu ist nur `android.json
 | `netdrives.json` | Dienste für „Meine Dateien“ |
 | `desktop.json` | Lesezeichen und Hintergrundbild |
 | `server.json` | Kopplung mit dem Schulserver |
-| `android.json` | Apps, Kiosk, Startbildschirm, App-Auswahlen, Konten für den Geräteschutz, Desktop-Modus, Schnelleinstellungen |
+| `android.json` | Apps, Kiosk, Startbildschirm, App-Auswahlen, Konten für den Geräteschutz, Desktop-Modus |
 
 ```json
 {
@@ -123,8 +125,7 @@ Die App liest die vorhandenen Dateien von Goldfish OS. Neu ist nur `android.json
   ],
   "kiosk": { "enabled": false, "packages": [] },
   "factory_reset_accounts": [],
-  "desktop_mode": true,
-  "quick_settings": "closed"
+  "desktop_mode": true
 }
 ```
 

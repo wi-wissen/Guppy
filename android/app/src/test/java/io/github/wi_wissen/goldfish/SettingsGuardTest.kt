@@ -49,23 +49,17 @@ class SettingsGuardTest {
     }
 
     @Test
-    fun `the quick settings close and open with them, unless the school keeps them`() {
-        var wanted = true
-        val guard = SettingsGuard(device, { settings }, { wanted }) { mayClose }
+    fun `the quick settings close and open with them`() {
         guard.close()
         assertTrue(device.statusBarOff)
-        wanted = false // the configuration changed while they are closed
-        guard.close()
-        assertFalse(device.statusBarOff)
-        assertTrue(guard.isClosed)
-        wanted = true
-        guard.close()
+        assertTrue(guard.isStatusBarClosed.value)
         guard.open()
         assertFalse(device.statusBarOff)
         assertFalse(guard.statusBarRefused)
         device.broken += "status_bar true"
         guard.close()
         assertTrue("the admin sees it as a gap", guard.statusBarRefused)
+        assertFalse(guard.isStatusBarClosed.value)
         assertTrue(guard.isClosed)
     }
 

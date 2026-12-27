@@ -25,7 +25,7 @@ private val HOST = Regex("[a-z0-9]([a-z0-9.-]*[a-z0-9])?")
 private val ACCOUNT_ID = Regex("[0-9]{10,30}")
 
 internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
-    c.keys(root, listOf("version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode", "quick_settings", "home", "app_sets"))
+    c.keys(root, listOf("version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode", "home", "app_sets"))
     val packages = HashSet<String>()
     val apps = c.list(root, "apps")?.items.orEmpty().mapIndexedNotNull { index, item ->
         checkApp(c, index, item, packages)
@@ -36,10 +36,9 @@ internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
         c.asText(index.toString(), item)?.also { checkAccount(c, item, it, seen) }
     }
     val desktopMode = c.bool(root, "desktop_mode") ?: true
-    val quickSettings = if (c.oneOfTwo(root, "quick_settings", "closed", "open") == "open") QuickSettings.OPEN else QuickSettings.CLOSED
     val home = c.obj(root, "home")?.let { checkHome(c, it) }
     val appSets = c.list(root, "app_sets")?.let { checkAppSets(c, it) }.orEmpty()
-    return AndroidConfig(apps, kiosk, accounts, desktopMode, quickSettings, home, appSets)
+    return AndroidConfig(apps, kiosk, accounts, desktopMode, home, appSets)
 }
 
 private fun checkApp(c: Checker, index: Int, item: Node, packages: MutableSet<String>): AndroidApp? {

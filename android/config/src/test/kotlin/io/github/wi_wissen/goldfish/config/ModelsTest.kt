@@ -128,8 +128,6 @@ class ModelsTest {
         assertEquals(Kiosk(true, listOf("org.example.app", "com.android.chrome")), config.kiosk)
         assertEquals(listOf("100000000000000000001"), config.factoryResetAccounts)
         assertFalse(config.desktopMode)
-        assertEquals(QuickSettings.OPEN, config.quickSettings)
-        assertEquals(QuickSettings.CLOSED, AndroidConfig().quickSettings)
         assertEquals(AndroidConfig(), valid<AndroidConfig>("android-defaults.json"))
         assertTrue(AndroidConfig().desktopMode)
     }
