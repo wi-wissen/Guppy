@@ -16,7 +16,9 @@ import io.github.wi_wissen.goldfish.drives.DrivePath
 import io.github.wi_wissen.goldfish.drives.DriveProblem
 import io.github.wi_wissen.goldfish.drives.DriveSession
 import io.github.wi_wissen.goldfish.reset.ResetState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -77,12 +79,14 @@ class FilesController(
     /** Null: signed in. The array is overwritten. */
     suspend fun signIn(service: NetdriveService, user: String, password: CharArray): DriveProblem? {
         if (!signing.tryLock()) return DriveProblem.BUSY
+        var unused: DriveSession? = null
         try {
             if (isLocked) return DriveProblem.CLOSED
             end()
             val ticket = synchronized(lock) { endings }
             val opened = withContext(Dispatchers.IO) {
-                DriveSession.signIn(service, user, password, factory, context.getString(R.string.files_drive))
+                // Kept at once: when the page is closed meanwhile, withContext does not return it.
+                DriveSession.signIn(service, user, password, factory, context.getString(R.string.files_drive)).also { unused = it }
             }
             val wanted = withContext(Dispatchers.IO) { readLook(opened) }
             // While the server was answering, the teacher may have locked the drives, or the tablet was reset.
@@ -95,13 +99,14 @@ class FilesController(
                     }
                 }
             }
-            if (current) return null
-            withContext(Dispatchers.IO) { opened.abort() }
-            return DriveProblem.CLOSED
+            if (!current) return DriveProblem.CLOSED
+            unused = null
+            return null
         } catch (e: DriveException) {
             return e.problem
         } finally {
             password.fill('\u0000')
+            unused?.let { graph.scope.launch(Dispatchers.IO) { it.abort() } }
             signing.unlock()
         }
     }
@@ -114,17 +119,34 @@ class FilesController(
         null,
     )
 
-    /** Waits for running transfers. False: they need longer, nothing was disconnected. */
-    suspend fun signOut(): Boolean = withContext(Dispatchers.IO) {
-        val open = current.value ?: return@withContext true
-        if (!uploads.awaitAll(WAIT_MS) || !open.signOut(WAIT_MS)) return@withContext false
-        end()
-        true
+    /**
+     * Waits for running transfers. False: they need longer, nothing was disconnected. Whoever asked may close the page
+     * meanwhile. The person has said that they are leaving, so then it ends in any case.
+     */
+    suspend fun signOut(): Boolean {
+        val open = current.value ?: return true
+        val work = graph.scope.async(Dispatchers.IO) {
+            (uploads.awaitAll(waitMs) && open.signOut(waitMs)).also { if (it) end(open) }
+        }
+        try {
+            return work.await()
+        } catch (e: CancellationException) {
+            graph.scope.launch(Dispatchers.IO) { if (!work.await() && end(open)) uploads.tellLost() }
+            throw e
+        }
     }
+
+    internal var waitMs = 30_000L
 
     /** At once: the teacher has locked the drives, the tablet is reset, or "Trotzdem trennen". */
     fun end() {
+        end(null)
+    }
+
+    /** False: [only] has ended already, and perhaps somebody else is signed in now. */
+    private fun end(only: DriveSession?): Boolean {
         val open = synchronized(lock) {
+            if (only != null && current.value !== only) return false
             endings++ // also stops a sign-in that is on its way
             mark = ""
             personalLook.value = null
@@ -133,6 +155,7 @@ class FilesController(
         open?.abort()
         uploads.forgetAll()
         if (open != null) context.revokeUriPermission(DriveDocumentsProvider.ALL, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        return true
     }
 
     private fun change(next: DriveSession?) {
@@ -160,10 +183,6 @@ class FilesController(
             if (e.problem != DriveProblem.NOT_FOUND) Log.w("Guppy", "appearance not read: ${e.problem}")
             null
         }
-    }
-
-    private companion object {
-        const val WAIT_MS = 30_000L
     }
 }
 

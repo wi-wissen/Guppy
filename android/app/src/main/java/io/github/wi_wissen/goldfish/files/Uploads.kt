@@ -204,8 +204,11 @@ class Uploads(
         val lost = dir.listFiles().orEmpty().any { it.name == "$boot" && !it.list().isNullOrEmpty() }
         dir.deleteRecursively()
         current = File(dir, "$boot")
-        if (lost) notify(LOST, context.getString(R.string.files_not_saved), context.getString(R.string.files_lost))
+        if (lost) tellLost()
     }
+
+    /** Without the name of a file, because somebody else may sit there now. */
+    fun tellLost() = notify(LOST, context.getString(R.string.files_not_saved), context.getString(R.string.files_lost))
 
     private var current = dir
 
