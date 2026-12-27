@@ -98,14 +98,24 @@ class AppIcons(private val context: Context, private val size: Int = 192) {
         return OnColor(picture, part, LOGO, if (pale) DARK else Color.WHITE)
     }
 
-    /** The one colour just inside all four sides: the icon has a background of its own, which can be continued. */
+    /** The one colour just inside its edge, be it a square or a circle: a background of its own, which can be continued. */
     private fun edge(pixels: IntArray, part: Rect): Int? {
         val inset = maxOf(2, (minOf(part.width(), part.height()) * 0.05f).roundToInt())
-        val places = (20..80 step 5).flatMap { percent ->
+        val square = (20..80 step 5).flatMap { percent ->
             val x = part.left + part.width() * percent / 100
             val y = part.top + part.height() * percent / 100
             listOf(x to part.top + inset, x to part.bottom - 1 - inset, part.left + inset to y, part.right - 1 - inset to y)
-        }.map { (x, y) -> pixels[y * size + x] }
+        }
+        val circle = (0 until 48).map { step ->
+            val angle = 2 * Math.PI * step / 48
+            fun along(from: Int, width: Int, share: Double) = (from + width / 2.0 + (width / 2.0 - inset) * share).toInt()
+            along(part.left, part.width(), cos(angle)) to along(part.top, part.height(), sin(angle))
+        }
+        return ground(pixels, square) ?: ground(pixels, circle)
+    }
+
+    private fun ground(pixels: IntArray, at: List<Pair<Int, Int>>): Int? {
+        val places = at.map { (x, y) -> pixels[y * size + x] }
         if (places.any { Color.alpha(it) < 250 }) return null
         fun median(part: (Int) -> Int) = places.map(part).sorted()[places.size / 2]
         val middle = Color.rgb(median(Color::red), median(Color::green), median(Color::blue))

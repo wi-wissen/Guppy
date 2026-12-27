@@ -2,12 +2,9 @@ package io.github.wi_wissen.goldfish.ui
 
 import android.graphics.BlurMaskFilter
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -59,7 +56,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -73,15 +70,25 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.Block
+import io.github.wi_wissen.goldfish.look.AppIcon
 import io.github.wi_wissen.goldfish.look.Backdrop
 import io.github.wi_wissen.goldfish.look.Ink
 import java.text.Collator
 
-/** [mark]: the drawing of the icon in one colour. */
-class StartTile(val id: String, val label: String, val icon: ImageBitmap?, val mark: ImageBitmap? = null)
+/** With an [icon] in the common shape, see AppIcons, and its drawing in one colour, or with a [symbol] of Guppy. */
+class StartTile private constructor(val id: String, val label: String, val icon: ImageBitmap?, val mark: ImageBitmap?, val symbol: Int?) {
+    constructor(id: String, label: String, icon: AppIcon) : this(id, label, icon.icon.asImageBitmap(), icon.mark?.asImageBitmap(), null)
+    constructor(label: String, symbol: Int) : this("", label, null, null, symbol)
+}
+
+/** First the school's apps in its order, then apps and pages together by name. True: a page, which looks no different. */
+fun StartState.inOrder(): List<Pair<StartTile, Boolean>> {
+    val collator = Collator.getInstance()
+    val others = apps.drop(first).map { it to false } + bookmarks.map { it to true }
+    return apps.take(first).map { it to false } + others.sortedWith { a, b -> collator.compare(a.first.label, b.first.label) }
+}
 
 data class StartState(
     val deviceName: String,
@@ -251,23 +258,18 @@ private fun LockMissing(onSet: () -> Unit, modifier: Modifier) {
 }
 
 /** One icon: an app, a page of the school, or "Meine Dateien". */
-private class Place(val tile: StartTile, val symbol: Int, val open: () -> Unit) {
-    constructor(label: String, symbol: Int, open: () -> Unit) : this(StartTile("", label, null), symbol, open)
+private class Place(val tile: StartTile, val open: () -> Unit) {
+    constructor(label: String, symbol: Int, open: () -> Unit) : this(StartTile(label, symbol), open)
 }
 
 @Composable
 private fun Places(state: StartState, actions: StartActions, modifier: Modifier) {
     val files = stringResource(R.string.files_title)
     val classroom = stringResource(R.string.classroom)
-    val apps = state.apps.map { app -> Place(app, R.drawable.ic_apps) { actions.openApp(app.id) } }
-    val pages = state.bookmarks.map { page -> Place(page, R.drawable.ic_web) { actions.openPage(page.id) } }
     val places = buildList {
         if (state.classroom) add(Place(classroom, R.drawable.ic_tablet, actions.classroom))
         if (state.files) add(Place(files, R.drawable.ic_folder, actions.files))
-        addAll(apps.take(state.first))
-        // A page of the school is found like an app, by its name.
-        val collator = Collator.getInstance()
-        addAll((apps.drop(state.first) + pages).sortedWith { a, b -> collator.compare(a.tile.label, b.tile.label) })
+        state.inOrder().forEach { (tile, page) -> add(Place(tile) { if (page) actions.openPage(tile.id) else actions.openApp(tile.id) }) }
     }
     val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
     val all = places.size + if (settings == null) 0 else 1
@@ -279,7 +281,7 @@ private fun Places(state: StartState, actions: StartActions, modifier: Modifier)
             // Rows of the same length: nine icons stand as 5 and 4, not as 8 and a lonely one.
             val needed = (all + most - 1) / most
             val columns = if (needed < 2) most else (all + needed - 1) / needed
-            val rows = ((maxHeight - DOTS - if (state.lockMissing) NOTICE else 0.dp) / (ICON + lines + 32.dp)).toInt().coerceAtLeast(1)
+            val rows = ((maxHeight - DOTS - if (state.lockMissing) NOTICE else 0.dp) / (ICON_SIZE + lines + 32.dp)).toInt().coerceAtLeast(1)
             val pages = withSettings(places, settings, columns * rows)
             val pager = rememberPagerState { pages.size }
             // A few stand at the bottom, within reach and clear of the picture. Full pages all begin at the same height.
@@ -318,7 +320,7 @@ private fun withSettings(places: List<Place>, settings: Place?, perPage: Int): L
     return listOf(places.take(perPage - 1) + settings) + places.drop(perPage - 1).chunked(perPage)
 }
 
-private val ICON = 68.dp
+private val ICON_SIZE = 68.dp
 private val DOTS = 40.dp
 private val NOTICE = 88.dp
 
@@ -347,39 +349,18 @@ private fun Modifier.softVeil(color: Color): Modifier = if (color.alpha == 0f) t
 }
 
 @Composable
-private fun Tile(place: Place, state: StartState, modifier: Modifier) {
-    val touch = remember { MutableInteractionSource() }
-    val pressed by touch.collectIsPressedAsState()
-    // The icon gives way under the finger and springs back.
-    val size by animateFloatAsState(if (pressed) 0.88f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "tile")
-    Column(
-        modifier.clip(RoundedCornerShape(24.dp)).clickable(touch, null, role = Role.Button, onClick = place.open).padding(horizontal = 8.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // Above the veil of its name.
-        val icon = Modifier.zIndex(1f).size(ICON).graphicsLayer {
-            scaleX = size
-            scaleY = size
-        }
-        if (place.tile.icon != null) {
-            AppIconView(place.tile, state.themedIcons, icon)
-        } else {
-            Box(icon.background(MaterialTheme.colorScheme.primaryContainer, IconShape), contentAlignment = Alignment.Center) {
-                Icon(painterResource(place.symbol), null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
-        }
-        // Room for two lines, but the veil only as large as the name.
-        Box(Modifier.padding(top = 8.dp).heightIn(min = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() } * 2)) {
-            Text(
-                place.tile.label,
-                Modifier.softVeil(veil(state, Ink::labels)),
-                color = inkColor(state),
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-            )
-        }
+private fun Tile(place: Place, state: StartState, modifier: Modifier) = AppTile(place.tile, state.themedIcons, ICON_SIZE, place.open, modifier, PaddingValues(horizontal = 8.dp, vertical = 12.dp)) {
+    // Room for two lines, but the veil only as large as the name.
+    Box(Modifier.padding(top = 8.dp).heightIn(min = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() } * 2)) {
+        Text(
+            place.tile.label,
+            Modifier.softVeil(veil(state, Ink::labels)),
+            color = inkColor(state),
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
