@@ -45,7 +45,7 @@ installation of apps that nobody has registered, in more and more countries. Ste
 
 Before the first release, and again before every change of the update address, the maintainer takes over the matching change in `goldfish-os`
 (draft [wi-wissen/goldfish-os#8](https://github.com/wi-wissen/goldfish-os/pull/8) for the first one). Its cache keeps updates of Guppy only for the
-addresses it knows. Tablets that ask a new address first still update, but each one loads from the internet by itself.
+address it knows. With another one tablets still update, but each one loads from the internet by itself.
 
 ## A release
 

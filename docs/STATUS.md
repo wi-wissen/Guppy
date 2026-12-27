@@ -87,6 +87,10 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: The school server of the tests always starts, or says why not (#115). `school_apps` six of six green on Android 11 and 16.
 - 2026-12-27: The website is published at https://guppy.wi7.net/, the address the maintainer chose. The app and the school server's cache learn it with #126 and
   goldfish-os #8; the order is in docs/RELEASING.md.
+- 2026-12-27: A monitor that has been unplugged is no longer taken for the display in use (#114). Every job green on Android 11 and 16 but the wallpaper check,
+  cured since by #121.
+- 2026-12-27, word of the maintainer: nothing of Guppy is in use yet, so no backward compatibility with an old address or an old format of our own before the
+  first release. Compatibility with `goldfish-os` stays, it is in use.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
