@@ -15,9 +15,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          gh run download 52135206782 --repo "$GITHUB_REPOSITORY" --name pupil-30-2 --dir out
-          echo; find out -type f
-          echo "== log"
-          cat $(find out -name "*logcat*") | sort -u -k2,6 | awk '$2>="16:36:21.5" && $2<"16:36:27.5"' | grep -aE "ActivityTaskManager|Guppy|fp2|MediaProjection|ActivityManager|wm_|goldfish" | grep -avE "libc|locale list" | cut -c1-260 | head -150
+          gh run download 52141775434 --repo "$GITHUB_REPOSITORY" --name stays-30-1 --dir out
+          echo; ls out | tr '\n' ' '
+          f=out/logcat-all.txt; ls -l $f
+          echo "== log"; echo "failures: $(grep -ac 'Failure starting process' $f)"; grep -an "Failure starting process" $f | cut -c1-200
+          awk '$2>="17:25:04.3" && $2<"17:25:09.75"' $f | grep -aiE "zygote|Failure starting|1713[0-9] |chrome|RuntimeEx|ZygoteSt|Process : |fork|SIGCHLD|installd|PackageManager|ActivityManager|usap|lmkd|lowmem" | cut -c1-260 | tail -150
         env:
           GH_TOKEN: ${{ github.token }}
