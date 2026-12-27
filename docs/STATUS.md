@@ -27,5 +27,5 @@ hardware, behaviour of the manufacturer's Android, Samsung DeX, a week of lesson
 
 | Stage | State |
 | --- | --- |
-| 0, 1 | built and digitally tested: 78 of 78 emulator checks on API 30 and 36, the web installer's code sets up the real, shrunk app. Open: one run on API 36 (9d356e1) left files behind after the reset, being fixed; real tablet; permanent signing key |
+| 0, 1 | built and digitally tested: 78 of 78 emulator checks on API 30 and 36, the web installer's code sets up the real, shrunk app. Once (9d356e1, API 36) a reset left files behind; the cause is unknown. Since then the reset checks and repeats for about 40 s, and the tablet stays closed if anything is left; 12 of 12 runs clean, five runs per version every night. Open: real tablet; permanent signing key |
 | 2 to 7 | modules on `main`; the app side is in draft pull requests |
