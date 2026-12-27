@@ -28,6 +28,7 @@ import io.github.wi_wissen.goldfish.files.DriveDocumentsProvider
 import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.files.Uploads
+import io.github.wi_wissen.goldfish.files.settled
 import io.github.wi_wissen.goldfish.ui.FileRow
 import io.github.wi_wissen.goldfish.ui.FolderActions
 import io.github.wi_wissen.goldfish.ui.FolderScreen
@@ -367,6 +368,14 @@ class FilesTest {
         closeArrives()
         assertTrue(runBlocking { graph.files.uploads.awaitAll(5_000) })
         assertEquals("the person is told", listOf("Aufsatz.txt"), notices())
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        val page = CoroutineScope(Dispatchers.Default).launch { graph.files.uploads.unsaved.settled().collect {} }
+        until("the page is open") { graph.files.uploads.isShown }
+        graph.files.uploads.retry()
+        until("refused again") { unsaved.failed.isNotEmpty() }
+        assertTrue(runBlocking { graph.files.uploads.awaitAll(5_000) })
+        assertEquals("the page says it", emptyList<String>(), notices())
+        runBlocking { page.cancelAndJoin() }
         val gate = CountDownLatch(1)
         app.server.beforeWrite = { gate.await(); throw DriveException(DriveProblem.CLOSED) }
         save("zu spät")
