@@ -22,6 +22,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
+import java.time.Duration
 
 @RunWith(AndroidJUnit4::class)
 @Config(application = TestApp::class)
@@ -62,15 +63,26 @@ class TeacherTest {
         Thread.sleep(250)
         capture.deliver(frame)
         assertEquals(listOf("feed", "show", "show"), got.sorted())
-        capture.catchUp("feed")
-        capture.catchUp("feed")
-        assertEquals("the last change, once", 2, got.count { it == "feed" })
         capture.release("feed")
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(2))
+        assertEquals("nothing after it has gone", 1, got.count { it == "feed" })
         assertNull("still recording", shadowOf(app).nextStoppedService)
         capture.repeat("show")
         assertEquals(3, got.count { it == "show" })
         capture.release("show")
         assertNotNull(shadowOf(app).nextStoppedService)
+    }
+
+    @Test
+    fun `the last change before the screen comes to rest arrives`() {
+        val capture = ScreenCapture(app) { true }
+        val frames = List(3) { Frame(IntArray(1), 1, 1) }
+        val got = mutableListOf<Frame>()
+        capture.use("show", 200) { got += it }
+        frames.forEach(capture::deliver) // faster than it wants them, as after a slow copy
+        assertEquals(listOf(frames[0]), got)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        assertEquals("the newest, once", listOf(frames[0], frames[2]), got)
     }
 
     @Test
