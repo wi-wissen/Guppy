@@ -91,10 +91,11 @@ class DesktopController(private val context: Context, private val graph: AppGrap
         current.value = current.value.copy(chosen = active)
     }
 
-    /** Taskbar and start menu, or the lock page, on the monitor. */
-    fun showOnMonitor() {
+    /** Taskbar and start menu on the monitor. With [cover] it is the lock page, which also goes above an open app. */
+    fun showOnMonitor(cover: Boolean = false) {
         val monitor = current.value.takeIf { it.allowed }?.monitor ?: return
         val intent = Intent(context, DesktopActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra(DesktopActivity.COVER, cover)
         try {
             context.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(monitor).toBundle())
         } catch (e: RuntimeException) {
