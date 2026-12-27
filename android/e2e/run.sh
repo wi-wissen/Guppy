@@ -161,7 +161,8 @@ hasnot "without its content" "$answer" 'e2e room"|e2e-password'
 has "finish refuses it" "$(finish)" 'result=2.*invalid_file'
 echo '{"version": 1, "room": "e2e", "number": "01"}' | send device.json
 echo '{"version": 1, "wifi": {"ssid": "AndroidWifi", "password": ""}}' | send network.json
-printf '{"version": 1, "kiosk": {"enabled": false, "packages": ["%s"]}}' "$VICTIM" | send android.json
+# Without "apps" the ten apps of the standard list would come from the internet in the middle of the test.
+printf '{"version": 1, "apps": [], "kiosk": {"enabled": false, "packages": ["%s"]}}' "$VICTIM" | send android.json
 ssh-keygen -q -t ed25519 -N '' -C goldfish-classroom -f "$KEYS/school"
 python3 -c 'import json,sys; print(json.dumps({"version": 1, "private_key": open(sys.argv[1]).read()}))' "$KEYS/school" | send classroom.json
 echo '{"version": 1, "services": [{"name": "E2E", "drives": [{"name": "E2E", "url": "dav://10.0.2.2:8765/", "personal": true}]}]}' | send netdrives.json
@@ -227,6 +228,7 @@ wifi_is_connected() { sh_ cmd wifi status | grep -q 'is connected to.*AndroidWif
 check "and the tablet is connected to it" until_ 60 wifi_is_connected
 has "every rule was accepted" "$(field "$s" policy_failures)" '^\[\]$'
 has "no calls and text messages from a pupil's device" "$(sh_ dumpsys user)" "no_outgoing_calls"
+[ "$API" -lt 33 ] || has "no Wi-Fi Direct from a pupil's device" "$(sh_ dumpsys user)" "no_wifi_direct"
 has "only the opened USB rule is missing" "$(field "$s" missing_rules)" "^\['no_debugging_features'\]$"
 hasnot "the status is closed" "$(status)" '"protocol"'
 has "the finish is closed" "$(finish)" 'result=0'
@@ -299,14 +301,34 @@ for page in SETTINGS WIFI_SETTINGS ACCESSIBILITY_SETTINGS DATE_SETTINGS APPLICAT
 done
 # These pages belong to the app for permissions.
 no_page() { ! top | grep -q permissioncontroller; }
-for action in android.intent.action.SAFETY_CENTER android.intent.action.MANAGE_PERMISSIONS android.settings.MANAGE_DEFAULT_APPS_SETTINGS android.intent.action.REVIEW_PERMISSION_USAGE android.intent.action.MANAGE_UNUSED_APPS; do
+for action in android.intent.action.SAFETY_CENTER android.intent.action.MANAGE_PERMISSIONS android.settings.MANAGE_DEFAULT_APPS_SETTINGS android.settings.HOME_SETTINGS android.intent.action.REVIEW_PERMISSION_USAGE android.intent.action.MANAGE_UNUSED_APPS; do
     answer=$(sh_ am start -W -a $action)
     if grep -qE 'unable to resolve|Error' <<<"$answer"; then echo "note  ${action##*.}: not on this version"; continue; fi
     sleep 2; check "${action##*.} leads nowhere" until_ 10 no_page
     sleep 2; check "and stays closed" no_page
     sh_ input keyevent HOME; sleep 1
 done
-# The same app asks for permissions, and that must go on.
+# And these to other parts of Android.
+no_other() { ! top | grep -qE 'android\.gms|storagemanager'; }
+for action in com.google.android.gms.autofill.ACTION_SETTINGS com.android.settings.action.EXTRA_SETTINGS android.os.storage.action.MANAGE_STORAGE; do
+    answer=$(sh_ am start -W -a $action)
+    if grep -qE 'unable to resolve|Error' <<<"$answer"; then echo "note  ${action##*.}: not on this version"; continue; fi
+    sleep 2; check "${action##*.} of ${action%.*} leads nowhere" until_ 10 no_other
+    sleep 2; check "and stays closed" no_other
+    sh_ input keyevent HOME; sleep 1
+done
+# Nobody is thrown out of an app, neither from its pages nor by the notice that something is blocked.
+led() { sh_ "logcat -d -s Guppy:I | grep -c 'led away'"; }
+before=$(led); sh_ monkey -p com.android.chrome -c android.intent.category.LAUNCHER 1 >/dev/null
+check "Chrome opens" until_ 20 on_top com.android.chrome
+sleep 6; check "and stays" on_top com.android.chrome
+sh_ am start -a android.settings.SHOW_ADMIN_SUPPORT_DETAILS >/dev/null
+check "a notice of the admin opens" until_ 10 on_top ActionDisabledByAdminDialog
+sleep 4; check "and stays" on_top ActionDisabledByAdminDialog
+sh_ input keyevent BACK; check "Chrome comes back" until_ 10 on_top com.android.chrome
+has "nobody was led away" "$(($(led) - before))" '^0$'
+sh_ input keyevent HOME; sleep 1
+# The app for permissions also asks a pupil, and that must go on.
 sh_ am start -n $APP/.E2eFieldActivity --ez ask true >/dev/null
 question() { top | grep -q GrantPermissionsActivity; }
 check "an app may ask for the camera" until_ 15 question

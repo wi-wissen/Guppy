@@ -120,7 +120,7 @@ class HomeActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.rights.teacher, graph.server.teacherPass, graph.switches.missing, graph.icons.version), changes()) { reset, _, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.rights.teacher, graph.projector.connected, graph.server.teacherPass, graph.switches.missing, graph.icons.version), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest {
                         if (graph.state.finished && !isHome) {
                             graph.showHome()
@@ -280,6 +280,7 @@ class HomeActivity : ComponentActivity() {
         openApp = { if (graph.catalog.open(it, options())) tellAbout(it) else failed() },
         openPage = { if (!openPage(it)) failed() },
         openShortcut = { if (!graph.shortcuts.open(it.packageName, it.id, origin, options())) failed() },
+        projector = { graph.projector.open() },
         reset = { graph.reset.start() },
         admin = ::openAdmin,
         saveAgain = { graph.files.uploads.retry() },

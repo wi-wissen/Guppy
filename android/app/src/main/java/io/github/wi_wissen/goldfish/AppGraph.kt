@@ -22,6 +22,7 @@ import android.util.Log
 import android.view.Display
 import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
 import io.github.wi_wissen.goldfish.admin.AppSettings
+import io.github.wi_wissen.goldfish.admin.StandardAppRules
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PermissionPages
@@ -30,9 +31,11 @@ import io.github.wi_wissen.goldfish.admin.Rights
 import io.github.wi_wissen.goldfish.admin.SchoolBrowser
 import io.github.wi_wissen.goldfish.admin.SchoolHome
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
+import io.github.wi_wissen.goldfish.admin.SystemPages
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
+import io.github.wi_wissen.goldfish.apps.StandardApps
 import io.github.wi_wissen.goldfish.apps.DroppedApps
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.NetworkWait
@@ -65,6 +68,7 @@ import io.github.wi_wissen.goldfish.reset.NewDay
 import io.github.wi_wissen.goldfish.reset.NewDayReceiver
 import io.github.wi_wissen.goldfish.look.LookController
 import io.github.wi_wissen.goldfish.network.SchoolSockets
+import io.github.wi_wissen.goldfish.projector.Projector
 import io.github.wi_wissen.goldfish.reset.MediaList
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
@@ -133,20 +137,21 @@ class AppGraph(
     private val qrStore = SetupStore(File(context.filesDir, "setup-qr"), box)
     val finisher = SetupFinisher(setupStore, config, state, ::rights)
     val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
-    val policies = PolicyManager(control, state, box, context.packageName, ::bootCount)
+    val policies = PolicyManager(control, state, box, context.packageName, ::bootCount) { rights.teacher.value }
     val catalog = AppCatalog(context, ::fileAppBehind)
     val shortcuts = Shortcuts(context)
     val kiosk: KioskController = KioskController(
         control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope,
         companions = { setOfNotNull(fileAppBehind()) }, beforeOpen = { schoolHome.apply(alsoOpen = it) },
     ) {
-        if (StartPages.isAddress(it)) isSchoolPage(it) else catalog.isInstalled(it)
+        // What Guppy has hidden is shown again as soon as the kiosk names it.
+        if (StartPages.isAddress(it)) isSchoolPage(it) else catalog.isInstalled(it) || it in state.hiddenTwins
     }
 
     val fileApp = FileApp(context)
     val fileGuard = FileGuard(
         control, context.packageName, { fileApp.packageName }, { fileApp.pictureChoosers() }, pausedElsewhere = { state.pausedApps },
-    ) { fileApp.givers() - FileApp.MEDIA_STORAGE }
+    ) { fileApp.givers() - FileApp.MEDIA_STORAGE + StandardApps.packages }
     private var guarding: Job? = null
 
     /** Android's file app, if "Meine Dateien" is there to open it. */
@@ -197,6 +202,7 @@ class AppGraph(
     }
 
     val permissionPages = PermissionPages.of(context)
+    val systemPages = SystemPages(catalog::isPartOfAndroid, catalog::isOffered, catalog::aids)
 
     /** What keeps pupils from being shut out of Android's settings completely, in short technical words. */
     fun settingsGaps(): List<String> = buildList {
@@ -263,6 +269,7 @@ class AppGraph(
         control, state, ::browserRules, catalog::isInstalled, catalog::browsers,
         mayHide = { reset.status.value is ResetState.Idle },
     )
+    private val standardApps = StandardAppRules(control, state, ::standardRules, catalog::isInstalled, catalog::isPartOfAndroid) { reset.status.value is ResetState.Idle }
     val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
     private val schoolHome: SchoolHome = SchoolHome(
         control, state,
@@ -337,6 +344,7 @@ class AppGraph(
         prepare = {
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome() // covers everything, then there is time for the last files
+            projector.disconnect() // or the next person is on it; the files may take half a minute
             files.leave()
             forgetBefore()
             browser.showListed()
@@ -352,13 +360,15 @@ class AppGraph(
             newSession.value = true
             newDay.begin(power.isInteractive)
             settingsGuard.close()
+            // The service leads away from a page that opens. One that was opened during the start is there already.
+            if (settingsGuard.leadsAway && GuppyAccessibilityService.instance.value?.appInFront() == catalog.settingsPackage()) showHome()
             keepWifiOn()
         },
     )
     val packages = AndroidPackages(context, policies)
     private val droppedApps = DroppedApps(
         packages = packages,
-        config = { config.model(ConfigFile.ANDROID) as? AndroidConfig },
+        config = { config.settings()?.android },
         kiosk = { kiosk.screen.value.kiosk.orEmpty() },
         ownPackage = context.packageName,
     )
@@ -386,6 +396,7 @@ class AppGraph(
         applyKiosk() // it may be the only one that is allowed
         applyNotifications()
         scope.launch { chooseBrowser() }
+        scope.launch { prepareStandardApps() }
     }
 
     /** Settings of the school server first, they may change the list of apps. False: nothing could be reached. */
@@ -398,6 +409,11 @@ class AppGraph(
     val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
     private val monitors = Monitors(context, this)
+    val projector = Projector(
+        context, scope, monitors.isConnected,
+        mayOffer = { rights.teacher.value && !kiosk.screen.value.pinned },
+        closed = { if (settingsGuard.isClosed) catalog.settingsPackage() else null },
+    )
 
     /** For everything that goes to a computer of the school. */
     val schoolSockets = SchoolSockets(context)
@@ -445,6 +461,13 @@ class AppGraph(
         scope.launch { NoticeListener.instance.collect { switches.check() } }
         onUnlocked()
         monitors.start()
+        projector.start()
+        scope.launch { // the first value also puts right what a crash left
+            rights.teacher.collect { teacher ->
+                if (!teacher) projector.disconnect() // the next person must not be on it
+                if (state.finished) config.settings()?.let { policies.applyProjector(it.device.role) }
+            }
+        }
     }
 
     /**
@@ -542,7 +565,10 @@ class AppGraph(
     private fun keepWatch() {
         keepAccessibility()
         guarding?.cancel()
-        guarding = scope.launch { fileGuard.follow(kiosk.screen) }
+        guarding = scope.launch {
+            launch { kiosk.screen.map { it.kiosk }.distinctUntilChanged().collect { prepareStandardApps() } }
+            fileGuard.follow(kiosk.screen)
+        }
     }
 
     /** In the settings of Android everybody could switch the accessibility service off, and with it the note about the view. */
@@ -572,6 +598,7 @@ class AppGraph(
         look.start()
         look.refresh()
         scope.launch { chooseBrowser() }
+        scope.launch { prepareStandardApps() }
         look.start()
         look.refresh()
         followPages()
@@ -608,6 +635,15 @@ class AppGraph(
         reset.status.first { it is ResetState.Idle }
         browser.apply()
         blocks.onInstalled() // while one was hidden, Android could not pause it
+    }
+
+    private fun standardRules(): StandardAppRules.Rules? = config.settings()?.let {
+        StandardAppRules.Rules(it.device.role == DeviceRole.PUPIL, it.android, kiosk.screen.value.kiosk)
+    }
+
+    private suspend fun prepareStandardApps() {
+        reset.status.first { it is ResetState.Idle }
+        standardApps.apply()
     }
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */
@@ -694,8 +730,9 @@ class AppGraph(
         schoolHome.releaseAll()
         appSettings.clear()
         browser.showAll()
-        kiosk.stop()
         guarding?.cancel()
+        kiosk.stop()
+        standardApps.clear()
         fileGuard.open()
         settingsGuard.open()
         reset.forget()
@@ -787,6 +824,7 @@ class AppGraph(
      * goes, the app from before comes back.
      */
     fun setScreenLocked(locked: Boolean) {
+        if (locked) projector.disconnect()
         if (locked) rememberApp()
         kiosk.setScreenLocked(locked)
         if (locked) showHome()

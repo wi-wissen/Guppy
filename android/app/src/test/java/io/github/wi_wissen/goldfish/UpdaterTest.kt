@@ -20,6 +20,7 @@ import io.github.wi_wissen.goldfish.apps.Packages
 import io.github.wi_wissen.goldfish.apps.SchoolDownloads
 import io.github.wi_wissen.goldfish.apps.SchoolNetwork
 import io.github.wi_wissen.goldfish.apps.SigningBlock
+import io.github.wi_wissen.goldfish.apps.StandardApps
 import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
@@ -322,17 +323,17 @@ class UpdaterTest {
         assertEquals(AppResult.NO_SERVER, without.result())
     }
 
-    /** [stored]: android.json on the tablet, null: there is none. */
-    private suspend fun dropped(stored: String?, kiosk: Set<String> = emptySet()): Set<String> {
+    /** [stored]: android.json on the tablet, null: something stored is damaged. */
+    private suspend fun dropped(stored: String?, kiosk: Set<String> = emptySet(), also: List<String> = emptyList()): Set<String> {
         packages.present.clear()
         packages.ours.clear()
-        for (name in listOf("org.example.app", "org.example.other", "com.android.chrome", "own")) {
+        for (name in listOf("org.example.app", "org.example.other", "com.android.chrome", "own") + also) {
             packages.present[name] = PackageFacts(name, 1, "1", setOf(SIGNER))
         }
-        packages.ours += listOf("org.example.app", "org.example.other", "own")
+        packages.ours += listOf("org.example.app", "org.example.other", "own") + also
         val before = packages.present.keys.toSet()
         val config = {
-            stored?.let { GoldfishConfig.parse(ConfigFile.ANDROID, it.toByteArray()).getOrNull() as? AndroidConfig }
+            stored?.let { GoldfishConfig.parse(ConfigFile.ANDROID, it.toByteArray()).getOrNull() as? AndroidConfig }?.let(StandardApps::resolve)
         }
         DroppedApps(packages, config, { kiosk }, "own").remove()
         return before - packages.present.keys
@@ -347,8 +348,8 @@ class UpdaterTest {
     }
 
     @Test
-    fun `removes nothing without a list, nor an app of the kiosk`() = runTest {
-        for (stored in listOf(null, "", "{", """{"version": 1}""", """{"version": 1, "apps": [{"package": "x"}]}""")) {
+    fun `removes nothing while a file is damaged, nor an app of the kiosk`() = runTest {
+        for (stored in listOf(null, "", "{", """{"version": 1, "apps": [{"package": "x"}]}""")) {
             assertEquals(stored, emptySet<String>(), dropped(stored))
         }
         val both = """["org.example.app", "org.example.other"]"""
@@ -359,6 +360,16 @@ class UpdaterTest {
         packages.present["org.example.other"] = PackageFacts("org.example.other", 1, "1", setOf(SIGNER))
         updater("").run()
         assertTrue("org.example.other" in packages.present)
+    }
+
+    @Test
+    fun `an app of the standard list goes when it is not wanted any more`() = runTest {
+        val standard = listOf("org.fossify.math", "org.akanework.gramophone")
+        val others = setOf("org.example.app", "org.example.other")
+        assertEquals("no list of the school", others, dropped("""{"version": 1}""", also = standard))
+        assertEquals(others + "org.akanework.gramophone", dropped("""{"version": 1, "remove": ["music"]}""", also = standard))
+        assertEquals(setOf("org.example.other"), dropped("""{"version": 1, "add": [{"package": "org.example.app", "source": "fdroid"}]}""", also = standard))
+        assertEquals(others + standard, dropped("""{"version": 1, "apps": []}""", also = standard))
     }
 
     @Test

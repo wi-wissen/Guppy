@@ -128,6 +128,9 @@ class StartTile private constructor(
     constructor(label: String, inside: List<StartTile>) : this("", label, null, null, null, inside = inside)
 }
 
+/** "Auf Beamer zeigen" is there; [connected] names the projector that is in use. */
+data class ProjectorState(val connected: String? = null)
+
 data class StartState(
     val deviceName: String,
     val teacher: Boolean = false,
@@ -171,6 +174,7 @@ data class StartState(
     val lost: Boolean = false,
     /** The person was signed out without wanting it. */
     val cutOff: Boolean = false,
+    val projector: ProjectorState? = null,
 ) {
     val hasDrawer get() = allApps && !kiosk
 }
@@ -193,6 +197,7 @@ class StartActions(
     val androidShade: () -> Unit = {},
     val saveAgain: () -> Unit = {},
     val lostSeen: () -> Unit = {},
+    val projector: () -> Unit = {},
 )
 
 /**

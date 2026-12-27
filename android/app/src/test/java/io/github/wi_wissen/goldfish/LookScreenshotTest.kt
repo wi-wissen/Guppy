@@ -49,6 +49,7 @@ import io.github.wi_wissen.goldfish.ui.SettingsSection
 import io.github.wi_wissen.goldfish.ui.SettingsState
 import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
+import io.github.wi_wissen.goldfish.ui.ProjectorState
 import io.github.wi_wissen.goldfish.ui.StartState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -140,6 +141,10 @@ class LookScreenshotTest {
 
     @Test @Config(qualifiers = PORTRAIT, fontScale = 2f)
     fun startQuickLargeText() = openedShot("look-start-quick-large-text") { StartScreen(it, StartActions(), quickOpen = true) }
+
+    @Test fun startQuickProjector() = openedShot("look-start-quick-projector") {
+        StartScreen(it.copy(teacher = true, projector = ProjectorState("Epson R204")), StartActions(), quickOpen = true)
+    }
 
     private fun openedShot(name: String, content: @Composable (StartState) -> Unit) = compose.bothLooks(name) {
         content(start.copy(user = "mia.muster", controls = SETTINGS.controls, ownQuickSettings = true, backdrop = pictures.backdrop(Look().picture, isSystemInDarkTheme())))

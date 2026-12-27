@@ -84,6 +84,14 @@ internal fun QuickSettings(state: StartState, actions: StartActions, close: () -
             add { QuickTile(R.drawable.ic_rotation, stringResource(R.string.controls_rotation), if (rotates) on else off, rotates, it, change = actions.controls.rotates) }
         }
         if (state.canBeDark) add { QuickTile(R.drawable.ic_dark, stringResource(R.string.quick_dark), if (dark) on else off, dark, it, change = actions.dark) }
+        state.projector?.let { (connected) ->
+            add { modifier ->
+                QuickTile(R.drawable.ic_monitor, stringResource(R.string.projector_title), connected ?: off, connected != null, modifier, isButton = true) {
+                    close()
+                    actions.projector()
+                }
+            }
+        }
         if (state.files) {
             val person = state.user ?: stringResource(R.string.start_guest)
             val what = stringResource(if (state.user == null) R.string.files_sign_in else R.string.files_sign_out)

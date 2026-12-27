@@ -11,6 +11,9 @@ import android.view.Display
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.MonitorCoverActivity
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -19,10 +22,11 @@ import kotlinx.coroutines.launch
  */
 class Monitors(private val context: Context, private val graph: AppGraph) {
     private val displays = context.getSystemService(DisplayManager::class.java)
-    private var known: Int? = null
+    private val connected = MutableStateFlow(false)
+    val isConnected: StateFlow<Boolean> = connected.asStateFlow()
 
     fun start() {
-        known = displays.monitors().firstOrNull()?.displayId
+        connected.value = displays.monitors().isNotEmpty()
         displays.registerDisplayListener(
             object : DisplayManager.DisplayListener {
                 override fun onDisplayAdded(displayId: Int) = refresh()
@@ -34,9 +38,9 @@ class Monitors(private val context: Context, private val graph: AppGraph) {
     }
 
     private fun refresh() {
-        val before = known
-        known = displays.monitors().firstOrNull()?.displayId
-        if (known == null && before != null) stayCovered()
+        val before = connected.value
+        connected.value = displays.monitors().isNotEmpty()
+        if (before && !connected.value) stayCovered()
     }
 
     /** Android moves the apps of an unplugged monitor to the tablet, where they would lie over the lock page. */

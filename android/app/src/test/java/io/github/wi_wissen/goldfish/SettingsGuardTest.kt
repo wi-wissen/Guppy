@@ -1,8 +1,11 @@
 package io.github.wi_wissen.goldfish
 
 import android.os.UserManager
+import io.github.wi_wissen.goldfish.admin.AdminNotice
+import io.github.wi_wissen.goldfish.admin.AdminNotice.Page
 import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
+import io.github.wi_wissen.goldfish.admin.SystemPages
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -79,6 +82,36 @@ class SettingsGuardTest {
     }
 
     @Test
+    fun `settings of other parts of Android, but not of the apps on the start screen`() {
+        val gms = "com.google.android.gms"
+        val talkback = "com.google.android.marvin.talkback"
+        val pages = SystemPages(isPartOfAndroid = { it != "org.example.reader" }, isOnStartScreen = { it == "com.android.chrome" }, aids = { setOf(talkback) })
+        assertTrue(pages.isSetting(gms, "$gms.autofill.ui.settings.AutofillModernSettingsActivity"))
+        assertTrue(pages.isSetting(gms, "$gms.update.SystemUpdateActivity"))
+        assertTrue(pages.isSetting(gms, "$gms.auth.uiflows.addaccount.AccountIntroActivity"))
+        assertTrue(pages.isSetting("com.google.android.inputmethod.latin", "com.google.android.apps.inputmethod.latin.preference.SettingsActivity"))
+        assertTrue(pages.isSetting("com.android.storagemanager", "com.android.storagemanager.deletionhelper.DeletionHelperActivity"))
+        assertFalse("an aid", pages.isSetting(talkback, "com.android.talkback.TalkBackPreferencesActivity"))
+        assertFalse("its own, gone after the reset", pages.isSetting("com.android.chrome", "org.chromium.chrome.browser.settings.SettingsActivity"))
+        assertFalse("an app of the school", pages.isSetting("org.example.reader", "org.example.reader.SettingsActivity"))
+        val permissions = PermissionPages.PACKAGES.first()
+        assertTrue(pages.isSetting(permissions, "com.android.permissioncontroller.permission.ui.ManagePermissionsActivity"))
+        assertFalse("the question of an app", pages.isSetting(permissions, "com.android.permissioncontroller.permission.ui.GrantPermissionsActivity"))
+        assertFalse("the file dialog", pages.isSetting("com.google.android.documentsui", "com.android.documentsui.picker.PickActivity"))
+        assertFalse("printing", pages.isSetting("com.android.printspooler", "com.android.printspooler.ui.PrintActivity"))
+    }
+
+    @Test
+    fun `a notice of the admin throws nobody out of an app, the pages behind it do`() {
+        val dialog = "androidx.appcompat.app.AlertDialog"
+        val name = "com.android.settings.enterprise.ActionDisabledByAdminDialog"
+        val behind = "com.android.settings.applications.specialaccess.deviceadmin.DeviceAdminAdd"
+        // Both orders were seen on Android 11 and 16.
+        assertEquals(listOf(Page.DIALOG, Page.NOTICE, Page.NOTICE), AdminNotice().run { listOf(dialog, name, dialog).map(::judge) })
+        assertEquals(listOf(Page.NOTICE, Page.NOTICE, Page.SETTINGS, Page.DIALOG), AdminNotice().run { listOf(name, dialog, behind, dialog).map(::judge) })
+    }
+
+    @Test
     fun `pages of the app for permissions are told from its questions and from other apps`() {
         val permissions = PermissionPages.PACKAGES.first()
         val texts = mapOf(
@@ -95,7 +128,7 @@ class SettingsGuardTest {
         assertFalse("another app with the same title", pages.isPage("Default apps") { "org.example" })
         assertFalse(pages.isPage(null) { null })
         assertEquals("the admin is told what stays open", listOf("app_permissions"), pages.missing(36))
-        assertEquals(listOf("default_apps", "app_permissions", "safety_center_dashboard_page_title"), PermissionPages { null }.missing(36))
-        assertEquals("Android 11 has no such page", listOf("default_apps", "app_permissions"), PermissionPages { null }.missing(30))
+        assertEquals(listOf("default_apps", "app_permissions", "safety_center_dashboard_page_title"), PermissionPages({ null }).missing(36))
+        assertEquals("Android 11 has no such page", listOf("default_apps", "app_permissions"), PermissionPages({ null }).missing(30))
     }
 }

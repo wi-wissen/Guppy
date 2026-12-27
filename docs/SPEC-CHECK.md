@@ -63,6 +63,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Kiosk dauerhaft aus `android.json` | ✓ | `pupil.py`, auch nach einem Neustart |
 | Apps aus F-Droid und von fester Adresse, Signatur | ✓ | `apps.py` mit nachgestellten Servern |
 | Zufällige Wartezeit vor dem Laden | ○ | `UpdaterTest` durchläuft sie, prüft aber nicht, dass gewartet wird |
+| Standardliste, `add`, `remove`, `apps`; Rechte, doppelte Apps ausgeblendet, nicht von selbst im Kiosk | ○ | `StandardAppsTest`, `UpdaterTest`, `exam.py` mit nachgestellten Apps; Apps von Samsung und Xiaomi bleiben sichtbar bis zum echten Tablet |
 | Apps vom Schulserver | ○ | `school_apps.py`, `SchoolAppsTest`, `UpdaterTest`; siehe oben, Nr. 5 |
 | „Geräte-Einrichtung“ mit Passwort und allen genannten Seiten | ✓ | `StoreTest` (auch Bremse gegen Raten), Bilder aller Seiten; Ändern im Emulator nicht bedient |
 | Aus der Verwaltung entfernen | ✓ | `run.sh` „Remove from management“ |

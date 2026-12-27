@@ -11,6 +11,7 @@ import io.github.wi_wissen.goldfish.look.AppIcons
 import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.notices.Notices
 import io.github.wi_wissen.goldfish.store.DeviceSettings
+import io.github.wi_wissen.goldfish.ui.ProjectorState
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StartTile
 import io.github.wi_wissen.goldfish.ui.clockTime
@@ -65,6 +66,7 @@ class StartTiles(private val context: Context) {
             blocks = graph.blocks.active.value,
             settings = kiosk == null,
             canBeDark = graph.control.canSetNight,
+            projector = graph.projector.connected.value.let { if (it != null || graph.projector.isAvailable) ProjectorState(it) else null },
             browser = graph.catalog.browsers().firstOrNull(),
             first = settings.android.apps.count { own -> apps.any { it.packageName == own.packageName } },
         )

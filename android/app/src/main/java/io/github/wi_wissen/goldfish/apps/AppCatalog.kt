@@ -18,6 +18,7 @@ import android.provider.ContactsContract
 import android.provider.Settings
 import android.provider.UserDictionary
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.graphics.asImageBitmap
 import io.github.wi_wissen.goldfish.R
@@ -74,6 +75,9 @@ class AppCatalog(
     ).filter { it !in notOffered }
 
     fun isOffered(packageName: String): Boolean = packageName in offered()
+
+    fun aids(): Set<String> = context.getSystemService(AccessibilityManager::class.java)
+        ?.installedAccessibilityServiceList.orEmpty().map { it.resolveInfo.serviceInfo.packageName }.toSet() - notOffered - settingsPackage()
 
     /** What anybody finds on a start screen without a layout of the school. */
     fun offered(): List<String> =

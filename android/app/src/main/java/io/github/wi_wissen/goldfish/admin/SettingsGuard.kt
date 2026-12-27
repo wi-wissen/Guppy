@@ -90,6 +90,7 @@ class SettingsGuard(
             add(UserManager.DISALLOW_CONFIG_LOCALE)
             add(UserManager.DISALLOW_CONFIG_CREDENTIALS)
             add(UserManager.DISALLOW_APPS_CONTROL)
+            add(UserManager.DISALLOW_SET_WALLPAPER) // the app itself still may
             if (version >= Build.VERSION_CODES.TIRAMISU) add(UserManager.DISALLOW_CHANGE_WIFI_STATE)
             if (version >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) add(UserManager.DISALLOW_CONFIG_DEFAULT_APPS)
         }
