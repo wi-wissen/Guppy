@@ -14,6 +14,8 @@ if [ "${1:-}" != inside ]; then
 fi
 src=$2 key=$3 out=${4:-/tmp}
 python=${GUPPY_PYTHON:-python3} daemon=
+# What it does goes to its output: a hang on a build server is seen there.
+set -x
 hostname r900-07
 
 install -d /usr/lib/goldfish /usr/libexec/goldfish-classroom /etc/goldfish/config /run/sshd /run/dbus

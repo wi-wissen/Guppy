@@ -55,7 +55,7 @@ jobs:
           mkdir "$RUNNER_TEMP/device"
           ssh-keygen -q -t ed25519 -N "" -C test -f "$RUNNER_TEMP/device/key"
           sudo GUPPY_PYTHON=/usr/bin/python3 android/classroom/src/test/goldfish/device.sh \
-            "$PWD/goldfish-os" "$RUNNER_TEMP/device/key" "$RUNNER_TEMP/device" > "$RUNNER_TEMP/device/out.log" 2>&1 &
+            "$PWD/goldfish-os" "$RUNNER_TEMP/device/key" "$RUNNER_TEMP/device" < /dev/null > "$RUNNER_TEMP/device/out.log" 2>&1 &
           for _ in $(seq 30); do grep -qs "announced as r900-07" "$RUNNER_TEMP/device/goldfish-classroomd.log" && exit 0; sleep 1; done
           cat "$RUNNER_TEMP"/device/*.log
           exit 1
