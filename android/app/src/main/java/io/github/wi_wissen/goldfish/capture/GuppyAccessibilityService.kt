@@ -1,14 +1,28 @@
 package io.github.wi_wissen.goldfish.capture
 
 import android.accessibilityservice.AccessibilityService
+import android.graphics.Bitmap
+import android.view.Display
 import android.view.accessibility.AccessibilityEvent
+import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
+import io.github.wi_wissen.goldfish.classroom.Frame
+import io.github.wi_wissen.goldfish.graph
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
-/** Remote control and single pictures of the screen. It asks for no events. */
+/**
+ * Remote control, single pictures of the screen, and the note "Fernansicht aktiv" above every app. It asks for
+ * no events.
+ */
 class GuppyAccessibilityService : AccessibilityService() {
+    val injector = InputInjector(this)
+    private var overlay: ClassroomOverlay? = null
+
     override fun onServiceConnected() {
+        overlay = overlay ?: ClassroomOverlay(this, graph)
         current.value = this
     }
 
@@ -16,12 +30,50 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
+    /** The display somebody is working on: the one with the window in use. */
+    fun displayInUse(): Int {
+        val all = windowsOnAllDisplays
+        for (at in 0 until all.size()) {
+            if (all.valueAt(at).any { it.isFocused }) return all.keyAt(at)
+        }
+        return Display.DEFAULT_DISPLAY
+    }
+
     /** The package of the window in use, null if Android does not tell. */
     fun appInFront(): String? = rootInActiveWindow?.packageName?.toString()
 
     override fun onDestroy() {
         current.compareAndSet(this, null)
+        overlay?.close()
+        overlay = null
         super.onDestroy()
+    }
+
+    /** One picture of the screen, null if Android refuses. At most one a second. */
+    suspend fun takePicture(display: Int = Display.DEFAULT_DISPLAY): Frame? = suspendCancellableCoroutine { waiting ->
+        takeScreenshot(
+            display,
+            { it.run() },
+            object : TakeScreenshotCallback {
+                override fun onSuccess(screenshot: ScreenshotResult) {
+                    val frame = screenshot.hardwareBuffer.use { buffer ->
+                        val hardware = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
+                        val bitmap = hardware?.copy(Bitmap.Config.ARGB_8888, false)
+                        hardware?.recycle()
+                        bitmap?.run {
+                            val pixels = IntArray(width * height)
+                            getPixels(pixels, 0, width, 0, 0, width, height)
+                            Frame(pixels, width, height).also { recycle() }
+                        }
+                    }
+                    if (waiting.isActive) waiting.resume(frame)
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    if (waiting.isActive) waiting.resume(null)
+                }
+            },
+        )
     }
 
     companion object {

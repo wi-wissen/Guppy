@@ -40,6 +40,7 @@ class PolicyManager(
             USB_LOCK.forEach { failures.guarded(it) { control.setRestriction(it, true) } }
         }
         failures.guarded("user_control") { control.setUserControlDisabled(listOf(ownPackage)) }
+        failures.guarded("notifications") { control.allowOwnNotifications() }
         failures.guarded("home") { control.setAsHome(true) }
         failures.guarded("factory_reset_accounts") { applyFactoryResetProtection(settings.android) }
         failures.guarded("accessibility") { control.enableAccessibility() }
@@ -53,6 +54,13 @@ class PolicyManager(
         }
         state.policyFailures = failures
         return failures
+    }
+
+    /** Somebody changed the accessibility settings. */
+    fun keepAccessibility() {
+        if (!state.finished || !control.isDeviceOwner || control.isAccessibilityEnabled()) return
+        Log.w("Guppy", "the accessibility service was switched off")
+        mutableListOf<String>().guarded("accessibility") { control.enableAccessibility() }
     }
 
     /** The last step of the setup: from here on nobody gets in over USB. */

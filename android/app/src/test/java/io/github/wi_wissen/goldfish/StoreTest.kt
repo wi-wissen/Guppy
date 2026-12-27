@@ -140,6 +140,21 @@ class StoreTest {
     }
 
     @Test
+    fun `a changed admin password of the school server counts from then on`() {
+        store.fill(ConfigFile.DEVICE to DEVICE_JSON)
+        val own = store.passwordHash()
+        store.take(emptyMap(), null, passwordHash = null)
+        assertEquals(own, store.passwordHash())
+        // openssl passwd -6 -salt saltstring 'Hello world!'
+        val hash = "\$6\$saltstring\$svn8UoSVapNtMuq1ukKS4tPQd8iKwSMHWjl/O817G3uBnIFNjnQJuesI68u4OTLiBFdcbYEdFCoEOfaS35inz1"
+        store.take(emptyMap(), null, hash)
+        val auth = AdminAuth(state, store::passwordHash, { 1 }, { 0 })
+        assertEquals(AdminAuth.Result.Wrong, auth.check("hello world!"))
+        assertEquals(AdminAuth.Result.Ok, auth.check("Hello world!"))
+        assertFalse("damaged", PasswordHash.verify("Hello world!", hash.dropLast(1)))
+    }
+
+    @Test
     fun `without a stored password nobody gets in`() {
         assertEquals(AdminAuth.Result.Wrong, AdminAuth(state, { null }, { 1 }, { 0 }).check(""))
     }

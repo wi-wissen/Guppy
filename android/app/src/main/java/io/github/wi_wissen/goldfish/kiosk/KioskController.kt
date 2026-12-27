@@ -21,6 +21,8 @@ data class ScreenRule(
     val kioskUntil: Long? = null,
     /** The page "screen locked" is up. */
     val screenLocked: Boolean = false,
+    /** The teacher's screen fills this one. It stands above the lock page. */
+    val showing: Boolean = false,
     /** The reset is running behind its cover. */
     val covered: Boolean = false,
 ) {
@@ -28,7 +30,7 @@ data class ScreenRule(
     val pinned: Boolean get() = kiosk != null || held || covered
 
     /** The home screen shows a page that must not be left. */
-    val held: Boolean get() = screenLocked
+    val held: Boolean get() = screenLocked || showing
 }
 
 /**
@@ -75,6 +77,9 @@ class KioskController(
 
     @Synchronized
     fun setScreenLocked(locked: Boolean) = update(rule.value.copy(screenLocked = locked))
+
+    @Synchronized
+    fun setShowing(showing: Boolean) = update(rule.value.copy(showing = showing))
 
     @Synchronized
     fun setCovered(covered: Boolean) = update(rule.value.copy(covered = covered))

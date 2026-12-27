@@ -3,9 +3,30 @@ package io.github.wi_wissen.goldfish
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.wi_wissen.goldfish.classroom.Block
+import io.github.wi_wissen.goldfish.classroom.Frame
+import io.github.wi_wissen.goldfish.classroom.ShowMode
+import io.github.wi_wissen.goldfish.classroom.ShownPicture
+import io.github.wi_wissen.goldfish.classroom.Sign
+import io.github.wi_wissen.goldfish.ui.MissingRight
+import io.github.wi_wissen.goldfish.ui.NewPasswordScreen
+import io.github.wi_wissen.goldfish.ui.RebootNotice
+import io.github.wi_wissen.goldfish.ui.ServerView
+import io.github.wi_wissen.goldfish.ui.ShownScreen
+import io.github.wi_wissen.goldfish.ui.ShownWindow
+import io.github.wi_wissen.goldfish.ui.SignMenu
+import io.github.wi_wissen.goldfish.ui.ViewedPill
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -24,6 +45,7 @@ import io.github.wi_wissen.goldfish.ui.AdminState
 import io.github.wi_wissen.goldfish.ui.AppRow
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
+import io.github.wi_wissen.goldfish.ui.DesktopScreen
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.KioskChoice
 import io.github.wi_wissen.goldfish.ui.LockScreen
@@ -35,6 +57,7 @@ import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StartTile
 import io.github.wi_wissen.goldfish.ui.StuckScreen
+import io.github.wi_wissen.goldfish.ui.WithoutDrivesScreen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -103,6 +126,7 @@ class ScreenshotTest {
             R.string.rule_usb, R.string.rule_install, R.string.rule_uninstall,
         ).map { it to true },
         recovery = FactoryResetProtection.NO_ACCOUNTS,
+        server = ServerView("r12-01", "ABCD EFGH IJKL MNOP"),
         lastReset = "28.12.2026, 07:52" to null,
         test = mapOf(
             TestItem.DEVICE_OWNER to TestResult(TestVerdict.OK), TestItem.CAPTURE to TestResult(TestVerdict.OK),
@@ -119,7 +143,26 @@ class ScreenshotTest {
         StartScreen(start.copy(kiosk = true, kioskUntil = "10:30", apps = start.apps.take(2), bookmarks = emptyList()), StartActions())
     }
 
-    @Test fun startTeacher() = shot("start-teacher") { StartScreen(start.copy(teacher = true, lockMissing = true), StartActions()) }
+    private val desktop = start.copy(desktop = true, files = true, user = "mia.muster", blocks = setOf(Block.INTERNET), pinned = 4)
+
+    @Test fun desktop() = shot("desktop") { DesktopScreen(desktop, StartActions()) }
+
+    @Test
+    @Config(qualifiers = TABLET_DARK)
+    fun desktopMenu() = shot("desktop-menu-dark") { DesktopScreen(desktop.copy(user = null), StartActions(), menuOpen = true) }
+
+    @Test
+    fun desktopMenuFindsApps() {
+        val opened = mutableListOf<String>()
+        compose.setContent { GuppyTheme { DesktopScreen(desktop, StartActions(openApp = opened::add), menuOpen = true) } }
+        compose.onNodeWithText("Apps suchen").performTextInput("geo")
+        compose.onNodeWithText("Kamera").assertDoesNotExist()
+        compose.onNodeWithText("GeoGebra").performClick()
+        assertEquals(listOf("org.example.geogebra"), opened)
+        compose.onNodeWithText("GeoGebra").assertDoesNotExist()
+    }
+
+    @Test fun startTeacher() = shot("start-teacher") { StartScreen(start.copy(teacher = true, lockMissing = true, classroom = true), StartActions()) }
 
     @Test fun startEmpty() = shot("start-empty") { StartScreen(start.copy(apps = emptyList(), bookmarks = emptyList()), StartActions()) }
 
@@ -142,6 +185,8 @@ class ScreenshotTest {
 
     @Test fun broken() = shot("broken") { BrokenScreen {} }
 
+    @Test fun withoutDrives() = shot("files-without-drives") { WithoutDrivesScreen("Frau Beyer", null, {}, {}) }
+
     @Test fun stuck() = shot("stuck") { StuckScreen({}, {}) }
 
     @Test fun login() = shot("login") { LoginScreen(false, LoginMessage.Wrong, {}, {}) }
@@ -159,8 +204,87 @@ class ScreenshotTest {
     @Config(qualifiers = TABLET_DARK)
     fun loginDark() = shot("login-wait-dark") { LoginScreen(false, LoginMessage.Wait("0:27"), {}, {}) }
 
+    private fun picture(): Frame {
+        val width = 1280
+        val height = 800
+        val pixels = IntArray(width * height) { i ->
+            val x = i % width
+            val y = i / width
+            if (y < 90) 0xFFF5821F.toInt() else if ((x / 80 + y / 80) % 2 == 0) 0xFFF2F4F8.toInt() else 0xFFDDE3EE.toInt()
+        }
+        return Frame(pixels, width, height)
+    }
+
+    private fun above(content: @Composable () -> Unit): @Composable () -> Unit = {
+        Box {
+            StartScreen(start.copy(blocks = setOf(Block.INTERNET, Block.WEBFILTER, Block.LOCALSEND)), StartActions())
+            Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) { content() }
+        }
+    }
+
+    @Test fun viewed() = shot("classroom-viewed", above {
+        ViewedPill(false, Sign.QUESTION) {}
+        SignMenu(Sign.QUESTION, setOf(Block.INTERNET, Block.WEBFILTER, Block.DRIVES, Block.LOCALSEND, Block.STORAGE, Block.MEDIA)) {}
+    })
+
+    @Test
+    @Config(qualifiers = TABLET_DARK)
+    fun controlled() = shot("classroom-controlled-dark", above {
+        RebootNotice(42)
+        ViewedPill(true, null) {}
+        SignMenu(null, emptySet()) {}
+    })
+
+    @Test fun shownFull() = shot("classroom-shown") { ShownScreen(ShownPicture(picture(), ShowMode.FULLSCREEN, "r204-00")) }
+
+    @Test fun shownWindow() = shot("classroom-shown-window") {
+        Box {
+            StartScreen(start, StartActions())
+            Box(Modifier.align(Alignment.CenterEnd).size(560.dp, 398.dp)) {
+                ShownWindow(ShownPicture(picture(), ShowMode.WINDOW, "r204-00"), Modifier) {}
+            }
+        }
+    }
+
+    @Test
+    fun signs() {
+        val raised = mutableListOf<Sign?>()
+        compose.setContent { GuppyTheme { SignMenu(Sign.DONE, emptySet(), raised::add) } }
+        compose.onNodeWithText("Bitte langsamer").performClick()
+        compose.onNodeWithText("Fertig").performClick()
+        assertEquals("the second takes the raised one back", listOf(Sign.SLOWER, null), raised)
+    }
+
     private fun page(section: AdminSection, name: String = "admin-${section.name.lowercase()}") =
         shot(name) { AdminScreen(admin, object : AdminActions {}, section) }
+
+    @Test fun adminServer() = page(AdminSection.SERVER)
+
+    @Test fun adminMissingRights() = shot("admin-missing-rights") {
+        AdminScreen(admin.copy(missing = MissingRight.entries, recovery = FactoryResetProtection.ACTIVE), object : AdminActions {}, AdminSection.PROTECTION)
+    }
+
+    @Test
+    fun pairingComparesTheCode() {
+        val pairs = mutableListOf<String>()
+        val actions = object : AdminActions {
+            override suspend fun inspectServer(address: String) = if (address == "r12-01") "ABCD EFGH IJKL MNOP" to null else null to "Der Schulserver ist nicht erreichbar."
+            override suspend fun pairServer(password: CharArray): String? { pairs += password.concatToString(); return null }
+        }
+        compose.setContent { GuppyTheme { AdminScreen(admin.copy(server = ServerView()), actions, AdminSection.SERVER) } }
+        val address = compose.onNodeWithText("Name oder Adresse des Servers")
+        address.performTextInput("r12-01")
+        compose.onNodeWithText("Verbinden").performClick()
+        compose.onNodeWithText("ABCD EFGH IJKL MNOP").assertExists()
+        save("admin-server-compare")
+        compose.onNodeWithText("Admin-Passwort").performTextInput("server password")
+        compose.onAllNodesWithText("Verbinden").onLast().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("server password"), pairs)
+        compose.onNodeWithText("ABCD EFGH IJKL MNOP").assertDoesNotExist()
+    }
+
+    @Test fun newPassword() = shot("files-new-password") { NewPasswordScreen(false, null, {}) {} }
 
     @Test fun adminDevice() = page(AdminSection.DEVICE)
     @Test fun adminWifi() = page(AdminSection.WIFI)

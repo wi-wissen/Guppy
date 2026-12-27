@@ -106,6 +106,28 @@ class PupilServiceTest {
     }
 
     @Test
+    fun `lock and kiosk that the app changed itself`() {
+        // The app started its service anew while the lock page and a kiosk were there.
+        service.lockChanged(true)
+        service.kioskChanged(listOf("org.example.maths"))
+        val teacher = Teacher()
+        val state = teacher.state("locked", true)
+        assertEquals(listOf("org.example.maths"), state["kiosk"])
+        teacher.say("""{"cmd":"unlock"}""")
+        assertEquals("locked false", device.next())
+        teacher.state("locked", false)
+        // Locked, then opened by the tablet: the switch works at once.
+        teacher.say("""{"cmd":"lock"}""")
+        assertEquals("locked true", device.next())
+        teacher.state("locked", true)
+        service.lockChanged(false)
+        teacher.state("locked", false)
+        teacher.say("""{"cmd":"lock"}""")
+        assertEquals("locked true", device.next())
+        teacher.state("locked", true)
+    }
+
+    @Test
     fun `reset, kiosk and restart`() {
         val teacher = Teacher()
         teacher.say("""{"cmd":"reset"}""")
@@ -194,8 +216,59 @@ class PupilServiceTest {
         assertEquals("locked false", device.next())
         client.key(true, 'x'.code)
         assertEquals("Text(text=x)", device.next())
+        // The teacher's screen in full screen takes the input away like the lock, as on Goldfish OS.
+        teacher.say("""{"cmd":"show","mode":"fullscreen"}""")
+        teacher.state("shown", "fullscreen")
+        assertFalse(service.state.value.controlled)
+        client.key(true, 'y'.code)
+        client.pointer(1, 100, 200)
+        client.pointer(0, 100, 200)
+        Thread.sleep(1000)
+        teacher.say("""{"cmd":"show","mode":"off"}""")
+        teacher.state("shown", "")
+        client.key(true, 'z'.code)
+        assertEquals("Text(text=z)", device.next())
         connection.close()
         eventually("no view") { service.state.value.takeIf { !it.controlled && it.capture != CaptureDemand.FULL } }
+    }
+
+    @Test
+    fun `the device setup is neither seen nor controlled`() {
+        val teacher = Teacher()
+        teacher.say("""{"cmd":"pictures","on":true}""")
+        val frames = LinkedBlockingQueue<Frame>()
+        val connection = connect("view control")
+        val client = RfbClient(connection.input, connection.output, Pictures, frames::add)
+        thread(isDaemon = true) { try { client.run() } catch (_: java.io.IOException) { } }
+        eventually("controlled") { service.state.value.takeIf { it.controlled } }
+        val before = Pictures.screen(1280, 800, 3)
+        service.offerFrame(before)
+        assertTrue(Pictures.difference(frames.poll(5, TimeUnit.SECONDS)!!, before) < 3)
+        val neutral = Frame(IntArray(1280 * 800) { 0xFF1B2B4B.toInt() }, 1280, 800)
+
+        service.setPrivate(true)
+        teacher.state("picture", "private")
+        assertFalse(service.state.value.controlled)
+        val setup = Pictures.screen(1280, 800, 5)
+        service.offerFrame(setup)
+        eventually("the neutral picture") { frames.poll()?.takeIf { Pictures.difference(it, neutral) < 3 } }
+        client.key(true, 'y'.code)
+        client.pointer(1, 100, 200)
+        client.pointer(0, 100, 200)
+
+        // Closed: a picture of the setup that comes late is not shown, the last one of the time after is.
+        service.setPrivate(false)
+        service.offerFrame(setup)
+        val after = Pictures.screen(1280, 800, 7)
+        service.offerFrame(after)
+        assertFalse("still private", service.state.value.controlled)
+        val seen = ArrayList<Frame>()
+        eventually("the screen again") { frames.poll()?.also(seen::add)?.takeIf { Pictures.difference(it, after) < 3 } }
+        assertTrue("the setup was never sent", seen.none { Pictures.difference(it, setup) < 3 })
+        teacher.state("picture", "ok")
+        client.key(true, 'z'.code)
+        assertEquals("Text(text=z)", device.next())
+        connection.close()
     }
 
     @Test

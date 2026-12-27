@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.reset.ResetAttempts
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -51,6 +52,13 @@ class E2eReceiver : BroadcastReceiver() {
                 graph.kiosk.endTemporary()
                 graph.showHome()
             }
+            "sign_in" -> return graph.files.signIn(
+                graph.files.services.first(),
+                intent.getStringExtra("user")!!,
+                intent.getStringExtra("password")!!.toCharArray(),
+            ).let { if (it is SignInAnswer.Refused) graph.context.resources.getResourceEntryName(it.text) else null }
+            "sign_out" -> return if (graph.files.signOut()) null else "busy"
+            "look" -> return graph.files.look.value?.let { "${it.style} ${it.wallpaper}" }
             "install" -> {
                 val apk = File(intent.getStringExtra("file")!!)
                 graph.packages.install(apk, graph.packages.inspect(apk) ?: return "not an APK")
@@ -82,7 +90,11 @@ class E2eReceiver : BroadcastReceiver() {
             .put("missing_rules", JSONArray(PolicyManager.ALL.filterNot(graph.policies::isActive)))
             .put("accessibility", GuppyAccessibilityService.instance.value != null)
             .put("lock_task", lockTask)
+            .put("failed_logins", graph.state.failedLogins)
             .put("locked_page", graph.kiosk.screen.value.held)
+            .put("sent", E2eFieldActivity.sent)
+            .put("clicks", E2eFieldActivity.clicks)
+            .put("shown_pixel", graph.pupil.service.value?.shown?.value?.frame?.let { "%08x".format(it.pixels[it.pixels.size / 2]) })
             .put("usb", prefs(graph.context).getString("usb_evidence", ""))
             .toString()
     }

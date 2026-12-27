@@ -1,12 +1,14 @@
 package io.github.wi_wissen.goldfish.store
 
 import android.util.AtomicFile
+import io.github.wi_wissen.goldfish.classroom.DeviceKey
 import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.ConfigModel
 import io.github.wi_wissen.goldfish.config.DesktopConfig
 import io.github.wi_wissen.goldfish.config.DeviceConfig
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
+import io.github.wi_wissen.goldfish.config.NetdrivesConfig
 import io.github.wi_wissen.goldfish.config.NetworkConfig
 import java.io.File
 import java.io.IOException
@@ -19,6 +21,7 @@ class DeviceSettings(
     val android: AndroidConfig,
     val network: NetworkConfig?,
     val desktop: DesktopConfig?,
+    val netdrives: NetdrivesConfig? = null,
 )
 
 /**
@@ -51,6 +54,43 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
                 if (!temporary.renameTo(wallpaper)) throw IOException("wallpaper not replaced")
             }
             passwordFile.write(passwordHash.toByteArray())
+        }
+    }
+
+    /** The SSH key with which this tablet proves who it is. Made once. */
+    fun deviceKey(): DeviceKey = synchronized(lock) {
+        val file = AtomicFile(File(dir, "device-key.sealed"))
+        val stored = file.readOrNull()?.let { runCatching { DeviceKey(box.open(it)) }.getOrNull() }
+        stored ?: DeviceKey.generate().also {
+            dir.mkdirs()
+            file.write(box.seal(it.seed))
+        }
+    }
+
+    /** Something small that must not lie readable on the tablet. */
+    fun secret(name: String): ByteArray? = synchronized(lock) {
+        val sealed = AtomicFile(File(dir, "$name.secret")).readOrNull() ?: return null
+        try {
+            box.open(sealed)
+        } catch (_: GeneralSecurityException) {
+            null
+        }
+    }
+
+    fun putSecret(name: String, content: ByteArray) = synchronized(lock) {
+        dir.mkdirs()
+        AtomicFile(File(dir, "$name.secret")).write(box.seal(content))
+    }
+
+    /**
+     * Changed settings of the school server, already checked. The wallpaper goes with desktop.json. A null
+     * [passwordHash] leaves the admin password as it is.
+     */
+    fun take(files: Map<ConfigFile, ByteArray>, picture: ByteArray?, passwordHash: String?) = synchronized(lock) {
+        if (passwordHash != null) passwordFile.write(passwordHash.toByteArray())
+        files.filterKeys { it != ConfigFile.ADMIN }.forEach { (file, content) -> put(file, content) }
+        if (ConfigFile.DESKTOP in files) {
+            if (picture == null) wallpaper.delete() else AtomicFile(wallpaper).write(picture)
         }
     }
 
@@ -96,7 +136,7 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
      */
     fun settings(): DeviceSettings? = synchronized(lock) {
         cached ?: run {
-            val used = listOf(ConfigFile.DEVICE, ConfigFile.ANDROID, ConfigFile.NETWORK, ConfigFile.DESKTOP)
+            val used = listOf(ConfigFile.DEVICE, ConfigFile.ANDROID, ConfigFile.NETWORK, ConfigFile.DESKTOP, ConfigFile.NETDRIVES)
             if (used.any { sealedFile(it).isFile && model(it) == null }) return null
             val device = model(ConfigFile.DEVICE) as? DeviceConfig ?: return null
             DeviceSettings(
@@ -104,6 +144,7 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
                 android = model(ConfigFile.ANDROID) as? AndroidConfig ?: AndroidConfig(),
                 network = model(ConfigFile.NETWORK) as? NetworkConfig,
                 desktop = model(ConfigFile.DESKTOP) as? DesktopConfig,
+                netdrives = model(ConfigFile.NETDRIVES) as? NetdrivesConfig,
             ).also { cached = it }
         }
     }

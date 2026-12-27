@@ -14,6 +14,9 @@ data class StepResult(val step: ResetStepId, val failures: List<String> = emptyL
 data class ResetReport(val time: Long, val steps: List<StepResult>) {
     val ok: Boolean get() = steps.all(StepResult::ok)
 
+    /** Files of the person before may still be there, so the tablet must not open. */
+    val leavesFiles: Boolean get() = steps.any { it.step == ResetStepId.STORAGE && !it.ok }
+
     fun toJson(): String = JSONObject()
         .put("time", time)
         .put(

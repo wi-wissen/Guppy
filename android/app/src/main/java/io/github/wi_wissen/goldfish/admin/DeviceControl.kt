@@ -19,6 +19,9 @@ interface DeviceControl {
     /** An empty list removes the policy. */
     fun setFactoryResetAccounts(accounts: List<String>): FactoryResetProtection
 
+    /** From Android 13 on an app needs a permission for that. */
+    fun allowOwnNotifications()
+
     fun setAsHome(active: Boolean)
     fun setKeyguardDisabled(disabled: Boolean)
 
@@ -51,6 +54,21 @@ interface DeviceControl {
     /** Turns the accessibility service on. Returns whether it already was. */
     fun enableAccessibility(): Boolean
     fun isAccessibilityEnabled(): Boolean
+
+    /** Leads everything outside the school network into nothing. Waits until that is in force. */
+    fun setInternetBlocked(blocked: Boolean): Boolean
+
+    /** Asks the block itself. */
+    fun internetBlockHolds(): Boolean
+
+    /** [action] runs whenever the block falls away, also when it was lifted. */
+    fun onInternetBlockLost(action: () -> Unit)
+
+    /** Pauses apps or lets them go on. Returns the installed ones for which Android refused. */
+    fun setSuspended(packages: List<String>, suspended: Boolean): List<String>
+
+    /** The managed configuration of an app: Boolean, Int, String or a list of String. */
+    fun setAppPolicy(packageName: String, values: Map<String, Any>)
 
     fun setUsbDebugging(active: Boolean)
     fun reboot()

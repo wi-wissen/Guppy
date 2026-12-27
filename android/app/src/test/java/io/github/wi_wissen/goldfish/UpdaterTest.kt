@@ -226,7 +226,7 @@ class UpdaterTest {
         server.createContext("/broken") { it.answer(500) }
         server.start()
         val base = "http://127.0.0.1:${server.address.port}"
-        val downloads = HttpDownloads()
+        val downloads = HttpDownloads(tlsOnly = false)
         val target = folder.root.resolve("x/file.apk")
         assertEquals("\"v1\"", downloads.file("$base/moved", target, null))
         assertTrue(target.readBytes().contentEquals(content))

@@ -1,0 +1,207 @@
+package io.github.wi_wissen.goldfish.server
+
+import android.content.Context
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.util.Log
+import io.github.wi_wissen.goldfish.AppGraph
+import io.github.wi_wissen.goldfish.BuildConfig
+import io.github.wi_wissen.goldfish.R
+import io.github.wi_wissen.goldfish.classroom.DeviceKey
+import io.github.wi_wissen.goldfish.classroom.SchoolServerFinder
+import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.config.ServerConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.time.Duration
+import java.time.Instant
+
+/** What "Geräte-Einrichtung" shows about the school server. */
+data class ServerStatus(
+    val name: String? = null,
+    val address: String = "",
+    val code: String = "",
+    val problem: ServerProblem? = null,
+    /** The server's admin password has a form this tablet cannot check. */
+    val keepsOldPassword: Boolean = false,
+)
+
+/** The permission of a signed-in teacher: a key made for this session and its certificate until midnight. */
+class TeacherPass(val user: String, val key: DeviceKey, val certificate: TeacherCertificate)
+
+/**
+ * The optional school server. Without `server.json` and without a pairing by hand nothing here runs, and a server
+ * that does not answer changes nothing.
+ */
+class ServerController(private val context: Context, private val graph: AppGraph) {
+    private val mutex = Mutex()
+    private val status = MutableStateFlow(ServerStatus())
+    val state: StateFlow<ServerStatus> = status.asStateFlow()
+
+    private val teacher = MutableStateFlow<TeacherPass?>(null)
+    val teacherPass: StateFlow<TeacherPass?> = teacher.asStateFlow()
+    private var session: SchoolSession? = null
+    private var ending: Job? = null
+
+    /** The update channel the server wants for this room. */
+    @Volatile
+    var channel: String? = null
+        private set
+
+    private var stored: ServerState = ServerState.EMPTY
+        get() {
+            if (field === ServerState.EMPTY) field = graph.config.secret(STATE)?.let(ServerState::parse) ?: ServerState.EMPTY
+            return field
+        }
+        set(value) {
+            field = value
+            graph.config.putSecret(STATE, value.toBytes())
+        }
+
+    val pairing: Pairing? get() = stored.pairing
+    val isUsed: Boolean get() = pairing != null || graph.config.model(ConfigFile.SERVER) != null
+
+    private fun sync(): ServerSync {
+        val name = checkNotNull(graph.config.settings()).device.name
+        return ServerSync(DeviceIdentity(graph.state.deviceId, name), ::find)
+    }
+
+    private fun show(problem: ServerProblem? = null) {
+        status.value = pairing?.let { ServerStatus(it.name, it.address, it.code, problem, stored.keepsOldAdminPassword) } ?: ServerStatus(problem = problem)
+    }
+
+    /** Pairs if `server.json` says so, reports this tablet and takes changed settings over. */
+    suspend fun run() = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            val config = graph.config.model(ConfigFile.SERVER) as? ServerConfig
+            if (config == null && pairing == null) return@withContext
+            val result = try {
+                sync().run(stored, config, inventory())
+            } catch (e: ServerException) {
+                show(e.problem)
+                return@withContext
+            }
+            stored = result.state
+            channel = result.updates
+            result.settings?.let { update ->
+                graph.config.take(update.files, update.wallpaper, update.adminPasswordHash)
+                stored = result.state.applied(update)
+                graph.applySettings()
+            }
+            result.problem?.let { Log.w("Guppy", "school server: ${it.problem}") }
+            show(result.problem?.problem)
+        }
+    }
+
+    private fun inventory(): Inventory {
+        val device = checkNotNull(graph.config.settings()).device
+        return Inventory(
+            room = device.room,
+            number = device.number,
+            teacher = device.role == DeviceRole.TEACHER,
+            model = Build.MODEL,
+            vendor = Build.MANUFACTURER,
+            version = "Guppy ${BuildConfig.VERSION_NAME}",
+            updates = channel ?: if (device.updates == "testing") "testing" else "stable",
+        )
+    }
+
+    // --- Pairing by hand
+
+    suspend fun inspect(address: String): Peer = withContext(Dispatchers.IO) { sync().inspect(address) }
+
+    suspend fun pair(peer: Peer, adminPassword: CharArray) {
+        mutex.withLock {
+            withContext(Dispatchers.IO) { stored = sync().pair(stored, peer, adminPassword) }
+            show()
+        }
+        run()
+    }
+
+    suspend fun unpair() = mutex.withLock {
+        endSession()
+        channel = null
+        stored = ServerState.EMPTY
+        show()
+    }
+
+    /** Before anybody asks: what is stored. */
+    fun load() = show()
+
+    // --- Persons
+
+    /** A person has signed in. For teachers with a school key this opens the classroom until midnight. */
+    fun begin(opened: SchoolSession) {
+        endSession()
+        session = opened
+        if (opened.person.role != Role.TEACHER) return
+        try {
+            val key = DeviceKey.generate()
+            val certificate = opened.teacherCertificate(key.publicKeyLine) ?: return
+            teacher.value = TeacherPass(opened.person.username, key, certificate)
+            ending = graph.scope.launch {
+                while (Instant.now() < certificate.validUntil) {
+                    delay(Duration.between(Instant.now(), certificate.validUntil).toMillis().coerceIn(1, 60_000))
+                }
+                dropPass()
+            }
+        } catch (e: ServerException) {
+            Log.w("Guppy", "no teacher permission: ${e.problem}")
+        }
+    }
+
+    private fun dropPass() {
+        if (teacher.value == null) return
+        teacher.value = null
+        graph.teacher.end()
+    }
+
+    fun endSession() {
+        ending?.cancel()
+        dropPass()
+        val open = session ?: return
+        session = null
+        graph.scope.launch(Dispatchers.IO) { runCatching { open.signOut() } }
+    }
+
+    // --- Finding
+
+    private fun find(timeoutMillis: Long): List<FoundServer> {
+        val multicast = context.applicationContext.getSystemService(WifiManager::class.java).createMulticastLock("guppy-server")
+        multicast.acquire()
+        try {
+            return SchoolServerFinder().find(timeoutMillis)
+        } finally {
+            multicast.release()
+        }
+    }
+
+    private companion object {
+        const val STATE = "server-state"
+    }
+}
+
+/** A sentence for "Geräte-Einrichtung" and the sign-in. */
+fun ServerProblem.text(): Int = when (this) {
+    ServerProblem.UNREACHABLE -> R.string.server_unreachable
+    ServerProblem.NOT_FOUND -> R.string.server_not_found
+    ServerProblem.WRONG_CERTIFICATE -> R.string.server_wrong_certificate
+    ServerProblem.WRONG_KEY -> R.string.server_wrong_key
+    ServerProblem.TWO_SERVERS -> R.string.server_two
+    ServerProblem.WRONG_PASSWORD -> R.string.login_wrong
+    ServerProblem.TOO_MANY_ATTEMPTS -> R.string.server_too_many
+    ServerProblem.NOT_PAIRED -> R.string.server_not_paired
+    ServerProblem.SIGNED_OUT -> R.string.drive_closed
+    ServerProblem.DENIED, ServerProblem.BAD_ANSWER -> R.string.server_refused
+    ServerProblem.NO_SERVER -> R.string.server_no_role
+    ServerProblem.BAD_SETTINGS -> R.string.server_bad_settings
+}

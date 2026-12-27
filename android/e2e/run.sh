@@ -13,6 +13,7 @@ APP=io.github.wi_wissen.goldfish
 : "${GUPPY_APK:?}" "${GUPPY_APK_NEXT:?}"
 OUT=${GUPPY_OUT:-e2e-out}
 mkdir -p "$OUT"
+KEYS=$(mktemp -d) # the school key of this run, thrown away afterwards
 passed=0 failed=0 complete=
 
 say() { printf '\n== %s\n' "$*"; }
@@ -22,8 +23,8 @@ bad() { failed=$((failed + 1)); printf 'FAIL  %s\n' "$1"; [ -z "${2:-}" ] || pri
 check() { local name=$1; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else bad "$name" "$*"; explain; fi; }
 # What was in front and what the app wrote, because nobody can look at the emulator afterwards.
 explain() {
-    sh_ dumpsys activity activities | grep -E -A2 'ResumedActivity|LockTaskController|mLockTaskModeTasks' | grep -v rootWasReset | head -14 | sed 's/^ */      | /'
-    sh_ "logcat -d -v time -s Guppy:* GuppyE2e:* AndroidRuntime:E ActivityTaskManager:E LockTaskController:* MediaProjectionManagerService:* MediaProjectionPermissionActivity:* WifiConfigManager:E" | tail -25 | cut -c1-260 | sed 's/^/      > /'
+    sh_ dumpsys activity activities | grep -E -A2 'ResumedActivity|mLockTaskModeTasks' | grep -v rootWasReset | head -9 | sed 's/^ */      | /'
+    sh_ "logcat -d -v time -s Guppy:* GuppyE2e:* AndroidRuntime:E ActivityTaskManager:I LockTaskController:* MediaProjectionManagerService:* MediaProjectionPermissionActivity:* ActivityManager:I" | grep -vE "ActivityManager.*(Start proc|Background|Slow|START|Flag|Displayed)" | grep -vE "beginning of" | grep -vE 'ProcessObserver|frozen apps|E2eReceiver|BIND_PLAY' | tail -60 | cut -c1-260 | sed 's/^/      > /'
 }
 # has <name> <text> <regular expression>
 has() { if grep -Eq -- "$3" <<<"$2"; then ok "$1"; else bad "$1" "no match for /$3/ in: $(head -c 600 <<<"$2")"; fi; }
@@ -80,6 +81,7 @@ wait_after_lock() {
 }
 
 finish_logs() {
+    rm -rf "$KEYS"
     timeout 60 adb logcat -d > "$OUT/logcat-end.txt" 2>/dev/null
     timeout 60 adb shell dumpsys device_policy > "$OUT/device_policy.txt" 2>/dev/null
     printf '\n%d checks passed, %d failed (API %s)\n' "$passed" "$failed" "${API:-?}" | tee "$OUT/summary.txt"
@@ -88,6 +90,18 @@ finish_logs() {
     [ -n "$complete" ] && [ "$failed" -eq 0 ] || exit 1
 }
 trap finish_logs EXIT
+# A process that died and came back must not stay unnoticed. Not every death leaves a line "FATAL", so the process is
+# compared as well; Android knows why it ended.
+alive_since() { living=$(pid); }
+no_crash() {
+    hasnot "$1: the app has not crashed" "$(sh_ "logcat -d -b crash -v brief" | grep -A12 wi_wissen)" 'FATAL|Fatal signal|>>> '
+    [ "$(pid)" = "$living" ] && { ok "$1: it is still the same process"; return; }
+    bad "$1: it is still the same process" "$living, now $(pid)"
+    sh_ dumpsys activity exit-info $APP | grep -vE '^ *$' | head -40 | cut -c1-240 | sed 's/^/      | /'
+    sh_ "logcat -d -b crash -v time" | tail -60 | cut -c1-240 | sed 's/^/      > /'
+    sh_ 'newest=$(ls -t /data/tombstones/* 2>/dev/null | grep -v "\.pb" | head -1); [ -n "$newest" ] && head -70 "$newest"' | cut -c1-200 | sed 's/^/      # /'
+    sh_ "logcat -d -v time" | grep -iE 'lowmemorykiller|lmkd|oom|has died|am_kill|libc *\(|DEBUG *\(' | tail -15 | cut -c1-240 | sed 's/^/      + /'
+}
 
 timeout 180 adb wait-for-device
 until_ 180 booted
@@ -138,24 +152,38 @@ has "finish refuses it" "$(finish)" 'result=2.*invalid_file'
 echo '{"version": 1, "room": "e2e", "number": "01"}' | send device.json
 echo '{"version": 1, "wifi": {"ssid": "AndroidWifi", "password": ""}}' | send network.json
 printf '{"version": 1, "kiosk": {"enabled": false, "packages": ["%s"]}}' "$VICTIM" | send android.json
+ssh-keygen -q -t ed25519 -N '' -C goldfish-classroom -f "$KEYS/school"
+python3 -c 'import json,sys; print(json.dumps({"version": 1, "private_key": open(sys.argv[1]).read()}))' "$KEYS/school" | send classroom.json
+echo '{"version": 1, "services": [{"name": "E2E", "drives": [{"name": "E2E", "url": "dav://10.0.2.2:8765/", "personal": true}]}]}' | send netdrives.json
 has "an unknown name is refused" "$(echo x | send other.json 2>&1)" 'Exception|rror'
 answer=$(status)
-for file in device admin network android; do has "$file.json is accepted" "$answer" "\"$file.json\":\{\"ok\":true"; done
+for file in device admin network android classroom netdrives; do has "$file.json is accepted" "$answer" "\"$file.json\":\{\"ok\":true"; done
 sh_ am start -n $APP/.HomeActivity >/dev/null; sleep 4; shot 01-setup
 
 traces() {
     adb shell "echo secret > /sdcard/Download/e2e.txt; mkdir -p /sdcard/Pictures/e2e; echo x > /sdcard/Pictures/e2e/a.jpg; echo x > /sdcard/Documents/b.txt"
+    # As many as a pupil may leave, so that deleting takes a moment.
+    adb shell 'i=0; while [ $i -lt 400 ]; do d=/sdcard/DCIM/e2e$((i % 40)); [ -d $d ] || mkdir -p $d; echo x > $d/$i.jpg; i=$((i + 1)); done'
     adb shell "mkdir -p /data/data/$VICTIM/files; echo secret > /data/data/$VICTIM/files/e2e-marker"
     adb shell "settings put system screen_brightness 3"
     check "traces are there" adb shell "test -f /sdcard/Download/e2e.txt && test -f /data/data/$VICTIM/files/e2e-marker"
 }
 traces_gone() {
-    has "$1: files are gone" "$(sh_ "find /sdcard/Download /sdcard/Pictures /sdcard/Documents -type f 2>/dev/null | grep -v /.thumbnails/")" '^$' 
+    has "$1: files are gone" "$(sh_ "find /sdcard/Download /sdcard/Pictures /sdcard/Documents /sdcard/DCIM -type f 2>/dev/null | grep -v /.thumbnails/")" '^$' 
     check "$1: app data are gone" adb shell "! test -e /data/data/$VICTIM/files/e2e-marker"
     hasnot "$1: brightness is back" "$(sh_ settings get system screen_brightness)" '^3$'
     local s; s=$(state)
     has "$1: every step worked" "$(field "$s" reset_failures)" '^\[\]$'
     [ "$(field "$s" reset_failures)" = "[]" ] || explain
+}
+
+# A new session begins with the sign-in of "Meine Dateien".
+to_start_screen() {
+    check "the sign-in is offered" until_ 30 on_top FilesActivity
+    sh_ input tap 20 400 # somebody is there; without a touch it would open again shortly after the start
+    sleep 1
+    sh_ input keyevent HOME
+    check "start screen in front" until_ 30 on_top HomeActivity
 }
 
 say "Finish"
@@ -177,7 +205,7 @@ has "every rule was accepted" "$(field "$s" policy_failures)" '^\[\]$'
 has "only the opened USB rule is missing" "$(field "$s" missing_rules)" "^\['no_debugging_features'\]$"
 hasnot "the status is closed" "$(status)" '"protocol"'
 has "the finish is closed" "$(finish)" 'result=0'
-check "start screen in front" until_ 30 on_top HomeActivity
+to_start_screen
 sleep 3; shot 03-start
 
 say "Protection"
@@ -237,11 +265,13 @@ do_ reset >/dev/null; sleep 1
 reset_again() { [ "$(field "$(state)" reset_time)" != "$before" ] && reset_done; }
 check "ran" until_ 180 reset_again
 traces_gone "on demand"
+to_start_screen
 
 say "The app dies in every reset"
 do_ crashed_resets >/dev/null
 crash
 until_ 60 again
+alive_since
 stuck() { local s; s=$(state); [ "$(field "$s" stuck)" = True ] && [ "$(field "$s" lock_task)" = 1 ] && on_top HomeActivity; }
 check "the tablet stays closed" until_ 60 stuck
 sleep 2; shot 05-stuck
@@ -251,6 +281,9 @@ check "still closed after home, back and settings" stuck
 do_ reset >/dev/null
 check "a reset that works opens it" until_ 180 kiosk_off
 check "and is complete" until_ 60 reset_done
+to_start_screen
+
+no_crash "before the restart"
 
 say "Restart"
 traces
@@ -269,13 +302,41 @@ has "still device owner" "$(field "$s" owner)" True
 has "configuration still there" "$(field "$s" name)" '^e2e-01$'
 accessible() { [ "$(field "$(state)" accessibility)" = True ]; }
 check "accessibility service is connected without a touch" until_ 60 accessible
-check "start screen in front" until_ 30 on_top HomeActivity
+alive_since
+to_start_screen
 sleep 2; shot 06-after-restart
 taken=$(do_ capture)
 has "a picture of the screen without a question" "$taken" '^true$'
 [ "$taken" = true ] || { shot 06-capture; explain; sh_ dumpsys media_projection | head -30; }
 sleep 2
 check "start screen in front again" until_ 20 on_top HomeActivity
+
+# with_python <script> [arguments...]: runs a script that prints the same lines, and counts them
+with_python() {
+    local answer wrong
+    answer=$(timeout 600 python3 "$(dirname "$0")/$1" "${@:2}" 2>&1)
+    printf '%s\n' "$answer"
+    passed=$((passed + $(grep -c '^ok ' <<<"$answer")))
+    wrong=$(grep -c '^FAIL ' <<<"$answer")
+    if grep -q '^Traceback' <<<"$answer"; then wrong=$((wrong + 1)); fi
+    failed=$((failed + wrong))
+    [ "$wrong" -eq 0 ] || explain
+}
+
+say "Meine Dateien"
+with_python files.py
+
+say "Classroom, after the restart"
+adb forward tcp:47100 tcp:47100 >/dev/null
+with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM"
+shot 07-after-classroom
+until_ 60 reset_done
+
+no_crash "after the restart"
+
+say "The app dies while the internet is blocked"
+with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" crash
+until_ 60 answers
 
 say "Update without data loss"
 timeout 60 adb push "$GUPPY_APK_NEXT" /sdcard/Download/next.apk >/dev/null 2>&1

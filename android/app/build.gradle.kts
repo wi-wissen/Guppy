@@ -54,7 +54,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Without the environment variables the result is app-release-unsigned.apk, which no
             // device installs. A debug signature would be a trap: it can never be updated.
             signingConfig = signingConfigs.findByName("release")
@@ -70,6 +70,14 @@ android {
         getByName("e2e") {
             kotlin.directories += "src/debug/java"
             manifest.srcFile("src/debug/AndroidManifest.xml")
+        }
+    }
+
+    packaging {
+        resources {
+            // The same names in several libraries. Nobody reads them on a tablet; licences: see README.
+            excludes += setOf("META-INF/DEPENDENCIES", "META-INF/INDEX.LIST", "META-INF/*.kotlin_module", "META-INF/versions/9/OSGI-INF/**")
+            pickFirsts += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
         }
     }
 
@@ -101,7 +109,11 @@ roborazzi {
 }
 
 dependencies {
+    implementation(project(":classroom"))
     implementation(project(":config"))
+    implementation(project(":drives"))
+    implementation(project(":server"))
+    implementation(libs.okhttp)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)

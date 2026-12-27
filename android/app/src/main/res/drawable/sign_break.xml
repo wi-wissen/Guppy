@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From Goldfish OS: classroom/icons/signs/io.github.wi_wissen.GoldfishOS.Classroom-sign-break-symbolic.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M2.5 6h6c.6 0 1 .4 1 1v.6c0 .3-.1.5-.3.7L5.2 12.2h3.3c.6 0 1 .4 1 .9s-.4.9-1 .9h-6c-.6 0-1-.4-1-1v-.6c0-.3.1-.5.3-.7l4-3.9H2.5c-.6 0-1-.4-1-.9s.4-.9 1-.9z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10.5 1h3.5c.4 0 .8.3.8.8v.4c0 .2-.1.4-.2.5l-2.3 2.3h1.8c.4 0 .7.3.7.7s-.3.7-.7.7h-3.6c-.4 0-.8-.3-.8-.8v-.4c0-.2.1-.4.2-.5l2.3-2.3h-1.7c-.4 0-.7-.3-.7-.7s.3-.7.7-.7z" />
+</vector>

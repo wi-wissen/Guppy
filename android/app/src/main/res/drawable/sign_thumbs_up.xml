@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From Goldfish OS: classroom/icons/signs/io.github.wi_wissen.GoldfishOS.Classroom-sign-thumbs-up-symbolic.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M2,7h1a1,1 0 0 1 1,1v6a1,1 0 0 1 -1,1h-1a1,1 0 0 1 -1,-1v-6a1,1 0 0 1 1,-1z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5 7.5l2.6-5.2c.3-.7 1-1.1 1.7-1 .9.2 1.4 1 1.3 1.9L10.2 6H13c1.1 0 2 .9 2 2 0 .2 0 .3-.1.5l-1.3 5c-.2.9-1 1.5-1.9 1.5H6c-.6 0-1-.4-1-1z" />
+</vector>

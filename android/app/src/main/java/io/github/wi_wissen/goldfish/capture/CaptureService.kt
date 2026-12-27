@@ -10,16 +10,19 @@ import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Log
 import android.view.Display
 import androidx.core.content.IntentCompat
 import io.github.wi_wissen.goldfish.R
+import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.graph
 
 /** Holds the running MediaProjection. Android wants a foreground service for that. */
@@ -27,6 +30,8 @@ class CaptureService : Service() {
     private val capture by lazy { graph.capture }
     private lateinit var thread: HandlerThread
     private lateinit var handler: Handler
+
+    @Volatile
     private var projection: MediaProjection? = null
     private var output: VirtualDisplay? = null
     private var reader: ImageReader? = null
@@ -88,18 +93,45 @@ class CaptureService : Service() {
     }
 
     private fun newReader(width: Int, height: Int): ImageReader =
-        ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2).apply {
+        ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3).apply {
             setOnImageAvailableListener({ source ->
                 try {
-                    source.acquireLatestImage()?.use { image ->
-                        capture.consumer?.invoke(image)
-                        capture.changes.tryEmit(Unit)
+                    if (ended) return@setOnImageAvailableListener
+                    val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
+                    pending?.close()
+                    pending = image
+                    // The last picture before the screen stands still must not get lost, so it waits.
+                    if (!waiting) {
+                        waiting = true
+                        handler.postDelayed(::deliver, (next - SystemClock.uptimeMillis()).coerceAtLeast(0))
                     }
                 } catch (e: IllegalStateException) {
                     Log.w("Guppy", "picture skipped: ${e.javaClass.simpleName}")
                 }
             }, handler)
         }
+
+    // Only touched on the capture thread.
+    private var pending: Image? = null
+    private var waiting = false
+    private var ended = false
+    private var next = 0L
+
+    private fun deliver() {
+        waiting = false
+        val image = pending ?: return
+        pending = null
+        next = SystemClock.uptimeMillis() + capture.minimumMs
+        val frame = try {
+            image.use {
+                val plane = it.planes[0]
+                Frame.fromRgba(plane.buffer, it.width, it.height, plane.rowStride)
+            }
+        } catch (_: IllegalStateException) {
+            return // the reader was closed after turning the tablet
+        }
+        if (projection != null) capture.deliver(frame)
+    }
 
     /** After turning the tablet the picture needs the new size. The projection itself goes on. */
     private fun fitToScreen() {
@@ -134,8 +166,15 @@ class CaptureService : Service() {
         getSystemService(DisplayManager::class.java).unregisterDisplayListener(screenChanges)
         output?.release()
         projection?.stop()
-        reader?.close()
         projection = null
+        // On its own thread: that one may just be copying a picture, and closing takes the memory away beneath it.
+        handler.post {
+            ended = true
+            pending?.close()
+            pending = null
+            reader?.close()
+            reader = null
+        }
         thread.quitSafely()
         capture.onStopped()
         super.onDestroy()
