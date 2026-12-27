@@ -194,9 +194,11 @@ def tests():
     check("and goes with the next reset", until(lambda: installed(good) is None, 90), installed(good))
     check("the others stay", (installed(free), installed(own)) == (2, 2), (installed(free), installed(own)))
     until(lambda: asked("E2eReceiver", "state").get("resetting") is False, 60)
-    until(lambda: asked("E2eReceiver", "state").get("missing_rules") == [], 30)
-    rules = asked("E2eReceiver", "state").get("missing_rules")
-    check("and every rule is back", rules == [], rules)
+
+    def missing():
+        """USB debugging stays open here, otherwise the test could not go on."""
+        return [it for it in asked("E2eReceiver", "state").get("missing_rules", ["no answer"]) if it != "no_debugging_features"]
+    check("and nobody else can install or remove anything", until(lambda: not missing(), 30), missing())
 
     print("\n== Guppy itself through the cache", flush=True)
     following = pathlib.Path(NEXT).read_bytes()
@@ -225,6 +227,11 @@ def tests():
 
 def rehearsal():
     """Everything that needs no tablet."""
+    check("Guppy's list", classmate(f"{web.BASE}/stable.json") == web.files[f"{web.BASE}/stable.json"])
+    web.offer(web.app(good, 7, maker))
+    later()
+    for name in ("stable.json", "guppy.apk"):
+        check(f"Guppy's next version, {name}", classmate(f"{web.BASE}/{name}") == web.files[f"{web.BASE}/{name}"])
     web.pause[0] = 1
     one_download(room_of_nine())
     web.files[GOOD] = web.app(good, 2, maker)
@@ -253,6 +260,12 @@ def main():
         web.internet()
         web.files[GOOD] = web.app(good, 1, maker)
         web.publish("2.0", free, 3, {3: web.app(free, 3, maker, "mips64"), 2: web.app(free, 2, maker, "x86_64")})
+        # The version of Guppy that is installed is the newest. Without any release the cache would remember for ten
+        # minutes that there is none, and the tablet would look for the next one itself.
+        released = b"PK\x03\x04 version 1"
+        web.files[f"{web.BASE}/guppy.apk"] = released
+        web.files[f"{web.BASE}/stable.json"] = json.dumps({
+            "version_code": 1, "url": f"{web.BASE}/guppy.apk", "sha256": hashlib.sha256(released).hexdigest()}).encode()
         start_school()
         hand_out(good, free, own)
         answer = upload(1)
