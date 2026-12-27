@@ -146,6 +146,46 @@ class ClassroomTest {
     }
 
     @Test
+    fun `what a colleague lifts does not come back after a restart`() {
+        val internet = RoomSwitch.Blocked(Block.INTERNET)
+        for (room in listOf(false, true)) {
+            val seats = if (room) listOf("21", "22") else listOf("11", "12")
+            val pupils = seats.map { Pupil(it) }.toMutableList()
+            val first = teacher(settle = 700)
+            pupils.forEach { first.device(it.name) }
+            // For one device, or for all: then the second teacher's switch of the room shows it as well.
+            if (room) first.setRoom(internet, true) else first.setDevice(pupils[0].name, internet, true)
+            pupils.take(if (room) 2 else 1).forEach { pupil -> first.device(pupil.name, "blocked") { Block.INTERNET in it.blocks } }
+            val second = teacher(settle = 2500)
+            pupils.forEach { second.device(it.name, "seen") { data -> data.connection == Connection.CONNECTED && data.kioskApps.isNotEmpty() } }
+            Thread.sleep(3000)
+            assertEquals(room, second.state.value.switches.getValue(internet).on)
+
+            first.setDevice(pupils[0].name, internet, false)
+            second.device(pupils[0].name, "lifted") { Block.INTERNET !in it.blocks }
+            assertFalse(second.state.value.switches.getValue(internet).on)
+            pupils[0].close()
+            second.device(pupils[0].name, "gone") { it.connection != Connection.CONNECTED }
+            pupils[0] = Pupil(seats[0], boot = "2")
+            second.device(pupils[0].name, "back") { it.connection == Connection.CONNECTED && it.mark == Mark.RESTARTED && it.kioskApps.isNotEmpty() }
+            first.device(pupils[0].name, "back") { it.connection == Connection.CONNECTED && it.mark == Mark.RESTARTED && it.kioskApps.isNotEmpty() }
+            Thread.sleep(500)
+            assertTrue("${pupils[0].device.calls}", pupils[0].device.calls.isEmpty())
+
+            if (room) {
+                // The other one still has it, and a restart is no way out of it.
+                first.close()
+                pupils[1].close()
+                second.device(pupils[1].name, "gone") { it.connection != Connection.CONNECTED }
+                pupils[1] = Pupil(seats[1], boot = "2")
+                second.device(pupils[1].name, "blocked again") { it.mark == Mark.RESTARTED && Block.INTERNET in it.blocks }
+            }
+            closeAll()
+            open.clear()
+        }
+    }
+
+    @Test
     fun `a restart is no way out, and new devices are marked`() {
         val first = Pupil("01")
         val teacher = teacher(settle = 700)

@@ -62,6 +62,8 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     private val seen = LinkedHashMap<String, Announced>()
     internal val devices = LinkedHashMap<String, Device>()
     private val flags = HashMap<String, HashMap<RoomSwitch, Boolean>>()
+    /** Switches of a room that only show what the devices had, until one is used. */
+    private val adoptedFlags = HashMap<String, HashSet<RoomSwitch>>()
     private val roomKiosk = HashMap<String, KioskWish>()
     private val touched = HashSet<String>()
     private var webfilter = settings.webfilter
@@ -139,6 +141,9 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
         /** What this tablet wants of the device alone; without an entry the switch of the room counts. */
         val want = HashMap<RoomSwitch, Boolean>()
 
+        /** Of these, what the device had before this tablet saw it: a colleague's, who may lift it again. */
+        val adopted = HashSet<RoomSwitch>()
+
         /** The same for the restriction to apps. */
         var wantKiosk: KioskWish? = null
 
@@ -150,10 +155,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
         val name: String get() = data.name
         val connected: Boolean get() = data.connection == Connection.CONNECTED
 
-        fun has(switch: RoomSwitch): Boolean = when (switch) {
-            RoomSwitch.Lock -> data.locked
-            is RoomSwitch.Blocked -> switch.block in data.blocks
-        }
+        fun has(switch: RoomSwitch): Boolean = data.has(switch)
 
         fun tell(vararg message: Pair<String, Any?>): Boolean {
             if (!connected) return false
@@ -386,6 +388,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
             shown = ShowMode.of(header["shown"]),
         )
         noteKiosk(device, before.kiosk, first)
+        if (!first) noteLifted(device, before)
         remember(device, header["macs"])
         val evaded = header["webfilter_closed"] as? Long ?: 0
         if (evaded > device.evaded && !first) mutableEvents.tryEmit(ClassroomEvent.WebfilterEvaded(device.name))
@@ -414,10 +417,26 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
             } else if (has && device.want[switch] == null && roomFlags()[switch] != true) {
                 // Switched on before this tablet saw it: it stays so after a restart, too.
                 device.want[switch] = true
+                device.adopted += switch
             }
         }
         val kiosk = restoreKiosk(device)
         if (again.isNotEmpty() || kiosk) mutableEvents.tryEmit(ClassroomEvent.Reapplied(device.name, again, kiosk))
+    }
+
+    /** What a colleague lifts must not come back after a restart only because this tablet had seen it. */
+    private fun noteLifted(device: Device, before: ClassroomDevice) {
+        for (switch in RoomSwitch.ALL) {
+            if (device.has(switch) || !before.has(switch)) continue
+            if (device.adopted.remove(switch)) device.want.remove(switch)
+            if (device.want[switch] == null && adoptedFlags[room]?.remove(switch) == true) {
+                roomFlags()[switch] = false
+                devices.values.filter { it.has(switch) && it.want[switch] == null }.forEach {
+                    it.want[switch] = true
+                    it.adopted += switch
+                }
+            }
+        }
     }
 
     /** A restriction this tablet has asked for; [until]: on the clock of [now]. */
@@ -462,7 +481,9 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
         val connected = devices.values.filter { it.connected && !it.fresh }
         for (switch in RoomSwitch.ALL) {
             val able = connected.filter { switch.feature in it.data.features }
-            roomFlags()[switch] = able.isNotEmpty() && able.all { it.has(switch) }
+            val on = able.isNotEmpty() && able.all { it.has(switch) }
+            roomFlags()[switch] = on
+            adoptedFlags.getOrPut(room) { HashSet() }.run { if (on) add(switch) else remove(switch) }
         }
         publish()
     }
@@ -475,8 +496,10 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     public fun setRoom(switch: RoomSwitch, on: Boolean): Unit = post {
         touched += room
         roomFlags()[switch] = on
+        adoptedFlags[room]?.remove(switch)
         for (device in devices.values) {
             device.want.remove(switch)
+            device.adopted -= switch
             command(device, switch, on)
         }
         publish()
@@ -486,6 +509,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     public fun setDevice(name: String, switch: RoomSwitch, on: Boolean): Unit = post {
         val device = devices[name] ?: return@post
         device.want[switch] = on
+        device.adopted -= switch
         command(device, switch, on)
     }
 
@@ -672,4 +696,9 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
 
         private fun rooms(names: List<String>) = names.filter(SHORT_NAME::matches).distinct().sorted()
     }
+}
+
+private fun ClassroomDevice.has(switch: RoomSwitch): Boolean = when (switch) {
+    RoomSwitch.Lock -> locked
+    is RoomSwitch.Blocked -> switch.block in blocks
 }
