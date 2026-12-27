@@ -1,0 +1,157 @@
+package io.github.wi_wissen.goldfish
+
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.wi_wissen.goldfish.capture.CapturePermissionActivity
+import io.github.wi_wissen.goldfish.capture.Handover
+import io.github.wi_wissen.goldfish.capture.ScreenCapture
+import io.github.wi_wissen.goldfish.classroom.Frame
+import io.github.wi_wissen.goldfish.config.ConfigFile
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.io.File
+import java.time.Duration
+
+@RunWith(AndroidJUnit4::class)
+@Config(application = TestApp::class)
+class TeacherTest {
+    private val app = ApplicationProvider.getApplicationContext<TestApp>()
+    private val graph = app.graph
+    private val key = File("../../shared/config-fixtures/valid/classroom-test-only-key.json").readText()
+
+    @Test
+    fun `the page of the classroom ends with the permission`() {
+        graph.state.finished = true
+        graph.config.fill(ConfigFile.DEVICE to TEACHER_JSON, ConfigFile.CLASSROOM to key)
+        app.device.isScreenLockSet = true
+        val page = Robolectric.buildActivity(TeacherActivity::class.java).setup()
+        val first = graph.teacher.classroom.value
+        assertNotNull(first)
+        assertFalse(page.get().isFinishing)
+
+        graph.teacher.end() // signed out, reset, midnight
+        val next = graph.teacher.open() // the next teacher is quicker than the page
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("nobody finds the room of the teacher before", page.get().isFinishing)
+        page.pause().stop().destroy()
+        assertNotSame(first, next)
+        assertEquals("the page before does not end the room of the next", next, graph.teacher.classroom.value)
+        graph.teacher.end()
+    }
+
+    @Test
+    fun `a colleague who stops watching does not end the show`() {
+        val capture = ScreenCapture(app) { true }
+        val frame = Frame(IntArray(1), 1, 1)
+        val got = mutableListOf<String>()
+        capture.use("show", 200) { got += "show" }
+        capture.use("feed", 60_000) { got += "feed" }
+        assertEquals("as often as the one in a hurry needs it", 200, capture.minimumMs)
+        capture.deliver(frame)
+        Thread.sleep(250)
+        capture.deliver(frame)
+        assertEquals(listOf("feed", "show", "show"), got.sorted())
+        capture.release("feed")
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(2))
+        assertEquals("nothing after it has gone", 1, got.count { it == "feed" })
+        assertNull("still recording", shadowOf(app).nextStoppedService)
+        capture.repeat("show")
+        assertEquals(3, got.count { it == "show" })
+        capture.release("show")
+        assertNotNull(shadowOf(app).nextStoppedService)
+    }
+
+    @Test
+    fun `the last change before the screen comes to rest arrives`() {
+        val capture = ScreenCapture(app) { true }
+        val frames = List(3) { Frame(IntArray(1), 1, 1) }
+        val got = mutableListOf<Frame>()
+        capture.use("show", 200) { got += it }
+        frames.forEach(capture::deliver) // faster than it wants them, as after a slow copy
+        assertEquals(listOf(frames[0]), got)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        assertEquals("the newest, once", listOf(frames[0], frames[2]), got)
+    }
+
+    @Test
+    fun `no pupil is asked whether the screen may be recorded`() = runBlocking {
+        val capture = ScreenCapture(app) { false }
+        assertFalse(capture.start())
+        assertFalse("nor in the device test", capture.probe())
+        assertNull(shadowOf(app).nextStartedActivity)
+        val asking = launch(start = CoroutineStart.UNDISPATCHED) { capture.start(mayAsk = true) }
+        assertEquals("a teacher who shows the screen is", CapturePermissionActivity::class.java.name, shadowOf(app).nextStartedActivity?.component?.className)
+        asking.cancel()
+    }
+
+    @Test
+    fun `an app that opens in the same moment does not keep the recording from starting`() = runBlocking {
+        val capture = ScreenCapture(app) { true }
+        val started = async(Dispatchers.Default) { capture.start() }
+        val pages = mutableListOf<String?>()
+        withTimeout(20_000) {
+            while (pages.size < 2) { // nobody answers the first one
+                shadowOf(app).nextStartedActivity?.let { pages += it.component?.className }
+                delay(20)
+            }
+        }
+        assertEquals(List(2) { CapturePermissionActivity::class.java.name }, pages)
+        assertTrue(capture.isAsking)
+        capture.onStarted()
+        assertTrue(started.await())
+        assertFalse("a page that comes to life later asks nobody", capture.isAsking)
+    }
+
+    @Test
+    fun `a picture is handed over once and then forgotten`() = runBlocking {
+        var handover: Handover<String>? = null
+        val got = async(start = CoroutineStart.UNDISPATCHED) { suspendCancellableCoroutine { handover = Handover(it) } }
+        val kept = checkNotNull(handover)
+        kept.give("picture")
+        kept.give("late")
+        assertEquals("picture", got.await())
+        assertTrue("Android may keep the callback for long", kept.isEmpty)
+
+        val left = async(start = CoroutineStart.UNDISPATCHED) { suspendCancellableCoroutine { handover = Handover(it) } }
+        left.cancelAndJoin()
+        assertTrue(checkNotNull(handover).isEmpty)
+    }
+
+    @Test
+    fun `disconnecting from the school server lasts, and nothing of it is left on a tablet given back`() = runBlocking {
+        graph.state.finished = true
+        graph.config.fill(
+            ConfigFile.DEVICE to DEVICE_JSON,
+            ConfigFile.SERVER to File("../../shared/config-fixtures/valid").listFiles()!!.first { it.name.startsWith("server") }.readText(),
+        )
+        assertTrue(graph.server.isUsed)
+        graph.server.unpair()
+        assertFalse("otherwise the next start would pair again", graph.server.isUsed)
+
+        File(app.filesDir, "setup-qr").mkdirs()
+        File(app.filesDir, "setup-qr/admin.json.sealed").writeText("left over")
+        graph.removeManagement()
+        assertFalse(File(app.filesDir, "setup-qr").exists())
+        assertFalse(File(app.filesDir, "config").exists())
+        assertNull(graph.server.pairing)
+    }
+}

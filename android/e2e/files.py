@@ -141,7 +141,7 @@ threading.Thread(target=http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Dav).
 
 check("nobody is signed in, no drive is shown", "No result" in shell(ROADS), shell(ROADS))
 answer = hook("sign_in", f"--es user {USER} --es password wrong")
-check("a wrong password is refused", answer == "SIGN_IN", answer)
+check("a wrong password is refused", answer == "drive_sign_in", answer)
 answer = hook("sign_in", f"--es user {USER} --es password {PASSWORD}")
 if check("sign-in", answer == "ok", answer):
     roots = shell(ROADS)

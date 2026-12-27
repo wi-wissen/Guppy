@@ -52,6 +52,11 @@ class LocalState(context: Context) {
         get() = prefs.getString("temporary_kiosk", null)?.let(TemporaryKiosk::parse)
         set(value) = prefs.edit(commit = true) { putString("temporary_kiosk", value?.toString()) }
 
+    /** Names this installation to the school server. Random, so it says nothing about the tablet. */
+    val deviceId: String
+        get() = prefs.getString("device_id", null) ?: java.util.UUID.randomUUID().toString().replace("-", "")
+            .also { id -> prefs.edit(commit = true) { putString("device_id", id) } }
+
     /** The boot and the ids of the blocks a teacher has set. */
     var blocks: Pair<Int, List<String>>?
         get() = prefs.getString("blocks", null)?.split(' ')?.let { parts ->
@@ -60,6 +65,16 @@ class LocalState(context: Context) {
         set(value) = prefs.edit(commit = true) {
             putString("blocks", value?.let { (listOf(it.first) + it.second).joinToString(" ") })
         }
+
+    /** The settings of the web filter while one is set. */
+    var webfilter: String?
+        get() = prefs.getString("webfilter", null)
+        set(value) = prefs.edit(commit = true) { putString("webfilter", value) }
+
+    /** The apps that have managed settings from here. */
+    var settledApps: Set<String>
+        get() = prefs.getStringSet("settled_apps", null)?.toSet().orEmpty()
+        set(value) = prefs.edit(commit = true) { putStringSet("settled_apps", value) }
 
     var screenLockToken: String?
         get() = prefs.getString("screen_lock_token", null)

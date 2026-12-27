@@ -58,6 +58,10 @@ interface DeviceControl {
     fun hideFullScreenNotice()
     fun isAccessibilityEnabled(): Boolean
 
+    /** A USB stick or memory card is in use at this moment. */
+    fun hasRemovableStorage(): Boolean
+    fun onStorageChanged(action: () -> Unit)
+
     /** Leads everything outside the school network into nothing. Waits until that is in force. */
     fun setInternetBlocked(blocked: Boolean): Boolean
 
@@ -70,8 +74,11 @@ interface DeviceControl {
     /** Pauses apps or lets them go on. Returns the installed ones for which Android refused. */
     fun setSuspended(packages: List<String>, suspended: Boolean): List<String>
 
-    /** The managed configuration of an app: Boolean, Int, String or a list of String. */
+    /** The managed configuration of an app: Boolean, Int, String or a list of String. Throws if Android does not keep it. */
     fun setAppPolicy(packageName: String, values: Map<String, Any>)
+
+    /** Opens every web address in [packageName], or no longer. */
+    fun setAsBrowser(packageName: String, active: Boolean)
 
     fun setUsbDebugging(active: Boolean)
     fun reboot()

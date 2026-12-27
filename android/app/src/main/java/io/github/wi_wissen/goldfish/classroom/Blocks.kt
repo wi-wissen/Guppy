@@ -2,6 +2,7 @@ package io.github.wi_wissen.goldfish.classroom
 
 import android.os.UserManager
 import android.util.Log
+import io.github.wi_wissen.goldfish.admin.AppSettings
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.store.LocalState
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +19,7 @@ class Blocks(
     private val control: DeviceControl,
     private val state: LocalState,
     private val bootCount: () -> Int,
+    private val apps: AppSettings,
     private val browsers: () -> List<String>,
     private val ownPackage: String,
     private val scope: CoroutineScope,
@@ -29,17 +31,23 @@ class Blocks(
     private var wanted = emptySet<Block>()
     private var guard: Job? = null
     private val watched by lazy { control.onInternetBlockLost(::internetLost) }
+    private val storageWatched by lazy { control.onStorageChanged(::lookAtStorage) }
 
     /** After the app itself started: what this boot set stays, what an earlier one set is lifted. */
     @Synchronized
     fun restore() {
         val saved = state.blocks
         val known = saved?.second.orEmpty().mapNotNull { id -> Block.entries.find { it.id == id } }.toSet()
+        val filter = state.webfilter
+        // The app has ended in the middle of setting or lifting it.
+        if (filter != null && Block.WEBFILTER !in known) runCatching { webfilter(false, null) }
         if (saved == null || saved.first == bootCount()) {
             wanted = known
             // Nothing is claimed about the internet before it is proven.
             current.value = known - Block.INTERNET
+            if (Block.WEBFILTER in known) set(Block.WEBFILTER, true, filter?.let(WebfilterSettings::parse))
             if (Block.INTERNET in known) guardInternet()
+            if (Block.STORAGE in known) lookAtStorage()
             return
         }
         known.forEach { set(it, false, null) }
@@ -63,7 +71,19 @@ class Blocks(
         wanted = if (inForce) wanted + block else wanted - block
         if (block == Block.INTERNET && inForce) guardInternet()
         remember()
-        return inForce
+        if (block == Block.STORAGE && inForce) lookAtStorage()
+        return block in current.value
+    }
+
+    /**
+     * Android refuses every stick that comes from now on, but one that is already in stays usable, and an app has no
+     * way to take it away. So the block is wanted, but claimed only when none is left.
+     */
+    @Synchronized
+    private fun lookAtStorage() {
+        storageWatched
+        if (Block.STORAGE !in wanted) return
+        current.value = if (control.hasRemovableStorage()) current.value - Block.STORAGE else current.value + Block.STORAGE
     }
 
     @Synchronized
@@ -125,31 +145,22 @@ class Blocks(
         return control.isRestricted(key)
     }
 
-    /** Chrome follows the lists. Other browsers know no such rule, so they pause while the filter is on. */
+    /** Some browsers follow the lists. Others know no such rule, so they pause while the filter is on. */
     private fun webfilter(on: Boolean, settings: WebfilterSettings?): Boolean {
-        val policy = if (on) ChromePolicy.of(settings ?: WebfilterSettings.DEFAULT) else null
-        control.setAppPolicy(CHROME, policy?.let(::values).orEmpty())
-        val others = browsers().filter { it != CHROME && it != ownPackage }
+        val wanted = if (on) settings ?: WebfilterSettings.DEFAULT else null
+        // Written down before it is set, so that [restore] also finds a filter whose setting broke off.
+        if (wanted != null) state.webfilter = wanted.toJson()
+        apps.setFilter(wanted?.let(ChromePolicy::of))
+        val others = browsers().filter { it !in AppSettings.FILTERED && it != ownPackage }
         val refused = control.setSuspended(others, on)
         check(refused.isEmpty() || !on) { "a browser without filter" }
+        if (!on) state.webfilter = null
         return on
-    }
-
-    /** https://chromeenterprise.google/policies/ */
-    private fun values(policy: ChromePolicy): Map<String, Any> = buildMap {
-        put("URLBlocklist", policy.urlBlocklist)
-        put("URLAllowlist", policy.urlAllowlist)
-        put("IncognitoModeAvailability", policy.incognitoModeAvailability)
-        policy.searchUrl?.let {
-            put("DefaultSearchProviderEnabled", true)
-            put("DefaultSearchProviderSearchURL", it)
-        }
     }
 
     companion object {
         private const val LOOK_MS = 10_000L
         private const val AGAIN_MS = 500L
-        const val CHROME = "com.android.chrome"
         const val LOCALSEND = "org.localsend.localsend_app"
     }
 }
