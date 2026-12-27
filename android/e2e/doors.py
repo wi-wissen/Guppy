@@ -76,6 +76,7 @@ def try_(action, extras="", component=""):
 
 
 opened = []
+owner = "?"
 say("Known ways")
 for action, extras in KNOWN:
     try_(action, extras)
@@ -90,17 +91,23 @@ for block in re.split(r"\n(?=      \S+:\n)", table[table.find("Non-Data Actions:
     packages = set(re.findall(r"\b[0-9a-f]+ ([\w.]+)/", block)) - {APP, "com.android.settings"}
     if packages and re.search("SETTING|PREFERENCE|MANAGE|CREDENTIAL|ROLE|WALLPAPER|ACCOUNT|PRINT|REQUEST_|PERMISSION|SAFETY|CONFIG|SETUP", action.group(1).upper()):
         seen.add(action.group(1))
-        if len(seen) < 160:
+        if "gms" not in action.group(1) and len(seen) < 260:  # those of Google's services are known
             try_(action.group(1))
 
-say("Settings of the keyboard and of Google's services")
-for component in re.findall(r"([\w.]+/[\w.$]*(?:Settings|Preference)[\w.$]*)", table):
-    package = component.split("/")[0]
-    if component in seen or package in (APP, "com.android.settings"):
+say("Settings of the keyboards and other parts of Android, page by page")
+pages = []
+for line in shell("ime list -a").splitlines():
+    if found := re.search(r"mSettingsActivityName=([\w.$]+)", line):
+        pages.append(f"{owner}/{found.group(1)}")
+    elif found := re.search(r"packageName=([\w.]+)", line):
+        owner = found.group(1)
+for package in re.findall(r"package:(\S+)", shell("pm list packages -s")):
+    if package in (APP, "com.android.settings", victim):
         continue
-    seen.add(component)
-    if len(seen) < 220:
-        try_("", component=component)
+    names = set(re.findall(rf"\b{re.escape(package)}/([\w.$]*(?:Settings|Preference)[\w.$]*Activity)\b", shell(f"dumpsys package {package}")))
+    pages += [f"{package}/{name}" for name in sorted(names)[:4]]
+for page in list(dict.fromkeys(pages))[:90]:
+    try_("", component=page)
 
 say("Rules in force")
 print(shell("dumpsys user | grep -A40 -m1 'Effective restrictions'"))
