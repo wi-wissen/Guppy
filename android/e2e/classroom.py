@@ -229,7 +229,16 @@ class Neighbour(http.server.BaseHTTPRequestHandler):
 
 
 OUTSIDE_ADDRESS = "198.51.100.7"
-neighbour = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Neighbour)
+
+
+class NeighbourServer(http.server.ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # As a web proxy it is asked by every app of the tablet, and some hang up before the answer.
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
+
+
+neighbour = NeighbourServer(("0.0.0.0", 0), Neighbour)
 threading.Thread(target=neighbour.serve_forever, daemon=True).start()
 NEIGHBOUR = ("10.0.2.2", neighbour.server_port)  # this computer, as the emulator sees it
 check("the school network answers", until(lambda: reaches(*NEIGHBOUR), 20), last_answer + shell("ip route"))
@@ -311,6 +320,21 @@ if check("internet blocked", control.becomes("internet", True), control.state):
     check("the school network stays", reaches(*NEIGHBOUR))
 control.send(cmd="internet", on=False)
 check("internet back", control.becomes("internet", False), control.state)
+# The school network stays open, so a web proxy in it would lead around the block.
+shell(f"settings put global http_proxy {NEIGHBOUR[0]}:{NEIGHBOUR[1]}")
+time.sleep(2)
+control.send(cmd="internet", on=True)
+check("with a web proxy nobody claims that it is blocked", not control.becomes("internet", True, 25), control.state)
+shell("settings put global http_proxy :0")
+time.sleep(2)
+control.send(cmd="internet", on=True)
+if check("without it the block works", control.becomes("internet", True, 25), control.state):
+    shell(f"settings put global http_proxy {NEIGHBOUR[0]}:{NEIGHBOUR[1]}")
+    check("a proxy that comes later is noticed", control.becomes("internet", False, 30), control.state)
+    shell("settings put global http_proxy :0")
+    check("and the block comes back without it", control.becomes("internet", True, 30), control.state)
+control.send(cmd="internet", on=False)
+check("internet back again", control.becomes("internet", False) and until(lambda: reaches(*OUTSIDE), 20), control.state)
 if outside:
     check("reaches the internet again", until(lambda: reaches(*OUTSIDE), 20))
 for block in ("webfilter", "localsend", "storage", "media"):

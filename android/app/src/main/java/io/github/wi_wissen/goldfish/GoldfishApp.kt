@@ -4,8 +4,8 @@ import android.app.Application
 import android.content.Context
 import io.github.wi_wissen.goldfish.classroom.ClassroomCrypto
 
-class GoldfishApp : Application() {
-    val graph: AppGraph by lazy { AppGraph(this) }
+open class GoldfishApp : Application() {
+    open val graph: AppGraph by lazy { AppGraph(this) }
 
     /** The internet block has a process of its own and nothing to do with the rest. */
     private val isBlock get() = getProcessName().endsWith(":block")

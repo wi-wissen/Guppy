@@ -29,7 +29,6 @@ import io.github.wi_wissen.goldfish.classroom.ViewMode
 import io.github.wi_wissen.goldfish.classroom.WebfilterSettings
 import io.github.wi_wissen.goldfish.ui.ClassroomActions
 import io.github.wi_wissen.goldfish.ui.ClassroomScreen
-import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.LargeView
 import io.github.wi_wissen.goldfish.ui.LargeViewActions
 import io.github.wi_wissen.goldfish.ui.LargeViewState
@@ -50,7 +49,7 @@ class TeacherActivity : ComponentActivity() {
             finish()
             return
         }
-        setContent { GuppyTheme { Content(classroom) } }
+        setContent { SchoolTheme { Content(classroom) } }
     }
 
     override fun onStart() {

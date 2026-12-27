@@ -13,7 +13,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** While this activity is in front, it enters and leaves lock task mode as the rule demands. */
+/**
+ * While this activity is in front, it enters and leaves lock task mode as the rule demands. Only for the home screen,
+ * which comes to the front whenever something begins to hold the pupil. Android ends the mode only for the page that
+ * began it: if another page of this app had, the home screen would be closed and started again without end.
+ */
 fun ComponentActivity.followScreenRule() {
     lifecycleScope.launch {
         repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -27,8 +31,6 @@ fun ComponentActivity.followScreenRule() {
 
 /** Returns whether the mode is as wanted. */
 private fun ComponentActivity.setPinned(pinned: Boolean): Boolean {
-    val manager = getSystemService(ActivityManager::class.java)
-    fun isPinned() = manager.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
     if (pinned == isPinned() || !graph.control.isDeviceOwner) return true
     try {
         if (pinned) startLockTask() else stopLockTask()
@@ -37,3 +39,7 @@ private fun ComponentActivity.setPinned(pinned: Boolean): Boolean {
     }
     return pinned == isPinned()
 }
+
+/** Android's lock task mode is on. */
+fun ComponentActivity.isPinned(): Boolean =
+    getSystemService(ActivityManager::class.java).lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE

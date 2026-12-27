@@ -54,7 +54,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Without the environment variables the result is app-release-unsigned.apk, which no
             // device installs. A debug signature would be a trap: it can never be updated.
             signingConfig = signingConfigs.findByName("release")
@@ -114,6 +114,8 @@ dependencies {
     // Its messages go to the log of Android through java.util.logging.
     runtimeOnly(libs.slf4j.jdk14)
     implementation(project(":config"))
+    implementation(project(":drives"))
+    implementation(libs.okhttp)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)

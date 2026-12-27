@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.pm.PackageInfo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.classroom.CaptureDemand
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.PupilService
@@ -78,6 +79,27 @@ class PupilTest {
         graph.setScreenLocked(false)
         graph.kiosk.endTemporary()
         until("lifted") { graph.pupil.service.value!!.state.value.let { !it.locked && it.kiosk.isEmpty() } }
+    }
+
+    @Test
+    fun `without a classroom nothing of the teacher stays`() {
+        shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = "org.example.app" })
+        setUp(DEVICE_JSON)
+        graph.pupil.refresh()
+        until("the service starts") { graph.pupil.service.value != null }
+        graph.setScreenLocked(true)
+        graph.setShowing(true)
+        graph.kiosk.startTemporary(listOf("org.example.app"), 5)
+        assertTrue(graph.blocks.set(Block.STORAGE, true, null))
+
+        setUp(TEACHER_JSON)
+        graph.pupil.refresh()
+        runBlocking { graph.pupil.ending?.join() }
+        val rule = graph.kiosk.screen.value
+        assertFalse(rule.screenLocked)
+        assertFalse(rule.showing)
+        assertNull(rule.kioskUntil)
+        assertTrue(graph.blocks.active.value.isEmpty())
     }
 
     @Test

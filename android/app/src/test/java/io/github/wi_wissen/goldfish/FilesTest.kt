@@ -1,0 +1,470 @@
+package io.github.wi_wissen.goldfish
+
+import android.app.NotificationManager
+import android.database.Cursor
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
+import android.provider.DocumentsContract.Root
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import io.github.wi_wissen.goldfish.apps.HttpDownloads
+import io.github.wi_wissen.goldfish.classroom.Block
+import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.Style
+import io.github.wi_wissen.goldfish.drives.Drive
+import io.github.wi_wissen.goldfish.drives.DriveEntry
+import io.github.wi_wissen.goldfish.drives.DriveException
+import io.github.wi_wissen.goldfish.drives.DriveFactory
+import io.github.wi_wissen.goldfish.drives.DriveFile
+import io.github.wi_wissen.goldfish.drives.DrivePath
+import io.github.wi_wissen.goldfish.drives.DriveProblem
+import io.github.wi_wissen.goldfish.files.DriveDocumentsProvider
+import io.github.wi_wissen.goldfish.files.Uploads
+import io.github.wi_wissen.goldfish.ui.FileRow
+import io.github.wi_wissen.goldfish.ui.FolderActions
+import io.github.wi_wissen.goldfish.ui.FolderScreen
+import io.github.wi_wissen.goldfish.ui.FolderState
+import io.github.wi_wissen.goldfish.ui.GuppyTheme
+import io.github.wi_wissen.goldfish.ui.ServiceChoice
+import io.github.wi_wissen.goldfish.ui.SignInScreen
+import io.github.wi_wissen.goldfish.ui.SignInState
+import io.github.wi_wissen.goldfish.ui.SignedOutDialog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.io.FileNotFoundException
+import java.util.concurrent.CountDownLatch
+
+/** A server in memory: address without scheme -> path -> content; null is a folder. */
+class FakeServer : DriveFactory {
+    val files = sortedMapOf<String, ByteArray?>()
+    var tries = 0
+
+    override fun create(url: String, credentials: io.github.wi_wissen.goldfish.drives.Credentials): Drive = FakeDrive(url.replace("{user}", credentials.user))
+
+    /** The password itself is a matter of :drives; here every sign-in counts. */
+    var accept = true
+    var beforeConnect: () -> Unit = {}
+    var beforeWrite: () -> Unit = {}
+
+    private inner class FakeDrive(private val url: String) : Drive {
+        private fun key(path: DrivePath) = "$url/$path"
+        private fun entry(path: DrivePath): DriveEntry {
+            val key = key(path)
+            if (!path.isRoot && key !in files) throw DriveException(DriveProblem.NOT_FOUND)
+            val content = files[key]
+            return DriveEntry(path, path.isRoot || content == null, content?.size?.toLong() ?: 0, null, content?.contentHashCode()?.toString())
+        }
+        override fun connect() {
+            tries++
+            beforeConnect()
+            if (!accept) throw DriveException(DriveProblem.SIGN_IN)
+            if ("off" in url) throw DriveException(DriveProblem.UNREACHABLE)
+        }
+        override fun stat(path: DrivePath) = entry(path)
+        override fun list(folder: DrivePath): List<DriveEntry> {
+            entry(folder)
+            val prefix = if (folder.isRoot) "$url/" else key(folder) + "/"
+            return files.keys.filter { it.startsWith(prefix) && '/' !in it.removePrefix(prefix) }.map { entry(folder.child(it.removePrefix(prefix))) }
+        }
+        override fun open(path: DrivePath): DriveFile {
+            val found = entry(path)
+            val content = files[key(path)]!!
+            return object : DriveFile {
+                override val entry = found
+                override fun read(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+                    val count = minOf(length, content.size - position.toInt()).coerceAtLeast(0)
+                    content.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
+                    return count
+                }
+                override fun close() = Unit
+            }
+        }
+        override fun write(path: DrivePath, source: File, replacing: DriveEntry?): DriveEntry {
+            beforeWrite()
+            val key = key(path)
+            if (replacing == null && key in files) throw DriveException(DriveProblem.EXISTS)
+            if (replacing != null && files[key]?.contentHashCode()?.toString() != replacing.version) throw DriveException(DriveProblem.CHANGED)
+            files[key] = source.readBytes()
+            return entry(path)
+        }
+        override fun createFolder(path: DrivePath) { files[key(path)] = null }
+        override fun delete(path: DrivePath) { files.keys.filter { it == key(path) || it.startsWith(key(path) + "/") }.forEach(files::remove) }
+        override fun move(from: DrivePath, to: DrivePath) { files[key(to)] = files.remove(key(from)) }
+        override fun close() { closed++ }
+    }
+
+    @Volatile var closed = 0
+}
+
+class TestApp : GoldfishApp() {
+    val server = FakeServer()
+    val device = FakeDevice()
+    override val graph: AppGraph by lazy { AppGraph(this, device, testBox(), server) }
+    override fun onCreate() = Unit
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "de-w1280dp-h800dp-land-mdpi", application = TestApp::class)
+class FilesTest {
+    @get:Rule val compose = createComposeRule()
+    private val app get() = ApplicationProvider.getApplicationContext<TestApp>()
+    private val graph get() = app.graph
+    private val own = "smb://srv/mia"
+
+    private fun setUp() {
+        graph.config.fill(
+            ConfigFile.DEVICE to DEVICE_JSON,
+            ConfigFile.NETDRIVES to """{"version": 1, "services": [{"name": "Schulserver", "drives": [
+                {"name": "Eigene Dateien", "url": "smb://srv/{user}", "personal": true}, {"name": "Tausch", "url": "smb://off/tausch"}]}]}""",
+        )
+        app.server.files["$own/Aufsatz.txt"] = "alt".toByteArray()
+        app.server.files["$own/Physik"] = null
+        app.server.files["$own/Physik/Messung.csv"] = "1;2".toByteArray()
+        app.server.files["$own/.goldfish.json"] = """{"style": "dark", "wallpaper": "../../evil"}""".toByteArray()
+    }
+
+    private fun signIn(): DriveProblem? = runBlocking { graph.files.signIn(graph.files.services[0], "mia", "right".toCharArray()) }
+
+    private val provider by lazy { Robolectric.buildContentProvider(DriveDocumentsProvider::class.java).create(
+            app.packageManager.resolveContentProvider(DriveDocumentsProvider.AUTHORITY, 0),
+        ).get() }
+
+    private fun <T> Cursor.all(column: String, read: Cursor.(Int) -> T): List<T> = use {
+        buildList { while (it.moveToNext()) add(it.read(it.getColumnIndexOrThrow(column))) }
+    }
+
+    /** The id of a document in the first drive, for whoever is signed in now. */
+    private fun id(path: String) = graph.files.documentId("0", DrivePath.parse(path))
+
+    @Test
+    fun `signing in and out`() {
+        setUp()
+        app.server.accept = false
+        assertEquals(DriveProblem.SIGN_IN, signIn())
+        assertNull(graph.files.session.value)
+        assertEquals("the refused password is tried on no further drive", 1, app.server.tries)
+        app.server.accept = true
+        assertNull(signIn())
+        val session = graph.files.session.value!!
+        assertEquals("mia", session.user)
+        assertEquals(listOf(null, DriveProblem.UNREACHABLE), session.drives.map { it.problem })
+        assertEquals(Style.DARK, graph.files.look.value?.style)
+        assertNull("a path is no wallpaper", graph.files.look.value?.wallpaper)
+        assertTrue(runBlocking { graph.files.signOut() })
+        assertNull(graph.files.session.value)
+        assertNull(graph.files.look.value)
+        assertEquals(0, provider.queryRoots(null).count)
+    }
+
+    @Test
+    fun `the person's wallpaper, then the school's`() {
+        setUp()
+        assertNull(graph.wallpaper())
+        app.server.files["$own/.goldfish.json"] = """{"wallpaper": "beach"}""".toByteArray()
+        assertNull(signIn())
+        assertEquals("wallpaper-beach.webp", graph.wallpaper()?.name)
+        assertTrue(graph.wallpaper()!!.length() > 50_000)
+        graph.files.end()
+        assertNull(graph.wallpaper())
+        assertEquals("all are there", io.github.wi_wissen.goldfish.files.Wallpapers.IDS, app.assets.list("wallpapers")!!.filter { it.endsWith(".webp") }.map { it.removeSuffix(".webp") }.toSet())
+    }
+
+    @Test
+    fun `locked drives`() {
+        setUp()
+        assertNull(signIn())
+        graph.blocks.set(Block.DRIVES, true, null)
+        val end = System.currentTimeMillis() + 5_000
+        while (graph.files.session.value != null && System.currentTimeMillis() < end) Thread.sleep(20)
+        assertNull("the teacher disconnects them", graph.files.session.value)
+        assertEquals(DriveProblem.CLOSED, signIn())
+        graph.blocks.set(Block.DRIVES, false, null)
+        assertNull(signIn())
+    }
+
+    @Test
+    fun `the file dialog of Android sees the drives`() {
+        setUp()
+        assertEquals(0, provider.queryRoots(null).count)
+        assertThrows(FileNotFoundException::class.java) { provider.queryDocument(id("Aufsatz.txt"), null) }
+        assertNull(signIn())
+        assertEquals("only connected ones", listOf("Eigene Dateien"), provider.queryRoots(null).all(Root.COLUMN_TITLE) { getString(it) })
+        assertEquals(
+            "no hidden files", listOf("Aufsatz.txt", "Physik"),
+            provider.queryChildDocuments(id(""), null, null as String?).all(Document.COLUMN_DISPLAY_NAME) { getString(it) }.sorted(),
+        )
+        assertEquals("text/plain", provider.getDocumentType(id("Aufsatz.txt")))
+        assertEquals(Document.MIME_TYPE_DIR, provider.getDocumentType(id("Physik")))
+        assertTrue(provider.isChildDocument(id("Physik"), id("Physik/Messung.csv")))
+        assertTrue(!provider.isChildDocument(id("Physik"), id("Physikalisch")))
+        listOf("", "nothing", "0:Aufsatz.txt", id("").replace("0:", "0:../x"), id("a").replace("-0:", "-9:")).forEach {
+            assertThrows(it, FileNotFoundException::class.java) { provider.queryDocument(it, null) }
+        }
+    }
+
+    @Test
+    fun `create, write, rename and delete`() {
+        setUp()
+        assertNull(signIn())
+        val id = provider.createDocument(id("Physik"), "application/pdf", "Bericht")
+        assertEquals(id("Physik/Bericht.pdf"), id)
+        assertEquals("a second one gets another name", id("Physik/Bericht (2).pdf"), provider.createDocument(id("Physik"), "application/pdf", "Bericht.pdf"))
+        write(id, "neu")
+        assertEquals("neu", app.server.files["$own/Physik/Bericht.pdf"]!!.decodeToString())
+        assertEquals(id("Physik/Fertig.pdf"), provider.renameDocument(id, "Fertig.pdf"))
+        provider.deleteDocument(id("Physik/Fertig.pdf"))
+        assertTrue("$own/Physik/Fertig.pdf" !in app.server.files)
+        assertEquals(id("Physik/Neu"), provider.createDocument(id("Physik"), Document.MIME_TYPE_DIR, "Neu"))
+        assertTrue("nothing is left on the tablet", File(app.cacheDir, "drives").listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun `a sign-in overtaken by a lock or a reset signs nobody in`() {
+        setUp()
+        val answered = CountDownLatch(1)
+        app.server.beforeConnect = { graph.files.end(); answered.countDown() } // what the reset does
+        assertEquals(DriveProblem.CLOSED, signIn())
+        assertEquals(0, answered.count)
+        assertNull(graph.files.session.value)
+        assertNull(graph.files.look.value)
+        app.server.beforeConnect = { graph.blocks.set(Block.DRIVES, true, null) }
+        assertEquals(DriveProblem.CLOSED, signIn())
+        assertNull(graph.files.session.value)
+        graph.blocks.set(Block.DRIVES, false, null)
+        app.server.beforeConnect = {}
+        assertNull(signIn())
+    }
+
+    @Test
+    fun `an address of the person before opens nothing`() {
+        setUp()
+        assertNull(signIn())
+        val old = id("Aufsatz.txt")
+        assertEquals("text/plain", provider.getDocumentType(old))
+        graph.files.end()
+        assertThrows(FileNotFoundException::class.java) { provider.openDocument(old, "r", null) }
+        assertNull(signIn())
+        assertThrows(FileNotFoundException::class.java) { provider.openDocument(old, "r", null) }
+        assertThrows(FileNotFoundException::class.java) { provider.openDocument(old, "wt", null) }
+        assertThrows(FileNotFoundException::class.java) { provider.isChildDocument(id(""), old) }
+        assertEquals("text/plain", provider.getDocumentType(id("Aufsatz.txt")))
+    }
+
+    private fun save(text: String) = android.os.ParcelFileDescriptor.AutoCloseOutputStream(provider.openDocument(id("Aufsatz.txt"), "wt", null))
+        .use { it.write(text.toByteArray()) }
+
+    private fun closeArrives() {
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        Thread.sleep(300)
+    }
+
+    @Test
+    fun `saving twice quickly keeps one file with the last content`() {
+        setUp()
+        assertNull(signIn())
+        val gate = CountDownLatch(1)
+        app.server.beforeWrite = { gate.await() }
+        save("eins")
+        closeArrives()
+        save("zwei")
+        closeArrives()
+        val read = android.os.ParcelFileDescriptor.AutoCloseInputStream(provider.openDocument(id("Aufsatz.txt"), "r", null)).use { it.readBytes().decodeToString() }
+        assertEquals("what was just saved, not what the server still has", "zwei", read)
+        gate.countDown()
+        assertTrue(runBlocking { graph.files.uploads.awaitAll(5_000) })
+        assertEquals("zwei", app.server.files["$own/Aufsatz.txt"]!!.decodeToString())
+        assertTrue("no copy", "$own/Aufsatz (2).txt" !in app.server.files)
+    }
+
+    private fun notices() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.map { it.extras.getString("android.text") }
+
+    @Test
+    fun `signing out and in goes on or is undone when the page is closed`() {
+        setUp()
+        fun until(what: String, condition: () -> Boolean) {
+            val end = System.nanoTime() + 10_000_000_000
+            while (!condition()) { assertTrue(what, System.nanoTime() < end); Thread.sleep(10) }
+        }
+        // A closed page cancels what it has started.
+        fun leaveDuring(work: suspend () -> Unit) = runBlocking { launch(start = CoroutineStart.UNDISPATCHED) { work() }.cancelAndJoin() }
+
+        assertNull(signIn())
+        val gate = CountDownLatch(1)
+        app.server.beforeWrite = { gate.await() }
+        save("neu")
+        closeArrives()
+        leaveDuring { graph.files.signOut() }
+        assertEquals("the upload is not cut off", "mia", graph.files.session.value?.user)
+        gate.countDown()
+        until("signed out afterwards") { graph.files.session.value == null }
+        assertEquals("neu", app.server.files["$own/Aufsatz.txt"]!!.decodeToString())
+
+        assertNull(signIn())
+        val never = CountDownLatch(1)
+        app.server.beforeWrite = { never.await() }
+        graph.files.waitMs = 300
+        save("zu spät")
+        closeArrives()
+        leaveDuring { graph.files.signOut() }
+        until("signed out although a transfer hangs") { graph.files.session.value == null }
+        never.countDown()
+
+        var asked = false
+        val answer = CountDownLatch(1)
+        app.server.closed = 0
+        app.server.beforeConnect = { asked = true; answer.await() }
+        runBlocking {
+            val page = CoroutineScope(Dispatchers.Default).launch { graph.files.signIn(graph.files.services[0], "mia", "right".toCharArray()) }
+            until("the server is asked") { asked }
+            page.cancel()
+            answer.countDown()
+            page.join()
+        }
+        assertNull(graph.files.session.value)
+        until("the unused connection is closed") { app.server.closed > 0 }
+    }
+
+    @Test
+    fun `nobody reads the name of a file of the person before`() {
+        setUp()
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        assertNull(signIn())
+        app.server.beforeWrite = { throw DriveException(DriveProblem.FULL) }
+        save("voll")
+        closeArrives()
+        assertTrue(runBlocking { graph.files.uploads.awaitAll(5_000) })
+        assertEquals("the person is told", listOf("Aufsatz.txt"), notices())
+        val gate = CountDownLatch(1)
+        app.server.beforeWrite = { gate.await(); throw DriveException(DriveProblem.CLOSED) }
+        save("zu spät")
+        closeArrives()
+        graph.files.end()
+        assertEquals("gone with the person", emptyList<String>(), notices())
+        gate.countDown()
+        assertTrue(runBlocking { graph.files.uploads.awaitAll(5_000) })
+        assertEquals("and none comes later", emptyList<String>(), notices())
+    }
+
+    @Test
+    fun `what a crash left behind`() {
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val dir = File(app.filesDir, "left")
+        fun leave(boot: String) = File(dir, "$boot/x").apply { parentFile!!.mkdirs(); writeText("geheim") }
+        val uploads = Uploads(app, graph.files, dir, graph.scope)
+        leave("4")
+        uploads.clearLeftovers(5)
+        assertEquals("another person sits there after a restart", emptyList<String>(), notices())
+        leave("5")
+        uploads.clearLeftovers(5)
+        assertEquals(listOf(app.getString(R.string.files_lost)), notices())
+        assertTrue(!dir.exists())
+    }
+
+    @Test
+    fun `only the files of others are taken from the share menu`() {
+        fun may(uri: String) = mayRead(Uri.parse(uri), app.packageName)
+        assertTrue(may("content://com.example.photos/1"))
+        listOf(
+            "content://${DriveDocumentsProvider.AUTHORITY}/document/0", "content://0@${DriveDocumentsProvider.AUTHORITY}/document/0",
+            "content://0@${app.packageName}.setup/status", "content:///x", "file:///data/data/${app.packageName}/x",
+        ).forEach { assertTrue(it, !may(it)) }
+    }
+
+    @Test
+    fun `nothing but a drive of the school may use http`() {
+        assertThrows(java.io.IOException::class.java) { runBlocking { HttpDownloads().text("http://127.0.0.1:9/x") } }
+    }
+
+    private fun write(id: String, text: String, meanwhile: () -> Unit = {}) {
+        android.os.ParcelFileDescriptor.AutoCloseOutputStream(provider.openDocument(id, "wt", null)).use {
+            meanwhile()
+            it.write(text.toByteArray())
+        }
+        // The upload begins when the app closes the file.
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        Thread.sleep(300)
+        assertTrue(runBlocking { graph.files.uploads.awaitAll(5_000) })
+    }
+
+    @Test
+    fun `somebody else saved meanwhile, so both stay`() {
+        setUp()
+        assertNull(signIn())
+        write(id("Aufsatz.txt"), "von mir") { app.server.files["$own/Aufsatz.txt"] = "von ihr".toByteArray() }
+        assertEquals("von ihr", app.server.files["$own/Aufsatz.txt"]!!.decodeToString())
+        assertEquals("von mir", app.server.files["$own/Aufsatz (2).txt"]!!.decodeToString())
+    }
+
+    @Test
+    fun names() {
+        assertEquals(listOf("a.b.txt", "a.b (2).txt", "a.b (3).txt"), Uploads.names("a.b.txt").take(3).toList())
+        assertEquals(listOf(".x", ".x (2)"), Uploads.names(".x").take(2).toList())
+        assertEquals("x.pdf", DriveDocumentsProvider.named("x.pdf", "application/pdf"))
+    }
+
+    private fun shot(name: String, content: @Composable () -> Unit) {
+        compose.setContent { GuppyTheme(content = content) }
+        compose.waitForIdle()
+        captureScreenRoboImage("build/outputs/screenshots/$name.png")
+    }
+
+    private val services = listOf(ServiceChoice("Schulserver", false), ServiceChoice("LernSax", true))
+
+    @Test fun signInScreen() = shot("files-sign-in") { SignInScreen(SignInState(services), {}) { _, _, _ -> } }
+
+    @Test
+    @Config(qualifiers = "de-w600dp-h960dp-port-night-mdpi", application = TestApp::class)
+    fun signInProblem() = shot("files-sign-in-problem-dark") {
+        SignInScreen(SignInState(services.drop(1), problem = R.string.drive_sign_in), {}) { _, _, _ -> }
+    }
+
+    @Test fun drives() = shot("files-drives") {
+        FolderScreen(
+            FolderState(null, "mia.muster", listOf(FileRow("0", "Eigene Dateien", true), FileRow("1", "Klasse 7b", true), FileRow("2", "Tausch", true, "Der Server ist nicht erreichbar. Prüfe die Netzwerkverbindung.", true))),
+            object : FolderActions {},
+        )
+    }
+
+    @Test fun folder() = shot("files-folder") {
+        FolderScreen(
+            FolderState("Eigene Dateien", "mia.muster", listOf(FileRow("a", "Physik", true, "18.12.2026, 10:12"), FileRow("b", "Aufsatz.odt", false, "24 kB · 20.12.2026, 09:30"), FileRow("c", "Plakat.pdf", false, "1,8 MB · 21.12.2026, 11:05"))),
+            object : FolderActions {},
+        )
+    }
+
+    @Test fun signedOut() = shot("files-signed-out") { SignedOutDialog({}, {}) }
+
+    @Test
+    fun signInSendsWhatWasTyped() {
+        var sent = ""
+        compose.setContent { GuppyTheme { SignInScreen(SignInState(services.take(1)), {}) { index, user, password -> sent = "$index $user ${password.concatToString()}" } } }
+        compose.onNodeWithText("Benutzername").performTextInput(" mia ")
+        compose.onNodeWithText("Passwort").performTextInput("geheim")
+        compose.onNodeWithText("Anmelden").performClick()
+        assertEquals("0 mia geheim", sent)
+    }
+}

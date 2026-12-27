@@ -29,6 +29,13 @@ The files are those of Goldfish OS (`device.json`, `admin.json`, `network.json`,
 protection ([rules](android/config/API.md#androidjson)). They stay in the browser tab and leave it only
 through the cable. The installer has a demo that needs no tablet.
 
+## What "Block internet" covers
+
+Every public address, for all apps. Private addresses stay open, so that the classroom and the school's
+servers keep working. A web proxy with a private address would therefore lead around the block. If Android
+gives such a proxy to the apps, the tablet does not report itself as blocked. A proxy entered in an app itself,
+such as in Firefox, cannot be seen by Guppy: schools with a proxy should block the internet there.
+
 ## Building
 
 | Part | Commands |

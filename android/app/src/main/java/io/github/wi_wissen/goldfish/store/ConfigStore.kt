@@ -8,6 +8,7 @@ import io.github.wi_wissen.goldfish.config.ConfigModel
 import io.github.wi_wissen.goldfish.config.DesktopConfig
 import io.github.wi_wissen.goldfish.config.DeviceConfig
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
+import io.github.wi_wissen.goldfish.config.NetdrivesConfig
 import io.github.wi_wissen.goldfish.config.NetworkConfig
 import java.io.File
 import java.io.IOException
@@ -20,6 +21,7 @@ class DeviceSettings(
     val android: AndroidConfig,
     val network: NetworkConfig?,
     val desktop: DesktopConfig?,
+    val netdrives: NetdrivesConfig? = null,
 )
 
 /**
@@ -107,7 +109,7 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
      */
     fun settings(): DeviceSettings? = synchronized(lock) {
         cached ?: run {
-            val used = listOf(ConfigFile.DEVICE, ConfigFile.ANDROID, ConfigFile.NETWORK, ConfigFile.DESKTOP)
+            val used = listOf(ConfigFile.DEVICE, ConfigFile.ANDROID, ConfigFile.NETWORK, ConfigFile.DESKTOP, ConfigFile.NETDRIVES)
             if (used.any { sealedFile(it).isFile && model(it) == null }) return null
             val device = model(ConfigFile.DEVICE) as? DeviceConfig ?: return null
             DeviceSettings(
@@ -115,6 +117,7 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
                 android = model(ConfigFile.ANDROID) as? AndroidConfig ?: AndroidConfig(),
                 network = model(ConfigFile.NETWORK) as? NetworkConfig,
                 desktop = model(ConfigFile.DESKTOP) as? DesktopConfig,
+                netdrives = model(ConfigFile.NETDRIVES) as? NetdrivesConfig,
             ).also { cached = it }
         }
     }

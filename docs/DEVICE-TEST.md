@@ -58,7 +58,7 @@ was die installierte Version schon anbietet.
 
 | Nr. | Prüfen | So geht es | Bestanden, wenn |
 | --- | --- | --- | --- |
-| A | Zurücksetzen, oft | zehnmal: Dateien in Downloads, Bilder und Dokumente legen, neu starten | jedes Mal alles weg ist. Ein Emulator hat einmal vier Dateien behalten |
+| A | Zurücksetzen, oft | zehnmal: Dateien in Downloads, Bilder und Dokumente legen, neu starten | jedes Mal alles weg ist und danach die Anmeldung oder der Startbildschirm kommt, nie der Sperrbildschirm von Android. Ein Emulator hat einmal vier Dateien behalten |
 | B | Windows-Freigabe | in „Meine Dateien“ anmelden, eine Datei öffnen, ändern, speichern; danach am Computer nachsehen | die Änderung dort steht |
 | C | Falsches Passwort | einmal falsch anmelden, danach richtig | die Anmeldung danach klappt und das Konto nicht gesperrt ist |
 | D | Verknüpfung auf einer Windows-Freigabe | am Computer einen Ordner `Testziel` mit einer Datei anlegen und daneben eine Verknüpfung darauf: `mklink /J Testlink Testziel` (auf dem Server). `Testlink` am Tablet löschen, dann einen Ordner löschen, in dem so eine Verknüpfung liegt | die Datei in `Testziel` noch da ist |
@@ -67,10 +67,12 @@ was die installierte Version schon anbietet.
 | G | Schulserver | mit `server.json` einrichten, neu starten; als Lehrkraft anmelden | das Tablet in der Geräteliste des Servers steht und der Klassenraum bis Mitternacht geht |
 | H | Klassenraum im Schul-WLAN | zwei Tablets im selben Raum, dazu ein Lehrergerät | sich die Geräte ohne Eingabe finden. Manche WLANs sperren Geräte voneinander ab |
 | I | Einrichten per QR-Code | ein zurückgesetztes Tablet, sechsmal auf den ersten Bildschirm tippen | der Assistent bis zum Startbildschirm läuft. Hält Google die Installation auf, den Text notieren |
+| J | Internet sperren mit Web-Proxy | nur an Schulen, deren WLAN einen Proxy verlangt: den Proxy im WLAN des Tablets eintragen, als Lehrkraft „Internet sperren“, dann im Browser eine Seite öffnen | die Seite nicht lädt **oder** das Lehrergerät „nicht gesperrt“ zeigt. Lädt sie trotz „gesperrt“, bitte melden |
 
 ```text
 A Zurücksetzen [ ]   B Windows [ ]   C Passwort [ ]   D Verknüpfung [ ]   E Ordner [ ]
 F Nextcloud    [ ]   G Server  [ ]   H WLAN     [ ]   I QR-Code     [ ]
+J Proxy        [ ]
 ```
 
 Fehlt A oder D, darf das Tablet nicht in den Unterricht: Dann bleiben oder verschwinden Dateien anderer.
