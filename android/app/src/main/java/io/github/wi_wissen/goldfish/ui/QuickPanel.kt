@@ -63,7 +63,7 @@ internal fun QuickPanel(open: Boolean, state: StartState, actions: StartActions,
         AnimatedVisibility(open, enter = slideInVertically(motion.defaultSpatialSpec()) { -it } + fadeIn(), exit = slideOutVertically(motion.fastSpatialSpec()) { -it } + fadeOut()) {
             val title = stringResource(R.string.quick_title)
             Surface(
-                Modifier.padding(horizontal = 24.dp, vertical = 8.dp).widthIn(max = 440.dp).semantics { paneTitle = title }.pointerInput(Unit) { detectTapGestures { } },
+                Modifier.padding(horizontal = if (isPhone()) 8.dp else 24.dp, vertical = 8.dp).widthIn(max = 440.dp).semantics { paneTitle = title }.pointerInput(Unit) { detectTapGestures { } },
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = RoundedCornerShape(32.dp),
             ) { QuickSettings(state, actions, close) }
@@ -95,7 +95,7 @@ internal fun QuickSettings(state: StartState, actions: StartActions, close: () -
             }
         }
     }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(if (isPhone()) 14.dp else 20.dp), Arrangement.spacedBy(8.dp)) {
         QuickLevel(stringResource(R.string.controls_brightness), R.drawable.ic_light, controls.brightness, 1f, actions.controls.brightness)
         controls.sound?.let { sound ->
             val icon = if (sound == 0) R.drawable.ic_sound_off else R.drawable.ic_sound
@@ -131,8 +131,8 @@ private fun QuickTile(icon: Int, title: String, text: String, on: Boolean, modif
     }
     Row(
         modifier.heightIn(min = 72.dp).clip(RoundedCornerShape(corner.coerceAtLeast(0.dp)))
-            .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest).then(touch).padding(horizontal = 18.dp, vertical = 10.dp),
-        Arrangement.spacedBy(14.dp),
+            .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest).then(touch).padding(horizontal = if (isPhone()) 14.dp else 18.dp, vertical = 10.dp),
+        Arrangement.spacedBy(if (isPhone()) 10.dp else 14.dp),
         Alignment.CenterVertically,
     ) {
         Icon(painterResource(icon), null, Modifier.size(24.dp), tint = color)

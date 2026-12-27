@@ -203,12 +203,18 @@ private fun Found(open: Boolean, there: Boolean, state: StartState, all: List<Pl
         val long by remember { derivedStateOf { grid.canScrollForward || grid.canScrollBackward } }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val scale = LocalDensity.current.fontScale
-            val cell = if (scale > 1f) 126.dp * scale.coerceAtMost(1.4f) else 96.dp
+            val phone = isPhone()
+            val side = if (phone) 16.dp else SIDE
+            val cell = when {
+                phone -> 78.dp * scale.coerceIn(1f, 1.9f)
+                scale > 1f -> 126.dp * scale.coerceAtMost(1.4f)
+                else -> 96.dp
+            }
             LazyVerticalGrid(
-                GridCells.Fixed(((maxWidth - SIDE * 2) / cell).toInt().coerceIn(2, 6)),
+                GridCells.Fixed(((maxWidth - side * 2) / cell).toInt().coerceIn(2, 6)),
                 Modifier.fillMaxSize(),
                 grid,
-                PaddingValues(SIDE, 16.dp, SIDE, 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+                PaddingValues(side, 16.dp, side, 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 items(found) { Tile(it, state.themedIcons, MaterialTheme.colorScheme.onSurface, Color.Transparent, Modifier, actions) }
@@ -244,7 +250,7 @@ private fun Letters(names: List<String>, modifier: Modifier, show: suspend (Int)
             }
         }
         Column(
-            Modifier.width(40.dp).pointerInput(Unit) {
+            Modifier.width(if (isPhone()) 28.dp else 40.dp).pointerInput(Unit) {
                 awaitEachGesture {
                     var finger = awaitFirstDown()
                     while (finger.pressed) {
@@ -263,7 +269,7 @@ private fun Letters(names: List<String>, modifier: Modifier, show: suspend (Int)
         ) {
             val text = with(LocalDensity.current) { (line * 0.72f).coerceAtMost(14.dp).toSp() }
             letters.forEachIndexed { which, (letter, _) ->
-                Box(Modifier.heightIn(max = line).size(40.dp, line), contentAlignment = Alignment.Center) {
+                Box(Modifier.heightIn(max = line).fillMaxWidth().height(line), contentAlignment = Alignment.Center) {
                     val color = if (which == at) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     Text(letter, color = color, fontSize = text, lineHeight = text, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
                 }

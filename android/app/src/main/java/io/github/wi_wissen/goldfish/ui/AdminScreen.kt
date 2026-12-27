@@ -738,7 +738,7 @@ private fun Group(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun InfoRow(title: String, value: String?) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(title, Modifier.weight(1f))
+        Text(title, Modifier.weight(if (isPhone()) 1.3f else 1f))
         if (value != null) Text(value, Modifier.weight(1.4f), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

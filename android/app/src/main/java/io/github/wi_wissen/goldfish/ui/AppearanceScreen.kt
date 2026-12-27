@@ -109,7 +109,7 @@ fun AppearancePane(
     setAids: (Aids) -> Unit = {},
     change: ((Choice) -> Choice) -> Unit,
 ) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp), Alignment.CenterHorizontally) {
-    Preview(state.backdrop, Modifier.widthIn(max = 380.dp))
+    Preview(state.backdrop, Modifier.widthIn(max = if (isLow()) 300.dp else 380.dp))
     Styles(state.look.style, state.otherApps) { style -> change { it.with(style) } }
     Colors(state, change)
     state.aids?.let { Reading(it, setAids) }

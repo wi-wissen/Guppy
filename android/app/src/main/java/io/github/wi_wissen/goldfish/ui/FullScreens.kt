@@ -40,15 +40,16 @@ import io.github.wi_wissen.goldfish.reset.ResetStepId
 @Composable
 private fun FullScreen(@DrawableRes picture: Int, title: String, text: String?, above: @Composable ColumnScope.() -> Unit = {}, below: @Composable ColumnScope.() -> Unit = {}) = AlwaysDark {
     val colors = MaterialTheme.colorScheme
+    val low = isLow()
     Box(Modifier.fillMaxSize().background(colors.surface), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(32.dp).widthIn(max = 560.dp),
+            Modifier.verticalScroll(rememberScrollState()).padding(if (low) 12.dp else 32.dp).widthIn(max = 560.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (low) 6.dp else 16.dp),
         ) {
             above()
-            Box(Modifier.size(208.dp).background(colors.secondaryContainer, CookieShape(lobes = 12, depth = 0.045f)), contentAlignment = Alignment.Center) {
-                Image(painterResource(picture), null, Modifier.size(136.dp))
+            Box(Modifier.size(if (low) 112.dp else 208.dp).background(colors.secondaryContainer, CookieShape(lobes = 12, depth = 0.045f)), contentAlignment = Alignment.Center) {
+                Image(painterResource(picture), null, Modifier.size(if (low) 74.dp else 136.dp))
             }
             Text(
                 title,
@@ -91,7 +92,7 @@ fun CoverScreen(state: ResetState.Running) {
 fun LockScreen(now: Pair<String, String> = rememberNow()) {
     val (time, date) = now
     val clock: @Composable ColumnScope.() -> Unit = {
-        Column(Modifier.padding(bottom = 16.dp).semantics(mergeDescendants = true) { }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.padding(bottom = if (isLow()) 4.dp else 16.dp).semantics(mergeDescendants = true) { }, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(time, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.displayLargeEmphasized)
             Text(date, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleLarge)
         }

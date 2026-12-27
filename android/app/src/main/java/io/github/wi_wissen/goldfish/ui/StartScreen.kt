@@ -346,15 +346,18 @@ private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, 
             else -> if (maxWidth >= 700.dp) 54.dp else 16.dp
         }
         // Larger text needs wider places, or long names break in the middle of a word.
-        val columns = ((maxWidth - margin * 2) / (100.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f))).toInt().coerceIn(3, 6)
+        val scale = LocalDensity.current.fontScale
+        val phone = isPhone()
+        val cell = if (phone) 80.dp * scale.coerceIn(1f, 1.9f) else 100.dp * scale.coerceIn(1f, 1.5f)
+        val columns = ((maxWidth - margin * 2) / cell).toInt().coerceIn(if (phone) 2 else 3, 6)
         val arranged = arrange(state, actions, columns, openFolder)
         val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
         Column(Modifier.fillMaxSize()) {
             Glance(state, actions, margin, reset)
             Column(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(insets).padding(horizontal = margin)) {
-                Grid(arranged.grid, settings, state, actions, columns, if (wide) 16.dp else 40.dp, showAll, helped, Modifier.weight(1f))
+                Grid(arranged.grid, settings, state, actions, columns, if (wide) 16.dp else if (phone) 24.dp else 40.dp, showAll, helped, Modifier.weight(1f))
                 if (arranged.dock.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth().padding(bottom = if (wide) 24.dp else 48.dp), Arrangement.Center) {
+                    Row(Modifier.fillMaxWidth().padding(bottom = if (wide) 24.dp else if (phone) 32.dp else 48.dp), Arrangement.Center) {
                         val beside = (columns - arranged.dock.size) / 2f / columns
                         if (beside > 0) Spacer(Modifier.weight(beside))
                         arranged.dock.forEach { place ->
@@ -489,8 +492,11 @@ private fun Grid(places: List<Place>, settings: Place?, state: StartState, actio
                 Column(if (pages.size > 1) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
                     pages[at].chunked(columns).forEach { row ->
                         Row(Modifier.fillMaxWidth().padding(bottom = gap)) {
+                            // The few apps of a kiosk stand in the middle.
+                            val beside = if (state.kiosk && pages[at].size < columns) (columns - row.size) / 2f else 0f
+                            if (beside > 0) Spacer(Modifier.weight(beside))
                             row.forEach { Tile(it, state.themedIcons, inkColor(state), veil(state, Ink::labels), Modifier.weight(1f), actions) }
-                            if (row.size < columns) Spacer(Modifier.weight((columns - row.size).toFloat()))
+                            if (row.size < columns) Spacer(Modifier.weight(columns - row.size - beside))
                         }
                     }
                 }
@@ -560,12 +566,12 @@ private fun Modifier.softVeil(color: Color): Modifier = if (color.alpha == 0f) t
 
 @Composable
 internal fun Tile(place: Place, themed: Boolean, ink: Color, veil: Color, modifier: Modifier, actions: StartActions) = Pressable(place, actions, modifier) { press ->
-    AppTile(place.tile, themed, ICON_SIZE, place.open, Modifier.fillMaxWidth(), PaddingValues(horizontal = 4.dp), press) {
+    AppTile(place.tile, themed, ICON_SIZE, place.open, Modifier.fillMaxWidth(), PaddingValues(horizontal = if (isPhone()) 1.dp else 4.dp), press) {
         Text(
             place.tile.label,
             Modifier.padding(top = 8.dp).softVeil(veil),
             color = ink,
-            style = MaterialTheme.typography.labelLarge,
+            style = if (isPhone()) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
