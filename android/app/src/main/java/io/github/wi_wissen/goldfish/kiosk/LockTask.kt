@@ -13,7 +13,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** While this activity is in front, it enters and leaves lock task mode as the rule demands. */
+/**
+ * While this activity is in front, it enters and leaves lock task mode as the rule demands. Only for the home screen,
+ * which comes to the front whenever something begins to hold the pupil. Android ends the mode only for the page that
+ * began it: if another page of this app had, the home screen would be closed and started again without end.
+ */
 fun ComponentActivity.followScreenRule() {
     lifecycleScope.launch {
         repeatOnLifecycle(Lifecycle.State.RESUMED) {

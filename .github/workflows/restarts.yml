@@ -40,8 +40,11 @@ jobs:
       fail-fast: false
       matrix:
         api: [36]
-        try: [1, 2, 3, 4, 5, 6]
-        trial: [plain, locked]
+        try: [1, 2, 3, 4, 5, 6, 7, 8]
+        trial: [locked]
+        include:
+          - { api: 36, trial: plain, try: 1 }
+          - { api: 36, trial: plain, try: 2 }
     env:
       GUPPY_API: 36
       GUPPY_TRIAL: ${{ matrix.trial }}

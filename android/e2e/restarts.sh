@@ -250,7 +250,9 @@ for round in $(seq 1 14); do
     timeout 60 adb reboot; sleep 15
     timeout 300 adb wait-for-device; until_ 240 booted
     if [ "$GUPPY_TRIAL" = locked ]; then
-        until_ 120 answers; do_ lock >/dev/null; echo "      locked: $(state | cut -c1-200)"
+        # adb may go away under the command: again until the app says that it is locked.
+        lock_it() { do_ lock >/dev/null; [ "$(field "$(state)" locked_page)" = True ]; }
+        if until_ 90 lock_it; then s=$(state); echo "      locked while resetting=$(field "$s" resetting) reset_boot=$(field "$s" reset_boot) of $(field "$s" boot)"; else bad "the lock arrives" "$(state)"; fi
     fi
     until_ 120 answers; wait_after_lock "restart"; until_ 240 reset_done
     if [ "$GUPPY_TRIAL" = locked ]; then
@@ -258,6 +260,11 @@ for round in $(seq 1 14); do
         check "locked class: no lock screen" no_keyguard
         case $round in 2|8) tries "locked class" locked ;; esac
         do_ unlock >/dev/null; check "unlocked" until_ 20 unlocked
+    fi
+    if [ "$GUPPY_TRIAL" = locked ] && until_ 30 on_top FilesActivity; then
+        do_ lock >/dev/null; check "locked over the sign-in" until_ 20 locked; sleep 2; check "and stays locked" locked
+        do_ unlock >/dev/null; check "unlocked over the sign-in" until_ 20 unlocked; sleep 3; check "and stays unlocked" unlocked
+        sh_ am start -n $APP/.FilesActivity >/dev/null; sleep 2
     fi
     to_start_screen; sleep 6
     check "no lock screen later either" no_keyguard
