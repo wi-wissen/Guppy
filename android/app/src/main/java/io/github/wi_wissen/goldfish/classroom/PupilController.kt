@@ -19,6 +19,7 @@ import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
+import io.github.wi_wissen.goldfish.look.AppIcons
 import io.github.wi_wissen.goldfish.webapp.StartPages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -75,8 +76,8 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             hostKey = graph.config.deviceKey(),
             boot = graph.bootCount().toString(),
             features = if (wanted.netdrives == null) Feature.ANDROID - Feature.DRIVES else Feature.ANDROID,
-            kioskApps = graph.catalog.startApps((wanted.android.kiosk.packages + wanted.android.apps.map { it.packageName }).distinct(), only = false)
-                .map { KioskApp(it.packageName, it.label) },
+            kioskApps = graph.catalog.startApps(TeacherKiosk.packages(wanted), only = false).map { KioskApp(it.packageName, it.label) },
+            kioskOffers = TeacherKiosk.offers(wanted),
         )
         val before = ending
         job = graph.scope.launch {
@@ -215,7 +216,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
 
     private fun PupilService.follow(rule: ScreenRule) {
         lockChanged(rule.screenLocked)
-        kioskChanged(if (rule.kioskUntil == null) emptyList() else rule.kiosk.orEmpty().filterNot(StartPages::isAddress))
+        kioskChanged(graph.config.settings()?.let { TeacherKiosk.inForce(it, rule, graph.catalog::isInstalled) } ?: Restriction.NONE)
     }
 
     private suspend fun start(pupil: PupilService) {
@@ -249,19 +250,26 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             graph.reset.start()
         }
 
-        override fun setKiosk(packages: List<String>, minutes: Int): List<String> {
-            if (packages.isEmpty()) {
+        override fun setKiosk(wanted: Restriction, minutes: Int): Restriction {
+            val settings = graph.config.settings() ?: return Restriction.NONE
+            if (wanted.isEmpty) {
                 graph.kiosk.endTemporary()
             } else {
                 try {
-                    graph.kiosk.startTemporary(packages, minutes)
+                    graph.kiosk.startTemporary(TeacherKiosk.entries(settings, wanted), minutes, wanted.set, wanted.home)
                 } catch (_: IllegalArgumentException) {
-                    return emptyList() // none of them is installed any more
+                    // Nothing of it is here (any more). What was in force before stays.
+                    return TeacherKiosk.inForce(settings, graph.kiosk.screen.value, graph.catalog::isInstalled)
                 }
             }
             graph.showHome()
-            return packages
+            return TeacherKiosk.inForce(settings, graph.kiosk.screen.value, graph.catalog::isInstalled)
         }
+
+        override fun kioskIcon(item: String): IntArray? =
+            if (StartPages.isAddress(item)) graph.icons.pixels(item, KIOSK_ICON_SIZE) else graph.catalog.icon(item)?.let(appIcons::pixels)
+
+        private val appIcons by lazy { AppIcons(context, KIOSK_ICON_SIZE) }
 
         override fun notifyReboot(seconds: Int) {
             graph.scope.launch {

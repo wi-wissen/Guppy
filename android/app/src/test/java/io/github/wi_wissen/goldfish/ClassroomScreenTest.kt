@@ -4,6 +4,7 @@ import android.view.KeyEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -15,13 +16,17 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.IntSize
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import io.github.wi_wissen.goldfish.classroom.Restriction
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.classroom.ClassroomDevice
 import io.github.wi_wissen.goldfish.classroom.ClassroomState
 import io.github.wi_wissen.goldfish.classroom.Connection
 import io.github.wi_wissen.goldfish.classroom.Feature
 import io.github.wi_wissen.goldfish.classroom.Frame
+import io.github.wi_wissen.goldfish.classroom.KIOSK_ICON_SIZE
 import io.github.wi_wissen.goldfish.classroom.KioskApp
+import io.github.wi_wissen.goldfish.classroom.KioskOffers
+import io.github.wi_wissen.goldfish.classroom.KioskPage
 import io.github.wi_wissen.goldfish.classroom.KnownDevice
 import io.github.wi_wissen.goldfish.classroom.Mark
 import io.github.wi_wissen.goldfish.classroom.PictureState
@@ -37,6 +42,7 @@ import io.github.wi_wissen.goldfish.ui.ClassroomActions
 import io.github.wi_wissen.goldfish.ui.ClassroomScreen
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.Keys
+import io.github.wi_wissen.goldfish.ui.KioskDialog
 import io.github.wi_wissen.goldfish.ui.LargeView
 import io.github.wi_wissen.goldfish.ui.LargeViewActions
 import io.github.wi_wissen.goldfish.ui.LargeViewState
@@ -76,6 +82,7 @@ class ClassroomScreenTest {
     private fun device(seat: Int, change: ClassroomDevice.() -> ClassroomDevice = { this }) = ClassroomDevice(
         "r204-%02d".format(seat), "r204", "%02d".format(seat), Connection.CONNECTED, "android", android, picture = PictureState.OK,
         kioskApps = listOf(KioskApp("org.geogebra", "GeoGebra"), KioskApp("com.android.chrome", "Chrome")),
+        kioskOffers = KioskOffers(true, listOf("Klassenarbeit", "Lesezeit"), listOf(KioskPage("https://anton.app/", "ANTON"), KioskPage("https://lernsax.example", "LernSax")), true),
     ).change()
 
     private val devices = listOf(
@@ -83,7 +90,7 @@ class ClassroomScreenTest {
         device(3) { copy(platform = "goldfish", features = Feature.LEGACY, user = "Mia Muster") },
         device(4) { copy(locked = true, blocks = setOf(Block.INTERNET, Block.LOCALSEND)) }, device(5) { copy(mark = Mark.RESTARTED) },
         device(6) { copy(picture = PictureState.OFF) }, device(7) { copy(connection = Connection.CONNECTING, picture = PictureState.STARTING) },
-        device(8) { copy(features = android - Feature.CONTROL, picture = PictureState.NONE, kiosk = listOf("org.geogebra")) }, device(9) { copy(sign = Sign.DONE, signOrder = 2) },
+        device(8) { copy(features = android - Feature.CONTROL, picture = PictureState.NONE, kiosk = Restriction(listOf("org.geogebra"), set = "Klassenarbeit")) }, device(9) { copy(sign = Sign.DONE, signOrder = 2) },
         device(10) { copy(connection = Connection.GONE, canWake = true, platform = "goldfish", features = Feature.LEGACY) },
     )
     private val room = ClassroomState(
@@ -128,7 +135,10 @@ class ClassroomScreenTest {
             override fun setDevice(name: String, switch: RoomSwitch, on: Boolean) { calls += "$name $switch $on" }
             override fun open(name: String, mode: ViewMode) { calls += "$name $mode" }
             override fun reset(names: Collection<String>?) { calls += "reset $names" }
-            override fun kiosk(names: Collection<String>?, packages: List<String>) { calls += "kiosk $names $packages" }
+            override fun askKioskIcons(names: Collection<String>?) { calls += "icons $names" }
+            override fun kiosk(names: Collection<String>?, wanted: Restriction, minutes: Int) {
+                calls += "kiosk $names ${wanted.set}${wanted.home} ${wanted.packages} ${wanted.addresses} $minutes"
+            }
         }
         compose.setContent { GuppyTheme { ClassroomScreen(room.copy(devices = devices.take(1)), false, actions, pictureOf = pictureOf) } }
         compose.onNodeWithText("r204-01").performClick()
@@ -141,13 +151,31 @@ class ClassroomScreenTest {
         compose.onNodeWithText("r204-01 zurücksetzen?").assertExists()
         assertTrue("asks first", calls.none { it.startsWith("reset") })
         compose.onNodeWithText("Zurücksetzen").performClick()
-        compose.onNodeWithText("Kiosk für alle Tablets …").performScrollTo().performClick()
-        compose.onNodeWithText("GeoGebra").performClick()
+        compose.onNodeWithText("Nur bestimmte Apps auf allen Tablets …").performScrollTo().performClick()
+        compose.onNodeWithText("Klassenarbeit").performClick()
+        compose.onNodeWithText("Starten").performClick()
+        // A website alone, without the browser.
+        compose.onNodeWithText("Nur bestimmte Apps auf allen Tablets …").performScrollTo().performClick()
+        compose.onNodeWithText("Eigene Auswahl").performClick()
+        compose.onNodeWithText("Starten").assertIsNotEnabled()
+        compose.onNodeWithText("ANTON").performScrollTo().performClick()
+        compose.onNodeWithText("30 Min.").performScrollTo().performClick()
         compose.onNodeWithText("Starten").performClick()
         assertEquals(
-            listOf("r204-01 WATCH", "room Lock true", "r204-01 CONTROL", "reset [r204-01]", "kiosk null [org.geogebra]"),
+            listOf(
+                "r204-01 WATCH", "room Lock true", "r204-01 CONTROL", "reset [r204-01]",
+                "icons null", "kiosk null Klassenarbeitfalse [] [] 60", "icons null", "kiosk null false [] [https://anton.app/] 30",
+            ),
             calls,
         )
+    }
+
+    @Test
+    fun kioskDialog() {
+        val icon = IntArray(KIOSK_ICON_SIZE * KIOSK_ICON_SIZE) { 0xFF009688.toInt() }
+        compose.setContent { GuppyTheme { KioskDialog(devices, mapOf("org.geogebra" to icon, "https://anton.app/" to icon), {}) { _, _ -> } } }
+        compose.onNodeWithText("Eigene Auswahl").performClick()
+        save("teacher-kiosk")
     }
 
     @Test

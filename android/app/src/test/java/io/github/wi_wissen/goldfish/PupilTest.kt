@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.pm.PackageInfo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.wi_wissen.goldfish.classroom.Restriction
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.classroom.CaptureDemand
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
@@ -62,7 +63,7 @@ class PupilTest {
         val first = graph.pupil.service.value!!
         graph.kiosk.startTemporary(listOf("org.example.app"), 5)
         graph.setScreenLocked(true)
-        until("the teacher sees both") { first.state.value.locked && first.state.value.kiosk == listOf("org.example.app") }
+        until("the teacher sees both") { first.state.value.locked && first.state.value.kiosk.packages == listOf("org.example.app") }
 
         graph.reset.start()
         until("the reset has prepared the tablet") { (graph.reset.status.value as? ResetState.Running)?.step != null }
@@ -74,11 +75,11 @@ class PupilTest {
         until("a new service") { graph.pupil.service.value.let { it != null && it !== first } }
         val second = graph.pupil.service.value!!.state.value
         assertTrue(second.locked)
-        assertEquals(listOf("org.example.app"), second.kiosk)
+        assertEquals(listOf("org.example.app"), second.kiosk.packages)
 
         graph.setScreenLocked(false)
         graph.kiosk.endTemporary()
-        until("lifted") { graph.pupil.service.value!!.state.value.let { !it.locked && it.kiosk.isEmpty() } }
+        until("lifted") { graph.pupil.service.value!!.state.value.let { !it.locked && it.kiosk.isEmpty } }
     }
 
     @Test
@@ -123,7 +124,7 @@ class PupilTest {
     @Test
     fun `nobody is watched without the note`() {
         fun state(connected: Boolean, viewed: Boolean) = PupilState(
-            connected = connected, viewed = viewed, controlled = false, locked = false, blocks = emptySet(), kiosk = emptyList(),
+            connected = connected, viewed = viewed, controlled = false, locked = false, blocks = emptySet(), kiosk = Restriction.NONE,
             showing = null, sign = null, capture = CaptureDemand.NONE,
         )
         assertFalse(ClassroomOverlay.showsNote(null, recording = false))

@@ -68,6 +68,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,9 +98,9 @@ import io.github.wi_wissen.goldfish.classroom.ClassroomDevice
 import io.github.wi_wissen.goldfish.classroom.ClassroomState
 import io.github.wi_wissen.goldfish.classroom.Connection
 import io.github.wi_wissen.goldfish.classroom.Feature
-import io.github.wi_wissen.goldfish.classroom.KioskApp
 import io.github.wi_wissen.goldfish.classroom.Mark
 import io.github.wi_wissen.goldfish.classroom.PictureState
+import io.github.wi_wissen.goldfish.classroom.Restriction
 import io.github.wi_wissen.goldfish.classroom.RoomSwitch
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ViewMode
@@ -120,7 +121,10 @@ interface ClassroomActions {
     fun reset(names: Collection<String>?) = Unit
     fun powerOff(names: Collection<String>?) = Unit
     fun wake(names: Collection<String>?) = Unit
-    fun kiosk(names: Collection<String>?, packages: List<String>) = Unit
+    fun kiosk(names: Collection<String>?, wanted: Restriction, minutes: Int) = Unit
+
+    /** Their icons are about to be seen. */
+    fun askKioskIcons(names: Collection<String>?) = Unit
 }
 
 private enum class Question(val title: Int, val text: Int, val button: Int, val feature: Feature) {
@@ -180,6 +184,8 @@ fun ClassroomScreen(
     showing: Boolean,
     actions: ClassroomActions,
     messages: SnackbarHostState = remember { SnackbarHostState() },
+    /** Of apps and websites, by package or address. */
+    icons: Map<String, IntArray> = emptyMap(),
     pictureOf: @Composable (ClassroomDevice) -> ImageBitmap? = { it.decoded() },
 ) {
     var asked by remember { mutableStateOf<Asked?>(null) }
@@ -251,8 +257,10 @@ fun ClassroomScreen(
     asked?.let { AskDialog(it, actions) { asked = null } }
     kiosk?.let { target ->
         val devices = state.devices.filter { target.device == null || it.name == target.device }
-        KioskDialog(devices.flatMap { it.kioskApps }.distinctBy { it.packageName }.sortedBy { it.label }, { kiosk = null }) {
-            actions.kiosk(target.device?.let(::listOf), it)
+        val names = target.device?.let(::listOf)
+        LaunchedEffect(names) { actions.askKioskIcons(names) }
+        KioskDialog(devices, icons, { kiosk = null }) { wanted, minutes ->
+            actions.kiosk(names, wanted, minutes)
             kiosk = null
         }
     }
@@ -355,13 +363,16 @@ private fun DeviceTile(
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     Text(device.user.ifEmpty { device.name }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                    if (device.blocks.isNotEmpty() || device.kiosk.isNotEmpty()) {
+                    if (device.blocks.isNotEmpty() || !device.kiosk.isEmpty) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             device.blocks.sorted().forEach {
                                 Icon(painterResource(it.icon()), stringResource(it.text()), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (device.kiosk.isNotEmpty()) {
-                                Text(stringResource(R.string.start_kiosk), color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall)
+                            if (!device.kiosk.isEmpty) {
+                                Text(
+                                    device.kiosk.title() ?: stringResource(R.string.start_kiosk), color = MaterialTheme.colorScheme.secondary,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall,
+                                )
                             }
                         }
                     }
@@ -401,7 +412,7 @@ private fun DeviceMenu(device: ClassroomDevice, actions: ClassroomActions, ask: 
                 }
                 HorizontalDivider()
                 if (Feature.KIOSK in device.features) {
-                    if (device.kiosk.isEmpty()) item(R.string.kiosk_one, action = kiosk) else item(R.string.kiosk_end) { actions.kiosk(one, emptyList()) }
+                    if (device.kiosk.isEmpty) item(R.string.kiosk_one, action = kiosk) else item(R.string.kiosk_end) { actions.kiosk(one, Restriction.NONE, 1) }
                 }
                 if (device.sign != null) item(R.string.sign_clear) { actions.clearSigns(one) }
                 Question.entries.filter { it.feature in device.features }.forEach { question -> item(question.button) { ask(question) } }
@@ -464,7 +475,7 @@ private fun ColumnScope.Panel(
         PanelButton(R.string.reboot_all, enabled = Feature.REBOOT in offered) { ask(Question.REBOOT) }
         if (Feature.RESET in offered) PanelButton(R.string.reset_all) { ask(Question.RESET) }
         if (Feature.KIOSK in offered) PanelButton(R.string.kiosk_all, onClick = kiosk)
-        if (state.devices.any { it.kiosk.isNotEmpty() }) PanelButton(R.string.kiosk_end) { actions.kiosk(null, emptyList()) }
+        if (state.devices.any { !it.kiosk.isEmpty }) PanelButton(R.string.kiosk_end) { actions.kiosk(null, Restriction.NONE, 1) }
         if (Feature.POWEROFF in offered) PanelButton(R.string.poweroff_all, danger = true) { ask(Question.POWER_OFF) }
     }
 }
@@ -511,33 +522,6 @@ private fun AskDialog(asked: Asked, actions: ClassroomActions, close: () -> Unit
                 close()
             }) { Text(stringResource(asked.question.button)) }
         },
-        dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-@Composable
-private fun KioskDialog(apps: List<KioskApp>, close: () -> Unit, start: (List<String>) -> Unit) {
-    var chosen by remember { mutableStateOf(emptySet<String>()) }
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text(stringResource(R.string.start_kiosk)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(if (apps.isEmpty()) R.string.kiosk_dialog_none else R.string.kiosk_dialog_text), Modifier.padding(bottom = 8.dp))
-                apps.forEach { app ->
-                    val on = app.packageName in chosen
-                    Row(
-                        Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox) { chosen = if (it) chosen + app.packageName else chosen - app.packageName }
-                            .heightIn(min = 48.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(on, null)
-                        Text(app.label, Modifier.padding(start = 12.dp))
-                    }
-                }
-            }
-        },
-        confirmButton = { Button({ start(chosen.toList()) }, enabled = chosen.isNotEmpty()) { Text(stringResource(R.string.start)) } },
         dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
     )
 }

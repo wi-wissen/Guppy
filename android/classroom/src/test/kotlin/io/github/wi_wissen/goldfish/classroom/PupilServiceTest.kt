@@ -2,6 +2,7 @@
 package io.github.wi_wissen.goldfish.classroom
 
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -84,6 +85,11 @@ class PupilServiceTest {
         assertEquals("android", state["platform"])
         assertEquals("lock internet webfilter drives localsend storage media reboot reset kiosk sign show control", (state["features"] as List<*>).joinToString(" "))
         assertEquals(listOf("r204", "07", false, "", "", emptyList<Any>()), listOf("room", "seat", "locked", "sign", "shown", "kiosk").map(state::get))
+        assertEquals(listOf(emptyList<Any>(), "", false), listOf("kiosk_addresses", "kiosk_set", "kiosk_home").map(state::get))
+        assertEquals(
+            mapOf("home" to true, "sets" to listOf("Klassenarbeit", "Leer"), "pages" to listOf(mapOf("address" to "https://anton.example/a?b=1", "name" to "ANTON")), "icons" to true),
+            state["kiosk_offers"],
+        )
         assertEquals(listOf(mapOf("package" to "org.example.maths", "name" to "Mathe"), mapOf("package" to "org.example.text", "name" to "Text")), state["kiosk_apps"])
         eventually("connected") { service.state.value.takeIf { it.connected } }
     }
@@ -120,7 +126,7 @@ class PupilServiceTest {
     fun `lock and kiosk that the app changed itself`() {
         // The app started its service anew while the lock page and a kiosk were there.
         service.lockChanged(true)
-        service.kioskChanged(listOf("org.example.maths"))
+        service.kioskChanged(Restriction(listOf("org.example.maths")))
         val teacher = Teacher()
         val state = teacher.state("locked", true)
         assertEquals(listOf("org.example.maths"), state["kiosk"])
@@ -136,6 +142,43 @@ class PupilServiceTest {
         teacher.say("""{"cmd":"lock"}""")
         assertEquals("locked true", device.next())
         teacher.state("locked", true)
+    }
+
+    @Test
+    fun `start page, a list of the school and websites`() {
+        val teacher = Teacher()
+        teacher.say("""{"cmd":"kiosk","home":true,"packages":["org.example.maths"],"minutes":45}""")
+        assertEquals("kiosk [] home 45", device.next())
+        teacher.state("kiosk_home", true)
+        teacher.say("""{"cmd":"kiosk","set":"Klassen\u202earbeit "}""")
+        assertEquals("kiosk [] Klassenarbeit 60", device.next())
+        assertEquals(listOf("org.example.text"), teacher.state("kiosk_set", "Klassenarbeit")["kiosk"])
+        // None of these is the end of it.
+        for (other in listOf("\"set\":\"Abitur\"", "\"set\":\"\"", "\"set\":5", "\"addresses\":[\"https://evil.example\"]", "\"addresses\":[\"file:///x\"]")) {
+            teacher.say("""{"cmd":"kiosk",$other}""")
+        }
+        teacher.say("""{"cmd":"kiosk","packages":["org.example.maths"],"addresses":["https://anton.example/a?b=1","https://evil.example"],"minutes":5}""")
+        assertEquals("kiosk [org.example.maths] [https://anton.example/a?b=1] 5", device.next())
+        assertEquals("", teacher.state("kiosk_addresses", listOf("https://anton.example/a?b=1"))["kiosk_set"])
+        teacher.say("""{"cmd":"kiosk","set":"Leer"}""")
+        assertEquals("kiosk [] Leer 60", device.next())
+        assertEquals("", teacher.state("kiosk", emptyList<Any>())["kiosk_set"])
+    }
+
+    @Test
+    fun `a website alone, and icons`() {
+        val teacher = Teacher()
+        teacher.say("""{"cmd":"kiosk","addresses":["https://anton.example/a?b=1"],"minutes":5}""")
+        assertEquals("kiosk [] [https://anton.example/a?b=1] 5", device.next())
+        assertEquals(emptyList<Any>(), teacher.state("kiosk_addresses", listOf("https://anton.example/a?b=1"))["kiosk"])
+        // One has none, one breaks, one is not offered: the last one still comes, and so does what follows.
+        teacher.say("""{"cmd":"kiosk-icons","packages":["org.example.maths","org.example.text","org.evil"],"addresses":["https://evil.example","https://anton.example/a?b=1"]}""")
+        val icon = teacher.message("the icon") { it.header["type"] == "icon" }
+        assertEquals("https://anton.example/a?b=1", icon.header["address"])
+        assertArrayEquals(ICON, iconPixels(icon.payload))
+        teacher.say("""{"cmd":"lock"}""")
+        teacher.state("locked", true)
+        assertTrue(teacher.messages.none { it.header["type"] == "icon" })
     }
 
     @Test

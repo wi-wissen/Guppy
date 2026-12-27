@@ -90,6 +90,8 @@ class AppCatalog(private val context: Context) {
         null
     }
 
+    fun icon(packageName: String): Drawable? = load(packageName)?.icon
+
     fun open(packageName: String, options: Bundle? = null): Boolean =
         packages.getLaunchIntentForPackage(packageName)?.let { start(it, options) } ?: false
 

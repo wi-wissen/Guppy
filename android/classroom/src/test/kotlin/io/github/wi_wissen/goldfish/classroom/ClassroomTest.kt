@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -84,14 +85,108 @@ class ClassroomTest {
         assertEquals(setOf("$room-10", "$room-2", "$room-3"), teacher.reset().toSet())
         assertEquals(emptyList<String>(), teacher.powerOff())
         assertEquals("reset", pupils[2].device.next())
-        assertEquals(listOf("$room-3"), teacher.kiosk(listOf("$room-3"), listOf("org.example.maths"), 30))
-        teacher.device("$room-3", "kiosk") { it.kiosk == listOf("org.example.maths") }
+        assertEquals(listOf("$room-3"), teacher.kiosk(listOf("$room-3"), Restriction(listOf("org.example.maths", "org.unknown")), 30))
+        teacher.device("$room-3", "kiosk") { it.kiosk == Restriction(listOf("org.example.maths")) }
         assertEquals("kiosk [org.example.maths] 30", pupils[2].device.next())
+        assertEquals(KIOSK_OFFERS, teacher.device("$room-3").kioskOffers)
+        teacher.askKioskIcons()
+        assertArrayEquals(ICON, eventually("the icon") { teacher.kioskIcons.value["https://anton.example/a?b=1"] })
+        assertEquals(1, teacher.kioskIcons.value.size)
+        assertEquals(listOf("$room-3"), teacher.kiosk(listOf("$room-3"), Restriction(set = "Klassenarbeit"), 30))
+        assertEquals("kiosk [] Klassenarbeit 30", pupils[2].device.next())
+        teacher.device("$room-3", "the set") { it.kiosk == Restriction(listOf("org.example.text"), set = "Klassenarbeit") }
+        assertEquals(emptyList<String>(), teacher.kiosk(listOf("$room-3"), Restriction(set = "Abitur"), 30)) // not sent: nobody has it
+        assertEquals(listOf("$room-3"), teacher.kiosk(listOf("$room-3"), Restriction.NONE, 30))
+        assertEquals("kiosk [] 30", pupils[2].device.next())
+        teacher.device("$room-3", "the end") { it.kiosk.isEmpty }
         teacher.setRoom(RoomSwitch.Blocked(Block.WEBFILTER), true)
         assertTrue("wikipedia" in pupils[2].device.next())
         eventually("filtered") { teacher.state.value.devices.all { Block.WEBFILTER in it.blocks }.takeIf { it } }
         teacher.setWebfilter(WebfilterSettings(WebfilterSettings.Mode.ALLOW, emptySet(), emptyList(), listOf("example.org")))
         assertTrue("\"allow\":[\"example.org\"]" in pupils[2].device.next())
+    }
+
+    @Test
+    fun `a restriction comes back after a restart for the time that is left`() {
+        fun Pupil.restarted(boot: String): Pupil {
+            close()
+            Thread.sleep(300)
+            return Pupil(name.substringAfter('-'), boot = boot)
+        }
+        val first = Pupil("01")
+        val teacher = teacher()
+        teacher.device(first.name)
+        teacher.kiosk(null, Restriction(set = "Klassenarbeit"), 30)
+        assertEquals("kiosk [] Klassenarbeit 30", first.device.next())
+        teacher.device(first.name, "in force") { it.kiosk.set == "Klassenarbeit" }
+        val second = first.restarted("2")
+        assertEquals("kiosk [] Klassenarbeit 29", second.device.next())
+        teacher.device(first.name, "again") { it.kiosk.set == "Klassenarbeit" && it.mark == Mark.RESTARTED }
+        eventually("the message") { events.firstOrNull { it is ClassroomEvent.Reapplied && it.kiosk && it.switches.isEmpty() } }
+        val late = Pupil("02")
+        assertEquals("kiosk [] Klassenarbeit 29", late.device.next())
+
+        // Lifted at the tablet or by a colleague: this teacher does not put it back.
+        second.service.kioskEnded()
+        teacher.device(first.name, "lifted") { it.kiosk.isEmpty }
+        val third = second.restarted("3")
+        teacher.device(first.name, "back") { it.connection == Connection.CONNECTED && it.mark == Mark.RESTARTED && it.kioskApps.isNotEmpty() }
+        Thread.sleep(500)
+        assertTrue(third.device.calls.isEmpty())
+
+        // Ended, and at once another one: the end does not take the new one away.
+        teacher.kiosk(null, Restriction.NONE, 30)
+        teacher.kiosk(null, Restriction(listOf("org.example.maths")), 45)
+        assertEquals("kiosk [] 30", third.device.next())
+        assertEquals("kiosk [org.example.maths] 45", third.device.next())
+        teacher.device(first.name, "the new one") { it.kiosk.packages == listOf("org.example.maths") }
+        assertEquals("kiosk [org.example.maths] 44", third.restarted("4").device.next())
+        teacher.kiosk(null, Restriction.NONE, 30)
+        teacher.device(late.name, "the end") { it.kiosk.isEmpty }
+        val last = late.restarted("2")
+        teacher.device(late.name, "back") { it.connection == Connection.CONNECTED && it.mark == Mark.RESTARTED && it.kioskApps.isNotEmpty() }
+        Thread.sleep(500)
+        assertTrue(last.device.calls.isEmpty())
+    }
+
+    @Test
+    fun `what a colleague lifts does not come back after a restart`() {
+        val internet = RoomSwitch.Blocked(Block.INTERNET)
+        for (room in listOf(false, true)) {
+            val seats = if (room) listOf("21", "22") else listOf("11", "12")
+            val pupils = seats.map { Pupil(it) }.toMutableList()
+            val first = teacher(settle = 700)
+            pupils.forEach { first.device(it.name) }
+            // For one device, or for all: then the second teacher's switch of the room shows it as well.
+            if (room) first.setRoom(internet, true) else first.setDevice(pupils[0].name, internet, true)
+            pupils.take(if (room) 2 else 1).forEach { pupil -> first.device(pupil.name, "blocked") { Block.INTERNET in it.blocks } }
+            val second = teacher(settle = 2500)
+            pupils.forEach { second.device(it.name, "seen") { data -> data.connection == Connection.CONNECTED && data.kioskApps.isNotEmpty() } }
+            Thread.sleep(3000)
+            assertEquals(room, second.state.value.switches.getValue(internet).on)
+
+            first.setDevice(pupils[0].name, internet, false)
+            second.device(pupils[0].name, "lifted") { Block.INTERNET !in it.blocks }
+            assertFalse(second.state.value.switches.getValue(internet).on)
+            pupils[0].close()
+            second.device(pupils[0].name, "gone") { it.connection != Connection.CONNECTED }
+            pupils[0] = Pupil(seats[0], boot = "2")
+            second.device(pupils[0].name, "back") { it.connection == Connection.CONNECTED && it.mark == Mark.RESTARTED && it.kioskApps.isNotEmpty() }
+            first.device(pupils[0].name, "back") { it.connection == Connection.CONNECTED && it.mark == Mark.RESTARTED && it.kioskApps.isNotEmpty() }
+            Thread.sleep(500)
+            assertTrue("${pupils[0].device.calls}", pupils[0].device.calls.isEmpty())
+
+            if (room) {
+                // The other one still has it, and a restart is no way out of it.
+                first.close()
+                pupils[1].close()
+                second.device(pupils[1].name, "gone") { it.connection != Connection.CONNECTED }
+                pupils[1] = Pupil(seats[1], boot = "2")
+                second.device(pupils[1].name, "blocked again") { it.mark == Mark.RESTARTED && Block.INTERNET in it.blocks }
+            }
+            closeAll()
+            open.clear()
+        }
     }
 
     @Test
