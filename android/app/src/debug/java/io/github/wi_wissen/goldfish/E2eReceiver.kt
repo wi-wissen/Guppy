@@ -89,7 +89,7 @@ class E2eReceiver : BroadcastReceiver() {
             "repair" -> graph.startRepair() // as if an admin had signed in
             "lose_home" -> { // as if Android had closed the page that began the lock task mode
                 val tasks = graph.context.getSystemService(ActivityManager::class.java).appTasks
-                return tasks.filter { it.taskInfo.baseActivity?.className == HomeActivity::class.java.name }.onEach { it.finishAndRemoveTask() }.size.toString()
+                return tasks.filter { it.taskInfo?.baseActivity?.className == HomeActivity::class.java.name }.onEach { it.finishAndRemoveTask() }.size.toString()
             }
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
