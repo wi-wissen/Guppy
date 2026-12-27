@@ -108,12 +108,30 @@ def find(pattern, key="text", seconds=8):
             return None
 
 
+def finger(x, y, seconds=0.1):
+    """A touch. On Android 11 "input" sends touches of an unknown kind, which the file app does not take for a finger;
+    the console of the emulator moves its touch screen itself."""
+    if not finger.api:
+        finger.api = int(shell("getprop ro.build.version.sdk").strip() or 0)
+    if finger.api < 31:
+        answer = adb("emu", "event", "mouse", x, y, 0, 1)
+        time.sleep(seconds)
+        answer += adb("emu", "event", "mouse", x, y, 0, 0)
+        if "KO" not in answer and "error" not in answer:
+            return
+        say(f"the console does not touch: {answer.strip()[:200]}")
+    shell(f"input swipe {x} {y} {x} {y} {int(seconds * 1000)}" if seconds > 0.5 else f"input tap {x} {y}")
+
+
+finger.api = 0
+
+
 def tap(pattern, key="text,desc", hold=False, seconds=8):
     node = find(pattern, key, seconds)
     if node is None:
         raise LookupError(f"not on the screen: {pattern}; there: {shown()}")
     x, y = node["x"], node["y"]
-    shell(f"input swipe {x} {y} {x} {y} 900" if hold else f"input tap {x} {y}")
+    finger(x, y, 0.9 if hold else 0.1)
     time.sleep(1.5)
     return node
 
@@ -124,7 +142,7 @@ def press(*names):
     for name in names:
         for node in there:
             if name in (node["text"], node["desc"]):
-                shell(f"input tap {node['x']} {node['y']}")
+                finger(node["x"], node["y"])
                 time.sleep(1.5)
                 return name
     raise LookupError(f"none of {names}; there: {shown()}")
@@ -133,16 +151,15 @@ def press(*names):
 def select(pattern):
     """Selects a file by holding it. Not every Android takes the same gesture from the shell for a long press."""
     before = shown()
-    for hold in ("input swipe {x} {y} {x} {y} 900", "input motionevent DOWN {x} {y}; sleep 1.2; input motionevent UP {x} {y}",
-                 "input swipe {x} {y} {x} {y} 2500"):
+    for seconds in (0.9, 2.5):
         node = find(pattern, "text")
         if node is None:
             raise LookupError(f"not on the screen: {pattern}; there: {shown()}")
-        shell(hold.format(**node))
+        finger(node["x"], node["y"], seconds)
         time.sleep(1.5)
         if re.search(r"\b1 selected|\| 1 \||\(Cancel\)|\(Close\)|\(Delete\)", shown()) and shown() != before:
             return
-        say(f"nothing selected by: {hold.split()[1]}")
+        say(f"nothing selected after {seconds} s")
     raise LookupError(f"not selected: {pattern}; there: {shown()}")
 
 
