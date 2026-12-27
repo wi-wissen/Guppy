@@ -25,6 +25,11 @@
             android:exported="true"
             android:taskAffinity="io.github.wi_wissen.goldfish.field"
             android:permission="android.permission.DUMP" />
+        <activity
+            android:name=".E2eKeysActivity"
+            android:exported="true"
+            android:taskAffinity="io.github.wi_wissen.goldfish.keys"
+            android:permission="android.permission.DUMP" />
         <receiver
             android:name=".E2eDesktopReceiver"
             android:exported="true"

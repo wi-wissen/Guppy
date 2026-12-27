@@ -313,6 +313,27 @@ sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 1
 check "afterwards they are closed again" until_ 10 led_back
 sh_ input keyevent HOME; sleep 1
 
+if [ "${GUPPY_TRIAL:-}" = keys ]; then
+    sh_ "settings get secure default_input_method; dumpsys package com.google.android.inputmethod.latin | grep -m1 versionName"
+    for kind in code plain state edit; do
+        say "Trial: $kind, API $API"
+        wrong=0; told=0
+        for n in $(seq 50); do
+            wait=$(python3 -c "print([0.3, 0.6, 1.0, 1.6, 2.5][$n % 5])")
+            sh_ logcat -c
+            # In one shell on the tablet, so that nothing of adb lies between.
+            sh_ "am start -W -f 0x10008000 -n $APP/.E2eKeysActivity --es kind $kind >/dev/null; sleep $wait; input text 0345; sleep 1"
+            got=$(do_ keys)
+            [ "$got" = 0345 ] && continue
+            wrong=$((wrong + 1)); echo "note  $kind round $n, after $wait s: '$got', keyboard $(sh_ "dumpsys input_method | grep -o 'mInputShown=[a-z]*' | head -1")"
+            told=$((told + 1)); [ $told -le 4 ] && sh_ "logcat -d -v time" | grep -E "GuppyKeys|InputMethodManager|Timeout waiting" | cut -c1-230 | sed 's/^/      > /'
+        done
+        echo "note  $kind: $wrong of 50 wrong"
+    done
+    complete=yes
+    exit
+fi
+
 say "Lock page"
 do_ lock >/dev/null
 locked() { [ "$(field "$(state)" locked_page)" = True ] && on_top HomeActivity; }

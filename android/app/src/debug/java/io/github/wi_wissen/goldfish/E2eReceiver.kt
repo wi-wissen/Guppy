@@ -54,6 +54,7 @@ class E2eReceiver : BroadcastReceiver() {
                 graph.control.setMagnification(intent.getBooleanExtra("magnify", false))
                 return "${graph.control.canSetAids} ${graph.control.fontScale} ${graph.control.isMagnificationOn}"
             }
+            "keys" -> return E2eKeysActivity.text
             "gaps" -> return graph.settingsGaps().toString()
             "admin" -> graph.settingsGuard.open() // the first thing after the sign-in of an admin
             "memory" -> { // in MB, after a cleanup of its own
