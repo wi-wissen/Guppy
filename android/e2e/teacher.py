@@ -122,14 +122,14 @@ if not tap("Classroom"):
 
 
 def announced_and_there():
-    answer = hook("mdns", f"--es packet {packet}")
-    if answer != "ok":
-        print(f"note  not announced: {answer}")
+    print("note  announced: " + hook("mdns", f"--es packet {packet}"), flush=True)
     return sees("r900-07", seconds=4)
 
 
 if not check("the device has a tile", until(announced_and_there, 40), said()):
     shot("teacher-no-tile")
+    print(shell("cat /proc/net/igmp /proc/net/udp /proc/net/udp6 | cut -c1-110; ip rule; ip route show table all | head -40"))
+    print(shell(f"logcat -d -v time --pid=$(pidof {APP}) | tail -80"))
     end()
 
 

@@ -45,7 +45,7 @@ class E2eReceiver : BroadcastReceiver() {
             "keep_usb" -> prefs(graph.context).edit().putBoolean("keep_usb", true).commit()
             "state" -> return state(graph)
             "open_usb" -> return graph.policies.openUsb().toString() // stays open when the app starts again
-            "mdns" -> multicast(Base64.decode(intent.getStringExtra("packet"), Base64.DEFAULT))
+            "mdns" -> return multicast(Base64.decode(intent.getStringExtra("packet"), Base64.DEFAULT))
             "wallpaper" -> WallpaperManager.getInstance(graph.context) // as an app of a pupil could
                 .setBitmap(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) })
             "capture" -> return graph.capture.probe().toString()
@@ -78,14 +78,24 @@ class E2eReceiver : BroadcastReceiver() {
     }
 
     /** As if a device in the network had sent it: an emulator gets no multicast from outside. */
-    private fun multicast(packet: ByteArray) {
+    private fun multicast(packet: ByteArray): String {
+        val group = InetAddress.getByName("224.0.0.251")
         val networks = NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && it.supportsMulticast() && !it.isLoopback }
-        MulticastSocket(null as InetSocketAddress?).use { socket ->
-            socket.reuseAddress = true
-            socket.bind(InetSocketAddress(5353))
-            for (network in networks) {
-                socket.networkInterface = network
-                runCatching { socket.send(DatagramPacket(packet, packet.size, InetAddress.getByName("224.0.0.251"), 5353)) }
+        return networks.joinToString { network ->
+            try {
+                MulticastSocket(null as InetSocketAddress?).use { socket ->
+                    socket.reuseAddress = true
+                    socket.bind(InetSocketAddress(5353))
+                    socket.networkInterface = network
+                    socket.joinGroup(InetSocketAddress(group, 5353), network)
+                    socket.soTimeout = 500
+                    socket.send(DatagramPacket(packet, packet.size, group, 5353))
+                    val back = DatagramPacket(ByteArray(2000), 2000)
+                    val heard = runCatching { socket.receive(back); "${back.length} from ${back.socketAddress}" }.getOrElse { it.toString() }
+                    "${network.name}: $heard"
+                }
+            } catch (e: Exception) {
+                "${network.name}: $e"
             }
         }
     }
