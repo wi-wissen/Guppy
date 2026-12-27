@@ -172,9 +172,10 @@ Everything is stricter, never more lenient. Checked with 53,000 randomly damaged
 - a malformed `[` in the server part of an address is a problem (the original stops with an exception),
 - names and hashes must match to the very end; the original lets one line break at the end pass,
 - `device.json` and `admin.json` are required (the original has no required files),
-- `parsePackage` refuses `admin.json` with `password_hash` (`NOT_ALLOWED`): Android cannot check a crypt(3) hash.
-  `parse` still accepts such a file. For stage 6 this means: a school server hands out only hashes, so a tablet
-  leaves out the `admin.json` of the server and keeps the admin password it was set up with. "Geräte-Einrichtung"
-  should say so.
+- `parsePackage` refuses `admin.json` with `password_hash` (`NOT_ALLOWED`): the installer has the password itself.
+  `parse` accepts such a file: a school server hands out only the crypt(3) hash of its admin password, with
+  Goldfish OS as a rule yescrypt (`$y$`). `CryptHash.supports(hash)` says whether a tablet can take it over (otherwise
+  keep the old password), `CryptHash.verify(password, hash)` checks a password. yescrypt takes 16 MiB and a moment: not
+  on the main thread.
 
 As in the original, a key that occurs twice counts with its last value.

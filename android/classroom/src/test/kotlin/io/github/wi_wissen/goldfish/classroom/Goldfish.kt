@@ -11,10 +11,8 @@ import java.nio.file.Files
  * skipped, with GUPPY_INTEROP=required they fail.
  */
 internal object Goldfish {
-    private val root = File(System.getenv("GOLDFISH_OS") ?: "../../../goldfish-os").absoluteFile
+    val root = File(System.getenv("GOLDFISH_OS") ?: "../../../goldfish-os").absoluteFile
     val classroom = File(root, "classroom")
-    val server = File(root, "server")
-    val libraries = File(root, "system/usr/lib/goldfish")
     val python: String = System.getenv("GUPPY_PYTHON") ?: "python3"
     private val required = System.getenv("GUPPY_INTEROP") == "required"
 
