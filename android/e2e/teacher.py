@@ -15,7 +15,7 @@ import tempfile
 import time
 
 from tablet import (APP, OUT, Picture, Teacher, check, close, end, find, give_up, hook, nodes, on_top, own_address, reset_done, said, say, school_key,
-                    sees, set_up, shell, shot, tap, until)
+                    sees, set_up, shell, shot, state, tap, until)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCREEN = "/run/goldfish-test"
@@ -250,6 +250,20 @@ check("a device that is gone is not reachable", sees("Not reachable", "Switched 
 shot("teacher-6-gone")
 tap("Close")
 check("start screen in front again", until(lambda: on_top("HomeActivity")))
+
+say("Emptied: also what the keyboard remembers, as on a pupil's tablet")
+keyboard = shell("settings get secure default_input_method").split("/")[0].strip()
+remembered = f"/data/data/{keyboard}/files/goldfish-test-mark"
+shell(f"mkdir -p /data/data/{keyboard}/files; echo x > {remembered}")
+check("the keyboard has something to forget", "goldfish-test-mark" in shell(f"ls {remembered}"), keyboard)
+last = state().get("reset_time")
+hook("reset")
+check("the reset ran", until(lambda: state().get("reset_time") != last and reset_done(), 180), state())
+check("what the keyboard remembers is gone", "No such file" in shell(f"ls {remembered} 2>&1"))
+check("the reset has woken the keyboard", "keyboard has not come up" not in shell("logcat -d -s Guppy:*"))
+check("and closed it again", "mInputShown=true" not in shell("dumpsys input_method"))
+check("the same keyboard is chosen", shell("settings get secure default_input_method").split("/")[0].strip() == keyboard)
+check("start screen in front after it", until(lambda: on_top("HomeActivity")))
 answer = shell("locksettings clear --old 2580").strip()
 check("the screen lock cannot be taken away", "verified" in shell("locksettings verify --old 2580").lower(), answer)
 print("      " + answer[:200])
