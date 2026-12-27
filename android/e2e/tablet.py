@@ -100,7 +100,8 @@ def reconnect(boot):
 
 
 def boot_count():
-    return int(shell("settings get global boot_count").strip() or 0)
+    count = shell("settings get global boot_count").strip()
+    return int(count) if count.isdigit() else 0  # not up yet
 
 
 def reset_done():

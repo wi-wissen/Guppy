@@ -15,7 +15,7 @@ import tempfile
 import threading
 import time
 
-from tablet import APP, Teacher, adb, boot_count, check, end, on_top, reconnect, reset_done, said, say, school_key, set_up, shell, shot, state, until
+from tablet import APP, Teacher, adb, boot_count, check, end, find, on_top, reconnect, reset_done, said, say, school_key, set_up, shell, shot, state, tap, until
 
 LOCALSEND, CHROME = "org.localsend.localsend_app", "com.android.chrome"
 STARTED = f"{LOCALSEND}/android.app.Activity"
@@ -49,11 +49,11 @@ def stand_in():
 
 
 class Web(http.server.BaseHTTPRequestHandler):
-    """A website under every name. Writes down which one was asked for."""
+    """A website under every name. Writes down what was asked for."""
     asked = []
 
     def do_GET(self):
-        Web.asked.append(self.headers.get("Host", "").split(":")[0])
+        Web.asked.append(self.headers.get("Host", "").split(":")[0] + self.path)
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.send_header("Cache-Control", "no-store")
@@ -65,10 +65,18 @@ class Web(http.server.BaseHTTPRequestHandler):
 
 
 def arrives(site, seconds=20):
-    """Opens the site in Chrome as a link would, and says whether the website was asked."""
-    count = len(Web.asked)
-    shell(f"am start -a android.intent.action.VIEW -d 'http://{site}:{web.server_port}/{time.time():.0f}' {CHROME}")
-    return until(lambda: site in Web.asked[count:], seconds)
+    """Opens a new page of the site in Chrome as a link would, and says whether the website was asked for it."""
+    page = f"/{time.time():.2f}"
+    shell(f"am start -a android.intent.action.VIEW -d 'http://{site}:{web.server_port}{page}' {CHROME}")
+    return until(lambda: site + page in Web.asked, seconds)
+
+
+def in_force(test, seconds=20):
+    """Chrome takes a new filter while it runs. How long does it need?"""
+    begin = time.monotonic()
+    good = until(test, seconds)
+    note(f"{'after' if good else 'not within'} {time.monotonic() - begin:.0f} s")
+    return good
 
 
 # --- The stick
@@ -177,18 +185,17 @@ if has_chrome:
     shell(f"echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent {CHROME}")
     if check("Chrome opens the website", arrives(BLOCKED, 60), said()):
         block("webfilter", True, settings=FILTER)
-        time.sleep(3)
-        check("a blocked website is not asked any more", not arrives(BLOCKED, 10))
+        check("a blocked website is not asked any more", in_force(lambda: not arrives(BLOCKED, 4)) and not arrives(BLOCKED, 8), Web.asked[-6:])
+        if find("No thanks"):  # Chrome asks about notifications
+            tap("No thanks")
         check("Chrome says why", any("ERR_BLOCKED" in word or "blocked" in word.lower() for word in said()), said())
         shot("blocks-2-webfilter")
         check("another one is", arrives(FREE))
         block("webfilter", True, settings={"mode": "allow", "categories": [], "block": [], "allow": [BLOCKED]})
-        time.sleep(3)
-        check("only allowed ones: this one is", arrives(BLOCKED))
-        check("and this one is not", not arrives(FREE, 10))
+        check("only allowed ones: another one is not", in_force(lambda: not arrives(FREE, 4)) and not arrives(FREE, 8), Web.asked[-6:])
+        check("and the allowed one is", arrives(BLOCKED))
         block("webfilter", False)
-        time.sleep(3)
-        check("everything is open again", arrives(FREE) and arrives(BLOCKED))
+        check("everything is open again", in_force(lambda: arrives(FREE, 4) and arrives(BLOCKED, 4)))
     shot("blocks-3-chrome")
 others = [name.split("/")[0] for name in browsers.split() if "/" in name and not name.startswith(CHROME)]
 block("webfilter", True, settings=FILTER)

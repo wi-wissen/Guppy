@@ -108,6 +108,9 @@ shell("input keyevent HOME")
 check("start screen in front", until(lambda: on_top("HomeActivity"), 30))
 check("without a screen lock there is no classroom", sees("A teacher tablet needs a screen lock.") and not find("Classroom"), said())
 shot("teacher-1-no-lock")
+# As somebody who sets it up: away from the start screen and back.
+shell("am start -a android.settings.SETTINGS")
+until(lambda: on_top("settings"))
 print("      " + shell("locksettings set-pin 2580").strip())
 shell("input keyevent HOME")
 
@@ -238,6 +241,8 @@ check("a device that is gone is not reachable", sees("Not reachable", "Switched 
 shot("teacher-6-gone")
 tap("Close")
 check("start screen in front again", until(lambda: on_top("HomeActivity")))
+shell("am start -a android.settings.SETTINGS")
+until(lambda: on_top("settings"))
 shell("locksettings clear --old 2580")
 shell("input keyevent HOME")
 check("without the screen lock the classroom is closed again", until(lambda: not find("Classroom") and find("A teacher tablet needs a screen lock."), 20), said())
