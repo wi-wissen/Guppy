@@ -152,6 +152,9 @@ check("the stores every Android has are among them", {"contacts", "the calendar"
 documents = files_app()
 shell(f"mkdir -p /data/data/{documents}/files; echo x > /data/data/{documents}/files/{MARK}; pm grant {CHROME} android.permission.CAMERA")
 granted = "android.permission.CAMERA: granted=true"
+shell("input keyevent HOME")
+hook("copy", f"--es text {MARK}")
+check("something is copied", until(lambda: hook("clipboard") == MARK, 10), hook("clipboard"))
 check("a permission for an app", granted in shell(f"dumpsys package {CHROME}"))
 last = state().get("reset_time")
 hook("reset")
@@ -161,6 +164,7 @@ for store in left:
     there, said_ = finds(store)
     check(f"{store}: gone", not there, said_)
 check("what the file dialog remembers is gone", MARK not in shell(f"ls /data/data/{documents}/files 2>/dev/null"))
+check("the clipboard is empty", until(lambda: hook("clipboard") == "empty", 20), hook("clipboard"))
 check("the permission is gone", granted not in shell(f"dumpsys package {CHROME}"))
 check("every step of the reset worked", state().get("reset_failures") == [], state().get("reset_failures"))
 check("the wallpaper is the one from before", wallpaper() == before[0], (wallpaper(), before))

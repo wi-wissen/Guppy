@@ -3,6 +3,8 @@ package io.github.wi_wissen.goldfish
 import android.app.ActivityManager
 import android.app.WallpaperManager
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -78,6 +80,10 @@ class E2eReceiver : BroadcastReceiver() {
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()
+            "copy" -> graph.context.getSystemService(ClipboardManager::class.java)
+                .setPrimaryClip(ClipData.newPlainText(null, intent.getStringExtra("text")))
+            // Android tells it only to the app in front.
+            "clipboard" -> return graph.context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString() ?: "empty"
             "crashed_resets" -> { // as if the app had died in every reset since the start
                 graph.state.resetAttempts = ResetAttempts(graph.bootCount(), ResetController.MAX_ATTEMPTS)
                 graph.state.lastResetBoot = -1
