@@ -50,4 +50,6 @@
     <string name="look_magnify">Vergrößern durch dreimaliges Tippen</string>
     <string name="look_magnify_text">Irgendwo dreimal tippen, dann mit zwei Fingern verschieben. Dreimal tippen führt zurück.</string>
     <string name="look_percent">%1$d %%</string>
+    <string name="look_aids_last">Beides gilt bis zum Abmelden oder Zurücksetzen.</string>
+    <string name="look_aids_refused">Android lässt diese Änderung nicht zu.</string>
 </resources>

@@ -367,6 +367,7 @@ private fun Reading(aids: Aids, set: (Aids) -> Unit) = Section(stringResource(R.
                 }
                 Switch(aids.magnification, null)
             }
+            Text(stringResource(R.string.look_aids_last), Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

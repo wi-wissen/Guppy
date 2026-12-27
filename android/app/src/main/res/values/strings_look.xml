@@ -50,4 +50,6 @@
     <string name="look_magnify">Magnify by tapping three times</string>
     <string name="look_magnify_text">Tap three times anywhere, then move with two fingers. Tap three times again to go back.</string>
     <string name="look_percent">%1$d %%</string>
+    <string name="look_aids_last">Both last until you sign out or the tablet is reset.</string>
+    <string name="look_aids_refused">Android does not allow this change.</string>
 </resources>
