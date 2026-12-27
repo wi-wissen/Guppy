@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
+import android.net.Uri
 import android.os.Bundle
 import android.view.Display
 import android.view.WindowManager
@@ -20,7 +21,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -33,6 +33,7 @@ import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.kiosk.isPinned
 import io.github.wi_wissen.goldfish.look.AppIcon
 import io.github.wi_wissen.goldfish.look.AppIcons
+import io.github.wi_wissen.goldfish.look.letterPicture
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
@@ -50,8 +51,8 @@ import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.longDate
 import io.github.wi_wissen.goldfish.ui.showSystemBars
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -276,9 +277,12 @@ open class HomeActivity : ComponentActivity() {
                 date = longDate(),
                 apps = apps.map { app ->
                     val icon = icons.getOrPut(app.packageName) { maker.of(app.packageName, app.icon) }
-                    StartTile(app.packageName, app.label, icon.icon.asImageBitmap(), icon.mark?.asImageBitmap())
+                    StartTile(app.packageName, app.label, icon)
                 },
-                bookmarks = if (kiosk != null) emptyList() else settings.desktop?.bookmarks.orEmpty().map { StartTile(it.url, it.title, null) },
+                bookmarks = if (kiosk != null) emptyList() else settings.desktop?.bookmarks.orEmpty().map { page ->
+                    val host = Uri.parse(page.url).host.orEmpty()
+                    StartTile(page.url, page.title, icons.getOrPut("${page.url} ${page.title}") { maker.of(host, letterPicture(resources, page.title, host)) })
+                },
                 kiosk = kiosk != null,
                 kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
                 lockMissing = teacher && !graph.control.isScreenLockSet,

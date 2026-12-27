@@ -54,25 +54,10 @@ class IconTest {
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val maker by lazy { AppIcons(context) }
 
-    private fun layer(name: String): Drawable =
-        BitmapDrawable(context.resources, requireNotNull(javaClass.getResourceAsStream("/icons/$name.png")).use(BitmapFactory::decodeStream))
-
-    private class App(val label: String, val packageName: String, val icon: Drawable)
-
-    private val white = ColorDrawable(Color.WHITE)
-    private val apps by lazy {
-        listOf(
-            App("LocalSend", "org.localsend.localsend_app", AdaptiveIconDrawable(white, layer("localsend-foreground"), layer("localsend-monochrome"))),
-            App("Kiwix", "org.kiwix.kiwixmobile", AdaptiveIconDrawable(white, layer("kiwix-foreground"), layer("kiwix-foreground"))),
-            App("phyphox", "de.rwth_aachen.phyphox", layer("phyphox-legacy")),
-            App("AnkiDroid", "com.ichi2.anki", AdaptiveIconDrawable(layer("ankidroid-background"), layer("ankidroid-foreground"), layer("ankidroid-monochrome"))),
-            App("VLC", "org.videolan.vlc", AdaptiveIconDrawable(layer("vlc-background"), layer("vlc-foreground"), layer("vlc-monochrome"))),
-            App("Wikipedia", "org.wikipedia", AdaptiveIconDrawable(ColorDrawable(0xFFF3F4F5.toInt()), layer("wikipedia-foreground"), layer("wikipedia-foreground"))),
-        )
-    }
-
-    private fun tile(app: App, name: String = app.packageName, icon: Drawable = app.icon) =
-        maker.of(name, icon).let { StartTile(app.packageName, app.label, it.icon.asImageBitmap(), it.mark?.asImageBitmap()) }
+    private val samples by lazy { Samples(context) }
+    private val apps get() = samples.apps
+    private fun layer(name: String) = samples.layer(name)
+    private fun tile(app: Samples.App, name: String = app.packageName, icon: Drawable = app.icon) = samples.tile(app, name, icon)
 
     private fun save(name: String) {
         compose.waitForIdle()
@@ -82,7 +67,7 @@ class IconTest {
     private val start by lazy {
         StartState(
             deviceName = "r204-07", time = "09:41", date = "Montag, 28. Dezember", files = true, desktop = true, settings = true, user = "mia.muster", pinned = 6,
-            apps = apps.map(::tile), bookmarks = listOf(StartTile("https://a", "Schulwebsite", null), StartTile("https://b", "LernSax", null)),
+            apps = samples.tiles, bookmarks = samples.pages,
         )
     }
 
@@ -112,7 +97,7 @@ class IconTest {
     @Test
     fun ways() {
         val rows = listOf(
-            apps.map(::tile) to false, apps.map(::tile) to true,
+            apps.map { tile(it) } to false, apps.map { tile(it) } to true,
             apps.map { tile(it, icon = layer("phyphox-legacy")) } to true,
             apps.map { app -> tile(app, "org.example.unknown", (app.icon as? AdaptiveIconDrawable)?.let { AdaptiveIconDrawable(it.background, it.foreground) } ?: app.icon) } to true,
         )
@@ -131,7 +116,7 @@ class IconTest {
     @Test
     fun `every icon fills the same shape`() {
         val shape = android.graphics.Region().apply { setPath(iconOutline(192f), android.graphics.Region(0, 0, 192, 192)) }
-        for (app in apps + App("round", "x", layer("localsend-foreground")) + App("empty", "y", ColorDrawable(0))) {
+        for (app in apps + Samples.App("round", "x", layer("localsend-foreground")) + Samples.App("empty", "y", ColorDrawable(0))) {
             val icon = maker.of(app.packageName, app.icon).icon
             var wrong = 0
             for (y in 0 until 192) for (x in 0 until 192) {
@@ -171,7 +156,7 @@ class IconTest {
     @Test
     @Config(sdk = [30])
     fun `Android 11 knows no drawings of the apps themselves`() {
-        val icon = AdaptiveIconDrawable(white, layer("localsend-foreground"))
+        val icon = AdaptiveIconDrawable(ColorDrawable(Color.WHITE), layer("localsend-foreground"))
         assertNotNull(maker.of("org.localsend.localsend_app", icon).mark)
         assertNotNull(maker.of("org.example.unknown", icon).mark)
     }

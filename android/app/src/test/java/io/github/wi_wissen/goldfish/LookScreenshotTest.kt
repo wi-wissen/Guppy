@@ -71,22 +71,12 @@ class LookScreenshotTest {
     @get:Rule val compose = createComposeRule()
     private val pictures = Pictures(ApplicationProvider.getApplicationContext())
 
-    private fun tile(label: String, color: Int): StartTile {
-        val bitmap = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val canvas = Canvas(bitmap)
-        canvas.drawCircle(96f, 96f, 92f, paint.apply { this.color = color })
-        canvas.drawText(label.take(1), 96f, 130f, paint.apply { this.color = -1; textSize = 96f; textAlign = Paint.Align.CENTER })
-        return StartTile("org.example.${label.lowercase()}", label, bitmap.asImageBitmap())
-    }
+    private val samples = Samples(ApplicationProvider.getApplicationContext())
 
     private val start = StartState(
         deviceName = "r204-07", time = "09:41", date = "Montag, 28. Dezember", files = true, desktop = true, settings = true,
-        apps = listOf(
-            tile("LocalSend", 0xFF009688.toInt()), tile("Chrome", 0xFF3B78E7.toInt()), tile("GeoGebra", 0xFF6557D2.toInt()),
-            tile("Collabora Office", 0xFF5C2983.toInt()), tile("Kamera", 0xFF455A64.toInt()), tile("Rechner", 0xFF2E7D32.toInt()),
-        ),
-        bookmarks = listOf(StartTile("https://a", "Schulwebsite", null), StartTile("https://b", "LernSax", null)),
+        apps = samples.tiles,
+        bookmarks = samples.pages,
     )
 
     private fun looks(choice: Choice) = Look.of(choice, null, null).let { if (it.color == LookColor.Picture) it.copy(seed = pictures.seed(it.picture)) else it }
@@ -210,7 +200,7 @@ class LookScreenshotTest {
     /** More than fit on a page. */
     @Test
     fun pages() {
-        val many = (1..60).map { tile("App $it", android.graphics.Color.HSVToColor(floatArrayOf(it * 37f % 360, 0.6f, 0.75f))) }
+        val many = (1..60).map { samples.tile(Samples.App("App $it", "org.example.$it", samples.old(Samples.Kind.entries[it % 4], "$it", android.graphics.Color.HSVToColor(floatArrayOf(it * 37f % 360, 0.6f, 0.65f))))) }
         var signIns = 0
         compose.setContent { Themed(Look()) { StartScreen(start.copy(apps = many, backdrop = pictures.backdrop(Look().picture, false)), StartActions(files = { signIns++ })) } }
         compose.onNodeWithText("App 1").assertIsDisplayed()

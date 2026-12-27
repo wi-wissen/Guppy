@@ -30,6 +30,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.apps.AppResult
@@ -86,19 +87,7 @@ class ScreenshotTest {
         captureScreenRoboImage("build/outputs/screenshots/$name.png")
     }
 
-    /** Coloured squares instead of the icons of real apps. */
-    private fun tile(label: String, color: Int): StartTile {
-        val bitmap = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawRoundRect(0f, 0f, 192f, 192f, 56f, 56f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
-        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = -1
-            textSize = 100f
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText(label.take(1), 96f, 132f, text)
-        return StartTile("org.example.${label.lowercase()}", label, bitmap.asImageBitmap())
-    }
+    private val samples = Samples(ApplicationProvider.getApplicationContext())
 
     private val start = StartState(
         deviceName = "r204-07",
@@ -107,11 +96,8 @@ class ScreenshotTest {
             .backdrop(io.github.wi_wissen.goldfish.look.Picture.Collection("goldfish"), dark = false),
         time = "09:41",
         date = "Montag, 28. Dezember",
-        apps = listOf(
-            tile("LocalSend", 0xFF009688.toInt()), tile("Chrome", 0xFF3B78E7.toInt()), tile("GeoGebra", 0xFF6557D2.toInt()),
-            tile("Collabora Office", 0xFF5C2983.toInt()), tile("Kamera", 0xFF455A64.toInt()), tile("Rechner", 0xFF2E7D32.toInt()),
-        ),
-        bookmarks = listOf(StartTile("https://a", "Schulwebsite", null), StartTile("https://b", "LernSax", null)),
+        apps = samples.tiles,
+        bookmarks = samples.pages,
     )
 
     private val admin = AdminState(
@@ -158,11 +144,11 @@ class ScreenshotTest {
     fun desktopMenuFindsApps() {
         val opened = mutableListOf<String>()
         compose.setContent { GuppyTheme { DesktopScreen(desktop, StartActions(openApp = opened::add), menuOpen = true) } }
-        compose.onNodeWithText("Apps suchen").performTextInput("geo")
-        compose.onNodeWithText("Kamera").assertDoesNotExist()
-        compose.onNodeWithText("GeoGebra").performClick()
-        assertEquals(listOf("org.example.geogebra"), opened)
-        compose.onNodeWithText("GeoGebra").assertDoesNotExist()
+        compose.onNodeWithText("Apps suchen").performTextInput("phy")
+        compose.onNodeWithText("AnkiDroid").assertDoesNotExist()
+        compose.onNodeWithText("phyphox").performClick()
+        assertEquals(listOf("de.rwth_aachen.phyphox"), opened)
+        compose.onNodeWithText("phyphox").assertDoesNotExist()
     }
 
     @Test fun startTeacher() = shot("start-teacher") { StartScreen(start.copy(teacher = true, lockMissing = true, classroom = true), StartActions()) }
