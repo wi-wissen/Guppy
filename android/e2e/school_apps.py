@@ -128,7 +128,6 @@ def tests():
     answer = hook("E2eServerReceiver", "code", address=HERE_IS)
     check("shows the code of the school server", answer == ready["code"], answer)
     hook("E2eServerReceiver", "pair", address=HERE_IS, password=ready["admin_password"])
-    time.sleep(13)      # new rules: USB debugging is locked again
     if not web.reconnected():
         return
 
@@ -137,7 +136,6 @@ def tests():
     def start_screen(name, wanted):
         """The school server is asked again, and what then stands at the bottom and in the sets."""
         hook("E2eServerReceiver", "run")
-        time.sleep(13)
         if not web.reconnected():
             return False
         found = asked("E2eServerReceiver", "status").get("start_screen")
@@ -206,7 +204,6 @@ def tests():
     print("\n== The list changes", flush=True)
     hand_out(free, own)
     hook("E2eServerReceiver", "run")
-    time.sleep(13)
     if not web.reconnected():
         return
     web.search()
@@ -229,7 +226,6 @@ def tests():
     web.agents.clear()
     web.search()
     check("the new version runs", until(lambda: asked("E2eReceiver", "state").get("version") == 2, 180), asked("E2eReceiver", "state"))
-    time.sleep(13)
     if not web.reconnected():
         return
     address = f"{web.BASE}/guppy.apk"

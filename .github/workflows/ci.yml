@@ -276,6 +276,8 @@ jobs:
           else
             ../scripts/next-version.py "$RUNNER_TEMP/apk/guppy.apk" "$RUNNER_TEMP/apk/guppy-next.apk" 2
           fi
+          # The counterpart of the check of the release: what it looks for is really in the app for the emulators.
+          ../scripts/check-test-hooks.py with "$RUNNER_TEMP/apk/guppy.apk"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apk-e2e
@@ -310,7 +312,9 @@ jobs:
       # R8 removes what looks unused; a release that does not build is found here. The app for the emulators is shrunk
       # the same way, so a draft can do without.
       - if: needs.parts.outputs.draft != 'true'
-        run: ./gradlew :app:assembleRelease
+        run: |
+          ./gradlew :app:assembleRelease
+          ../scripts/check-test-hooks.py without app/build/outputs/apk/release/app-release-unsigned.apk
         working-directory: android
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
