@@ -26,6 +26,8 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Phones become a target, mainly without a SIM card: instead of pocket calculators, with only GeoGebra open in maths. Nothing
   of it is tested yet.
 - 2026-12-27: The same basic apps on every device whatever the maker, set as default. Candidates are the Fossify apps. Planned.
+- 2026-12-27: Blocks end with a restart on purpose, as in Goldfish OS: a device must always be usable and never depend on a server or a
+  teacher's device that is missing. The teacher's device puts the switches of the room back as soon as it sees the device again.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
