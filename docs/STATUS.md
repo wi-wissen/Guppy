@@ -77,6 +77,9 @@ Nothing has been tested on a real tablet yet.
   the device is set up that way, only has more rights. So Android's shade and settings will be closed on teachers' tablets too. Not built yet (track A, D).
 - 2026-12-27: A search for apps that found no network is repeated after 15 s, 1, 5 and 15 min (#97). Emulator and school server three times on Android 11
   and 16; one job repeated, because the school server of the test had not started (#115).
+- 2026-12-27: Bookmarks open in windows of their own, without the browser's bars (#48). 38 of 39 emulator jobs green on Android 11 and 16. The red one is
+  not its own: an app that has only just opened when the teacher locks does not come back after the lock. Measured with 20 rounds each on Android 16: 10 of 20
+  on main and 10 of 20 with #48; two seconds after the opening 1 and 0 of 10. Open, track A.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
