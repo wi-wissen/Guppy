@@ -34,6 +34,7 @@ import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StartTile
+import io.github.wi_wissen.goldfish.ui.StuckScreen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -140,6 +141,8 @@ class ScreenshotTest {
     @Test fun setupNeeded() = shot("setup-needed") { SetupNeededScreen("0.1.0", false) }
 
     @Test fun broken() = shot("broken") { BrokenScreen {} }
+
+    @Test fun stuck() = shot("stuck") { StuckScreen({}, {}) }
 
     @Test fun login() = shot("login") { LoginScreen(false, LoginMessage.Wrong, {}, {}) }
 

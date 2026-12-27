@@ -12,7 +12,13 @@ import kotlinx.coroutines.launch
 sealed interface ResetState {
     data object Idle : ResetState
     data class Running(val step: ResetStepId?, val done: Int, val total: Int) : ResetState
+
+    /** The app died in every attempt since the start. The traces are still there, so the tablet stays closed. */
+    data object Stuck : ResetState
 }
+
+/** Resets begun but not completed since the start with this number. */
+data class ResetAttempts(val bootCount: Int, val count: Int)
 
 /**
  * Decides when the tablet is emptied. The boot counter of Android decides whether a start was
@@ -35,27 +41,20 @@ class ResetController(
         state.finished && state.resetsAtBoot && state.lastResetBoot != bootCount()
 
     /** Call it from everything that can be the first to run after a start. */
+    @Synchronized
     fun ensureBootReset() {
-        if (!isBootResetDue()) return
-        if (progress.value is ResetState.Idle && state.resetAttempts >= MAX_ATTEMPTS) {
-            // The app died in the middle several times. An open tablet with a warning in the
-            // admin area is better than one that never starts again.
-            Log.e("Guppy", "reset given up after $MAX_ATTEMPTS attempts")
-            state.resetReport = ResetReport(
-                System.currentTimeMillis(),
-                runner.stepIds.map { StepResult(it, listOf("interrupted")) },
-            )
-            complete()
-            return
-        }
-        start()
+        if (!isBootResetDue() || progress.value !is ResetState.Idle) return
+        if (attempts() < MAX_ATTEMPTS) start() else stuck()
     }
 
-    /** From the start screen, the admin area and later the classroom. False while one is running. */
+    /** From the start screen, the admin area and the page of [ResetState.Stuck]. False while one is running. */
+    @Synchronized
     fun start(): Boolean {
-        if (!progress.compareAndSet(ResetState.Idle, ResetState.Running(null, 0, runner.stepIds.size))) return false
-        state.resetAttempts += 1
+        if (progress.value is ResetState.Running) return false
+        progress.value = ResetState.Running(null, 0, runner.stepIds.size)
+        state.resetAttempts = ResetAttempts(bootCount(), attempts() + 1)
         state.lastResetBoot = -1 // if the app dies now, the next one to ask starts over
+        var completed = false
         scope.launch {
             val report = try {
                 val shown = launch { delay(minimumMs) } // no flicker on a fast tablet
@@ -68,19 +67,35 @@ class ResetController(
                 val report = runner.run { step -> progress.value = ResetState.Running(step, done++, runner.stepIds.size) }
                 state.resetReport = report
                 shown.join()
-                complete()
+                state.lastResetBoot = bootCount()
+                state.resetAttempts = null
+                completed = true
                 report
             } finally {
-                progress.value = ResetState.Idle
+                if (completed) progress.value = ResetState.Idle else stuck()
             }
             afterwards(report)
         }
         return true
     }
 
-    private fun complete() {
-        state.lastResetBoot = bootCount()
-        state.resetAttempts = 0
+    /** The tablet is no longer managed: nothing is closed any more. */
+    @Synchronized
+    fun forget() {
+        if (progress.value is ResetState.Stuck) progress.value = ResetState.Idle
+    }
+
+    /** Only within one boot: switching the tablet off is no sign that the reset does not work. */
+    private fun attempts(): Int = state.resetAttempts?.takeIf { it.bootCount == bootCount() }?.count ?: 0
+
+    /** Never opens the tablet: whoever can make the app crash would keep the data of the pupil before. */
+    private fun stuck() {
+        Log.e("Guppy", "the reset does not get to its end")
+        state.resetReport = ResetReport(
+            System.currentTimeMillis(),
+            runner.stepIds.map { StepResult(it, listOf("interrupted")) },
+        )
+        progress.value = ResetState.Stuck
     }
 
     companion object {

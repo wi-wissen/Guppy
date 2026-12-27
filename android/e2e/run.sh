@@ -13,7 +13,7 @@ APP=io.github.wi_wissen.goldfish
 : "${GUPPY_APK:?}" "${GUPPY_APK_NEXT:?}"
 OUT=${GUPPY_OUT:-e2e-out}
 mkdir -p "$OUT"
-passed=0 failed=0
+passed=0 failed=0 complete=
 
 say() { printf '\n== %s\n' "$*"; }
 ok() { passed=$((passed + 1)); printf 'ok    %s\n' "$1"; }
@@ -83,6 +83,9 @@ finish_logs() {
     timeout 60 adb logcat -d > "$OUT/logcat-end.txt" 2>/dev/null
     timeout 60 adb shell dumpsys device_policy > "$OUT/device_policy.txt" 2>/dev/null
     printf '\n%d checks passed, %d failed (API %s)\n' "$passed" "$failed" "${API:-?}" | tee "$OUT/summary.txt"
+    # Whatever ended the script: only a complete run without a failure is a success.
+    [ -n "$complete" ] || echo "FAIL  the test did not get to its end"
+    [ -n "$complete" ] && [ "$failed" -eq 0 ] || exit 1
 }
 trap finish_logs EXIT
 
@@ -181,8 +184,12 @@ say "Protection"
 has "no other installations" "$(timeout 60 adb install -r "$GUPPY_APK" 2>&1)" 'restrict|RESTRICT|Failure|failed'
 has "no new users" "$(sh_ pm create-user e2e)" 'rror|restrict'
 has "not removable" "$(sh_ pm uninstall "$APP")" 'Failure|rror'
-sh_ am force-stop $APP; sleep 5
-check "comes back after a stop" until_ 60 answers
+# "am force-stop" refuses a device owner, so this is a crash. Nobody asks the app anything: it must come by itself.
+pid() { sh_ pidof $APP; }
+crash() { before=$(pid); sh_ "kill -9 $before"; }
+again() { local now; now=$(pid); [ -n "$now" ] && [ "$now" != "$before" ] && on_top HomeActivity; }
+crash
+check "comes back after a crash" until_ 60 again
 
 say "Lock page"
 do_ lock >/dev/null
@@ -231,6 +238,20 @@ reset_again() { [ "$(field "$(state)" reset_time)" != "$before" ] && reset_done;
 check "ran" until_ 180 reset_again
 traces_gone "on demand"
 
+say "The app dies in every reset"
+do_ crashed_resets >/dev/null
+crash
+until_ 60 again
+stuck() { local s; s=$(state); [ "$(field "$s" stuck)" = True ] && [ "$(field "$s" lock_task)" = 1 ] && on_top HomeActivity; }
+check "the tablet stays closed" until_ 60 stuck
+sleep 2; shot 05-stuck
+sh_ input keyevent HOME; sh_ input keyevent BACK
+sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 3
+check "still closed after home, back and settings" stuck
+do_ reset >/dev/null
+check "a reset that works opens it" until_ 180 kiosk_off
+check "and is complete" until_ 60 reset_done
+
 say "Restart"
 traces
 sleep 2
@@ -275,4 +296,4 @@ do_ remove >/dev/null; sleep 3
 has "no device owner" "$(owners)" 'no owners'
 has "the setup is open again" "$(status)" '"finished":false'
 
-[ "$failed" -eq 0 ]
+complete=yes
