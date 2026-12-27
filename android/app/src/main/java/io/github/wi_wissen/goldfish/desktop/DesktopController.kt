@@ -14,6 +14,7 @@ import android.util.Log
 import android.view.Display
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.DesktopActivity
+import io.github.wi_wissen.goldfish.capture.CaptureService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,7 +65,7 @@ class DesktopController(private val context: Context, private val graph: AppGrap
         val next = before.copy(
             allowed = graph.config.settings()?.android?.desktopMode == true,
             keyboard = hasKeyboard(configuration),
-            monitor = displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).firstOrNull { it.displayId != Display.DEFAULT_DISPLAY }?.displayId,
+            monitor = displays.monitors().firstOrNull()?.displayId,
         )
         // Connecting or removing something decides anew.
         val changed = next.keyboard != before.keyboard || next.monitor != before.monitor
@@ -118,3 +119,7 @@ class DesktopController(private val context: Context, private val graph: AppGrap
         private const val STEPS = 5
     }
 }
+
+/** Connected monitors. The recording of this app is a display too, but nobody sits in front of it. */
+fun DisplayManager.monitors(): List<Display> = getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
+    .filter { it.displayId != Display.DEFAULT_DISPLAY && it.name != CaptureService.DISPLAY_NAME }

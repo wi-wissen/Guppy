@@ -223,7 +223,8 @@ if not check("the tablet lets the school key in and proves its name", until(lamb
 def monitor():
     """The note, the lock page and the cover belong on every screen."""
     def displays():
-        return set(re.findall(r"mDisplayId=(\d+)", shell("dumpsys display"))) - {"0"}
+        # The recording of the screen is a display too, but no monitor.
+        return set(re.findall(r'DisplayInfo\{"Overlay[^\n]*?displayId (\d+)', shell("dumpsys display")))
 
     def overlays():
         """(display, width, height) of every window that this app has put above the others."""
@@ -231,7 +232,7 @@ def monitor():
         for window in re.split(r"(?m)^  Window #", shell("dumpsys window windows"))[1:]:
             display = re.search(r"mDisplayId=(\d+)", window)
             frame = re.search(r"[ m][fF]rame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", window)
-            if APP in window.splitlines()[0] and "ACCESSIBILITY_OVERLAY" in window and display and frame:
+            if APP in window.splitlines()[0] and re.search("ACCESSIBILITY_OVERLAY|ty=2032", window) and display and frame:
                 left, top, right, bottom = map(int, frame.groups())
                 found.append((display[1], right - left, bottom - top))
         return found
@@ -243,7 +244,13 @@ def monitor():
         """A point on the left of the monitor, as the accessibility service sees it; one picture a second."""
         time.sleep(1.2)
         text = shell(f"am broadcast -n {APP}/.E2eReceiver --es do display_pixel --ei display {number}")
-        return tuple(bytes.fromhex(text[text.index('data="') + 6:text.rindex('"')])[1:4])
+        found = re.search(r'data="([0-9a-f]{8})"', text)
+        seen[:] = bytes.fromhex(found[1])[1:4] if found else [text.strip()[-120:]]
+        if not found:
+            raise ValueError("no picture")  # until() asks again
+        return seen
+
+    seen = []
 
     def light():
         return min(pixel()) > 150
@@ -251,16 +258,15 @@ def monitor():
     def covered():
         return bool(there(1280, 600)) and max(pixel()) < 110
 
-    before = displays()
     control.send(cmd="pictures", on=True)
     check("without a monitor the note is on the tablet", until(lambda: [o for o in overlays() if o[0] == "0"]), overlays())
     shell("cmd uimode night no; settings put global overlay_display_devices 1280x720/160")
-    if not check("a monitor is there", until(lambda: displays() - before), displays()):
+    if not check("a monitor is there", until(displays), shell("dumpsys display | grep DisplayInfo")):
         return
-    number = max(displays() - before, key=int)
+    number = max(displays(), key=int)
     time.sleep(3)
     shell(f"am start --display {number} -a android.settings.SETTINGS")
-    check("an app is open on it", until(light, 30), pixel())
+    check("an app is open on it", until(light, 30), seen)
     check("\"Fernansicht aktiv\" is on the monitor too", until(lambda: there(50, 20)), overlays())
     check("and covers nothing else", not there(1280, 600), overlays())
     view = View()
@@ -269,20 +275,24 @@ def monitor():
 
     control.send(cmd="lock")
     check("the lock covers the monitor", until(covered) and until(held), overlays())
-    seen = []
+    looks = []
     for _ in range(6):
-        seen.append([size for display, *size in overlays() if display == number])
+        looks.append([size for display, *size in overlays() if display == number])
         time.sleep(1)
     # Android lists the windows from the top down.
-    check("the note stays above the cover, and both stay", all(len(s) == 2 and s[0][1] < 600 <= s[1][1] for s in seen), seen)
+    check("the note stays above the cover, and both stay", all(len(s) == 2 and s[0][1] < 600 <= s[1][1] for s in looks), looks)
     control.send(cmd="unlock")
-    check("the app on it is back", until(lambda: not there(1280, 600)) and until(light), (overlays(), pixel()))
+    check("the app on it is back", until(lambda: not there(1280, 600)) and until(light), (overlays(), seen))
 
     control.send(cmd="show", mode="fullscreen")
     control.becomes("shown", "fullscreen")
     process = show(45)
-    orange = lambda: pixel()[0] > 200 and pixel()[2] < 90
-    check("the teacher's screen is on the monitor too", until(lambda: there(1280, 600), 15) and until(orange, 15), (overlays(), pixel()))
+
+    def orange():
+        red, _, blue = pixel()
+        return red > 200 and blue < 90
+
+    check("the teacher's screen is on the monitor too", until(lambda: there(1280, 600), 15) and until(orange, 15), (overlays(), seen))
     process.kill()
     control.send(cmd="show", mode="")
     check("and goes away", until(lambda: not there(1280, 600), 30), overlays())
@@ -295,14 +305,17 @@ def monitor():
     control.send(cmd="lock")
     check("locked once more", until(lambda: there(1280, 600)), overlays())
     shell("settings delete global overlay_display_devices")
-    check("the monitor is unplugged", until(lambda: not displays() - before) and until(lambda: {o[0] for o in overlays()} <= {"0"}), overlays())
+    check("the monitor is unplugged", until(lambda: not displays()) and until(lambda: {o[0] for o in overlays()} <= {"0"}), overlays())
     check("the tablet is still locked", until(held))
     control.send(cmd="unlock")
     check("and opens", until(lambda: not inside("locked_page")))
 
 
 if MONITOR:
-    monitor()
+    try:
+        monitor()
+    finally:
+        shell("settings delete global overlay_display_devices")  # not for the tests that follow
     sys.exit(0)
 
 

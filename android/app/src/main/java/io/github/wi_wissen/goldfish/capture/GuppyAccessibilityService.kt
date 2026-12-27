@@ -8,6 +8,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.Frame
+import io.github.wi_wissen.goldfish.desktop.monitors
 import io.github.wi_wissen.goldfish.graph
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,8 +44,7 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     /** Connected monitors on which something else than this overlay is open, so they do not just repeat the tablet. */
     fun monitorsWithWindows(): Map<Int, Display> {
-        val monitors = getSystemService(DisplayManager::class.java).getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
-            .filter { it.displayId != Display.DEFAULT_DISPLAY }
+        val monitors = getSystemService(DisplayManager::class.java).monitors()
         if (monitors.isEmpty()) return emptyMap()
         val all = windowsOnAllDisplays
         return monitors.associateBy { it.displayId }
