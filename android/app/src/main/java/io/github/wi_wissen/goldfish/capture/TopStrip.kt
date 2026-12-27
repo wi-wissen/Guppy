@@ -21,7 +21,7 @@ class TopStrip(private val service: AccessibilityService) {
     fun show(height: Int, touched: () -> Unit) {
         hide()
         if (height <= 0) return
-        val far = 24 * service.resources.displayMetrics.density
+        val far = 8 * service.resources.displayMetrics.density
         var start = 0f
         var waiting = false
         val strip = View(service)
@@ -36,7 +36,15 @@ class TopStrip(private val service: AccessibilityService) {
                     waiting = false
                     touched()
                 }
-                MotionEvent.ACTION_UP -> if (waiting) touched()
+                MotionEvent.ACTION_UP -> if (waiting) {
+                    waiting = false
+                    touched()
+                }
+                // Android 16 takes a swipe from the edge over after a few steps. It was one all the same.
+                MotionEvent.ACTION_CANCEL -> if (waiting) {
+                    waiting = false
+                    if (event.rawY > start) touched()
+                }
             }
             true
         }
