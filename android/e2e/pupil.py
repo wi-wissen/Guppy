@@ -15,7 +15,7 @@ import tempfile
 import threading
 import time
 
-from tablet import (APP, Picture, Teacher, adb, boot_count, check, close, end, hook, on_top, reconnect, reset_done, say, school_key, set_up,
+from tablet import (APP, Picture, Teacher, adb, boot_count, check, close, end, find, hook, on_top, reconnect, reset_done, say, school_key, set_up,
                     shell, shot, state, until)
 
 CHROME = "com.android.chrome"
@@ -78,6 +78,61 @@ def networks():
     return sorted({line.split()[1] for line in shell("cmd wifi list-networks").splitlines()[1:] if len(line.split()) > 1 and line.split()[0].isdigit()})
 
 
+MARK = "e2espur"
+CALENDAR = "content://com.android.calendar/calendars"
+# What several apps share lies outside of them: how to leave a trace there, and how to look for it. The tests run as root.
+STORES = {
+    "contacts": ("content insert --uri content://com.android.contacts/raw_contacts --bind sync1:s:" + MARK,
+                 "content query --uri content://com.android.contacts/raw_contacts --projection sync1"),
+    "the call list": (f"content insert --uri content://call_log/calls --bind number:s:5550199 --bind name:s:{MARK} --bind type:i:2 --bind date:l:1",
+                      "content query --uri content://call_log/calls --projection name:number"),
+    "the calendar": (f"content insert --uri '{CALENDAR}?caller_is_syncadapter=true&account_name={MARK}&account_type=LOCAL' --bind account_name:s:{MARK} "
+                     f"--bind account_type:s:LOCAL --bind name:s:{MARK} --bind calendar_displayName:s:{MARK} --bind ownerAccount:s:{MARK} "
+                     "--bind calendar_access_level:i:700 --bind visible:i:1 --bind sync_events:i:1",
+                     f"content query --uri {CALENDAR} --projection name"),
+    "the dictionary": (f"content insert --uri content://user_dictionary/words --bind word:s:{MARK} --bind frequency:i:250 --bind appid:i:0",
+                       "content query --uri content://user_dictionary/words --projection word"),
+    "blocked numbers": ("content insert --uri content://com.android.blockednumber/blocked --bind original_number:s:5550198",
+                        "content query --uri content://com.android.blockednumber/blocked --projection original_number"),
+    "the list of downloads": (lambda: hook("download", f"--es text {MARK}"),  # as an app does it; Android refuses the shell
+                              "content query --uri content://downloads/all_downloads --projection title"),
+    "the list of pictures": (f"echo x > /sdcard/Pictures/{MARK}.jpg; content call --uri content://media --method scan_volume --arg external_primary",
+                             "content query --uri content://media/external/file --projection _display_name"),
+}
+
+
+CALLS = "/data/data/com.android.providers.contacts/databases/calllog.db"
+
+
+def finds(store):
+    """Whether the trace is there, and what the store says."""
+    said = shell(STORES[store][1])
+    if store == "the call list":  # also the file itself, which may be missing after the reset
+        said += shell(f"[ -f {CALLS} ] && sqlite3 {CALLS} 'SELECT name, number FROM calls;' 2>&1")
+    return any(it in said for it in (MARK, "5550198", "5550199")), said
+
+
+def keyboard_shown():
+    return "mInputShown=true" in shell("dumpsys input_method")
+
+
+def keyboard_comes():
+    """Seconds from the touch into the password of the device setup until the keyboard is there; None: not at all."""
+    shell("input keyevent HOME")
+    time.sleep(1)
+    shell(f"am start -n {APP}/.AdminActivity")
+    if not until(lambda: on_top("AdminActivity"), 20) or not until(lambda: find("Admin password"), 20):
+        return None
+    field = find("Admin password")
+    began = time.monotonic()
+    shell(f"input tap {field.x} {field.y}")
+    return round(time.monotonic() - began, 1) if until(keyboard_shown, 40) else None
+
+
+def files_app():
+    return next((name for name in ("com.google.android.documentsui", "com.android.documentsui") if name in shell("pm list packages documentsui")), None)
+
+
 set_up(FILES, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180), state())
 check("every step of it worked", state().get("reset_failures") == [], state().get("reset_failures"))
@@ -103,11 +158,59 @@ check("a network of their own", "Hotspot" in networks(), networks())
 hook("admin")
 shell("svc wifi disable")
 check("the Wi-Fi is off", until(lambda: "Wifi is disabled" in shell("cmd wifi status"), 15), shell("cmd wifi status")[:300])
+left = []
+for store, (leave, look) in STORES.items():
+    answer = leave() if callable(leave) else shell(leave)
+    there, said_ = finds(store)
+    if not there and store == "the call list":  # Android 11 takes the entry without a word, but does not keep it
+        answer += shell(f"sqlite3 {CALLS} \"INSERT INTO calls (number, name, type, date, duration, new) VALUES ('5550199', '{MARK}', 2, 1, 1, 0);\" 2>&1")
+        there, said_ = finds(store)
+    if there:
+        left.append(store)
+    elif "Could not find provider" in said_ or "No result" not in said_ and "Error" in said_:
+        print(f"note  {store}: not on this version: {(answer + said_).strip()[:200]}")
+    else:
+        check(f"a trace in {store}", False, answer[-400:] + said_[:400])  # after its help Android says why
+print(f"      traces in: {', '.join(left)}")
+check("the stores every Android has are among them", {"contacts", "the calendar", "the dictionary", "the list of pictures"} <= set(left), left)
+documents = files_app()
+shell(f"mkdir -p /data/data/{documents}/files; echo x > /data/data/{documents}/files/{MARK}; pm grant {CHROME} android.permission.CAMERA")
+granted = "android.permission.CAMERA: granted=true"
+keyboard = shell("settings get secure default_input_method").split("/")[0].strip()
+took = keyboard_comes()
+shot("pupil-0-keyboard-before")
+print(f"      {keyboard} after {took} s, language and that of the tablet: {hook('keyboard')}")
+shell(f"mkdir -p /data/data/{keyboard}/files; echo x > /data/data/{keyboard}/files/{MARK}")
+check("the keyboard has something to forget", MARK in shell(f"ls /data/data/{keyboard}/files"))
+shell("input keyevent HOME")
+hook("copy", f"--es text {MARK}")
+check("something is copied", until(lambda: hook("clipboard") == MARK, 10), hook("clipboard"))
+check("a permission for an app", granted in shell(f"dumpsys package {CHROME}"))
 last = state().get("reset_time")
 hook("reset")
 check("the reset ran", until(lambda: state().get("reset_time") != last and reset_done(), 180), state())
 emptied = time.monotonic()
 check("the history of the browser is gone", in_browser() == 0, shell(f"grep -rl {SECRET} /data/data/{CHROME}"))
+for store in left:
+    there, said_ = finds(store)
+    check(f"{store}: gone", not there, said_)
+check("what the file dialog remembers is gone", MARK not in shell(f"ls /data/data/{documents}/files 2>/dev/null"))
+check("what the keyboard remembers is gone", MARK not in shell(f"ls /data/data/{keyboard}/files 2>/dev/null"))
+check("the reset has woken the keyboard", "keyboard has not come up" not in shell("logcat -d -s Guppy:*"))
+check("and closed it again", not keyboard_shown(), shell("dumpsys input_method | grep -m3 mInputShown"))
+check("the same keyboard is chosen", shell("settings get secure default_input_method").split("/")[0].strip() == keyboard)
+print(f"      after the reset it takes {keyboard_comes()} s, before {took} s")
+check("the keyboard comes", until(keyboard_shown, 5), shell("dumpsys input_method | grep -m3 mInputShown"))
+shot("pupil-0-keyboard-after")
+languages = hook("keyboard").split()
+if len(languages) == 2:
+    check("in the language of the tablet", languages[0][:2] == languages[1][:2], languages)
+else:
+    print(f"note  the language of the keyboard: not measured, this version does not name it ({languages})")
+shell("input keyevent HOME")
+check("the clipboard is empty", until(lambda: hook("clipboard") == "empty", 20), hook("clipboard"))
+check("the permission is gone", granted not in shell(f"dumpsys package {CHROME}"))
+check("every step of the reset worked", state().get("reset_failures") == [], state().get("reset_failures"))
 check("the wallpaper is the one from before", wallpaper() == before[0], (wallpaper(), before))
 check("the volume too", volume() == before[1], (volume(), before))
 check("only the Wi-Fi of the school is left", networks() == ["AndroidWifi"], networks())
