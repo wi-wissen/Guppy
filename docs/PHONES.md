@@ -130,6 +130,16 @@ than a finger can do. Android 11 and 16 **[M]**; where nothing else is said, bot
   front **[P]**. A pupil would first have to get another app open in those seconds. *To do:* Guppy should bring itself to the front when a kiosk begins (track A). That concerns tablets as well.
 - **The emulator test for tablets** (`run.sh`) passed 274 of 274 checks on Android 11 and 290 of 291 on Android 16 at this size. The one failure is in the test: it looks for the gear of Android's quick settings, which it did not find on a phone.
 
+### Layout, seen by track D
+
+One run each on emulators on 27 December 2026 (411 × 914 dp on Android 11 and 16, 360 × 640 dp on Android 16), branch `claude/look-phones`, not merged:
+
+- **Usable** upright and sideways, also with a camera hole or notch: start screen, quick settings, all apps, settings, sign-in, lock page, kiosk with one app. "Geräte-Einrichtung",
+  "Display" and folders are covered by screenshot tests only. On that branch the texts say "Gerät" on small screens.
+- **Sideways** the keyboard covers nearly everything while searching in "Alle Apps"; on the small phone no result is visible.
+- **To be decided:** Android's phone and messages apps stand on the start screen and in "Alle Apps", because Guppy offers what is installed. Hide them on pupils' phones, or leave them?
+- **Not tried:** a way to an emergency call from Guppy's lock page, an incoming call during the lock page, a phone at a monitor, foldables, makers' own systems.
+
 ## Setting up 30 phones
 
 - **QR code:** the same as for tablets: one code for all, then the setup code, the number, and the required switch. The open point is the same too: Google
