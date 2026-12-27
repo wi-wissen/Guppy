@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- On a tablet Guppy says "tablet". Everywhere else the same texts say "device". -->
+<resources>
+    <string name="admin_receiver_description">Manages this tablet for the school.</string>
+    <string name="accessibility_summary">Lets the teacher help on this tablet</string>
+    <string name="accessibility_description">Guppy uses this service for the remote control by the teacher and for pictures of the screen in the classroom overview. The tablet always shows when someone is watching.</string>
+    <string name="cover_title">Preparing the tablet</string>
+    <string name="need_title">This tablet is not set up yet</string>
+    <string name="broken_text">Open Device setup, remove the tablet from management and set it up again.</string>
+    <string name="stuck_title">The tablet could not be prepared</string>
+    <string name="stuck_text">Traces of the last use may still be on it, so it stays closed. A restart tries again. If this page comes back, please tell the person who looks after the tablets.</string>
+    <string name="start_teacher">Teacher tablet</string>
+    <string name="start_no_apps">No apps are installed yet. They are loaded as soon as the tablet is online.</string>
+    <string name="start_lock_required">A teacher tablet needs a screen lock.</string>
+    <string name="reset_ask_title">Reset the tablet?</string>
+    <string name="reset_ask_text">All files, sign-ins and app data on this tablet are deleted. This cannot be undone.</string>
+    <string name="device_teacher">Teacher tablet</string>
+    <string name="wifi_hint">The tablet knows only this network. Saving connects at once.</string>
+    <string name="rule_recovery">Reset in the recovery menu: only the school’s Google accounts unlock the tablet</string>
+    <string name="rule_recovery_none">No Google accounts in android.json, so a reset in the recovery menu frees the tablet</string>
+    <string name="rule_recovery_unsupported">This tablet does not support the protection of the recovery menu</string>
+    <string name="test_intro">This test decides whether a model suits the school. Restart the tablet once before you run it.</string>
+    <string name="management_reset">Reset the tablet now</string>
+    <string name="management_reboot_hint">Restarts the tablet now.</string>
+    <string name="management_remove_hint">Lifts every protection and deletes the configuration, the school key too. Afterwards this is an ordinary tablet.</string>
+    <string name="management_remove_ask">Remove this tablet from management?</string>
+    <string name="files_out_text">Reset the tablet as well? Then nothing of you is left on it.</string>
+    <string name="files_none">No network drives are set up on this tablet.</string>
+    <string name="desktop_leave">Tablet view</string>
+    <string name="server_none_hint">A school server is optional. With server.json the tablet connects by itself.</string>
+    <string name="server_not_paired">The school server no longer knows this tablet. Connect it again.</string>
+    <string name="server_bad_settings">The settings of the school server are not valid. The tablet keeps its own.</string>
+    <string name="sign_out_text">Your drives are disconnected. Then you can also reset the tablet.</string>
+    <string name="look_lasts_guest">Lasts until the next reset of the tablet.</string>
+    <string name="look_lasts_teacher">Stays on this tablet.</string>
+    <string name="qr_title">Set up tablet</string>
+    <string name="qr_code_text">Enter the setup code and the number of this tablet. The code is on the page that shows the QR code.</string>
+    <string name="qr_name_title">This tablet is called %1$s</string>
+    <string name="settings_desktop_text">With a keyboard, a mouse or a monitor the tablet works like a small computer. The start menu leads back to the tablet view.</string>
+    <string name="settings_reset">Delete everything on this tablet</string>
+    <string name="settings_about">About this tablet</string>
+</resources>

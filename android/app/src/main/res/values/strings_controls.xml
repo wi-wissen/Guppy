@@ -20,5 +20,5 @@
     <string name="quick_dark">Dark theme</string>
     <string name="quick_battery">Battery %1$s</string>
     <string name="sign_out_title">Sign out?</string>
-    <string name="sign_out_text">Your drives are disconnected. Then you can also reset the tablet.</string>
+    <string name="sign_out_text">Your drives are disconnected. Then you can also reset the device.</string>
 </resources>

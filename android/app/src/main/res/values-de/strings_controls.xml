@@ -20,5 +20,5 @@
     <string name="quick_dark">Dunkles Design</string>
     <string name="quick_battery">Akku %1$s</string>
     <string name="sign_out_title">Abmelden?</string>
-    <string name="sign_out_text">Deine Laufwerke werden getrennt. Danach kannst du auch das Tablet zurücksetzen.</string>
+    <string name="sign_out_text">Deine Laufwerke werden getrennt. Danach kannst du auch das Gerät zurücksetzen.</string>
 </resources>

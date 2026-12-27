@@ -155,7 +155,7 @@ class ClassroomScreenTest {
         compose.onNodeWithText("r204-01 zurücksetzen?").assertExists()
         assertTrue("asks first", calls.none { it.startsWith("reset") })
         compose.onNodeWithText("Zurücksetzen").performClick()
-        compose.onNodeWithText("Kiosk für alle Tablets …").performScrollTo().performClick()
+        compose.onNodeWithText("Kiosk für alle Geräte …").performScrollTo().performClick()
         compose.onNodeWithText("GeoGebra").performClick()
         compose.onNodeWithText("Starten").performClick()
         assertEquals(

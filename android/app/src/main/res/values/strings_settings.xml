@@ -8,10 +8,10 @@
     <string name="settings_look">Light or dark, colour, background</string>
     <string name="settings_look_light">Colour and wallpaper</string>
     <string name="settings_desktop">Taskbar and start menu, as on a computer</string>
-    <string name="settings_desktop_text">With a keyboard, a mouse or a monitor the tablet works like a small computer. The start menu leads back to the tablet view.</string>
+    <string name="settings_desktop_text">With a keyboard, a mouse or a monitor the device works like a small computer. The start menu leads back to the normal view.</string>
     <string name="settings_desktop_open">Open the desktop</string>
-    <string name="settings_reset">Delete everything on this tablet</string>
-    <string name="settings_about">About this tablet</string>
+    <string name="settings_reset">Delete everything on this device</string>
+    <string name="settings_about">About this device</string>
     <string name="settings_about_hint">Name, room, versions</string>
     <string name="settings_guppy">Guppy version</string>
     <string name="settings_admin">Only with the admin password</string>
