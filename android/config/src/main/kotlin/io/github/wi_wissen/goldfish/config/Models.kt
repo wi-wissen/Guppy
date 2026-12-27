@@ -147,6 +147,8 @@ public data class AndroidConfig(
     /** Google account IDs (digits), for FactoryResetProtectionPolicy. */
     val factoryResetAccounts: List<String> = emptyList(),
     val desktopMode: Boolean = true,
+    /** Refine the bookmark with the same address ([WebAddress.key]), or add one that only tablets have. */
+    val webApps: List<WebApp> = emptyList(),
     /** Null: Guppy arranges the start screen itself. */
     val home: HomeLayout? = null,
     /** What a teacher can limit the tablets to. */
@@ -211,7 +213,25 @@ public sealed interface AppSource {
     }
 }
 
-public data class Kiosk(val enabled: Boolean = false, val packages: List<String> = emptyList())
+/** How a website opens on the start screen. */
+public data class WebApp(
+    val url: String,
+    /** Null: the title of the bookmark. */
+    val name: String? = null,
+    /** Further websites that belong to it, each with its subdomains, in lower case. */
+    val hosts: List<String> = emptyList(),
+    /** Null: not said. Then a pupil's tablet opens a window, a teacher's the browser. */
+    val open: OpenIn? = null,
+)
+
+public enum class OpenIn { WINDOW, BROWSER }
+
+/** [webApps]: addresses of websites that open in a window of their own. */
+public data class Kiosk(
+    val enabled: Boolean = false,
+    val packages: List<String> = emptyList(),
+    val webApps: List<String> = emptyList(),
+)
 
 // --- all files
 

@@ -100,9 +100,12 @@ no_crash() {
     hasnot "$1: the app has not crashed" "$(sh_ "logcat -d -b crash -v brief" | grep -A12 wi_wissen)" 'FATAL|Fatal signal|>>> '
     [ "$(pid)" = "$living" ] && { ok "$1: it is still the same process"; return; }
     bad "$1: it is still the same process" "$living, now $(pid)"
-    sh_ dumpsys activity exit-info $APP | grep -vE '^ *$' | head -40 | cut -c1-240 | sed 's/^/      | /'
+    sh_ dumpsys activity exit-info $APP | grep -vE '^ *$' | head -40 | cut -c1-500 | sed 's/^/      | /'
     sh_ "logcat -d -b crash -v time" | tail -60 | cut -c1-240 | sed 's/^/      > /'
     sh_ 'newest=$(ls -t /data/tombstones/* 2>/dev/null | grep -v "\.pb" | head -1); [ -n "$newest" ] && head -70 "$newest"' | cut -c1-200 | sed 's/^/      # /'
+    # Android ends an app that does not answer for five seconds, and writes down what its threads were doing.
+    sh_ 'newest=$(ls -t /data/anr/anr_* 2>/dev/null | head -1); [ -n "$newest" ] && sed -n "/^Subject/p; /^\"/,/^$/p" "$newest"' |
+        awk -v RS= '/^Subject|^"main"|Blocked|goldfish/' | head -150 | cut -c1-240 | sed 's/^/      ! /'
     sh_ "logcat -d -v time" | grep -iE 'lowmemorykiller|lmkd|oom|has died|am_kill|libc *\(|DEBUG *\(' | tail -15 | cut -c1-240 | sed 's/^/      + /'
 }
 
