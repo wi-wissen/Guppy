@@ -115,8 +115,13 @@ say("Signs")
 teacher = connect()
 if not check("the teacher is connected", teacher.state):
     end()
+shell("am start -a android.settings.SETTINGS")
+check("the pupil works in an app", until(lambda: on_top("settings")))
 teacher.send(cmd="pictures", on=True)
 check("the pupil is watched", teacher.becomes("picture", "ok", 40), teacher.state)
+time.sleep(2)
+check("and stays in the app", on_top("settings"), shell("dumpsys activity activities | grep ResumedActivity"))
+shell("input keyevent HOME")
 time.sleep(2)
 screen = Picture()
 density = int(re.findall(r"\d+", shell("wm density"))[-1]) / 160
