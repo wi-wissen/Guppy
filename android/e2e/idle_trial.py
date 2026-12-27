@@ -45,19 +45,24 @@ web = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Web)
 threading.Thread(target=web.serve_forever, daemon=True).start()
 
 
-def red(picture):
-    """How much of the screen is the page of the day before."""
-    spots = [picture.at(x * picture.width / 12, y * picture.height / 12) for x in range(1, 12) for y in range(1, 12)]
-    return round(sum(r > 180 and g < 60 and b < 60 for r, g, b in spots) / len(spots), 2)
+def alike(a, b):
+    """How much of two pictures is the same."""
+    spots = [(x / 24, y / 24) for x in range(1, 24) for y in range(1, 24)]
+    return round(sum(a.at(x * a.width, y * a.height) == b.at(x * b.width, y * b.height) for x, y in spots) / len(spots), 2)
 
 
 def use():
     shell(f"echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent {VICTIM}")
+    home = Picture()
     shell(f"am start -a android.intent.action.VIEW -d http://10.0.2.2:{web.server_port}/ {VICTIM}")
-    if not check("an app is in use, and it is red", until(lambda: on_top(VICTIM) and red(Picture()) > .6, 60), shell("dumpsys activity activities | grep ResumedActivity")):
-        shot("not-in-use")
+    if not check("an app is in use", until(lambda: on_top(VICTIM), 60), shell("dumpsys activity activities | grep ResumedActivity")):
         end()
+    time.sleep(8)
+    app = Picture()
+    print("      middle and quarters:", [app.at(app.width * x, app.height * y) for x, y in ((.5, .5), (.25, .25), (.75, .75))], "as the start screen:", alike(app, home))
+    check("and looks different from the start screen", alike(app, home) < .5)
     shell(f"mkdir -p /data/data/{VICTIM}/files; echo secret > {TRACE}")
+    return app
 
 
 def evening():
@@ -90,8 +95,7 @@ for pause in ("0", "0.4", "1.2"):
     time.sleep(8)
     shell("input keyevent HOME")
     time.sleep(2)
-    use()
-    shot(f"before-{pause}")
+    before = use()
     evening()
     pid = shell(f"pidof {APP}").strip()
     # As if the processor stopped: the app does not go on until somebody takes the tablet.
@@ -104,7 +108,7 @@ for pause in ("0", "0.4", "1.2"):
     for at in range(5):
         pictures.append(Picture())
         shot(f"taken-{pause}-{at}")
-    alike = [red(p) for p in pictures]
+    same = [alike(p, before) for p in pictures]
     done = until(lambda: not is_left() and reset_done(), 90)
-    print(f"RESULT {pause}: red in the pictures after waking {alike}; finished {done} after {time.monotonic() - begin:.1f} s; {state().get('reset_failures')}")
+    print(f"RESULT {pause}: like the app of the day before, after waking {same}; finished {done} after {time.monotonic() - begin:.1f} s; {state().get('reset_failures')}")
 end()
