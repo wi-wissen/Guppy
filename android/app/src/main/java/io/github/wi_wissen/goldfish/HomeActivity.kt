@@ -58,6 +58,7 @@ import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
 import io.github.wi_wissen.goldfish.ui.DesktopScreen
+import io.github.wi_wissen.goldfish.ui.KeyboardWaker
 import io.github.wi_wissen.goldfish.ui.LocalOrigin
 import io.github.wi_wissen.goldfish.ui.LockScreen
 import io.github.wi_wissen.goldfish.ui.SettingsSection
@@ -216,7 +217,15 @@ open class HomeActivity : ComponentActivity() {
                     // These pages are always dark.
                     SideEffect { darkSystemIcons(false) }
                     when {
-                        reset is ResetState.Running -> CoverScreen(reset as ResetState.Running, saving = unsaved.waiting > 0)
+                        reset is ResetState.Running -> {
+                            val running = reset as ResetState.Running
+                            val awake by graph.keyboardAwake.collectAsStateWithLifecycle()
+                            if (awake || onMonitor) {
+                                CoverScreen(running, saving = unsaved.waiting > 0)
+                            } else {
+                                KeyboardWaker(graph::onKeyboardWoken) { CoverScreen(running) }
+                            }
+                        }
                         reset is ResetState.Stuck -> StuckScreen(graph.control::reboot, ::openAdmin)
                         picture != null -> ShownScreen(picture)
                         rule.held -> LockScreen()

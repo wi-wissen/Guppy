@@ -241,6 +241,7 @@ class ResetTest {
             device, config::settings, { device.setWallpaper(null) },
             { listOf("org.example.browser", "org.example.one", "own") },
             SharedStorage(folder.newFolder("sdcard")) { true }, { emptyList() }, { true }, "own",
+            forgetDeleted = { device.calls += "list" }, wakeKeyboard = { device.calls += "keyboard" },
         )
         val report = ResetRunner(steps.all()).run()
         assertEquals(
@@ -249,7 +250,7 @@ class ResetTest {
         )
         assertEquals(listOf("org.example.two"), report.steps.first().failures)
         assertEquals(ResetStepId.entries, report.steps.map { it.step })
-        assertEquals(listOf("wallpaper null", "brightness 60", "volume 30", "wifi School"), device.calls)
+        assertEquals(listOf("list", "wallpaper null", "brightness 60", "volume 30", "wifi School", "keyboard"), device.calls)
     }
 
     private val short = List(8) { 20L }
