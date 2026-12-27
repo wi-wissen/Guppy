@@ -101,7 +101,7 @@ shot qr-1-code
 sh_ input keyevent ENTER
 if until_ 40 shows "Turn on remote control"; then ok "asks for the switch of the remote control"; else bad "asks for the switch of the remote control" "$(top)"; shot qr-2; exit 1; fi
 has "Guppy gave itself its three rights" "$(field missing_rights)" '^\[\]$'
-has "but could not turn on the service itself" "$(sh_ dumpsys package $APP | grep WRITE_SECURE_SETTINGS)" 'granted=false'
+has "but not the one that needs USB" "$(field secure_settings)" '^False$'
 has "not finished before the answer" "$(field finished)" False
 shot qr-2-help
 # Before the finish: the first reset begins as soon as the page has closed.
