@@ -481,7 +481,19 @@ say "Kiosk"
 do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null
 kiosk_on() { [ "$(field "$(state)" lock_task)" = 1 ]; }
 check "kiosk is on" until_ 20 kiosk_on
-sleep 2; shot 05-kiosk
+check "its only app opens by itself" until_ 20 on_top "$VICTIM"
+do_ kiosk --es package "$VICTIM" --ei minutes 4 >/dev/null; sleep 5
+check "sent again, it leaves the pupil in the app" on_top "$VICTIM"
+# A crash leads home and not into a loop.
+sh_ am crash --user 0 "$VICTIM" >/dev/null 2>&1; sh_ "kill -9 \$(pidof $VICTIM)" 2>/dev/null
+check "a crash of the app leads to the start screen" until_ 20 on_top HomeActivity
+sleep 6; check "where the pupil stays" on_top HomeActivity
+do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null; sleep 5
+check "also when it is sent again" on_top HomeActivity
+crash; check "and when Guppy itself has crashed" until_ 60 again
+sleep 6; check "nothing opens" on_top HomeActivity
+check "the kiosk is still on" until_ 20 kiosk_on
+shot 05-kiosk
 sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 2
 hasnot "another app stays closed" "$(top)" 'settings'
 sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null

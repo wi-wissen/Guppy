@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.app.AppOpsManager
 import android.content.BroadcastReceiver
@@ -205,6 +206,7 @@ class AppGraph(
             resetAids()
             controls.forget()
             desktop.choose(null)
+            kiosk.forgetOpened()
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome()
         },
@@ -434,6 +436,14 @@ class AppGraph(
         // ClassroomOverlay.
         val covers = kiosk.screen.value.held || reset.status.value !is ResetState.Idle
         if (covers && GuppyAccessibilityService.instance.value == null) desktop.showOnMonitor()
+    }
+
+    /** For some minutes. If the same apps are allowed already, nobody is taken out of what they are doing. */
+    fun startKiosk(packages: List<String>, minutes: Int) {
+        val before = kiosk.screen.value.kiosk
+        kiosk.startTemporary(packages, minutes)
+        val closed = context.getSystemService(ActivityManager::class.java).lockTaskModeState == ActivityManager.LOCK_TASK_MODE_LOCKED
+        if (!closed || kiosk.screen.value.kiosk != before) showHome()
     }
 
     /** On the tablet itself: while somebody works at a monitor, Android would try it there and refuse. */

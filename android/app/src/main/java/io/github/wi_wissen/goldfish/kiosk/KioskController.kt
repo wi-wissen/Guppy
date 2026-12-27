@@ -86,9 +86,29 @@ class KioskController(
     @Synchronized
     fun setCovered(covered: Boolean) = update(rule.value.copy(covered = covered))
 
+    /**
+     * If a kiosk allows a single app, that opens by itself, but only once: not again when the teacher's tablet sends
+     * the same apps again, when this app was restarted, and above all not when the app has crashed. Then the pupil
+     * stays on the start screen with its icon.
+     */
+    @Synchronized
+    fun opensByItself(kiosk: Set<String>): Boolean {
+        val opened = bootCount() to kiosk
+        if (rule.value.kiosk != kiosk || state.openedKiosk == opened) return false
+        state.openedKiosk = opened
+        return true
+    }
+
+    /** The next pupil finds the app open too. */
+    @Synchronized
+    fun forgetOpened() {
+        state.openedKiosk = null
+    }
+
     /** Ends everything, before the app gives up managing the tablet. */
     @Synchronized
     fun stop() {
+        state.openedKiosk = null
         permanent = null
         state.temporaryKiosk = null
         expiry?.cancel()
@@ -107,7 +127,9 @@ class KioskController(
                 refresh()
             }
         }
-        update(rule.value.copy(kiosk = temporary?.packages ?: permanent, kioskUntil = temporary?.until))
+        val kiosk = temporary?.packages ?: permanent
+        if (state.openedKiosk?.second != kiosk) state.openedKiosk = null
+        update(rule.value.copy(kiosk = kiosk, kioskUntil = temporary?.until))
     }
 
     private fun update(next: ScreenRule) {

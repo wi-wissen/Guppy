@@ -52,6 +52,11 @@ class LocalState(context: Context) {
         get() = prefs.getString("temporary_kiosk", null)?.let(TemporaryKiosk::parse)
         set(value) = prefs.edit(commit = true) { putString("temporary_kiosk", value?.toString()) }
 
+    /** The boot and the apps of the kiosk whose only app has opened by itself. */
+    var openedKiosk: Pair<Int, Set<String>>?
+        get() = prefs.getString("opened_kiosk", null)?.split(' ')?.let { parts -> parts[0].toIntOrNull()?.let { it to parts.drop(1).toSet() } }
+        set(value) = prefs.edit(commit = true) { putString("opened_kiosk", value?.let { (boot, apps) -> "$boot ${apps.joinToString(" ")}" }) }
+
     /** Names this installation to the school server. Random, so it says nothing about the tablet. */
     val deviceId: String
         get() = prefs.getString("device_id", null) ?: java.util.UUID.randomUUID().toString().replace("-", "")

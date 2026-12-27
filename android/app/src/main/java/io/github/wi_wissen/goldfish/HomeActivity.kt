@@ -153,6 +153,17 @@ open class HomeActivity : ComponentActivity() {
                 }
             }
         }
+        if (isHome && !onMonitor) lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                graph.kiosk.screen.map { rule -> rule.kiosk?.takeIf { !rule.held && !rule.covered } }.distinctUntilChanged().collectLatest { kiosk ->
+                    val only = withContext(Dispatchers.IO) { graph.catalog.startApps(kiosk.orEmpty().toList(), only = true) }.singleOrNull()
+                    if (kiosk == null || only == null) return@collectLatest
+                    while (!isPinned()) delay(100) // otherwise the app would run outside of the kiosk
+                    delay(300) // this page itself was perhaps just called to the front
+                    if (graph.kiosk.opensByItself(kiosk)) graph.catalog.open(only.packageName, options())
+                }
+            }
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 graph.kiosk.screen.map { it.held }.distinctUntilChanged().collect { held ->

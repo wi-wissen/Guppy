@@ -94,10 +94,7 @@ class E2eReceiver : BroadcastReceiver() {
                 graph.state.resetAttempts = ResetAttempts(graph.bootCount(), ResetController.MAX_ATTEMPTS)
                 graph.state.lastResetBoot = -1
             }
-            "kiosk" -> {
-                graph.kiosk.startTemporary(intent.getStringExtra("package")!!.split(','), intent.getIntExtra("minutes", 5))
-                graph.showHome()
-            }
+            "kiosk" -> graph.startKiosk(intent.getStringExtra("package")!!.split(','), intent.getIntExtra("minutes", 5))
             "kiosk_end" -> {
                 graph.kiosk.endTemporary()
                 graph.showHome()
