@@ -69,6 +69,7 @@ class SettingsGuardTest {
         val gms = "com.google.android.gms"
         val pages = SystemPages(isPartOfAndroid = { it != "org.example.reader" }, isOnStartScreen = { it == "com.android.chrome" })
         assertTrue(pages.isSetting(gms, "$gms.autofill.ui.settings.AutofillModernSettingsActivity"))
+        assertTrue(pages.isSetting(gms, "$gms.auth.uiflows.addaccount.AccountIntroActivity"))
         assertTrue(pages.isSetting("com.google.android.inputmethod.latin", "com.google.android.apps.inputmethod.latin.preference.SettingsActivity"))
         assertTrue(pages.isSetting("com.android.storagemanager", "com.android.storagemanager.deletionhelper.DeletionHelperActivity"))
         assertFalse("its own, gone after the reset", pages.isSetting("com.android.chrome", "org.chromium.chrome.browser.settings.SettingsActivity"))
