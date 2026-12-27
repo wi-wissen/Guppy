@@ -637,13 +637,22 @@ check("reset", until(lambda: inside("reset_time") != before and not inside("rese
 check("still connected", not control.ended)
 control.process.kill()
 time.sleep(8)
-# A tablet without the right to record, and every monitor, sends single pictures for hours: 20 of them are more than
-# the memory of an app if they are kept.
+
+
+def memory():
+    return int(re.search(r'data="(\d+) of', shell(f"am broadcast -n {APP}/.E2eReceiver --es do memory"))[1])
+
+
+# A tablet without the right to record, and every monitor, sends single pictures for hours. A picture has 16 MB and the
+# app may use 192 MB, so 30 that are kept are more than it can have.
+used = [memory()]
 before = shell(f"pidof {APP}").strip()
 single = []
-for _ in range(20):
+for _ in range(30):
     single.append("data=" in shell(f"am broadcast -n {APP}/.E2eReceiver --es do display_pixel --ei display 0"))
     time.sleep(1.2)
-check("20 single pictures do not fill the memory", all(single) and shell(f"pidof {APP}").strip() == before, (single, before, shell(f"pidof {APP}")))
+used.append(memory())
+print(f"note  memory of the app before and after 30 single pictures: {used[0]} MB, {used[1]} MB")
+check("30 single pictures do not stay in memory", all(single) and shell(f"pidof {APP}").strip() == before and used[1] - used[0] < 48, (used, single, before, shell(f"pidof {APP}")))
 check("nobody watches: the recording has ended", "CaptureService" not in shell(f"dumpsys activity services {APP}"))
 os.unlink(known.name)
