@@ -83,6 +83,8 @@ data class SettingsState(
     val model: String = "",
     val version: String = "",
     val androidVersion: String = "",
+    /** So many files are not on the drive yet. */
+    val unsaved: Int = 0,
 )
 
 class SettingsActions(
@@ -216,7 +218,7 @@ private fun Page(section: SettingsSection, state: SettingsState, actions: Settin
             var asking by rememberSaveable { mutableStateOf(false) }
             Simple(stringResource(R.string.reset_ask_text), stringResource(R.string.start_reset)) { asking = true }
             if (asking) {
-                ResetDialog({ asking = false }) {
+                ResetDialog(state.unsaved, { asking = false }) {
                     asking = false
                     actions.reset()
                 }

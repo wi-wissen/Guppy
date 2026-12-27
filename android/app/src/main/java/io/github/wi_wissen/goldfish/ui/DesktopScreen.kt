@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -78,6 +79,8 @@ fun DesktopScreen(state: StartState, actions: StartActions, menuOpen: Boolean = 
         if (state.backdrop != null) Image(state.backdrop.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.lost) LostSign(actions.lostSeen, Modifier.widthIn(max = 640.dp))
+                UnsavedSign(state.unsaved, actions.saveAgain, Modifier.widthIn(max = 640.dp))
                 state.bookmarks.take(MAX_BOOKMARKS).forEach { DesktopIcon(it, state.themedIcons) { actions.openPage(it.id) } }
             }
             if (state.lockMissing) LockMissing(actions.setLock, Modifier.padding(bottom = 16.dp))
@@ -93,7 +96,7 @@ fun DesktopScreen(state: StartState, actions: StartActions, menuOpen: Boolean = 
         }
     }
     if (asking) {
-        ResetDialog({ asking = false }) {
+        ResetDialog(state.unsaved.count, { asking = false }) {
             asking = false
             actions.reset()
         }

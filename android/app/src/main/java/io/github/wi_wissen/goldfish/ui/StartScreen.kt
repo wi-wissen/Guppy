@@ -83,11 +83,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,6 +97,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.Block
+import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.look.AppIcon
 import io.github.wi_wissen.goldfish.look.Backdrop
 import io.github.wi_wissen.goldfish.look.Ink
@@ -142,6 +145,9 @@ data class StartState(
     val themedIcons: Boolean = false,
     /** The first installed browser of the school, for the dock. */
     val browser: String? = null,
+    val unsaved: Unsaved = Unsaved(),
+    /** Files of the session before were lost. */
+    val lost: Boolean = false,
 )
 
 class StartActions(
@@ -156,6 +162,8 @@ class StartActions(
     val settings: () -> Unit = {},
     val openSettings: (SettingsSection) -> Unit = {},
     val androidShade: () -> Unit = {},
+    val saveAgain: () -> Unit = {},
+    val lostSeen: () -> Unit = {},
 )
 
 /**
@@ -176,7 +184,7 @@ fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, 
     }
     if (allApps && !state.kiosk) AllApps(state, actions) { allApps = false }
     if (asking) {
-        ResetDialog(onDismiss = { asking = false }) {
+        ResetDialog(state.unsaved.count, onDismiss = { asking = false }) {
             asking = false
             actions.reset()
         }
@@ -247,6 +255,9 @@ private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, 
         Column(Modifier.fillMaxSize()) {
             Glance(state, actions, margin, reset)
             Column(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(insets).padding(horizontal = margin)) {
+                val sign = Modifier.widthIn(max = 640.dp).padding(bottom = 12.dp)
+                if (state.lost) LostSign(actions.lostSeen, sign)
+                UnsavedSign(state.unsaved, actions.saveAgain, sign)
                 Grid(arranged.grid, settings, state, actions, columns, if (wide) 16.dp else 40.dp, showAll, Modifier.weight(1f))
                 if (arranged.dock.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth().padding(bottom = if (wide) 24.dp else 48.dp), Arrangement.Center) {
@@ -510,12 +521,17 @@ private fun Tile(place: Place, themed: Boolean, ink: Color, veil: Color, modifie
 }
 
 @Composable
-fun ResetDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+fun ResetDialog(unsaved: Int, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Filled.Refresh, null) },
         title = { Text(stringResource(R.string.reset_ask_title)) },
-        text = { Text(stringResource(R.string.reset_ask_text)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.reset_ask_text))
+                if (unsaved > 0) Text(pluralStringResource(R.plurals.reset_ask_unsaved, unsaved, unsaved), fontWeight = FontWeight.Medium)
+            }
+        },
         confirmButton = { Button(onConfirm) { Text(stringResource(R.string.start_reset)) } },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
