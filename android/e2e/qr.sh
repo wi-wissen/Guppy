@@ -93,8 +93,9 @@ if on_top PolicyComplianceActivity; then ok "the back key does not leave it"; el
 tap "Setup code"; sh_ input text ABCDE-12345
 tap "Number"; sh_ input text 03
 shot qr-1-code
+echo "note  before ENTER:"; on_screen
 sh_ input keyevent ENTER
-if until_ 40 shows "Open setting"; then ok "asks for the access to all files"; else bad "asks for the access to all files" "$(top)"; shot qr-2; exit 1; fi
+if until_ 40 shows "Open setting"; then ok "asks for the access to all files"; else bad "asks for the access to all files" "$(top)"; on_screen; sh_ logcat -d -v time | grep -E "Guppy|ANR in|FATAL|ImeTracker|InputDispatcher.*(drop|Drop)" | tail -25 | cut -c1-220; shot qr-2; exit 1; fi
 has "not finished without it" "$(field finished)" False
 shot qr-2-files
 tap "Open setting"
