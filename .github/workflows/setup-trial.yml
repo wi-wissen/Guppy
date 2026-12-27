@@ -1,0 +1,54 @@
+# Throwaway: runs only on the trial branch, one job after the other.
+name: Setup trial
+on:
+  push:
+    branches: ["claude/setup-trial-*"]
+permissions:
+  contents: read
+concurrency:
+  group: setup-trial
+  cancel-in-progress: true
+jobs:
+  pupil:
+    name: Pupil (API ${{ matrix.api }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        api: [30]
+    env:
+      API: ${{ matrix.api }}
+      GUPPY_API: ${{ matrix.api }}
+      GUPPY_APK: ${{ github.workspace }}/guppy.apk
+      GUPPY_OUT: ${{ github.workspace }}/e2e-out
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: ./gradlew :app:assembleE2e -PguppyVersionCode=1 -PguppyVersionName=0.1.0-e2e.1 && cp app/build/outputs/apk/e2e/*.apk ../guppy.apk && mkdir -p "$GUPPY_OUT"
+        working-directory: android
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          cores: 4
+          ram-size: 4096M
+          disk-size: 8G
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: ./android/e2e/pupil.py
