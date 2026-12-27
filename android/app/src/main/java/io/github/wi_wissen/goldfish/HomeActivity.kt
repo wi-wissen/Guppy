@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.BitmapFactory
 import android.os.Bundle
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -23,13 +24,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.wi_wissen.goldfish.classroom.ShowMode
+import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
-import io.github.wi_wissen.goldfish.ui.GuppyTheme
+import io.github.wi_wissen.goldfish.ui.LockScreen
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
+import io.github.wi_wissen.goldfish.ui.ShownScreen
 import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
@@ -39,12 +43,15 @@ import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.longDate
 import io.github.wi_wissen.goldfish.ui.showSystemBars
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -69,7 +76,7 @@ class HomeActivity : ComponentActivity() {
         followScreenRule()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session), changes()) { reset, _, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.files.look), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest { if (it is ResetState.Idle) page.value = load() }
             }
         }
@@ -79,17 +86,42 @@ class HomeActivity : ComponentActivity() {
                 graph.reset.status.first { it is ResetState.Running }
                 graph.reset.status.first { it is ResetState.Idle }
                 runCatching { getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
+                // A new session begins as in Goldfish OS: with the sign-in, which can be skipped.
+                if (graph.files.services.isNotEmpty() && !graph.kiosk.screen.value.pinned) {
+                    delay(300)
+                    startActivity(Intent(this@HomeActivity, FilesActivity::class.java))
+                }
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                graph.kiosk.screen.map { it.held }.distinctUntilChanged().collect { held ->
+                    if (held) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        delay(300) // lock task mode ends first, otherwise Android refuses the app
+                        graph.returnToApp()
+                    }
+                }
             }
         }
         setContent {
             val reset by graph.reset.status.collectAsStateWithLifecycle()
             val current by page.collectAsStateWithLifecycle()
-            val covered = reset is ResetState.Running
+            val rule by graph.kiosk.screen.collectAsStateWithLifecycle()
+            val covered = reset is ResetState.Running || rule.held
             LaunchedEffect(covered) { if (covered) hideSystemBars() else showSystemBars() }
-            GuppyTheme {
+            val pupil by graph.pupil.service.collectAsStateWithLifecycle()
+            val teacher by (pupil?.shown ?: NOTHING).collectAsStateWithLifecycle()
+            // The teacher's screen stands above the lock page.
+            val picture = teacher?.takeIf { rule.showing && it.mode == ShowMode.FULLSCREEN }
+            SchoolTheme {
                 val shown = current
                 when {
                     reset is ResetState.Running -> CoverScreen(reset as ResetState.Running)
+                    picture != null -> ShownScreen(picture)
+                    rule.held -> LockScreen()
                     shown is Page.SetupNeeded -> SetupNeededScreen(BuildConfig.VERSION_NAME, shown.connected)
                     shown is Page.Broken -> BrokenScreen(::openAdmin)
                     shown is Page.Start -> StartScreen(shown.state, actions)
@@ -168,7 +200,7 @@ class HomeActivity : ComponentActivity() {
                 files = settings.netdrives != null,
                 user = graph.files.session.value?.user,
                 blocks = graph.blocks.active.value,
-                wallpaper = wallpaper(graph.config.wallpaper),
+                wallpaper = graph.wallpaper()?.let(::wallpaper),
             ),
         )
     }
@@ -178,11 +210,11 @@ class HomeActivity : ComponentActivity() {
     private fun icon(name: String, draw: () -> android.graphics.Bitmap): ImageBitmap =
         icons.getOrPut(name) { draw().asImageBitmap() }
 
-    private var picture: Pair<Long, ImageBitmap?>? = null
+    private var picture: Pair<String, ImageBitmap?>? = null
 
     /** Decoded once and no larger than the screen needs. */
     private fun wallpaper(file: File): ImageBitmap? {
-        val stamp = file.lastModified()
+        val stamp = file.path + file.lastModified()
         picture?.let { if (it.first == stamp) return it.second }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
@@ -197,5 +229,6 @@ class HomeActivity : ComponentActivity() {
 
     private companion object {
         const val ICON = 192
+        val NOTHING = MutableStateFlow<ShownPicture?>(null)
     }
 }

@@ -27,7 +27,6 @@ import io.github.wi_wissen.goldfish.ui.AdminActions
 import io.github.wi_wissen.goldfish.ui.AdminScreen
 import io.github.wi_wissen.goldfish.ui.AdminState
 import io.github.wi_wissen.goldfish.ui.AppRow
-import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.KioskChoice
 import io.github.wi_wissen.goldfish.ui.LoginMessage
 import io.github.wi_wissen.goldfish.ui.LoginScreen
@@ -61,7 +60,7 @@ class AdminActivity : ComponentActivity() {
             }
         }
         setContent {
-            GuppyTheme {
+            SchoolTheme {
                 val isOpen by open.collectAsStateWithLifecycle()
                 val current by state.collectAsStateWithLifecycle()
                 if (isOpen) AdminScreen(current, actions) else Login()

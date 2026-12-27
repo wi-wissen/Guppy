@@ -30,6 +30,9 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
+    /** The package of the window in use, null if Android does not tell. */
+    fun appInFront(): String? = rootInActiveWindow?.packageName?.toString()
+
     override fun onDestroy() {
         current.compareAndSet(this, null)
         overlay?.close()

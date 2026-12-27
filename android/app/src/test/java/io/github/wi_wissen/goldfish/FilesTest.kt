@@ -163,6 +163,19 @@ class FilesTest {
     }
 
     @Test
+    fun `the person's wallpaper, then the school's`() {
+        setUp()
+        assertNull(graph.wallpaper())
+        app.server.files["$own/.goldfish.json"] = """{"wallpaper": "beach"}""".toByteArray()
+        assertNull(signIn())
+        assertEquals("wallpaper-beach.webp", graph.wallpaper()?.name)
+        assertTrue(graph.wallpaper()!!.length() > 50_000)
+        graph.files.end()
+        assertNull(graph.wallpaper())
+        assertEquals("all are there", io.github.wi_wissen.goldfish.files.Wallpapers.IDS, app.assets.list("wallpapers")!!.filter { it.endsWith(".webp") }.map { it.removeSuffix(".webp") }.toSet())
+    }
+
+    @Test
     fun `locked drives`() {
         setUp()
         assertNull(signIn())

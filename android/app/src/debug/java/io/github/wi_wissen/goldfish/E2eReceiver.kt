@@ -76,6 +76,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("accessibility", GuppyAccessibilityService.instance.value != null)
             .put("lock_task", lockTask)
             .put("failed_logins", graph.state.failedLogins)
+            .put("locked_page", graph.kiosk.screen.value.held)
             .put("usb", prefs(graph.context).getString("usb_evidence", ""))
             .toString()
     }

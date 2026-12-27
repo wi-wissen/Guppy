@@ -19,15 +19,17 @@ import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.NetworkWait
+import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
+import io.github.wi_wissen.goldfish.config.AccountLook
 import io.github.wi_wissen.goldfish.drives.DriveFactory
 import io.github.wi_wissen.goldfish.files.FilesController
+import io.github.wi_wissen.goldfish.files.Wallpapers
 import io.github.wi_wissen.goldfish.kiosk.KioskController
-import io.github.wi_wissen.goldfish.kiosk.LockActivity
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -53,6 +55,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Builds the parts of the app once per process and connects them. */
@@ -84,7 +87,7 @@ class AppGraph(
     private val resetSteps = ResetSteps(
         control = control,
         settings = config::settings,
-        wallpaper = { config.wallpaper.takeIf(File::isFile) },
+        wallpaper = ::schoolWallpaper,
         alsoEmptied = catalog::emptiedPackages,
         storage = SharedStorage(Environment.getExternalStorageDirectory()) {
             Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED && Environment.isExternalStorageManager()
@@ -219,6 +222,28 @@ class AppGraph(
         )
     }
 
+    /** The picture behind the start screen: the person's choice, else the school's, else none. */
+    fun wallpaper(): File? {
+        val chosen = files.look.value?.wallpaper
+        return if (chosen == null || chosen == AccountLook.SCHOOL_WALLPAPER) schoolWallpaper() else picture(chosen)
+    }
+
+    private fun schoolWallpaper(): File? = config.wallpaper.takeIf(File::isFile)
+        ?: config.settings()?.desktop?.appearance?.wallpaper?.takeIf { it in Wallpapers.IDS }?.let(::picture)
+
+    /** Android's wallpaper wants a file, so a picture that comes with the app is unpacked once. */
+    private fun picture(id: String): File? {
+        val file = File(context.filesDir, "wallpaper-$id.webp")
+        if (file.isFile) return file
+        return try {
+            val temporary = File(context.filesDir, "wallpaper.part")
+            context.assets.open("wallpapers/$id.webp").use { input -> temporary.outputStream().use(input::copyTo) }
+            file.takeIf { temporary.renameTo(it) }
+        } catch (_: IOException) {
+            null
+        }
+    }
+
     /** Counts the starts of the tablet since its last factory reset. */
     fun bootCount(): Int = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
 
@@ -230,16 +255,35 @@ class AppGraph(
         )
     }
 
+    /**
+     * The lock page is a page of the home screen, so the home key leads to it and not past it. When it
+     * goes, the app from before comes back.
+     */
     fun setScreenLocked(locked: Boolean) {
+        if (locked) rememberApp()
         kiosk.setScreenLocked(locked)
-        if (locked) context.startActivity(LockActivity.intent(context))
+        if (locked) showHome()
+    }
+
+    private var appBefore: String? = null
+
+    private fun rememberApp() {
+        if (!kiosk.screen.value.held) appBefore = GuppyAccessibilityService.instance.value?.appInFront()
+    }
+
+    /** Called by the home screen as soon as nothing holds the pupil there any more. */
+    fun returnToApp() {
+        val app = appBefore ?: return
+        appBefore = null
+        if (app != context.packageName) catalog.open(app)
     }
 
     /** The teacher's screen covers this one, or no longer. */
     fun setShowing(showing: Boolean) {
         if (kiosk.screen.value.showing == showing) return
+        if (showing) rememberApp()
         kiosk.setShowing(showing)
-        if (showing) context.startActivity(LockActivity.intent(context))
+        if (showing) showHome()
     }
 
     companion object {

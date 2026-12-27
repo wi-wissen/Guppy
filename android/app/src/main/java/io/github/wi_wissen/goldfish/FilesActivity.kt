@@ -32,7 +32,6 @@ import io.github.wi_wissen.goldfish.ui.FileRow
 import io.github.wi_wissen.goldfish.ui.FolderActions
 import io.github.wi_wissen.goldfish.ui.FolderScreen
 import io.github.wi_wissen.goldfish.ui.FolderState
-import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.ServiceChoice
 import io.github.wi_wissen.goldfish.ui.SignInScreen
 import io.github.wi_wissen.goldfish.ui.SignInState
@@ -69,7 +68,7 @@ open class FilesActivity : ComponentActivity() {
             finish()
             return
         }
-        setContent { GuppyTheme { Content() } }
+        setContent { SchoolTheme { Content() } }
     }
 
     @Composable

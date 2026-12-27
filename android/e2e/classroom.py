@@ -43,6 +43,10 @@ def on_top(name):
     return any(name in line for line in lines[:1])
 
 
+def held():
+    return inside("locked_page") and on_top("HomeActivity")
+
+
 def until(condition, seconds=20):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
@@ -207,9 +211,9 @@ windows = shell("dumpsys window windows")
 check("\"Fernansicht aktiv\" stands above everything", "ACCESSIBILITY_OVERLAY" in windows, [l for l in windows.splitlines() if "ty=" in l][:12])
 
 control.send(cmd="lock")
-check("lock", until(lambda: on_top("LockActivity")) and control.becomes("locked", True), control.state)
+check("lock", until(held) and control.becomes("locked", True), control.state)
 control.send(cmd="unlock")
-check("unlock", until(lambda: not on_top("LockActivity")) and control.becomes("locked", False), control.state)
+check("unlock", until(lambda: not inside("locked_page")) and control.becomes("locked", False), control.state)
 
 outside = until(lambda: reaches("1.1.1.1", 443), 10)
 print(f"note  the emulator reaches the internet: {outside}")
@@ -265,11 +269,11 @@ view.process.kill()
 control.send(cmd="show", mode="fullscreen")
 control.becomes("shown", "fullscreen")
 shown = show(25)
-if check("the teacher's screen covers this one", until(lambda: on_top("LockActivity"), 20), control.state):
+if check("the teacher's screen covers this one", until(held, 20), control.state):
     check("with the right picture", until(lambda: max(abs(a - b) for a, b in zip(middle_pixel(), (0xF5, 0x82, 0x1F))) < 12, 15), middle_pixel())
 shown.kill()
 control.send(cmd="show", mode="")
-check("and goes away", until(lambda: not on_top("LockActivity"), 30), control.state)
+check("and goes away", until(lambda: not inside("locked_page"), 30), control.state)
 
 control.send(cmd="kiosk", packages=[TEST_APP], minutes=5)
 check("kiosk", control.becomes("kiosk", [TEST_APP]) and until(lambda: inside("lock_task") == 1), control.state)
