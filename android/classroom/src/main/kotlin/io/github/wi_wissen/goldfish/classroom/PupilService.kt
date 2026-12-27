@@ -163,6 +163,13 @@ public class PupilService(
     private var thumbDue: ScheduledFuture<*>? = null
     private var rebootDue = false
 
+    /** A page is open that nobody may see or control from afar. */
+    private var secluded = false
+
+    /** The pictures of the time shortly after may still show that page; the newest of them counts at the end. */
+    private var secludedEnd: ScheduledFuture<*>? = null
+    private var held: Frame? = null
+
     /** The port in use. */
     public val port: Int get() = ssh.port
 
@@ -193,11 +200,57 @@ public class PupilService(
     public fun offerFrame(frame: Frame) {
         val open = synchronized(lock) {
             if (demand == CaptureDemand.NONE) return
-            newest = frame
-            views.toList()
+            if (secluded || secludedEnd != null) {
+                held = frame
+                if (newest.let { it != null && it.width == frame.width && it.height == frame.height }) return
+                null
+            } else {
+                newest = frame
+                views.toList()
+            }
         }
         setPicture(PictureState.OK)
+        if (open == null) return offerNeutral(frame.width, frame.height)
         for (view in open) view.rfb.offer(frame)
+        thumbLater()
+    }
+
+    /**
+     * The device setup is open, or no longer: meanwhile teachers get a neutral picture instead of the screen,
+     * their input is refused, and they are told why ([PictureState.PRIVATE]). Call it before the page shows
+     * anything.
+     */
+    public fun setPrivate(on: Boolean) {
+        val size = synchronized(lock) {
+            if (secluded == on) return
+            secluded = on
+            secludedEnd?.cancel(false)
+            secludedEnd = if (on) null else timer.run(SECLUDED_MILLIS, ::showAgain)
+            newest?.takeIf { on }
+        }
+        if (on) releaseKeys()
+        size?.let { offerNeutral(it.width, it.height) }
+        change { true }
+    }
+
+    private fun showAgain() {
+        val frame = synchronized(lock) {
+            if (secluded) return
+            secludedEnd = null
+            held.also { held = null }
+        }
+        change { true }
+        frame?.let(::offerFrame)
+    }
+
+    private fun offerNeutral(width: Int, height: Int) {
+        val neutral = Frame(IntArray(width * height) { NEUTRAL }, width, height)
+        val open = synchronized(lock) {
+            if (demand == CaptureDemand.NONE) return
+            newest = neutral
+            views.toList()
+        }
+        for (view in open) view.rfb.offer(neutral)
         thumbLater()
     }
 
@@ -277,6 +330,7 @@ public class PupilService(
                 // The teachers keep the last picture.
                 picture = if (viewers.isEmpty()) PictureState.NONE else PictureState.PAUSED
                 newest = null
+                held = null
                 lastThumb = null
                 lastThumbData = null
             }
@@ -289,7 +343,7 @@ public class PupilService(
     }
 
     private fun stateMessage(): Message = synchronized(lock) {
-        val header = linkedMapOf<String, Any?>("type" to "state", "locked" to locked, "picture" to picture.id)
+        val header = linkedMapOf<String, Any?>("type" to "state", "locked" to locked, "picture" to (if (hidden()) PictureState.PRIVATE else picture).id)
         for (block in Block.entries) header[block.id] = block in blocks
         header += listOf(
             "webfilter_closed" to 0, "sign" to (sign?.id ?: ""), "user" to user,
@@ -303,8 +357,10 @@ public class PupilService(
 
     private fun now() = System.nanoTime() / 1_000_000
 
-    /** No input reaches the tablet: locked, or the teacher's screen fills it. Under the lock. */
-    private fun closed() = locked || showing == ShowMode.FULLSCREEN
+    /** No input reaches the tablet: locked, filled by the teacher's screen, or the device setup is open. Under the lock. */
+    private fun closed() = locked || showing == ShowMode.FULLSCREEN || hidden()
+
+    private fun hidden() = secluded || secludedEnd != null
 
     /** Returns whether that is new. */
     private fun lockTo(on: Boolean): Boolean {
@@ -593,6 +649,8 @@ public class PupilService(
         const val GOODBYE_MILLIS = 700L
         const val NOTICE_SECONDS = 60
         const val THUMB_MILLIS = 1000L
+        const val SECLUDED_MILLIS = 1000L
+        const val NEUTRAL = 0xFF1B2B4B.toInt()
         const val THUMB_SIDE = 480
         const val MAX_WORK = 500
 
