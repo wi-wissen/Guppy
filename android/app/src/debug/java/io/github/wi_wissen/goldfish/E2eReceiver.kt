@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.os.Build
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.files.SignInAnswer
@@ -68,7 +69,11 @@ class E2eReceiver : BroadcastReceiver() {
                 intent.getStringExtra("password")!!.toCharArray(),
             ).let { if (it is SignInAnswer.Refused) graph.context.resources.getResourceEntryName(it.text) else null }
             "sign_out" -> return if (graph.files.signOut()) null else "busy"
-            "look" -> return graph.files.look.value?.let { "${it.style} ${it.wallpaper}" }
+            "look" -> return graph.files.look.value?.let { "${it.account.style} ${it.wallpaper}" }
+            "wallpaper" -> graph.look.change { it.withWallpaper(intent.getStringExtra("id")!!) }
+            // The picture behind the apps, and the colour Android takes from it for them (from Android 12 on).
+            "theme" -> return "${graph.state.systemWallpaper} " +
+                if (Build.VERSION.SDK_INT >= 31) "%08x".format(graph.context.getColor(android.R.color.system_accent1_500)) else "-"
             "install" -> {
                 val apk = File(intent.getStringExtra("file")!!)
                 graph.packages.install(apk, graph.packages.inspect(apk) ?: return "not an APK")

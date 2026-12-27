@@ -1,0 +1,156 @@
+package io.github.wi_wissen.goldfish
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import io.github.wi_wissen.goldfish.classroom.Block
+import io.github.wi_wissen.goldfish.config.Accent
+import io.github.wi_wissen.goldfish.config.LookColor
+import io.github.wi_wissen.goldfish.config.Style
+import io.github.wi_wissen.goldfish.look.Choice
+import io.github.wi_wissen.goldfish.look.Look
+import io.github.wi_wissen.goldfish.look.Pictures
+import io.github.wi_wissen.goldfish.ui.AppearanceScreen
+import io.github.wi_wissen.goldfish.ui.AppearanceState
+import io.github.wi_wissen.goldfish.ui.GuppyTheme
+import io.github.wi_wissen.goldfish.ui.StartActions
+import io.github.wi_wissen.goldfish.ui.StartScreen
+import io.github.wi_wissen.goldfish.ui.StartState
+import io.github.wi_wissen.goldfish.ui.StartTile
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private const val LANDSCAPE = "de-w1280dp-h800dp-land-mdpi"
+private const val LANDSCAPE_DARK = "de-w1280dp-h800dp-land-night-mdpi"
+private const val PORTRAIT = "de-w600dp-h960dp-port-mdpi"
+private const val PORTRAIT_DARK = "de-w600dp-h960dp-port-night-mdpi"
+
+/** The start screen and "Darstellung" as a person sees them after a choice. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = LANDSCAPE)
+class LookScreenshotTest {
+    @get:Rule val compose = createComposeRule()
+    private val pictures = Pictures(ApplicationProvider.getApplicationContext())
+
+    private fun tile(label: String, color: Int): StartTile {
+        val bitmap = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val canvas = Canvas(bitmap)
+        canvas.drawCircle(96f, 96f, 92f, paint.apply { this.color = color })
+        canvas.drawText(label.take(1), 96f, 130f, paint.apply { this.color = -1; textSize = 96f; textAlign = Paint.Align.CENTER })
+        return StartTile("org.example.${label.lowercase()}", label, bitmap.asImageBitmap())
+    }
+
+    private val start = StartState(
+        deviceName = "r204-07", time = "09:41", date = "Montag, 28. Dezember", files = true, desktop = true, appearance = true,
+        apps = listOf(
+            tile("LocalSend", 0xFF009688.toInt()), tile("Chrome", 0xFF3B78E7.toInt()), tile("GeoGebra", 0xFF6557D2.toInt()),
+            tile("Collabora Office", 0xFF5C2983.toInt()), tile("Kamera", 0xFF455A64.toInt()), tile("Rechner", 0xFF2E7D32.toInt()),
+        ),
+        bookmarks = listOf(StartTile("https://a", "Schulwebsite", null), StartTile("https://b", "LernSax", null)),
+    )
+
+    private fun looks(choice: Choice) = Look.of(choice, null, null).let { if (it.color == LookColor.Picture) it.copy(seed = pictures.seed(it.picture)) else it }
+
+    @Composable
+    private fun Themed(look: Look, content: @Composable (Boolean) -> Unit) {
+        val dark = look.style?.let { it == Style.DARK } ?: isSystemInDarkTheme()
+        GuppyTheme(dark, look.seed) { content(dark) }
+    }
+
+    private fun save(name: String) {
+        compose.waitForIdle()
+        captureScreenRoboImage("build/outputs/screenshots/$name.png")
+    }
+
+    private fun startShot(name: String, choice: Choice, state: StartState = start) {
+        val look = looks(choice)
+        compose.setContent { Themed(look) { dark -> StartScreen(state.copy(backdrop = pictures.backdrop(look.picture, dark)), StartActions()) } }
+        save(name)
+    }
+
+    private var choice by mutableStateOf(Choice())
+
+    private fun page(first: Choice = Choice()) {
+        choice = first
+        compose.setContent {
+            val look = looks(choice)
+            Themed(look) { dark ->
+                AppearanceScreen(
+                    AppearanceState(choice, look, null, R.string.look_lasts_person, pictures.backdrop(look.picture, dark)), {},
+                    thumbnail = pictures::thumbnail,
+                ) { choice = it(choice) }
+            }
+        }
+    }
+
+    private val teal = Choice().with(Accent.TEAL).withWallpaper("reef")
+
+    @Test fun start() = startShot("look-start", Choice())
+
+    @Test @Config(qualifiers = LANDSCAPE_DARK)
+    fun startDark() = startShot("look-start-dark", Choice(), start.copy(user = "mia.muster", blocks = setOf(Block.INTERNET)))
+
+    @Test @Config(qualifiers = PORTRAIT)
+    fun startPortrait() = startShot("look-start-teal-portrait", teal, start.copy(user = "mia.muster"))
+
+    @Test @Config(qualifiers = PORTRAIT_DARK)
+    fun startPortraitDark() = startShot("look-start-teal-portrait-dark", teal)
+
+    @Test fun startFromAPhoto() = startShot("look-start-photo", Choice().with(LookColor.Picture).withWallpaper("jellyfish"))
+
+    @Test fun appearance() { page(teal); save("look-appearance-teal") }
+
+    @Test @Config(qualifiers = LANDSCAPE_DARK)
+    fun appearanceDark() { page(); save("look-appearance-dark") }
+
+    @Test @Config(qualifiers = PORTRAIT)
+    fun appearancePortrait() { page(Choice().with(LookColor.Seed(0x7b3fc4)).withWallpaper("bubbles")); save("look-appearance-own-portrait") }
+
+    @Test @Config(qualifiers = PORTRAIT, fontScale = 2f)
+    fun largeText() { page(); save("look-appearance-large-text") }
+
+    @Test @Config(qualifiers = PORTRAIT, fontScale = 2f)
+    fun startLargeText() = startShot("look-start-large-text", Choice(), start.copy(user = "mia.muster"))
+
+    @Test
+    fun choosing() {
+        page()
+        compose.onNodeWithText("Dunkel").performClick()
+        assertEquals(Style.DARK, choice.account.style)
+        compose.onNodeWithContentDescription("Lila").performScrollTo().performClick()
+        assertEquals(Accent.PURPLE, choice.account.accent)
+        compose.onNodeWithContentDescription("Lila").assertIsSelected()
+        compose.onNodeWithContentDescription("Aus dem Bild").performClick()
+        assertEquals("the computers keep their colour", Accent.PURPLE, choice.account.accent)
+        assertEquals(LookColor.Picture, choice.guppy.color)
+        compose.onNodeWithText("Wellen").performScrollTo().performClick()
+        assertEquals("waves", choice.guppy.wallpaper)
+        compose.onNodeWithText("Strand").performScrollTo().performClick()
+        assertEquals("beach" to null, choice.account.wallpaper to choice.guppy.wallpaper)
+        compose.onNodeWithContentDescription("Vorgabe").performScrollTo().performClick()
+        assertEquals(null, choice.color)
+        compose.onNodeWithText("Automatisch").performScrollTo().performClick()
+        assertEquals(null, choice.account.style)
+    }
+}

@@ -177,25 +177,12 @@ class FilesTest {
         val session = graph.files.session.value!!
         assertEquals("mia", session.user)
         assertEquals(listOf(null, DriveProblem.UNREACHABLE), session.drives.map { it.problem })
-        assertEquals(Style.DARK, graph.files.look.value?.style)
+        assertEquals(Style.DARK, graph.files.look.value?.account?.style)
         assertNull("a path is no wallpaper", graph.files.look.value?.wallpaper)
         assertTrue(runBlocking { graph.files.signOut() })
         assertNull(graph.files.session.value)
         assertNull(graph.files.look.value)
         assertEquals(0, provider.queryRoots(null).count)
-    }
-
-    @Test
-    fun `the person's wallpaper, then the school's`() {
-        setUp()
-        assertNull(graph.wallpaper())
-        app.server.files["$own/.goldfish.json"] = """{"wallpaper": "beach"}""".toByteArray()
-        assertNull(signIn())
-        assertEquals("wallpaper-beach.webp", graph.wallpaper()?.name)
-        assertTrue(graph.wallpaper()!!.length() > 50_000)
-        graph.files.end()
-        assertNull(graph.wallpaper())
-        assertEquals("all are there", io.github.wi_wissen.goldfish.files.Wallpapers.IDS, app.assets.list("wallpapers")!!.filter { it.endsWith(".webp") }.map { it.removeSuffix(".webp") }.toSet())
     }
 
     @Test

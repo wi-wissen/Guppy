@@ -102,6 +102,9 @@ class ScreenshotTest {
 
     private val start = StartState(
         deviceName = "r204-07",
+        appearance = true,
+        backdrop = io.github.wi_wissen.goldfish.look.Pictures(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+            .backdrop(io.github.wi_wissen.goldfish.look.Picture.Collection("goldfish"), dark = false),
         time = "09:41",
         date = "Montag, 28. Dezember",
         apps = listOf(
@@ -140,7 +143,7 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = PORTRAIT)
     fun startKiosk() = shot("start-kiosk-portrait") {
-        StartScreen(start.copy(kiosk = true, kioskUntil = "10:30", apps = start.apps.take(2), bookmarks = emptyList()), StartActions())
+        StartScreen(start.copy(kiosk = true, appearance = false, kioskUntil = "10:30", apps = start.apps.take(2), bookmarks = emptyList()), StartActions())
     }
 
     private val desktop = start.copy(desktop = true, files = true, user = "mia.muster", blocks = setOf(Block.INTERNET), pinned = 4)

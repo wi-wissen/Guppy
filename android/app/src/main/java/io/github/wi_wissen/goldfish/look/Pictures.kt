@@ -1,0 +1,122 @@
+package io.github.wi_wissen.goldfish.look
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.scale
+import com.materialkolor.quantize.QuantizerCelebi
+import com.materialkolor.score.Score
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.pow
+
+/** A picture for the start screen with the colour that can be read on its upper part. */
+@Stable
+class Backdrop(val image: ImageBitmap, val ink: Ink)
+
+/** Black or white text, and how strong a veil of the opposite colour it needs behind it for a contrast of 4.5. */
+data class Ink(val black: Boolean, val veil: Float) {
+    companion object {
+        /** For the brightest and the darkest place under the text (relative luminance, 0 to 1). */
+        fun of(places: List<Rgb>): Ink {
+            fun veil(black: Boolean) = (0..20).map { it / 20f }.first { alpha ->
+                places.all { place ->
+                    val light = place.under(if (black) 1f else 0f, alpha).luminance
+                    val text = if (black) 0f else 1f
+                    (maxOf(light, text) + 0.05f) / (minOf(light, text) + 0.05f) >= CONTRAST
+                }
+            }
+            val white = veil(black = false)
+            val black = veil(black = true)
+            // On a photo with both, white on a dark veil disturbs less.
+            return if (black + 0.15f < white) Ink(true, black) else Ink(false, white)
+        }
+
+        private const val CONTRAST = 4.6f
+    }
+}
+
+/** From 0 to 1. */
+data class Rgb(val red: Float, val green: Float, val blue: Float) {
+    constructor(argb: Int) : this((argb shr 16 and 0xff) / 255f, (argb shr 8 and 0xff) / 255f, (argb and 0xff) / 255f)
+
+    fun under(gray: Float, alpha: Float) = Rgb(red + (gray - red) * alpha, green + (gray - green) * alpha, blue + (gray - blue) * alpha)
+
+    val luminance: Float get() = 0.2126f * linear(red) + 0.7152f * linear(green) + 0.0722f * linear(blue)
+
+    private fun linear(c: Float) = if (c <= 0.04045f) c / 12.92f else ((c + 0.055f) / 1.055f).pow(2.4f)
+}
+
+/** Reads the wallpapers. Everything here takes time: not on the main thread. */
+class Pictures(private val context: Context) {
+    private fun open(picture: Picture, dark: Boolean): InputStream = when (picture) {
+        is Picture.Collection -> context.assets.open(picture.asset(dark))
+        is Picture.School -> picture.file.inputStream()
+    }
+
+    /** No smaller than [needed] pixels on its shorter side, if the file has them. */
+    private fun decode(picture: Picture, dark: Boolean, needed: Int): Bitmap? = try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        open(picture, dark).use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= needed) sample *= 2
+        open(picture, dark).use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
+    } catch (_: IOException) {
+        null
+    }
+
+    private var last: Pair<Any, Backdrop>? = null
+
+    /** The last one is kept: several pages show it. */
+    fun backdrop(picture: Picture, dark: Boolean): Backdrop? {
+        val metrics = context.resources.displayMetrics
+        val needed = minOf(metrics.widthPixels, metrics.heightPixels)
+        val key = Triple(picture, dark, needed)
+        synchronized(this) { last?.let { if (it.first == key) return it.second } }
+        val bitmap = decode(picture, dark, needed) ?: return null
+        val found = Backdrop(bitmap.asImageBitmap(), ink(bitmap))
+        synchronized(this) { last = key to found }
+        return found
+    }
+
+    fun thumbnail(picture: Picture, dark: Boolean): ImageBitmap? = decode(picture, dark, THUMBNAIL)?.asImageBitmap()
+
+    /** The upper third is where the clock and the name stand. */
+    private fun ink(bitmap: Bitmap): Ink {
+        val top = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, maxOf(1, bitmap.height / 3)).scale(48, 12)
+        return Ink.of(top.pixels().map(::Rgb))
+    }
+
+    private val seeds = ConcurrentHashMap<Picture, Int>()
+
+    /** 0xRRGGBB, null if it has not been looked for yet. */
+    fun knownSeed(picture: Picture): Int? = seeds[picture]
+
+    /** The colour that stands out, found as Android does it for its own dynamic colours. */
+    fun seed(picture: Picture): Int? = seeds[picture] ?: decode(picture, dark = false, needed = SAMPLE)?.let { bitmap ->
+        val colors = QuantizerCelebi.quantize(bitmap.scale(SAMPLE, SAMPLE).pixels(), 128)
+        (Score.score(colors, 1, null, true).first() and 0xffffff).also { seeds[picture] = it }
+    }
+
+    private fun Bitmap.pixels() = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
+
+    /** Android's wallpaper wants a file, so a picture that comes with the app is unpacked. */
+    fun file(picture: Picture, dark: Boolean): File? = when (picture) {
+        is Picture.School -> picture.file
+        is Picture.Collection -> try {
+            File(context.cacheDir, "wallpaper.webp").also { file -> open(picture, dark).use { input -> file.outputStream().use(input::copyTo) } }
+        } catch (_: IOException) {
+            null
+        }
+    }
+
+    private companion object {
+        const val THUMBNAIL = 200
+        const val SAMPLE = 112
+    }
+}

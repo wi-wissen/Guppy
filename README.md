@@ -42,6 +42,7 @@ such as in Firefox, cannot be seen by Guppy: schools with a proxy should block t
 | --- | --- |
 | `android/` app and modules (JDK 21, Android SDK) | `./gradlew test :app:assembleDebug` |
 | `web/` web installer (Node 22) | `npm ci`, `npm run dev`, `npm test`, `npm run build`, `npm run e2e` |
+| `scripts/wallpapers.py` draws our own wallpapers (Python, NumPy, Pillow) | `scripts/wallpapers.py --only reef` |
 | `shared/config-fixtures/` files both parts are tested against | `python3 scripts/crosscheck-config.py --goldfish ../goldfish-os` |
 
 Specification: [docs/SPEC.md](docs/SPEC.md) (German). Interface between installer and app:
@@ -51,4 +52,6 @@ tablet model before buying: [docs/DEVICE-TEST.md](docs/DEVICE-TEST.md) (German).
 ## Licence
 
 GPL-3.0-or-later, see [LICENSE](LICENSE). The web installer contains the font Google Sans Flex (OFL) and
-Material Symbols (Apache 2.0).
+Material Symbols (Apache 2.0). The app computes its colours with
+[MaterialKolor](https://github.com/jordond/MaterialKolor) (MIT). Its wallpapers:
+[CREDITS.md](android/app/src/main/assets/wallpapers/CREDITS.md).

@@ -19,15 +19,13 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -39,27 +37,28 @@ import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.reset.ResetStepId
 
-private val DeepWater = Brush.verticalGradient(listOf(Brand.Navy, Brand.DeepNavy))
-
 @Composable
-private fun FullScreen(@DrawableRes picture: Int, title: String, text: String, below: @Composable ColumnScope.() -> Unit = {}) {
-    Box(Modifier.fillMaxSize().background(DeepWater), contentAlignment = Alignment.Center) {
+private fun FullScreen(@DrawableRes picture: Int, title: String, text: String, below: @Composable ColumnScope.() -> Unit = {}) = AlwaysDark {
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxSize().background(colors.surface), contentAlignment = Alignment.Center) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(32.dp).widthIn(max = 560.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Image(painterResource(picture), null, Modifier.size(144.dp))
+            Box(Modifier.size(208.dp).background(colors.secondaryContainer, CookieShape(lobes = 12, depth = 0.045f)), contentAlignment = Alignment.Center) {
+                Image(painterResource(picture), null, Modifier.size(136.dp))
+            }
             Text(
                 title,
-                color = Color.White,
-                style = MaterialTheme.typography.headlineLarge,
+                color = colors.onSurface,
+                style = MaterialTheme.typography.headlineLargeEmphasized,
                 textAlign = TextAlign.Center,
             )
             Text(
                 text,
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                color = Color.White.copy(alpha = 0.8f),
+                color = colors.onSurfaceVariant,
                 style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center,
             )
@@ -77,11 +76,9 @@ fun CoverScreen(state: ResetState.Running) {
         else -> R.string.cover_settings
     }
     FullScreen(R.drawable.mark_dark, stringResource(R.string.cover_title), stringResource(text)) {
-        LinearProgressIndicator(
+        LinearWavyProgressIndicator(
             progress = { if (state.total == 0) 0f else state.done.toFloat() / state.total },
             modifier = Modifier.padding(top = 16.dp).width(320.dp),
-            color = Brand.Orange,
-            trackColor = Color.White.copy(alpha = 0.15f),
         )
     }
 }
@@ -89,7 +86,7 @@ fun CoverScreen(state: ResetState.Running) {
 @Composable
 fun LockScreen() {
     FullScreen(R.drawable.mark_dark, stringResource(R.string.lock_title), stringResource(R.string.lock_text)) {
-        Icon(Icons.Filled.Lock, null, Modifier.padding(top = 8.dp).size(40.dp), tint = Brand.Amber)
+        Icon(Icons.Filled.Lock, null, Modifier.padding(top = 8.dp).size(40.dp), tint = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -103,7 +100,7 @@ fun SetupNeededScreen(version: String, connected: Boolean) {
     ) {
         Text(
             stringResource(R.string.need_version, version),
-            color = Color.White.copy(alpha = 0.6f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
     }
@@ -113,7 +110,7 @@ fun SetupNeededScreen(version: String, connected: Boolean) {
 @Composable
 fun BrokenScreen(onAdmin: () -> Unit) {
     FullScreen(R.drawable.mark_dark, stringResource(R.string.broken_title), stringResource(R.string.broken_text)) {
-        Button(onAdmin, colors = ButtonDefaults.buttonColors(Brand.Amber, Brand.DeepNavy)) {
+        Button(onAdmin, ButtonDefaults.shapes()) {
             Text(stringResource(R.string.admin_title))
         }
     }
@@ -123,10 +120,10 @@ fun BrokenScreen(onAdmin: () -> Unit) {
 @Composable
 fun StuckScreen(onRestart: () -> Unit, onAdmin: () -> Unit) {
     FullScreen(R.drawable.mark_dark, stringResource(R.string.stuck_title), stringResource(R.string.stuck_text)) {
-        Button(onRestart, colors = ButtonDefaults.buttonColors(Brand.Amber, Brand.DeepNavy)) {
+        Button(onRestart, ButtonDefaults.shapes()) {
             Text(stringResource(R.string.management_reboot))
         }
-        TextButton(onAdmin, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
+        TextButton(onAdmin, ButtonDefaults.shapes()) {
             Text(stringResource(R.string.admin_title))
         }
     }

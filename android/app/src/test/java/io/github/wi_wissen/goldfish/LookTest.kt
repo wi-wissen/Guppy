@@ -1,0 +1,215 @@
+package io.github.wi_wissen.goldfish
+
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.test.core.app.ApplicationProvider
+import io.github.wi_wissen.goldfish.config.Accent
+import io.github.wi_wissen.goldfish.config.AccountLook
+import io.github.wi_wissen.goldfish.config.Appearance
+import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.GuppyLook
+import io.github.wi_wissen.goldfish.config.LookColor
+import io.github.wi_wissen.goldfish.config.Style
+import io.github.wi_wissen.goldfish.drives.DriveException
+import io.github.wi_wissen.goldfish.drives.DriveProblem
+import io.github.wi_wissen.goldfish.files.SignInAnswer
+import io.github.wi_wissen.goldfish.look.Choice
+import io.github.wi_wissen.goldfish.look.Ink
+import io.github.wi_wissen.goldfish.look.Look
+import io.github.wi_wissen.goldfish.look.LookController
+import io.github.wi_wissen.goldfish.look.Picture
+import io.github.wi_wissen.goldfish.look.Pictures
+import io.github.wi_wissen.goldfish.look.Rgb
+import io.github.wi_wissen.goldfish.look.Wallpapers
+import io.github.wi_wissen.goldfish.look.rgb
+import io.github.wi_wissen.goldfish.ui.Schemes
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = TestApp::class)
+class LookTest {
+    private val app get() = ApplicationProvider.getApplicationContext<TestApp>()
+    private val graph get() = app.graph
+    private val own = "smb://srv/mia"
+
+    private fun contrast(a: Color, b: Color): Float {
+        val (x, y) = listOf(a.luminance(), b.luminance()).sorted()
+        return (y + 0.05f) / (x + 0.05f)
+    }
+
+    private fun check(name: String, s: ColorScheme) {
+        val surfaces = listOf(s.surface, s.surfaceContainerLowest, s.surfaceContainerLow, s.surfaceContainer, s.surfaceContainerHigh, s.surfaceContainerHighest)
+        val pairs = listOf(
+            "primary" to (s.onPrimary to s.primary), "primary container" to (s.onPrimaryContainer to s.primaryContainer),
+            "secondary" to (s.onSecondary to s.secondary), "secondary container" to (s.onSecondaryContainer to s.secondaryContainer),
+            "tertiary" to (s.onTertiary to s.tertiary), "tertiary container" to (s.onTertiaryContainer to s.tertiaryContainer),
+            "error" to (s.onError to s.error), "error container" to (s.onErrorContainer to s.errorContainer),
+            "inverse" to (s.inverseOnSurface to s.inverseSurface),
+        ) + surfaces.flatMapIndexed { at, surface ->
+            listOf("text on $at" to (s.onSurface to surface), "small text on $at" to (s.onSurfaceVariant to surface), "primary on $at" to (s.primary to surface))
+        }
+        for ((pair, colors) in pairs) assertTrue("$name, $pair: ${contrast(colors.first, colors.second)}", contrast(colors.first, colors.second) >= 4.5f)
+    }
+
+    @Test
+    fun `every colour gives readable schemes`() {
+        val seeds = Accent.entries.map { it.rgb } + listOf(0, 0xffffff, 0x808080, 0xffff00, 0x00ff00, 0x0000ff, 0xff00ff, 0x010101) +
+            (0 until 360 step 20).map { android.graphics.Color.HSVToColor(floatArrayOf(it.toFloat(), 0.25f + it % 3 * 0.375f, 0.85f)) and 0xffffff }
+        for (dark in listOf(false, true)) {
+            check("Goldfish, dark $dark", Schemes.of(null, dark))
+            for (seed in seeds) check("%06x, dark %s".format(seed, dark), Schemes.of(seed, dark))
+        }
+    }
+
+    @Test
+    fun `name and clock are readable on every picture`() {
+        for (id in Wallpapers.IDS) for (dark in listOf(false, true)) {
+            val backdrop = Pictures(app).backdrop(Picture.Collection(id), dark)
+            assertNotNull(id, backdrop)
+            assertTrue("$id: a veil of ${backdrop!!.ink.veil} hides the picture", backdrop.ink.veil <= 0.6f)
+        }
+        assertEquals(Ink(true, 0f), Ink.of(listOf(Rgb(0xffffff))))
+        assertEquals(Ink(false, 0f), Ink.of(listOf(Rgb(0x000000))))
+        val worst = listOf(Rgb(0xffffff), Rgb(0x000000))
+        val ink = Ink.of(worst)
+        val text = if (ink.black) Color.Black else Color.White
+        for (place in worst) {
+            val behind = place.under(if (ink.black) 1f else 0f, ink.veil)
+            assertTrue(contrast(text, Color(behind.red, behind.green, behind.blue)) >= 4.5f)
+        }
+    }
+
+    @Test
+    fun `the pictures are there and every one gives a colour`() {
+        val files = app.assets.list("wallpapers")!!.filter { it.endsWith(".webp") }.toSet()
+        assertEquals((Wallpapers.IDS + Wallpapers.OWN.map { "$it-dark" }).map { "$it.webp" }.toSet(), files)
+        val pictures = Pictures(app)
+        val seeds = Wallpapers.IDS.map { pictures.seed(Picture.Collection(it)) }
+        assertTrue(seeds.none { it == null })
+        assertTrue("they differ", seeds.toSet().size > 8)
+    }
+
+    @Test
+    fun `guppy json wins, then goldfish json, then the school, then the default`() {
+        val appearance = Appearance(Style.DARK, Accent.GREEN, "kitten")
+        val school = Look.of(Choice(), appearance, null)
+        assertEquals(Look(Style.DARK, LookColor.Seed(Accent.GREEN.rgb), Picture.Collection("kitten"), Accent.GREEN.rgb), school)
+        val goldfish = Choice(AccountLook(style = Style.LIGHT, accent = Accent.TEAL, wallpaper = "beach"))
+        assertEquals(Look(Style.LIGHT, LookColor.Seed(Accent.TEAL.rgb), Picture.Collection("beach"), Accent.TEAL.rgb), Look.of(goldfish, appearance, null))
+        val both = goldfish.copy(guppy = GuppyLook("reef", LookColor.Seed(0x123456)))
+        assertEquals(Look(Style.LIGHT, LookColor.Seed(0x123456), Picture.Collection("reef"), 0x123456), Look.of(both, appearance, null))
+        assertEquals(school.picture, Look.of(Choice(AccountLook(wallpaper = "school")), appearance, null).picture)
+        assertEquals(Look(), Look.of(Choice(), null, null))
+        assertEquals("unknown to this version", Look(), Look.of(Choice(), Appearance(null, null, "northern-lights"), null))
+    }
+
+    @Test
+    fun `what a computer can use goes into its file`() {
+        val choice = Choice().with(LookColor.Seed(1)).withWallpaper("reef").with(Style.DARK)
+        assertEquals(Choice(AccountLook(style = Style.DARK), GuppyLook("reef", LookColor.Seed(1))), choice)
+        assertEquals(Choice(AccountLook(style = Style.DARK, accent = Accent.RED, wallpaper = "beach")), choice.with(Accent.RED).withWallpaper("beach"))
+    }
+
+    private fun setUp(goldfish: String? = null) {
+        graph.config.fill(
+            ConfigFile.DEVICE to DEVICE_JSON,
+            ConfigFile.NETDRIVES to """{"version": 1, "services": [{"name": "S", "drives": [{"name": "Eigene", "url": "smb://srv/{user}", "personal": true}]}]}""",
+        )
+        goldfish?.let { app.server.files["$own/.goldfish.json"] = it.toByteArray() }
+        graph.look.start()
+    }
+
+    private fun signIn() {
+        assertEquals(SignInAnswer.Done, runBlocking { graph.files.signIn(graph.files.services[0], "mia", "right".toCharArray()) })
+        graph.look.refresh()
+    }
+
+    private fun file(name: String) = app.server.files["$own/$name"]?.decodeToString()
+
+    @Test
+    fun `a choice is stored on the own drive and nothing else is lost`() {
+        setUp("""{"accent": "red", "mouse_speed": 0.5, "wallpaper": "northern-lights"}""")
+        signIn()
+        assertEquals(Accent.RED.rgb, graph.look.current.value.seed)
+        graph.look.change { it.with(Style.DARK) }
+        graph.look.change { it.withWallpaper("waves") }
+        assertEquals(Picture.Collection("waves"), graph.look.current.value.picture)
+        // A laptop writes in the meantime.
+        app.server.files["$own/.goldfish.json"] = """{"accent": "red", "mouse_speed": -1.0, "wallpaper": "northern-lights"}""".toByteArray()
+        assertTrue(runBlocking { graph.files.signOut() })
+        assertEquals("{\n \"style\": \"dark\",\n \"accent\": \"red\",\n \"wallpaper\": \"northern-lights\",\n \"mouse_speed\": -1.0\n}\n", file(".goldfish.json"))
+        assertEquals("{\n \"version\": 1,\n \"wallpaper\": \"waves\"\n}\n", file(".guppy.json"))
+        graph.look.refresh()
+        assertEquals("the next one does not see it", Look(), graph.look.current.value)
+        assertNull(graph.state.look)
+        signIn()
+        assertEquals(Look(Style.DARK, LookColor.Seed(Accent.RED.rgb), Picture.Collection("waves"), Accent.RED.rgb), graph.look.current.value)
+    }
+
+    @Test
+    fun `somebody else writes at the same moment`() {
+        setUp("{}")
+        signIn()
+        var once = true
+        app.server.beforeWrite = {
+            if (once) app.server.files["$own/.goldfish.json"] = """{"layout": "dock"}""".toByteArray()
+            once = false
+        }
+        graph.look.change { it.with(Accent.BLUE) }
+        runBlocking { graph.look.flush(5_000) }
+        assertEquals("{\n \"accent\": \"blue\",\n \"layout\": \"dock\"\n}\n", file(".goldfish.json"))
+        assertNull("nothing for it", file(".guppy.json"))
+    }
+
+    @Test
+    fun `a full drive is said and does no harm`() {
+        setUp()
+        signIn()
+        app.server.beforeWrite = { throw DriveException(DriveProblem.DENIED) }
+        graph.look.change { it.with(LookColor.Seed(0xff0000)) }
+        runBlocking { graph.look.flush(5_000) }
+        assertEquals(DriveProblem.DENIED, graph.look.problem.value)
+        assertEquals(0xff0000, graph.look.current.value.seed)
+    }
+
+    @Test
+    fun `hostile files change nothing`() {
+        app.server.files["$own/.guppy.json"] = ByteArray(5_000_000) { '{'.code.toByte() }
+        setUp("""{"style": {"a": [[[[]]]]}, "wallpaper": "../../data"}""")
+        signIn()
+        assertEquals(Look(), graph.look.current.value)
+    }
+
+    @Test
+    fun `the choice of a guest ends with the reset`() {
+        setUp()
+        graph.look.change { it.with(Accent.PINK).withWallpaper("reef") }
+        runBlocking { graph.look.flush(5_000) }
+        val again = LookController(app, graph).apply { start() }
+        assertEquals("the app may start again", Picture.Collection("reef"), again.current.value.picture)
+        graph.look.forget()
+        assertEquals(Look(), graph.look.current.value)
+        assertNull(graph.state.look)
+    }
+
+    @Test
+    fun `a teacher tablet keeps its choice`() {
+        graph.config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r204", "number": "00", "role": "teacher"}""")
+        graph.look.start()
+        graph.look.change { it.with(Accent.PINK) }
+        runBlocking { graph.look.flush(5_000) }
+        graph.look.forget()
+        assertEquals(Accent.PINK.rgb, graph.look.current.value.seed)
+    }
+}

@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -49,7 +50,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -72,10 +72,10 @@ fun DesktopScreen(state: StartState, actions: StartActions, menuOpen: Boolean = 
     var asking by rememberSaveable { mutableStateOf(false) }
     val outside = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Brand.Navy, Brand.DeepNavy)))
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
             .clickable(outside, null) { menu = false },
     ) {
-        if (state.wallpaper != null) Image(state.wallpaper, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (state.backdrop != null) Image(state.backdrop.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.bookmarks.take(MAX_BOOKMARKS).forEach { DesktopIcon(it) { actions.openPage(it.id) } }
@@ -105,13 +105,13 @@ private fun DesktopIcon(tile: StartTile, onClick: () -> Unit) {
         Modifier.width(120.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(48.dp).background(Brand.DeepNavy.copy(alpha = 0.6f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_web), null, tint = Brand.Amber)
+        Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.secondaryContainer, CookieShape()), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_web), null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
         }
         Text(
             tile.label,
-            Modifier.padding(top = 4.dp).background(Brand.DeepNavy.copy(alpha = 0.5f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp),
-            color = Color.White,
+            Modifier.padding(top = 4.dp).background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp),
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.labelMedium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -125,11 +125,11 @@ private fun Taskbar(state: StartState, actions: StartActions, onMenu: () -> Unit
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             BarItem(stringResource(R.string.desktop_menu), onMenu) {
-                Icon(painterResource(R.drawable.ic_apps), null, Modifier.size(28.dp), tint = Brand.Orange)
+                Icon(painterResource(R.drawable.ic_apps), null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
             }
             if (state.files) {
                 BarItem(stringResource(R.string.files_title), actions.files) {
-                    Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(28.dp), tint = Brand.Amber)
+                    Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.secondary)
                 }
             }
             if (state.classroom) {
@@ -210,11 +210,12 @@ private fun StartMenu(state: StartState, actions: StartActions, modifier: Modifi
                     }
                 }
             }
-            Row(
+            FlowRow(
                 Modifier.fillMaxWidth().padding(top = 8.dp).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 MenuButton(painterResource(R.drawable.ic_tablet), R.string.desktop_leave) { close(); actions.desktop(false) }
+                if (state.appearance) MenuButton(painterResource(R.drawable.ic_palette), R.string.look_title) { close(); actions.appearance() }
                 MenuButton(rememberVectorPainter(Icons.Filled.Settings), R.string.admin_title) { close(); actions.admin() }
                 MenuButton(rememberVectorPainter(Icons.Filled.Refresh), R.string.start_reset) { close(); reset() }
             }

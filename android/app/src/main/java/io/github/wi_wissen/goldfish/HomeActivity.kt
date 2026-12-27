@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
-import android.graphics.BitmapFactory
 import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.view.Display
@@ -19,6 +18,7 @@ import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -63,7 +63,6 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
 
 /** The home screen of the tablet: start screen, cover while resetting, or "not set up yet". */
 open class HomeActivity : ComponentActivity() {
@@ -98,7 +97,7 @@ open class HomeActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.files.look, graph.server.teacherPass), changes()) { reset, _, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.server.teacherPass), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest {
                         if (graph.state.finished && !isHome && !onMonitor) {
                             graph.showHome()
@@ -155,19 +154,32 @@ open class HomeActivity : ComponentActivity() {
             val teacher by (pupil?.shown ?: NOTHING).collectAsStateWithLifecycle()
             // The teacher's screen stands above the lock page.
             val picture = teacher?.takeIf { rule.showing && it.mode == ShowMode.FULLSCREEN }
-            SchoolTheme {
-                val shown = current
-                when {
-                    reset is ResetState.Running -> CoverScreen(reset as ResetState.Running)
-                    reset is ResetState.Stuck -> StuckScreen(graph.control::reboot, ::openAdmin)
-                    picture != null -> ShownScreen(picture)
-                    rule.held -> LockScreen()
-                    shown is Page.SetupNeeded -> SetupNeededScreen(BuildConfig.VERSION_NAME, shown.connected)
-                    shown is Page.Broken -> BrokenScreen(::openAdmin)
-                    shown is Page.Start -> {
-                        val desktop by graph.desktop.state.collectAsStateWithLifecycle()
-                        val state = shown.state.copy(desktop = desktop.allowed)
-                        if (onMonitor || desktop.active) DesktopScreen(state, actions) else StartScreen(state, actions)
+            val shown = current
+            if (shown !is Page.Start || covered) {
+                SchoolTheme {
+                    // These pages are always dark.
+                    SideEffect { darkSystemIcons(false) }
+                    when {
+                        reset is ResetState.Running -> CoverScreen(reset as ResetState.Running)
+                        reset is ResetState.Stuck -> StuckScreen(graph.control::reboot, ::openAdmin)
+                        picture != null -> ShownScreen(picture)
+                        rule.held -> LockScreen()
+                        shown is Page.SetupNeeded -> SetupNeededScreen(BuildConfig.VERSION_NAME, shown.connected)
+                        shown is Page.Broken -> BrokenScreen(::openAdmin)
+                    }
+                }
+            } else {
+                SchoolTheme {
+                    val desktop by graph.desktop.state.collectAsStateWithLifecycle()
+                    val look by graph.look.current.collectAsStateWithLifecycle()
+                    val backdrop = backdrop(look)
+                    val state = shown.state.copy(desktop = desktop.allowed, backdrop = backdrop)
+                    if (onMonitor || desktop.active) {
+                        DesktopScreen(state, actions)
+                    } else {
+                        // The clock of Android stands on the picture too.
+                        backdrop?.let { SideEffect { darkSystemIcons(it.ink.black) } }
+                        StartScreen(state, actions)
                     }
                 }
             }
@@ -190,6 +202,7 @@ open class HomeActivity : ComponentActivity() {
         desktop = { graph.desktop.choose(it) },
         classroom = { startActivity(Intent(this, TeacherActivity::class.java)) },
         files = { startActivity(Intent(this, FilesActivity::class.java)) },
+        appearance = { startActivity(Intent(this, AppearanceActivity::class.java)) },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
     )
 
@@ -203,6 +216,7 @@ open class HomeActivity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         graph.desktop.refresh() // a keyboard was connected or removed
+        graph.look.refresh() // Android's theme
     }
 
     private fun failed() = Toast.makeText(this, R.string.start_app_failed, Toast.LENGTH_SHORT).show()
@@ -270,7 +284,7 @@ open class HomeActivity : ComponentActivity() {
                 user = graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,
                 pinned = if (kiosk != null) apps.size else settings.android.apps.size.coerceIn(3, 8),
                 blocks = graph.blocks.active.value,
-                wallpaper = graph.wallpaper()?.let(::wallpaper),
+                appearance = kiosk == null,
             ),
         )
     }
@@ -279,23 +293,6 @@ open class HomeActivity : ComponentActivity() {
 
     private fun icon(name: String, draw: () -> android.graphics.Bitmap): ImageBitmap =
         icons.getOrPut(name) { draw().asImageBitmap() }
-
-    private var picture: Pair<String, ImageBitmap?>? = null
-
-    /** Decoded once and no larger than the screen needs. */
-    private fun wallpaper(file: File): ImageBitmap? {
-        val stamp = file.path + file.lastModified()
-        picture?.let { if (it.first == stamp) return it.second }
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
-        val metrics = resources.displayMetrics
-        val longest = maxOf(metrics.widthPixels, metrics.heightPixels)
-        var sample = 1
-        while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= longest) sample *= 2
-        val result = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
-        picture = stamp to result
-        return result
-    }
 
     private companion object {
         const val ICON = 192

@@ -1,0 +1,238 @@
+{
+  "format": 1,
+  "wallpapers": {
+    ".guppy.json": [
+      "reef",
+      "waves"
+    ],
+    ".goldfish.json": [
+      "beach"
+    ]
+  },
+  "cases": [
+    {
+      "name": "free colour",
+      "file": ".guppy.json",
+      "text": "{\n \"version\": 1,\n \"wallpaper\": \"reef\",\n \"color\": \"#2a9d8f\"\n}\n",
+      "look": {
+        "wallpaper": "reef",
+        "color": "#2a9d8f"
+      }
+    },
+    {
+      "name": "colour from the picture",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"color\": \"wallpaper\"}",
+      "look": {
+        "color": "wallpaper"
+      }
+    },
+    {
+      "name": "capital letters",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"color\": \"#2A9D8F\"}",
+      "look": {
+        "color": "#2a9d8f"
+      }
+    },
+    {
+      "name": "nothing chosen",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1}",
+      "look": {}
+    },
+    {
+      "name": "unknown keys are left out",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"wallpaper\": \"waves\", \"admin\": true, \"x\": {\"y\": []}}",
+      "look": {
+        "wallpaper": "waves"
+      }
+    },
+    {
+      "name": "no version",
+      "file": ".guppy.json",
+      "text": "{\"wallpaper\": \"reef\"}",
+      "look": {}
+    },
+    {
+      "name": "another version",
+      "file": ".guppy.json",
+      "text": "{\"version\": 2, \"wallpaper\": \"reef\"}",
+      "look": {}
+    },
+    {
+      "name": "version as text",
+      "file": ".guppy.json",
+      "text": "{\"version\": \"1\", \"wallpaper\": \"reef\"}",
+      "look": {}
+    },
+    {
+      "name": "a path is no wallpaper",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"wallpaper\": \"../../data/x\", \"color\": \"#000000\"}",
+      "look": {
+        "color": "#000000"
+      }
+    },
+    {
+      "name": "an unknown wallpaper",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"wallpaper\": \"beach\"}",
+      "look": {}
+    },
+    {
+      "name": "the dark picture is no id",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"wallpaper\": \"reef-dark\"}",
+      "look": {}
+    },
+    {
+      "name": "not a colour: '#fff'",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"wallpaper\": \"reef\", \"color\": \"#fff\"}",
+      "look": {
+        "wallpaper": "reef"
+      }
+    },
+    {
+      "name": "not a colour: '2a9d8f'",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"wallpaper\": \"reef\", \"color\": \"2a9d8f\"}",
+      "look": {
+        "wallpaper": "reef"
+      }
+    },
+    {
+      "name": "not a colour: '#2a9d8f00'",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"wallpaper\": \"reef\", \"color\": \"#2a9d8f00\"}",
+      "look": {
+        "wallpaper": "reef"
+      }
+    },
+    {
+      "name": "not a colour: '#gggggg'",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"wallpaper\": \"reef\", \"color\": \"#gggggg\"}",
+      "look": {
+        "wallpaper": "reef"
+      }
+    },
+    {
+      "name": "not a colour: 'teal'",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"wallpaper\": \"reef\", \"color\": \"teal\"}",
+      "look": {
+        "wallpaper": "reef"
+      }
+    },
+    {
+      "name": "not a colour: 'Wallpaper'",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"wallpaper\": \"reef\", \"color\": \"Wallpaper\"}",
+      "look": {
+        "wallpaper": "reef"
+      }
+    },
+    {
+      "name": "not a colour: ''",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"wallpaper\": \"reef\", \"color\": \"\"}",
+      "look": {
+        "wallpaper": "reef"
+      }
+    },
+    {
+      "name": "a number is no colour",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"color\": 2792847}",
+      "look": {}
+    },
+    {
+      "name": "a key twice",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"color\": \"#000000\", \"color\": \"#ffffff\"}",
+      "look": {}
+    },
+    {
+      "name": "a list",
+      "file": ".guppy.json",
+      "text": "[\"version\", 1]",
+      "look": {}
+    },
+    {
+      "name": "cut off",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"color\": \"#000000\"",
+      "look": {}
+    },
+    {
+      "name": "empty",
+      "file": ".guppy.json",
+      "text": "",
+      "look": {}
+    },
+    {
+      "name": "too large",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"color\": \"#000000\"}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                ",
+      "look": {}
+    },
+    {
+      "name": "as Goldfish OS writes it",
+      "file": ".goldfish.json",
+      "text": "{\n \"style\": \"dark\",\n \"accent\": \"teal\",\n \"wallpaper\": \"beach\",\n \"mouse_speed\": -0.25,\n \"touchpad_speed\": 1.0,\n \"layout\": \"dock\"\n}\n",
+      "look": {
+        "style": "dark",
+        "accent": "teal",
+        "wallpaper": "beach",
+        "mouse_speed": -0.25,
+        "touchpad_speed": 1.0,
+        "layout": "dock"
+      }
+    },
+    {
+      "name": "the picture of the school",
+      "file": ".goldfish.json",
+      "text": "{\"wallpaper\": \"school\"}",
+      "look": {
+        "wallpaper": "school"
+      }
+    },
+    {
+      "name": "a picture of Android",
+      "file": ".goldfish.json",
+      "text": "{\"wallpaper\": \"reef\", \"accent\": \"red\"}",
+      "look": {
+        "accent": "red"
+      }
+    },
+    {
+      "name": "a free colour does not belong here",
+      "file": ".goldfish.json",
+      "text": "{\"accent\": \"#2a9d8f\", \"style\": \"light\"}",
+      "look": {
+        "style": "light"
+      }
+    },
+    {
+      "name": "wrong kinds",
+      "file": ".goldfish.json",
+      "text": "{\"style\": 1, \"accent\": [\"red\"], \"wallpaper\": {}, \"mouse_speed\": true}",
+      "look": {}
+    },
+    {
+      "name": "a key twice",
+      "file": ".goldfish.json",
+      "text": "{\"style\": \"dark\", \"style\": \"light\"}",
+      "look": {}
+    },
+    {
+      "name": "too large",
+      "file": ".goldfish.json",
+      "text": "{\"style\": \"dark\"}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                ",
+      "look": {}
+    }
+  ]
+}

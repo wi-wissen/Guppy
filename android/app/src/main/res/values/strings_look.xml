@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Darstellung". The names of colours and photos are those of Goldfish OS. -->
+<resources>
+    <string name="look_title">Appearance</string>
+    <string name="look_preview">Preview</string>
+    <string name="look_style">Style</string>
+    <string name="look_auto">Automatic</string>
+    <string name="look_light">Light</string>
+    <string name="look_dark">Dark</string>
+    <string name="look_color">Colour</string>
+    <string name="look_color_default">Default</string>
+    <string name="look_color_picture">From the picture</string>
+    <string name="look_color_own">My own colour</string>
+    <string name="look_hue">Hue</string>
+    <string name="look_strength">Strength</string>
+    <string name="look_wallpaper">Background</string>
+    <string name="look_photos">Photos</string>
+    <string name="look_school">School</string>
+    <string name="look_lasts_person">Stored in your personal folder and there again on every tablet. Style, accent colour and photos also apply on computers with Goldfish OS.</string>
+    <string name="look_lasts_session">Lasts until you sign out, because you have no personal folder here.</string>
+    <string name="look_lasts_guest">Lasts until the next reset of the tablet.</string>
+    <string name="look_lasts_teacher">Stays on this tablet.</string>
+    <string name="look_not_saved">The appearance was not stored. %1$s</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_green">Green</string>
+    <string name="accent_yellow">Yellow</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_red">Red</string>
+    <string name="accent_pink">Pink</string>
+    <string name="accent_purple">Purple</string>
+    <string name="accent_slate">Slate</string>
+    <string name="wallpaper_goldfish">Goldfish</string>
+    <string name="wallpaper_reef">Reef</string>
+    <string name="wallpaper_waves">Waves</string>
+    <string name="wallpaper_bubbles">Bubbles</string>
+    <string name="wallpaper_shapes">Shapes</string>
+    <string name="wallpaper_seabed">Seabed</string>
+    <string name="wallpaper_lilies">Water lilies</string>
+    <string name="wallpaper_scales">Scales</string>
+    <string name="wallpaper_beach">Beach</string>
+    <string name="wallpaper_sunset">Mountains at sunset</string>
+    <string name="wallpaper_elephant">Elephant</string>
+    <string name="wallpaper_kitten">Kitten</string>
+    <string name="wallpaper_stars">Starry sky</string>
+    <string name="wallpaper_flowers">Flowers</string>
+    <string name="wallpaper_jellyfish">Jellyfish</string>
+</resources>
