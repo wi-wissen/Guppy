@@ -290,6 +290,11 @@ def monitor():
 
     seen = []
 
+    def what_is_there():
+        for line in shell("dumpsys activity activities | grep -E 'Display #|ResumedActivity|mFocusedApp|Hist  #'; dumpsys window windows | grep -E 'Window #|mDisplayId';"
+                          "logcat -d -v time | grep -E 'START u0|led away|LockTask|moveTask|W/Guppy' | tail -25; cmd uimode night; settings get system font_scale").splitlines()[:140]:
+            print("      | " + line.strip()[:220])
+
     def light():
         return min(pixel()) > 150
 
@@ -319,9 +324,7 @@ def monitor():
           f"pm grant {TEST_APP} android.permission.POST_NOTIFICATIONS; am force-stop {TEST_APP}")
     shell(f"am start --display {number} -a android.intent.action.VIEW -d http://{NOWHERE}/ -p {TEST_APP}")
     if not check("an app is open on it", until(light, 30), seen):
-        for line in shell("dumpsys activity activities | grep -E 'Display #|ResumedActivity|mFocusedApp'; dumpsys window windows | grep -E 'Window #|mDisplayId|mDimAmount|dimAmount|mHasSurface=true';"
-                          "cmd uimode night; settings get system font_scale").splitlines()[:80]:
-            print("      | " + line.strip()[:200])
+        what_is_there()
     if not until(lambda: re.search(rf"\b{number}: ", shell(f"am broadcast -n {APP}/.E2eReceiver --es do windows"))):
         # Seen on Android 11 with the simulated monitor.
         print("note  Android hides this monitor from accessibility services: no note, cover or picture of it tested")
@@ -351,7 +354,8 @@ def monitor():
     # Android lists the windows from the top down.
     check("the note stays above the cover, and both stay", all(len(s) == 2 and s[0][1] < 600 <= s[1][1] for s in looks), looks)
     control.send(cmd="unlock")
-    check("the app on it is back", until(lambda: not there(1280, 600)) and until(light), (overlays(), seen))
+    if not check("the app on it is back", until(lambda: not there(1280, 600)) and until(light), (overlays(), seen)):
+        what_is_there()
 
     control.send(cmd="show", mode="fullscreen")
     control.becomes("shown", "fullscreen")
