@@ -1,6 +1,5 @@
 package io.github.wi_wissen.goldfish
 
-import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
@@ -131,16 +130,18 @@ class PolicyTest {
 
         kiosk.setScreenLocked(true)
         assertEquals("no way out, apps stay open", setOf("own", "org.a", "org.b"), device.lockTask.first)
-        assertEquals(DevicePolicyManager.LOCK_TASK_FEATURE_NONE, device.lockTask.second)
+        assertEquals(KioskController.HELD_FEATURES, device.lockTask.second)
         kiosk.setCovered(true)
-        assertEquals(DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD, device.lockTask.second)
+        assertEquals(KioskController.HELD_FEATURES, device.lockTask.second)
         kiosk.setCovered(false)
-        assertEquals("locked while it was covered", DevicePolicyManager.LOCK_TASK_FEATURE_NONE, device.lockTask.second)
+        assertEquals("locked while it was covered", KioskController.HELD_FEATURES, device.lockTask.second)
         kiosk.setCovered(true)
         kiosk.setScreenLocked(false)
-        assertEquals("still covered", DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD, device.lockTask.second)
+        assertEquals("still covered", KioskController.HELD_FEATURES, device.lockTask.second)
         kiosk.setCovered(false)
         assertEquals(KioskController.KIOSK_FEATURES, device.lockTask.second)
+
+        assertTrue("no change may touch the lock screen of Android", KioskController.KIOSK_FEATURES and KioskController.HELD_FEATURES != 0)
 
         kiosk.setPermanent(Kiosk(false, listOf("org.a")))
         assertFalse(kiosk.screen.value.pinned)
