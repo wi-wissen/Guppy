@@ -26,7 +26,7 @@ sed -i 's|^SYSTEMCTL = .*|SYSTEMCTL = "/bin/true"|' /usr/lib/goldfish/goldfish_c
 install -m 0644 "$src/classroom/system/io.github.wi_wissen.GoldfishOS.Classroom.conf" /usr/share/dbus-1/system.d/
 # Older versions of OpenSSH have no PAMServiceName.
 sed '/^PAMServiceName/d; s/^UsePAM yes/UsePAM no/' "$src/classroom/system/sshd_config" > /run/goldfish-test-sshd_config
-# Without a home: /etc/skel of a build server holds gigabytes.
+# Without a home: /etc/skel of a build server is huge, and copying it took longer than the test waits.
 id schule > /dev/null 2>&1 || useradd -M schule
 id goldfish-classroom > /dev/null 2>&1 || useradd -r -s /bin/sh -d / goldfish-classroom
 # Without PAM, sshd takes a locked account for closed.

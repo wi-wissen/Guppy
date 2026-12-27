@@ -155,9 +155,9 @@ class PupilServiceTest {
         ImageHeader.read(first.payload!!)!!.let { assertEquals(300 to 480, it.width to it.height) }
         repeat(5) { service.offerFrame(Pictures.screen(1200, 1920, 1)) }
         service.offerFrame(Pictures.screen(1200, 1920, 2))                    // comes, but not before its second
-        val start = System.nanoTime()
         teacher.message("the next picture") { it.header["type"] == "frame" }
-        assertTrue(System.nanoTime() - start > 500_000_000)
+        assertEquals(2, device.thumbnails.size)
+        assertTrue(device.thumbnails[1] - device.thumbnails[0] >= 990_000_000)
         assertNull(teacher.messages.poll(1300, TimeUnit.MILLISECONDS)?.header?.takeIf { it["type"] == "frame" })
         val second = Teacher()                                                // gets the last one at once
         second.message("the last picture") { it.header["type"] == "frame" }
@@ -189,7 +189,7 @@ class PupilServiceTest {
         assertFalse(service.state.value.controlled)
         client.pointer(1, 100, 200)
         client.pointer(0, 100, 200)
-        Thread.sleep(300)                                                     // two connections: no order between them
+        Thread.sleep(1000)                                                    // two connections: no order between them
         teacher.say("""{"cmd":"unlock"}""")
         assertEquals("locked false", device.next())
         client.key(true, 'x'.code)

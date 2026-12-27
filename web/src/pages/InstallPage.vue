@@ -12,7 +12,7 @@ import type { ConfigFileName } from "../config/checks";
 import type { Problem } from "../config/json";
 import {
   checkPackage, type DeviceIdentity, deviceFile, deviceName, identityFrom, type InputFile,
-  isDeviceNameShort, isNamePart, sortFiles, templateProblems, wallpaperName,
+  isDeviceNameShort, isNamePart, openDrives, sortFiles, templateProblems, wallpaperName,
 } from "../config/package";
 import { demoApk, demoConnector, demoFiles, type Scenario, SCENARIOS } from "../installer/demo";
 import { addEntry, type InventoryEntry, nextNumber } from "../installer/inventory";
@@ -94,12 +94,17 @@ export default defineComponent({
       if (this.picture) rows.push({ key: "picture", name: this.picture.name, target: null, problems: [] });
       return rows;
     },
+    openDrives(): string[] {
+      const file = this.loaded["netdrives.json"];
+      return file ? openDrives(file.bytes) : [];
+    },
     fileNotes(): string[] {
       const t = this.$t.install;
       return [
         ...(this.rows.length && !this.loaded["admin.json"] ? [t.adminMissing] : []),
         ...(this.picture && this.loaded["desktop.json"] && !this.pictureName ? [t.pictureUnused] : []),
         ...(this.picture && !this.loaded["desktop.json"] ? [t.pictureUnused] : []),
+        ...(this.openDrives.length ? [this.$t.install.openDrives(this.openDrives)] : []),
         ...this.notes,
       ];
     },
