@@ -62,7 +62,7 @@ class PhoneTest(private val name: String, private val qualifiers: String) {
         "controls" to { SettingsScreen(settings, SettingsActions(), start = SettingsSection.CONTROLS) { } },
         "lock" to { LockScreen("09:41" to "Montag, 28. Dezember") },
         "sign-in" to { SignInScreen(SignInState(listOf(ServiceChoice("Schulserver", false), ServiceChoice("LernSax", true))), {}) { _, _, _ -> } },
-        "files" to { FolderScreen(FolderState("Eigene Dateien", "mia.muster", rows), object : FolderActions {}) },
+        "files" to { FolderScreen(FolderState("Mein Laufwerk", "mia.muster", rows), object : FolderActions {}) },
         "admin" to { AdminScreen(admin, object : AdminActions {}, AdminSection.APPS) },
         "admin-device" to { AdminScreen(admin, object : AdminActions {}, AdminSection.DEVICE) },
         "login" to { LoginScreen(false, LoginMessage.Wrong, {}, {}) },

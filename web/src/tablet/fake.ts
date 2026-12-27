@@ -20,6 +20,10 @@ export interface FakeOptions {
   missingSwitches?: string[];
   /** Milliseconds per command, so that the demo can be followed. */
   delay?: number;
+  /** Set up already, with USB debugging opened by an admin. */
+  finished?: boolean;
+  /** What the app hands out as the arrangement of its start screen. */
+  arrangement?: object;
   /** Answers instead of the tablet. Undefined: the tablet answers. */
   override?: (command: string, tablet: FakeTablet) => Partial<ShellResult> | undefined;
 }
@@ -49,6 +53,10 @@ export class FakeTablet implements Tablet {
   constructor(options: FakeOptions = {}) {
     this.options = options;
     this.owner = options.owner ?? null;
+    if (options.finished) {
+      this.owner = APP;
+      this.installed = this.finished = true;
+    }
     this.info = { serial: "R52DEMO0001", model: "Samsung SM-X210", androidRelease: "16", sdk: 36, ...options.info };
     this.disconnected = new Promise((resolve) => (this.#unplug = resolve));
   }
@@ -121,6 +129,14 @@ export class FakeTablet implements Tablet {
     const right = Object.entries(RIGHTS).find(([, text]) => text === command)?.[0];
     if (right) {
       this.rights.add(right);
+      return "";
+    }
+    if (command === `content read --uri content://${APP}.home/layout`) {
+      return this.finished && this.options.arrangement ? JSON.stringify(this.options.arrangement)
+        : { stderr: `Error while accessing provider:${APP}.home\njava.io.FileNotFoundException: USB debugging is not open` };
+    }
+    if (command === "svc power reboot") {
+      this.unplug();
       return "";
     }
     if (command === `cmd notification allow_listener ${APP}/.notices.NoticeListener`) return "";

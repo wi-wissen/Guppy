@@ -386,7 +386,14 @@ class ArrangeTest {
         captureScreenRoboImage("build/outputs/screenshots/$name.png")
     }
 
-    @Test fun arrange() = picture("arrange")
+    /** The same start screen, arranged and then as pupils have it. */
+    @Test
+    fun arrange() {
+        picture("arrange")
+        arranging = false
+        compose.waitForIdle()
+        captureScreenRoboImage("build/outputs/screenshots/arrange-for-pupils.png")
+    }
     @Test fun arrangeDark() = picture("arrange-dark", true) { hold(place("Kiwix").icon) }
     @Test fun arrangeDragged() = picture("arrange-dragged") { place("Kiwix").icon.let { hold(it); go(it, place("Wikipedia").icon + Offset(-55f, 0f)) } }
     @Test fun arrangeOnto() = picture("arrange-onto") { place("Kiwix").icon.let { hold(it); go(it, place("Wikipedia").icon) } }

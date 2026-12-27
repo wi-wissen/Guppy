@@ -642,21 +642,21 @@ class FilesTest {
 
     @Test fun drives() = shot("files-drives") {
         FolderScreen(
-            FolderState(null, "mia.muster", listOf(FileRow("0", "Eigene Dateien", true), FileRow("1", "Klasse 7b", true), FileRow("2", "Tausch", true, "Der Server ist nicht erreichbar. Prüfe die Netzwerkverbindung.", true))),
+            FolderState(null, "mia.muster", listOf(FileRow("0", "Mein Laufwerk", true), FileRow("1", "Klasse 7b", true), FileRow("2", "Tausch", true, "Der Server ist nicht erreichbar. Prüfe die Netzwerkverbindung.", true))),
             object : FolderActions {},
         )
     }
 
     @Test fun folder() = shot("files-folder") {
         FolderScreen(
-            FolderState("Eigene Dateien", "mia.muster", listOf(FileRow("a", "Physik", true, "18.12.2026, 10:12"), FileRow("b", "Aufsatz.odt", false, "24 kB · 20.12.2026, 09:30"), FileRow("c", "Plakat.pdf", false, "1,8 MB · 21.12.2026, 11:05"))),
+            FolderState("Mein Laufwerk", "mia.muster", listOf(FileRow("a", "Physik", true, "18.12.2026, 10:12"), FileRow("b", "Aufsatz.odt", false, "24 kB · 20.12.2026, 09:30"), FileRow("c", "Plakat.pdf", false, "1,8 MB · 21.12.2026, 11:05"))),
             object : FolderActions {},
         )
     }
 
     @Test fun folderUnsaved() = shot("files-unsaved") {
         FolderScreen(
-            FolderState("Eigene Dateien", "mia.muster", listOf(FileRow("b", "Aufsatz.odt", false, "24 kB · 20.12.2026, 09:30")), unsaved = Unsaved(1, listOf("Aufsatz.odt"), DriveProblem.UNREACHABLE)),
+            FolderState("Mein Laufwerk", "mia.muster", listOf(FileRow("b", "Aufsatz.odt", false, "24 kB · 20.12.2026, 09:30")), unsaved = Unsaved(1, listOf("Aufsatz.odt"), DriveProblem.UNREACHABLE)),
             object : FolderActions {},
         )
     }
