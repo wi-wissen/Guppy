@@ -22,6 +22,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.WebAddress
+import io.github.wi_wissen.goldfish.webapp.StartPages
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.Problem
 import io.github.wi_wissen.goldfish.devicetest.TestItem
@@ -36,6 +38,8 @@ import io.github.wi_wissen.goldfish.ui.AppRow
 import io.github.wi_wissen.goldfish.ui.KioskChoice
 import io.github.wi_wissen.goldfish.ui.LoginMessage
 import io.github.wi_wissen.goldfish.ui.LoginScreen
+import io.github.wi_wissen.goldfish.notices.NoticeListener
+import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.ui.MissingRight
 import io.github.wi_wissen.goldfish.ui.ServerView
 import io.github.wi_wissen.goldfish.ui.clockTime
@@ -142,6 +146,9 @@ class AdminActivity : ComponentActivity() {
         val listed = settings?.android?.apps.orEmpty()
         val installed = graph.catalog.kioskApps(listed.map { it.packageName } + kiosk?.packages.orEmpty(), graph.files.services.isNotEmpty())
         val labels = installed.associate { it.packageName to it.label }
+        val pages = settings?.let(StartPages::of).orEmpty().filter { !it.inBrowser }
+        // An address can be written in several ways; the one of the start screen counts here.
+        val kioskPages = kiosk?.webApps.orEmpty().map { url -> pages.find { it.key == WebAddress.key(url) }?.url ?: url }
         AdminState(
             name = settings?.device?.name.orEmpty(),
             room = settings?.device?.room.orEmpty(),
@@ -166,9 +173,10 @@ class AdminActivity : ComponentActivity() {
             updating = updates.running,
             selfUpdate = updates.results[packageName],
             kioskEnabled = kiosk?.enabled ?: false,
-            kioskPackages = kiosk?.packages.orEmpty().toSet(),
+            kioskPackages = (kiosk?.packages.orEmpty() + kioskPages).toSet(),
             kioskChoices = installed.map { KioskChoice(it.packageName, it.label) } +
-                kiosk?.packages.orEmpty().filter { it !in labels }.map { KioskChoice(it, it) },
+                kiosk?.packages.orEmpty().filter { it !in labels }.map { KioskChoice(it, it) } +
+                (pages.map { KioskChoice(it.url, it.name) } + kioskPages.map { KioskChoice(it, WebAddress.host(it) ?: it) }).distinctBy { it.packageName },
             kioskUntil = rule.kioskUntil?.let { clockTime(this@AdminActivity, inMs = it - SystemClock.elapsedRealtime()) },
             kioskFilesGap = graph.fileGuard.gap.value,
             rules = RULES.map { (key, text) -> text to graph.policies.isActive(key) },
@@ -187,6 +195,7 @@ class AdminActivity : ComponentActivity() {
                 val rights = graph.rights()
                 if (!rights.allFiles) add(MissingRight.FILES)
                 if (GuppyAccessibilityService.instance.value == null) add(MissingRight.INPUT)
+                if (!NoticeListener.isAccessGranted(this@AdminActivity)) add(MissingRight.NOTICES)
                 if (!rights.projectMedia) add(MissingRight.CAPTURE)
             },
         )
@@ -266,12 +275,15 @@ class AdminActivity : ComponentActivity() {
         /** Opens the page of Android on which the admin can give the right. */
         override fun askRight(right: MissingRight) {
             graph.openSettingsForAdmin()
-            if (right == MissingRight.INPUT) graph.returnWhenHelpIsOn()
+            val switch = when (right) {
+                MissingRight.INPUT -> GuidedSwitch.REMOTE_CONTROL
+                MissingRight.NOTICES -> GuidedSwitch.NOTIFICATIONS
+                else -> null
+            }
+            switch?.let(graph::returnWhenOn)
             startActivity(
-                when (right) {
-                    MissingRight.FILES -> Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", packageName, null))
-                    else -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                },
+                switch?.open(this@AdminActivity)
+                    ?: Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", packageName, null)),
             )
         }
 

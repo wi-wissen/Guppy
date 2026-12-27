@@ -120,7 +120,7 @@ class ModelsTest {
         assertEquals(
             listOf(
                 AndroidApp("org.localsend.localsend_app", AppSource.FDroid, null),
-                AndroidApp("org.example.app", AppSource.Https("https://downloads.example.org:8443/app.apk?v=1"), signer),
+                AndroidApp("org.example.app", AppSource.Https("https://downloads.example.org:8443/app.apk?v=1"), signer, notifications = true),
                 AndroidApp("org.example.School", AppSource.SchoolServer, signer),
             ),
             config.apps,
@@ -141,6 +141,32 @@ class ModelsTest {
         assertEquals(2, brave.settings["TosDialogBehavior"])
         assertEquals(listOf("chrome://flags"), brave.settings["URLBlocklist"])
         assertTrue("URLBlocklist" in brave.toString() && "chrome://flags" !in brave.toString())
+    }
+
+    @Test
+    fun webApps() {
+        val config = valid<AndroidConfig>("android-web-apps.json")
+        assertEquals(
+            listOf(
+                WebApp("https://anton.app/", "ANTON", listOf("login.example.org", "video.example.org")),
+                WebApp("https://www.lernsax.de"),
+                WebApp("https://meet.example.org/room", open = OpenIn.BROWSER),
+                WebApp("http://plan.r204.example.org:8080/plan?class=7a", open = OpenIn.WINDOW),
+            ),
+            config.webApps,
+        )
+        assertEquals(Kiosk(true, emptyList(), listOf("https://ANTON.app", "https://www.example.org/")), config.kiosk)
+    }
+
+    @Test
+    fun addressesOfWebsites() {
+        val same = listOf("https://anton.app/", "https://Anton.APP", "https://anton.app:443/", "https://anton.app:")
+        assertEquals(setOf("https://anton.app/"), same.map(WebAddress::key).toSet())
+        assertEquals("http://a.de:443/?Q=A#B", WebAddress.key("http://A.de:443?Q=A#B"))
+        assertEquals("http://a.de/B", WebAddress.key("http://a.de:80/B"))
+        assertEquals("ftp://A.de", WebAddress.key("ftp://A.de"))
+        assertEquals("anton.app", WebAddress.host("https://u:p@Anton.app:1/x@y"))
+        listOf("", "anton.app", "https://", "javascript:https://a.de", "https:///a", " https://a.de").forEach { assertEquals(it, null, WebAddress.host(it)) }
     }
 
     @Test

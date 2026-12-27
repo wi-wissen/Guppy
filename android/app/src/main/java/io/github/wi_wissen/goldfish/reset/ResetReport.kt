@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-enum class ResetStepId { APPS, STORAGE, SCREEN_LOCK, WALLPAPER, BRIGHTNESS, VOLUME, WIFI }
+enum class ResetStepId { APPS, WEB_APPS, STORAGE, SCREEN_LOCK, WALLPAPER, BRIGHTNESS, VOLUME, WIFI }
 
 /** [failures] names packages, folders or a short reason, never contents of the configuration. */
 data class StepResult(val step: ResetStepId, val failures: List<String> = emptyList()) {
@@ -14,8 +14,8 @@ data class StepResult(val step: ResetStepId, val failures: List<String> = emptyL
 data class ResetReport(val time: Long, val steps: List<StepResult>) {
     val ok: Boolean get() = steps.all(StepResult::ok)
 
-    /** Files of the person before may still be there, so the tablet must not open. */
-    val leavesFiles: Boolean get() = steps.any { it.step == ResetStepId.STORAGE && !it.ok }
+    /** Files or sign-ins of the person before may still be there, so the tablet must not open. */
+    val leavesFiles: Boolean get() = steps.any { (it.step == ResetStepId.STORAGE || it.step == ResetStepId.WEB_APPS) && !it.ok }
 
     fun toJson(): String = JSONObject()
         .put("time", time)

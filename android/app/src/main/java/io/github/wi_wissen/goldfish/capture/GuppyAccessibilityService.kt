@@ -14,9 +14,11 @@ import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.desktop.monitors
+import io.github.wi_wissen.goldfish.files.FileApp
 import io.github.wi_wissen.goldfish.graph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -29,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Remote control, single pictures of the screen, and the note "Fernansicht aktiv" above every app. It asks for
- * no events but the opening of Android's settings, which are closed for pupils.
+ * no events but that windows open: Android's settings are closed for pupils, and in an exam the choice of pictures.
  */
 class GuppyAccessibilityService : AccessibilityService() {
     val injector = InputInjector(this)
@@ -59,6 +61,8 @@ class GuppyAccessibilityService : AccessibilityService() {
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         rememberApp(event)
+        if (choosesPictures(event)) closePictures(event.packageName.toString())
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) cameForward(event.packageName?.toString())
         val guard = graph.settingsGuard
         if (!guard.isClosed) return
         val isSettings = guard.leadsAway && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
@@ -67,6 +71,35 @@ class GuppyAccessibilityService : AccessibilityService() {
             changes.trySend(Unit)
         } else if (SystemClock.uptimeMillis() >= quietUntil) { // the page reports itself several times while it closes
             leadAway("the settings")
+        }
+    }
+
+    /** In a kiosk: another app that offers its files, and without files Android's choice of pictures, where no suspension can stop it. */
+    private fun choosesPictures(event: AccessibilityEvent): Boolean =
+        event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && (
+            event.packageName?.toString() in graph.fileGuard.strangers ||
+                FileApp.isPictureChooser(event.className?.toString()) && graph.fileGuard.closes(graph.kiosk.screen.value)
+            )
+
+    private var closing: Job? = null
+
+    /** Back, not to the start screen: it stands above the app of the exam and would be there again with it. */
+    private fun closePictures(chooser: String) {
+        if (closing?.isActive == true) return
+        closing = scope.launch {
+            Log.i("Guppy", "closed the choice of pictures")
+            val text = if (graph.kiosk.filesAllowed) R.string.kiosk_not_listed else R.string.kiosk_no_files
+            Toast.makeText(this@GuppyAccessibilityService, text, Toast.LENGTH_LONG).show()
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            repeat(TRIES) {
+                delay(QUIET_MS)
+                when (appInFront()) {
+                    chooser -> performGlobalAction(GLOBAL_ACTION_BACK)
+                    null -> Unit // no answer: another "back" could end the app of the exam
+                    else -> return@launch
+                }
+            }
+            performGlobalAction(GLOBAL_ACTION_HOME)
         }
     }
 
@@ -83,6 +116,30 @@ class GuppyAccessibilityService : AccessibilityService() {
      * count: behind them there may be nothing, and then the monitor would stay empty.
      */
     fun showedApp(display: Int): Boolean = newest[display]?.let(graph.catalog::isOffered) == true
+
+    private var lastApp: String? = null
+    private var unwanted: String? = null
+    private var unwantedUntil = 0L
+
+    /** This app is about to open a page nobody asked for. One that is in front already was opened by a person. */
+    fun sendBack(app: String) {
+        if (lastApp == app) return
+        unwanted = app
+        unwantedUntil = SystemClock.uptimeMillis() + UNWANTED_MS
+    }
+
+    private fun cameForward(app: String?) {
+        lastApp = app
+        if (app == null || app != unwanted || SystemClock.uptimeMillis() > unwantedUntil) return
+        unwanted = null
+        Log.i("Guppy", "closed a page an app opened by itself")
+        scope.launch {
+            // Back leads to the app before. A page may keep it for itself.
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            delay(QUIET_MS)
+            if (lastApp == app) performGlobalAction(GLOBAL_ACTION_HOME)
+        }
+    }
 
     private suspend fun closePermissionPage() {
         // Without an answer the page may be there, and perhaps nothing changes any more.
@@ -201,6 +258,7 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val QUIET_MS = 400L
+        private const val UNWANTED_MS = 5_000L
         private const val ANSWER_MS = 3_000L // a picture takes some tenths of a second
         private const val TRIES = 10
         private const val SOON_MS = 500L

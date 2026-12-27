@@ -122,12 +122,17 @@ class ServerConfig(val pairingKey: String, val server: String?)   // server: "r1
 
 data class AndroidConfig(apps: List<AndroidApp> = emptyList(), kiosk: Kiosk = Kiosk(false, emptyList()),
                          factoryResetAccounts: List<String> = emptyList(), desktopMode: Boolean = true,
+                         webApps: List<WebApp> = emptyList(),
                          home: HomeLayout? = null, appSets: List<AppSet> = emptyList())
 data class AndroidApp(val packageName: String, val source: AppSource, val signer: String?,
-                      val settings: Map<String, Any> = emptyMap())   // Boolean, Int, String or List<String>
+                      val settings: Map<String, Any> = emptyMap(),   // Boolean, Int, String or List<String>
+                      val notifications: Boolean = false)
 //   signer: 64 lower-case hex digits without colons; null only for FDroid
 sealed interface AppSource { data object FDroid; data object SchoolServer; data class Https(val url: String) }
-data class Kiosk(val enabled: Boolean, val packages: List<String>)
+data class Kiosk(val enabled: Boolean, val packages: List<String>, val webApps: List<String>)
+data class WebApp(val url: String, val name: String?, val hosts: List<String>, val open: OpenIn?)
+enum class OpenIn { WINDOW, BROWSER }
+//   belongs to the bookmark with the same WebAddress.key(url)
 data class HomeLayout(val dock: List<String>, val grid: List<HomeEntry>, val allApps: Boolean)
 //   items: everything in it as one list, dock first, folders at their place
 sealed interface HomeEntry { data class Item(val item: String); data class Folder(val name: String, val items: List<String>) }
@@ -157,16 +162,26 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `apps[].source` | `"fdroid"`, `"server"` (the school server; needs `server.json`) or an `https://` address without user name and `#` |
 | `apps[].signer` | SHA-256 of the signing certificate, 64 hex digits, with or without colons. Required unless the source is `fdroid` |
 | `apps[].settings` | Optional: Android's managed settings for this app, name to value. `true`, `false`, a whole number (32 bits), a text (at most 10,000 characters) or a list of texts (at most 1,000). At most 100 settings, names of 1 to 200 characters. Not for parts of Android (`com.android.…` other than Chrome). An app ignores names it does not know. No place for passwords; messages and logs name a setting, never its value |
-| `kiosk.enabled` | `true` needs at least one entry in `kiosk.packages` |
+| `apps[].notifications` | `true`: pupils see the notifications of this app, and hear them. `false` (default): from Android 13 on the app may not notify at all, below it does so unseen and unheard. That also silences alarms of its own, so allow an app that has some; the clock of the tablet always keeps its alarm and timer. Teacher tablets keep Android's own notifications |
+| `kiosk.enabled` | `true` needs at least one entry in `kiosk.packages` or `kiosk.web_apps` |
 | `kiosk.packages` | application IDs, not twice; they need not be in `apps` (preinstalled apps are fine). `io.github.wi_wissen.goldfish` stands for "Meine Dateien": without it a kiosk has no way to files, also not through the file dialog of an allowed app |
+| `kiosk.web_apps` | addresses of bookmarks or `web_apps` that open in the kiosk, not twice, none that opens in the browser. The tablet leaves out what is neither |
 | `factory_reset_accounts` | Google account IDs (digits only), **not** e-mail addresses, not twice |
 | `desktop_mode` | `true` or `false` |
+| `web_apps[].url` | `http://` or `https://` address without user name, not twice |
+| `web_apps[].name` | name on the start screen; without it the title of the bookmark, or the name of the server |
+| `web_apps[].hosts` | further websites that open in its window, such as `login.example.org`, each with its subdomains; no `*` |
+| `web_apps[].open` | `"window"` or `"browser"`. Without the key: a window on tablets for pupils, the browser on teacher tablets |
 | `home.dock` | at most 4 items. "Klassenraum" and "Meine Dateien" stand in front of them by themselves |
 | `home.grid` | at most 200 items or folders, in the order of the screen; pages fill by themselves |
 | `home.grid[].folder`, `.items` | name of the folder, and 1 to 200 items; no folder in a folder |
 | `home.all_apps` | `true` (default) or `false`: nothing but `dock` and `grid` can be opened, so they must not both be empty |
 | `app_sets` | at most 100 sets for a teacher to choose from |
 | `app_sets[].name`, `.items` | name of the set, and 1 to 200 items |
+
+Every bookmark of `desktop.json` opens in a window of its own, so `web_apps` needs only the exceptions. An entry
+belongs to the bookmark with the same address; `https://Anton.app` and `https://anton.app/` are the same. An entry
+without a bookmark appears on the start screen of the tablets only. How the windows work: `android/app/API.md`.
 
 An item is an application ID as in `kiosk.packages`, or the address of a bookmark: `http://` or `https://`, without a user
 name; `https://Anton.app` and `https://anton.app/` are the same. In `home` an item stands once, in the dock, the grid

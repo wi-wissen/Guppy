@@ -39,6 +39,21 @@ class FileApp(private val context: Context) {
                 packages.checkPermission(Manifest.permission.MANAGE_DOCUMENTS, it.packageName) == PackageManager.PERMISSION_GRANTED
         }?.let { ComponentName(it.packageName, it.name) }
 
+    /**
+     * Android's choice of pictures. From Android 15 on it is an app of its own; before that it is a part of the storage
+     * for media, which every app needs and nobody may stop. There the accessibility service closes it.
+     */
+    fun pictureChoosers(): Set<String> = listOf(
+        Intent("android.provider.action.PICK_IMAGES"),
+        Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),
+    ).flatMap { packages.queryIntentActivities(it, PackageManager.MATCH_SYSTEM_ONLY) }.map { it.activityInfo.packageName }
+        .filterTo(mutableSetOf()) { it in setOf("com.android.photopicker", "com.google.android.photopicker") }
+
+    /** The apps that let another app choose a file from them, such as a gallery. */
+    fun givers(): Set<String> = listOf("image/*", "video/*", "audio/*", "*/*").flatMap { type ->
+        listOf(Intent(Intent.ACTION_PICK).setType(type), Intent(Intent.ACTION_GET_CONTENT).setType(type))
+    }.flatMap { packages.queryIntentActivities(it, 0) }.mapTo(mutableSetOf()) { it.activityInfo.packageName }
+
     /** False: the page of this app has to show the drive. */
     fun openDrive(drive: String): Boolean = open(root(drive))
 
@@ -67,4 +82,13 @@ class FileApp(private val context: Context) {
     private fun root(drive: String) = DocumentsContract.buildRootUri(DriveDocumentsProvider.AUTHORITY, drive)
 
     private fun view(root: Uri) = Intent(Intent.ACTION_VIEW).setDataAndType(root, "vnd.android.document/root")
+
+    companion object {
+        /** Part of Android, where also questions about single pictures come from. Only its choice of pictures is closed. */
+        val MEDIA_STORAGE = setOf("com.android.providers.media.module", "com.google.android.providers.media.module", "com.android.providers.media")
+
+        /** By the name of the page: questions about single pictures come from the same part of Android and stay. */
+        fun isPictureChooser(page: String?): Boolean =
+            page != null && page.startsWith("com.android.") && page.contains(".photopicker.", ignoreCase = true)
+    }
 }

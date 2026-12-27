@@ -91,6 +91,8 @@
     <string name="app_no_server">Nicht mit einem Schulserver verbunden</string>
     <string name="app_installed">Installiert</string>
     <string name="app_missing">Nicht installiert</string>
+    <string name="kiosk_not_listed">Diese App ist gerade gesperrt.</string>
+    <string name="kiosk_no_files">Dateien und Bilder sind gerade gesperrt.</string>
     <string name="kiosk_files_gap">Dieses Tablet lässt sich die Datei-App nicht anhalten. Apps im Kiosk kommen vielleicht an Dateien.</string>
     <string name="kiosk_on">Kiosk</string>
     <string name="kiosk_hint">Schüler:innen können nur die gewählten Apps öffnen. Diese Seite bleibt mit dem Admin-Passwort erreichbar. Ohne „Meine Dateien“ können die Apps keine Dateien öffnen oder speichern.</string>
@@ -360,4 +362,31 @@
     <string name="test_files">Zugriff auf alle Dateien</string>
     <string name="test_drives">Laufwerke aus „Meine Dateien“ öffnen sich in</string>
     <string name="control_off">Fernsteuerung aus</string>
+
+    <!-- Websites in eigenen Fenstern -->
+    <string name="web_again">Erneut versuchen</string>
+    <string name="web_not_part">%1$s gehört nicht zu %2$s.</string>
+    <string name="web_no_page">Dieser Link führt zu einer anderen App und öffnet sich hier nicht.</string>
+    <string name="web_offline">Die Seite ist nicht erreichbar</string>
+    <string name="web_offline_text">Ist das Tablet online? Dann ist die Website vielleicht gerade gestört.</string>
+    <string name="web_certificate">Die Verbindung ist nicht sicher</string>
+    <string name="web_certificate_text">Die Website kann nicht beweisen, dass sie echt ist, und öffnet sich deshalb nicht. Bitte sag der Person Bescheid, die sich um die Tablets kümmert.</string>
+    <string name="web_filtered">Vom Webfilter gesperrt</string>
+    <string name="web_filtered_text">Deine Lehrkraft hat diese Seite im Moment gesperrt.</string>
+    <string name="web_foreign">Diese Seite gehört nicht hierher</string>
+    <string name="web_foreign_text">Die Website führt zu einer Adresse, die in diesem Fenster nicht erlaubt ist.</string>
+    <string name="web_dangerous">Android warnt vor dieser Seite, deshalb öffnet sie sich nicht.</string>
+    <string name="web_no_camera">Kamera und Mikrofon funktionieren hier nicht.</string>
+    <string name="web_sign_in">Anmelden</string>
+    <string name="web_sign_in_text">%1$s fragt nach Benutzername und Passwort.</string>
+    <string name="web_downloading">Datei wird geladen …</string>
+    <string name="web_downloaded">%1$s liegt in „Downloads“.</string>
+    <string name="web_download_failed">Die Datei ließ sich nicht laden.</string>
+    <string name="web_download_impossible">Diese Datei lässt sich hier nicht speichern.</string>
+    <string name="web_open">Öffnen</string>
+    <string name="web_none">Websites lassen sich gerade nicht anzeigen</string>
+    <string name="web_none_text">Android aktualisiert den Teil, der Websites anzeigt, oder er fehlt. Versuch es in ein paar Minuten noch einmal.</string>
+    <string name="web_no_google">Anmelden mit Google funktioniert hier nicht.</string>
+    <string name="web_in_browser">Zum Browser</string>
+    <string name="test_web_view">Websites: Android System WebView ist aktuell</string>
 </resources>

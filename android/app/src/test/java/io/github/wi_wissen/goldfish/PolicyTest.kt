@@ -9,6 +9,7 @@ import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.Kiosk
+import io.github.wi_wissen.goldfish.files.FileApp
 import io.github.wi_wissen.goldfish.kiosk.FileGuard
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.store.ConfigStore
@@ -191,7 +192,7 @@ class PolicyTest {
     @Test
     fun `an app in an exam gets no file dialog of Android either`() = runTest {
         val kiosk = kiosk()
-        val guard = FileGuard(device, "own") { "files" }
+        val guard = FileGuard(device, "own", { "files" })
         backgroundScope.launch { guard.follow(kiosk.screen) }
         runCurrent()
         assertEquals(emptySet<String>(), device.suspended)
@@ -219,9 +220,58 @@ class PolicyTest {
     }
 
     @Test
+    fun `the choice of pictures is known by its page`() {
+        assertTrue(FileApp.isPictureChooser("com.android.providers.media.photopicker.PhotoPickerGetContentActivity"))
+        assertTrue(FileApp.isPictureChooser("com.android.photopicker.PhotopickerGetContentActivity"))
+        assertFalse("may this app delete the picture?", FileApp.isPictureChooser("com.android.providers.media.PermissionActivity"))
+        assertFalse(FileApp.isPictureChooser("org.example.photopicker.Main"))
+        assertFalse(FileApp.isPictureChooser(null))
+    }
+
+    @Test
+    fun `nor Android's choice of pictures`() = runTest {
+        val kiosk = kiosk()
+        val guard = FileGuard(device, "own", { "files" }, { setOf("pictures") })
+        backgroundScope.launch { guard.follow(kiosk.screen) }
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertEquals(setOf("files", "pictures"), device.suspended)
+        assertEquals(listOf("files", "pictures"), device.cleared)
+        assertFalse(guard.gap.value)
+        kiosk.setPermanent(null)
+        runCurrent()
+        assertEquals(emptySet<String>(), device.suspended)
+        device.notSuspendable += "pictures"
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertTrue(guard.gap.value)
+    }
+
+    @Test
+    fun `apps that offer their files are strangers in an exam`() = runTest {
+        val kiosk = kiosk()
+        val guard = FileGuard(device, "own", { "files" }, givers = { setOf("own", "files", "org.a", "org.photos") })
+        backgroundScope.launch { guard.follow(kiosk.screen) }
+        runCurrent()
+        assertEquals(emptySet<String>(), guard.strangers)
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertEquals("the app of the exam may offer its own", setOf("files", "org.photos"), guard.strangers)
+        kiosk.startTemporary(listOf("org.b"), 5)
+        runCurrent()
+        assertEquals("another list", setOf("files", "org.a", "org.photos"), guard.strangers)
+        kiosk.startTemporary(listOf("org.b", "own"), 5)
+        runCurrent()
+        assertEquals("with files only Android's own dialog comes too", setOf("org.a", "org.photos"), guard.strangers)
+        kiosk.stop()
+        runCurrent()
+        assertEquals(emptySet<String>(), guard.strangers)
+    }
+
+    @Test
     fun `a file app that is still stopped after a restart comes back`() = runTest {
         device.suspended += "files"
-        backgroundScope.launch { FileGuard(device, "own") { "files" }.follow(kiosk().screen) }
+        backgroundScope.launch { FileGuard(device, "own", { "files" }).follow(kiosk().screen) }
         runCurrent()
         assertEquals(emptySet<String>(), device.suspended)
         assertEquals(emptyList<String>(), device.cleared)
@@ -230,7 +280,7 @@ class PolicyTest {
     @Test
     fun `a file app that cannot be stopped is told`() = runTest {
         val kiosk = kiosk()
-        val guard = FileGuard(device, "own") { "files" }
+        val guard = FileGuard(device, "own", { "files" })
         backgroundScope.launch { guard.follow(kiosk.screen) }
         runCurrent()
         assertTrue(guard.works(kiosk.screen.value))
@@ -285,9 +335,39 @@ class PolicyTest {
     }
 
     @Test
+    fun `a website can be the only thing in the kiosk`() = runTest {
+        val kiosk = kiosk()
+        kiosk.setPermanent(Kiosk(true, listOf("org.a"), listOf("https://anton.app/")))
+        assertEquals(setOf("org.a", "https://anton.app/"), kiosk.screen.value.kiosk)
+        assertEquals("Android gets packages only", setOf("own", "org.a"), device.lockTask.first)
+        kiosk.setPermanent(Kiosk(true, emptyList(), listOf("https://anton.app/")))
+        assertTrue(kiosk.screen.value.pinned)
+        assertEquals(setOf("own"), device.lockTask.first)
+        kiosk.startTemporary(listOf("https://school.example/"), 60)
+        assertEquals("also after the app was started again", setOf("https://school.example/"), kiosk().apply { setPermanent(Kiosk()) }.screen.value.kiosk)
+        kiosk.stop()
+        advanceUntilIdle()
+    }
+
+    @Test
     fun `a kiosk without any installed app is refused`() = runTest {
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("com.missing", "own"), 60) }
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 0) }
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 100_000) }
+    }
+
+    @Test
+    fun `only allowed apps and clocks may notify pupils, teachers decide themselves`() {
+        val android = """{"version": 1, "apps": [{"package": "org.chat", "source": "fdroid", "notifications": true}, {"package": "org.game", "source": "fdroid"}]}"""
+        config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to android)
+        val apps = listOf("org.chat", "org.game", "org.clock", "org.preinstalled")
+        device.broken += "may_notify org.game" // one that fails does not stop the others
+        policies.applyNotifications(config.settings()!!, apps, setOf("org.clock"))
+        assertEquals(mapOf("org.chat" to true, "org.clock" to true, "org.preinstalled" to false), device.mayNotify)
+        config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r1", "number": "01", "role": "teacher"}""", ConfigFile.ANDROID to android)
+        device.mayNotify.clear()
+        device.broken.clear()
+        policies.applyNotifications(config.settings()!!, apps, setOf("org.clock"))
+        assertEquals(apps.associateWith { null }, device.mayNotify)
     }
 }

@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 
 /**
  * A kiosk without files, for example an exam with one app. That Android's file app is not on the list of the kiosk is
@@ -18,6 +19,10 @@ class FileGuard(
     private val control: DeviceControl,
     private val ownPackage: String,
     private val fileApp: () -> String?,
+    /** Android's choice of pictures, where it is an app of its own. It opens in every kiosk, also if it is not on the list. */
+    private val pictures: () -> Set<String> = { emptySet() },
+    /** Apps that offer their files to others. */
+    private val givers: () -> Set<String> = { emptySet() },
 ) {
     private val gapNow = MutableStateFlow(false)
 
@@ -25,19 +30,33 @@ class FileGuard(
     val gap: StateFlow<Boolean> = gapNow.asStateFlow()
 
     /**
+     * In every kiosk: apps that offer their files, are not on its list and must not come up in the window of one that
+     * is. Android itself lets them, because it looks at the window and not at the app. With "Meine Dateien" on the list
+     * only Android's own dialogs are none, also when somebody opens such an app from their menu.
+     */
+    @Volatile
+    var strangers: Set<String> = emptySet()
+        private set
+
+    /**
      * The first rule counts as a change too: a suspension stays in Android over a restart, while a kiosk for an hour
      * does not.
      */
-    suspend fun follow(rules: Flow<ScreenRule>) = rules.map(::closes).distinctUntilChanged().collect { closed ->
-        val app = fileApp()
+    suspend fun follow(rules: Flow<ScreenRule>) = rules.map { it.kiosk to closes(it) }.distinctUntilChanged().onEach { (list, closed) ->
+        strangers = if (list == null) emptySet() else givers() - list - ownPackage - (if (closed) emptySet() else doors().toSet())
+    }.map { (_, closed) -> closed }.distinctUntilChanged().collect { closed ->
+        val doors = doors()
         // Suspending keeps new windows from opening, clearing ends the ones that are open.
-        val done = app == null || suspend(app, closed) && (!closed || clear(app))
+        val stopped = suspend(doors, closed)
+        val done = (if (closed) doors.map { clear(it) } else emptyList()).all { it } && stopped
         if (!done) Log.w("Guppy", "the file app is not ${if (closed) "stopped" else "back"}")
         gapNow.value = closed && !done
     }
 
-    private fun suspend(app: String, on: Boolean): Boolean = try {
-        control.setSuspended(listOf(app), on).isEmpty()
+    private fun doors(): List<String> = (setOfNotNull(fileApp()) + pictures()).toList()
+
+    private fun suspend(apps: List<String>, on: Boolean): Boolean = try {
+        control.setSuspended(apps, on).isEmpty()
     } catch (e: RuntimeException) {
         Log.w("Guppy", "file app: ${e.javaClass.simpleName}")
         false
@@ -53,14 +72,15 @@ class FileGuard(
     /** For the device test: whether an exam could rely on it. Outside of such a kiosk it tries it for a moment. */
     fun works(now: ScreenRule): Boolean {
         if (closes(now)) return !gap.value
-        val app = fileApp() ?: return true
-        return suspend(app, true).also { suspend(app, false) }
+        val doors = doors()
+        return suspend(doors, true).also { suspend(doors, false) }
     }
 
-    private fun closes(rule: ScreenRule): Boolean = rule.kiosk?.let { ownPackage !in it && fileApp() !in it } ?: false
+    /** Whether [rule] is a kiosk without files. */
+    fun closes(rule: ScreenRule): Boolean = rule.kiosk?.let { ownPackage !in it && fileApp() !in it } ?: false
 
     /** When the tablet is given back. */
     fun open() {
-        fileApp()?.let { suspend(it, false) }
+        suspend(doors(), false)
     }
 }
