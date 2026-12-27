@@ -21,7 +21,10 @@ internal class FakeDevice : PupilDevice {
     override fun setKiosk(packages: List<String>, minutes: Int): List<String> { calls += "kiosk $packages $minutes"; return packages }
     override fun notifyReboot(seconds: Int) { calls += "notice $seconds" }
     override fun checkForUpdates() { calls += "update" }
-    override fun encodeThumbnail(thumbnail: Frame): ByteArray = Pictures.encode(thumbnail.pixels, thumbnail.width, thumbnail.height, 60)
+    /** When overview pictures were made, in ns: the service's own pace, however slow the computer is. */
+    val thumbnails = java.util.concurrent.CopyOnWriteArrayList<Long>()
+
+    override fun encodeThumbnail(thumbnail: Frame): ByteArray = thumbnails.add(System.nanoTime()).let { Pictures.encode(thumbnail.pixels, thumbnail.width, thumbnail.height, 60) }
     override fun input(event: RemoteInput) { calls += event.toString() }
 
     fun next(): String = calls.poll(5, TimeUnit.SECONDS) ?: throw AssertionError("the device was asked for nothing")

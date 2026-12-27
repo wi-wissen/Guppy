@@ -1,0 +1,12 @@
+name: probe
+on: {push: {branches: [claude/classroom-ci]}}
+permissions: {contents: read}
+jobs:
+  p:
+    runs-on: ubuntu-24.04
+    strategy: {matrix: {n: [1, 2, 3, 4]}}
+    steps:
+      - run: |
+          sudo du -sh /etc/skel; sudo find /etc/skel | wc -l
+          time sudo useradd -M a
+          time sudo timeout 240 useradd -m b
