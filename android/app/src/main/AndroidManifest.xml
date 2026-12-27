@@ -71,16 +71,6 @@
             android:taskAffinity="io.github.wi_wissen.goldfish.admin"
             android:windowSoftInputMode="adjustResize" />
 
-        <activity
-            android:name=".kiosk.LockActivity"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:lockTaskMode="if_whitelisted"
-            android:taskAffinity="io.github.wi_wissen.goldfish.lock"
-            android:theme="@style/Theme.Guppy.Start" />
-
         <!-- Device owner -->
         <receiver
             android:name=".admin.AdminReceiver"
@@ -151,12 +141,12 @@
                 android:resource="@xml/accessibility_service" />
         </service>
         <activity
-            android:name=".capture.CaptureProbeActivity"
+            android:name=".capture.CapturePermissionActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:theme="@style/Theme.Guppy.Invisible" />
         <service
-            android:name=".capture.CaptureProbeService"
+            android:name=".capture.CaptureService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
     </application>

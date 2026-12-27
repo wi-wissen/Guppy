@@ -61,6 +61,23 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
 
     fun passwordHash(): String? = synchronized(lock) { passwordFile.readOrNull()?.decodeToString() }
 
+    /** The content of one file. Never show or log it. */
+    internal fun raw(file: ConfigFile): ByteArray? = synchronized(lock) {
+        val sealed = AtomicFile(sealedFile(file)).readOrNull() ?: return null
+        try {
+            box.open(sealed)
+        } catch (_: GeneralSecurityException) {
+            null
+        }
+    }
+
+    /** Replaces one file that was already checked. */
+    internal fun put(file: ConfigFile, content: ByteArray) = synchronized(lock) {
+        require(file != ConfigFile.ADMIN)
+        AtomicFile(sealedFile(file)).write(box.seal(content))
+        cached = null
+    }
+
     /** One checked file, null when it is missing or damaged. */
     fun model(file: ConfigFile): ConfigModel? = synchronized(lock) {
         val sealed = AtomicFile(sealedFile(file)).readOrNull() ?: return null
@@ -73,9 +90,14 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
         }
     }
 
-    /** Null while the tablet is not set up. */
+    /**
+     * Null while the tablet is not set up, and if a stored file cannot be read: with defaults in
+     * its place the tablet would quietly lose a protection.
+     */
     fun settings(): DeviceSettings? = synchronized(lock) {
         cached ?: run {
+            val used = listOf(ConfigFile.DEVICE, ConfigFile.ANDROID, ConfigFile.NETWORK, ConfigFile.DESKTOP)
+            if (used.any { sealedFile(it).isFile && model(it) == null }) return null
             val device = model(ConfigFile.DEVICE) as? DeviceConfig ?: return null
             DeviceSettings(
                 device = device,

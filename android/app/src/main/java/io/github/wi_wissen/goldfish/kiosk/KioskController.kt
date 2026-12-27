@@ -1,0 +1,142 @@
+package io.github.wi_wissen.goldfish.kiosk
+
+import android.app.admin.DevicePolicyManager
+import android.util.Log
+import io.github.wi_wissen.goldfish.admin.DeviceControl
+import io.github.wi_wissen.goldfish.config.Kiosk
+import io.github.wi_wissen.goldfish.store.LocalState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** What the screen allows at the moment. The later entries win over the earlier ones. */
+data class ScreenRule(
+    /** Only these apps open; null: every app. */
+    val kiosk: Set<String>? = null,
+    /** The kiosk ends at this `elapsedRealtime`; null: it is permanent. */
+    val kioskUntil: Long? = null,
+    /** The page "screen locked" is up. */
+    val screenLocked: Boolean = false,
+    /** The reset is running behind its cover. */
+    val covered: Boolean = false,
+) {
+    /** Android's lock task mode must be on. */
+    val pinned: Boolean get() = kiosk != null || held || covered
+
+    /** The home screen shows a page that must not be left. */
+    val held: Boolean get() = screenLocked
+}
+
+/**
+ * Kiosk, lock page and cover all use Android's lock task mode. This class keeps the wishes, tells
+ * Android which apps and which buttons are allowed, and the visible activity enters or leaves the
+ * mode, because only an activity can (see [followScreenRule]).
+ */
+class KioskController(
+    private val control: DeviceControl,
+    private val state: LocalState,
+    private val ownPackage: String,
+    private val bootCount: () -> Int,
+    private val now: () -> Long,
+    private val scope: CoroutineScope,
+    private val isInstalled: (String) -> Boolean,
+) {
+    private val rule = MutableStateFlow(ScreenRule())
+    val screen: StateFlow<ScreenRule> = rule.asStateFlow()
+
+    private var permanent: Set<String>? = null
+    private var expiry: Job? = null
+
+    /** From `android.json`. Also restores a kiosk for some minutes after the app was restarted. */
+    @Synchronized
+    fun setPermanent(kiosk: Kiosk) {
+        permanent = kiosk.packages.toSet().takeIf { kiosk.enabled }
+        refresh()
+    }
+
+    /** From the classroom or the admin area. Ends by itself, at the latest with the next restart. */
+    @Synchronized
+    fun startTemporary(packages: List<String>, minutes: Int) {
+        require(minutes in 1..MAX_MINUTES) { "minutes" }
+        require(packages.any { it != ownPackage && isInstalled(it) }) { "no installed app" }
+        state.temporaryKiosk = TemporaryKiosk(bootCount(), now() + minutes * 60_000L, packages.toSet())
+        refresh()
+    }
+
+    @Synchronized
+    fun endTemporary() {
+        state.temporaryKiosk = null
+        refresh()
+    }
+
+    @Synchronized
+    fun setScreenLocked(locked: Boolean) = update(rule.value.copy(screenLocked = locked))
+
+    @Synchronized
+    fun setCovered(covered: Boolean) = update(rule.value.copy(covered = covered))
+
+    /** Ends everything, before the app gives up managing the tablet. */
+    @Synchronized
+    fun stop() {
+        permanent = null
+        state.temporaryKiosk = null
+        expiry?.cancel()
+        rule.value = ScreenRule()
+    }
+
+    @Synchronized
+    private fun refresh() {
+        val temporary = state.temporaryKiosk?.takeIf { it.bootCount == bootCount() && it.until > now() }
+        if (temporary == null) state.temporaryKiosk = null
+        expiry?.cancel()
+        expiry = temporary?.let {
+            scope.launch {
+                // Deep sleep stops delay(), so look at the clock again afterwards.
+                while (it.until > now()) delay((it.until - now()).coerceIn(1, 30_000))
+                refresh()
+            }
+        }
+        update(rule.value.copy(kiosk = temporary?.packages ?: permanent, kioskUntil = temporary?.until))
+    }
+
+    private fun update(next: ScreenRule) {
+        // This app always stays on the list: Android closes the screens of an app it takes off.
+        val packages = next.kiosk.orEmpty() + ownPackage
+        val features = when {
+            next.held || next.covered -> DevicePolicyManager.LOCK_TASK_FEATURE_NONE
+            else -> KIOSK_FEATURES
+        }
+        try {
+            control.setLockTask(packages, features)
+        } catch (e: RuntimeException) {
+            Log.w("Guppy", "lock task refused: ${e.javaClass.simpleName}")
+        }
+        rule.value = next
+    }
+
+    companion object {
+        const val MAX_MINUTES = 24 * 60
+
+        /** Home leads to the start screen, the power menu stays for switching off. */
+        const val KIOSK_FEATURES = DevicePolicyManager.LOCK_TASK_FEATURE_HOME or
+            DevicePolicyManager.LOCK_TASK_FEATURE_SYSTEM_INFO or
+            DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS
+    }
+}
+
+/** A kiosk for some minutes. [until] is `elapsedRealtime`, which only means something in one boot. */
+data class TemporaryKiosk(val bootCount: Int, val until: Long, val packages: Set<String>) {
+    override fun toString() = "$bootCount $until ${packages.joinToString(" ")}"
+
+    companion object {
+        fun parse(text: String): TemporaryKiosk? {
+            val parts = text.split(' ')
+            if (parts.size < 3) return null
+            return TemporaryKiosk(parts[0].toIntOrNull() ?: return null, parts[1].toLongOrNull() ?: return null, parts.drop(2).toSet())
+        }
+    }
+}

@@ -22,6 +22,10 @@ interface DeviceControl {
     fun setAsHome(active: Boolean)
     fun setKeyguardDisabled(disabled: Boolean)
 
+    /** A teacher tablet needs a PIN, pattern or password. */
+    fun setScreenLockRequired(required: Boolean)
+    val isScreenLockSet: Boolean
+
     /** An empty list ends lock task mode. */
     fun setLockTask(packages: Set<String>, features: Int)
 

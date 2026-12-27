@@ -1,0 +1,177 @@
+package io.github.wi_wissen.goldfish
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
+import io.github.wi_wissen.goldfish.apps.AppResult
+import io.github.wi_wissen.goldfish.devicetest.TestItem
+import io.github.wi_wissen.goldfish.devicetest.TestResult
+import io.github.wi_wissen.goldfish.devicetest.TestVerdict
+import io.github.wi_wissen.goldfish.reset.ResetState
+import io.github.wi_wissen.goldfish.reset.ResetStepId
+import io.github.wi_wissen.goldfish.ui.AdminActions
+import io.github.wi_wissen.goldfish.ui.AdminScreen
+import io.github.wi_wissen.goldfish.ui.AdminSection
+import io.github.wi_wissen.goldfish.ui.AdminState
+import io.github.wi_wissen.goldfish.ui.AppRow
+import io.github.wi_wissen.goldfish.ui.BrokenScreen
+import io.github.wi_wissen.goldfish.ui.CoverScreen
+import io.github.wi_wissen.goldfish.ui.GuppyTheme
+import io.github.wi_wissen.goldfish.ui.KioskChoice
+import io.github.wi_wissen.goldfish.ui.LockScreen
+import io.github.wi_wissen.goldfish.ui.LoginMessage
+import io.github.wi_wissen.goldfish.ui.LoginScreen
+import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
+import io.github.wi_wissen.goldfish.ui.StartActions
+import io.github.wi_wissen.goldfish.ui.StartScreen
+import io.github.wi_wissen.goldfish.ui.StartState
+import io.github.wi_wissen.goldfish.ui.StartTile
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private const val TABLET = "de-w1280dp-h800dp-land-mdpi"
+private const val TABLET_DARK = "de-w1280dp-h800dp-land-night-mdpi"
+private const val PORTRAIT = "de-w600dp-h960dp-port-mdpi"
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = TABLET)
+class ScreenshotTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun shot(name: String, content: @Composable () -> Unit) {
+        compose.setContent { GuppyTheme(content = content) }
+        save(name)
+    }
+
+    private fun save(name: String) {
+        compose.waitForIdle()
+        captureScreenRoboImage("build/outputs/screenshots/$name.png")
+    }
+
+    /** Coloured squares instead of the icons of real apps. */
+    private fun tile(label: String, color: Int): StartTile {
+        val bitmap = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawRoundRect(0f, 0f, 192f, 192f, 56f, 56f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = -1
+            textSize = 100f
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(label.take(1), 96f, 132f, text)
+        return StartTile("org.example.${label.lowercase()}", label, bitmap.asImageBitmap())
+    }
+
+    private val start = StartState(
+        deviceName = "r204-07",
+        time = "09:41",
+        date = "Montag, 28. Dezember",
+        apps = listOf(
+            tile("LocalSend", 0xFF009688.toInt()), tile("Chrome", 0xFF3B78E7.toInt()), tile("GeoGebra", 0xFF6557D2.toInt()),
+            tile("Collabora Office", 0xFF5C2983.toInt()), tile("Kamera", 0xFF455A64.toInt()), tile("Rechner", 0xFF2E7D32.toInt()),
+        ),
+        bookmarks = listOf(StartTile("https://a", "Schulwebsite", null), StartTile("https://b", "LernSax", null)),
+    )
+
+    private val admin = AdminState(
+        name = "r204-07", room = "r204", number = "07", schoolKey = "SHA256:9xK2vYFh0example0example0example0example00w",
+        model = "samsung SM-X210", version = "0.1.0", androidVersion = "16", ssid = "Schule",
+        apps = listOf(
+            AppRow("a", "LocalSend", "1.17.0", AppResult.CURRENT), AppRow("b", "GeoGebra", "5.2", AppResult.LOADING),
+            AppRow("org.example.app", "org.example.app", null, AppResult.WRONG_SIGNER),
+        ),
+        updating = true, selfUpdate = AppResult.CURRENT,
+        kioskPackages = setOf("a"), kioskEnabled = true,
+        kioskChoices = listOf(KioskChoice("a", "LocalSend"), KioskChoice("c", "Chrome"), KioskChoice("b", "GeoGebra")),
+        rules = listOf(
+            R.string.rule_factory_reset, R.string.rule_safe_boot, R.string.rule_users, R.string.rule_accounts,
+            R.string.rule_usb, R.string.rule_install, R.string.rule_uninstall,
+        ).map { it to true },
+        recovery = FactoryResetProtection.NO_ACCOUNTS,
+        lastReset = "28.12.2026, 07:52" to null,
+        test = mapOf(
+            TestItem.DEVICE_OWNER to TestResult(TestVerdict.OK), TestItem.CAPTURE to TestResult(TestVerdict.OK),
+            TestItem.ACCESSIBILITY to TestResult(TestVerdict.OK), TestItem.CLEAR_APPS to TestResult(TestVerdict.FAILED, "com.example.notes"),
+            TestItem.DESKTOP to TestResult(TestVerdict.OPEN, "Android 16, freeform: yes"),
+        ),
+    )
+
+    @Test fun start() = shot("start") { StartScreen(start, StartActions()) }
+
+    @Test
+    @Config(qualifiers = PORTRAIT)
+    fun startKiosk() = shot("start-kiosk-portrait") {
+        StartScreen(start.copy(kiosk = true, kioskUntil = "10:30", apps = start.apps.take(2), bookmarks = emptyList()), StartActions())
+    }
+
+    @Test fun startTeacher() = shot("start-teacher") { StartScreen(start.copy(teacher = true, lockMissing = true), StartActions()) }
+
+    @Test fun startEmpty() = shot("start-empty") { StartScreen(start.copy(apps = emptyList(), bookmarks = emptyList()), StartActions()) }
+
+    @Test
+    fun resetAsksFirst() {
+        var resets = 0
+        compose.setContent { GuppyTheme { StartScreen(start, StartActions(reset = { resets++ })) } }
+        compose.onNodeWithText("Zurücksetzen").performClick()
+        compose.onNodeWithText("Tablet zurücksetzen?").assertExists()
+        save("reset-dialog")
+        compose.onNodeWithText("Abbrechen").performClick()
+        assertEquals(0, resets)
+    }
+
+    @Test fun cover() = shot("cover") { CoverScreen(ResetState.Running(ResetStepId.STORAGE, 1, 7)) }
+
+    @Test fun lock() = shot("lock") { LockScreen() }
+
+    @Test fun setupNeeded() = shot("setup-needed") { SetupNeededScreen("0.1.0", false) }
+
+    @Test fun broken() = shot("broken") { BrokenScreen {} }
+
+    @Test fun login() = shot("login") { LoginScreen(false, LoginMessage.Wrong, {}, {}) }
+
+    @Test
+    fun loginSendsThePassword() {
+        val sent = mutableListOf<String>()
+        compose.setContent { GuppyTheme { LoginScreen(false, null, {}, sent::add) } }
+        compose.onNodeWithText("Admin-Passwort").performTextInput("secret")
+        compose.onNodeWithText("Öffnen").performClick()
+        assertEquals(listOf("secret"), sent)
+    }
+
+    @Test
+    @Config(qualifiers = TABLET_DARK)
+    fun loginDark() = shot("login-wait-dark") { LoginScreen(false, LoginMessage.Wait("0:27"), {}, {}) }
+
+    private fun page(section: AdminSection, name: String = "admin-${section.name.lowercase()}") =
+        shot(name) { AdminScreen(admin, object : AdminActions {}, section) }
+
+    @Test fun adminDevice() = page(AdminSection.DEVICE)
+    @Test fun adminWifi() = page(AdminSection.WIFI)
+    @Test fun adminApps() = page(AdminSection.APPS)
+    @Test fun adminKiosk() = page(AdminSection.KIOSK)
+    @Test fun adminProtection() = page(AdminSection.PROTECTION)
+    @Test fun adminTest() = page(AdminSection.TEST)
+    @Test fun adminManagement() = page(AdminSection.MANAGEMENT)
+
+    @Test
+    @Config(qualifiers = TABLET_DARK)
+    fun adminDark() = page(AdminSection.APPS, "admin-apps-dark")
+
+    @Test
+    @Config(qualifiers = PORTRAIT)
+    fun adminPortrait() = page(AdminSection.DEVICE, "admin-device-portrait")
+}

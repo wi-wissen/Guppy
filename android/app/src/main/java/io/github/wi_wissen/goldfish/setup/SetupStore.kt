@@ -63,6 +63,9 @@ class SetupStore(private val dir: File, private val box: SecretBox) {
         wallpaper()?.let { put(WALLPAPER, GoldfishConfig.checkWallpaper(it)) }
     }
 
+    /** The installer has begun to send files. */
+    fun hasFiles(): Boolean = !dir.list().isNullOrEmpty()
+
     @Synchronized
     fun clear() {
         dir.deleteRecursively()
@@ -96,7 +99,7 @@ class SetupStore(private val dir: File, private val box: SecretBox) {
         fun hashProblem() = Problem(
             file = ConfigFile.ADMIN.fileName,
             line = 0,
-            code = ProblemCode.NOT_ALLOWED,
+            code = ProblemCode.VALUE,
             en = "Guppy needs the admin password itself, not a hash. The tablet stores only its own hash of it.",
             de = "Guppy braucht das Admin-Passwort selbst, keinen Hash. Das Tablet speichert davon nur einen eigenen Hash.",
         )

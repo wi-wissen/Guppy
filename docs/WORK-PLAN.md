@@ -51,6 +51,8 @@ tested digitally; the real tablet comes at the end.
    2026-12-27): pairing, teacher sign-in, certificate until midnight, settings from the server, tested against
    the server code of `goldfish-os`.
 7. (Moved to track A on 27 Dec 2026: the DocumentsProvider and the "Meine Dateien" screens.)
+8. In the app, on top of track A's branch (from 27 Dec 2026): the QR setup (code, number, access to all files), then the
+   app side of stage 6 (pairing, report, settings, admin password, teacher sign-in).
 
 ### C: classroom (`android/classroom`, pull request in `goldfish-os`)
 

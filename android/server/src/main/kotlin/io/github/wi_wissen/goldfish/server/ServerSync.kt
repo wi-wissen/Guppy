@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.wi_wissen.goldfish.server
 
+import io.github.wi_wissen.goldfish.config.AdminConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.CryptHash
 import io.github.wi_wissen.goldfish.config.DesktopConfig
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.config.Problem
@@ -36,11 +38,17 @@ public class SettingsUpdate internal constructor(
     public val files: Map<ConfigFile, ByteArray>,
     /** The picture desktop.json names. Null: desktop.json is not among [files], or names none. */
     public val wallpaper: ByteArray?,
+    /**
+     * The server's admin password has changed: its crypt(3) hash, for [CryptHash.verify]. Null: keep the password
+     * this tablet has, also when the server's hash is of a kind [CryptHash] does not support
+     * ([ServerState.keepsOldAdminPassword]).
+     */
+    public val adminPasswordHash: String?,
     internal val fingerprint: String,
     internal val etag: String?,
     internal val hashes: Map<String, String>,
 ) {
-    override fun toString(): String = "SettingsUpdate(${files.keys})"
+    override fun toString(): String = "SettingsUpdate(${files.keys}${if (adminPasswordHash != null) ", admin password" else ""})"
 }
 
 public class SyncResult internal constructor(
@@ -241,11 +249,18 @@ public class ServerSync(private val device: DeviceIdentity, private val finder: 
         val problems = ArrayList<Problem>()
         val changed = LinkedHashMap<ConfigFile, ByteArray>()
         var pictureName: String? = null
+        var adminHash: String? = null
         for (file in DISTRIBUTED) {
             val data = all[file.fileName.removeSuffix(".json")] as? JsonObject ?: continue
             val bytes = data.bytes()
             val result = GoldfishConfig.parse(file, bytes)
             problems += result.problemsOrEmpty
+            if (file == ConfigFile.ADMIN) {
+                val hash = (result.getOrNull() as? AdminConfig.Hashes)?.passwordHash?.takeIf(CryptHash::supports)
+                hashes[file.fileName] = if (hash == null) ServerState.NOT_TAKEN else sha256(hash.toByteArray())
+                if (hash != null && state.applied[file.fileName] != hashes[file.fileName]) adminHash = hash
+                continue
+            }
             val named = (result.getOrNull() as? DesktopConfig)?.wallpaper
             files[file] = bytes
             hashes[file.fileName] = sha256(bytes + (if (named != null) "|$picture" else "").toByteArray())
@@ -257,7 +272,7 @@ public class ServerSync(private val device: DeviceIdentity, private val finder: 
         if (problems.isNotEmpty()) throw ServerException(ServerProblem.BAD_SETTINGS, problems = problems)
         val wallpaper = if (pictureName == null) null else wallpaper(channel, picture)
         // Also without a change: the new ETag saves the next transfer.
-        return SettingsUpdate(changed, wallpaper, pairing.fingerprint, answer.etag, hashes)
+        return SettingsUpdate(changed, wallpaper, adminHash, pairing.fingerprint, answer.etag, hashes)
     }
 
     private fun wallpaper(channel: Channel, expected: String?): ByteArray {
@@ -275,6 +290,8 @@ public class ServerSync(private val device: DeviceIdentity, private val finder: 
         val ADDRESS = Regex("[A-Za-z0-9][A-Za-z0-9.:]{0,252}")
 
         /** What of the server's settings means something on a tablet. "android" is not sent by any server yet. */
-        val DISTRIBUTED = listOf(ConfigFile.NETWORK, ConfigFile.CLASSROOM, ConfigFile.NETDRIVES, ConfigFile.DESKTOP, ConfigFile.ANDROID)
+        val DISTRIBUTED = listOf(
+            ConfigFile.ADMIN, ConfigFile.NETWORK, ConfigFile.CLASSROOM, ConfigFile.NETDRIVES, ConfigFile.DESKTOP, ConfigFile.ANDROID,
+        )
     }
 }

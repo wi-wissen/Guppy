@@ -1,0 +1,87 @@
+package io.github.wi_wissen.goldfish
+
+import android.app.ActivityManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import io.github.wi_wissen.goldfish.admin.PolicyManager
+import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.reset.ResetState
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/** Lets android/e2e/run.sh look inside and do what the classroom will do later. Debug build only. */
+class E2eReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val pending = goAsync()
+        val graph = context.graph
+        graph.scope.launch {
+            val answer = try {
+                run(graph, intent) ?: "ok"
+            } catch (e: Exception) {
+                "error ${e.javaClass.simpleName} ${e.message}"
+            }
+            pending.setResult(1, answer, null)
+            pending.finish()
+        }
+    }
+
+    private suspend fun run(graph: AppGraph, intent: Intent): String? {
+        when (val command = intent.getStringExtra("do")) {
+            "keep_usb" -> prefs(graph.context).edit().putBoolean("keep_usb", true).commit()
+            "state" -> return state(graph)
+            "capture" -> return graph.capture.probe().toString()
+            "lock" -> graph.setScreenLocked(true)
+            "unlock" -> graph.setScreenLocked(false)
+            "reset" -> graph.reset.start()
+            "kiosk" -> {
+                graph.kiosk.startTemporary(intent.getStringExtra("package")!!.split(','), intent.getIntExtra("minutes", 5))
+                graph.showHome()
+            }
+            "kiosk_end" -> {
+                graph.kiosk.endTemporary()
+                graph.showHome()
+            }
+            "install" -> {
+                val apk = File(intent.getStringExtra("file")!!)
+                graph.packages.install(apk, graph.packages.inspect(apk) ?: return "not an APK")
+            }
+            "remove" -> {
+                graph.removeManagement()
+                graph.showHome()
+            }
+            else -> return "unknown command $command"
+        }
+        return null
+    }
+
+    private fun state(graph: AppGraph): String {
+        val report = graph.state.resetReport
+        val lockTask = graph.context.getSystemService(ActivityManager::class.java).lockTaskModeState
+        return JSONObject()
+            .put("version", BuildConfig.VERSION_CODE)
+            .put("owner", graph.control.isDeviceOwner)
+            .put("finished", graph.state.finished)
+            .put("name", graph.config.settings()?.device?.name)
+            .put("boot", graph.bootCount())
+            .put("reset_boot", graph.state.lastResetBoot)
+            .put("resetting", graph.reset.status.value is ResetState.Running)
+            .put("reset_time", report?.time)
+            .put("reset_failures", JSONArray(report?.steps?.filterNot { it.ok }?.map { "${it.step} ${it.failures}" }.orEmpty()))
+            .put("policy_failures", JSONArray(graph.state.policyFailures))
+            .put("missing_rules", JSONArray(PolicyManager.ALL.filterNot(graph.policies::isActive)))
+            .put("accessibility", GuppyAccessibilityService.instance.value != null)
+            .put("lock_task", lockTask)
+            .put("locked_page", graph.kiosk.screen.value.held)
+            .put("usb", prefs(graph.context).getString("usb_evidence", ""))
+            .toString()
+    }
+
+    companion object {
+        fun prefs(context: Context): SharedPreferences =
+            context.createDeviceProtectedStorageContext().getSharedPreferences("e2e", Context.MODE_PRIVATE)
+    }
+}

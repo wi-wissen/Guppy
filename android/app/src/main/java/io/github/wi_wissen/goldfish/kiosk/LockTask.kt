@@ -1,0 +1,39 @@
+package io.github.wi_wissen.goldfish.kiosk
+
+import android.app.ActivityManager
+import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import io.github.wi_wissen.goldfish.graph
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+/** While this activity is in front, it enters and leaves lock task mode as the rule demands. */
+fun ComponentActivity.followScreenRule() {
+    lifecycleScope.launch {
+        repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            graph.kiosk.screen.map { it.pinned }.distinctUntilChanged().collectLatest { pinned ->
+                // Android refuses while another window is just moving to the front.
+                while (!setPinned(pinned)) delay(500)
+            }
+        }
+    }
+}
+
+/** Returns whether the mode is as wanted. */
+private fun ComponentActivity.setPinned(pinned: Boolean): Boolean {
+    val manager = getSystemService(ActivityManager::class.java)
+    fun isPinned() = manager.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
+    if (pinned == isPinned() || !graph.control.isDeviceOwner) return true
+    try {
+        if (pinned) startLockTask() else stopLockTask()
+    } catch (e: RuntimeException) {
+        Log.w("Guppy", "lock task not changed to $pinned: ${e.javaClass.simpleName} ${e.message}")
+    }
+    return pinned == isPinned()
+}
