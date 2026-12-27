@@ -504,6 +504,7 @@ class AppGraph(
             appSettings.apply()
             applyKiosk()
             reset.start()
+            look.start() // no page has to come to the front for it: the start screen may have been open all the time
             delay(USB_LOCK_DELAY_MS) // the installer still has to read the answer
             policies.lockUsb()
             BuildHooks.onUsbLocked(this@AppGraph)
