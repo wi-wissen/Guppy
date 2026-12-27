@@ -131,9 +131,12 @@ class AppGraph(
     val controls = DeviceControls(context, control)
 
     /** Closed only in a session that has begun with a reset. */
-    val settingsGuard = SettingsGuard(control, catalog::settingsPackage) {
-        state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil()
-    }
+    val settingsGuard = SettingsGuard(
+        control, catalog::settingsPackage,
+        mayClose = { state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil() },
+        // A tablet that is not emptied at the start has no reset to wait for.
+        mayCloseBar = { state.finished && !state.switchesPending && (!state.resetsAtBoot || state.lastResetBoot == bootCount()) },
+    )
 
     val switches = GuidedSwitches(state, ::isOn) { complete ->
         scope.launch {
@@ -283,7 +286,7 @@ class AppGraph(
             files.leave()
             browser.showListed()
             forgetNotices()
-            look.forget()
+            look.forgetAll()
             resetAids()
             controls.forget()
             desktop.choose(null)

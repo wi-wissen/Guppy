@@ -327,7 +327,7 @@ class AdminActivity : ComponentActivity() {
             kioskUntil = rule.kioskUntil?.let { clockTime(this@AdminActivity, inMs = it - SystemClock.elapsedRealtime()) },
             rules = RULES.map { (key, text) -> text to graph.policies.isActive(key) },
             recovery = graph.policies.factoryResetProtection,
-            settingsGaps = graph.settingsGaps().takeUnless { settings?.device?.role == DeviceRole.TEACHER },
+            settingsGaps = if (settings?.device?.role == DeviceRole.TEACHER) listOf("status bar").takeIf { graph.settingsGuard.statusBarRefused } else graph.settingsGaps(),
             unsaved = graph.files.uploads.unsaved.value.count,
             usbOpen = graph.policies.usbOpen,
             lastReset = report?.let { done ->

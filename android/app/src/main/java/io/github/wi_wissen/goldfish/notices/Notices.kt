@@ -40,7 +40,7 @@ interface NoticeSource {
 }
 
 /**
- * The status bar of pupils is closed, so Android's own notifications stay unseen. Guppy shows those of the apps the
+ * Android's status bar is closed, so Android's own notifications stay unseen. Guppy shows those of the apps the
  * school allows, as a card for some seconds and in a list. Everything is only in the memory, and gone with the session.
  */
 class Notices(private val screen: StateFlow<ScreenRule>, private val scope: CoroutineScope, private val sound: () -> Unit) {
@@ -155,9 +155,7 @@ class Notices(private val screen: StateFlow<ScreenRule>, private val scope: Coro
         const val CARD_WITH_ACTIONS_MS = 12_000L
         private const val MOST = 50
 
-        /** Teacher tablets keep Android's status bar and its notifications. */
-        fun allowedApps(settings: DeviceSettings): Set<String> =
-            if (settings.device.role == DeviceRole.TEACHER) emptySet()
-            else settings.android.apps.filter { it.notifications }.mapTo(HashSet()) { it.packageName }
+        /** On every tablet the same: Android's status bar is closed everywhere. */
+        fun allowedApps(settings: DeviceSettings): Set<String> = settings.android.apps.filter { it.notifications }.mapTo(HashSet()) { it.packageName }
     }
 }

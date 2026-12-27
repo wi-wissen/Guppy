@@ -115,7 +115,7 @@ class NoticesTest {
     }
 
     @Test
-    fun `nothing is left for the next person, on a teacher tablet, or when the school takes the app off`() = runTest {
+    fun `nothing is left for the next person, or when the school takes the app off`() = runTest {
         val notices = notices()
         notices.post(notice("a"), alert = true)
         notices.clear()
@@ -127,7 +127,7 @@ class NoticesTest {
         runCurrent()
         assertNull(notices.card.value)
         assertEquals(emptyList<Notice>(), notices.list.value)
-        assertEquals(emptySet<String>(), Notices.allowedApps(settings(role = "teacher")))
+        assertEquals("the same on every tablet", Notices.allowedApps(settings()), Notices.allowedApps(settings(role = "teacher")))
     }
 
     @Test
