@@ -26,6 +26,7 @@ import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.admin.PolicyManager
+import io.github.wi_wissen.goldfish.admin.Rights
 import io.github.wi_wissen.goldfish.admin.SchoolBrowser
 import io.github.wi_wissen.goldfish.admin.SchoolHome
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
@@ -44,6 +45,7 @@ import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.config.AndroidConfig
+import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.controls.DeviceControls
@@ -199,6 +201,13 @@ class AppGraph(
             Log.w(TAG, "Wi-Fi not switched on: ${e.javaClass.simpleName}")
         }
     }
+
+    val rights = Rights(
+        role = { config.settings()?.device?.role },
+        isScreenLockSet = { control.isScreenLockSet },
+        schoolKey = { (config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.schoolKey },
+        signedIn = { school -> server.teacherPass.value?.permission(school) },
+    )
 
     private fun isPupil() = config.settings()?.device?.role == DeviceRole.PUPIL
 
@@ -533,6 +542,7 @@ class AppGraph(
         val settings = config.settings() ?: return
         policies.apply(settings)
         BuildHooks.onUsbLocked(this)
+        rights.refresh()
         settingsGuard.close() // or open them, for example after the change to a teacher tablet
         appSettings.apply()
         applyKiosk()
