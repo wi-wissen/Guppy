@@ -26,8 +26,8 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `qr.sh`, `school.py` laufen im Emul
    zuerst dort entstehen.
 6. ○ **Protokoll in Goldfish OS.** `platform`, `features`, `reset` und `kiosk` liegen im Entwurf goldfish-os#7. Bis zur Übernahme
    kann ein Goldfish-Lehrerrechner Tablets sehen, steuern und sperren, aber weder zurücksetzen noch in den Kiosk schicken.
-7. ○ **Installation fremder Apps.** F-Droid und feste Adressen sind nur mit nachgebildetem Android getestet. Belegt ist im Emulator nur das
-   stille Update der App selbst.
+7. ○ **Echtes F-Droid.** Installation und Update aus F-Droid und von fester Adresse belegt `apps.py` im Emulator, aber mit
+   nachgestellten Servern; vom echten f-droid.org wurde nie geladen.
 8. ○ **Wirkung einzelner Sperren.** Der Webfilter in Chrome und die Sperre von LocalSend sind nur geschaltet, nicht an den Apps geprüft.
    USB-Speicher und Mediengeräte: Die Regel ist gesetzt, ein Stick war nie angesteckt. Dass alle Sperren beim Neustart enden,
    prüft nur `BlocksTest`.
@@ -61,7 +61,8 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `qr.sh`, `school.py` laufen im Emul
 | App nicht beendbar | ✓ | `run.sh` „every rule was accepted“, „comes back after a crash“ |
 | Kiosk für eine Stunde, aus dem Klassenraum | ✓ | `run.sh` „Kiosk“, `classroom.py` „kiosk“, `PolicyTest` |
 | Kiosk dauerhaft aus `android.json` | ○ | `PolicyTest`; im Emulator nur der befristete |
-| Apps aus F-Droid und von fester Adresse, Signatur, zufällige Wartezeit | ○ | `UpdaterTest` |
+| Apps aus F-Droid und von fester Adresse, Signatur | ✓ | `apps.py` mit nachgestellten Servern |
+| Zufällige Wartezeit vor dem Laden | ○ | `UpdaterTest` durchläuft sie, prüft aber nicht, dass gewartet wird |
 | Apps vom Schulserver | ✗ | siehe oben, Nr. 5 |
 | „Geräte-Einrichtung“ mit Passwort und allen genannten Seiten | ✓ | `StoreTest` (auch Bremse gegen Raten), Bilder aller Seiten; Ändern im Emulator nicht bedient |
 | Aus der Verwaltung entfernen | ✓ | `run.sh` „Remove from management“ |
