@@ -28,7 +28,7 @@ private fun length(text: String) = text.codePointCount(0, text.length)
 internal fun Checker.addAt(parent: Node.Obj, key: String, code: ProblemCode, en: String, de: String) =
     add(parent.entries.getValue(key), code, en, de)
 
-private fun Checker.oneOfTwo(root: Node.Obj, key: String, first: String, second: String): String? {
+internal fun Checker.oneOfTwo(root: Node.Obj, key: String, first: String, second: String): String? {
     val value = text(root, key) ?: return null
     if (value == first || value == second) return value
     addAt(

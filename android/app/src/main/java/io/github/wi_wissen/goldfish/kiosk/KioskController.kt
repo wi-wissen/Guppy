@@ -5,6 +5,7 @@ import android.util.Log
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.config.Kiosk
 import io.github.wi_wissen.goldfish.store.LocalState
+import io.github.wi_wissen.goldfish.webapp.StartPages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -15,7 +16,7 @@ import kotlinx.coroutines.launch
 
 /** What the screen allows at the moment. The later entries win over the earlier ones. */
 data class ScreenRule(
-    /** Only these apps open; null: every app. */
+    /** Only these apps open, and the websites whose address stands here (StartPages); null: every app. */
     val kiosk: Set<String>? = null,
     /** The kiosk ends at this `elapsedRealtime`; null: it is permanent. */
     val kioskUntil: Long? = null,
@@ -25,12 +26,17 @@ data class ScreenRule(
     val showing: Boolean = false,
     /** The reset is running behind its cover. */
     val covered: Boolean = false,
+    /** Somebody lost their sign-in: they sign in again, or the tablet is emptied. Their apps are for nobody else. */
+    val asking: Boolean = false,
 ) {
     /** Android's lock task mode must be on. */
-    val pinned: Boolean get() = kiosk != null || held || covered
+    val pinned: Boolean get() = kiosk != null || shut
 
     /** The home screen shows a page that must not be left. */
     val held: Boolean get() = screenLocked || showing
+
+    /** Nothing but this app may be in front. */
+    val shut: Boolean get() = held || covered || asking
 }
 
 /**
@@ -45,7 +51,10 @@ class KioskController(
     private val bootCount: () -> Int,
     private val now: () -> Long,
     private val scope: CoroutineScope,
-    private val isInstalled: (String) -> Boolean,
+    /** Before these apps open: some may be paused. */
+    private val beforeOpen: (Set<String>) -> Unit = { },
+    /** An installed app, or the address of a website of the school. */
+    private val isThere: (String) -> Boolean,
 ) {
     private val rule = MutableStateFlow(ScreenRule())
     val screen: StateFlow<ScreenRule> = rule.asStateFlow()
@@ -53,10 +62,14 @@ class KioskController(
     private var permanent: Set<String>? = null
     private var expiry: Job? = null
 
-    /** From `android.json`. Also restores a kiosk for some minutes after the app was restarted. */
+    /**
+     * From `android.json`. Also restores a kiosk for some minutes after the app was restarted. Without anything that could
+     * be opened there is none, or nobody could use the tablet: the school server can bring the bookmarks later. Called
+     * again when apps were installed.
+     */
     @Synchronized
     fun setPermanent(kiosk: Kiosk?) {
-        permanent = kiosk?.packages?.toSet()?.takeIf { kiosk.enabled }
+        permanent = kiosk?.run { packages + webApps }?.toSet()?.takeIf { kiosk.enabled && it.any(::canOpen) }
         refresh()
     }
 
@@ -64,10 +77,12 @@ class KioskController(
     @Synchronized
     fun startTemporary(packages: List<String>, minutes: Int) {
         require(minutes in 1..MAX_MINUTES) { "minutes" }
-        require(packages.any { it != ownPackage && isInstalled(it) }) { "no installed app" }
+        require(packages.any(::canOpen)) { "no installed app and no website of the school" }
         state.temporaryKiosk = TemporaryKiosk(bootCount(), now() + minutes * 60_000L, packages.toSet())
         refresh()
     }
+
+    private fun canOpen(entry: String) = entry != ownPackage && isThere(entry)
 
     @Synchronized
     fun endTemporary() {
@@ -84,9 +99,39 @@ class KioskController(
     @Synchronized
     fun setCovered(covered: Boolean) = update(rule.value.copy(covered = covered))
 
+    @Synchronized
+    fun setAsking(asking: Boolean) = update(rule.value.copy(asking = asking))
+
+    /** Ends the lock task mode without the page that began it. Android closes the pages it held. */
+    @Synchronized
+    fun release() {
+        control.setLockTask(emptySet(), 0)
+        update(rule.value)
+    }
+
+    /**
+     * If a kiosk allows a single app, that opens by itself, but only once: not again when the teacher's tablet sends
+     * the same apps again, when this app was restarted, and above all not when the app has crashed. Then the pupil
+     * stays on the start screen with its icon.
+     */
+    @Synchronized
+    fun opensByItself(kiosk: Set<String>): Boolean {
+        val opened = bootCount() to kiosk
+        if (rule.value.kiosk != kiosk || state.openedKiosk == opened) return false
+        state.openedKiosk = opened
+        return true
+    }
+
+    /** The next pupil finds the app open too. */
+    @Synchronized
+    fun forgetOpened() {
+        state.openedKiosk = null
+    }
+
     /** Ends everything, before the app gives up managing the tablet. */
     @Synchronized
     fun stop() {
+        state.openedKiosk = null
         permanent = null
         state.temporaryKiosk = null
         expiry?.cancel()
@@ -105,13 +150,16 @@ class KioskController(
                 refresh()
             }
         }
-        update(rule.value.copy(kiosk = temporary?.packages ?: permanent, kioskUntil = temporary?.until))
+        val kiosk = temporary?.packages ?: permanent
+        if (state.openedKiosk?.second != kiosk) state.openedKiosk = null
+        update(rule.value.copy(kiosk = kiosk, kioskUntil = temporary?.until))
     }
 
     private fun update(next: ScreenRule) {
         // This app always stays on the list: Android closes the screens of an app it takes off.
-        val packages = next.kiosk.orEmpty() + ownPackage
-        val features = if (next.held || next.covered) HELD_FEATURES else KIOSK_FEATURES
+        if (next.kiosk != null && next.kiosk != rule.value.kiosk) beforeOpen(next.kiosk)
+        val packages = next.kiosk.orEmpty().filterNot(StartPages::isAddress).toSet() + ownPackage
+        val features = if (next.shut) HELD_FEATURES else KIOSK_FEATURES
         try {
             control.setLockTask(packages, features)
         } catch (e: RuntimeException) {

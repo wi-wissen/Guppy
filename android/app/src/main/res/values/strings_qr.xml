@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="qr_title">Set up tablet</string>
-    <string name="qr_code_text">Enter the setup code and the number of this tablet. The code is on the page that shows the QR code.</string>
+    <string name="qr_title">Set up device</string>
+    <string name="qr_code_text">Enter the setup code and the number of this device. The code is on the page that shows the QR code.</string>
     <string name="qr_code">Setup code</string>
     <string name="qr_number_hint">Only letters a–z and digits</string>
     <string name="qr_next">Continue</string>
@@ -9,7 +9,7 @@
     <string name="qr_wrong_number">This number does not work. Only letters a–z and digits, not too long.</string>
     <string name="qr_unreadable">This QR code does not fit this version of Guppy. Create a new one, or set up over USB.</string>
     <string name="qr_bad_files">The configuration cannot be used:</string>
-    <string name="qr_name_title">This tablet is called %1$s</string>
+    <string name="qr_name_title">This device is called %1$s</string>
     <string name="qr_name_text">Does the name match the label or the list?</string>
     <string name="qr_name_change">Change</string>
     <string name="qr_name_right">Correct</string>

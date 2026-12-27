@@ -38,7 +38,22 @@ class ResetController(
     val status: StateFlow<ResetState> = progress.asStateFlow()
 
     fun isBootResetDue(): Boolean =
-        state.finished && state.resetsAtBoot && state.lastResetBoot != bootCount()
+        state.finished && state.lastResetBoot != bootCount()
+
+    /**
+     * Somebody is about to sign out. If the app dies from here on, or somebody opens the start screen, the reset begins
+     * as after a restart.
+     */
+    @Synchronized
+    fun announce() {
+        if (progress.value is ResetState.Idle) state.lastResetBoot = -1
+    }
+
+    /** They have changed their mind. */
+    @Synchronized
+    fun withdraw() {
+        if (progress.value is ResetState.Idle) state.lastResetBoot = bootCount()
+    }
 
     /** Call it from everything that can be the first to run after a start. */
     @Synchronized

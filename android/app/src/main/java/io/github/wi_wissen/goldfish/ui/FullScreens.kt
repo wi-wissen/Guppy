@@ -38,16 +38,18 @@ import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.reset.ResetStepId
 
 @Composable
-internal fun FullScreen(@DrawableRes picture: Int, title: String, text: String, below: @Composable ColumnScope.() -> Unit = {}) = AlwaysDark {
+internal fun FullScreen(@DrawableRes picture: Int, title: String, text: String?, above: @Composable ColumnScope.() -> Unit = {}, below: @Composable ColumnScope.() -> Unit = {}) = AlwaysDark {
     val colors = MaterialTheme.colorScheme
+    val low = isLow()
     Box(Modifier.fillMaxSize().background(colors.surface), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(32.dp).widthIn(max = 560.dp),
+            Modifier.verticalScroll(rememberScrollState()).padding(if (low) 12.dp else 32.dp).widthIn(max = 560.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (low) 6.dp else 16.dp),
         ) {
-            Box(Modifier.size(208.dp).background(colors.secondaryContainer, CookieShape(lobes = 12, depth = 0.045f)), contentAlignment = Alignment.Center) {
-                Image(painterResource(picture), null, Modifier.size(136.dp))
+            above()
+            Box(Modifier.size(if (low) 112.dp else 208.dp).background(colors.secondaryContainer, CookieShape(lobes = 12, depth = 0.045f)), contentAlignment = Alignment.Center) {
+                Image(painterResource(picture), null, Modifier.size(if (low) 74.dp else 136.dp))
             }
             Text(
                 title,
@@ -55,13 +57,15 @@ internal fun FullScreen(@DrawableRes picture: Int, title: String, text: String, 
                 style = MaterialTheme.typography.headlineLargeEmphasized,
                 textAlign = TextAlign.Center,
             )
-            Text(
-                text,
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                color = colors.onSurfaceVariant,
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
+            if (text != null) {
+                Text(
+                    text,
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                )
+            }
             below()
         }
     }
@@ -71,8 +75,8 @@ internal fun FullScreen(@DrawableRes picture: Int, title: String, text: String, 
 @Composable
 fun CoverScreen(state: ResetState.Running, saving: Boolean = false) {
     val text = when (state.step) {
-        ResetStepId.APPS, null -> if (saving) R.string.files_signing_out else R.string.cover_apps
-        ResetStepId.STORAGE -> R.string.cover_storage
+        ResetStepId.APPS, ResetStepId.WEB_APPS, null -> if (saving) R.string.files_signing_out else R.string.cover_apps
+        ResetStepId.STORAGE, ResetStepId.MEDIA_LIST -> R.string.cover_storage
         else -> R.string.cover_settings
     }
     FullScreen(R.drawable.mark_dark, stringResource(R.string.cover_title), stringResource(text)) {
@@ -83,9 +87,17 @@ fun CoverScreen(state: ResetState.Running, saving: Boolean = false) {
     }
 }
 
+/** With the time on top, as on Android's own lock screen. */
 @Composable
-fun LockScreen() {
-    FullScreen(R.drawable.mark_dark, stringResource(R.string.lock_title), stringResource(R.string.lock_text)) {
+fun LockScreen(now: Pair<String, String> = rememberNow()) {
+    val (time, date) = now
+    val clock: @Composable ColumnScope.() -> Unit = {
+        Column(Modifier.padding(bottom = if (isLow()) 4.dp else 16.dp).semantics(mergeDescendants = true) { }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(time, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.displayLargeEmphasized)
+            Text(date, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleLarge)
+        }
+    }
+    FullScreen(R.drawable.mark_dark, stringResource(R.string.lock_title), null, clock) {
         Icon(Icons.Filled.Lock, null, Modifier.padding(top = 8.dp).size(40.dp), tint = MaterialTheme.colorScheme.primary)
     }
 }
@@ -112,6 +124,19 @@ fun BrokenScreen(onAdmin: () -> Unit) {
     FullScreen(R.drawable.mark_dark, stringResource(R.string.broken_title), stringResource(R.string.broken_text)) {
         Button(onAdmin, ButtonDefaults.shapes()) {
             Text(stringResource(R.string.admin_title))
+        }
+    }
+}
+
+/** The sign-in was lost. The same person goes on after signing in, for everybody else the tablet is emptied first. */
+@Composable
+fun CutOffScreen(onSignIn: () -> Unit, onEmpty: () -> Unit) {
+    FullScreen(R.drawable.mark_dark, stringResource(R.string.files_cut_off), stringResource(R.string.files_cut_off_text)) {
+        Button(onSignIn, ButtonDefaults.shapes()) {
+            Text(stringResource(R.string.files_cut_off_again))
+        }
+        TextButton(onEmpty, ButtonDefaults.shapes()) {
+            Text(stringResource(R.string.files_cut_off_empty))
         }
     }
 }

@@ -10,14 +10,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.Timeout
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 import java.io.IOException
 import java.net.InetAddress
 import java.net.Socket
 import java.time.Instant
 import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
+import kotlin.concurrent.thread
 
-/** The SSH server and client of this module against each other. OpenSSH: [OpenSshInteropTest]. */
-class SshTest {
+/**
+ * The SSH server and client of this module against each other, with the channels of the library and with sockets, as
+ * on a tablet. OpenSSH: [OpenSshInteropTest].
+ */
+@RunWith(Parameterized::class)
+class SshTest(@Suppress("unused") private val with: String, private val sockets: SocketFactory?) {
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun ways() = listOf(arrayOf("channels", null), arrayOf("sockets", SocketFactory.getDefault()))
+    }
+
     @get:Rule
     val limit: Timeout = Timeout.seconds(15)
 
@@ -48,7 +62,7 @@ class SshTest {
     private fun server(name: String = "r204-07", key: SchoolKey = school) =
         PupilSsh(PupilConfig(name, "r204", "07", key, DeviceKey.generate(), "1", port = 0), Echo).also { open += it; it.start() }
 
-    private fun client(permission: TeacherPermission) = TeacherSsh(permission).also(open::add)
+    private fun client(permission: TeacherPermission) = TeacherSsh(permission, sockets).also(open::add)
 
     private fun talk(client: TeacherSsh, server: PupilSsh, command: String?, name: String = "r204-07"): String {
         client.connect(name, InetAddress.getByName("127.0.0.1"), server.port, command).use { connection ->
@@ -88,6 +102,28 @@ class SshTest {
         assertEquals("view watch:hello\n", talk(client, server, "view watch"))
         assertEquals("view control:hello\n", talk(client, server, "view control"))
         assertEquals("show:hello\n", talk(client, server, "view show"))
+    }
+
+    @Test
+    fun `much in both directions at once, and closing ends a wait`() {
+        val connection = client(TeacherPermission.WithSchoolKey(school)).connect("r204-07", InetAddress.getByName("127.0.0.1"), server().port, null)
+        val sent = kotlin.random.Random(1).nextBytes(5_000_000)
+        assertEquals("control:", String(connection.input.readNBytes(8)))
+        val writer = thread { connection.output.write(sent); connection.output.flush() }
+        org.junit.Assert.assertArrayEquals(sent, connection.input.readNBytes(sent.size))
+        writer.join()
+        val reader = java.util.concurrent.CompletableFuture.supplyAsync { runCatching { connection.input.read() }.getOrDefault(-1) }
+        Thread.sleep(200)
+        connection.close()
+        assertEquals(-1, reader.get(5, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun `nobody there is an error and no wait`() {
+        val port = java.net.ServerSocket(0).use { it.localPort }
+        assertThrows(IOException::class.java) {
+            client(TeacherPermission.WithSchoolKey(school)).connect("r204-07", InetAddress.getByName("127.0.0.1"), port, null)
+        }
     }
 
     @Test

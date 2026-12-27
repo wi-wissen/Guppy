@@ -22,6 +22,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.WebAddress
+import io.github.wi_wissen.goldfish.webapp.StartPages
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.Problem
 import io.github.wi_wissen.goldfish.devicetest.TestItem
@@ -36,6 +38,8 @@ import io.github.wi_wissen.goldfish.ui.AppRow
 import io.github.wi_wissen.goldfish.ui.KioskChoice
 import io.github.wi_wissen.goldfish.ui.LoginMessage
 import io.github.wi_wissen.goldfish.ui.LoginScreen
+import io.github.wi_wissen.goldfish.notices.NoticeListener
+import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.ui.MissingRight
 import io.github.wi_wissen.goldfish.ui.ServerView
 import io.github.wi_wissen.goldfish.ui.clockTime
@@ -142,6 +146,9 @@ class AdminActivity : ComponentActivity() {
         val listed = settings?.android?.apps.orEmpty()
         val installed = graph.catalog.startApps(listed.map { it.packageName } + kiosk?.packages.orEmpty(), only = false)
         val labels = installed.associate { it.packageName to it.label }
+        val pages = settings?.let(StartPages::of).orEmpty().filter { !it.inBrowser }
+        // An address can be written in several ways; the one of the start screen counts here.
+        val kioskPages = kiosk?.webApps.orEmpty().map { url -> pages.find { it.key == WebAddress.key(url) }?.url ?: url }
         AdminState(
             name = settings?.device?.name.orEmpty(),
             room = settings?.device?.room.orEmpty(),
@@ -163,12 +170,15 @@ class AdminActivity : ComponentActivity() {
                     updates.results[app.packageName],
                 )
             },
+            homeWithout = settings?.android?.home?.missing(labels.keys, settings.desktop?.bookmarks.orEmpty().map { it.url }).orEmpty(),
             updating = updates.running,
             selfUpdate = updates.results[packageName],
             kioskEnabled = kiosk?.enabled ?: false,
-            kioskPackages = kiosk?.packages.orEmpty().toSet(),
+            kioskIdle = kiosk?.enabled == true && rule.kiosk == null && !graph.switches.pending,
+            kioskPackages = (kiosk?.packages.orEmpty() + kioskPages).toSet(),
             kioskChoices = installed.map { KioskChoice(it.packageName, it.label) } +
-                kiosk?.packages.orEmpty().filter { it !in labels }.map { KioskChoice(it, it) },
+                kiosk?.packages.orEmpty().filter { it !in labels }.map { KioskChoice(it, it) } +
+                (pages.map { KioskChoice(it.url, it.name) } + kioskPages.map { KioskChoice(it, getString(R.string.kiosk_no_page, WebAddress.host(it) ?: it)) }).distinctBy { it.packageName },
             kioskUntil = rule.kioskUntil?.let { clockTime(this@AdminActivity, inMs = it - SystemClock.elapsedRealtime()) },
             rules = RULES.map { (key, text) -> text to graph.policies.isActive(key) },
             recovery = graph.policies.factoryResetProtection,
@@ -186,7 +196,9 @@ class AdminActivity : ComponentActivity() {
                 val rights = graph.rights()
                 if (!rights.allFiles) add(MissingRight.FILES)
                 if (GuppyAccessibilityService.instance.value == null) add(MissingRight.INPUT)
+                if (!NoticeListener.isAccessGranted(this@AdminActivity)) add(MissingRight.NOTICES)
                 if (!rights.projectMedia) add(MissingRight.CAPTURE)
+                if (!graph.control.canSetNight) add(MissingRight.DARK)
             },
         )
     }
@@ -194,11 +206,8 @@ class AdminActivity : ComponentActivity() {
     private val actions = object : AdminActions {
         override fun close() = finish()
 
-        override suspend fun saveDevice(room: String, number: String, teacher: Boolean) = save {
-            val problems = graph.editor.setDevice(room, number, teacher)
-            if (problems.isEmpty()) graph.state.resetsAtBoot = !teacher
-            problems
-        }
+        override suspend fun saveDevice(room: String, number: String, teacher: Boolean) =
+            save { graph.editor.setDevice(room, number, teacher) }
 
         override suspend fun saveWifi(ssid: String, password: String?, hidden: Boolean) = save {
             val problems = graph.editor.setWifi(ssid, password, hidden)
@@ -265,12 +274,15 @@ class AdminActivity : ComponentActivity() {
         /** Opens the page of Android on which the admin can give the right. */
         override fun askRight(right: MissingRight) {
             graph.openSettingsForAdmin()
-            if (right == MissingRight.INPUT) graph.returnWhenHelpIsOn()
+            val switch = when (right) {
+                MissingRight.INPUT -> GuidedSwitch.REMOTE_CONTROL
+                MissingRight.NOTICES -> GuidedSwitch.NOTIFICATIONS
+                else -> null
+            }
+            switch?.let(graph::returnWhenOn)
             startActivity(
-                when (right) {
-                    MissingRight.FILES -> Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", packageName, null))
-                    else -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                },
+                switch?.open(this@AdminActivity)
+                    ?: Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", packageName, null)),
             )
         }
 

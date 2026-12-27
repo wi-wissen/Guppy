@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "kiosk": {
+    "enabled": true,
+    "web_apps": [
+      "https://Anton.app"
+    ]
+  }
+}

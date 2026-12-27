@@ -9,7 +9,7 @@ web/src/installer/release.ts reads. A candidate that is older than the stable ve
 For the updates of the app it also writes app/stable.json and app/testing.json (android/app/API.md). A tablet
 on "testing" gets the stable version when that is newer.
 
-    site_releases.py --repo wi-wissen/guppy --site web/dist --url https://wi-wissen.github.io/Guppy/
+    site_releases.py --repo wi-wissen/guppy --site web/dist --url https://guppy.wi7.net/
 """
 
 import argparse

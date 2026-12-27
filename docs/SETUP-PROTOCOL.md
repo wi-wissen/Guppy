@@ -8,7 +8,10 @@ Everything runs in the ADB shell (uid 2000). Protocol version: 1.
 The commands of the specification, in this order: `dumpsys account`, `pm list users`,
 `dpm list-owners`; install the APK; `dpm set-device-owner APP/.admin.AdminReceiver`;
 `cmd appops set APP PROJECT_MEDIA allow`; `cmd appops set APP MANAGE_EXTERNAL_STORAGE allow`;
-`pm grant APP android.permission.WRITE_SECURE_SETTINGS`.
+`pm grant APP android.permission.WRITE_SECURE_SETTINGS`;
+`cmd notification allow_listener APP/.notices.NoticeListener`.
+The last one lets the app read the notifications of the apps a school allows (`notifications` in `android.json`). The setup
+goes on if it fails; `settings get secure enabled_notification_listeners` shows whether it worked. The others must hold.
 A retry must accept a step that is already done (APP is already device owner).
 For some seconds after a start, Android 16 refuses `dpm set-device-owner` with "there are already some accounts"
 although `dumpsys account` lists none (seen on an emulator, API 36). Repeat the command for up to 30 seconds.
@@ -64,6 +67,7 @@ There is no shell in this setup, so the app takes the rights itself:
 | --- | --- |
 | `PROJECT_MEDIA`, `MANAGE_EXTERNAL_STORAGE`, `WRITE_SETTINGS` | The device owner sets these app-ops for itself with `AppOpsManager.setMode(String, …)`, reads them back, and does so again at every start and in the device test. Nothing but these three, only for its own package |
 | accessibility service | A person: the app opens Android's list, there "Guppy: remote control", the switch, "Allow". The app comes back by itself. Required, see [Switches](#switches) |
+| access to notifications | A person: the app opens Android's page for it, there "Allow notification access" and "Allow". Required too |
 | `WRITE_SECURE_SETTINGS` | Not available: `setPermissionGrantState` refuses it. Guppy therefore cannot turn its accessibility service on again after somebody has turned it off |
 
 `setMode` is a system API: not in the SDK, but on Google's list of interfaces any app may call (`sdk,system-api` for
@@ -84,16 +88,17 @@ would need 3,400 to 3,800 bytes, and it holds 2,900 (measured; 30 tablets: 1,400
 
 What only a person can switch on is required, on pupil and teacher tablets, over USB as with a QR code. After the finish the
 home screen shows nothing but the page "Almost done" with the missing switch until it is on. Back, home and a restart lead to
-the same page, no kiosk is in force, and Android's settings are open for it. When the last switch is on, the app comes
-back by itself and the start screen appears. "Device setup" with the admin password stays reachable from the page, for the
+the same page, no kiosk is in force, and Android's settings are open for it. After each switch the app comes back by itself, and
+after the last one the start screen appears. "Device setup" with the admin password stays reachable from the page, for the
 Wi-Fi and for removing the management: a tablet whose maker refuses a switch can be given back, not used.
 
 | Name in `missing_switches` | Switch |
 | --- | --- |
 | `remote_control` | accessibility service "Guppy: remote control". Over USB the app switches it on itself |
+| `notifications` | access to notifications. Over USB the installer switches it on before the finish: `cmd notification allow_listener APP/.notices.NoticeListener`. The app cannot do it itself |
 
 This holds only for the setup. If a switch is lost later, the tablet goes on working and says so on the start screen; the
-teacher sees "Remote control off", and "Device setup" leads to the switch. Tablets that were set up before this rule
+teacher sees "Remote control off", and "Device setup" leads to the switch. The start screen names missing notifications only where the school allows an app to notify. Tablets that were set up before this rule
 are not asked. A further switch is one entry in `GuidedSwitch`; every tablet set up from then on asks for it.
 
 ## Status
@@ -135,3 +140,25 @@ Output: `Broadcast completed: result=<code>, data="<json>"`.
 - `result=0`: the receiver did not run, or the setup is already finished (then `status` fails too).
 
 After a successful finish the provider and the receiver are disabled.
+
+## Adding rights
+
+A tablet that is set up can get missing rights over USB without a new setup. After a QR setup this is
+`WRITE_SECURE_SETTINGS`, without which there is no dark design; a tablet that was set up before Guppy showed notifications lacks the
+access to them as well. An admin turns on "Allow USB debugging" in "Device setup",
+which holds until the next restart. The installer then
+
+1. sees that Guppy is the device owner and that `content://io.github.wi_wissen.goldfish.setup/status` gives no answer: the
+   setup is finished,
+2. reads the four rights of "Checks and rights" from Android (`dumpsys package`, `cmd appops get`,
+   `settings get secure enabled_notification_listeners`),
+3. gives only the missing ones and reads them again, for up to five seconds: Android 16 notes the access to notifications a moment
+   later,
+4. waits twelve seconds, because Android stores a new right only some seconds later, and restarts the tablet with
+   `svc power reboot`, also if nothing was missing. With the start the app locks USB debugging again.
+
+Between the start and the moment the app applies its rules, adb is still open, but only to a computer that was allowed for
+good: therefore the page asks not to tick "Always allow from this computer". In a kiosk Android may not show its question
+(not measured), so the kiosk has to end first.
+
+It installs nothing, sends no file and does not call the finish. A pupil tablet is emptied by the restart, as by every one.

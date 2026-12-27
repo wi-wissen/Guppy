@@ -1,20 +1,28 @@
 package io.github.wi_wissen.goldfish
 
 import android.app.ActivityManager
+import android.app.DownloadManager
 import android.app.WallpaperManager
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.Uri
 import android.os.SystemClock
 import android.os.Build
+import android.view.inputmethod.InputMethodManager
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.NetworkCheck
+import io.github.wi_wissen.goldfish.config.LookColor
+import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.files.SignInAnswer
+import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.reset.ResetAttempts
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -50,6 +58,7 @@ class E2eReceiver : BroadcastReceiver() {
                     "$x,$y=%06x".format(frame.pixels[frame.height * y / 8 * frame.width + frame.width * x / 8] and 0xffffff)
                 }
             } ?: "nothing"
+            "school_is_mobile" -> graph.schoolSockets.transports = listOf(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)
             "network" -> return NetworkCheck.run()
             "wallpaper" -> WallpaperManager.getInstance(graph.context) // as an app of a pupil could
                 .setBitmap(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) })
@@ -62,13 +71,23 @@ class E2eReceiver : BroadcastReceiver() {
             }
             "display_pixel" -> return GuppyAccessibilityService.instance.value?.takePicture(intent.getIntExtra("display", 0))
                 ?.let { "%08x".format(it.pixels[it.height / 2 * it.width + it.width / 8]) }
-            "desktop" -> graph.desktop.choose(intent.getBooleanExtra("on", true)) // an emulator has a keyboard
             "aids" -> {
                 intent.getStringExtra("scale")?.let { graph.control.setFontScale(it.toFloat()) }
                 graph.control.setMagnification(intent.getBooleanExtra("magnify", false))
                 return "${graph.control.canSetAids} ${graph.control.fontScale} ${graph.control.isMagnificationOn}"
             }
+            "home" -> { // a folder with this app and nothing else, or without an app the start screen as before
+                val app = intent.getStringExtra("package")
+                val folder = JSONObject().put("folder", "E2E").put("items", JSONArray(listOf(app)))
+                val content = JSONObject().put("version", 1).put("kiosk", JSONObject().put("enabled", false).put("packages", JSONArray(listOfNotNull(app))))
+                if (app != null) content.put("home", JSONObject().put("grid", JSONArray(listOf(folder))).put("all_apps", false))
+                graph.config.take(mapOf(ConfigFile.ANDROID to content.toString().toByteArray()), null, null)
+                graph.applySettings()
+            }
+            "desktop" -> graph.desktop.choose(intent.getBooleanExtra("on", true)) // an emulator has a keyboard
             "gaps" -> return graph.settingsGaps().toString()
+            "label" -> return graph.context.packageManager.let { it.getApplicationInfo(intent.getStringExtra("package")!!, 0).loadLabel(it).toString() }
+            "shortcuts" -> return graph.shortcuts.all().map { (app, those) -> "$app=${those.first().label}" }.joinToString(";")
             "admin" -> graph.settingsGuard.open() // the first thing after the sign-in of an admin
             "memory" -> { // in MB, after a cleanup of its own
                 repeat(2) {
@@ -86,18 +105,34 @@ class E2eReceiver : BroadcastReceiver() {
                 return "ok"
             }
             "repair" -> graph.startRepair() // as if an admin had signed in
+            "lose_home" -> { // as if Android had closed the page that began the lock task mode
+                val tasks = graph.context.getSystemService(ActivityManager::class.java).appTasks
+                return tasks.filter { it.taskInfo?.baseActivity?.className == HomeActivity::class.java.name }.onEach { it.finishAndRemoveTask() }.size.toString()
+            }
+            "notices" -> return graph.notices.run { "card=${card.value?.text} list=${list.value.map { it.text }} bound=${NoticeListener.instance.value != null}" }
+            "notice" -> { // as a tap on the newest one, or on one of its buttons
+                val notice = graph.notices.list.value.firstOrNull() ?: return "none"
+                val at = intent.getIntExtra("action", -1)
+                if (at < 0) graph.notices.open(notice) else graph.notices.press(notice, notice.actions[at])
+            }
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()
+            "download" -> graph.context.getSystemService(DownloadManager::class.java)
+                .enqueue(DownloadManager.Request(Uri.parse("http://10.0.2.2:1/")).setTitle(intent.getStringExtra("text")))
+            "copy" -> graph.context.getSystemService(ClipboardManager::class.java)
+                .setPrimaryClip(ClipData.newPlainText(null, intent.getStringExtra("text")))
+            // Android tells it only to the app in front.
+            "clipboard" -> return graph.context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString() ?: "empty"
+            // The language of the keyboard and the one of the tablet.
+            "keyboard" -> return "${graph.context.getSystemService(InputMethodManager::class.java).currentInputMethodSubtype?.run { languageTag.ifEmpty { locale } }} " +
+                graph.context.resources.configuration.locales[0].toLanguageTag()
             "day_before" -> graph.state.sessionBegan = graph.bootCount() to SystemClock.elapsedRealtime() - 86_400_000L
             "crashed_resets" -> { // as if the app had died in every reset since the start
                 graph.state.resetAttempts = ResetAttempts(graph.bootCount(), ResetController.MAX_ATTEMPTS)
                 graph.state.lastResetBoot = -1
             }
-            "kiosk" -> {
-                graph.kiosk.startTemporary(intent.getStringExtra("package")!!.split(','), intent.getIntExtra("minutes", 5))
-                graph.showHome()
-            }
+            "kiosk" -> graph.startKiosk(intent.getStringExtra("package")!!.split(','), intent.getIntExtra("minutes", 5))
             "kiosk_always" -> { // as an admin does; without packages it ends
                 val packages = intent.getStringExtra("package")?.split(',').orEmpty()
                 check(graph.editor.setKiosk(packages.isNotEmpty(), packages).isEmpty())
@@ -113,10 +148,15 @@ class E2eReceiver : BroadcastReceiver() {
                 intent.getStringExtra("user")!!,
                 intent.getStringExtra("password")!!.toCharArray(),
             ).let { if (it is SignInAnswer.Refused) graph.context.resources.getResourceEntryName(it.text) else null }
-            "sign_out" -> return if (graph.files.signOut()) null else "busy"
+            "sign_out" -> return if (graph.signOut()) null else "busy"
             "unsaved" -> return graph.files.uploads.unsaved.value.let { "${it.waiting} ${it.failed} ${it.problem} lost=${graph.files.uploads.lost.value}" }
             "look" -> return graph.files.look.value?.let { "${it.account.style} ${it.wallpaper}" }
             "settings" -> graph.context.startActivity(Intent(graph.context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            // What the person wants, what Guppy shows, and what every thread with our code is doing, if one of them waits.
+            "look_state" -> return "${graph.look.choice.value} | ${graph.look.current.value} | reset ${graph.reset.status.value} | " +
+                Thread.getAllStackTraces().filterValues { calls -> calls.any { "goldfish" in it.className } }.entries
+                    .joinToString(" # ") { (thread, calls) -> "${thread.name} ${thread.state}: " + calls.take(9).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" } }
+            "choose_color" -> graph.look.change { it.with(LookColor.Seed(intent.getStringExtra("color")!!.toInt(16))) }
             "choose_picture" -> graph.look.change { it.withWallpaper(intent.getStringExtra("id")!!) }
             // The picture behind the apps, and the colour Android takes from it for them (from Android 12 on).
             "theme" -> return "${graph.state.systemWallpaper} " +
@@ -168,6 +208,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("swiped", E2eFieldActivity.swiped)
             .put("shown_pixel", graph.pupil.service.value?.shown?.value?.frame?.let { "%08x".format(it.pixels[it.pixels.size / 2]) })
             .put("usb", prefs(graph.context).getString("usb_evidence", ""))
+            .put("usb_opened", BuildHooks.usbOpened)
             .toString()
     }
 

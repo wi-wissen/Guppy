@@ -6,7 +6,7 @@ The interface to the installer is `docs/SETUP-PROTOCOL.md`.
 
 The app looks for its own updates at `<base>/stable.json` or `<base>/testing.json`, chosen by `updates`
 in `device.json`. `<base>` is the Gradle property `guppyUpdateBase`
-(default `https://wi-wissen.github.io/Guppy/app`). A static file instead of the GitHub API, because
+(default `https://guppy.wi7.net/app`). A static file instead of the GitHub API, because
 GitHub limits requests per address and a whole school shares one.
 
 ```json
@@ -47,3 +47,70 @@ debug key. `debug` works too. Only these two contain `.E2eReceiver`, and it answ
 | `apps.AppUpdater` | listed apps and the app itself |
 | `store.ConfigStore` | the configuration in force, encrypted |
 | `capture.ScreenCapture` | recording of the screen |
+| `webapp.WebAppWindows` | the windows of websites: opens them, closes them, deletes their data |
+
+## Websites in windows of their own
+
+A bookmark opens in `WebAppActivity`, one window for each website, with Android's WebView. A custom tab or an
+installed PWA of Chrome would not keep anybody on the website. On a teacher tablet it opens in the browser, unless
+`android.json` says `"open": "window"`.
+
+The window has no controls. Android's back gesture leads through the pages and at the first one to the start screen.
+Pulling down where the page does not scroll loads it again (or F5). The status bar has the website's `theme-color`; while the
+first page loads, icon and name are shown.
+
+**What opens** (`SiteRules`): pages of the bookmark's host and of the `hosts` in `android.json`, each with its
+subdomains; `www.` counts as the website itself. Everything else shows a note: links, redirects, scripts, new windows,
+forms, `intent:` and other schemes.
+
+- **Pictures, scripts, styles and data** load from anywhere. Websites get them from other servers, and blocking them
+  would break nearly every one.
+- **Frames**: the page may show any frame, such as a video or a captcha. A tap inside a frame of another website opens
+  only listed websites, otherwise the frame would be a small browser.
+- Android asks about a page in three places, and none sees everything: before a navigation (not for POST), at the
+  request (not after a redirect), when a page starts. All three ask `SiteRules`. A form whose redirect (307) leads to
+  another website can reach that server; the window leaves the page at once.
+- No access to files and content of the tablet, no JavaScript interface, no mixed content, Safe Browsing on. An
+  invalid certificate is never passed over.
+
+**The process `:web`** holds the windows and WebView, apart from the device owner's part. The reset closes the windows,
+ends the process and deletes its folders. If something is left, the tablet stays closed, as with files. Signing
+out of "Meine Dateien" deletes them too.
+
+**Web filter**: the lists for Chrome also go into the managed configuration of this app, as `com.android.browser:URLBlocklist`
+and `…URLAllowlist`. The windows check pages and frames against them at once. A newer WebView obeys them by itself as
+well (seen with 133, not with 83). **Internet block**: a VPN for all apps, so it holds here without more.
+
+**Downloads** go to "Downloads", with the cookies of the server that asked for them and of no other. **Uploads** use Android's
+file dialog, which also shows the drives.
+
+**Icons** come once from the website's manifest or touch icon and are decoded in a process without rights
+(`IconDecoder`, at most 700 KB and 4096 pixels). The order: the manifest's maskable icon, its others, the
+touch icon, the small ones. Without one the start screen shows a letter on the website's colour. They stay after a reset.
+
+What does not work, so that `"open": "browser"` is better: signing in with Google (Google refuses WebView), passkeys,
+printing, web push, PDFs inside a page (downloaded instead), files a page makes itself (`blob:`) and downloads that answer
+a form. Camera, microphone and location are refused on purpose: Guppy manages the tablet and holds no such rights. A photo is taken with the camera app and then
+chosen. For camera, microphone, Google and `blob:` the window says so and offers the browser, but not in the kiosk; about
+printing, passkeys and web push Android tells an app nothing.
+
+**An old WebView**: Guppy's own rules hold with any version (tested with 83, of 2020). Websites and their security need a
+recent one, so the device test shows the version and wants 120 or newer. While Android updates it, or if it is missing, the
+window says that websites cannot be shown.
+
+## Notifications
+
+`notices/NoticeListener` is Android's way to read the notifications of other apps. It works only after somebody has allowed
+it: `cmd notification allow_listener io.github.wi_wissen.goldfish/.notices.NoticeListener` over USB, or the switch on
+Android's page (`ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS`). A device owner cannot allow it by itself.
+
+- `NoticeListener.isAccessGranted(context)`: is the switch on? `NoticeListener.instance`: not null while Android has the
+  service connected. That may end for a moment, for example with an update, so ask the first one for a missing right.
+- `AppGraph.notices` holds what is shown: `card` for some seconds above every app, `list` for the rest of the session.
+  Contents are only in the memory, never in the log, a file or the classroom protocol. The teacher sees the card if it is
+  on the screen that is being watched, as everything else.
+- Only apps with `"notifications": true`, and in the kiosk only its apps. No card over the lock page, the teacher's
+  screen in full or a reset. A sign-out and a reset remove everything, also at Android. Teacher tablets show nothing here.
+- Android's levels: "default" and "high" bring a card and a sound, "low" only a place in the list, "min" nothing.
+  A button that wants a written answer is left out; the app itself has a field for it.
+- From Android 13 on every other app loses the right to notify, except those that can set an alarm or a timer.
