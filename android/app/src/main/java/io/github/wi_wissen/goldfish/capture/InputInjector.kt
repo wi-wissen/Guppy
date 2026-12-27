@@ -37,6 +37,7 @@ class InputInjector(private val service: AccessibilityService) {
     private var touching = 0
     private var touches = 0
     private var waitingTouches = 0
+    private var touchedAt = -FIELD_MAX_MS
 
     private val target = TapTarget(service)
     private val search = Executors.newSingleThreadExecutor { Thread(it, "tap-target").apply { isDaemon = true } }
@@ -57,8 +58,8 @@ class InputInjector(private val service: AccessibilityService) {
                 is RemoteInput.LongPress -> tap(event.x, event.y, LONG_PRESS_MS, AccessibilityAction.ACTION_LONG_CLICK)
                 is RemoteInput.Swipe -> gesture(event.points.map { it.x to it.y }, event.points.last().atMs)
                 is RemoteInput.Scroll -> scroll(event)
-                is RemoteInput.Text -> inOrder { text(event.text) }
-                is RemoteInput.Key -> inOrder { key(event) }
+                is RemoteInput.Text -> inOrder { onceThereIsAField { text(event.text) } }
+                is RemoteInput.Key -> inOrder { if (event.key in EVERYWHERE) key(event) else onceThereIsAField { key(event) } }
             }
         }
     }
@@ -72,6 +73,24 @@ class InputInjector(private val service: AccessibilityService) {
     private fun nextAction() {
         while (!settling && touching == 0) (actions.poll() ?: return)()
     }
+
+    /** A tap brings a text field to life only after a moment. What was typed right behind it would be lost, or go to the field before. */
+    private fun onceThereIsAField(action: () -> Unit) {
+        val since = SystemClock.uptimeMillis() - touchedAt
+        if (since < FIELD_MIN_MS || since < FIELD_MAX_MS && !hasField()) {
+            settling = true
+            main.postDelayed({
+                settling = false
+                onceThereIsAField(action)
+                nextAction()
+            }, FIELD_LOOK_MS)
+        } else {
+            action()
+        }
+    }
+
+    private fun hasField() =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && service.inputMethod?.currentInputConnection != null || focused() != null
 
     private fun settle(node: AccessibilityNodeInfo, length: Int) {
         settling = true
@@ -131,6 +150,7 @@ class InputInjector(private val service: AccessibilityService) {
     private fun finished(number: Int) {
         if (touching != number) return
         touching = 0
+        touchedAt = SystemClock.uptimeMillis()
         nextAction()
     }
 
@@ -326,6 +346,10 @@ class InputInjector(private val service: AccessibilityService) {
         const val SEARCH_MS = 150L
         const val SEARCH_AFTER_PRESS_MS = 50L
         const val LOST_MS = 2_000L
+        const val FIELD_MIN_MS = 100L
+        const val FIELD_MAX_MS = 800L
+        const val FIELD_LOOK_MS = 40L
+        val EVERYWHERE = setOf(SpecialKey.BACK, SpecialKey.HOME, SpecialKey.RECENTS)
         const val TAG = "GuppyTap" // "setprop log.tag.GuppyTap DEBUG" tells how long the search takes
         const val MIN_MS = 20L
         const val SCROLL_DP = 90
