@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
@@ -38,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -79,7 +79,7 @@ fun WebAppScreen(state: WebAppState, actions: WebAppActions, messages: SnackbarH
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(actions.back) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.web_back)) }
+                IconButton(actions.back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.web_back)) }
                 state.icon?.let { Image(it, null, Modifier.padding(start = 4.dp).size(28.dp)) }
                 Text(
                     state.name,
@@ -130,10 +130,11 @@ private fun SignInDialog(host: String, actions: WebAppActions) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.web_sign_in_text, host))
-                OutlinedTextField(user, { user = it }, label = { Text(stringResource(R.string.files_user)) }, singleLine = true, keyboardOptions = KeyboardOptions(autoCorrectEnabled = false))
+                OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.files_user)) }, singleLine = true, keyboardOptions = KeyboardOptions(autoCorrectEnabled = false))
                 OutlinedTextField(
                     password,
                     { password = it },
+                    Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.wifi_password)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
