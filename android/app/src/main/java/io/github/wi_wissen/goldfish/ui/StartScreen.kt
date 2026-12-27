@@ -2,6 +2,7 @@ package io.github.wi_wissen.goldfish.ui
 
 import android.content.res.Configuration
 import android.graphics.BlurMaskFilter
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -127,6 +128,8 @@ data class StartState(
     val kiosk: Boolean = false,
     val kioskUntil: String? = null,
     val lockMissing: Boolean = false,
+    /** The accessibility service was on once and is off now. */
+    val helpMissing: Boolean = false,
     val classroom: Boolean = false,
     /** "Meine Dateien" is set up. */
     val files: Boolean = false,
@@ -342,8 +345,17 @@ private fun KioskMark(until: String?, actions: StartActions, reset: () -> Unit) 
     }
 }
 
+/** What an admin has to put right on this device. */
 @Composable
-internal fun LockMissing(onSet: () -> Unit, modifier: Modifier) {
+internal fun Notices(state: StartState, actions: StartActions, modifier: Modifier) {
+    if (state.lockMissing) Notice(R.string.start_lock_required, R.string.start_lock_set, actions.setLock, modifier)
+    if (state.helpMissing) Notice(R.string.start_help_missing, R.string.admin_title, actions.admin, modifier)
+}
+
+private val StartState.notices get() = listOf(lockMissing, helpMissing).count { it }
+
+@Composable
+private fun Notice(@StringRes text: Int, @StringRes button: Int, onClick: () -> Unit, modifier: Modifier) {
     Surface(
         modifier.fillMaxWidth().padding(horizontal = 24.dp),
         color = MaterialTheme.colorScheme.tertiaryContainer,
@@ -351,8 +363,8 @@ internal fun LockMissing(onSet: () -> Unit, modifier: Modifier) {
         shape = MaterialTheme.shapes.extraLarge,
     ) {
         Row(Modifier.padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.start_lock_required), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Button(onSet, ButtonDefaults.shapes()) { Text(stringResource(R.string.start_lock_set)) }
+            Text(stringResource(text), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Button(onClick, ButtonDefaults.shapes()) { Text(stringResource(button)) }
         }
     }
 }
@@ -366,7 +378,7 @@ private class Place(val tile: StartTile, val open: () -> Unit) {
 private fun Grid(places: List<Place>, settings: Place?, state: StartState, actions: StartActions, columns: Int, gap: Dp, showAll: () -> Unit, modifier: Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val lines = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() } * 2
-        val rows = ((maxHeight - HANDLE - if (state.lockMissing) NOTICE else 0.dp) / (ICON_SIZE + 8.dp + lines + gap)).toInt().coerceAtLeast(1)
+        val rows = ((maxHeight - HANDLE - NOTICE * state.notices) / (ICON_SIZE + 8.dp + lines + gap)).toInt().coerceAtLeast(1)
         val pages = withSettings(places, settings, columns * rows)
         val pager = rememberPagerState { pages.size }
         // A few stand at the bottom, within reach. Full pages all begin at the same height.
@@ -382,7 +394,7 @@ private fun Grid(places: List<Place>, settings: Place?, state: StartState, actio
                     )
                 }
             }
-            if (state.lockMissing) LockMissing(actions.setLock, Modifier.padding(bottom = 8.dp))
+            Notices(state, actions, Modifier.padding(bottom = 8.dp))
             HorizontalPager(pager, (if (pages.size > 1) Modifier.weight(1f) else Modifier).fillMaxWidth()) { at ->
                 Column(if (pages.size > 1) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
                     pages[at].chunked(columns).forEach { row ->
