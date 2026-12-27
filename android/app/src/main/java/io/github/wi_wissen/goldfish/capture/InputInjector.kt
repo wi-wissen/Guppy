@@ -115,7 +115,9 @@ class InputInjector(private val service: AccessibilityService) {
     private fun withoutKeys(event: RemoteInput.Key) {
         when (event.key) {
             SpecialKey.ENTER -> focused()?.let {
-                if (it.isMultiLine) insert("\n") else it.performAction(AccessibilityAction.ACTION_IME_ENTER.id)
+                if (it.isMultiLine) insert("\n") else it.performAction(AccessibilityAction.ACTION_IME_ENTER.id).also { done ->
+                    android.util.Log.i("GuppyE2e", "probe enter: $done, length=${it.text?.length}, actions=${it.actionList.map { action -> action.id }}")
+                }
             }
             SpecialKey.BACKSPACE -> editFocused { content, start, end ->
                 val from = if (start == end) before(content, start) else start
@@ -159,13 +161,17 @@ class InputInjector(private val service: AccessibilityService) {
 
     /** [edit] gets the text and the selection and returns the new text and the place of the cursor. */
     private fun editFocused(edit: (String, Int, Int) -> Pair<String, Int>) {
+        val any = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        android.util.Log.i("GuppyE2e", "probe edit: focus=${any?.className} editable=${any?.isEditable} password=${any?.isPassword} hint=${any?.isShowingHintText} length=${any?.text?.length} content=${any?.content()?.length} selection=${any?.textSelectionStart}..${any?.textSelectionEnd}")
         val node = focused() ?: return
         // A password field hands out dots instead of its text: writing them back would destroy it.
         if (node.isPassword && node.content().isNotEmpty()) return
         val (start, end) = node.selection()
         val (text, cursor) = edit(node.content(), start, end)
         val value = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
-        if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value)) node.select(cursor, cursor)
+        val set = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value)
+        android.util.Log.i("GuppyE2e", "probe set ${text.length}: $set")
+        if (set) node.select(cursor, cursor)
     }
 
     private fun page(action: Int) {

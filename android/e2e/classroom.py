@@ -195,6 +195,16 @@ def reaches(address, port):
     return "yes" in shell(f"su 2000 sh -c 'nc -w 4 -z {address} {port} && echo yes' 2>&1")
 
 
+def probe(command):
+    print(f"probe {command}", *("      " + line[:300] for line in shell(command).splitlines()[:25]), sep="\n", flush=True)
+
+
+for command in ("cmd wifi status", "ip -4 addr", "ip route show table all | grep -v local", "ip rule", "toybox --version", "nc --help",
+                "su 2000 sh -c 'nc -w 4 -z 10.0.2.2 5037; echo rc $?'", "su 2000 sh -c 'nc -w 4 10.0.2.2 5037 </dev/null; echo rc $?'",
+                "su 2000 sh -c 'nc -w 4 1.1.1.1 443 </dev/null; echo rc $?'", "nc -w 4 1.1.1.1 443 </dev/null; echo root rc $?",
+                "su 2000 sh -c 'nc -w 4 10.0.2.3 53 </dev/null; echo rc $?'", "su 2000 sh -c 'ping -c 1 -W 3 10.0.2.2'", "dumpsys connectivity | grep -E 'NetworkAgentInfo|Active default' | cut -c1-280",
+                "dumpsys wifi | grep -E 'mWifiInfo|Wi-Fi is|curState' | cut -c1-280"):
+    probe(command)
 control = Control()
 if not check("the tablet lets the school key in and proves its name", until(lambda: control.state, 30)):
     control.process.kill()
@@ -261,6 +271,8 @@ if check("a click opens the device setup", tap_button()):
         view.key(ord(letter))
     view.key(0xFF0D)
     check("keys arrive in the password field", until(lambda: inside("failed_logins") == before + 1), inside("failed_logins"))
+    probe("logcat -d -v brief -s GuppyE2e:I | grep probe")
+    probe("dumpsys input_method | grep -E 'mInputShown|mServedView|mCurFocusedWindow'")
     view.key(0xFF1B)
     view.key(0xFF1B)
     check("Esc is back", until(lambda: on_top("HomeActivity")))
