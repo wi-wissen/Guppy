@@ -16,8 +16,7 @@ jobs:
     steps:
       - run: |
           gh run download 52105313045 --repo "$GITHUB_REPOSITORY" --name emulator-30-5 --dir out
-          ls -l out
-          echo "=== live"; grep -v "ActivityTaskManager" out/logcat-live.txt | tail -400 | cut -c1-220
-          echo "=== vpn"; grep -iE "vpn|InternetBlock|tun0|internet block|proxy|NetworkAgent.*VPN" out/logcat-end.txt | tail -200 | cut -c1-260
+          echo "=== live"; cat out/logcat-live.txt | cut -c1-250
+          echo "=== window"; awk '$2>="12:11:20" && $2<"12:12:26"' out/logcat-end.txt | grep -E "wifi|Wifi|WIFI|Guppy|goldfish|ConnectivityService|NetworkMonitor|IpClient|Dhcp|netd|DnsResolver|wpa|IpReach|Validat" | grep -v KeyStore | cut -c1-330 | head -400
         env:
           GH_TOKEN: ${{ github.token }}
