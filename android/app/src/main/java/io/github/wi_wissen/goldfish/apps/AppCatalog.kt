@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
+import android.provider.CallLog
+import android.provider.ContactsContract
 import android.provider.Settings
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
@@ -39,9 +41,13 @@ class AppCatalog(private val context: Context) {
 
     /**
      * What the start screen offers is what a pupil can leave something in, so the reset empties
-     * the same list, and every browser.
+     * the same list, and every browser. Contacts and the call list are not in the apps that show them, but in stores of
+     * their own.
      */
-    fun emptiedPackages(): List<String> = (browsers() + offered()).distinct()
+    fun emptiedPackages(): List<String> = (browsers() + offered() + stores()).distinct()
+
+    private fun stores(): List<String> = listOf(ContactsContract.AUTHORITY, CallLog.AUTHORITY)
+        .mapNotNull { packages.resolveContentProvider(it, 0)?.packageName }
 
     fun browsers(): List<String> = query(
         Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")).addCategory(Intent.CATEGORY_BROWSABLE),
