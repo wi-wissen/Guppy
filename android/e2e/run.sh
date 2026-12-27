@@ -142,6 +142,7 @@ if until_ 40 set_owner; then ok "device owner"; else bad "device owner" "$answer
 sh_ cmd appops set $APP PROJECT_MEDIA allow
 sh_ cmd appops set $APP MANAGE_EXTERNAL_STORAGE allow
 sh_ pm grant $APP android.permission.WRITE_SECURE_SETTINGS
+sh_ cmd notification allow_listener $APP/.notices.NoticeListener
 answer=$(status)
 for right in device_owner project_media all_files secure_settings; do
     has "status: $right" "$answer" "\"$right\":true"
