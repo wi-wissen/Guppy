@@ -176,6 +176,23 @@ def tests():
                 lost += 1
                 hook("E2eDesktopReceiver", "open", package=TEST_APP)
         print(f"note  {lost} times above the app", flush=True)
+        def alive():
+            return shell(f"pidof {APP}").split()[:1]
+        living, plugged = alive(), 0
+        for number in range(int(os.environ.get("PLUG_ROUNDS", "0"))):
+            disconnect()
+            until(lambda: desktop().get("monitor") == -1, 20)
+            known = displays()
+            connect()
+            until(lambda: displays() - known, 20)
+            shell("input tap 300 500")  # Android notices an app that stands still only when it has something for it
+            hook("E2eDesktopReceiver", "open", package=TEST_APP)
+            until(lambda: desktop().get("monitor") not in (-1, None), 20)
+            monitor = desktop().get("monitor")
+            time.sleep(6)
+            plugged += 1
+        check(f"alive after {plugged} monitors", alive() == living, (living, alive()))
+        print(shell(f"dumpsys activity exit-info {APP} | grep -E 'reason=|description=' | head -12"), flush=True)
     hook("E2eReceiver", "reset")
     until(lambda: not asked("E2eReceiver").get("resetting", True), 120)
     check("after a reset the desktop is there again", lambda: "DesktopActivity" in top(monitor))
