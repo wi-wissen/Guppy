@@ -4,6 +4,7 @@
 #   GUPPY_APK, GUPPY_APK_NEXT  debug builds with the same signature, the second with a higher version code
 #   GUPPY_API                  API level of the emulator (default: asked from it)
 #   GUPPY_OUT                  directory for screenshots and logs (default: e2e-out)
+#   GUPPY_ONLY=internet-block  after the setup only the long measurement of internet_block.py, GUPPY_ROUNDS rounds
 #
 # Needs a fresh emulator without accounts and with "adb root" (images "default" or "google_apis").
 # Every check is counted; the script goes on after a failure and ends with 1 if there was one.
@@ -103,6 +104,18 @@ no_crash() {
     sh_ "logcat -d -v time" | grep -iE 'lowmemorykiller|lmkd|oom|has died|am_kill|libc *\(|DEBUG *\(' | tail -15 | cut -c1-240 | sed 's/^/      + /'
 }
 
+# with_python <script> [arguments...]: runs a script that prints the same lines, and counts them
+with_python() {
+    local answer wrong
+    answer=$(timeout "${LIMIT:-600}" python3 "$(dirname "$0")/$1" "${@:2}" 2>&1)
+    printf '%s\n' "$answer"
+    passed=$((passed + $(grep -c '^ok ' <<<"$answer")))
+    wrong=$(grep -c '^FAIL ' <<<"$answer")
+    if grep -q '^Traceback' <<<"$answer"; then wrong=$((wrong + 1)); fi
+    failed=$((failed + wrong))
+    [ "$wrong" -eq 0 ] || explain
+}
+
 timeout 180 adb wait-for-device
 until_ 180 booted
 API=${GUPPY_API:-$(sh_ getprop ro.build.version.sdk)}
@@ -197,6 +210,13 @@ hasnot "the status is closed" "$(status)" '"protocol"'
 has "the finish is closed" "$(finish)" 'result=0'
 check "start screen in front" until_ 30 on_top HomeActivity
 sleep 3; shot 03-start
+
+if [ "${GUPPY_ONLY:-}" = internet-block ]; then
+    say "How tight is the internet block?"
+    LIMIT=2400 with_python internet_block.py "$KEYS/school" e2e-01 "${GUPPY_ROUNDS:-50}"
+    complete=yes
+    exit
+fi
 
 say "Protection"
 has "no other installations" "$(timeout 60 adb install -r "$GUPPY_APK" 2>&1)" 'restrict|RESTRICT|Failure|failed'
@@ -300,18 +320,6 @@ has "a picture of the screen without a question" "$taken" '^true$'
 [ "$taken" = true ] || { shot 06-capture; explain; sh_ dumpsys media_projection | head -30; }
 sleep 2
 check "start screen in front again" until_ 20 on_top HomeActivity
-
-# with_python <script> [arguments...]: runs a script that prints the same lines, and counts them
-with_python() {
-    local answer wrong
-    answer=$(timeout 600 python3 "$(dirname "$0")/$1" "${@:2}" 2>&1)
-    printf '%s\n' "$answer"
-    passed=$((passed + $(grep -c '^ok ' <<<"$answer")))
-    wrong=$(grep -c '^FAIL ' <<<"$answer")
-    if grep -q '^Traceback' <<<"$answer"; then wrong=$((wrong + 1)); fi
-    failed=$((failed + wrong))
-    [ "$wrong" -eq 0 ] || explain
-}
 
 say "Classroom, after the restart"
 adb forward tcp:47100 tcp:47100 >/dev/null
