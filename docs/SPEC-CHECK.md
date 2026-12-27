@@ -95,7 +95,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Anforderung | | Beleg oder Grund |
 | --- | --- | --- |
 | Finden, Verbindung, Anmeldung, Ausweis, Kanäle | ✓ | `finding.py`: Avahi findet das Tablet im Emulator, auch nach einem Netzausfall; `AvahiTest`, `MdnsTest`, `SshTest`, `LinkInteropTest`. Ob ein echter Access Point Multicast durchlässt, zeigt erst der Gerätetest |
-| Schulnetz ohne Internet, daneben Mobilfunk | ✓ | zusätzlich, weil Android sonst alles über den Mobilfunk schickt; `two_networks.py` für Klassenraum, Netzlaufwerk (WebDAV) und Internetsperre. Im Emulator sind WLAN und Mobilfunk vertauscht. SMB und Schulserver nur in Tests ohne Android |
+| Schulnetz ohne Internet, daneben Mobilfunk | ✓ | zusätzlich, weil Android sonst alles über den Mobilfunk schickt; `two_networks.py` für Klassenraum und Netzlaufwerk (WebDAV), auch mit einem Namen, den nur das Schulnetz kennt. Im Emulator sind WLAN und Mobilfunk vertauscht. SMB und Schulserver nur in Tests ohne Android |
 | Felder und Befehle in Goldfish OS | ○ | Entwurf goldfish-os#7 mit Tests, nicht übernommen |
 | Aufnahme ohne Abfrage, keine ohne Lehrergerät | ✓ | `run.sh`, `classroom.py` „the recording has ended“ |
 | Ersatz durch Einzelbilder der Bedienungshilfe | ✓ | `pupil.py` „pictures come from the accessibility service“, ohne Frage an Schüler |
@@ -105,7 +105,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Wischen, langes Drücken | ✓ | `pupil.py`, `InputTranslatorTest` |
 | „Geräte-Einrichtung“ bleibt für Lehrergeräte unsichtbar | ≠ | zusätzlich, wegen des Admin-Passworts; `classroom.py` |
 | Bildschirm sperren | ✓ | `run.sh` „Lock page“, `classroom.py` |
-| Internet sperren, Schulnetz bleibt | ✓ | `classroom.py`, `internet_block.py`. Stirbt der Sperrprozess, ist das Netz bis zu 5 s offen; ein Web-Proxy im Schulnetz gilt als „nicht gesperrt“ |
+| Internet sperren, Schulnetz bleibt | ✓ | `classroom.py`, `internet_block.py`; `two_networks.py`: keine App umgeht die Sperre, indem sie sich an ein Netz bindet. Stirbt der Sperrprozess, ist das Netz bis zu 5 s offen; ein Web-Proxy im Schulnetz gilt als „nicht gesperrt“ |
 | Webfilter in Chrome, kein Inkognito | ✓ | `blocks.py`: Sperrliste und Erlaubnisliste wirken nach wenigen Sekunden; andere Browser pausieren so lange, weil sie die Liste nicht kennen. Inkognito ○, nur `BlocksTest` |
 | LocalSend sperren | ✓ | `blocks.py` mit einer Ersatz-App: wird geschlossen und öffnet nicht mehr |
 | USB-Speicher und Mediengeräte sperren | ✓ | `blocks.py` mit simuliertem Stick. Steckt schon einer, gilt die Sperre erst, wenn er weg ist, und das Tablet meldet es so. Mediengeräte ○ |
