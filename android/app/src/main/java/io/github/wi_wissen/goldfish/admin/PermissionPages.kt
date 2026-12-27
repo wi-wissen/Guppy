@@ -15,13 +15,15 @@ import java.util.Locale
 class PermissionPages(
     /** A text of that app by its name in the resources, in the language of the tablet. */
     private val text: (String) -> String?,
+    /** Titles of pages that are named in the manifest of that app only. */
+    private val labels: () -> Set<String> = { emptySet() },
 ) {
     private var known: Pair<Locale, Set<String>>? = null
 
     fun titles(): Set<String> {
         val language = Locale.getDefault()
         known?.takeIf { it.first == language }?.let { return it.second }
-        return (KEYS.mapNotNull(text).toSet() - setOfNotNull(text("app_name"))).also { known = language to it }
+        return (KEYS.mapNotNull(text).toSet() + labels() - setOfNotNull(text("app_name"))).also { known = language to it }
     }
 
     /**
@@ -52,7 +54,18 @@ class PermissionPages(
         ) + listOf("home", "browser", "assistant", "dialer", "sms", "emergency", "call_redirection", "call_screening", "notes")
             .map { "role_${it}_label" } // one page for each kind of default app
 
-        fun of(context: Context) = PermissionPages { key -> PACKAGES.firstNotNullOfOrNull { textOf(context, it, key) } }
+        fun of(context: Context) = PermissionPages(
+            { key -> PACKAGES.firstNotNullOfOrNull { textOf(context, it, key) } },
+            { PACKAGES.flatMap { labelsOf(context, it) }.toSet() },
+        )
+
+        /** "Security & privacy" has a second page for the quick settings. */
+        private fun labelsOf(context: Context, app: String): List<String> = try {
+            context.packageManager.getPackageInfo(app, PackageManager.GET_ACTIVITIES).activities.orEmpty()
+                .filter { ".safetycenter." in it.name }.map { it.loadLabel(context.packageManager).toString() }
+        } catch (_: PackageManager.NameNotFoundException) {
+            emptyList()
+        }
 
         private fun textOf(context: Context, app: String, key: String): String? = try {
             val resources = context.packageManager.getResourcesForApplication(app)
