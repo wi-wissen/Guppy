@@ -47,6 +47,7 @@ import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.drives.DriveFactory
 import io.github.wi_wissen.goldfish.files.FilesController
 import io.github.wi_wissen.goldfish.kiosk.KioskController
+import io.github.wi_wissen.goldfish.kiosk.Pin
 import io.github.wi_wissen.goldfish.kiosk.keepPupilHeld
 import io.github.wi_wissen.goldfish.reset.NewDay
 import io.github.wi_wissen.goldfish.reset.NewDayReceiver
@@ -225,6 +226,8 @@ class AppGraph(
         removeScreenLock = policies::removeScreenLock,
         ownPackage = context.packageName,
     )
+    val pin = Pin()
+
     /** The tablet was emptied. The start screen begins the new session, even if it opens only after the reset. */
     val newSession = MutableStateFlow(false)
     private val power = context.getSystemService(PowerManager::class.java)

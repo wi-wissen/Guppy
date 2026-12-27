@@ -31,6 +31,9 @@ data class ScreenRule(
 
     /** The home screen shows a page that must not be left. */
     val held: Boolean get() = screenLocked || showing
+
+    /** Nothing but the home screen may be in front. */
+    val shut: Boolean get() = held || covered
 }
 
 /**
@@ -83,6 +86,13 @@ class KioskController(
 
     @Synchronized
     fun setCovered(covered: Boolean) = update(rule.value.copy(covered = covered))
+
+    /** Ends the lock task mode without the page that began it. Android closes the pages it held. */
+    @Synchronized
+    fun release() {
+        control.setLockTask(emptySet(), 0)
+        update(rule.value)
+    }
 
     /** Ends everything, before the app gives up managing the tablet. */
     @Synchronized
