@@ -184,11 +184,16 @@ def show(seconds):
     return process
 
 
-def middle_pixel():
+def pixel(x, y):
+    """x and y in sixths of the screen."""
     data = adb("exec-out", "screencap", raw=True)
     width, height, _, _ = struct.unpack("<IIII", data[:16])
-    at = 16 + (height // 2 * width + width // 2) * 4
+    at = 16 + (height * y // 6 * width + width * x // 6) * 4
     return tuple(data[at:at + 3])
+
+
+def middle_pixel():
+    return pixel(3, 3)
 
 
 last_answer = ""
@@ -274,12 +279,16 @@ if check("the test page is open", until(lambda: on_top("E2eFieldActivity"))):
     check("fast typing arrives in a password field", until(lambda: inside("sent") == "Fast-typed 42"), inside("sent"))
     if inside("sent") != "Fast-typed 42":
         print(shell("uiautomator dump /sdcard/ui.xml >/dev/null; grep -o 'class=[^>]*EditText[^>]*' /sdcard/ui.xml; rm /sdcard/ui.xml")[:600])
-    view.key(0xFF1B)
-    view.key(0xFF1B)
-    check("Esc is back", until(lambda: not on_top("E2eFieldActivity")))
+    # The first one closes the keyboard, and Android ignores one that comes while it is closing.
+    for _ in range(5):
+        view.key(0xFF1B)
+        time.sleep(2)
+        if not on_top("E2eFieldActivity"):
+            break
+    check("Esc is back", not on_top("E2eFieldActivity"))
 shell("input keyevent HOME")
-shell(f"am start -n {APP}/.AdminActivity")
-if check("the device setup is open", until(lambda: on_top("AdminActivity"))):
+answer = shell(f"am start -n {APP}/.AdminActivity")
+if check("the device setup is open", until(lambda: on_top("AdminActivity")), answer + shell("logcat -d -v time -s ActivityTaskManager:I | tail -12")):
     check("the teacher sees why there is no picture", control.becomes("picture", "private"), control.state)
     before = inside("failed_logins")
     for letter in "wrong":
@@ -289,6 +298,9 @@ if check("the device setup is open", until(lambda: on_top("AdminActivity"))):
     check("and cannot type there", inside("failed_logins") == before, inside("failed_logins"))
     shell("input keyevent HOME")
     check("the picture is back afterwards", control.becomes("picture", "ok"), control.state)
+    if not check("and the start screen is really on the screen", until(lambda: max(max(pixel(x, y)) for x, y in ((2, 2), (4, 2), (2, 4), (5, 5))) > 40, 10)):
+        for line in shell("dumpsys SurfaceFlinger | grep -iE 'snapshot|transition|leash|black|dim' | head -30").splitlines():
+            print("      + " + line.strip()[:200])
 view.process.kill()
 
 # As a pupil could do in Android's settings.

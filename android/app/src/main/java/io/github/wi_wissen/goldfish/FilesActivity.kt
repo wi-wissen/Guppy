@@ -80,7 +80,7 @@ open class FilesActivity : ComponentActivity() {
         setContent { SchoolTheme { Content() } }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                delay(if (SystemClock.elapsedRealtime() < STARTING_MS) SEEN_AT_START_MS else SEEN_MS)
+                delay(maxOf(SEEN_MS, STARTING_MS - SystemClock.elapsedRealtime()))
                 graph.newSession.value = false
             }
         }
@@ -306,9 +306,9 @@ open class FilesActivity : ComponentActivity() {
     private companion object {
         const val SEEN_MS = 3_000L
 
-        // While the tablet is still starting, Android puts the start screen in front once more, some time later.
+        // While the tablet is still starting, Android's own launcher puts the start screen in front once more, up to
+        // half a minute later. Until then only a touch counts.
         const val STARTING_MS = 120_000L
-        const val SEEN_AT_START_MS = 20_000L
     }
 }
 
