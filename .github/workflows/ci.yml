@@ -17,6 +17,14 @@ on:
         description: The emulator tests several times, as at night
         type: boolean
         default: false
+      # Before the merge of a big change. What touches the reset, the start screen, the kiosk or the classroom repeats at
+      # least "emulator pupil blocks", besides the tests it changes itself.
+      tests:
+        description: >-
+          Or only these five times, the others once: emulator, pupil, blocks, teacher, finding.
+          Reset, start screen, kiosk or classroom touched: at least "emulator pupil blocks"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -178,6 +186,7 @@ jobs:
   #   app   the app and the installer can have changed: not for documentation only
   #   e2e   the app itself can have changed: not for the website only
   #   apis  a draft is tried on the newest Android only; before a merge, "ready for review" tries both
+  #   try_  how often each emulator test runs: at night all several times, by hand the ones that are named
   parts:
     name: What is needed
     runs-on: ubuntu-24.04
@@ -186,6 +195,11 @@ jobs:
       app: ${{ steps.look.outputs.app }}
       e2e: ${{ steps.look.outputs.e2e }}
       apis: ${{ steps.look.outputs.apis }}
+      try_emulator: ${{ steps.look.outputs.try_emulator }}
+      try_finding: ${{ steps.look.outputs.try_finding }}
+      try_teacher: ${{ steps.look.outputs.try_teacher }}
+      try_pupil: ${{ steps.look.outputs.try_pupil }}
+      pupil_leaves_out: ${{ steps.look.outputs.pupil_leaves_out }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -195,7 +209,9 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           DRAFT: ${{ github.event.pull_request.draft }}
-        run: scripts/ci-parts.sh "$EVENT" "$DRAFT" | tee -a "$GITHUB_OUTPUT"
+          OFTEN: ${{ inputs.often }}
+          TESTS: ${{ inputs.tests }}
+        run: scripts/ci-parts.sh "$EVENT" "$DRAFT" "$OFTEN" "$TESTS" | tee -a "$GITHUB_OUTPUT"
 
   # The emulators wait for this job only, not for the tests of the next one.
   app:
@@ -290,7 +306,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
-        try: ${{ fromJSON((github.event_name == 'schedule' || inputs.often) && '[1, 2, 3, 4, 5]' || '[1]') }}
+        try: ${{ fromJSON(needs.parts.outputs.try_emulator) }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -367,7 +383,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
-        try: ${{ fromJSON((github.event_name == 'schedule' || inputs.often) && '[1, 2, 3]' || '[1]') }}
+        try: ${{ fromJSON(needs.parts.outputs.try_finding) }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -424,7 +440,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
-        try: ${{ fromJSON((github.event_name == 'schedule' || inputs.often) && '[1, 2, 3]' || '[1]') }}
+        try: ${{ fromJSON(needs.parts.outputs.try_teacher) }}
     env:
       GOLDFISH_OS: ${{ github.workspace }}/goldfish-os
       GUPPY_API: ${{ matrix.api }}
@@ -489,7 +505,8 @@ jobs:
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
         test: [blocks, pupil]
-        try: ${{ fromJSON((github.event_name == 'schedule' || inputs.often) && '[1, 2, 3]' || '[1]') }}
+        try: ${{ fromJSON(needs.parts.outputs.try_pupil) }}
+        exclude: ${{ fromJSON(needs.parts.outputs.pupil_leaves_out) }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
