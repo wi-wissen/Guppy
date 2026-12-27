@@ -51,6 +51,8 @@ class KioskController(
     private val bootCount: () -> Int,
     private val now: () -> Long,
     private val scope: CoroutineScope,
+    /** What belongs to "Meine Dateien": the file app of Android, where it shows the drives. */
+    private val companions: () -> Set<String> = { emptySet() },
     /** Before these apps open: some may be paused. */
     private val beforeOpen: (Set<String>) -> Unit = { },
     /** An installed app, or the address of a website of the school. */
@@ -89,6 +91,9 @@ class KioskController(
         state.temporaryKiosk = null
         refresh()
     }
+
+    /** A kiosk leaves "Meine Dateien" out, unless its list names this app: an exam with one app has no way to files. */
+    val filesAllowed: Boolean get() = rule.value.kiosk?.contains(ownPackage) ?: true
 
     @Synchronized
     fun setScreenLocked(locked: Boolean) = update(rule.value.copy(screenLocked = locked))
@@ -158,7 +163,8 @@ class KioskController(
     private fun update(next: ScreenRule) {
         // This app always stays on the list: Android closes the screens of an app it takes off.
         if (next.kiosk != null && next.kiosk != rule.value.kiosk) beforeOpen(next.kiosk)
-        val packages = next.kiosk.orEmpty().filterNot(StartPages::isAddress).toSet() + ownPackage
+        val packages = next.kiosk.orEmpty().filterNot(StartPages::isAddress).toSet() + ownPackage +
+            if (ownPackage in next.kiosk.orEmpty()) companions() else emptySet()
         val features = if (next.shut) HELD_FEATURES else KIOSK_FEATURES
         try {
             control.setLockTask(packages, features)

@@ -144,7 +144,7 @@ class AdminActivity : ComponentActivity() {
         val report = graph.state.resetReport
         val kiosk = settings?.android?.kiosk
         val listed = settings?.android?.apps.orEmpty()
-        val installed = graph.catalog.startApps(listed.map { it.packageName } + kiosk?.packages.orEmpty(), only = false)
+        val installed = graph.catalog.kioskApps(listed.map { it.packageName } + kiosk?.packages.orEmpty(), graph.files.services.isNotEmpty())
         val labels = installed.associate { it.packageName to it.label }
         val pages = settings?.let(StartPages::of).orEmpty().filter { !it.inBrowser }
         // An address can be written in several ways; the one of the start screen counts here.
@@ -180,6 +180,7 @@ class AdminActivity : ComponentActivity() {
                 kiosk?.packages.orEmpty().filter { it !in labels }.map { KioskChoice(it, it) } +
                 (pages.map { KioskChoice(it.url, it.name) } + kioskPages.map { KioskChoice(it, getString(R.string.kiosk_no_page, WebAddress.host(it) ?: it)) }).distinctBy { it.packageName },
             kioskUntil = rule.kioskUntil?.let { clockTime(this@AdminActivity, inMs = it - SystemClock.elapsedRealtime()) },
+            kioskFilesGap = graph.fileGuard.gap.value,
             rules = RULES.map { (key, text) -> text to graph.policies.isActive(key) },
             recovery = graph.policies.factoryResetProtection,
             settingsGaps = graph.settingsGaps().takeUnless { settings?.device?.role == DeviceRole.TEACHER },

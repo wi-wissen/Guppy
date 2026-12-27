@@ -324,6 +324,7 @@ open class HomeActivity : ComponentActivity() {
 
     /** Opens the one app or website of a kiosk that has nothing else. Counted is what this tablet really has. */
     private fun onlyThing(kiosk: Set<String>): (() -> Unit)? {
+        if (packageName in kiosk && graph.files.services.isNotEmpty()) return null // "Meine Dateien" is a second thing
         val apps = graph.catalog.startApps(kiosk.filterNot(StartPages::isAddress), only = true)
         val pages = graph.startPages()
         if (apps.size + pages.size != 1) return null
@@ -447,7 +448,7 @@ open class HomeActivity : ComponentActivity() {
                 helpMissing = !graph.control.isAccessibilityEnabled(),
                 noticesMissing = Notices.allowedApps(settings).isNotEmpty() && !NoticeListener.isAccessGranted(this@HomeActivity),
                 classroom = graph.teacher.isAvailable,
-                files = graph.files.services.isNotEmpty(),
+                files = graph.files.services.isNotEmpty() && graph.kiosk.filesAllowed,
                 user = graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,
                 pinned = if (kiosk != null) apps.size else settings.android.apps.size.coerceIn(3, 8),
                 blocks = graph.blocks.active.value,
