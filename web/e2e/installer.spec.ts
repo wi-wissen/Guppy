@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -257,6 +258,18 @@ test.describe("without the demo", () => {
     await expect(page.getByTestId("unsupported")).toContainText("Chrome or Edge");
     await expect(page.getByTestId("connect")).toBeDisabled();
   });
+
+  for (const path of ["install/", "de/install/"]) {
+    test(`offers an example of android.json that it accepts: ${path}`, async ({ page }) => {
+      await page.goto(path);
+      const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "android.json" }).click()]);
+      expect(download.suggestedFilename()).toBe("android.json");
+      await page.getByTestId("files").setInputFiles({
+        name: "android.json", mimeType: "application/json", buffer: readFileSync(await download.path()),
+      });
+      await expect(page.getByTestId("file-android.json")).toContainText(path === "install/" ? "in order" : "in Ordnung");
+    });
+  }
 
   test("offers the own APK as long as there is no release", async ({ page }) => {
     await page.goto("install/");

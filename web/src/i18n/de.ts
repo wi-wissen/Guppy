@@ -69,6 +69,8 @@ const de: Texts = {
     filesHint: "Die JSON-Dateien von Goldfish OS, ein ZIP des Konfigurationseditors, android.json und ein Hintergrundbild.",
     editor: "Dateien mit dem Konfigurationseditor erstellen",
     editorUrl: "https://goldfish-os.de/de/config/",
+    example: "Beispiel für android.json mit LocalSend und Brave",
+    exampleHint: "Brave ist ein Browser mit Werbeblocker, dem Guppy Einstellungen vorgibt: keine privaten Tabs, kein KI-Chat, kein Wallet, keine Nachrichten. Nach jedem Zurücksetzen begrüßt er mit ein bis zwei Seiten zum Wegtippen. Tablets mit 32-Bit-Prozessor brauchen am Ende der Adresse BraveMonoarm.apk.",
     remove: (name) => `${name} entfernen`,
     fileOk: "in Ordnung",
     fileProblems: (count) => (count === 1 ? "1 Problem" : `${count} Probleme`),

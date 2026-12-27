@@ -20,10 +20,12 @@ import android.provider.Settings
 import android.util.Log
 import android.view.Display
 import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
+import io.github.wi_wissen.goldfish.admin.AppSettings
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.admin.PolicyManager
+import io.github.wi_wissen.goldfish.admin.SchoolBrowser
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppCatalog
@@ -210,7 +212,14 @@ class AppGraph(
         if (state.finished && isPupil() && control.isScreenLockSet) policies.removeScreenLock()
     }
 
-    val blocks = Blocks(control, state, ::bootCount, catalog::browsers, context.packageName, scope)
+    val appSettings = AppSettings(control, state, { config.settings()?.android?.apps.orEmpty() }, catalog::isInstalled) {
+        context.getString(R.string.browser_bookmarks) to config.settings()?.desktop?.bookmarks.orEmpty()
+    }
+    private val browser = SchoolBrowser(
+        control, state, ::browserRules, catalog::isInstalled, catalog::browsers,
+        mayHide = { reset.status.value is ResetState.Idle },
+    )
+    val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
 
     private val resetSteps = ResetSteps(
         control = control,
@@ -227,12 +236,13 @@ class AppGraph(
     val newSession = MutableStateFlow(false)
     private val power = context.getSystemService(PowerManager::class.java)
     private val newDay = NewDay(state, ::bootCount, System::currentTimeMillis, SystemClock::elapsedRealtime)
-    val reset = ResetController(
+    val reset: ResetController = ResetController(
         scope = scope,
         state = state,
         runner = ResetRunner(resetSteps.all()),
         bootCount = ::bootCount,
         prepare = {
+            browser.showListed()
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome() // covers everything, then there is time for the last files
             files.leave()
@@ -266,6 +276,11 @@ class AppGraph(
         ownVersion = checkNotNull(packages.installed(context.packageName)).versionCode,
         updateBase = BuildConfig.UPDATE_BASE,
         channel = { server.channel },
+        onInstalled = {
+            appSettings.apply()
+            blocks.onInstalled()
+            scope.launch { chooseBrowser() }
+        },
         school = downloads,
     )
     val capture = ScreenCapture(context) { rights().projectMedia }
@@ -399,12 +414,26 @@ class AppGraph(
         val settings = config.settings() ?: return
         policies.apply(settings)
         BuildHooks.onUsbLocked(this)
+        appSettings.apply()
         settingsGuard.close() // or open them, for example after the change to a teacher tablet
         applyKiosk()
         pupil.refresh()
         desktop.refresh()
+        scope.launch { chooseBrowser() }
         look.start()
         look.refresh()
+    }
+
+    private fun browserRules(): SchoolBrowser.Rules {
+        val settings = config.settings()
+        val android = settings?.android
+        return SchoolBrowser.Rules(settings?.device?.role == DeviceRole.PUPIL, android?.apps?.map { it.packageName }.orEmpty(), android?.kiosk?.packages.orEmpty())
+    }
+
+    private suspend fun chooseBrowser() {
+        reset.status.first { it is ResetState.Idle }
+        browser.apply()
+        blocks.onInstalled() // while one was hidden, Android could not pause it
     }
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */
@@ -417,6 +446,7 @@ class AppGraph(
             val settings = config.settings() ?: return@launch
             policies.apply(settings, lockUsb = false) // from here on this app is the home screen
             showHome()
+            appSettings.apply()
             applyKiosk()
             reset.start()
             delay(USB_LOCK_DELAY_MS) // the installer still has to read the answer
@@ -473,6 +503,8 @@ class AppGraph(
         teacher.end()
         files.end()
         blocks.liftAll()
+        appSettings.clear()
+        browser.showAll()
         kiosk.stop()
         guarding?.cancel()
         fileGuard.open()
