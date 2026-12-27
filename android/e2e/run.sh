@@ -310,6 +310,13 @@ sleep 2; shot 05-stuck
 sh_ input keyevent HOME; sh_ input keyevent BACK
 sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 3
 check "still closed after home, back and settings" stuck
+do_ repair >/dev/null
+free_for_admin() { on_top AdminActivity && [ "$(field "$(state)" lock_task)" = 0 ]; }
+check "opens for an admin" until_ 30 free_for_admin
+sh_ am start -a android.settings.SETTINGS >/dev/null
+check "who can open Android's settings" until_ 20 on_top settings
+sh_ input keyevent HOME
+check "and is closed again afterwards" until_ 20 stuck
 do_ reset >/dev/null
 check "a reset that works opens it" until_ 180 kiosk_off
 check "and is complete" until_ 60 reset_done
