@@ -130,6 +130,8 @@ data class StartState(
     val lockMissing: Boolean = false,
     /** The accessibility service was on once and is off now. */
     val helpMissing: Boolean = false,
+    /** Apps may notify, but Guppy does not hear of it. */
+    val noticesMissing: Boolean = false,
     val classroom: Boolean = false,
     /** "Meine Dateien" is set up. */
     val files: Boolean = false,
@@ -353,9 +355,10 @@ private fun KioskMark(until: String?, actions: StartActions, reset: () -> Unit) 
 internal fun Notices(state: StartState, actions: StartActions, modifier: Modifier) {
     if (state.lockMissing) Notice(R.string.start_lock_required, R.string.start_lock_set, actions.setLock, modifier)
     if (state.helpMissing) Notice(R.string.start_help_missing, R.string.admin_title, actions.admin, modifier)
+    if (state.noticesMissing) Notice(R.string.start_notices_missing, R.string.admin_title, actions.admin, modifier)
 }
 
-private val StartState.notices get() = listOf(lockMissing, helpMissing).count { it }
+private val StartState.notices get() = listOf(lockMissing, helpMissing, noticesMissing).count { it }
 
 @Composable
 private fun Notice(@StringRes text: Int, @StringRes button: Int, onClick: () -> Unit, modifier: Modifier) {

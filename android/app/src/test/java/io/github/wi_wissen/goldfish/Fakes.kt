@@ -49,6 +49,11 @@ class FakeDevice : DeviceControl {
         return if (accounts.isEmpty()) FactoryResetProtection.NO_ACCOUNTS else FactoryResetProtection.ACTIVE
     }
     override fun allowOwnNotifications() = call("notifications")
+    val mayNotify = mutableMapOf<String, Boolean?>()
+    override fun setMayNotify(packageName: String, allowed: Boolean?) {
+        call("may_notify $packageName")
+        mayNotify[packageName] = allowed
+    }
     override fun setAsHome(active: Boolean) = call("home $active")
     override fun setKeyguardDisabled(disabled: Boolean) = call("keyguard_disabled $disabled")
     override fun setScreenLockRequired(required: Boolean) = call("screen_lock_required $required")

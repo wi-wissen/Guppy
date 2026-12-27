@@ -15,6 +15,7 @@ import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.NetworkCheck
 import io.github.wi_wissen.goldfish.files.SignInAnswer
+import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.reset.ResetAttempts
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -90,6 +91,12 @@ class E2eReceiver : BroadcastReceiver() {
             "lose_home" -> { // as if Android had closed the page that began the lock task mode
                 val tasks = graph.context.getSystemService(ActivityManager::class.java).appTasks
                 return tasks.filter { it.taskInfo?.baseActivity?.className == HomeActivity::class.java.name }.onEach { it.finishAndRemoveTask() }.size.toString()
+            }
+            "notices" -> return graph.notices.run { "card=${card.value?.text} list=${list.value.map { it.text }} bound=${NoticeListener.instance.value != null}" }
+            "notice" -> { // as a tap on the newest one, or on one of its buttons
+                val notice = graph.notices.list.value.firstOrNull() ?: return "none"
+                val at = intent.getIntExtra("action", -1)
+                if (at < 0) graph.notices.open(notice) else graph.notices.press(notice, notice.actions[at])
             }
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
