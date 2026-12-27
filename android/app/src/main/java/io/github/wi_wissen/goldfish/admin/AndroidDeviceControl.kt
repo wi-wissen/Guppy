@@ -200,10 +200,16 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         }
         // First add, then remove: a failure must not leave the tablet without any network.
         val id = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            manager.addNetworkPrivileged(config).networkId.also {
-                manager.removeNonCallerConfiguredNetworks()
-                manager.callerConfiguredNetworks.filter { old -> old.networkId != it }.forEach { old -> manager.removeNetwork(old.networkId) }
-            }
+            fun isOwn(id: Int) = manager.callerConfiguredNetworks.any { it.networkId == id }
+            var added = manager.addNetworkPrivileged(config).networkId
+            check(added >= 0) { "network refused" }
+            manager.removeNonCallerConfiguredNetworks()
+            // Whoever connected the tablet in Android's assistant has stored this network before. Then Android only
+            // changed that entry, and it has just gone with the others.
+            if (!isOwn(added)) added = manager.addNetworkPrivileged(config).networkId
+            check(isOwn(added)) { "network not stored" }
+            manager.callerConfiguredNetworks.filter { it.networkId != added }.forEach { manager.removeNetwork(it.networkId) }
+            added
         } else {
             // Android 11 shows the list of networks only with access to the location, but a device owner may
             // remove any of them. Their numbers begin at 0 with every start. It also refuses to change a
