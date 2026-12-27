@@ -208,7 +208,7 @@ class AppGraph(
         control = control,
         settings = config::settings,
         wallpaper = { look.schoolWallpaper() },
-        alsoEmptied = { catalog.emptiedPackages() + if (isPupil()) catalog.keyboards() else emptyList() },
+        alsoEmptied = { catalog.emptiedPackages() + catalog.keyboards() },
         storage = SharedStorage(Environment.getExternalStorageDirectory()) {
             Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED && Environment.isExternalStorageManager()
         },
@@ -216,7 +216,7 @@ class AppGraph(
         ownPackage = context.packageName,
         forgetDeleted = MediaList(context)::forgetDeleted,
         wakeKeyboard = {
-            if (isPupil() && catalog.keyboards().isNotEmpty() && catalog.showsKeyboard()) {
+            if (catalog.keyboards().isNotEmpty() && catalog.showsKeyboard()) {
                 keyboardAwake.value = false
                 withTimeoutOrNull(KEYBOARD_WAIT_MS) { keyboardAwake.first { it } } ?: onKeyboardWoken(came = false) // no home screen
             }
