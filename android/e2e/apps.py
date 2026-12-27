@@ -359,7 +359,7 @@ def set_up(apps, room="apps", **more):
         return False
     for right in ("PROJECT_MEDIA", "MANAGE_EXTERNAL_STORAGE"):
         shell(f"cmd appops set {APP} {right} allow")
-    shell(f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS")
+    shell(f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS; cmd notification allow_listener {APP}/.notices.NoticeListener")
     authorities = base64.b64encode((work / "trusted.crt").read_bytes()).decode()
     answer = hook("E2eAppsReceiver", "trust", certificate=authorities)
     check("the test build accepts the test server", answer == "ok", answer)

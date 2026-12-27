@@ -36,6 +36,8 @@ import io.github.wi_wissen.goldfish.ui.AppRow
 import io.github.wi_wissen.goldfish.ui.KioskChoice
 import io.github.wi_wissen.goldfish.ui.LoginMessage
 import io.github.wi_wissen.goldfish.ui.LoginScreen
+import io.github.wi_wissen.goldfish.notices.NoticeListener
+import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.ui.MissingRight
 import io.github.wi_wissen.goldfish.ui.ServerView
 import io.github.wi_wissen.goldfish.ui.clockTime
@@ -187,6 +189,7 @@ class AdminActivity : ComponentActivity() {
                 val rights = graph.rights()
                 if (!rights.allFiles) add(MissingRight.FILES)
                 if (GuppyAccessibilityService.instance.value == null) add(MissingRight.INPUT)
+                if (!NoticeListener.isAccessGranted(this@AdminActivity)) add(MissingRight.NOTICES)
                 if (!rights.projectMedia) add(MissingRight.CAPTURE)
             },
         )
@@ -266,12 +269,15 @@ class AdminActivity : ComponentActivity() {
         /** Opens the page of Android on which the admin can give the right. */
         override fun askRight(right: MissingRight) {
             graph.openSettingsForAdmin()
-            if (right == MissingRight.INPUT) graph.returnWhenHelpIsOn()
+            val switch = when (right) {
+                MissingRight.INPUT -> GuidedSwitch.REMOTE_CONTROL
+                MissingRight.NOTICES -> GuidedSwitch.NOTIFICATIONS
+                else -> null
+            }
+            switch?.let(graph::returnWhenOn)
             startActivity(
-                when (right) {
-                    MissingRight.FILES -> Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", packageName, null))
-                    else -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                },
+                switch?.open(this@AdminActivity)
+                    ?: Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", packageName, null)),
             )
         }
 
