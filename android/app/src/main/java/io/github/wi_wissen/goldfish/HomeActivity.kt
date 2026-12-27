@@ -188,7 +188,7 @@ open class HomeActivity : ComponentActivity() {
                             if (awake || onMonitor) {
                                 CoverScreen(running, saving = unsaved.waiting > 0)
                             } else {
-                                KeyboardWaker({ graph.keyboardAwake.value = true }) { CoverScreen(running) }
+                                KeyboardWaker(graph::onKeyboardWoken) { CoverScreen(running) }
                             }
                         }
                         reset is ResetState.Stuck -> StuckScreen(graph.control::reboot, ::openAdmin)

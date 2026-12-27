@@ -22,13 +22,15 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * An emptied keyboard needs some seconds for its first start (7 to 8 on an emulator with Android 11). This lets it open
- * once behind the [cover], for a field nobody sees, so that the next person does not wait.
+ * once behind the [cover], for a field nobody sees, so that the next person does not wait. [onDone] says whether it came;
+ * by then it is closed again, and a late one stays closed: it would lie over the page that follows.
  */
 @Composable
-fun KeyboardWaker(onAwake: () -> Unit, cover: @Composable () -> Unit) {
+fun KeyboardWaker(onDone: (came: Boolean) -> Unit, cover: @Composable () -> Unit) {
     val context = LocalContext.current
     val keyboard = remember { context.getSystemService(InputMethodManager::class.java) }
     val field = remember {
@@ -38,19 +40,24 @@ fun KeyboardWaker(onAwake: () -> Unit, cover: @Composable () -> Unit) {
             alpha = 0f
         }
     }
-    AndroidView(
-        { field },
-        Modifier.size(1.dp).clearAndSetSemantics { },
-        onRelease = { keyboard?.hideSoftInputFromWindow(it.windowToken, 0) },
-    )
+    AndroidView({ field }, Modifier.size(1.dp).clearAndSetSemantics { })
     LaunchedEffect(field) {
-        while (ViewCompat.getRootWindowInsets(field)?.isVisible(WindowInsetsCompat.Type.ime()) != true) {
-            field.requestFocus()
-            keyboard?.showSoftInput(field, 0)
+        fun isThere() = ViewCompat.getRootWindowInsets(field)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        val came = withTimeoutOrNull(COME_MS) {
+            while (!isThere()) {
+                field.requestFocus()
+                keyboard?.showSoftInput(field, 0)
+                delay(ASK_MS)
+            }
+            delay(ASK_MS) // it is drawn as well
+            true
+        } == true
+        var asked = 0
+        do {
+            keyboard?.hideSoftInputFromWindow(field.windowToken, 0) // also takes back a request Android has not answered yet
             delay(ASK_MS)
-        }
-        delay(DRAW_MS)
-        onAwake()
+        } while (isThere() && ++asked < GO_TIMES)
+        onDone(came)
     }
     // A window that wants no keyboard lies above it.
     Dialog({}, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -67,4 +74,5 @@ fun KeyboardWaker(onAwake: () -> Unit, cover: @Composable () -> Unit) {
 }
 
 private const val ASK_MS = 500L
-private const val DRAW_MS = 500L
+private const val COME_MS = 15_000L
+private const val GO_TIMES = 10
