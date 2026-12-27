@@ -28,8 +28,12 @@ export default defineComponent({
     disabled: Boolean,
     /** Which files this page takes, if not all. */
     hint: { type: String, default: "" },
+    /** Offers everything that was entered as one ZIP. */
+    canSave: Boolean,
+    /** Why it should be saved now. */
+    urge: { type: String, default: "" },
   },
-  emits: { add: (files: File[]) => files.length > 0, remove: (key: string) => key.length > 0 },
+  emits: { save: () => true, add: (files: File[]) => files.length > 0, remove: (key: string) => key.length > 0 },
   data: () => ({ dragging: false }),
   computed: {
     /** For screen readers: what became of the files. */
@@ -108,8 +112,9 @@ export default defineComponent({
     <div role="status">
       <p v-for="note in notes" :key="note" class="mt-3 flex items-start gap-2 text-sm text-on-surface-variant"><AppIcon name="info" class="size-5" />{{ note }}</p>
     </div>
-    <p class="mt-4 text-sm"><a class="link" :href="$t.install.editorUrl" target="_blank" rel="noopener">{{ $t.install.editor }}</a></p>
-    <p class="mt-3 text-sm"><a class="link" :href="$lang === 'de' ? '../../android.json' : '../android.json'" download="android.json">{{ $t.install.example }}</a></p>
-    <p class="mt-1 text-sm text-on-surface-variant">{{ $t.install.exampleHint }}</p>
+    <div v-if="canSave" class="mt-4 rounded-2xl p-4" :class="urge ? 'bg-primary-container text-on-primary-container' : 'bg-surface'">
+      <p class="mb-3 text-sm">{{ urge || $t.install.saveText }}</p>
+      <button type="button" class="btn-tonal" data-testid="save-all" @click="$emit('save')"><AppIcon name="download" />{{ $t.install.save }}</button>
+    </div>
   </section>
 </template>

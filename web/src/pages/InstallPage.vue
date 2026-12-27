@@ -7,7 +7,8 @@ import FilesCard, { type LoadedRow } from "../components/install/FilesCard.vue";
 import InventoryCard from "../components/install/InventoryCard.vue";
 import RightsPanel from "../components/install/RightsPanel.vue";
 import StepList, { type StepRows } from "../components/install/StepList.vue";
-import LayoutCard from "../components/layout/LayoutCard.vue";
+import BasicsForm, { type Password } from "../components/setup/BasicsForm.vue";
+import TopicList from "../components/setup/TopicList.vue";
 import SiteFooter from "../components/SiteFooter.vue";
 import SiteHeader from "../components/SiteHeader.vue";
 import type { ConfigFileName } from "../config/checks";
@@ -16,6 +17,8 @@ import {
   checkPackage, type DeviceIdentity, deviceFile, deviceName, identityFrom, type InputFile,
   isDeviceNameShort, isNamePart, appsWithoutSigner, openDrives, sortFiles, templateProblems, wallpaperName,
 } from "../config/package";
+import { dataOf, readPassword, readWifi, type Wifi, writePassword, writeWifi } from "../config/topics";
+import { writeZip } from "../config/zip";
 import { demoApk, demoConnector, demoFiles, type Scenario, SCENARIOS } from "../installer/demo";
 import { addEntry, type InventoryEntry, nextNumber } from "../installer/inventory";
 import { type Channel, loadApk, loadReleases, looksLikeApk, type Releases } from "../installer/release";
@@ -24,7 +27,7 @@ import { addRights, type Right, setUpTablet } from "../installer/rights";
 import { SetupRun, type StepEvent, STEPS } from "../installer/run";
 import { type ConnectPhase, ConnectionError, type ConnectionProblem, type Tablet, type TabletConnector } from "../tablet/tablet";
 
-const MISSING = ["files", "device", "app", "tablet"] as const;
+const MISSING = ["password", "device", "files", "app", "tablet"] as const;
 type Missing = (typeof MISSING)[number];
 
 const allWaiting = (): StepRows =>
@@ -34,11 +37,13 @@ const allWaiting = (): StepRows =>
 interface Loaded {
   name: string;
   bytes: Uint8Array;
+  /** Made with a form of this page, not chosen as a file. */
+  made?: boolean;
 }
 
 export default defineComponent({
   name: "InstallPage",
-  components: { AdviceBox, AppIcon, DeviceCard, FilesCard, InventoryCard, LayoutCard, RightsPanel, SiteFooter, SiteHeader, StepList },
+  components: { AdviceBox, AppIcon, BasicsForm, DeviceCard, FilesCard, InventoryCard, RightsPanel, SiteFooter, SiteHeader, StepList, TopicList },
   data: () => ({
     scenarios: SCENARIOS,
     demo: new URLSearchParams(location.search).has("demo"),
@@ -52,11 +57,17 @@ export default defineComponent({
     picture: null as Loaded | null,
     notes: [] as string[],
     identity: { room: "", number: "", role: "pupil" } as DeviceIdentity,
+    password: { first: "", again: "" } as Password,
+    wifi: { ssid: "", password: "", hidden: false } as Wifi,
+    /** A key of the school was made here and is saved nowhere yet. */
+    keyMade: false,
 
     releases: {} as Releases,
-    channel: "stable" as Channel,
+    chosenChannel: null as Channel | null,
     releasesRead: false,
     releaseFailed: false,
+    /** For developers: an app file from the own disk. */
+    choosesApk: new URLSearchParams(location.search).has("apk"),
     ownApk: null as Loaded | null,
     ownApkWrong: false,
 
@@ -99,10 +110,10 @@ export default defineComponent({
       ];
     },
     rows(): LoadedRow[] {
-      const rows: LoadedRow[] = Object.entries(this.loaded).map(([key, file]) => ({
+      const rows: LoadedRow[] = Object.entries(this.loaded).filter(([, file]) => !file.made).map(([key, file]) => ({
         key, name: file.name, target: key as ConfigFileName, problems: this.problems.filter((it) => it.file === key),
       }));
-      if (this.picture) rows.push({ key: "picture", name: this.picture.name, target: null, problems: [] });
+      if (this.picture && !this.picture.made) rows.push({ key: "picture", name: this.picture.name, target: null, problems: [] });
       return rows;
     },
     appsWithoutSigner(): string[] {
@@ -116,10 +127,9 @@ export default defineComponent({
     fileNotes(): string[] {
       const t = this.$t.install;
       return [
-        ...(this.rows.length && !this.loaded["admin.json"] ? [t.adminMissing] : []),
         ...(this.picture && this.loaded["desktop.json"] && !this.pictureName ? [t.pictureUnused] : []),
         ...(this.picture && !this.loaded["desktop.json"] ? [t.pictureUnused] : []),
-        ...(this.appsWithoutSigner.length ? [this.$t.install.noSigner(this.appsWithoutSigner)] : []),
+        ...(this.appsWithoutSigner.length && this.loaded["server.json"] ? [this.$t.install.noSigner(this.appsWithoutSigner)] : []),
         ...(this.openDrives.length ? [this.$t.install.openDrives(this.openDrives)] : []),
         ...this.notes,
       ];
@@ -136,12 +146,22 @@ export default defineComponent({
     missing(): Missing[] {
       const { room, number } = this.identity;
       const present: Record<Missing, boolean> = {
-        files: this.problems.length === 0,
+        password: this.loaded["admin.json"] !== undefined,
+        files: this.problems.every((it) => it.file === "admin.json" && it.code === "missing_file"),
         device: isNamePart(room) && isNamePart(number) && isDeviceNameShort(this.identity),
         app: this.demo || this.ownApk !== null || this.channels.length > 0,
         tablet: this.tablet !== null,
       };
       return MISSING.filter((it) => !present[it]);
+    },
+    channel(): Channel {
+      return this.chosenChannel ?? this.channels[0] ?? "stable";
+    },
+    canSave(): boolean {
+      return Object.keys(this.loaded).some((name) => name !== "device.json");
+    },
+    passwordProblem(): string {
+      return this.loaded["admin.json"] ? this.problemText("admin.json") : "";
     },
     /** The files and the name must not change under a setup that has begun. */
     locked(): boolean {
@@ -195,7 +215,7 @@ export default defineComponent({
   },
   methods: {
     beforeUnload(event: BeforeUnloadEvent): void {
-      if (this.running || (this.unsaved && !this.demo)) event.preventDefault();
+      if (this.running || ((this.unsaved || this.keyMade) && !this.demo)) event.preventDefault();
     },
 
     /** The button that was pressed gives way to the next one: the keyboard goes on there, not at the top. */
@@ -217,6 +237,8 @@ export default defineComponent({
       const sorted = await sortFiles(files);
       for (const [name, file] of sorted.config) {
         this.loaded = { ...this.loaded, [name]: markRaw(file) };
+        if (name === "admin.json") this.password = { first: readPassword(file.bytes), again: readPassword(file.bytes) };
+        if (name === "network.json") this.wifi = readWifi(file.bytes);
         if (name === "device.json") this.identity = { ...this.identity, ...identityFrom(file.bytes) };
       }
       if (sorted.picture) this.picture = markRaw(sorted.picture);
@@ -224,6 +246,8 @@ export default defineComponent({
       this.forgetRun();
     },
     removeFile(key: string): void {
+      if (key === "admin.json") this.password = { first: "", again: "" };
+      if (key === "network.json") this.wifi = { ssid: "", password: "", hidden: false };
       if (key === "picture") this.picture = null;
       else {
         const { [key as ConfigFileName]: _removed, ...rest } = this.loaded;
@@ -233,9 +257,39 @@ export default defineComponent({
       this.forgetRun();
     },
 
-    arrange(bytes: Uint8Array): void {
-      this.loaded = { ...this.loaded, "android.json": markRaw({ name: this.loaded["android.json"]?.name ?? "android.json", bytes }) };
+    problemText(name: ConfigFileName): string {
+      return this.problems.filter((it) => it.file === name).map((it) => this.$lang === "de" ? it.de : it.en).join(" ");
+    },
+    /** What a form has made of a file. Null: back to the standard. */
+    changeFile(name: ConfigFileName, bytes: Uint8Array | null): void {
+      const { [name]: before, ...rest } = this.loaded;
+      const { version: _version, ...content } = dataOf(name, bytes);
+      this.loaded = bytes && Object.keys(content).length
+        ? { ...rest, [name]: markRaw({ name: before?.name ?? name, bytes, made: before ? before.made : true }) } : rest;
       this.forgetRun();
+    },
+    typePassword(password: Password): void {
+      this.password = password;
+      this.changeFile("admin.json", password.first === password.again ? writePassword(password.first) : null);
+    },
+    typeWifi(wifi: Wifi): void {
+      this.wifi = wifi;
+      this.changeFile("network.json", writeWifi(wifi));
+    },
+    async choosePicture(file: File | null): Promise<void> {
+      this.picture = file && markRaw({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), made: true });
+      this.forgetRun();
+    },
+    /** Everything but device.json, which belongs to one tablet. */
+    saveAll(): void {
+      const files = Object.entries(this.loaded).filter(([name]) => name !== "device.json").map(([name, file]) => ({ name, bytes: file.bytes }));
+      if (this.picture && this.pictureName) files.push({ name: this.pictureName, bytes: this.picture.bytes });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([writeZip(files, new Date())], { type: "application/zip" }));
+      link.download = "guppy.zip";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+      this.keyMade = false;
     },
 
     // --- The app
@@ -243,12 +297,15 @@ export default defineComponent({
     async readReleases(): Promise<void> {
       try {
         ({ releases: this.releases } = await loadReleases(new URL(this.$lang === "de" ? "../../" : "../", location.href)));
-        this.channel = this.releases.stable ? "stable" : "testing";
         this.releaseFailed = false;
       } catch {
         this.releaseFailed = true;
       }
       this.releasesRead = true;
+    },
+    chooseChannel(event: Event): void {
+      this.chosenChannel = (event.target as HTMLSelectElement).value as Channel;
+      this.forgetRun();
     },
     async chooseApk(event: Event): Promise<void> {
       const input = event.target as HTMLInputElement;
@@ -425,8 +482,8 @@ export default defineComponent({
         <a href="?demo" class="btn border border-current">{{ $t.common.demo }}</a>
       </div>
 
-      <details class="card" :open="!demo">
-        <summary class="cursor-pointer text-xl font-semibold">{{ $t.install.prepare }}</summary>
+      <details class="card">
+        <summary class="cursor-pointer text-xl font-semibold">{{ $t.install.prepare }}<span class="mt-1 block pl-5 text-base font-normal text-on-surface-variant">{{ $t.install.prepareShort }}</span></summary>
         <ol class="mt-4 grid gap-2">
           <li v-for="(step, index) in $t.install.prepareSteps" :key="step" class="flex gap-3">
             <span class="grid size-7 shrink-0 place-items-center rounded-full bg-surface-high text-sm font-semibold" aria-hidden="true">{{ index + 1 }}</span>{{ step }}
@@ -434,33 +491,36 @@ export default defineComponent({
         </ol>
       </details>
 
-      <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        <div class="grid grid-cols-1 gap-4">
-          <FilesCard :rows="rows" :notes="fileNotes" :disabled="locked" @add="addFiles" @remove="removeFile" />
+      <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1.2fr_1fr]">
+        <section class="card grid grid-cols-1 gap-6" aria-labelledby="basics-title">
+          <h2 id="basics-title" class="text-xl">{{ $t.basics.title }}</h2>
+          <BasicsForm part="password" :password="password" :wifi="wifi" :problem="passwordProblem" :disabled="locked" @update:password="typePassword" />
           <DeviceCard v-model="identity" :used="nameUsed" :disabled="locked" />
-        </div>
+          <BasicsForm part="wifi" :password="password" :wifi="wifi" :problem="problemText('network.json')" :disabled="locked" @update:wifi="typeWifi" />
+        </section>
 
         <section class="card lg:sticky lg:top-4" aria-labelledby="setup-title">
           <h2 id="setup-title" class="mb-4 text-xl">{{ $t.install.connectAndSetUp }}</h2>
 
-          <div v-if="!demo && releasesRead" class="mb-4 border-b border-outline-variant pb-4">
-            <label v-if="channels.length" class="flex flex-wrap items-center gap-3">
+          <div v-if="!demo && releasesRead && !(choosesApk && ownApk) && (channels.length !== 1 || channel !== 'stable' || releaseFailed)" class="mb-4 border-b border-outline-variant pb-4">
+            <label v-if="channels.length > 1" class="flex flex-wrap items-center gap-3">
               <span class="font-semibold">{{ $t.install.app }}</span>
-              <select v-model="channel" class="min-h-12 max-w-full rounded-lg border border-outline bg-transparent px-3" :disabled="locked" @change="forgetRun">
+              <select :value="channel" class="min-h-12 max-w-full rounded-lg border border-outline bg-transparent px-3" :disabled="locked" @change="chooseChannel">
                 <option v-for="it in channels" :key="it" :value="it" class="bg-surface-low">{{ releases[it]!.version }} ({{ $t.install.channels[it] }})</option>
               </select>
             </label>
-            <template v-else-if="!releaseFailed">
-              <p class="mb-2">{{ $t.install.noRelease }}</p>
-              <label class="btn-tonal has-focus-visible:outline-3 has-focus-visible:outline-primary" :class="{ 'opacity-60': locked }">
-                <AppIcon name="android" />{{ ownApk?.name ?? $t.install.chooseApk }}
-                <input type="file" accept=".apk" class="sr-only" data-testid="apk" :disabled="locked" @change="chooseApk">
-              </label>
-              <p v-if="ownApkWrong" class="mt-2 text-sm text-error">{{ $t.install.notApk }}</p>
-            </template>
+            <p v-else-if="channels.length" class="flex items-start gap-2" data-testid="preview"><AppIcon name="science" class="text-primary" />{{ $t.install.onlyChannel[channel] }}</p>
+            <p v-else-if="!releaseFailed" data-testid="no-app">{{ $t.install.noRelease }}</p>
             <p v-if="releaseFailed" class="mt-2 flex flex-wrap items-center gap-3 text-error" role="alert">
               {{ $t.install.releaseError }}<button type="button" class="btn-tonal" @click="readReleases">{{ $t.install.retry }}</button>
             </p>
+          </div>
+          <div v-if="choosesApk" class="mb-4 border-b border-outline-variant pb-4">
+            <label class="btn-tonal has-focus-visible:outline-3 has-focus-visible:outline-primary" :class="{ 'opacity-60': locked }">
+              <AppIcon name="android" />{{ ownApk?.name ?? $t.install.chooseApk }}
+              <input type="file" accept=".apk" class="sr-only" data-testid="apk" :disabled="locked" @change="chooseApk">
+            </label>
+            <p v-if="ownApkWrong" class="mt-2 text-sm text-error">{{ $t.install.notApk }}</p>
           </div>
 
           <div
@@ -515,7 +575,14 @@ export default defineComponent({
         </section>
       </div>
 
-      <LayoutCard :android="loaded['android.json']?.bytes ?? null" :desktop="loaded['desktop.json']?.bytes ?? null" :disabled="locked" @change="arrange" />
+      <TopicList
+        :files="files" :picture="picture?.name ?? ''" :problems="problems" :disabled="locked"
+        @change="changeFile" @picture="choosePicture" @made="keyMade = true"
+      />
+      <FilesCard
+        :rows="rows" :notes="fileNotes" :disabled="locked" :can-save="canSave" :urge="keyMade ? $t.install.saveKey : ''"
+        @add="addFiles" @remove="removeFile" @save="saveAll"
+      />
       <InventoryCard v-if="!demo || inventory.length" :entries="inventory" @saved="unsaved = false" @load="loadInventory" />
       <p v-if="!demo" class="px-2 text-on-surface-variant">{{ $t.install.manyTablets }} <a class="link" href="../qr/">{{ $t.qr.title }}</a></p>
       <p class="px-2 text-on-surface-variant">{{ $t.install.bookmarks }} <a class="link" href="../websites/">{{ $t.websites.title }}</a></p>
