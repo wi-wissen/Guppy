@@ -9,6 +9,7 @@ import android.view.WindowManager.LayoutParams
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,7 @@ import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.CoverScreen
+import io.github.wi_wissen.goldfish.isDark
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.LockScreen
 import io.github.wi_wissen.goldfish.ui.RebootNotice
@@ -90,8 +92,8 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
      * Only monitors with a picture of their own. The others repeat the tablet and its notes, and a window there would
      * end that.
      */
-    private fun followMonitors(wanted: Wanted) {
-        val used = if (wanted.any) service.monitorsWithWindows() else emptyMap()
+    private suspend fun followMonitors(wanted: Wanted) {
+        val used = if (wanted.any) service.monitorsWithWindows() ?: return else emptyMap()
         monitors.keys.filter { it !in used }.forEach { monitors.remove(it)?.close() }
         used.forEach { (id, display) ->
             val screen = monitors.getOrPut(id) { Screen(service.createDisplayContext(display), isMonitor = true) }
@@ -177,7 +179,10 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
                 val view = ComposeView(context).apply {
                     setViewTreeLifecycleOwner(owner)
                     setViewTreeSavedStateRegistryOwner(owner)
-                    setContent { GuppyTheme { content() } }
+                    setContent {
+                        val look by graph.look.current.collectAsState()
+                        GuppyTheme(look.isDark(), look.seed) { content() }
+                    }
                 }
                 manager.addView(view, place())
                 this.owner = owner

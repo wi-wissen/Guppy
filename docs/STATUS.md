@@ -28,6 +28,15 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: The same basic apps on every device whatever the maker, set as default. Candidates are the Fossify apps. Planned.
 - 2026-12-27: Blocks end with a restart on purpose, as in Goldfish OS: a device must always be usable and never depend on a server or a
   teacher's device that is missing. The teacher's device puts the switches of the room back as soon as it sees the device again.
+- 2026-12-27: Set-up by QR code without a computer (#50) is on `main`; one switch is left for a person. Google's approval is still missing, Play Protect
+  can warn until then.
+- 2026-12-27: The new look (#47) is on `main`: icons in one shape for apps and bookmarks, tinted if the school wants it, the chosen colour, a start
+  page with a sheet for all apps. Five-fold run 45 of 45 jobs, full run after merging `main` 21 of 21.
+- 2026-12-27: The switches of the set-up are required (#67): without them the tablet shows "Almost done" instead of the start screen, after the
+  QR code and over USB. A switch lost later does not lock anybody out.
+- 2026-12-27: Android's own file app is to show the drives, Guppy's page is the way out where it is missing. Not Material Files: its FTP server
+  gave files away without a password, and an account of one's own got past the block.
+- 2026-12-27: The battery and deep sleep were never tested; the emulators are always awake. Being looked into now, together with faster tests.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
@@ -58,7 +67,8 @@ Known problems:
 
 - "Meine Dateien": files a drive did not take are kept and shown until the person leaves; before a reset the tablet tries for 30 seconds,
   and says afterwards if something was lost. It does not yet try again by itself when the network is back; that follows.
-- A change of the network can crash the app once in a while (seen once on Android 16); it starts again by itself. Being corrected.
+- Seen once on Android 16: a change of the network crashed the app. Corrected (#71) from the crash report and Android's source; it could not be
+  provoked, so no test proves the correction.
 - Android 16 with Google's keyboard: whoever types on an attached keyboard in the first second after touching a field
   can lose the first letter, in the QR setup it was sometimes doubled. The on-screen keyboard writes those keys into the
   field itself, also while it is still being connected. Measured with injected keys on slow emulators: 7 of 50 times in
