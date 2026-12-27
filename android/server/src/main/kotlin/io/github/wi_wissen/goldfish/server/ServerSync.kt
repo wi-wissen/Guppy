@@ -61,18 +61,22 @@ public class SyncResult internal constructor(
 )
 
 /** The tablet's side of pairing, report and settings: goldfish-server-client of Goldfish OS. */
-public class ServerSync(private val device: DeviceIdentity, private val finder: ServerFinder) {
+public class ServerSync(
+    private val device: DeviceIdentity,
+    private val connections: Connections = Connections(),
+    private val finder: ServerFinder,
+) {
     private val random = SecureRandom()
 
     // --- Pairing by hand
 
     /** The certificate at an address a person has typed or chosen. Sends nothing. */
-    public fun inspect(address: String): Peer = Peer(address.trim(), Channel.fingerprintAt(address.trim()))
+    public fun inspect(address: String): Peer = Peer(address.trim(), Channel.fingerprintAt(address.trim(), connections))
 
     /** Pairs with exactly the [peer] whose code the person has compared. Overwrites [adminPassword]. */
     public fun pair(state: ServerState, peer: Peer, adminPassword: CharArray): ServerState {
         try {
-            val answer = Channel(peer.address, peer.fingerprint).post(
+            val answer = Channel(peer.address, peer.fingerprint, connections = connections).post(
                 "/v1/pair", jsonOf("password" to String(adminPassword), "device_id" to device.id, "name" to device.name),
             )
             return state.with(paired(peer.address, peer.fingerprint, answer, ServerProblem.WRONG_PASSWORD))
@@ -119,7 +123,7 @@ public class ServerSync(private val device: DeviceIdentity, private val finder: 
         }
         if (proved.size > 1) throw ServerException(ServerProblem.TWO_SERVERS)
         val server = proved.values.singleOrNull() ?: throw last ?: ServerException(ServerProblem.NOT_FOUND)
-        val answer = Channel(server.address, server.fingerprint).post(
+        val answer = Channel(server.address, server.fingerprint, connections = connections).post(
             "/v1/key/finish",
             jsonOf(
                 "device_nonce" to server.nonce, "server_nonce" to server.serverNonce, "device_id" to device.id, "name" to device.name,
@@ -131,9 +135,9 @@ public class ServerSync(private val device: DeviceIdentity, private val finder: 
 
     /** The server proves first that it holds the key; only then this tablet does. */
     private fun startProof(address: String, key: String): Proved {
-        val fingerprint = Channel.fingerprintAt(address)
+        val fingerprint = Channel.fingerprintAt(address, connections)
         val nonce = hex(ByteArray(16).also(random::nextBytes))
-        val answer = Channel(address, fingerprint).post("/v1/key/start", jsonOf("device_nonce" to nonce))
+        val answer = Channel(address, fingerprint, connections = connections).post("/v1/key/start", jsonOf("device_nonce" to nonce))
         when (answer.status) {
             200 -> Unit
             404 -> throw ServerException(ServerProblem.WRONG_KEY, "the server has none")
@@ -162,12 +166,12 @@ public class ServerSync(private val device: DeviceIdentity, private val finder: 
             now = now.with(pairing)
             val report = report(inventory)
             val answer = try {
-                Channel(pairing.address, pairing.fingerprint, pairing.token).post("/v1/report", report)
+                Channel(pairing.address, pairing.fingerprint, pairing.token, connections = connections).post("/v1/report", report)
             } catch (error: ServerException) {
                 // Another IP address, or another device at the old one.
                 pairing = findAgain(pairing) ?: throw error
                 now = now.with(pairing)
-                Channel(pairing.address, pairing.fingerprint, pairing.token).post("/v1/report", report)
+                Channel(pairing.address, pairing.fingerprint, pairing.token, connections = connections).post("/v1/report", report)
             }
             check(answer)
             updates = answer.json.text("updates")?.takeIf { it == "stable" || it == "testing" }
@@ -218,7 +222,7 @@ public class ServerSync(private val device: DeviceIdentity, private val finder: 
         finder.find(FIND_MILLIS).sortedByDescending { it.name == pairing.name }.flatMap { it.addresses }
             .firstOrNull { address ->
                 try {
-                    Channel.fingerprintAt(address) == pairing.fingerprint
+                    Channel.fingerprintAt(address, connections) == pairing.fingerprint
                 } catch (_: ServerException) {
                     false
                 }
@@ -230,14 +234,14 @@ public class ServerSync(private val device: DeviceIdentity, private val finder: 
         val fingerprint = change.text("fingerprint").orEmpty()
         if (fingerprint == pairing.fingerprint) return pairing
         if (!ADDRESS.matches(address) || !FINGERPRINT.matches(fingerprint)) throw ServerException(ServerProblem.BAD_ANSWER, "server change")
-        val info = Channel(address, fingerprint).get("/v1/info")
+        val info = Channel(address, fingerprint, connections = connections).get("/v1/info")
         if (info.status != 200 || "server" !in info.json.texts("roles")) throw ServerException(ServerProblem.NO_SERVER, "server change")
-        check(Channel(address, fingerprint, pairing.token).post("/v1/report", report))
+        check(Channel(address, fingerprint, pairing.token, connections = connections).post("/v1/report", report))
         return Pairing(address, fingerprint, shown(info.json.text("name"), 63), pairing.token)
     }
 
     private fun settings(state: ServerState, pairing: Pairing): SettingsUpdate? {
-        val channel = Channel(pairing.address, pairing.fingerprint, pairing.token)
+        val channel = Channel(pairing.address, pairing.fingerprint, pairing.token, connections = connections)
         val answer = channel.get("/v1/settings", state.etag)
         // 404: the server does not hand out settings.
         if (answer.status == 304 || answer.status == 404) return null

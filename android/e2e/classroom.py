@@ -320,6 +320,12 @@ def monitor():
     if not check("a monitor is there", until(displays), shell("dumpsys display | grep DisplayInfo")):
         return
     number = max(displays(), key=int)
+    if '"allowed":true' in shell(f"am broadcast -n {APP}/.E2eDesktopReceiver --es do state"):
+        # On a busy computer it comes only after five seconds, and would then lie above the app opened below.
+        def desktop_page():
+            return any(re.search(rf"mDisplayId={number}\b", window) and "DesktopActivity" in window.splitlines()[0]
+                       for window in re.split(r"(?m)^  Window #", shell("dumpsys window windows"))[1:])
+        check("taskbar and start menu come first", until(desktop_page, 40), overlays())
     time.sleep(3)
     # Chrome's welcome and its questions lie over a darkened screen. The emulator lets a file switch them off.
     shell("echo '_ --disable-fre --no-first-run' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line;"
@@ -553,10 +559,15 @@ if check("without it the block works", control.becomes("internet", True, 25), co
     check("a proxy that comes later is noticed", control.becomes("internet", False, 30), control.state)
     shell("settings put global http_proxy :0")
     check("and the block comes back without it", control.becomes("internet", True, 30), control.state)
+    check("as a VPN", until(lambda: "tun0" in shell("ip -o link show")), shell("ip -o link show"))
 control.send(cmd="internet", on=False)
-check("internet back again", control.becomes("internet", False) and until(lambda: reaches(*OUTSIDE), 20), control.state)
+check("internet back again", control.becomes("internet", False), control.state)
+check("without a VPN", until(lambda: "tun0" not in shell("ip -o link show")), shell("ip -o link show"))
 if outside:
-    check("reaches the internet again", until(lambda: reaches(*OUTSIDE), 20))
+    # Because of the wrong proxy Android has judged mobile data to be without internet. Now and then the Wi-Fi of
+    # the emulator has no way out from the start; Android then stays in it until it looks at mobile data again, which
+    # it does after 1, 2, 4 … 64 seconds.
+    check("reaches the internet again", until(lambda: reaches(*OUTSIDE), 90), last_answer + shell("ip route"))
 for block in ("webfilter", "localsend", "storage", "media"):
     control.send(cmd=block, on=True)
     good = control.becomes(block, True)
