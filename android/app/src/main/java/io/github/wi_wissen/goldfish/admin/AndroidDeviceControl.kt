@@ -20,8 +20,11 @@ import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.SystemClock
 import android.os.UserManager
+import android.os.storage.StorageManager
+import android.os.storage.StorageVolume
 import android.provider.Settings
 import android.util.Log
 import io.github.wi_wissen.goldfish.HomeActivity
@@ -29,6 +32,8 @@ import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.InternetBlockService
 import io.github.wi_wissen.goldfish.classroom.InternetProbe
 import io.github.wi_wissen.goldfish.config.Wifi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
@@ -248,6 +253,19 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         .getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
         ?.split(':')?.filter(String::isNotEmpty).orEmpty()
         .map { ComponentName.unflattenFromString(it)?.flattenToString() ?: it }
+
+    private val storage get() = context.getSystemService(StorageManager::class.java)
+
+    override fun hasRemovableStorage(): Boolean = storage.storageVolumes.any {
+        it.isRemovable && (it.state == Environment.MEDIA_MOUNTED || it.state == Environment.MEDIA_MOUNTED_READ_ONLY)
+    }
+
+    override fun onStorageChanged(action: () -> Unit) = storage.registerStorageVolumeCallback(
+        Dispatchers.IO.asExecutor(),
+        object : StorageManager.StorageVolumeCallback() {
+            override fun onStateChanged(volume: StorageVolume) = action()
+        },
+    )
 
     override fun setInternetBlocked(blocked: Boolean): Boolean {
         // As always-on VPN Android starts the service itself, without a question. No lockdown: with

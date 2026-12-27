@@ -70,6 +70,14 @@ class FakeDevice : DeviceControl {
         call("accessibility")
         return true
     }
+    private var onStorage: () -> Unit = {}
+    var removableStorage = false
+        set(value) {
+            field = value
+            onStorage()
+        }
+    override fun hasRemovableStorage() = removableStorage
+    override fun onStorageChanged(action: () -> Unit) { onStorage = action }
     override fun hideFullScreenNotice() = call("full_screen_notice")
     var accessibilityOn = true
     override fun isAccessibilityEnabled() = accessibilityOn
