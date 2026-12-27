@@ -56,7 +56,7 @@ def connect():
 
 def in_browser():
     """How many files of Chrome know the page."""
-    return int(shell(f"grep -rl {SECRET} /data/data/{CHROME} 2>/dev/null | wc -l").strip() or 0)
+    return int(shell(f"grep -rl {SECRET} /data/data/{CHROME} 2>/dev/null | wc -l").strip().replace("adb: device offline", "") or 0)
 
 
 def wallpaper():
@@ -84,7 +84,19 @@ check("every step of it worked", state().get("reset_failures") == [], state().ge
 check("the Wi-Fi of the school is stored", until(lambda: networks() == ["AndroidWifi"], 20), shell("cmd wifi list-networks; cmd wifi status"))
 
 bad = 0
+OUT = os.environ["GUPPY_OUT"]
+log = open(f"{OUT}/logcat-all.txt", "ab")
+subprocess.Popen(f"while true; do adb logcat -b all -v threadtime; echo '=== log starts again'; sleep 1; done", shell=True, stdout=log, stderr=log)
+
+
+def system_server():
+    return shell("pidof system_server").strip(), shell("cat /proc/sys/kernel/random/boot_id").strip()
+
+
+print("      first", system_server(), flush=True)
 for turn in range(1, 61):
+    now = time.strftime("%H:%M:%S")
+    print(f"      round {turn} {now} {system_server()} boot {boot_count()}", flush=True)
     say("What a pupil leaves")
     before = wallpaper(), volume(), networks()
     print(f"      {before}")
@@ -116,7 +128,6 @@ for turn in range(1, 61):
     check("and connected", until(lambda: "AndroidWifi" in shell("cmd wifi status"), 60), shell("cmd wifi status")[:300])
 
     say("Signs")
-    shell("logcat -c; logcat -b events -c")
     teacher = connect()
     if not check("the teacher is connected", teacher.state):
         end()
