@@ -281,7 +281,9 @@ class AppGraph(
     val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
     val desktop = DesktopController(context, this)
-    val projector = Projector(context, scope, desktop.state)
+    val projector = Projector(context, scope, desktop.state) {
+        config.settings()?.device?.role == DeviceRole.TEACHER && kiosk.screen.value.run { !pinned }
+    }
     val teacher = TeacherController(context, this)
     val server = ServerController(context, this)
     val files = drives?.let { FilesController(context, this, it) } ?: FilesController(context, this)
@@ -320,6 +322,14 @@ class AppGraph(
         scope.launch { GuppyAccessibilityService.instance.collect { switches.check() } }
         onUnlocked()
         desktop.start()
+        projector.start()
+        scope.launch { // signed out: the next person must not be on the projector
+            var before = false
+            files.session.collect { session ->
+                if (before && session == null) projector.disconnect()
+                before = session != null
+            }
+        }
     }
 
     /** Somebody takes the tablet, and it was not emptied at midnight. The cover comes as fast as it can. */
@@ -559,6 +569,7 @@ class AppGraph(
      * goes, the app from before comes back.
      */
     fun setScreenLocked(locked: Boolean) {
+        if (locked) projector.disconnect()
         if (locked) rememberApp()
         kiosk.setScreenLocked(locked)
         if (locked) showHome()

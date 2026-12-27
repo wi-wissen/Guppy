@@ -74,6 +74,8 @@ data class LargeViewState(
     val mayControl: Boolean = true,
     /** The device setup is open over there. */
     val secluded: Boolean = false,
+    /** A second display is connected: no picture of a pupil. */
+    val covered: Boolean = false,
 )
 
 interface LargeViewActions {
@@ -106,7 +108,7 @@ fun toPicture(x: Float, y: Float, page: IntSize, width: Int, height: Int): Pair<
 @Composable
 fun LargeView(state: LargeViewState, actions: LargeViewActions) {
     var typing by remember { mutableStateOf(false) }
-    val control = state.mode == ViewMode.CONTROL && !state.locked && !state.secluded
+    val control = state.mode == ViewMode.CONTROL && !state.locked && !state.secluded && !state.covered
     Scaffold(
         topBar = {
             TopAppBar(
@@ -140,7 +142,9 @@ fun LargeView(state: LargeViewState, actions: LargeViewActions) {
     ) { inner ->
         Box(Modifier.fillMaxSize().padding(inner).imePadding().background(Color.Black), contentAlignment = Alignment.Center) {
             val frame = state.frame
-            if (frame == null) {
+            if (state.covered) {
+                Text(stringResource(R.string.picture_covered), color = Color.White)
+            } else if (frame == null) {
                 Text(stringResource(R.string.view_opening), color = Color.White)
             } else {
                 Picture(frame, control, actions)

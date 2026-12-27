@@ -26,7 +26,9 @@ import org.robolectric.Shadows.shadowOf
 class ProjectorTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val packages = shadowOf(context.packageManager)
-    private val projector = Projector(context, MainScope(), MutableStateFlow(DesktopState()))
+    private val desktop = MutableStateFlow(DesktopState())
+    private var offered = true
+    private val projector = Projector(context, MainScope(), desktop) { offered }
 
     private fun install(name: String, activity: String, open: Boolean = true) {
         val app = ApplicationInfo().apply { packageName = name; enabled = true }
@@ -40,12 +42,14 @@ class ProjectorTest {
     fun `nothing is offered where the tablet cannot do it`() {
         assertFalse(projector.isAvailable)
         assertNull(projector.page())
-        assertFalse(projector.open())
+        assertFalse(projector.openChoice())
         install(samsung.packageName, samsung.className)
         packages.setSystemFeature(PackageManager.FEATURE_WIFI_DIRECT, false)
         assertFalse("without Wi-Fi Direct", projector.isAvailable)
         packages.setSystemFeature(PackageManager.FEATURE_WIFI_DIRECT, true)
         assertTrue(projector.isAvailable)
+        offered = false
+        assertFalse("on a pupil tablet, or while something is locked", projector.isAvailable)
     }
 
     @Test

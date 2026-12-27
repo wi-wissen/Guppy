@@ -8,13 +8,16 @@ import android.content.res.Resources
 import android.media.MediaRouter
 import android.provider.Settings
 import android.util.Log
+import io.github.wi_wissen.goldfish.ProjectorActivity
 import io.github.wi_wissen.goldfish.desktop.DesktopState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
@@ -22,15 +25,45 @@ import kotlinx.coroutines.launch
  * search and connect, so Guppy opens the maker's page (docs/MIRACAST.md). Not tried on a real device: emulators have no
  * Wi-Fi Direct.
  */
-class Projector(private val context: Context, private val scope: CoroutineScope, desktop: StateFlow<DesktopState>) {
+class Projector(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    desktop: StateFlow<DesktopState>,
+    /** On a teacher's tablet, and not while something is locked. */
+    private val mayOffer: () -> Boolean,
+) {
     private val packages get() = context.packageManager
 
     /** Whoever stands in front of a second display sees what is on the tablet, by cable as well as by radio. */
-    val secondDisplay: Flow<Boolean> = desktop.map { it.monitor != null }.distinctUntilChanged()
+    val secondDisplay: StateFlow<Boolean> = desktop.map { it.monitor != null }
+        .stateIn(scope, SharingStarted.Eagerly, desktop.value.monitor != null)
+
+    private val current = MutableStateFlow<String?>(null)
+
+    /** The name of the projector while it is connected by radio, null otherwise. Android does not tell apps when it is still connecting. */
+    val connected: StateFlow<String?> = current.asStateFlow()
+
+    private val follow = object : MediaRouter.SimpleCallback() {
+        override fun onRouteSelected(router: MediaRouter, type: Int, info: MediaRouter.RouteInfo) = refresh()
+        override fun onRouteUnselected(router: MediaRouter, type: Int, info: MediaRouter.RouteInfo) = refresh()
+        override fun onRouteChanged(router: MediaRouter, info: MediaRouter.RouteInfo) = refresh()
+        override fun onRouteRemoved(router: MediaRouter, info: MediaRouter.RouteInfo) = refresh()
+    }
+
+    /** On the main thread. Listens only, it never searches. */
+    fun start() {
+        router.addCallback(MediaRouter.ROUTE_TYPE_LIVE_VIDEO, follow)
+        refresh()
+    }
+
+    private fun refresh() {
+        current.value = router.getSelectedRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO)
+            ?.takeIf { it != router.defaultRoute && it.deviceType == MediaRouter.RouteInfo.DEVICE_TYPE_TV }?.name?.toString()
+    }
 
     /** Three signs, because Android has no question for it. They can still be wrong. */
     val isAvailable: Boolean
-        get() = packages.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT) && (isInAndroid() || isEnabled(SAMSUNG.packageName)) && page() != null
+        get() = mayOffer() && packages.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT) && (isInAndroid() || isEnabled(SAMSUNG.packageName)) && page() != null
 
     /** Android's own value, which a maker sets. */
     private fun isInAndroid(): Boolean = Resources.getSystem().run {
@@ -49,24 +82,22 @@ class Projector(private val context: Context, private val scope: CoroutineScope,
         packages.resolveActivity(page, 0)?.activityInfo?.run { exported && isEnabled(packageName) } == true
     }
 
-    /** False: there is no page, or it does not let itself be opened. */
-    fun open(): Boolean = try {
+    /** From anywhere, also from above another app: first says what the class will see. */
+    fun open() = context.startActivity(Intent(context, ProjectorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+    /** The choice of the projector. False: there is no page, or it does not let itself be opened. */
+    fun openChoice(): Boolean = try {
         page()?.let(context::startActivity) != null
     } catch (e: RuntimeException) {
         Log.w("Guppy", "projector page refused: ${e.javaClass.simpleName}")
         false
     }
 
-    /** Connected by radio. A cable is not meant, and nothing but a hand ends that one. */
-    val isWireless: Boolean get() = router.getSelectedRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO).run {
-        this != router.defaultRoute && deviceType == MediaRouter.RouteInfo.DEVICE_TYPE_TV
-    }
-
-    /** Android lets every app do this. Whether Samsung's Smart View follows is not proven. */
+    /** Android lets every app do this. A cable stays, only a hand ends that one. Whether Samsung's Smart View follows is not proven. */
     fun disconnect() {
         scope.launch(Dispatchers.Main) {
             try {
-                if (isWireless) router.selectRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO, router.defaultRoute)
+                if (current.value != null) router.selectRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO, router.defaultRoute)
             } catch (e: RuntimeException) {
                 Log.w("Guppy", "projector not disconnected: ${e.javaClass.simpleName}")
             }

@@ -180,6 +180,8 @@ fun ClassroomScreen(
     showing: Boolean,
     actions: ClassroomActions,
     messages: SnackbarHostState = remember { SnackbarHostState() },
+    /** A second display is connected: no pictures of pupils. */
+    covered: Boolean = false,
     pictureOf: @Composable (ClassroomDevice) -> ImageBitmap? = { it.decoded() },
 ) {
     var asked by remember { mutableStateOf<Asked?>(null) }
@@ -225,7 +227,7 @@ fun ClassroomScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         items(state.devices, key = { it.name }) { device ->
-                            DeviceTile(device, pictureOf(device), actions, { asked = Asked(it, device.name) }, { kiosk = KioskFor(device.name) })
+                            DeviceTile(device, if (covered) null else pictureOf(device), covered, actions, { asked = Asked(it, device.name) }, { kiosk = KioskFor(device.name) })
                         }
                     }
                 }
@@ -305,6 +307,7 @@ private fun NoDevices(state: ClassroomState, modifier: Modifier) {
 private fun DeviceTile(
     device: ClassroomDevice,
     picture: ImageBitmap?,
+    covered: Boolean,
     actions: ClassroomActions,
     ask: (Question) -> Unit,
     kiosk: () -> Unit,
@@ -318,7 +321,7 @@ private fun DeviceTile(
         Column(Modifier.clickable(enabled = connected, role = Role.Button) { actions.open(device.name, ViewMode.WATCH) }) {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 10).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                 if (picture != null && connected) Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                device.stateText(picture != null)?.let {
+                (if (covered && connected) R.string.picture_covered else device.stateText(picture != null))?.let {
                     Surface(color = Brand.Navy.copy(alpha = 0.82f), contentColor = Color.White, shape = RoundedCornerShape(8.dp)) {
                         Text(stringResource(it), Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                     }

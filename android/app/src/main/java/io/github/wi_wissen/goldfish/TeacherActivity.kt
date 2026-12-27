@@ -1,10 +1,20 @@
 package io.github.wi_wissen.goldfish
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -14,11 +24,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.wi_wissen.goldfish.classroom.Classroom
 import io.github.wi_wissen.goldfish.classroom.ClassroomEvent
+import io.github.wi_wissen.goldfish.classroom.ClassroomState
 import io.github.wi_wissen.goldfish.classroom.Connection
 import io.github.wi_wissen.goldfish.classroom.Feature
 import io.github.wi_wissen.goldfish.classroom.PictureState
@@ -32,6 +44,8 @@ import io.github.wi_wissen.goldfish.ui.ClassroomScreen
 import io.github.wi_wissen.goldfish.ui.LargeView
 import io.github.wi_wissen.goldfish.ui.LargeViewActions
 import io.github.wi_wissen.goldfish.ui.LargeViewState
+import io.github.wi_wissen.goldfish.ui.PicturesCovered
+import io.github.wi_wissen.goldfish.ui.ShowEndsProjectorDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -44,6 +58,9 @@ class TeacherActivity : ComponentActivity() {
 
     private var opened: Classroom? = null
 
+    /** The projector that "Bildschirm zeigen" would end, and what to do if the teacher agrees. */
+    private var endsProjector by mutableStateOf<Pair<String, () -> Unit>?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -53,6 +70,8 @@ class TeacherActivity : ComponentActivity() {
             return
         }
         opened = classroom
+        // The pictures of pupils do not belong into the recent apps, least of all on a projector.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         lifecycleScope.launch {
             // Signed out, reset or midnight: nobody may find the room and its pictures in the recent apps.
             graph.teacher.classroom.first { it !== classroom }
@@ -80,9 +99,10 @@ class TeacherActivity : ComponentActivity() {
     private fun Content(classroom: Classroom) {
         val state by classroom.state.collectAsStateWithLifecycle()
         val show by classroom.show.state.collectAsStateWithLifecycle()
-        var opened by rememberSaveable { mutableStateOf<String?>(null) }
-        var mode by rememberSaveable { mutableStateOf(ViewMode.WATCH) }
         val messages = remember { SnackbarHostState() }
+        val second by graph.projector.secondDisplay.collectAsStateWithLifecycle()
+        var uncovered by remember(second) { mutableStateOf(false) } // forgotten with the display and with the page
+        val covered = second && !uncovered
         val resources = LocalResources.current
         LaunchedEffect(classroom) {
             classroom.events.collect { event ->
@@ -99,6 +119,22 @@ class TeacherActivity : ComponentActivity() {
                 )
             }
         }
+        endsProjector?.let { (projector, show) ->
+            ShowEndsProjectorDialog(projector, onShow = { endsProjector = null; show() }, onClose = { endsProjector = null })
+        }
+        Column(Modifier.fillMaxSize()) {
+            if (covered) Box(Modifier.background(MaterialTheme.colorScheme.tertiaryContainer).statusBarsPadding()) { PicturesCovered { uncovered = true } }
+            Box(if (covered) Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars) else Modifier.weight(1f)) {
+                Pages(classroom, state, show.active, covered, messages)
+            }
+        }
+    }
+
+    /** The room, or one device in full. */
+    @Composable
+    private fun Pages(classroom: Classroom, state: ClassroomState, showing: Boolean, covered: Boolean, messages: SnackbarHostState) {
+        var opened by rememberSaveable { mutableStateOf<String?>(null) }
+        var mode by rememberSaveable { mutableStateOf(ViewMode.WATCH) }
         val name = opened
         val device = state.devices.find { it.name == name }
         if (name != null && device != null) {
@@ -111,7 +147,7 @@ class TeacherActivity : ComponentActivity() {
             DisposableEffect(view) { onDispose { sending.launch { view.close() } } }
             val frame by view.frame.collectAsStateWithLifecycle()
             LargeView(
-                LargeViewState(name, device.seat, mode, frame, device.locked, Feature.CONTROL in device.features, device.picture == PictureState.PRIVATE),
+                LargeViewState(name, device.seat, mode, frame, device.locked, Feature.CONTROL in device.features, device.picture == PictureState.PRIVATE, covered),
                 viewActions(classroom, view, close = { opened = null }, setMode = { mode = it }) { by ->
                     val others = state.devices.filter { it.connection == Connection.CONNECTED }.map { it.name }
                     if (others.isNotEmpty()) opened = others[Math.floorMod(others.indexOf(name) + by, others.size)]
@@ -120,12 +156,13 @@ class TeacherActivity : ComponentActivity() {
         } else {
             ClassroomScreen(
                 state,
-                show.active,
+                showing,
                 roomActions(classroom, messages) { device, wanted ->
                     mode = wanted
                     opened = device
                 },
                 messages,
+                covered,
             )
         }
     }
@@ -161,9 +198,13 @@ class TeacherActivity : ComponentActivity() {
             override fun open(name: String, mode: ViewMode) = open(name, mode)
 
             override fun show(mode: ShowMode, names: Collection<String>?) {
-                lifecycleScope.launch {
-                    if (!graph.teacher.show(mode, names)) messages.showSnackbar(getString(R.string.show_refused))
+                val start: () -> Unit = {
+                    lifecycleScope.launch {
+                        if (!graph.teacher.show(mode, names)) messages.showSnackbar(getString(R.string.show_refused))
+                    }
                 }
+                val projector = graph.projector.connected.value
+                if (projector != null && !classroom.show.state.value.active && !graph.capture.isRunning) endsProjector = projector to start else start()
             }
 
             override fun stopShow() = classroom.show.stop()
