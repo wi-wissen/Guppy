@@ -124,7 +124,7 @@ class AppGraph(
     }
 
     val fileApp = FileApp(context)
-    val fileGuard = FileGuard(control, context.packageName, { fileApp.packageName }, { fileApp.pictureChoosers() })
+    val fileGuard = FileGuard(control, context.packageName, { fileApp.packageName }, { fileApp.pictureChoosers() }) { fileApp.givers() - FileApp.MEDIA_STORAGE }
     private var guarding: Job? = null
 
     /** Android's file app, if "Meine Dateien" is there to open it. */

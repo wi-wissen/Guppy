@@ -248,6 +248,24 @@ class PolicyTest {
     }
 
     @Test
+    fun `apps that offer their files are strangers in an exam`() = runTest {
+        val kiosk = kiosk()
+        val guard = FileGuard(device, "own", { "files" }, givers = { setOf("own", "org.a", "org.photos") })
+        backgroundScope.launch { guard.follow(kiosk.screen) }
+        runCurrent()
+        assertEquals(emptySet<String>(), guard.strangers)
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertEquals("the app of the exam may offer its own", setOf("org.photos"), guard.strangers)
+        kiosk.startTemporary(listOf("org.b"), 5)
+        runCurrent()
+        assertEquals("another list", setOf("org.a", "org.photos"), guard.strangers)
+        kiosk.startTemporary(listOf("org.b", "own"), 5)
+        runCurrent()
+        assertEquals("with files", emptySet<String>(), guard.strangers)
+    }
+
+    @Test
     fun `a file app that is still stopped after a restart comes back`() = runTest {
         device.suspended += "files"
         backgroundScope.launch { FileGuard(device, "own", { "files" }).follow(kiosk().screen) }

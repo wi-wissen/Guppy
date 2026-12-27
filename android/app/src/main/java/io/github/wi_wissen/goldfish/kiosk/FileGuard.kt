@@ -20,6 +20,8 @@ class FileGuard(
     private val fileApp: () -> String?,
     /** Android's choice of pictures, where it is an app of its own. It opens in every kiosk, also if it is not on the list. */
     private val pictures: () -> Set<String> = { emptySet() },
+    /** Apps that offer their files to others. */
+    private val givers: () -> Set<String> = { emptySet() },
 ) {
     private val gapNow = MutableStateFlow(false)
 
@@ -27,10 +29,20 @@ class FileGuard(
     val gap: StateFlow<Boolean> = gapNow.asStateFlow()
 
     /**
+     * In a kiosk without files: apps that are not on its list and must not come up in the window of one that is.
+     * Android itself lets them, because it looks at the window and not at the app.
+     */
+    @Volatile
+    var strangers: Set<String> = emptySet()
+        private set
+
+    /**
      * The first rule counts as a change too: a suspension stays in Android over a restart, while a kiosk for an hour
      * does not.
      */
-    suspend fun follow(rules: Flow<ScreenRule>) = rules.map(::closes).distinctUntilChanged().collect { closed ->
+    suspend fun follow(rules: Flow<ScreenRule>) = rules.map { rule -> rule.kiosk.takeIf { closes(rule) } }.distinctUntilChanged().collect { list ->
+        val closed = list != null
+        strangers = if (list == null) emptySet() else givers() - list - ownPackage
         val doors = doors()
         // Suspending keeps new windows from opening, clearing ends the ones that are open.
         val stopped = suspend(doors, closed)
