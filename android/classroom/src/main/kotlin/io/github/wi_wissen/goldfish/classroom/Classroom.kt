@@ -70,6 +70,12 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     private val adoptedFlags = HashMap<String, HashSet<RoomSwitch>>()
     private val roomKiosk = HashMap<String, KioskWish>()
     private val touched = HashSet<String>()
+
+    /** Switched off here, and the device has not said yet that it is off: it may be asleep. By name, so a change of the room keeps it. */
+    private val lifting = HashMap<String, HashSet<RoomSwitch>>()
+
+    /** The same for a restriction to apps that was ended here. */
+    private val endingKiosk = HashSet<String>()
     private var webfilter = settings.webfilter
     private val known = LinkedHashMap<String, KnownDevice>()
     private val views = LinkedHashSet<RemoteView>()
@@ -417,6 +423,8 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
         )
         noteKiosk(device, before.kiosk, first)
         if (!first) noteLifted(device, before)
+        lifting[device.name]?.removeAll { !device.has(it) }
+        if (device.data.kiosk.isEmpty) endingKiosk -= device.name
         remember(device, header["macs"])
         val evaded = header["webfilter_closed"] as? Long ?: 0
         if (evaded > device.evaded && !first) mutableEvents.tryEmit(ClassroomEvent.WebfilterEvaded(device.name))
@@ -432,7 +440,8 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
 
     /**
      * Puts back what the device has not but should have: it was restarted, or joined the room. A restart must not
-     * be a way out of the lock.
+     * be a way out of the lock. And lifts what was switched off here while the device was away, but nothing else:
+     * another teacher may have switched it on.
      */
     private fun restore(device: Device) {
         val again = ArrayList<RoomSwitch>()
@@ -442,12 +451,15 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
             if (!has && (device.want[switch] ?: roomFlags()[switch] ?: false)) {
                 command(device, switch, true)
                 again += switch
+            } else if (has && lifting[device.name]?.contains(switch) == true) {
+                command(device, switch, false)
             } else if (has && device.want[switch] == null && roomFlags()[switch] != true) {
                 // Switched on before this tablet saw it: it stays so after a restart, too.
                 device.want[switch] = true
                 device.adopted += switch
             }
         }
+        if (device.name in endingKiosk) tellKiosk(device, Restriction.NONE, KIOSK_MINUTES.first)
         val kiosk = restoreKiosk(device)
         if (again.isNotEmpty() || kiosk) mutableEvents.tryEmit(ClassroomEvent.Reapplied(device.name, again, kiosk))
     }
@@ -542,6 +554,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     }
 
     private fun command(device: Device, switch: RoomSwitch, on: Boolean) {
+        if (on) lifting[device.name]?.remove(switch) else lifting.getOrPut(device.name) { HashSet() } += switch
         if (switch.feature !in device.data.features) return
         when (switch) {
             RoomSwitch.Lock -> device.tell("cmd" to if (on) "lock" else "unlock")
@@ -590,6 +603,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
         if (names == null) roomKiosk[room] = KioskWish(wanted, until)
         devices.values.filter { names == null || it.name in names }.filter { device ->
             device.wantKiosk = KioskWish(wanted, until)
+            if (wanted.isEmpty) endingKiosk += device.name else endingKiosk -= device.name
             device.connected && tellKiosk(device, wanted, length)
         }.map { it.name }
     }

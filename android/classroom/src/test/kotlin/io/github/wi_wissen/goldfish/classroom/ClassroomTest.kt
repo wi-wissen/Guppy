@@ -36,10 +36,10 @@ class ClassroomTest {
         open.reversed().forEach(AutoCloseable::close)
     }
 
-    private inner class Pupil(seat: String, boot: String = "1", features: Set<Feature> = Feature.ANDROID) {
+    private inner class Pupil(seat: String, boot: String = "1", features: Set<Feature> = Feature.ANDROID, locked: Boolean = false, kiosk: Restriction = Restriction.NONE) {
         val name = "$room-$seat"
         val device = FakeDevice()
-        val service = PupilService(pupilConfig(school, name, boot, features = features), device, Pictures, loopback = true).also { open += it; it.start() }
+        val service = PupilService(pupilConfig(school, name, boot, features = features), device, Pictures, loopback = true).also { open += it; it.lockChanged(locked); it.kioskChanged(kiosk); it.start() }
         fun close() { service.close(); open -= service }
     }
 
@@ -210,6 +210,89 @@ class ClassroomTest {
         assertTrue(ClassroomEvent.DeviceAdded(late.name) in events)
         teacher.clearMark(late.name)
         teacher.device(late.name, "no mark") { it.mark == null }
+    }
+
+    private fun Classroom.waitUntilAway(name: String) = device(name, "away") { it.connection != Connection.CONNECTED && it.connection != Connection.CONNECTING }
+
+    @Test
+    fun `what is lifted while a tablet is away stays lifted`() {
+        val pupil = Pupil("01")
+        val single = Pupil("02")
+        val teacher = teacher(settle = 700)
+        teacher.device(pupil.name)
+        teacher.device(single.name)
+        teacher.setRoom(RoomSwitch.Lock, true)
+        teacher.device(pupil.name, "locked") { it.locked }
+        teacher.device(single.name, "locked") { it.locked }
+        pupil.close()
+        single.close()
+        teacher.waitUntilAway(pupil.name)
+        teacher.waitUntilAway(single.name)
+        teacher.setDevice(single.name, RoomSwitch.Lock, false)
+        teacher.setRoom(RoomSwitch.Lock, false)
+        val back = listOf(Pupil("01", locked = true), Pupil("02", locked = true)) // the same start, locked as before
+        for (it in back) {
+            teacher.device(it.name, "unlocked") { it.connection == Connection.CONNECTED && it.platform == "android" && !it.locked }
+            assertEquals("locked false", it.device.next())
+        }
+    }
+
+    @Test
+    fun `a restriction ended while a tablet is away ends, a colleague's stays`() {
+        val maths = Restriction(listOf("org.example.maths"))
+        val pupil = Pupil("01")
+        val teacher = teacher(settle = 700)
+        teacher.device(pupil.name)
+        teacher.kiosk(null, maths, 30)
+        teacher.device(pupil.name, "restricted") { it.kiosk == maths }
+        pupil.close()
+        teacher.waitUntilAway(pupil.name)
+        teacher.kiosk(null, Restriction.NONE, 30)
+        val back = Pupil("01", kiosk = maths)
+        assertTrue(back.device.next().startsWith("kiosk [] "))
+        teacher.device(pupil.name, "free") { it.connection == Connection.CONNECTED && it.kiosk.isEmpty }
+        back.close()
+        teacher.waitUntilAway(pupil.name)
+        val later = Pupil("01", kiosk = maths)
+        teacher.device(pupil.name, "a colleague's") { it.connection == Connection.CONNECTED && it.kiosk == maths }
+        Thread.sleep(500)
+        assertTrue(later.device.calls.isEmpty())
+    }
+
+    @Test
+    fun `switched on again while a tablet is away stays on`() {
+        val pupil = Pupil("01")
+        val teacher = teacher(settle = 700)
+        teacher.device(pupil.name)
+        teacher.setRoom(RoomSwitch.Lock, true)
+        teacher.device(pupil.name, "locked") { it.locked }
+        pupil.close()
+        teacher.waitUntilAway(pupil.name)
+        teacher.setRoom(RoomSwitch.Lock, false)
+        teacher.setRoom(RoomSwitch.Lock, true)
+        val back = Pupil("01", locked = true)
+        teacher.device(pupil.name, "back") { it.connection == Connection.CONNECTED && it.locked }
+        Thread.sleep(500)
+        assertTrue(back.device.calls.isEmpty())
+    }
+
+    @Test
+    fun `what another teacher has switched on stays on`() {
+        val pupil = Pupil("01")
+        val teacher = teacher(settle = 700)
+        teacher.device(pupil.name)
+        teacher.setRoom(RoomSwitch.Lock, true)
+        teacher.device(pupil.name, "locked") { it.locked }
+        teacher.setRoom(RoomSwitch.Lock, false)
+        teacher.device(pupil.name, "unlocked") { !it.locked }
+        pupil.close()
+        teacher.waitUntilAway(pupil.name)
+        val back = Pupil("01", locked = true) // locked by a colleague meanwhile
+        teacher.device(pupil.name, "back") { it.connection == Connection.CONNECTED && it.locked }
+        // A teacher app that has just started decides nothing either.
+        teacher(settle = 700).device(pupil.name, "seen by the next one") { it.connection == Connection.CONNECTED && it.locked }
+        Thread.sleep(500)
+        assertTrue(back.device.calls.toString(), back.device.calls.isEmpty())
     }
 
     @Test
