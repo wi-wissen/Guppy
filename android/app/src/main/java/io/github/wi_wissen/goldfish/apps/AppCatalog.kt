@@ -63,11 +63,15 @@ class AppCatalog(private val context: Context) {
     fun settingsPackage(): String =
         packages.resolveActivity(Intent(Settings.ACTION_SETTINGS), 0)?.activityInfo?.packageName ?: "com.android.settings"
 
+    /** Every app that can be a start screen, also only on a monitor. */
+    fun homeScreens(): Set<String> = listOf(Intent.CATEGORY_HOME, Intent.CATEGORY_SECONDARY_HOME)
+        .flatMap { query(Intent(Intent.ACTION_MAIN).addCategory(it)) }.toSet()
+
     private fun hidden(): Set<String> = buildSet {
         addAll(notOffered)
         add(settingsPackage())
         context.getSystemService(InputMethodManager::class.java)?.enabledInputMethodList?.forEach { add(it.packageName) }
-        addAll(query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)))
+        addAll(homeScreens())
     }
 
     private val notOffered = setOf(
