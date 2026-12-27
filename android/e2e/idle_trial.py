@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Trial, not for main: the reset at midnight in deep idle, and what is seen when the tablet falls asleep in the middle of it."""
+import http.server
 import os
 import re
+import threading
 import time
 
 from tablet import APP, Picture, check, end, hook, on_top, reset_done, say, set_up, shell, shot, state, until
@@ -28,10 +30,34 @@ def is_left():
     return "yes" in shell(f"test -e {TRACE} && echo yes")
 
 
+class Web(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.end_headers()
+        self.wfile.write(b"<body bgcolor=red><h1>of the day before</h1>")
+
+    def log_message(self, *_):
+        pass
+
+
+web = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Web)
+threading.Thread(target=web.serve_forever, daemon=True).start()
+
+
+def red(picture):
+    """How much of the screen is the page of the day before."""
+    spots = [picture.at(x * picture.width / 12, y * picture.height / 12) for x in range(1, 12) for y in range(1, 12)]
+    return round(sum(r > 180 and g < 60 and b < 60 for r, g, b in spots) / len(spots), 2)
+
+
 def use():
-    shell(f"mkdir -p /data/data/{VICTIM}/files; echo secret > {TRACE}; am start -a android.intent.action.VIEW -d data:text/html,%3Cbody%20bgcolor=red%3E {VICTIM}")
-    check("an app is in use", until(lambda: on_top(VICTIM), 30))
-    time.sleep(4)
+    shell(f"echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent {VICTIM}")
+    shell(f"am start -a android.intent.action.VIEW -d http://10.0.2.2:{web.server_port}/ {VICTIM}")
+    if not check("an app is in use, and it is red", until(lambda: on_top(VICTIM) and red(Picture()) > .6, 60), shell("dumpsys activity activities | grep ResumedActivity")):
+        shot("not-in-use")
+        end()
+    shell(f"mkdir -p /data/data/{VICTIM}/files; echo secret > {TRACE}")
 
 
 def evening():
@@ -65,7 +91,6 @@ for pause in ("0", "0.4", "1.2"):
     shell("input keyevent HOME")
     time.sleep(2)
     use()
-    app = Picture()
     shot(f"before-{pause}")
     evening()
     pid = shell(f"pidof {APP}").strip()
@@ -79,8 +104,7 @@ for pause in ("0", "0.4", "1.2"):
     for at in range(5):
         pictures.append(Picture())
         shot(f"taken-{pause}-{at}")
-    spots = [(x / 8, y / 8) for x in range(1, 8) for y in range(1, 8)]
-    alike = [round(sum(p.at(x * p.width, y * p.height) == app.at(x * app.width, y * app.height) for x, y in spots) / len(spots), 2) for p in pictures]
+    alike = [red(p) for p in pictures]
     done = until(lambda: not is_left() and reset_done(), 90)
-    print(f"RESULT {pause}: like the app of the day before {alike}; finished {done} after {time.monotonic() - begin:.1f} s; {state().get('reset_failures')}")
+    print(f"RESULT {pause}: red in the pictures after waking {alike}; finished {done} after {time.monotonic() - begin:.1f} s; {state().get('reset_failures')}")
 end()
