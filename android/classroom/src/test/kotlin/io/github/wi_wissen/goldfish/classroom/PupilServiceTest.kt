@@ -20,7 +20,7 @@ import kotlin.concurrent.thread
 /** The pupil side against a teacher made of bare messages. */
 class PupilServiceTest {
     @get:Rule
-    val limit: Timeout = Timeout.seconds(30)
+    val limit: Timeout = Timeout.seconds(45)
 
     private val school = TestKeys.school()
     private val device = FakeDevice()
@@ -358,6 +358,22 @@ class PupilServiceTest {
         back.state("locked", true)
         assertEquals("locked true", device.next())
         assertTrue(device.calls.isEmpty())
+    }
+
+    @Test
+    fun `a sign outlives a short sleep, and goes if no teacher comes back`() {
+        val teacher = Teacher()
+        teacher.state("locked", false)
+        assertTrue(service.setSign(Sign.QUESTION))
+        service.rest()
+        eventually("alone") { service.state.value.takeIf { !it.connected } }
+        service.wake()
+        Thread.sleep(8_000)
+        service.rest() // the time begins anew with the last waking
+        service.wake()
+        Thread.sleep(PupilService.RETURN_MILLIS - 5_000)
+        assertEquals(Sign.QUESTION, service.state.value.sign)
+        eventually("nobody came", 10) { service.state.value.takeIf { it.sign == null } }
     }
 
     @Test

@@ -74,6 +74,12 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     /** Switched off here, and the device has not said yet that it is off: it may be asleep. By name, so a change of the room keeps it. */
     private val lifting = HashMap<String, HashSet<RoomSwitch>>()
 
+    /**
+     * Switched on here while the device was away. If it already has that, and a colleague who had switched it off
+     * meanwhile connects a moment later, it would end up free: so it is put back once, see [insist].
+     */
+    private val insisting = HashMap<String, HashSet<RoomSwitch>>()
+
     /** The same for a restriction to apps that was ended here. */
     private val endingKiosk = HashSet<String>()
     private var webfilter = settings.webfilter
@@ -161,6 +167,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
         var fresh = false
         var signAt = 0L
         var evaded = 0L
+        var connectedAt = 0L
 
         val name: String get() = data.name
         val connected: Boolean get() = data.connection == Connection.CONNECTED
@@ -322,6 +329,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     private fun connected(device: Device) {
         device.failures = 0
         device.fresh = true
+        device.connectedAt = now()
         device.data = device.data.copy(connection = Connection.CONNECTED)
         publish()
     }
@@ -437,6 +445,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
             restore(device)
             show.connected(device)
         }
+        if (!first) insist(device)
         show.stateChanged(device, before.shown)
     }
 
@@ -464,6 +473,19 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
         if (device.name in endingKiosk) tellKiosk(device, Restriction.NONE, KIOSK_MINUTES.first)
         val kiosk = restoreKiosk(device)
         if (again.isNotEmpty() || kiosk) mutableEvents.tryEmit(ClassroomEvent.Reapplied(device.name, again, kiosk))
+    }
+
+    /** Whoever connects first: what somebody has switched on wins over what somebody else has switched off, both while the device was away. */
+    private fun insist(device: Device) {
+        val wanted = insisting[device.name] ?: return
+        if (now() - device.connectedAt > INSIST_MILLIS) {
+            insisting -= device.name
+            return
+        }
+        wanted.filterNot(device::has).forEach {
+            wanted -= it
+            command(device, it, true)
+        }
     }
 
     /** What a colleague lifts must not come back after a restart only because this tablet had seen it. */
@@ -557,6 +579,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
 
     private fun command(device: Device, switch: RoomSwitch, on: Boolean) {
         if (on) lifting[device.name]?.remove(switch) else lifting.getOrPut(device.name) { HashSet() } += switch
+        if (on && !device.connected) insisting.getOrPut(device.name) { HashSet() } += switch else insisting[device.name]?.remove(switch)
         if (switch.feature !in device.data.features) return
         when (switch) {
             RoomSwitch.Lock -> device.tell("cmd" to if (on) "lock" else "unlock")
@@ -728,6 +751,9 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
         private const val MAX_ICONS = 500 // 16 KiB each
         const val ADOPTED_MINUTES = 60
         const val RETRY_MILLIS = 5000L
+
+        /** Within this time every teacher's app that is running has found a device that came back. */
+        const val INSIST_MILLIS = 30_000L
         const val MAX_RETRY_MILLIS = 30_000L
         const val ANSWER_MILLIS = 1500L
         const val PUBLISH_MILLIS = 30L

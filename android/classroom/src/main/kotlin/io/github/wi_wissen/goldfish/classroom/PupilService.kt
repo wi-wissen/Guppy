@@ -187,6 +187,9 @@ public class PupilService(
     private var dark = false
     private var resting = false
 
+    /** After waking, until a sign and the teacher's screen go because nobody has come back. */
+    private var returning: ScheduledFuture<*>? = null
+
     /** The port in use. */
     public val port: Int get() = ssh.port
 
@@ -220,6 +223,7 @@ public class PupilService(
         val told = synchronized(lock) {
             if (resting) return
             resting = true
+            returning?.cancel(false)
             viewers.toList()
         }
         log.info("asleep")
@@ -235,13 +239,13 @@ public class PupilService(
         synchronized(lock) {
             if (!resting) return
             resting = false
+            returning = timer.run(RETURN_MILLIS) {
+                if (synchronized(lock) { viewers.isEmpty() && !resting }) forgetTeacher()
+            }
         }
         log.info("awake")
         ssh.resting = false
         announcer?.resume()
-        timer.run(RETURN_MILLIS) {
-            if (synchronized(lock) { viewers.isEmpty() && !resting }) forgetTeacher()
-        }
     }
 
     /** What only the last teacher could see or end. */
