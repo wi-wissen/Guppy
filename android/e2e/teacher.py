@@ -94,7 +94,14 @@ set_up({
     "netdrives.json": {"services": [{"name": "E2E", "drives": [{"name": "E2E", "url": "dav://10.0.2.2:8765/", "personal": True}]}]},
 }, os.environ["GUPPY_APK"])
 until(reset_done, 60)
-shell("input keyevent HOME")
+
+
+def skip_sign_in():
+    """With a network drive a session begins with the page for the sign-in, on every tablet."""
+    return sees("Continue without signing in", seconds=60) and tap("Continue without signing in")
+
+
+check("the sign-in can be skipped", skip_sign_in(), said())
 check("start screen in front", until(lambda: on_top("HomeActivity"), 30))
 check("without a screen lock there is no classroom", sees("A teacher tablet needs a screen lock.") and not find("Classroom"), said())
 shot("teacher-1-no-lock")
@@ -270,12 +277,9 @@ def is_clean():
 
 
 def works_again(when):
-    """The page for the sign-in comes first and can be skipped, as on every tablet."""
     check(f"{when}: nothing of the person is left", until(reset_done, 180) and is_clean(), state())
     check(f"{when}: the lock of the school stays", state().get("screen_lock") is True, state())
-    until(lambda: on_top("FilesActivity"), 40)
-    time.sleep(5)
-    shell("input keyevent HOME")
+    check(f"{when}: the sign-in comes first and can be skipped", skip_sign_in(), said())
     check(f"{when}: the classroom opens and finds the device", tap("Classroom") and sees("r900-07", seconds=60), said())
     shot("teacher-7-" + when.replace(" ", "-"))
     tap("Close")
