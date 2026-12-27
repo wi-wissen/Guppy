@@ -1,0 +1,252 @@
+"""What the emulator tests in Python have in common: the tablet behind adb, and a teacher with OpenSSH."""
+import json
+import os
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import xml.etree.ElementTree
+
+APP = "io.github.wi_wissen.goldfish"
+OUT = os.environ.get("GUPPY_OUT", "e2e-out")
+os.makedirs(OUT, exist_ok=True)
+counts = {True: 0, False: 0}
+
+
+def say(text):
+    print(f"\n== {text}", flush=True)
+
+
+def check(name, good, detail=""):
+    counts[bool(good)] += 1
+    print(f"ok    {name}" if good else f"FAIL  {name}" + (f"\n      {str(detail)[:1500]}" if detail else ""), flush=True)
+    return bool(good)
+
+
+def end():
+    """The last call of a test: only who gets here has done everything."""
+    print(f"\n{counts[True]} checks passed, {counts[False]} failed (API {shell('getprop ro.build.version.sdk').strip()})", flush=True)
+    os._exit(1 if counts[False] else 0)
+
+
+def give_up(name, detail=""):
+    check(name, False, detail)
+    print(shell("logcat -d -v time -s Guppy:* GuppyE2e:* AndroidRuntime:E ActivityTaskManager:I | tail -40"))
+    shot("gave-up")
+    end()
+
+
+# --- The tablet
+
+def adb(*args, raw=False, data=None):
+    try:
+        done = subprocess.run(["adb", *args], input=data, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=180)
+    except subprocess.TimeoutExpired:
+        return b"" if raw else ""
+    return done.stdout if raw else done.stdout.decode(errors="replace").replace("\r", "")
+
+
+def shell(command):
+    return adb("shell", command)
+
+
+def hook(command, extras=""):
+    """The receiver of the test build."""
+    text = shell(f"am broadcast -n {APP}/.E2eReceiver --es do {command} {extras}")
+    found = re.search(r'result=1, data="(.*)"', text, re.S)
+    return found.group(1) if found else ""
+
+
+def state():
+    try:
+        return json.loads(hook("state"))
+    except ValueError:
+        return {}
+
+
+def until(condition, seconds=20):
+    end_of_wait = time.monotonic() + seconds
+    while True:
+        if condition():
+            return True
+        if time.monotonic() > end_of_wait:
+            return False
+        time.sleep(0.5)
+
+
+def on_top(name):
+    lines = [line for line in shell("dumpsys activity activities").splitlines() if "ResumedActivity" in line]
+    return any(name in line for line in lines[:1])
+
+
+def root():
+    adb("root")
+    time.sleep(2)
+    adb("wait-for-device")
+
+
+def reconnect(boot):
+    """The app closes USB debugging after the setup and after every start; the hook in the test build opens it again."""
+    def closed_and_open():
+        return state().get("usb", "").startswith(f"boot={boot} ")
+    if not until(closed_and_open, 90):
+        adb("kill-server")  # it sometimes keeps a dead connection
+        if not until(closed_and_open, 90):
+            give_up("the emulator answers again", adb("devices"))
+    root()
+
+
+def boot_count():
+    count = shell("settings get global boot_count").strip()
+    return int(count) if count.isdigit() else 0  # not up yet
+
+
+def reset_done():
+    now = state()
+    return now.get("resetting") is False and (now.get("reset_boot") == now.get("boot"))
+
+
+NETWORK = "192.168.77."
+
+
+def own_address():
+    """Where the tablet is in the network it shares with this computer (e2e/network.sh)."""
+    found = re.search(r"inet (" + re.escape(NETWORK) + r"\d+)/", shell("ip -4 -o addr show"))
+    return found and found.group(1)
+
+
+def join_network():
+    """Android 11 asks the network for an address; Android 16 gives this interface a fixed one of its own."""
+    if not until(own_address, 5):
+        shell(f"ip address add {NETWORK}60/24 dev eth0")
+    return own_address()
+
+
+def set_up(files, apk):
+    """The setup over USB with [files], name to content, up to the start screen. A fresh emulator."""
+    adb("wait-for-device")
+    until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
+    root()
+    if "Success" not in adb("install", "-r", apk):
+        give_up("the APK installs")
+    if not until(lambda: "Success" in shell(f"dpm set-device-owner {APP}/.admin.AdminReceiver"), 40):
+        give_up("device owner")
+    shell(f"cmd appops set {APP} PROJECT_MEDIA allow; cmd appops set {APP} MANAGE_EXTERNAL_STORAGE allow; "
+          f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS")
+    for name, content in files.items():
+        adb("shell", f"content write --uri content://{APP}.setup/{name}", data=json.dumps({"version": 1, **content}).encode())
+    hook("keep_usb")
+    boot = boot_count()
+    answer = shell(f"am broadcast -n {APP}/.setup.FinishReceiver")
+    if not check("the setup is accepted", "result=1" in answer, answer):
+        end()
+    time.sleep(5)
+    reconnect(boot)
+
+
+# --- The screen
+
+def shot(name):
+    with open(f"{OUT}/{name}.png", "wb") as f:
+        f.write(adb("exec-out", "screencap", "-p", raw=True))
+
+
+class Picture:
+    """What is on the screen now."""
+
+    def __init__(self):
+        data = adb("exec-out", "screencap", raw=True)
+        self.width, self.height = struct.unpack("<II", data[:8])
+        self.data = data[len(data) - self.width * self.height * 4:]
+
+    def at(self, x, y):
+        start = (int(y) * self.width + int(x)) * 4
+        return tuple(self.data[start:start + 3])
+
+
+def close(a, b, by=40):
+    return len(a) == len(b) and all(abs(x - y) <= by for x, y in zip(a, b))
+
+
+class Node:
+    def __init__(self, node):
+        self.words = {part.strip() for key in ("text", "content-desc") for part in [node.get(key), *node.get(key).split(",")]} - {""}
+        self.checked = node.get("checked") == "true"
+        self.left, self.top, self.right, self.bottom = map(int, re.findall(r"-?\d+", node.get("bounds")))
+        self.x, self.y = (self.left + self.right) // 2, (self.top + self.bottom) // 2
+
+
+def nodes():
+    """Everything the page says about itself. A page that never rests gives nothing."""
+    text = shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null; cat /sdcard/ui.xml; rm -f /sdcard/ui.xml")
+    try:
+        return [Node(node) for node in xml.etree.ElementTree.fromstring(text[text.index("<?xml"):]).iter("node")]
+    except (ValueError, xml.etree.ElementTree.ParseError):
+        return []
+
+
+def find(*texts):
+    return next((node for node in nodes() if any(text in node.words for text in texts)), None)
+
+
+def sees(*texts, seconds=20):
+    return until(lambda: find(*texts), seconds)
+
+
+def said():
+    return sorted(set().union(*(node.words for node in nodes()), set()))
+
+
+def tap(text, seconds=20):
+    found = []
+    until(lambda: found.append(find(text)) or found[-1], seconds)
+    if not found[-1]:
+        return check(f'"{text}" is on the screen', False, said())
+    shell(f"input tap {found[-1].x} {found[-1].y}")
+    time.sleep(1)
+    return True
+
+
+# --- A teacher with OpenSSH, as Goldfish OS connects
+
+class Teacher:
+    """The connection for commands to [device] at port 47100 of [address]: the newest state."""
+
+    def __init__(self, key, device, address="127.0.0.1"):
+        with tempfile.NamedTemporaryFile("w", suffix=".known_hosts", delete=False) as known, open(key + ".pub", encoding="utf-8") as public:
+            known.write("@cert-authority * " + public.read())
+        self.state = {}
+        self.process = subprocess.Popen(
+            ["ssh", "-T", "-p", "47100", "-i", key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+             "-o", f"HostKeyAlias={device}", "-o", f"UserKnownHostsFile={known.name}", "-o", "GlobalKnownHostsFile=/dev/null",
+             "-o", "StrictHostKeyChecking=yes", "-o", "HostKeyAlgorithms=ssh-ed25519-cert-v01@openssh.com",
+             f"goldfish-classroom@{address}"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sys.stderr)
+        threading.Thread(target=self.read, daemon=True).start()
+        self.send(cmd="pictures", on=False)
+
+    def read(self):
+        while line := self.process.stdout.readline():
+            header = json.loads(line)
+            self.process.stdout.read(header.get("size", 0))
+            if header.get("type") == "state":
+                self.state = header
+
+    def send(self, **message):
+        self.process.stdin.write(json.dumps(message).encode() + b"\n")
+        self.process.stdin.flush()
+
+    def becomes(self, key, value, seconds=20):
+        return until(lambda: self.state.get(key) == value, seconds)
+
+    def close(self):
+        self.process.kill()
+
+
+def school_key(folder):
+    """A key for this test only. Returns its file."""
+    path = os.path.join(folder, "school")
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "goldfish-classroom", "-f", path], check=True)
+    return path

@@ -111,6 +111,8 @@ roborazzi {
 
 dependencies {
     implementation(project(":classroom"))
+    // Its messages go to the log of Android through java.util.logging.
+    runtimeOnly(libs.slf4j.jdk14)
     implementation(project(":config"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
