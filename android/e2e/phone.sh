@@ -61,19 +61,12 @@ more() { # <name>
 turn() { if [ "$GUPPY_API" -ge 33 ]; then sh_ cmd window user-rotation lock "$1"; else sh_ cmd window set-user-rotation lock "$1"; fi; sleep 4; }
 CUT=com.android.internal.display.cutout.emulation
 sh_ cmd overlay list | grep "$CUT"
-round large; more large; turn 1; round large-wide; more large-wide; turn 0
-for cut in tall hole corner; do
-    sh_ cmd overlay enable-exclusive --category "$CUT.$cut"; sleep 5; round "$cut"; turn 1; round "$cut-wide"; turn 0
-done
-sh_ cmd overlay disable "$CUT.corner"; sleep 4
-say "one allowed app"
-do_ kiosk --es package "$VICTIM" --ei minutes 5; sleep 6; on_top "$VICTIM" && echo "  opened by itself"; shot kiosk-app
-do_ kiosk --es package "$VICTIM" --ei minutes 5; sleep 5; on_top "$VICTIM" && echo "  sent again: still in the app"
-sh_ am crash --user 0 "$VICTIM"; sh_ "kill -9 \$(pidof $VICTIM)"; sleep 8; on_top HomeActivity && echo "  after a crash: start screen"; shot kiosk-home
-do_ kiosk --es package "$VICTIM" --ei minutes 5; sleep 5; on_top HomeActivity && echo "  sent again: still the start screen"
-sh_ "kill -9 \$(pidof $APP)"; sleep 15; on_top HomeActivity && echo "  after a crash of Guppy: start screen"; do_ state | grep -o '"lock_task":[0-9]*'
-do_ kiosk_end >/dev/null; sleep 3
 sh_ wm size 720x1280; sh_ wm density 320; sleep 8
-round small; more small; turn 1; round small-wide; turn 0
+round small; more small; turn 1; round small-wide; more small-wide; turn 0
+do_ kiosk --es package "$VICTIM" --ei minutes 5; sleep 6; on_top "$VICTIM" && echo "  opened by itself"
+sh_ input keyevent HOME; sleep 2; shot small-kiosk
+say "a reset: the next pupil"
+do_ reset >/dev/null; sleep 60; on_top "$VICTIM" && echo "  opened by itself for the next pupil"; shot kiosk-next
+do_ kiosk_end >/dev/null; sleep 3; do_ desktop --ez on true >/dev/null; sleep 3; do_ lock >/dev/null; sleep 3; do_ unlock >/dev/null; sleep 3; shot desktop
 say "crashes"; sh_ "logcat -d -b crash -v brief" | grep -A6 wi_wissen | head -20
 exit 0
