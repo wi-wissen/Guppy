@@ -183,7 +183,7 @@ say("A page nobody asked for")
 def full(more=""):
     """Whether Android opened the page, and whether it is still in front."""
     shell(f"am broadcast -n '{GAME}/org.example.notes.Main$Post' --ez cancel true")
-    shell("input keyevent KEYCODE_WAKEUP; input keyevent KEYCODE_HOME")
+    shell(f"am force-stop {GAME}; input keyevent KEYCODE_WAKEUP; input keyevent KEYCODE_HOME")
     time.sleep(2)
     shell("input keyevent KEYCODE_SLEEP")
     time.sleep(3)
