@@ -84,6 +84,7 @@ Nothing has been tested on a real tablet yet.
   follows a person's look. `two_networks` three of three green on Android 16.
 - 2026-12-27: A file that waits is sent as soon as the tablet wakes (#106). 23 of 25 emulator jobs green on Android 11 and 16; one red for want of #97, which was
   not in it yet, one never started, because the Android image arrived damaged. Both are being repeated.
+- 2026-12-27: The school server of the tests always starts, or says why not (#115). `school_apps` six of six green on Android 11 and 16.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
