@@ -10,6 +10,10 @@ import trial_lib
 F = "org.fossify."
 NAMES = ["gallery", "calendar", "clock", "math", "notes", "voicerecorder", "musicplayer", "camera", "documents"]
 APPS = [F + it for it in NAMES]
+SECOND = os.environ.get("TRIAL_SECOND")
+if SECOND:
+    APPS = [F + it for it in ("gallery", "voicerecorder", "musicplayer", "documents")] + [
+        "com.mudlej.mjgallery", "deckers.thibault.aves.libre", "com.dimowner.audiorecorder", "io.github.leonidius20.recorder.lite"]
 MEDIA = "/sdcard/Download"
 ASK = "ermissioncontroller"
 
@@ -127,130 +131,135 @@ set_up_with_apps()
 api = int(shell("getprop ro.build.version.sdk").strip())
 
 
-@step("Guppy loads them from F-Droid")
-def _():
-    begun = time.monotonic()
-    def there():
-        found = shell("pm list packages org.fossify")
-        return all(it in found for it in APPS)
-    until(there, 1500)
-    say(shell("logcat -d -v time -s Guppy:* | grep -v GuppyE2e | tail -30"))
-    say(basic("updates"))
-    say(f"{time.monotonic() - begun:.0f} s after the setup")
-    if not result("all installed", there(), shell("pm list packages org.fossify").split()):
-        say(shell("curl -sI https://f-droid.org/api/v1/packages/org.fossify.math | head -3; ping -c1 f-droid.org | head -2"))
-        the_end()
-        raise SystemExit(1)
-    say("on this Android: " + ", ".join(sorted(it[8:] for it in shell("pm list packages -s").split() if re.search(
-        r"photos|gallery|calendar|clock|calculator|notes|keep|recorder|music|camera|chrome|docs|pdf|contacts|dialer|video|tv", it))))
+def main():
+    @step("Guppy loads them from F-Droid")
+    def _():
+        begun = time.monotonic()
+        def there():
+            found = shell("pm list packages org.fossify")
+            return all(it in found for it in APPS)
+        until(there, 1500)
+        say(shell("logcat -d -v time -s Guppy:* | grep -v GuppyE2e | tail -30"))
+        say(basic("updates"))
+        say(f"{time.monotonic() - begun:.0f} s after the setup")
+        if not result("all installed", there(), shell("pm list packages org.fossify").split()):
+            say(shell("curl -sI https://f-droid.org/api/v1/packages/org.fossify.math | head -3; ping -c1 f-droid.org | head -2"))
+            the_end()
+            raise SystemExit(1)
+        say("on this Android: " + ", ".join(sorted(it[8:] for it in shell("pm list packages -s").split() if re.search(
+            r"photos|gallery|calendar|clock|calculator|notes|keep|recorder|music|camera|chrome|docs|pdf|contacts|dialer|video|tv", it))))
 
 
-@step("Who answers without us")
-def _():
-    files()
-    for kind, (_, type_, name, _, _) in KINDS.items():
-        say(f"{kind}: " + basic("who", action="android.intent.action.VIEW", type=type_, data=uri(name)))
-    for kind, (action, _) in PLAIN.items():
-        say(f"{kind}: " + basic("who", action=action))
-    say("pick a picture: " + basic("who", action="android.intent.action.PICK", type="image/*"))
-    say("get a picture: " + basic("who", action="android.intent.action.GET_CONTENT", type="image/*"))
-    opens("before")
+    @step("Who answers without us")
+    def _():
+        files()
+        for kind, (_, type_, name, _, _) in KINDS.items():
+            say(f"{kind}: " + basic("who", action="android.intent.action.VIEW", type=type_, data=uri(name)))
+        for kind, (action, _) in PLAIN.items():
+            say(f"{kind}: " + basic("who", action=action))
+        say("pick a picture: " + basic("who", action="android.intent.action.PICK", type="image/*"))
+        say("get a picture: " + basic("who", action="android.intent.action.GET_CONTENT", type="image/*"))
+        opens("before")
 
 
-@step("First start, nothing prepared")
-def _():
-    starts("first")
+    @step("First start, nothing prepared")
+    def _():
+        starts("first")
 
 
-@step("Rights beforehand")
-def _():
-    for name in APPS:
-        say(f"{name}: " + basic("grant", name))
-    reset()
-    for name in APPS:
-        held = shell(f"dumpsys package {name} | grep -E 'android.permission.[A-Z_]+: granted='")
-        say(f"after the reset {name}: " + ", ".join(f"{a}={b}" for a, b in re.findall(r"permission\.([A-Z_]+): granted=(\w+)", held) if a in held)[:600])
-    starts("granted")
+    @step("Rights beforehand")
+    def _():
+        for name in APPS:
+            say(f"{name}: " + basic("grant", name))
+        reset()
+        for name in APPS:
+            held = shell(f"dumpsys package {name} | grep -E 'android.permission.[A-Z_]+: granted='")
+            say(f"after the reset {name}: " + ", ".join(f"{a}={b}" for a, b in re.findall(r"permission\.([A-Z_]+): granted=(\w+)", held) if a in held)[:600])
+        starts("granted")
 
 
-@step("Our apps as the default")
-def _():
-    for kind, (_, type_, name, ours, filter_) in KINDS.items():
-        say(f"{kind}: " + basic("prefer", F + ours, action="android.intent.action.VIEW", type=type_, data=uri(name), filter=filter_, schemes="content,file"))
-    for kind, (action, ours) in PLAIN.items():
-        say(f"{kind}: " + basic("prefer", F + ours, action=action))
-    opens("default")
-    reset()
-    files()
-    opens("after-reset")
+    @step("Our apps as the default")
+    def _():
+        for kind, (_, type_, name, ours, filter_) in KINDS.items():
+            say(f"{kind}: " + basic("prefer", F + ours, action="android.intent.action.VIEW", type=type_, data=uri(name), filter=filter_, schemes="content,file"))
+        for kind, (action, ours) in PLAIN.items():
+            say(f"{kind}: " + basic("prefer", F + ours, action=action))
+        opens("default")
+        reset()
+        files()
+        opens("after-reset")
 
 
-@step("Dark and light with the tablet")
-def _():
-    for mode in ("yes", "no"):
-        shell(f"cmd uimode night {mode}")
-        time.sleep(2)
-        for name in ("calendar", "math", "clock"):
-            launch(name)
-            picture(f"night-{mode}-{name}")
-
-
-@step("German")
-def _():
-    if api < 33:
-        say("Android 11 cannot set a language for one app")
-        return
-    for name in NAMES:
-        shell(f"cmd locale set-app-locales {F}{name} --locales de-DE")
-    for name in NAMES:
-        launch(name)
-        say(f"{name}: {shown(25)}")
-        picture(f"de-{name}")
-
-
-@step("Settings and links out of the apps")
-def _():
-    for name in ("calendar", "gallery", "notes"):
-        launch(name)
-        found = find("More options|Weitere Optionen", "desc", 4)
-        if found:
-            finger(found["x"], found["y"])
+    @step("Dark and light with the tablet")
+    def _():
+        for mode in ("yes", "no"):
+            shell(f"cmd uimode night {mode}")
             time.sleep(2)
-            say(f"menu of {name}: {shown(40)}")
-            picture(f"menu-{name}")
-            about = find("About|Über|Info", "text", 2)
-            if about:
-                finger(about["x"], about["y"])
-                time.sleep(3)
-                say(f"about {name}: {front()}; {shown(40)}")
-                picture(f"about-{name}")
+            for name in ("calendar", "math", "clock"):
+                launch(name)
+                picture(f"night-{mode}-{name}")
 
 
-@step("The maker's twins hidden")
-def _():
-    twins = [it for it in ("com.google.android.calendar", "com.google.android.deskclock", "com.google.android.apps.photos", "com.android.camera2",
-                           "com.android.calendar", "com.android.deskclock", "com.android.gallery3d", "com.android.music", "com.google.android.apps.youtube.music",
-                           "com.android.quicksearchbox") if it in shell("pm list packages").replace("package:", "").split()]
-    for name in twins:
-        say(f"hide {name}: " + basic("hide", name))
-    opens("alone")
-    say("photo without the maker's camera: " + basic("who", action="android.media.action.IMAGE_CAPTURE"))
-    for name in twins:
-        basic("hide", name, on=False)
-    there = shell("pm list packages").replace("package:", "").split()
-    result("back again", all(it in there for it in twins), twins)
+    @step("German")
+    def _():
+        if api < 33:
+            say("Android 11 cannot set a language for one app")
+            return
+        for name in NAMES:
+            shell(f"cmd locale set-app-locales {F}{name} --locales de-DE")
+        for name in NAMES:
+            launch(name)
+            say(f"{name}: {shown(25)}")
+            picture(f"de-{name}")
 
 
-@step("Our app is gone")
-def _():
-    basic("prefer", F + "math", action="android.intent.action.VIEW", type="image/jpeg", filter="image/*")
-    shell(f"pm uninstall {F}gallery")
-    result("removed", F + "gallery" not in shell("pm list packages"))
-    shell("input keyevent HOME")
-    said = shell(f"am start -a android.intent.action.VIEW -d {uri('bild.jpg')} -t image/jpeg --grant-read-uri-permission")
-    time.sleep(4)
-    say(f"a picture now: {front()}; {said.strip()[-200:]}; {shown(14)}")
-    picture("gone-picture")
+    @step("Settings and links out of the apps")
+    def _():
+        for name in ("calendar", "gallery", "notes"):
+            launch(name)
+            found = find("More options|Weitere Optionen", "desc", 4)
+            if found:
+                finger(found["x"], found["y"])
+                time.sleep(2)
+                say(f"menu of {name}: {shown(40)}")
+                picture(f"menu-{name}")
+                about = find("About|Über|Info", "text", 2)
+                if about:
+                    finger(about["x"], about["y"])
+                    time.sleep(3)
+                    say(f"about {name}: {front()}; {shown(40)}")
+                    picture(f"about-{name}")
 
 
-the_end()
+    @step("The maker's twins hidden")
+    def _():
+        twins = [it for it in ("com.google.android.calendar", "com.google.android.deskclock", "com.google.android.apps.photos", "com.android.camera2",
+                               "com.android.calendar", "com.android.deskclock", "com.android.gallery3d", "com.android.music", "com.google.android.apps.youtube.music",
+                               "com.android.quicksearchbox") if it in shell("pm list packages").replace("package:", "").split()]
+        for name in twins:
+            say(f"hide {name}: " + basic("hide", name))
+        opens("alone")
+        say("photo without the maker's camera: " + basic("who", action="android.media.action.IMAGE_CAPTURE"))
+        for name in twins:
+            basic("hide", name, on=False)
+        there = shell("pm list packages").replace("package:", "").split()
+        result("back again", all(it in there for it in twins), twins)
+
+
+    @step("Our app is gone")
+    def _():
+        basic("prefer", F + "math", action="android.intent.action.VIEW", type="image/jpeg", filter="image/*")
+        shell(f"pm uninstall {F}gallery")
+        result("removed", F + "gallery" not in shell("pm list packages"))
+        shell("input keyevent HOME")
+        said = shell(f"am start -a android.intent.action.VIEW -d {uri('bild.jpg')} -t image/jpeg --grant-read-uri-permission")
+        time.sleep(4)
+        say(f"a picture now: {front()}; {said.strip()[-200:]}; {shown(14)}")
+        picture("gone-picture")
+
+
+    the_end()
+
+
+if not SECOND:
+    main()
