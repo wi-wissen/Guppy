@@ -304,6 +304,7 @@ class AppGraph(
             if (!afterSetup && server.isUsed) delay(Random.nextLong(SERVER_WAIT_MS)) // not the whole school at once
             server.run()
             updater.runAtStart(immediately = afterSetup)
+            applyKiosk() // its app may just have come
         }
     }
 
@@ -374,6 +375,7 @@ class AppGraph(
             pupil.refresh()
             server.run()
             updater.runAtStart(immediately = true)
+            applyKiosk() // its app may just have come
         }
     }
 

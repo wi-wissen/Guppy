@@ -5,8 +5,8 @@ import { checkFile } from "../src/config/package";
 import { bestQr, EASY_QR_BYTES, MAX_QR_BYTES } from "../src/installer/qr";
 import { appName, CATEGORIES, type Category } from "../src/layout/catalog";
 import {
-  choices, combine, dissolve, emptyLayout, itemProblems, type Layout, newFolder, place, readLayout, remove, renameFolder, shift,
-  suggestFolders, writeLayout,
+  choices, combine, dissolve, emptyLayout, inKiosk, itemProblems, type Layout, newFolder, place, readLayout, remove, renameFolder, shift,
+  suggestFolders, withoutLayout, writeLayout,
 } from "../src/layout/model";
 import { tileColour, tileLetter } from "../src/layout/tile";
 
@@ -18,20 +18,35 @@ const GEO = "org.geogebra.android";
 const SUITE = "org.geogebra.android.calculator.suite";
 const start: Layout = {
   dock: ["a.b", "https://anton.app"], grid: ["c.d", { folder: "Mathe", items: [GEO, "e.f"] }, "g.h"], allApps: true, sets: [{ name: "Test", items: [GEO] }],
+  kiosk: { enabled: false, items: [] },
 };
 
 describe("the file", () => {
   it("keeps everything else, and comes back the same", () => {
     const before = file({ version: 1, apps: [{ package: GEO, source: "fdroid" }], desktop_mode: false, kiosk: { enabled: true, packages: ["k.k"] } });
-    const after = writeLayout(before, start);
+    const kiosk = { enabled: true, items: ["k.k"] };
+    const after = writeLayout(before, { ...start, kiosk });
     expect(checkFile("android.json", after)).toEqual([]);
-    expect(readLayout(after)).toEqual(start);
+    expect(readLayout(after)).toEqual({ ...start, kiosk });
     const { home, app_sets: sets, ...rest } = json(after);
     expect(rest).toEqual(json(before));
     expect(home).toEqual({ dock: start.dock, grid: start.grid });
     expect(sets).toEqual(start.sets);
-    expect(json(writeLayout(after, emptyLayout()))).toEqual(json(before));
+    expect(json(writeLayout(after, { ...emptyLayout(), kiosk }))).toEqual(json(before));
     expect(checkFile("android.json", writeLayout(null, start))).toEqual([]);
+  });
+
+  it("puts apps and websites of the kiosk where they belong", () => {
+    const before = file({ version: 1, web_apps: [{ url: "https://meet.example.org", open: "browser" }, { url: "https://plan.example.org", name: "Plan" }] });
+    const desktop = file({ version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }] });
+    const after = writeLayout(before, { ...emptyLayout(), kiosk: { enabled: true, items: ["https://anton.app/", GEO] } });
+    expect(json(after).kiosk).toEqual({ enabled: true, packages: [GEO], web_apps: ["https://anton.app/"] });
+    expect(checkFile("android.json", after)).toEqual([]);
+    expect(json(withoutLayout(after))).toEqual(json(after));
+    const all = choices(after, desktop, { ...emptyLayout(), grid: ["https://other.example.org"] });
+    expect(all.map((it) => [it.label, inKiosk(it)])).toEqual([
+      ["GeoGebra Graphing Calculator", true], ["ANTON", true], ["meet.example.org", true], ["Plan", true], ["other.example.org", false],
+    ]);
   });
 
   it("is refused with a problem", () => {

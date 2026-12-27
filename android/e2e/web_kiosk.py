@@ -122,6 +122,16 @@ if check("the page for files opens", arrives("/files"), asked):
     check("home leads to the start screen", until(lambda: on_top("HomeActivity"), 10), shell("dumpsys activity activities | grep ResumedActivity"))
     never_a_browser("file dialog")
 
+say("Closed and crashed")
+begin()
+shell("input keyevent KEYCODE_BACK")
+check("back at the first page leads to the start screen", until(lambda: on_top("HomeActivity"), 10), shell("dumpsys activity activities | grep ResumedActivity"))
+begin()
+shell(f"kill -9 $(pidof {APP}:web)")
+time.sleep(4)
+check("a crash of the window leads to nothing else", on_top(APP), shell("dumpsys activity activities | grep ResumedActivity"))
+check("and it opens again", begin(), said())
+
 say("Past the window")
 starts = ["am start -a android.intent.action.VIEW -d https://example.org", "am start -a android.intent.action.VIEW -f 0x10008000 -d https://example.org",
           "am start -a android.intent.action.WEB_SEARCH --es query guppy", "am start -a android.intent.action.MAIN -c android.intent.category.APP_BROWSER"]

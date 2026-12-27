@@ -83,6 +83,20 @@ test.describe("demo", () => {
     expect(seen.console).toEqual([]);
   });
 
+  test("does not call a tablet done that waits for a switch, and the next one is not affected", async ({ page }) => {
+    await page.goto("install/?demo&delay=5");
+    await page.locator("select").selectOption("switch");
+    await page.getByTestId("connect").click();
+    await page.getByTestId("start").click();
+    const done = page.getByTestId("done");
+    await expect(done).toContainText("r204-01: go on at the tablet.", { timeout: 15_000 });
+    await expect(done).toContainText("Turn on there: remote control.");
+    await expect(done).not.toContainText("is set up");
+    await expect(page.getByTestId("message")).toContainText("Not finished yet");
+    await page.getByTestId("next").click();
+    await expect(page.getByTestId("connect")).toBeVisible();
+  });
+
   test("goes on at the failed step", async ({ page }) => {
     await page.goto("install/?demo&delay=5");
     await page.getByLabel("What happens").selectOption("account");
@@ -289,7 +303,7 @@ test("websites: the page writes android.json", async ({ page }) => {
   ]);
   await expect(page.getByTestId("site")).toHaveCount(1);
   await page.getByLabel("Also allowed").fill("https://login.example.org/start");
-  await page.getByLabel("In the kiosk").check();
+  await page.getByLabel("Part of “Only certain apps”").check();
   await page.getByTestId("kiosk").check();
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("save").click()]);
   expect(download.suggestedFilename()).toBe("android.json");

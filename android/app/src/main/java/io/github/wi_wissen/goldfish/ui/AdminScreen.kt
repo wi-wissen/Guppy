@@ -121,6 +121,8 @@ data class AdminState(
     val kioskEnabled: Boolean = false,
     val kioskPackages: Set<String> = emptySet(),
     val kioskChoices: List<KioskChoice> = emptyList(),
+    /** Switched on, but nothing of it is on this tablet, so it does not hold. */
+    val kioskIdle: Boolean = false,
     val kioskUntil: String? = null,
     /** Text of the rule and whether it is in force. */
     val rules: List<Pair<Int, Boolean>> = emptyList(),
@@ -458,7 +460,11 @@ private fun KioskPage(state: AdminState, actions: AdminActions, messages: Snackb
     var chosen by remember(state.kioskPackages) { mutableStateOf(state.kioskPackages) }
     Text(stringResource(R.string.kiosk_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
     Group {
-        SwitchRow(stringResource(R.string.kiosk_on), if (enabled && chosen.isEmpty()) stringResource(R.string.kiosk_choose) else null, enabled) { enabled = it }
+        SwitchRow(stringResource(R.string.kiosk_on), when {
+            enabled && chosen.isEmpty() -> stringResource(R.string.kiosk_choose)
+            enabled && state.kioskIdle -> stringResource(R.string.kiosk_idle)
+            else -> null
+        }, enabled) { enabled = it }
         state.kioskChoices.forEach { app ->
             val checked = app.packageName in chosen
             Row(
