@@ -62,7 +62,8 @@ class FileGuard(
         return suspend(doors, true).also { suspend(doors, false) }
     }
 
-    private fun closes(rule: ScreenRule): Boolean = rule.kiosk?.let { ownPackage !in it && fileApp() !in it } ?: false
+    /** Whether [rule] is a kiosk without files. */
+    fun closes(rule: ScreenRule): Boolean = rule.kiosk?.let { ownPackage !in it && fileApp() !in it } ?: false
 
     /** When the tablet is given back. */
     fun open() {

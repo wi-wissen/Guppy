@@ -41,7 +41,7 @@ class FileApp(private val context: Context) {
 
     /**
      * Android's choice of pictures. From Android 15 on it is an app of its own; before that it is a part of the storage
-     * for media, which every app needs and nobody may stop.
+     * for media, which every app needs and nobody may stop. There the accessibility service closes it.
      */
     fun pictureChoosers(): Set<String> = listOf(
         Intent("android.provider.action.PICK_IMAGES"),
@@ -77,4 +77,10 @@ class FileApp(private val context: Context) {
     private fun root(drive: String) = DocumentsContract.buildRootUri(DriveDocumentsProvider.AUTHORITY, drive)
 
     private fun view(root: Uri) = Intent(Intent.ACTION_VIEW).setDataAndType(root, "vnd.android.document/root")
+
+    companion object {
+        /** By the name of the page: questions about single pictures come from the same part of Android and stay. */
+        fun isPictureChooser(page: String?): Boolean =
+            page != null && page.startsWith("com.android.") && page.contains(".photopicker.", ignoreCase = true)
+    }
 }
