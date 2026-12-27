@@ -1,0 +1,281 @@
+package io.github.wi_wissen.goldfish
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.OpenableColumns
+import android.text.format.Formatter
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.core.content.IntentCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import io.github.wi_wissen.goldfish.drives.DriveEntry
+import io.github.wi_wissen.goldfish.drives.DriveException
+import io.github.wi_wissen.goldfish.drives.DrivePath
+import io.github.wi_wissen.goldfish.drives.DriveSession
+import io.github.wi_wissen.goldfish.files.DriveDocumentsProvider
+import io.github.wi_wissen.goldfish.files.mimeType
+import io.github.wi_wissen.goldfish.files.text
+import io.github.wi_wissen.goldfish.ui.FileRow
+import io.github.wi_wissen.goldfish.ui.FolderActions
+import io.github.wi_wissen.goldfish.ui.FolderScreen
+import io.github.wi_wissen.goldfish.ui.FolderState
+import io.github.wi_wissen.goldfish.ui.GuppyTheme
+import io.github.wi_wissen.goldfish.ui.ServiceChoice
+import io.github.wi_wissen.goldfish.ui.SignInScreen
+import io.github.wi_wissen.goldfish.ui.SignInState
+import io.github.wi_wissen.goldfish.ui.SignedOutDialog
+import io.github.wi_wissen.goldfish.ui.StillOpenDialog
+import io.github.wi_wissen.goldfish.ui.dateAndTime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.text.Collator
+
+/** "Meine Dateien": sign in, look into the drives, sign out. */
+open class FilesActivity : ComponentActivity() {
+    /** Null: the list of drives. */
+    private class Place(val drive: String, val path: DrivePath)
+
+    private val place = MutableStateFlow<Place?>(null)
+    private val folder = MutableStateFlow(FolderState())
+    private var entries = emptyMap<String, DriveEntry>()
+    private val messages = SnackbarHostState()
+
+    /** What "In Meine Dateien speichern" got from another app. */
+    protected open val shared: List<Uri> get() = emptyList()
+
+    private val chooser = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { copyHere(it, finish = false) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        if (graph.files.services.isEmpty()) {
+            android.widget.Toast.makeText(this, R.string.files_none, android.widget.Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+        setContent { GuppyTheme { Content() } }
+    }
+
+    @Composable
+    private fun Content() {
+        val session by graph.files.session.collectAsStateWithLifecycle()
+        val blocks by graph.blocks.active.collectAsStateWithLifecycle()
+        val state by folder.collectAsStateWithLifecycle()
+        val current by place.collectAsStateWithLifecycle()
+        var problem by remember { mutableStateOf<Int?>(null) }
+        var busy by remember { mutableStateOf(false) }
+        var leaving by remember { mutableStateOf<Leaving?>(null) }
+        val open = session
+        if (open == null) {
+            LaunchedEffect(Unit) { place.value = null }
+            if (leaving == Leaving.OUT) {
+                SignedOutDialog(::finish) {
+                    graph.reset.start()
+                    finish()
+                }
+                return
+            }
+            val services = remember { graph.files.services }
+            SignInScreen(
+                SignInState(
+                    services.map { service -> ServiceChoice(service.name, service.drives.any { it.url.startsWith("dav:") }) },
+                    busy,
+                    problem,
+                    locked = blocks.any { it.id == "drives" },
+                ),
+                ::finish,
+            ) { index, user, password ->
+                busy = true
+                problem = null
+                lifecycleScope.launch {
+                    problem = graph.files.signIn(services[index], user, password)?.text()
+                    busy = false
+                    if (problem == null && shared.isEmpty()) greet()
+                }
+            }
+            return
+        }
+        LaunchedEffect(open, current) { load(open, current) }
+        BackHandler(enabled = current != null) { up() }
+        FolderScreen(state, actions(open) { leaving = it }, messages)
+        if (leaving == Leaving.BUSY) {
+            StillOpenDialog({ leaving = null }) {
+                graph.files.end()
+                leaving = Leaving.OUT
+            }
+        }
+    }
+
+    private enum class Leaving { BUSY, OUT }
+
+    /** Some drives may be missing although the sign-in worked. */
+    private fun greet() {
+        val missing = graph.files.session.value?.drives?.firstOrNull { it.problem != null } ?: return
+        lifecycleScope.launch { messages.showSnackbar(missing.name + ": " + getString(missing.problem!!.text())) }
+    }
+
+    private suspend fun load(session: DriveSession, at: Place?) {
+        val saving = shared.isNotEmpty()
+        if (at == null) {
+            folder.value = FolderState(
+                null, session.user,
+                session.drives.map { FileRow(it.id, it.name, true, it.problem?.let { problem -> getString(problem.text()) }.orEmpty(), it.problem != null) },
+                saving = saving,
+            )
+            return
+        }
+        val title = if (at.path.isRoot) session.drives.find { it.id == at.drive }?.name.orEmpty() else at.path.name
+        folder.value = FolderState(title, session.user, loading = true, saving = saving)
+        folder.value = try {
+            val found = withContext(Dispatchers.IO) { session.use(at.drive) { it.list(at.path) } }.filter { !it.name.startsWith(".") }
+            entries = found.associateBy { it.name }
+            val collator = Collator.getInstance()
+            FolderState(
+                title, session.user,
+                found.sortedWith(compareByDescending<DriveEntry> { it.isFolder }.then { a, b -> collator.compare(a.name, b.name) }).map(::row),
+                saving = saving,
+            )
+        } catch (e: DriveException) {
+            FolderState(title, session.user, problem = e.problem.text(), saving = saving)
+        }
+    }
+
+    private fun row(entry: DriveEntry) = FileRow(
+        entry.name, entry.name, entry.isFolder,
+        listOfNotNull(
+            entry.size.takeIf { it >= 0 && !entry.isFolder }?.let { Formatter.formatShortFileSize(this, it) },
+            entry.modified?.let { dateAndTime(this, it.toEpochMilli()) },
+        ).joinToString(" · "),
+    )
+
+    private fun up() {
+        val at = place.value ?: return
+        place.value = at.path.parent?.let { Place(at.drive, it) }
+    }
+
+    private fun refresh() {
+        place.value = place.value?.let { Place(it.drive, it.path) }
+    }
+
+    private fun say(text: String) {
+        lifecycleScope.launch { messages.showSnackbar(text) }
+    }
+
+    private fun actions(session: DriveSession, leave: (Leaving?) -> Unit) = object : FolderActions {
+        override fun close() = finish()
+        override fun up() = this@FilesActivity.up()
+
+        override fun open(row: FileRow) {
+            val at = place.value
+            when {
+                at == null -> place.value = Place(row.id, DrivePath.ROOT)
+                row.folder -> place.value = Place(at.drive, at.path.child(row.name))
+                else -> entries[row.name]?.let { show(at.drive, it) }
+            }
+        }
+
+        override fun newFolder(name: String) {
+            val at = place.value ?: return
+            lifecycleScope.launch {
+                try {
+                    withContext(Dispatchers.IO) { session.use(at.drive) { it.createFolder(at.path.child(name)) } }
+                    refresh()
+                } catch (e: DriveException) {
+                    say(getString(e.problem.text()))
+                }
+            }
+        }
+
+        override fun addFile() = try {
+            chooser.launch(arrayOf("*/*"))
+        } catch (_: ActivityNotFoundException) {
+            say(getString(R.string.start_app_failed))
+        }
+
+        override fun saveHere() = copyHere(shared, finish = true)
+
+        override fun signOut() {
+            folder.value = FolderState(null, session.user, folder.value.rows, signingOut = true)
+            lifecycleScope.launch { leave(if (graph.files.signOut()) Leaving.OUT else Leaving.BUSY) }
+        }
+    }
+
+    /** The app gets the file through the same way as every file dialog, so it can also save it. */
+    private fun show(drive: String, entry: DriveEntry) {
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(DriveDocumentsProvider.uri(drive, entry.path), entry.mimeType())
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            say(getString(R.string.files_no_app))
+        }
+    }
+
+    private fun copyHere(files: List<Uri>, finish: Boolean) {
+        val at = place.value ?: return
+        val session = graph.files.session.value ?: return
+        if (files.isEmpty()) return
+        folder.value = FolderState(folder.value.title, session.user, folder.value.rows, loading = true, saving = finish)
+        lifecycleScope.launch {
+            val failure = withContext(Dispatchers.IO) {
+                try {
+                    files.forEach { copy(session, at, it) }
+                    null
+                } catch (e: DriveException) {
+                    getString(e.problem.text())
+                } catch (e: IOException) {
+                    getString(R.string.files_not_saved)
+                } catch (e: SecurityException) {
+                    getString(R.string.files_not_saved)
+                }
+            }
+            if (failure == null && finish) {
+                android.widget.Toast.makeText(this@FilesActivity, getString(R.string.files_saved, folder.value.title), android.widget.Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                refresh()
+                if (failure != null) messages.showSnackbar(failure)
+            }
+        }
+    }
+
+    private fun copy(session: DriveSession, at: Place, source: Uri) {
+        // Other apps choose the address: only content they may hand out, no path into this app.
+        if (source.scheme != "content" || source.authority.orEmpty().startsWith(packageName)) throw IOException("not allowed")
+        val type = contentResolver.getType(source) ?: "application/octet-stream"
+        val name = contentResolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+        val clean = (name ?: getString(R.string.files_unnamed)).map { if (it in "/\\:*?\"<>|" || it.isISOControl()) '_' else it }.joinToString("").take(120)
+        graph.files.uploads.add(session, at.drive, at.path, DriveDocumentsProvider.named(clean, type)) { target ->
+            (contentResolver.openInputStream(source) ?: throw IOException("empty")).use { input -> target.outputStream().use(input::copyTo) }
+        }
+    }
+}
+
+/** "In Meine Dateien speichern" in the share menu, for apps without the file dialog of Android. */
+class SaveActivity : FilesActivity() {
+    override val shared: List<Uri> by lazy {
+        when (intent.action) {
+            Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            else -> emptyList()
+        }
+    }
+}

@@ -19,6 +19,9 @@ interface DeviceControl {
     /** An empty list removes the policy. */
     fun setFactoryResetAccounts(accounts: List<String>): FactoryResetProtection
 
+    /** From Android 13 on an app needs a permission for that. */
+    fun allowOwnNotifications()
+
     fun setAsHome(active: Boolean)
     fun setKeyguardDisabled(disabled: Boolean)
 

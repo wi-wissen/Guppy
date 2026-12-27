@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish.admin
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.app.WallpaperManager
@@ -65,6 +66,17 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
             Intent("com.google.android.gms.auth.FRP_CONFIG_CHANGED").setPackage("com.google.android.gms"),
         )
         return if (policy == null) FactoryResetProtection.NO_ACCOUNTS else FactoryResetProtection.ACTIVE
+    }
+
+    override fun allowOwnNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val granted = dpm.setPermissionGrantState(
+            admin,
+            context.packageName,
+            Manifest.permission.POST_NOTIFICATIONS,
+            DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED,
+        )
+        check(granted) { "not granted" }
     }
 
     override fun setAsHome(active: Boolean) {

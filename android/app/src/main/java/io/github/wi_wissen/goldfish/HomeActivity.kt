@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -68,7 +69,7 @@ class HomeActivity : ComponentActivity() {
         followScreenRule()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, graph.blocks.active, changes()) { reset, _, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest { if (it is ResetState.Idle) page.value = load() }
             }
         }
@@ -108,6 +109,7 @@ class HomeActivity : ComponentActivity() {
         reset = { graph.reset.start() },
         admin = ::openAdmin,
         classroom = { startActivity(Intent(this, TeacherActivity::class.java)) },
+        files = { startActivity(Intent(this, FilesActivity::class.java)) },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
     )
 
@@ -163,6 +165,8 @@ class HomeActivity : ComponentActivity() {
                 kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
                 lockMissing = teacher && !graph.control.isScreenLockSet,
                 classroom = graph.teacher.isAvailable,
+                files = settings.netdrives != null,
+                user = graph.files.session.value?.user,
                 blocks = graph.blocks.active.value,
                 wallpaper = wallpaper(graph.config.wallpaper),
             ),

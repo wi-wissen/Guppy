@@ -38,6 +38,7 @@ class FakeDevice : DeviceControl {
         factoryAccounts = accounts
         return if (accounts.isEmpty()) FactoryResetProtection.NO_ACCOUNTS else FactoryResetProtection.ACTIVE
     }
+    override fun allowOwnNotifications() = call("notifications")
     override fun setAsHome(active: Boolean) = call("home $active")
     override fun setKeyguardDisabled(disabled: Boolean) = call("keyguard_disabled $disabled")
     override fun setScreenLockRequired(required: Boolean) = call("screen_lock_required $required")

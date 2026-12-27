@@ -197,7 +197,7 @@ fun LoginScreen(checking: Boolean, message: LoginMessage?, onCancel: () -> Unit,
 }
 
 @Composable
-private fun PasswordField(
+internal fun PasswordField(
     value: String,
     onChange: (String) -> Unit,
     label: String,

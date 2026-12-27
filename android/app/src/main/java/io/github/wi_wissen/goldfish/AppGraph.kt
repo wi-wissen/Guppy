@@ -24,6 +24,8 @@ import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
+import io.github.wi_wissen.goldfish.drives.DriveFactory
+import io.github.wi_wissen.goldfish.files.FilesController
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.kiosk.LockActivity
 import io.github.wi_wissen.goldfish.reset.ResetController
@@ -58,6 +60,7 @@ class AppGraph(
     val context: Context,
     val control: DeviceControl = AndroidDeviceControl(context),
     box: SecretBox = AesGcmBox.androidKeystore("guppy"),
+    drives: DriveFactory? = null,
 ) {
     val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
@@ -95,6 +98,7 @@ class AppGraph(
         runner = ResetRunner(resetSteps.all()),
         bootCount = ::bootCount,
         prepare = {
+            files.end()
             kiosk.endTemporary()
             kiosk.setScreenLocked(false)
             showHome()
@@ -114,6 +118,7 @@ class AppGraph(
     val capture = ScreenCapture(context)
     val pupil = PupilController(context, this)
     val teacher = TeacherController(context, this)
+    val files = drives?.let { FilesController(context, this, it) } ?: FilesController(context, this)
     val deviceTest = DeviceTest(context, this)
 
     private val started = AtomicBoolean(false)
@@ -173,6 +178,7 @@ class AppGraph(
     fun removeManagement() {
         pupil.stop()
         teacher.end()
+        files.end()
         blocks.liftAll()
         kiosk.stop()
         policies.removeManagement()

@@ -54,7 +54,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
         val settings = graph.config.settings()
         val key = (graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.schoolKey
         val wanted = settings?.takeIf { graph.state.finished && it.device.role == DeviceRole.PUPIL && key != null }
-        val identity = wanted?.let { listOf(it.device, key!!.fingerprint(), it.android) }
+        val identity = wanted?.let { listOf(it.device, key!!.fingerprint(), it.android, it.netdrives != null) }
         if (identity == running && (identity == null || job?.isActive == true)) return
         stop()
         running = identity
@@ -66,8 +66,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             schoolKey = key,
             hostKey = graph.config.deviceKey(),
             boot = graph.bootCount().toString(),
-            // "Meine Dateien" comes with stage 5; until then there is nothing to block.
-            features = Feature.ANDROID - Feature.DRIVES,
+            features = if (wanted.netdrives == null) Feature.ANDROID - Feature.DRIVES else Feature.ANDROID,
             kioskApps = graph.catalog.startApps((wanted.android.kiosk.packages + wanted.android.apps.map { it.packageName }).distinct(), only = false)
                 .map { KioskApp(it.packageName, it.label) },
         )
@@ -83,6 +82,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
 
     private suspend fun run(config: PupilConfig) {
         val pupil = PupilService(config, Device(), AndroidJpeg)
+        graph.files.session.value?.let { pupil.setUser(it.user) }
         graph.blocks.active.value.forEach { pupil.blockChanged(it, true) }
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         val networks = object : ConnectivityManager.NetworkCallback() {
