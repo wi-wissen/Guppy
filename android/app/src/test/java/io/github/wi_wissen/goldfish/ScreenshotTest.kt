@@ -190,6 +190,8 @@ class ScreenshotTest {
 
     @Test fun startLost() = shot("start-unsaved-lost") { StartScreen(start.copy(lost = true, user = null), StartActions()) }
 
+    @Test fun startCutOff() = shot("start-cut-off") { StartScreen(start.copy(cutOff = true, user = null), StartActions()) }
+
     @Test fun desktopUnsaved() = shot("desktop-unsaved") { DesktopScreen(desktop.copy(unsaved = refused), StartActions()) }
 
     @Test

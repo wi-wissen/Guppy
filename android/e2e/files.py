@@ -240,6 +240,50 @@ if check("sign-in", answer == "ok", answer):
     tablet.shot("06-files-lost")
     tablet.tap("Got it" if tablet.find("Got it") else "Verstanden")
     check("until it was read", hook("unsaved") == "0 [] null lost=false", hook("unsaved"))
-    left = shell(f"grep -rl 'vom Tablet\\|im Funkloch\\|von selbst\\|kurz vor dem\\|zu lange\\|{PASSWORD}' /data/data/{APP} /data/user_de/0/{APP} /sdcard 2>/dev/null")
+
+    # The app dies in the middle of a session.
+    slow = 0
+    answer = hook("sign_in", f"--es user {USER} --es password {PASSWORD}")
+    root = (re.search(r"document_id=([^,\s]*)", shell(ROADS)) or [None, "0:"])[1]
+    away = True
+    write("beim Absturz unterwegs")
+    unsaved("0 [Aufsatz.txt] UNREACHABLE lost=false")
+    other = "com.android.chrome"
+    hook("kiosk", f"--es package {other} --ei minutes 10")
+    kept = until(lambda: tablet.state().get("lock_task") == 1, 20)
+    shell(f"monkey -p {other} -c android.intent.category.LAUNCHER 1")
+    check("signed in, a file on its way, an app in a kiosk", answer == "ok" and kept and until(lambda: tablet.on_top(other), 20), (answer, kept))
+    old = shell(f"pidof {APP}").split()[:1]
+    # On the tablet itself: the app closes USB debugging when it starts, and adb is gone for some seconds.
+    shell("mkdir -p /data/local/tmp/died; setsid sh -c 'for i in 1 2 3 4 5 6 7 8 9 10 11 12; do screencap -p /data/local/tmp/died/$i.png; sleep 1; done' >/dev/null 2>&1 &")
+    time.sleep(2)
+    shell(f"kill -9 {' '.join(old)}")
+    time.sleep(15)
+    back = until(lambda: tablet.state().get("lock_task") is not None and shell(f"pidof {APP}").split()[:1] != old, 40)
+    if not back:
+        tablet.adb("kill-server")
+        back = until(lambda: tablet.state().get("lock_task") is not None, 60)
+    check("it starts again by itself", back)
+    tablet.root()
+    for at in range(1, 13):
+        with open(f"{tablet.OUT}/06-died-{at:02}.png", "wb") as f:
+            f.write(tablet.adb("exec-out", f"cat /data/local/tmp/died/{at}.png", raw=True))
+    print(f"note  in front afterwards: {[line.strip() for line in shell('dumpsys activity activities').splitlines() if 'ResumedActivity' in line][:1]}")
+    check("the kiosk holds", until(lambda: tablet.state().get("lock_task") == 1, 20), tablet.state())
+    check("nobody is signed in", "No result" in shell(ROADS), shell(ROADS))
+    shell("input keyevent HOME")
+    check("the start screen says it", says("Guppy was restarted, so you are signed out.", "Guppy wurde neu gestartet. Du bist deshalb abgemeldet.", "so you are signed out."), tablet.said())
+    check("and that a file is lost, without its name", hook("unsaved") == "0 [] null lost=true" and not tablet.find("Aufsatz.txt") and not tablet.find(USER), tablet.said())
+    tablet.shot("06-after-the-app-died")
+    hook("kiosk_end")
+    until(lambda: tablet.state().get("lock_task") == 0, 20)
+    hook("reset")
+    time.sleep(1)
+    until(tablet.reset_done, 120)
+    until(lambda: tablet.on_top("FilesActivity"), 30)
+    time.sleep(5)
+    shell("input keyevent HOME")
+    check("the next person reads nothing about it", until(lambda: tablet.find("My files", "Meine Dateien", "Sign in", "Anmelden"), 20) and not any("signed out" in word or "abgemeldet" in word for word in tablet.said()), tablet.said())
+    left = shell(f"grep -rl 'vom Tablet\\|im Funkloch\\|beim Absturz\\|von selbst\\|kurz vor dem\\|zu lange\\|{PASSWORD}' /data/data/{APP} /data/user_de/0/{APP} /sdcard 2>/dev/null")
     check("nothing of it is left on the tablet", left.strip() == "", left)
 shutil.rmtree(ROOT)

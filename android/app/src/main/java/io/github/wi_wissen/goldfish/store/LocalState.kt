@@ -34,6 +34,11 @@ class LocalState(context: Context) {
         get() = prefs.getInt("last_reset_boot", -1)
         set(value) = prefs.edit(commit = true) { putInt("last_reset_boot", value) }
 
+    /** The boot in which somebody is signed in to the drives, else -1. Says nothing about who. */
+    var signedInBoot: Int
+        get() = prefs.getInt("signed_in_boot", -1)
+        set(value) = prefs.edit(commit = true) { putInt("signed_in_boot", value) }
+
     /** So that an app that crashes in the reset does not crash for ever. */
     var resetAttempts: ResetAttempts?
         get() = prefs.getInt("reset_attempts", 0).takeIf { it > 0 }

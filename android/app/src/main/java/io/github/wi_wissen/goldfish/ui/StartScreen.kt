@@ -88,6 +88,8 @@ data class StartState(
     val unsaved: Unsaved = Unsaved(),
     /** Files of the session before were lost. */
     val lost: Boolean = false,
+    /** The person was signed out without wanting it. */
+    val cutOff: Boolean = false,
 )
 
 class StartActions(
@@ -116,6 +118,7 @@ fun StartScreen(state: StartState, actions: StartActions) {
             Head(state)
             if (state.lockMissing) LockMissing(actions.setLock)
             if (state.lost) LostSign(actions.lostSeen, Modifier.padding(top = 20.dp))
+            if (state.cutOff) CutOffSign(actions.files, Modifier.padding(top = 20.dp))
             UnsavedSign(state.unsaved, actions.saveAgain, Modifier.padding(top = 20.dp))
             if (state.classroom) ClassroomButton(actions.classroom)
             Tiles(state, actions, Modifier.weight(1f))

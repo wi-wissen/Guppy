@@ -51,6 +51,10 @@ fun LostSign(seen: () -> Unit, modifier: Modifier = Modifier) =
     Sign(stringResource(R.string.files_lost_before), emptyList(), stringResource(R.string.files_lost_ok), seen, modifier)
 
 @Composable
+fun CutOffSign(signIn: () -> Unit, modifier: Modifier = Modifier) =
+    Sign(stringResource(R.string.files_cut_off), emptyList(), stringResource(R.string.files_sign_in), signIn, modifier)
+
+@Composable
 private fun Sign(title: String, lines: List<String>, button: String, onClick: () -> Unit, modifier: Modifier) {
     Surface(modifier.fillMaxWidth(), color = Brand.Amber, contentColor = Brand.DeepNavy, shape = RoundedCornerShape(16.dp)) {
         Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {

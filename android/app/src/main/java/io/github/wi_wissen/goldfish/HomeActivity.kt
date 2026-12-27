@@ -158,6 +158,7 @@ open class HomeActivity : ComponentActivity() {
             val rule by graph.kiosk.screen.collectAsStateWithLifecycle()
             val unsaved by remember { graph.files.uploads.unsaved.settled() }.collectAsStateWithLifecycle(Unsaved())
             val lost by graph.files.uploads.lost.collectAsStateWithLifecycle()
+            val cutOff by graph.files.cutOff.collectAsStateWithLifecycle()
             val covered = reset !is ResetState.Idle || rule.held
             LaunchedEffect(covered) { if (covered) hideSystemBars() else showSystemBars() }
             val pupil by graph.pupil.service.collectAsStateWithLifecycle()
@@ -175,7 +176,7 @@ open class HomeActivity : ComponentActivity() {
                     shown is Page.Broken -> BrokenScreen(::openAdmin)
                     shown is Page.Start -> {
                         val desktop by graph.desktop.state.collectAsStateWithLifecycle()
-                        val state = shown.state.copy(desktop = desktop.allowed, unsaved = unsaved, lost = lost)
+                        val state = shown.state.copy(desktop = desktop.allowed, unsaved = unsaved, lost = lost, cutOff = cutOff)
                         if (onMonitor || desktop.active) DesktopScreen(state, actions) else StartScreen(state, actions)
                     }
                 }

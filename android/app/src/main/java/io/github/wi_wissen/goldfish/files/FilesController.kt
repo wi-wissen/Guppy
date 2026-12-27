@@ -83,8 +83,15 @@ class FilesController(
 
     val isLocked: Boolean get() = Block.DRIVES in graph.blocks.active.value
 
+    private val cutOffNow = MutableStateFlow(false)
+
+    /** This app died while somebody was signed in, and with it the password in its memory. */
+    val cutOff: StateFlow<Boolean> = cutOffNow.asStateFlow()
+
     init {
         uploads.clearLeftovers(graph.bootCount())
+        cutOffNow.value = graph.state.signedInBoot == graph.bootCount()
+        graph.state.signedInBoot = -1
         graph.scope.launch {
             graph.blocks.active.collect { if (Block.DRIVES in it) endAndTell() }
         }
@@ -228,6 +235,7 @@ class FilesController(
             uploads.retry()
             uploads.awaitSent(waitMs)
         }
+        cutOffNow.value = false // the next person has never been signed in
         endAndTell()
     }
 
@@ -263,6 +271,8 @@ class FilesController(
 
     private fun change(next: DriveSession?) {
         current.value = next
+        graph.state.signedInBoot = if (next == null) -1 else graph.bootCount()
+        if (next != null) cutOffNow.value = false
         // The file dialogs of Android show the new drives, or none.
         context.contentResolver.notifyChange(DocumentsContract.buildRootsUri(DriveDocumentsProvider.AUTHORITY), null)
         graph.pupil.service.value?.setUser(next?.user.orEmpty())

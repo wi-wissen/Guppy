@@ -25,6 +25,7 @@ import io.github.wi_wissen.goldfish.drives.DriveFile
 import io.github.wi_wissen.goldfish.drives.DrivePath
 import io.github.wi_wissen.goldfish.drives.DriveProblem
 import io.github.wi_wissen.goldfish.files.DriveDocumentsProvider
+import io.github.wi_wissen.goldfish.files.FilesController
 import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.files.Uploads
@@ -505,6 +506,26 @@ class FilesTest {
         save("sechs")
         closeArrives()
         until("the next person is helped as well") { tries.get() > 3 }
+    }
+
+    @Test
+    fun `whoever loses the sign-in with the app is told, and only they`() {
+        setUp()
+        fun again() = FilesController(app, graph, app.server) // as after a crash
+        assertTrue("nobody was signed in", !again().cutOff.value)
+        assertNull(signIn())
+        val next = again()
+        assertTrue(next.cutOff.value)
+        assertTrue("told once", !again().cutOff.value)
+        runBlocking { next.leave() }
+        assertTrue("a reset forgets it", !next.cutOff.value)
+
+        assertNull(signIn())
+        assertTrue(runBlocking { graph.files.signOut() })
+        assertTrue("signed out on purpose", !again().cutOff.value)
+        assertNull(signIn())
+        graph.state.signedInBoot = graph.bootCount() - 1
+        assertTrue("another person after a restart", !again().cutOff.value)
     }
 
     @Test
