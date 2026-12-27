@@ -29,10 +29,22 @@ export default defineComponent({
   },
   emits: { add: (files: File[]) => files.length > 0, remove: (key: string) => key.length > 0 },
   data: () => ({ dragging: false }),
+  computed: {
+    /** For screen readers: what became of the files. */
+    summary(): string {
+      const t = this.$t.install;
+      return this.rows.map((it) => `${it.name}: ${it.problems.length ? t.fileProblems(it.problems.length) : t.fileOk}`).join(". ");
+    },
+  },
   methods: {
     icon: (row: LoadedRow): IconName => (row.target ? ICONS[row.target] : "image"),
     choose(): void {
       (this.$refs.input as HTMLInputElement).click();
+    },
+    /** The button goes away with its row. */
+    remove(key: string): void {
+      this.$emit("remove", key);
+      (this.$refs.choose as HTMLButtonElement).focus({ preventScroll: true });
     },
     chosen(event: Event): void {
       const input = event.target as HTMLInputElement;
@@ -60,12 +72,13 @@ export default defineComponent({
     >
       <p class="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
         <span class="max-sm:hidden">{{ $t.install.filesDrop }}</span>
-        <button type="button" class="btn-tonal" :disabled="disabled" @click="choose"><AppIcon name="upload_file" />{{ $t.install.filesChoose }}</button>
+        <button ref="choose" type="button" class="btn-tonal" :disabled="disabled" @click="choose"><AppIcon name="upload_file" />{{ $t.install.filesChoose }}</button>
       </p>
       <input ref="input" type="file" multiple hidden accept=".json,.zip,.jpg,.jpeg,.png,.txt" data-testid="files" @change="chosen">
       <p class="mt-3 text-sm text-on-surface-variant">{{ $t.install.filesHint }}</p>
     </div>
 
+    <p class="sr-only" role="status" data-testid="summary">{{ summary }}</p>
     <ul v-if="rows.length" class="mt-4 grid gap-2">
       <li v-for="row in rows" :key="row.key" class="rounded-2xl bg-surface p-3" :data-testid="`file-${row.key}`">
         <div class="flex items-center gap-3">
@@ -80,7 +93,7 @@ export default defineComponent({
           </span>
           <button
             type="button" class="grid size-12 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-surface-high disabled:opacity-40"
-            :aria-label="$t.install.remove(row.name)" :disabled="disabled" @click="$emit('remove', row.key)"
+            :aria-label="$t.install.remove(row.name)" :disabled="disabled" @click="remove(row.key)"
           ><AppIcon name="close" /></button>
         </div>
         <ul v-if="row.problems.length" class="mt-2 grid gap-1 pl-9 text-sm">
@@ -90,7 +103,9 @@ export default defineComponent({
         </ul>
       </li>
     </ul>
-    <p v-for="note in notes" :key="note" class="mt-3 flex items-start gap-2 text-sm text-on-surface-variant"><AppIcon name="info" class="size-5" />{{ note }}</p>
+    <div role="status">
+      <p v-for="note in notes" :key="note" class="mt-3 flex items-start gap-2 text-sm text-on-surface-variant"><AppIcon name="info" class="size-5" />{{ note }}</p>
+    </div>
     <p class="mt-4 text-sm"><a class="link" :href="$t.install.editorUrl" target="_blank" rel="noopener">{{ $t.install.editor }}</a></p>
   </section>
 </template>

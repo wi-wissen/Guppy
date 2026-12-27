@@ -28,28 +28,31 @@ export default defineComponent({
 <template>
   <div class="on-navy bg-navy text-light">
     <SiteHeader page="home" />
-    <div class="wrap-page grid items-center gap-10 pt-8 pb-16 md:grid-cols-[1.25fr_1fr] md:pt-14 md:pb-24">
-      <div>
-        <h1 class="mb-6 text-5xl font-extrabold tracking-tight sm:text-6xl lg:text-7xl">
-          {{ $t.home.title[0] }}<br>{{ $t.home.title[1] }}<em class="text-amber not-italic">{{ $t.home.title[2] }}</em>{{ $t.home.title[3] }}
-        </h1>
-        <p class="mb-8 max-w-xl text-xl text-mist">{{ $t.home.lead }}</p>
-        <div class="flex flex-wrap gap-3">
-          <a href="install/" class="btn-filled"><AppIcon name="usb" />{{ $t.common.install }}</a>
-          <a href="install/?demo" class="btn border border-mist"><AppIcon name="play_arrow" />{{ $t.common.demo }}</a>
-        </div>
-        <p class="mt-6 flex max-w-xl items-start gap-2 text-sm text-mist"><AppIcon name="science" class="size-5" />{{ $t.home.preview }}</p>
-      </div>
-      <!-- A tablet with the mark, drawn with plain boxes -->
-      <div class="mx-auto w-full max-w-md rounded-[2.5rem] border-4 border-white/15 bg-white/5 p-3" aria-hidden="true">
-        <div class="grid aspect-4/3 place-items-center rounded-[1.75rem] bg-linear-to-br from-white/20 to-white/5">
-          <img :src="mark" alt="" width="200" height="200" class="w-1/2">
-        </div>
-      </div>
-    </div>
   </div>
 
   <main id="main">
+    <div class="on-navy bg-navy text-light">
+      <div class="wrap-page grid items-center gap-10 pt-8 pb-16 md:grid-cols-[1.25fr_1fr] md:pt-14 md:pb-24">
+        <div>
+          <h1 class="mb-6 text-5xl font-extrabold tracking-tight sm:text-6xl lg:text-7xl">
+            {{ $t.home.title[0] }}<br>{{ $t.home.title[1] }}<em class="text-amber not-italic">{{ $t.home.title[2] }}</em>{{ $t.home.title[3] }}
+          </h1>
+          <p class="mb-8 max-w-xl text-xl text-mist">{{ $t.home.lead }}</p>
+          <div class="flex flex-wrap gap-3">
+            <a href="install/" class="btn-filled"><AppIcon name="usb" />{{ $t.common.install }}</a>
+            <a href="install/?demo" class="btn border border-mist"><AppIcon name="play_arrow" />{{ $t.common.demo }}</a>
+          </div>
+          <p class="mt-6 flex max-w-xl items-start gap-2 text-sm text-mist"><AppIcon name="science" class="size-5" />{{ $t.home.preview }}</p>
+        </div>
+        <!-- A tablet with the mark, drawn with plain boxes -->
+        <div class="mx-auto w-full max-w-md rounded-[2.5rem] border-4 border-white/15 bg-white/5 p-3" aria-hidden="true">
+          <div class="grid aspect-4/3 place-items-center rounded-[1.75rem] bg-linear-to-br from-white/20 to-white/5">
+            <img :src="mark" alt="" width="200" height="200" class="w-1/2">
+          </div>
+        </div>
+      </div>
+    </div>
+
     <ul class="wrap-page -mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <li v-for="it in highlights" :key="it.title" class="card">
         <span class="mb-4 grid size-12 place-items-center rounded-2xl bg-primary-container text-on-primary-container"><AppIcon :name="it.icon" /></span>
