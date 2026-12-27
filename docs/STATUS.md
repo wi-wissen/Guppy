@@ -41,8 +41,7 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Tablets fetch their apps from the school server or its caches (#46). The server side is a
   draft in goldfish-os (8). A Windows server and Nextcloud are untested.
 - 2026-12-27: A website can be the only allowed app; it opens in Guppy's own window and never lets the browser in (#48, #91, #93).
-- 2026-12-27: Before a merge the tests a change concerns run three times on both versions, all others once; at night everything runs five times
-  (#87). On `main` only the run under way and the newest one are kept (#88).
+- 2026-12-27: One run without an unexplained red is enough before a merge. Repeats run only at night, on main (the maintainer: too much was open, too little came together).
 - 2026-12-27: Android 17 cannot be tested yet: with software graphics Google's emulator lacks a function every image of it needs.
   Setup, reset and update passed there, the lock is open: [ANDROID-17.md](ANDROID-17.md). Again with a new emulator from Google.
 - 2026-12-27: Files that wait are sent again by themselves (#73), a tablet starts every day empty (#74), a restriction to certain apps also begins
@@ -98,6 +97,14 @@ Nothing has been tested on a real tablet yet.
   #115 is judged by the run of `main`.
 - 2026-12-27: The editor knows a kiosk of apps and websites, also of a single website (#91); the tablet's side is #93. Every job green on Android 11 and 16 but
   two checks on 16: Google's launcher in front after a crash (#119).
+- 2026-12-27: The job "Emulator" runs in three parts side by side: rules, lessons, setups (#94). The longest takes about 13 instead of 18 minutes. Each part three
+  times on Android 11 and 16: 17 of 18 green, the red one is the known "the app comes back" (#128).
+- 2026-12-27: A tablet that nobody restarts looks for apps and settings once a day: idle, on the charger, in a network that costs nothing; after a week
+  without that on battery as well (#103). All 29 jobs green on Android 11 and 16. Not tested: a real night on a real tablet.
+- 2026-12-27: guppy.wi7.net is the only address of the website, the updates and the school server's source (#126). All jobs green on Android 11 and 16.
+  Not tested: an update from the real address. goldfish-os #8 has to be there before the first release.
+- 2026-12-27: Stop for everything new, by the maintainer. What is open is finished or closed first; then the simple way: a standard configuration, an editor and
+  documentation of our own, a set-up for 100 tablets. The new look (#86, #132), the image script (#131) and the notes on phones (#76) are on main.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet

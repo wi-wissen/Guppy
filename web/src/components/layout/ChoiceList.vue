@@ -14,6 +14,8 @@ export default defineComponent({
     modelValue: { type: Array as PropType<string[]>, required: true },
     /** Why one cannot be ticked or unticked; empty if it can. */
     refusal: { type: Function as PropType<(choice: Choice) => string>, default: () => "" },
+    /** What is worth knowing about one that can be ticked; empty: its item. */
+    note: { type: Function as PropType<(choice: Choice) => string>, default: () => "" },
     disabled: Boolean,
   },
   emits: { "update:modelValue": (_keys: string[]) => true },
@@ -36,7 +38,7 @@ export default defineComponent({
         @change="toggle(itemKey(it.item), $event)"
       >
       <TilePicture :items="isFiles(it) ? [] : [it]" :icon="isFiles(it) ? 'folder' : null" small />
-      <span class="min-w-0"><span class="block truncate">{{ it.label }}</span><span class="block truncate text-xs text-on-surface-variant">{{ refusal(it) || (isFiles(it) ? $t.layout.filesHintInList : it.item) }}</span></span>
+      <span class="min-w-0"><span class="block truncate">{{ it.label }}</span><span class="block truncate text-xs text-on-surface-variant">{{ refusal(it) || note(it) || (isFiles(it) ? $t.layout.filesHintInList : it.item) }}</span></span>
     </label>
   </div>
 </template>

@@ -21,18 +21,32 @@ Edge (or an Android device with Chrome), and a USB cable that carries data.
 
 1. Reset the tablet and finish the assistant without a Google account.
 2. Turn on USB debugging and connect the tablet.
-3. Open the web installer, choose the configuration files, enter room and number, click "Set up".
+3. Open the [web installer](https://guppy.wi7.net/install/), choose the configuration files, enter room and number, click "Set up".
 
 The files are those of Goldfish OS (`device.json`, `admin.json`, `network.json`, `classroom.json`,
 `netdrives.json`, `desktop.json`, `server.json`), made with its
 [configuration editor](https://goldfish-os.de/config/), plus `android.json` for apps, kiosk, websites and reset
 protection ([rules](android/config/API.md#androidjson), [example with Brave](web/public/android.json)). They stay in the browser tab and leave it only
-through the cable. The installer has a demo that needs no tablet.
+through the cable. The installer has a [demo](https://guppy.wi7.net/install/?demo) that needs no tablet.
 
-"Arrange the start screen" on the same site sorts apps and bookmarks into dock, pages and folders, by dragging or by
+["Arrange the start screen"](https://guppy.wi7.net/start-screen/) on the same site sorts apps and bookmarks into dock, pages and folders, by dragging or by
 keyboard, and makes the app sets for lessons. The result is an `android.json` for the cable, the QR code or the school
 server. A start screen of 40 apps adds about 220 bytes to the QR code. If the code gets too fine with it (over 1500
 bytes with a school server, 2900 without), the page leaves it out and says so.
+
+## What closing the quick settings costs
+
+On every tablet Android's quick settings and notifications are closed, otherwise a pupil could switch the Wi-Fi
+off. Sound, brightness and rotation are in Guppy's own settings instead. Seen on emulators with Android 11 and 16:
+
+- No notifications: LocalSend is only noticed while it is open. After a download Brave and
+  Chrome show a message of their own with "Open".
+- A finished timer rings. On Android 16 nothing appears on the screen; opening the clock
+  shows it with a button to stop it.
+- Android's signs for a running camera or microphone still appear (Android 11 has none). Android 16 hides its red sign for a screen
+  recording; Guppy's own note "Remote view active" stays.
+- When an admin has opened Android's settings on Android 16, the quick settings may stay closed until the
+  screen has been off once.
 
 ## Bookmarks
 
@@ -49,7 +63,7 @@ such as in Firefox, cannot be seen by Guppy: schools with a proxy should block t
 
 ## Notifications
 
-The status bar of pupil tablets is closed, so Guppy shows notifications itself: only those of the apps with
+Android's status bar is closed, so Guppy shows notifications itself: only those of the apps with
 `"notifications": true` in `android.json`, as a card at the top with a short sound. LocalSend receives only while it is
 open, and says nothing about a waiting request ([why](docs/LOCALSEND.md)).
 

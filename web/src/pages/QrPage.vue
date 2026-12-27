@@ -229,6 +229,12 @@ export default defineComponent({
               </li>
             </ol>
           </div>
+          <div class="mt-6 border-t border-outline-variant pt-5 print:hidden" data-testid="add-later">
+            <h2 class="mb-1 text-xl">{{ $t.rights.howTitle }}</h2>
+            <p class="mb-3">{{ $t.rights.howLead }}</p>
+            <ol class="mb-3 grid list-decimal gap-1 pl-6"><li v-for="step in $t.rights.how" :key="step">{{ step }}</li></ol>
+            <a class="link" href="../install/">{{ $t.common.install }}</a>
+          </div>
         </section>
       </div>
       <LayoutCard class="print:hidden" :android="loaded['android.json']?.bytes ?? null" :desktop="loaded['desktop.json']?.bytes ?? null" :disabled="making" @change="arrange" />

@@ -25,15 +25,15 @@ except ValueError: print("?")' "$(state)" "$1"; }
 top() { sh_ dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity:' | head -1; }
 on_top() { top | grep -q "$1"; }
 # The app locks USB debugging after the setup and at every start; the hook in the debug build opens it again.
-answers() { [ -n "$(state)" ]; }
-# After a start an answer may come before the lock, and then the connection still breaks: ask whether it is over.
+# An answer may come before the lock, and then the connection still breaks: ask whether it is over.
+opened() { [ "$(field usb_opened)" -ge "${1:-1}" ] 2>/dev/null; }
+opened_twice() { opened 2; }
 locked_since_start() { [[ "$(field usb)" == "boot=$(field boot) "* ]]; }
 # reconnect [condition] [seconds]
 reconnect() {
-    sleep 12
     local try
     for try in 1 2 3; do
-        if until_ "${2:-25}" "${1:-answers}"; then
+        if until_ "${2:-25}" "${1:-opened}"; then
             timeout 30 adb root >/dev/null 2>&1; sleep 2; timeout 60 adb wait-for-device
             return
         fi
@@ -103,7 +103,7 @@ ssh-keygen -q -t ed25519 -N '' -C goldfish-classroom -f "$KEYS/school"
 sealed=$(node -e '
 const c = require("node:crypto"), z = require("node:zlib");
 const salt = c.randomBytes(16), iv = c.randomBytes(12), key = c.pbkdf2Sync("ABCDE12345", salt, 600000, 32, "sha256");
-const files = { "admin.json": JSON.stringify({ version: 1, password: "e2e-password" }),
+const files = { "android.json": JSON.stringify({ version: 1, apps: [] }), "admin.json": JSON.stringify({ version: 1, password: "e2e-password" }),
     "classroom.json": JSON.stringify({ version: 1, private_key: require("node:fs").readFileSync(process.argv[1], "utf8") }) };
 const cipher = c.createCipheriv("aes-256-gcm", key, iv).setAAD(Buffer.from("guppy-qr-1"));
 const text = z.deflateRawSync(JSON.stringify({ room: "qr", role: "pupil", files }));
@@ -135,7 +135,7 @@ if until_ 20 gone; then ok "the page is closed"; else bad "the page is closed" "
 
 # The assistant ends with the home screen.
 sh_ input keyevent HOME
-reconnect
+reconnect opened_twice # the home screen applies the rules once more
 reset_done() { [ "$(field reset_boot)" = "$(field boot)" ] && [ "$(field resetting)" = False ]; }
 if until_ 120 reset_done; then ok "the home screen begins with a reset"; else bad "the home screen begins with a reset" "$(state)"; fi
 has "which worked" "$(field reset_failures)" '^\[\]$'

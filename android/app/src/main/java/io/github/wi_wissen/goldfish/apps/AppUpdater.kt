@@ -85,6 +85,9 @@ class AppUpdater(
 
     private fun unreached(): Set<String> = progress.value.results.filterValues { it == AppResult.NO_CONNECTION }.keys
 
+    /** The last search is over and has reached something. One address that never answers must not make it count for nothing. */
+    val hasReached: Boolean get() = progress.value.run { !running && results.values.any { it != AppResult.NO_CONNECTION } }
+
     /** Only some apps are searched for again. */
     @Volatile private var repeating = false
 
@@ -110,7 +113,7 @@ class AppUpdater(
             progress.update { UpdateState(running = true, if (only == null) emptyMap() else it.results) }
             cache.listFiles { file -> file.name.endsWith(".apk") }?.forEach(File::delete)
             school?.prepare()
-            BasicApps.wanted(settings.android).filter { only == null || it.packageName in only }.forEach { app -> guarded(app.packageName) { update(app) } }
+            settings.android.apps.filter { only == null || it.packageName in only }.forEach { app -> guarded(app.packageName) { update(app) } }
             // Last, because Android ends this app when it is replaced.
             if (only == null || ownPackage in only) {
                 guarded(ownPackage) { updateSelf(channel() ?: if (settings.device.updates == "testing") "testing" else "stable") }

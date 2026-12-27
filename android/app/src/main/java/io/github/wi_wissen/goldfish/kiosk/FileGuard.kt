@@ -21,6 +21,8 @@ class FileGuard(
     private val fileApp: () -> String?,
     /** Android's choice of pictures, where it is an app of its own. It opens in every kiosk, also if it is not on the list. */
     private val pictures: () -> Set<String> = { emptySet() },
+    /** What the start screen of the school pauses is its own matter. */
+    private val pausedElsewhere: () -> Set<String> = { emptySet() },
     /** Apps that offer their files to others. */
     private val givers: () -> Set<String> = { emptySet() },
 ) {
@@ -38,6 +40,11 @@ class FileGuard(
     var strangers: Set<String> = emptySet()
         private set
 
+    /** What this guard holds at the moment: nobody else may let it go on. */
+    @Volatile
+    var held: Set<String> = emptySet()
+        private set
+
     /**
      * The first rule counts as a change too: a suspension stays in Android over a restart, while a kiosk for an hour
      * does not.
@@ -46,6 +53,7 @@ class FileGuard(
         strangers = if (list == null) emptySet() else givers() - list - ownPackage - (if (closed) emptySet() else doors().toSet())
     }.map { (_, closed) -> closed }.distinctUntilChanged().collect { closed ->
         val doors = doors()
+        held = if (closed) doors.toSet() else emptySet()
         // Suspending keeps new windows from opening, clearing ends the ones that are open.
         val stopped = suspend(doors, closed)
         val done = (if (closed) doors.map { clear(it) } else emptyList()).all { it } && stopped
@@ -56,7 +64,7 @@ class FileGuard(
     private fun doors(): List<String> = (setOfNotNull(fileApp()) + pictures()).toList()
 
     private fun suspend(apps: List<String>, on: Boolean): Boolean = try {
-        control.setSuspended(apps, on).isEmpty()
+        control.setSuspended(if (on) apps else apps - pausedElsewhere(), on).isEmpty()
     } catch (e: RuntimeException) {
         Log.w("Guppy", "file app: ${e.javaClass.simpleName}")
         false
@@ -81,6 +89,7 @@ class FileGuard(
 
     /** When the tablet is given back. */
     fun open() {
+        held = emptySet()
         suspend(doors(), false)
     }
 }

@@ -60,9 +60,10 @@ def _():
     say(str(ids))
     state("at first")
     field("gboard", *start())
+    say("icons on the start screen: " + shell("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER helium314.keyboard | tail -3"))
 
 
-for name in ("org.fossify.keyboard", "helium314.keyboard"):
+for name in ("helium314.keyboard",):
     short = name.split(".")[1] if name.startswith("org") else "heliboard"
 
     @step(f"{short}: only as device owner, as after a QR code")

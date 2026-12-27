@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""A school without android.json: the tablet loads the whole standard list by itself, every app stands on the start screen
+and opens from there, and Brave opens a page.
+
+    GUPPY_APK       the test build
+    GUPPY_OUT       directory for screenshots and logs (default: e2e-out)
+
+For a fresh emulator with internet. Loads the real files from F-Droid and GitHub, about 600 MB, so it is not for every
+change.
+"""
+import http.server
+import json
+import os
+import pathlib
+import re
+import threading
+import time
+import urllib.request
+
+from tablet import APP, check, end, find, hook, nodes, on_top, reset_done, said, say, set_up, shell, shot, state, until
+
+BRAVE = "com.brave.browser"
+SOURCE = pathlib.Path(__file__).resolve().parents[1] / "app/src/main/java/io/github/wi_wissen/goldfish/apps/StandardApps.kt"
+# Name of the app: what came with the tablet for the same and is hidden.
+STANDARD = {
+    BRAVE: (),
+    "org.localsend.localsend_app": (),
+    "org.akanework.gramophone": ("com.google.android.apps.youtube.music", "com.android.music"),
+    "org.fossify.gallery": ("com.google.android.apps.photos", "com.android.gallery3d"),
+    "org.fossify.documents": (),
+    "org.fossify.camera": (),
+    "org.fossify.clock": ("com.google.android.deskclock", "com.android.deskclock"),
+    "org.fossify.calendar": ("com.google.android.calendar", "com.android.calendar"),
+    "org.fossify.math": ("com.google.android.calculator", "com.android.calculator2"),
+    "org.fossify.notes": ("com.google.android.keep",),
+}
+
+
+class Web(http.server.BaseHTTPRequestHandler):
+    asked = []
+
+    def do_GET(self):
+        Web.asked.append(self.path)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.end_headers()
+        self.wfile.write(b"<title>e2e</title><h1>the website</h1>")
+
+    def log_message(self, *_):
+        pass
+
+
+def updates():
+    found = re.search(r'data="(.*)"', shell(f"am broadcast -n {APP}/.E2eAppsReceiver --es do state"), re.S)
+    try:
+        return json.loads(found[1]) if found else {}
+    except ValueError:
+        return {}
+
+
+def there():
+    return {line.removeprefix("package:") for line in shell("pm list packages --user 0").split()}
+
+
+def swipe(left):
+    shell(f"input swipe {width * (4 if left else 1) // 5} {height // 3} {width * (1 if left else 4) // 5} {height // 3} 200")
+    time.sleep(1.5)
+
+
+def icons(name):
+    """Where the start screen has this name: the dock, then page after page. The camera of the maker is called the same."""
+    shell("input keyevent HOME")
+    time.sleep(2)
+    for _ in range(4):
+        found = [it for it in nodes() if name in it.words and 0 <= it.x < width]
+        if found:
+            return found
+        swipe(left=True)
+    return []
+
+
+def opens(package, name):
+    """By a touch on its icon."""
+    for number in range(len(icons(name))):
+        target = icons(name)[number:number + 1]
+        if target:
+            shell(f"input tap {target[0].x} {target[0].y}")
+            if until(lambda: on_top(package), 30):
+                return True
+    return False
+
+
+web = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Web)
+threading.Thread(target=web.serve_forever, daemon=True).start()
+
+say("The addresses for tablets with another processor")
+source = SOURCE.read_text(encoding="utf-8")
+base = re.search(r'"(https://github\.com/brave/\S+/)"', source)[1]
+for name in re.findall(r'"(Brave\w+\.apk)"', source):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(base + name, method="HEAD"), timeout=60) as answer:
+            check(f"{name} is there", answer.status == 200, answer.status)
+    except OSError as error:
+        check(f"{name} is there", False, error)
+
+say("Setup without android.json")
+set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}}, os.environ["GUPPY_APK"], standard=True)
+check("the first reset is done", until(reset_done, 180), state())
+width, height = map(int, re.search(r"cur=(\d+)x(\d+)", shell("dumpsys window displays")).groups())
+begun = time.monotonic()
+complete = until(lambda: updates().get("running") is False and set(STANDARD) <= there(), 1500)
+now = updates()
+check("the tablet has loaded every app of the standard list", complete, (sorted(set(STANDARD) - there()), now, shell("logcat -d -s Guppy:* | tail -30")))
+print(f"note  after {time.monotonic() - begun:.0f} s: {now.get('results')}")
+check("and no other", set(now.get("results", {})) == set(STANDARD), now)
+check("each of them without a fault", set(now.get("results", {}).values()) <= {"UPDATED", "CURRENT"}, now)
+twins = {twin for those in STANDARD.values() for twin in those}
+check("the apps of the tablet for the same are hidden", until(lambda: not twins & there(), 60), sorted(twins & there()))
+
+say("The start screen")
+shell("input keyevent HOME")
+time.sleep(3)
+shot("standard-start")
+for package in sorted(set(STANDARD) & there()):
+    name = hook("label", f"--es package {package}")
+    if check(f"{name} ({package}) stands on the start screen", icons(name), said()):
+        check("  and opens from there", opens(package, name), (shell("dumpsys activity activities | grep -m1 ResumedActivity"), said()))
+        time.sleep(3)
+        shot(f"standard-{package.rsplit('.', 1)[-1]}")
+
+say("The browser")
+page = f"/{time.time():.2f}"
+shell(f"am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'http://10.0.2.2:{web.server_port}{page}'")
+check("a link opens in Brave, without a question", until(lambda: on_top(BRAVE), 60), said())
+for _ in range(6):      # it greets everybody whose data are empty, with one or two pages
+    if until(lambda: page in Web.asked, 10):
+        break
+    shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null")
+    button = re.search(r'resource-id="[^"]*:id/onboarding_(?:later|continue|start_browsing)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
+                       shell("cat /sdcard/ui.xml"))
+    if button:
+        left, top, right, bottom = map(int, button.groups())
+        shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+check("and the page is there", page in Web.asked and until(lambda: find("the website"), 30), (said(), Web.asked))
+shot("standard-page")
+
+crash = shell("logcat -d -b crash -v brief")
+check("nothing has crashed", not any(name in crash for name in ("wi_wissen", *STANDARD)), crash[-1500:])
+end()

@@ -1,5 +1,5 @@
-# Trial on a branch of its own, never for main: music player and keyboard of Fossify. One emulator at a time.
-name: Trial music and keyboard
+# Trial on a branch of its own, never for main: the standard list, the music player of Fossify, HeliBoard. One emulator at a time.
+name: Trial music, keyboard, standard list
 on:
   push:
     branches: [claude/trial-music]
@@ -40,12 +40,12 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - { api: 36, target: google_apis, trial: music, sound: "on" }
-          - { api: 36, target: google_apis, trial: keyboard, sound: "off" }
-          - { api: 30, target: google_apis, trial: music, sound: "on" }
-          - { api: 30, target: google_apis, trial: keyboard, sound: "off" }
-          - { api: 34, target: google_apis, trial: music, sound: "on" }
-          - { api: 36, target: google_apis, trial: music, sound: "off" }
+          - { api: 36, trial: standard_apps, sound: "off" }
+          - { api: 36, trial: trial_music, sound: "on" }
+          - { api: 36, trial: trial_keyboard, sound: "off" }
+          - { api: 30, trial: standard_apps, sound: "off" }
+          - { api: 30, trial: trial_music, sound: "on" }
+          - { api: 30, trial: trial_keyboard, sound: "off" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,7 +70,7 @@ jobs:
           QEMU_AUDIO_DRV: pa
         with:
           api-level: ${{ matrix.api }}
-          target: ${{ matrix.target }}
+          target: google_apis
           arch: x86_64
           profile: pixel_tablet
           cores: 4
@@ -79,4 +79,11 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot ${{ matrix.sound == 'off' && '-noaudio' || '-audio pa' }} -no-boot-anim -camera-back emulated -camera-front none
           disable-animations: true
-          script: python3 ./android/e2e/trial_${{ matrix.trial }}.py
+          script: python3 ./android/e2e/${{ matrix.trial }}.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.trial }}-${{ matrix.api }}
+          path: e2e-out
+          if-no-files-found: ignore
+          retention-days: 7

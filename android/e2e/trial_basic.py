@@ -15,7 +15,7 @@ if SECOND:
     APPS = [F + it for it in ("gallery", "voicerecorder", "musicplayer", "documents")] + [
         "com.mudlej.mjgallery", "deckers.thibault.aves.libre", "com.dimowner.audiorecorder", "io.github.leonidius20.recorder.lite"]
 if SECOND == "6":
-    APPS = ["org.fossify.keyboard", "helium314.keyboard"]
+    APPS = ["helium314.keyboard"]
 if SECOND == "4":
     APPS = [F + "voicerecorder", "io.github.acidefluorhydrique.voicememos", "io.github.leonidius20.recorder.lite"]
 if SECOND == "3":

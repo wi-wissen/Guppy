@@ -20,6 +20,7 @@ import io.github.wi_wissen.goldfish.apps.Packages
 import io.github.wi_wissen.goldfish.apps.SchoolDownloads
 import io.github.wi_wissen.goldfish.apps.SchoolNetwork
 import io.github.wi_wissen.goldfish.apps.SigningBlock
+import io.github.wi_wissen.goldfish.apps.StandardApps
 import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
@@ -127,6 +128,7 @@ class UpdaterTest {
     }
 
     private var told = 0
+
     /** A cache that has loaded [files] from the internet, or something else. */
     private class FakeCache(val files: MutableMap<String, String>) : AppCache {
         override val name = "r1-1"
@@ -249,6 +251,7 @@ class UpdaterTest {
         assertEquals(AppResult.UPDATED, updater.result())
         assertEquals("nothing is released", AppResult.CURRENT, updater.result("own"))
         assertEquals(75_000L, testScheduler.currentTime)
+        assertTrue(updater.hasReached)
 
         web.broken = 1 // only the app
         val asked = web.asked
@@ -261,6 +264,7 @@ class UpdaterTest {
         web.broken = 100
         updater.runAtStart(immediately = true)
         assertEquals("not for ever", 90, web.broken)
+        assertFalse("nothing was reached", updater.hasReached)
     }
 
     @Test
@@ -319,7 +323,7 @@ class UpdaterTest {
         assertEquals(AppResult.NO_SERVER, without.result())
     }
 
-    /** [stored]: android.json on the tablet, null: there is none. */
+    /** [stored]: android.json on the tablet, null: something stored is damaged. */
     private suspend fun dropped(stored: String?, kiosk: Set<String> = emptySet(), also: List<String> = emptyList()): Set<String> {
         packages.present.clear()
         packages.ours.clear()
@@ -329,7 +333,7 @@ class UpdaterTest {
         packages.ours += listOf("org.example.app", "org.example.other", "own") + also
         val before = packages.present.keys.toSet()
         val config = {
-            stored?.let { GoldfishConfig.parse(ConfigFile.ANDROID, it.toByteArray()).getOrNull() as? AndroidConfig }
+            stored?.let { GoldfishConfig.parse(ConfigFile.ANDROID, it.toByteArray()).getOrNull() as? AndroidConfig }?.let(StandardApps::resolve)
         }
         DroppedApps(packages, config, { kiosk }, "own").remove()
         return before - packages.present.keys
@@ -344,8 +348,8 @@ class UpdaterTest {
     }
 
     @Test
-    fun `removes nothing without a list, nor an app of the kiosk`() = runTest {
-        for (stored in listOf(null, "", "{", """{"version": 1}""", """{"version": 1, "apps": [{"package": "x"}]}""")) {
+    fun `removes nothing while a file is damaged, nor an app of the kiosk`() = runTest {
+        for (stored in listOf(null, "", "{", """{"version": 1, "apps": [{"package": "x"}]}""")) {
             assertEquals(stored, emptySet<String>(), dropped(stored))
         }
         val both = """["org.example.app", "org.example.other"]"""
@@ -359,12 +363,13 @@ class UpdaterTest {
     }
 
     @Test
-    fun `a basic app goes when it is not wanted any more`() = runTest {
-        val basic = listOf("org.fossify.math", "org.akanework.gramophone")
-        assertEquals(emptySet<String>(), dropped("""{"version": 1, "basic_apps": true}""", also = basic))
-        assertEquals(setOf("org.akanework.gramophone"), dropped("""{"version": 1, "basic_apps": {"without": ["music"]}}""", also = basic))
-        assertEquals("the apps of the school itself stay", basic.toSet(), dropped("""{"version": 1}""", also = basic))
-        assertEquals(setOf("org.example.app", "org.example.other"), dropped("""{"version": 1, "apps": [], "basic_apps": true}""", also = basic))
+    fun `an app of the standard list goes when it is not wanted any more`() = runTest {
+        val standard = listOf("org.fossify.math", "org.akanework.gramophone")
+        val others = setOf("org.example.app", "org.example.other")
+        assertEquals("no list of the school", others, dropped("""{"version": 1}""", also = standard))
+        assertEquals(others + "org.akanework.gramophone", dropped("""{"version": 1, "remove": ["music"]}""", also = standard))
+        assertEquals(setOf("org.example.other"), dropped("""{"version": 1, "add": [{"package": "org.example.app", "source": "fdroid"}]}""", also = standard))
+        assertEquals(others + standard, dropped("""{"version": 1, "apps": []}""", also = standard))
     }
 
     @Test

@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.setup.FinishOutcome
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
@@ -43,7 +44,7 @@ class SetupTest {
         assertEquals(FinishOutcome.Accepted, finisher.finish())
         assertEquals("""{"ok":true}""", FinishOutcome.Accepted.toJson())
         assertEquals("""{"ok":true,"missing_switches":["remote_control"]}""", FinishOutcome.Accepted.toJson(listOf(GuidedSwitch.REMOTE_CONTROL)))
-        assertTrue(state.finished && state.resetsAtBoot && state.policiesPending)
+        assertTrue(state.finished && state.policiesPending)
         assertEquals("r204-07", config.settings()!!.device.name)
         assertTrue(PasswordHash.verify("correct horse", config.passwordHash()!!))
         assertTrue("nothing staged is left", staged.files().isEmpty() && !staged.hasFiles())
@@ -51,11 +52,11 @@ class SetupTest {
     }
 
     @Test
-    fun `teacher tablet is not emptied at the start`() {
+    fun `teacher tablet is set up`() {
         send("device.json", TEACHER_JSON)
         send("admin.json", ADMIN_JSON)
         assertEquals(FinishOutcome.Accepted, finisher.finish())
-        assertFalse(state.resetsAtBoot)
+        assertEquals(DeviceRole.TEACHER, config.settings()!!.device.role)
     }
 
     @Test

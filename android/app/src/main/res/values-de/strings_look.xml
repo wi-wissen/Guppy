@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- "Darstellung". The names of colours and photos are those of Goldfish OS. -->
 <resources>
-    <string name="look_title">Darstellung</string>
+    <string name="look_title">Display</string>
     <string name="look_preview">Vorschau</string>
     <string name="look_style">Stil</string>
-    <string name="look_auto">Automatisch</string>
     <string name="look_light">Hell</string>
     <string name="look_dark">Dunkel</string>
     <string name="look_color">Farbe</string>
@@ -16,10 +15,9 @@
     <string name="look_wallpaper">Hintergrund</string>
     <string name="look_photos">Fotos</string>
     <string name="look_school">Schule</string>
-    <string name="look_lasts_person">Gespeichert in deinem persönlichen Ordner und auf jedem Tablet wieder da. Stil, Akzentfarbe und Fotos gelten auch an Computern mit Goldfish OS.</string>
+    <string name="look_lasts_person">Gespeichert in deinem persönlichen Ordner und auf jedem Gerät wieder da. Stil, Akzentfarbe und Fotos gelten auch an Computern mit Goldfish OS.</string>
     <string name="look_lasts_session">Gilt bis zum Abmelden, weil es hier keinen persönlichen Ordner gibt.</string>
-    <string name="look_lasts_guest">Gilt, bis das Tablet zurückgesetzt wird.</string>
-    <string name="look_lasts_teacher">Bleibt auf diesem Tablet.</string>
+    <string name="look_lasts_guest">Gilt, bis das Gerät zurückgesetzt wird.</string>
     <string name="look_not_saved">Die Darstellung wurde nicht gespeichert. %1$s</string>
     <string name="accent_blue">Blau</string>
     <string name="accent_teal">Türkis</string>

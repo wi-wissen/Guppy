@@ -5,11 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -20,11 +20,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -37,9 +35,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -57,12 +58,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -157,7 +158,7 @@ fun SignInScreen(state: SignInState, onLater: () -> Unit, onTablet: (() -> Unit)
                     label = { Text(stringResource(R.string.files_user)) },
                     singleLine = true,
                     enabled = !state.busy && !state.locked,
-                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next),
+                    keyboardOptions = ExactName,
                 )
                 PasswordField(
                     password,
@@ -257,6 +258,7 @@ fun FolderScreen(state: FolderState, actions: FolderActions, messages: SnackbarH
     val inFolder = state.title != null
     Scaffold(
         snackbarHost = { SnackbarHost(messages) },
+        floatingActionButton = { if (inFolder && !state.saving) AddButton({ naming = true }, actions::addFile) },
         topBar = {
             TopAppBar(
                 title = {
@@ -276,17 +278,10 @@ fun FolderScreen(state: FolderState, actions: FolderActions, messages: SnackbarH
                     }
                 },
                 actions = {
-                    if (inFolder) {
+                    if (inFolder && state.saving) {
                         TextButton({ naming = true }) { Text(stringResource(R.string.files_new_folder)) }
-                        if (state.saving) {
-                            Button(actions::saveHere, Modifier.padding(horizontal = 12.dp), enabled = !state.loading) { Text(stringResource(R.string.files_save_here)) }
-                        } else {
-                            Button(actions::addFile, Modifier.padding(horizontal = 12.dp)) {
-                                Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
-                                Text(stringResource(R.string.files_upload), Modifier.padding(start = 8.dp))
-                            }
-                        }
-                    } else if (!state.saving) {
+                        Button(actions::saveHere, Modifier.padding(horizontal = 12.dp), enabled = !state.loading) { Text(stringResource(R.string.files_save_here)) }
+                    } else if (!inFolder && !state.saving) {
                         TextButton(actions::signOut, enabled = !state.signingOut) {
                             Text(stringResource(if (state.signingOut) R.string.files_signing_out else R.string.files_sign_out))
                         }
@@ -304,7 +299,7 @@ fun FolderScreen(state: FolderState, actions: FolderActions, messages: SnackbarH
                     Text(stringResource(note), Modifier.padding(32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
             } else {
-                LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) { // the last line stays free of the button
                     items(state.rows, key = { it.id }) { FileLine(it, state.saving) { actions.open(it) } }
                 }
             }
@@ -322,24 +317,36 @@ fun FolderScreen(state: FolderState, actions: FolderActions, messages: SnackbarH
 private fun FileLine(row: FileRow, saving: Boolean, onClick: () -> Unit) {
     // While a place is being chosen, files are only there for orientation.
     val usable = !row.problem && (row.folder || !saving)
-    Surface(
-        Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable(enabled = usable, role = Role.Button, onClick = onClick),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (usable) 1f else 0.5f),
-        shape = RoundedCornerShape(14.dp),
-    ) {
-        Row(Modifier.heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val faint = if (usable) 1f else 0.5f
+    ListItem(
+        headlineContent = { Text(row.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        modifier = Modifier.clickable(enabled = usable, role = Role.Button, onClick = onClick).padding(horizontal = 8.dp),
+        supportingContent = if (row.detail.isEmpty()) null else { { Text(row.detail) } },
+        leadingContent = {
             Icon(
                 painterResource(if (row.folder) R.drawable.ic_folder else R.drawable.ic_file),
                 null,
                 Modifier.size(28.dp),
                 tint = if (row.problem) MaterialTheme.colorScheme.outline else if (row.folder) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                Text(row.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (row.detail.isNotEmpty()) Text(row.detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            }
-            if (row.folder && usable) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        },
+        colors = ListItemDefaults.colors(
+            containerColor = Color.Transparent,
+            headlineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = faint),
+        ),
+    )
+}
+
+/** What Android's file apps have at this place: one round button for everything new. */
+@Composable
+private fun AddButton(newFolder: () -> Unit, addFile: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        val label = stringResource(R.string.files_new)
+        FloatingActionButton({ open = true }, Modifier.semantics { contentDescription = label }) { Icon(Icons.Filled.Add, null) }
+        DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) {
+            DropdownMenuItem({ Text(stringResource(R.string.files_new_folder)) }, { open = false; newFolder() }, leadingIcon = { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(24.dp)) })
+            DropdownMenuItem({ Text(stringResource(R.string.files_upload)) }, { open = false; addFile() }, leadingIcon = { Icon(painterResource(R.drawable.ic_file), null, Modifier.size(24.dp)) })
         }
     }
 }
@@ -372,14 +379,14 @@ fun StillOpenDialog(failed: Boolean, back: () -> Unit, force: () -> Unit) {
     )
 }
 
-/** After the sign-out: what apps have kept is still on the tablet. */
+/** Before the sign-out. Afterwards nobody is asked any more: whoever comes next must not find anything. */
 @Composable
-fun SignedOutDialog(keep: () -> Unit, reset: () -> Unit) {
+fun SignOutDialog(back: () -> Unit, signOut: () -> Unit) {
     AlertDialog(
-        onDismissRequest = keep,
-        title = { Text(stringResource(R.string.files_out)) },
-        text = { Text(stringResource(R.string.files_out_text)) },
-        confirmButton = { Button(reset) { Text(stringResource(R.string.start_reset)) } },
-        dismissButton = { TextButton(keep) { Text(stringResource(R.string.files_out_keep)) } },
+        onDismissRequest = back,
+        title = { Text(stringResource(R.string.sign_out_title)) },
+        text = { Text(stringResource(R.string.sign_out_text)) },
+        confirmButton = { Button(signOut) { Text(stringResource(R.string.files_sign_out)) } },
+        dismissButton = { TextButton(back) { Text(stringResource(R.string.cancel)) } },
     )
 }

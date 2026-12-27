@@ -3,7 +3,6 @@ package io.github.wi_wissen.goldfish.reset
 import android.os.Environment
 import android.util.Log
 import io.github.wi_wissen.goldfish.admin.DeviceControl
-import io.github.wi_wissen.goldfish.apps.BasicApps
 import io.github.wi_wissen.goldfish.store.DeviceSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -33,7 +32,7 @@ object SchoolDefaults {
 class ResetSteps(
     private val control: DeviceControl,
     private val settings: () -> DeviceSettings?,
-    private val wallpaper: () -> File?,
+    private val wallpaper: suspend () -> Unit,
     private val alsoEmptied: () -> List<String>,
     private val storage: SharedStorage,
     private val forgetWebApps: suspend () -> List<String>,
@@ -47,7 +46,7 @@ class ResetSteps(
     /** Listed apps, kiosk apps and whatever else the start screen offers, each once. Never this app. */
     fun packagesToClear(): List<String> {
         val android = settings()?.android
-        val listed = android?.let(BasicApps::wanted)?.map { it.packageName }.orEmpty() + android?.kiosk?.packages.orEmpty()
+        val listed = android?.apps?.map { it.packageName }.orEmpty() + android?.kiosk?.packages.orEmpty()
         return (listed + alsoEmptied()).distinct().filter { it != ownPackage }
     }
 
@@ -58,7 +57,7 @@ class ResetSteps(
         ResetStep(ResetStepId.STORAGE, 5 * 60_000L) { storage.empty() },
         ResetStep(ResetStepId.MEDIA_LIST, 60_000L) { off(forgetDeleted) },
         ResetStep(ResetStepId.SCREEN_LOCK, 20_000L) { if (removeScreenLock()) emptyList() else listOf("refused") },
-        ResetStep(ResetStepId.WALLPAPER, 30_000L) { off { control.setWallpaper(wallpaper()) } },
+        ResetStep(ResetStepId.WALLPAPER, 30_000L) { off { wallpaper() } },
         ResetStep(ResetStepId.BRIGHTNESS, 10_000L) { off { control.setBrightness(SchoolDefaults.BRIGHTNESS_PERCENT) } },
         ResetStep(ResetStepId.VOLUME, 10_000L) { off { control.setVolume(SchoolDefaults.VOLUME_PERCENT) } },
         ResetStep(ResetStepId.WIFI, 30_000L) { off { settings()?.network?.wifi?.let(control::setOnlyWifi) } },
@@ -85,7 +84,7 @@ class ResetSteps(
             false
         }
 
-    private suspend fun off(action: () -> Unit): List<String> = withContext(Dispatchers.IO) {
+    private suspend fun off(action: suspend () -> Unit): List<String> = withContext(Dispatchers.IO) {
         action()
         emptyList()
     }

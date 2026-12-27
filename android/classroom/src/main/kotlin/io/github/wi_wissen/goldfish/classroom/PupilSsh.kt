@@ -68,6 +68,14 @@ internal class PupilSsh(private val config: PupilConfig, private val handler: Pu
 
     val port: Int get() = server.port
 
+    /** Ends all connections and refuses new ones as long as it is true. */
+    @Volatile
+    var resting = false
+        set(value) {
+            field = value
+            if (value) synchronized(sessions) { sessions.toList() }.forEach { it.close(true) }
+        }
+
     init {
         server.port = config.port
         server.keyPairProvider = KeyPairProvider.wrap(hostKey)
@@ -129,6 +137,10 @@ internal class PupilSsh(private val config: PupilConfig, private val handler: Pu
     /** Lets in private addresses only, and not more connections than the limits. */
     private inner class Doorkeeper : SessionListener {
         override fun sessionCreated(session: Session) {
+            if (resting) {
+                session.close(true)
+                return
+            }
             val remote = (session.ioSession.remoteAddress as? InetSocketAddress)?.address
             if (config.lanOnly && (remote == null || !isPrivate(remote))) {
                 log.info("connection from outside the local network refused")

@@ -64,7 +64,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Kiosk dauerhaft aus `android.json` | ✓ | `pupil.py`, auch nach einem Neustart |
 | Apps aus F-Droid und von fester Adresse, Signatur | ✓ | `apps.py` mit nachgestellten Servern |
 | Zufällige Wartezeit vor dem Laden | ○ | `UpdaterTest` durchläuft sie, prüft aber nicht, dass gewartet wird |
-| Basis-Apps: Rechte, Standard, doppelte Apps ausgeblendet, nicht von selbst im Kiosk | ○ | `BasicAppsTest`, `exam.py` mit nachgestellten Apps; Apps von Samsung und Xiaomi bleiben sichtbar bis zum echten Tablet |
+| Standardliste, `add`, `remove`, `apps`; Rechte, doppelte Apps ausgeblendet, nicht von selbst im Kiosk | ○ | `StandardAppsTest`, `UpdaterTest`, `exam.py` mit nachgestellten Apps; Apps von Samsung und Xiaomi bleiben sichtbar bis zum echten Tablet |
 | Apps vom Schulserver | ○ | `school_apps.py`, `SchoolAppsTest`, `UpdaterTest`; siehe oben, Nr. 5 |
 | „Geräte-Einrichtung“ mit Passwort und allen genannten Seiten | ✓ | `StoreTest` (auch Bremse gegen Raten), Bilder aller Seiten; Ändern im Emulator nicht bedient |
 | Aus der Verwaltung entfernen | ✓ | `run.sh` „Remove from management“ |
@@ -73,7 +73,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 
 ### Was außerhalb der Apps liegen bleibt
 
-Einiges speichert Android nicht in der App, die es anzeigt. Geleert wird nur auf Schülertablets, nie auf Lehrertablets. „Spur“ heißt: `pupil.py` hinterlässt vor
+Einiges speichert Android nicht in der App, die es anzeigt. Geleert wird bei jedem Zurücksetzen, auf Lehrertablets ebenso: Auch sie werden geteilt. „Spur“ heißt: `pupil.py` hinterlässt vor
 dem Zurücksetzen etwas und sucht es danach.
 
 | Speicher | Wie geleert | Geprüft |
@@ -142,7 +142,7 @@ Geleert wird bei jedem Zurücksetzen. Weigert sich Android bei einem dieser Spei
 | Sperren enden beim Neustart | ✓ | `blocks.py` „A restart ends everything“ |
 | Lehrertablet: Übersicht, große Ansicht, alle Schalter, Bild zeigen | ○ | `teacher.py`, `ClassroomTest`, `GoldfishDeviceTest`; siehe oben, Nr. 2 |
 | Zertifikat bis Mitternacht für andere Tablets | ✓ | `school.py`, `ClassroomTest`; die Klassenraum-Seite bleibt danach offen, an Strang A gemeldet |
-| Lehrertablet verlangt Bildschirmsperre, wird nicht geleert | ✓ | `teacher.py` „the screen lock cannot be taken away“, `PupilTest`, `SetupTest`, `ResetTest` |
+| Lehrertablet verlangt Bildschirmsperre, wird geleert wie jedes andere | ✓ | `teacher.py` „the lock of the school stays“, `PupilTest`, `FilesTest`, `ResetTest` |
 
 ## Meine Dateien
 

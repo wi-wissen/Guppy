@@ -152,8 +152,9 @@ def build_app(folder, package, manifest, source):
     return apk
 
 
-def set_up(files, apk):
-    """The setup over USB with [files], name to content, up to the start screen. A fresh emulator."""
+def set_up(files, apk, standard=False):
+    """The setup over USB with [files], name to content, up to the start screen. A fresh emulator. [standard]: with the apps
+    every school gets."""
     adb("wait-for-device")
     until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
     root()
@@ -165,6 +166,10 @@ def set_up(files, apk):
         give_up("device owner", said[-1])
     shell(f"cmd appops set {APP} PROJECT_MEDIA allow; cmd appops set {APP} MANAGE_EXTERNAL_STORAGE allow; "
           f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS; cmd notification allow_listener {APP}/.notices.NoticeListener")
+    # Else not the ten apps of the standard list, loaded from the internet in the middle of a test.
+    android = files.get("android.json", {})
+    if not standard and not {"apps", "add", "remove"} & set(android):
+        files = {**files, "android.json": {**android, "apps": []}}
     for name, content in files.items():
         adb("shell", f"content write --uri content://{APP}.setup/{name}", data=json.dumps({"version": 1, **content}).encode())
     hook("keep_usb")
@@ -249,7 +254,9 @@ class Teacher:
         with tempfile.NamedTemporaryFile("w", suffix=".known_hosts", delete=False) as known, open(key + ".pub", encoding="utf-8") as public:
             known.write("@cert-authority * " + public.read())
         self.state = {}
+        self.icons = {}  # package or address: pixels
         self.pictures = 0
+        self.asleep = False
         self.process = subprocess.Popen(
             ["ssh", "-T", "-p", str(port), "-i", key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
              "-o", f"HostKeyAlias={device}", "-o", f"UserKnownHostsFile={known.name}", "-o", "GlobalKnownHostsFile=/dev/null",
@@ -261,11 +268,15 @@ class Teacher:
     def read(self):
         while line := self.process.stdout.readline():
             header = json.loads(line)
-            self.process.stdout.read(header.get("size", 0))
+            data = self.process.stdout.read(header.get("size", 0))
             if header.get("type") == "frame":
                 self.pictures += 1
+            if header.get("type") == "sleep":
+                self.asleep = True
             if header.get("type") == "state":
                 self.state = header
+            if header.get("type") == "icon":
+                self.icons[header.get("package") or header.get("address")] = data
 
     def send(self, **message):
         self.process.stdin.write(json.dumps(message).encode() + b"\n")

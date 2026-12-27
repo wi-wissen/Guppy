@@ -127,8 +127,9 @@ export default defineComponent({
               </label>
               <template v-if="site.open !== 'browser'">
                 <label class="block"><span class="mb-1 block text-sm font-semibold">{{ $t.websites.hosts }}</span><input v-model="site.hosts" class="field" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="login.example.org, video.example.org"></label>
-                <label class="flex min-h-12 cursor-pointer items-center gap-3"><input v-model="site.kiosk" type="checkbox" class="size-5 accent-primary">{{ $t.websites.inKiosk }}</label>
               </template>
+              <label class="flex min-h-12 cursor-pointer items-center gap-3"><input v-model="site.kiosk" type="checkbox" class="size-5 accent-primary">{{ $t.websites.inKiosk }}</label>
+              <p v-if="site.kiosk && site.open === 'browser'" class="text-sm text-on-surface-variant" data-testid="kiosk-window">{{ $t.websites.kioskWindow }}</p>
               <button v-if="!site.bookmark" type="button" class="btn-outlined justify-self-start" @click="sites.splice(index, 1)">{{ $t.websites.remove }}</button>
             </div>
           </li>

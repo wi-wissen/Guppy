@@ -113,7 +113,6 @@ class SetupFinisher(
         // A picture that desktop.json does not name is not used.
         val picture = staged.wallpaperFile.takeIf { wallpaper != null && accepted.desktop?.wallpaper != null }
         config.replace(files - ConfigFile.ADMIN, picture, hash(password.password))
-        state.resetsAtBoot = accepted.device.role == DeviceRole.PUPIL
         state.lastResetBoot = -1
         state.resetAttempts = null
         state.policiesPending = true

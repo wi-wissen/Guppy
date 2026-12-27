@@ -6,7 +6,7 @@ The interface to the installer is `docs/SETUP-PROTOCOL.md`.
 
 The app looks for its own updates at `<base>/stable.json` or `<base>/testing.json`, chosen by `updates`
 in `device.json`. `<base>` is the Gradle property `guppyUpdateBase`
-(default `https://wi-wissen.github.io/Guppy/app`). A static file instead of the GitHub API, because
+(default `https://guppy.wi7.net/app`). A static file instead of the GitHub API, because
 GitHub limits requests per address and a whole school shares one.
 
 ```json
@@ -98,11 +98,12 @@ printing, passkeys and web push Android tells an app nothing.
 recent one, so the device test shows the version and wants 120 or newer. While Android updates it, or if it is missing, the
 window says that websites cannot be shown.
 
-## Basic apps
+## Standard apps
 
-`apps/BasicApps.kt` is the only list: application ID, signer, rights, what each opens, and the apps it replaces
-(`android/config/API.md` says what the school writes). `admin/BasicAppRules.kt` puts it into force after every change of
-the configuration or the kiosk and after every installation, but never during a reset. In a kiosk a basic app that is not
+`apps/StandardApps.kt` is the only list: address, signer, settings, rights, what each opens, and the apps it replaces
+(`android/config/API.md` says what the school writes). `ConfigStore.settings()` puts it together with `android.json`, so
+`settings.android.apps` always holds every app of the tablet. `admin/StandardAppRules.kt` puts it into force after every change of
+the configuration or the kiosk and after every installation, but never during a reset. In a kiosk a standard app that is not
 on the list opens nothing by default: Android would prefer it to the one that is. If another app starts it all the same,
 the accessibility service closes it (`FileGuard.strangers`).
 
@@ -118,7 +119,7 @@ Android's page (`ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS`). A device owner 
   Contents are only in the memory, never in the log, a file or the classroom protocol. The teacher sees the card if it is
   on the screen that is being watched, as everything else.
 - Only apps with `"notifications": true`, and in the kiosk only its apps. No card over the lock page, the teacher's
-  screen in full or a reset. A sign-out and a reset remove everything, also at Android. Teacher tablets show nothing here.
+  screen in full or a reset. A sign-out and a reset remove everything, also at Android. Teacher tablets show the same.
 - Android's levels: "default" and "high" bring a card and a sound, "low" only a place in the list, "min" nothing.
   A button that wants a written answer is left out; the app itself has a field for it.
 - From Android 13 on every other app loses the right to notify, except those that can set an alarm or a timer.

@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish.apps
 
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -74,7 +75,8 @@ class AppCatalog(
 
     fun isOffered(packageName: String): Boolean = packageName in offered()
 
-    private fun offered(): List<String> =
+    /** What anybody finds on a start screen without a layout of the school. */
+    fun offered(): List<String> =
         query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it !in hidden() }
 
     /** What learns the words somebody types. Android keeps which one is chosen, and its languages. Not what only listens. */
@@ -102,6 +104,12 @@ class AppCatalog(
     /** Every app that can be a start screen, also only on a monitor. */
     fun homeScreens(): Set<String> = listOf(Intent.CATEGORY_HOME, Intent.CATEGORY_SECONDARY_HOME)
         .flatMap { query(Intent(Intent.ACTION_MAIN).addCategory(it)) }.toSet()
+
+    /** The start screens of the manufacturer. Android's stand-in while it starts is part of the settings. */
+    fun otherHomes(): List<ComponentName> =
+        packages.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_ALL)
+            .map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
+            .filter { it.packageName != context.packageName && it.packageName != settingsPackage() }
 
     private fun hidden(): Set<String> = buildSet {
         addAll(notOffered)
@@ -132,6 +140,10 @@ class AppCatalog(
     } catch (_: PackageManager.NameNotFoundException) {
         null
     }
+
+    /** Also of this app, which stands for "Meine Dateien" in a kiosk. */
+    fun icon(packageName: String): Drawable? =
+        if (packageName == context.packageName) context.applicationInfo.loadIcon(packages) else load(packageName)?.icon
 
     /** The app a notification comes from. */
     fun noticeApp(packageName: String): NoticeApp = load(packageName)

@@ -56,6 +56,13 @@ enum class ShowMode { FULLSCREEN, WINDOW }
 enum class PictureState { OK, OFF, STARTING, NONE, PAUSED }          // of the overview picture
 
 data class KioskApp(val packageName: String, val label: String)
+data class KioskPage(val address: String, val label: String)                    // a website
+/** pages: the bookmarks of the school; one alone may be all that stays. icons: the tablet has PupilDevice.kioskIcon. */
+data class KioskOffers(val home: Boolean = false, val sets: List<String> = emptyList(), val pages: List<KioskPage> = emptyList(), val icons: Boolean = false)
+const val KIOSK_ICON_SIZE = 64
+/** A wish has home, or set, or packages and addresses. In force, packages and addresses say what home or set stands for. */
+data class Restriction(val packages: List<String> = emptyList(), val addresses: List<String> = emptyList(),
+                       val set: String = "", val home: Boolean = false) { val isEmpty: Boolean }
 
 /** Settings of the web filter, always clean (WebfilterSettings.clean and .site drop what is not valid). */
 class WebfilterSettings(val mode: Mode, val categories: Set<Category>, val block: List<String>, val allow: List<String>) {
@@ -113,6 +120,7 @@ class PupilConfig(
     val boot: String,                          // changes with every start of the tablet: Settings.Global.BOOT_COUNT
     val features: Set<Feature> = Feature.ANDROID,
     val kioskApps: List<KioskApp> = emptyList(),   // what the teacher may choose for the kiosk
+    val kioskOffers: KioskOffers = KioskOffers(),  // start page, lists of the school, websites
     val port: Int = 47100,                     // 0: a free one (tests)
     val lanOnly: Boolean = true,               // refuses addresses that are not private
 )
@@ -124,8 +132,10 @@ interface PupilDevice {
     fun setBlock(block: Block, on: Boolean, settings: WebfilterSettings?): Boolean
     fun reboot()                               // the goodbye has been sent
     fun reset()                                // same as "Zurücksetzen" on the start screen
-    /** Checked: names of kioskApps only, 1..480 minutes. Empty: end it. Returns what is in force afterwards. */
-    fun setKiosk(packages: List<String>, minutes: Int): List<String>
+    /** Checked: only what kioskApps and kioskOffers have, 1..480 minutes. Empty: end it. Returns what is in force afterwards. */
+    fun setKiosk(wanted: Restriction, minutes: Int): Restriction
+    /** Icon of a package or address of kioskApps and kioskOffers: 64 x 64 pixels (ARGB), null: none. Only with KioskOffers.icons, on a thread of its own. */
+    fun kioskIcon(item: String): IntArray? = null
     /** Show a notice "Neustart in 60 Sekunden" (command of the school server); reboot() follows by itself. */
     fun notifyReboot(seconds: Int)
     fun checkForUpdates()
@@ -163,7 +173,7 @@ class PupilService(config: PupilConfig, device: PupilDevice, jpeg: JpegCodec) : 
     fun blockChanged(block: Block, on: Boolean)    // changed by something else than setBlock
     fun setPrivate(on: Boolean)                // the device setup is open: neutral picture, no input, picture = "private"
     fun lockChanged(on: Boolean)               // the lock page came or went by something else than setLocked
-    fun kioskChanged(packages: List<String>)   // the kiosk in force changed by something else than setKiosk
+    fun kioskChanged(inForce: Restriction)   // the kiosk in force changed by something else than setKiosk
     fun kioskEnded()                           // the time is over: the app ends the kiosk itself
     fun closeShownWindow()                     // the pupil closed the window
     fun networkChanged()                       // announce again (ConnectivityManager callback)
@@ -175,7 +185,7 @@ data class PupilState(
     val controlled: Boolean,                   // "Fernsteuerung aktiv"
     val locked: Boolean,
     val blocks: Set<Block>,
-    val kiosk: List<String>,
+    val kiosk: Restriction,
     val showing: ShowMode?,                    // the teacher shows the screen; FULLSCREEN covers everything, also the lock
     val sign: Sign?,
     val capture: CaptureDemand,
@@ -236,7 +246,9 @@ class Classroom(settings: ClassroomSettings, jpeg: JpegCodec) : AutoCloseable {
     fun reboot(names: Collection<String>? = null): List<String>
     fun powerOff(names: Collection<String>? = null): List<String>
     fun reset(names: Collection<String>? = null): List<String>
-    fun kiosk(names: Collection<String>?, packages: List<String>, minutes: Int): List<String>   // empty: end it
+    fun kiosk(names: Collection<String>?, wanted: Restriction, minutes: Int): List<String>   // Restriction.NONE: end it
+    val kioskIcons: StateFlow<Map<String, IntArray>>            // by package or address, 64 x 64 pixels (ARGB)
+    fun askKioskIcons(names: Collection<String>? = null)       // when the choice opens; what is known is not asked again
     fun clearSigns(names: Collection<String>? = null)
 
     fun openView(name: String, mode: ViewMode): RemoteView
@@ -264,7 +276,7 @@ data class ClassroomDevice(
     val connection: Connection,                // CONNECTING, CONNECTED, UNREACHABLE, ASLEEP, GONE
     val platform: String,                      // "android", "goldfish" (also where the device says nothing)
     val features: Set<Feature>,                // hide what is missing
-    val locked: Boolean, val blocks: Set<Block>, val kiosk: List<String>, val kioskApps: List<KioskApp>,
+    val locked: Boolean, val blocks: Set<Block>, val kiosk: Restriction, val kioskApps: List<KioskApp>, val kioskOffers: KioskOffers,
     val sign: Sign?, val signOrder: Int?,      // 1, 2, …
     val user: String,
     val picture: PictureState, val thumbnail: Thumbnail?,
@@ -278,7 +290,7 @@ class Thumbnail(val bytes: ByteArray, val width: Int, val height: Int)
 sealed interface ClassroomEvent {
     data class DeviceAdded(val name: String); data class DeviceRestarted(val name: String)
     data class SignRaised(val name: String, val seat: String, val sign: Sign)
-    data class Reapplied(val name: String, val switches: List<RoomSwitch>)     // "wieder gesperrt"
+    data class Reapplied(val name: String, val switches: List<RoomSwitch>, val kiosk: Boolean)     // "wieder gesperrt"
     data class WebfilterEvaded(val name: String)     // Firefox ran without the web filter and was closed
 }
 
@@ -327,6 +339,19 @@ Both directions stay compatible: an unknown key or command is ignored, a missing
 | `state` | `"picture": "private"`: the device setup is open. Pictures are neutral, input is refused |
 | command | `{"cmd": "reset"}` |
 | command | `{"cmd": "kiosk", "packages": ["…"], "minutes": 60}`; empty `packages` ends it |
+| `state` | `"kiosk_offers": {"home": true, "sets": ["Klassenarbeit"], "pages": [{"address": "https://…", "name": "…"}]}`: what else can be chosen: the start page, at most 100 lists of the school by name, at most 40 websites |
+| `state` | `"icons": true` in `kiosk_offers`: the tablet answers the question for icons |
+| command | `{"cmd": "kiosk-icons", "packages": ["…"], "addresses": ["…"]}`: a new question replaces the one before |
+| message | `{"type": "icon", "package": "…"}` or `"address"`, with 64 x 64 pixels of 4 bytes (red, green, blue, opacity); nothing for an item without an icon |
+| `state` | `"incomplete": ["files"]`: a block in force does not hold completely, and why (`PupilService.setGap`); a word that is not known is a warning, too |
+| `state` | `"kiosk_addresses": […]`, `"kiosk_set": "Klassenarbeit"`, `"kiosk_home": true`: in force, beside `kiosk` |
+| command | `{"cmd": "kiosk", "home": true}`, `{"cmd": "kiosk", "set": "Klassenarbeit"}`, or `"addresses": […]` beside `packages` |
+
+Only the tablet knows what is in a list of the school; the teacher's device names it. A tablet without `kiosk_offers`
+would take `home` or `set` for the end of the kiosk, so it is not sent one. A name or an address that a tablet does not
+offer changes nothing. The restriction stays when the teacher's connection ends, until its time is over or the tablet restarts.
+After a restart the teacher's device puts it back for the time that is left, as it does with the lock and the blocks
+(`ClassroomEvent.Reapplied.kiosk`), unless somebody has lifted it before.
 
 `kiosk` and `kiosk_apps` in the state go beyond the two fields of the specification: without them a teacher would
 have to type package names and could not see that a kiosk is on.
