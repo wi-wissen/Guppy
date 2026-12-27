@@ -100,6 +100,19 @@ class LocalState(context: Context) {
             putLong("login_wait_ms", value?.ms ?: 0)
         }
 
+    /** "Darstellung" of a guest or of a teacher tablet: the contents of `.goldfish.json` and `.guppy.json`. */
+    var look: Pair<String, String>?
+        get() = prefs.getString("look_goldfish", null)?.let { it to prefs.getString("look_guppy", null).orEmpty() }
+        set(value) = prefs.edit(commit = true) {
+            putString("look_goldfish", value?.first)
+            putString("look_guppy", value?.second)
+        }
+
+    /** Which picture Android has as its wallpaper, so that it is not set again for nothing. */
+    var systemWallpaper: String?
+        get() = prefs.getString("system_wallpaper", null)
+        set(value) = prefs.edit(commit = true) { putString("system_wallpaper", value) }
+
     var deviceTest: String?
         get() = prefs.getString("device_test", null)
         set(value) = prefs.edit(commit = true) { putString("device_test", value) }

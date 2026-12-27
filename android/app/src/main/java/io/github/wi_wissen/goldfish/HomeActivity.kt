@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish
 
+import android.accessibilityservice.AccessibilityService
 import android.app.admin.DevicePolicyManager
 import android.content.BroadcastReceiver
 import android.content.ClipboardManager
@@ -7,8 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
-import android.graphics.BitmapFactory
 import android.hardware.display.DisplayManager
+import android.net.Uri
 import android.os.Bundle
 import android.view.Display
 import android.view.WindowManager
@@ -19,15 +20,14 @@ import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.config.DeviceRole
@@ -36,11 +36,15 @@ import io.github.wi_wissen.goldfish.files.settled
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.kiosk.isPinned
+import io.github.wi_wissen.goldfish.look.AppIcon
+import io.github.wi_wissen.goldfish.look.AppIcons
+import io.github.wi_wissen.goldfish.look.letterPicture
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
 import io.github.wi_wissen.goldfish.ui.DesktopScreen
 import io.github.wi_wissen.goldfish.ui.LockScreen
+import io.github.wi_wissen.goldfish.ui.SettingsSection
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
 import io.github.wi_wissen.goldfish.ui.ShownScreen
 import io.github.wi_wissen.goldfish.ui.StartActions
@@ -66,7 +70,6 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
 
 /** The home screen of the tablet: start screen, cover while resetting, or "not set up yet". */
 open class HomeActivity : ComponentActivity() {
@@ -105,7 +108,7 @@ open class HomeActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.files.look, graph.server.teacherPass), changes()) { reset, _, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.server.teacherPass), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest {
                         if (graph.state.finished && !isHome && !onMonitor) {
                             graph.showHome()
@@ -164,19 +167,33 @@ open class HomeActivity : ComponentActivity() {
             val teacher by (pupil?.shown ?: NOTHING).collectAsStateWithLifecycle()
             // The teacher's screen stands above the lock page.
             val picture = teacher?.takeIf { rule.showing && it.mode == ShowMode.FULLSCREEN }
-            SchoolTheme {
-                val shown = current
-                when {
-                    reset is ResetState.Running -> CoverScreen(reset as ResetState.Running, saving = unsaved.waiting > 0)
-                    reset is ResetState.Stuck -> StuckScreen(graph.control::reboot, ::openAdmin)
-                    picture != null -> ShownScreen(picture)
-                    rule.held -> LockScreen()
-                    shown is Page.SetupNeeded -> SetupNeededScreen(BuildConfig.VERSION_NAME, shown.connected)
-                    shown is Page.Broken -> BrokenScreen(::openAdmin)
-                    shown is Page.Start -> {
-                        val desktop by graph.desktop.state.collectAsStateWithLifecycle()
-                        val state = shown.state.copy(desktop = desktop.allowed, unsaved = unsaved, lost = lost)
-                        if (onMonitor || desktop.active) DesktopScreen(state, actions) else StartScreen(state, actions)
+            val shown = current
+            if (shown !is Page.Start || covered) {
+                SchoolTheme {
+                    // These pages are always dark.
+                    SideEffect { darkSystemIcons(false) }
+                    when {
+                        reset is ResetState.Running -> CoverScreen(reset as ResetState.Running, saving = unsaved.waiting > 0)
+                        reset is ResetState.Stuck -> StuckScreen(graph.control::reboot, ::openAdmin)
+                        picture != null -> ShownScreen(picture)
+                        rule.held -> LockScreen()
+                        shown is Page.SetupNeeded -> SetupNeededScreen(BuildConfig.VERSION_NAME, shown.connected)
+                        shown is Page.Broken -> BrokenScreen(::openAdmin)
+                    }
+                }
+            } else {
+                SchoolTheme {
+                    val desktop by graph.desktop.state.collectAsStateWithLifecycle()
+                    val look by graph.look.current.collectAsStateWithLifecycle()
+                    val backdrop = backdrop(look)
+                    val state = shown.state.copy(desktop = desktop.allowed, backdrop = backdrop, themedIcons = look.themedIcons, unsaved = unsaved, lost = lost)
+                    if (onMonitor || desktop.active) {
+                        DesktopScreen(state, actions)
+                    } else {
+                        // The clock of Android stands on the picture too.
+                        backdrop?.let { SideEffect { darkSystemIcons(it.ink.black) } }
+                        val home by homePressed.collectAsStateWithLifecycle()
+                        StartScreen(state, actions, home)
                     }
                 }
             }
@@ -185,6 +202,14 @@ open class HomeActivity : ComponentActivity() {
 
     /** Opened by hand from the app list before the setup, it is an ordinary window and gives way afterwards. */
     private val isHome get() = intent.hasCategory(Intent.CATEGORY_HOME)
+
+    /** Closes what lies over the start screen, as in every launcher. */
+    private val homePressed = MutableStateFlow(0)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        homePressed.value++
+    }
 
     override fun onStart() {
         super.onStart()
@@ -201,6 +226,12 @@ open class HomeActivity : ComponentActivity() {
         lostSeen = { graph.files.uploads.lostSeen() },
         classroom = { startActivity(Intent(this, TeacherActivity::class.java)) },
         files = { startActivity(Intent(this, FilesActivity::class.java)) },
+        settings = { startActivity(Intent(this, SettingsActivity::class.java)) },
+        openSettings = { section ->
+            val page = if (section == SettingsSection.ADMIN) AdminActivity::class.java else SettingsActivity::class.java
+            startActivity(Intent(this, page).putExtra(SettingsActivity.SECTION, section.name))
+        },
+        androidShade = { GuppyAccessibilityService.instance.value?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
     )
 
@@ -214,6 +245,7 @@ open class HomeActivity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         graph.desktop.refresh() // a keyboard was connected or removed
+        graph.look.refresh() // Android's theme
     }
 
     private fun failed() = Toast.makeText(this, R.string.start_app_failed, Toast.LENGTH_SHORT).show()
@@ -271,8 +303,14 @@ open class HomeActivity : ComponentActivity() {
                 teacher = teacher,
                 time = clockTime(this@HomeActivity),
                 date = longDate(),
-                apps = apps.map { app -> StartTile(app.packageName, app.label, icon(app.packageName) { app.icon.toBitmap(ICON, ICON) }) },
-                bookmarks = if (kiosk != null) emptyList() else settings.desktop?.bookmarks.orEmpty().map { StartTile(it.url, it.title, null) },
+                apps = apps.map { app ->
+                    val icon = icons.getOrPut(app.packageName) { maker.of(app.packageName, app.icon) }
+                    StartTile(app.packageName, app.label, icon)
+                },
+                bookmarks = if (kiosk != null) emptyList() else settings.desktop?.bookmarks.orEmpty().map { page ->
+                    val host = Uri.parse(page.url).host.orEmpty()
+                    StartTile(page.url, page.title, icons.getOrPut("${page.url} ${page.title}") { maker.of(host, letterPicture(resources, page.title, host)) })
+                },
                 kiosk = kiosk != null,
                 kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
                 lockMissing = teacher && !graph.control.isScreenLockSet,
@@ -281,35 +319,17 @@ open class HomeActivity : ComponentActivity() {
                 user = graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,
                 pinned = if (kiosk != null) apps.size else settings.android.apps.size.coerceIn(3, 8),
                 blocks = graph.blocks.active.value,
-                wallpaper = graph.wallpaper()?.let(::wallpaper),
+                settings = kiosk == null,
+                browser = graph.catalog.browsers().firstOrNull(),
+                first = settings.android.apps.count { own -> apps.any { it.packageName == own.packageName } },
             ),
         )
     }
 
-    private val icons = mutableMapOf<String, ImageBitmap>()
-
-    private fun icon(name: String, draw: () -> android.graphics.Bitmap): ImageBitmap =
-        icons.getOrPut(name) { draw().asImageBitmap() }
-
-    private var picture: Pair<String, ImageBitmap?>? = null
-
-    /** Decoded once and no larger than the screen needs. */
-    private fun wallpaper(file: File): ImageBitmap? {
-        val stamp = file.path + file.lastModified()
-        picture?.let { if (it.first == stamp) return it.second }
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
-        val metrics = resources.displayMetrics
-        val longest = maxOf(metrics.widthPixels, metrics.heightPixels)
-        var sample = 1
-        while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= longest) sample *= 2
-        val result = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
-        picture = stamp to result
-        return result
-    }
+    private val maker by lazy { AppIcons(applicationContext) }
+    private val icons = mutableMapOf<String, AppIcon>()
 
     private companion object {
-        const val ICON = 192
         const val REPAIR_MS = 10_000L
         val NOTHING = MutableStateFlow<ShownPicture?>(null)
     }
