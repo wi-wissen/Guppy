@@ -141,7 +141,7 @@ if check("the page for files opens", arrives("/files"), asked):
     answer = shell(suspend + "true")
     if check("the file app can be suspended", "done" in answer, answer):
         tap(choose)
-        check("then the page stays and a note says it", until(lambda: "Files are closed at the moment" in said(), 4) and on_top(WINDOW), said())
+        check("then the page stays and a note says it", until(lambda: "Files are closed at the moment." in said(), 4) and on_top(WINDOW), said())
         shell(suspend + "false")
         time.sleep(4)
         tap(choose)
