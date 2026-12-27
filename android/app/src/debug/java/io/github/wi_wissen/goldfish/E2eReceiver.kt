@@ -155,6 +155,12 @@ class E2eReceiver : BroadcastReceiver() {
                         .getMethod("setMode", String::class.java, Integer.TYPE, String::class.java, Integer.TYPE)
                         .invoke(ops, op, uid, name, intent.getIntExtra("mode", 0))
                 }
+                if (android.os.Build.VERSION.SDK_INT >= 33 && intent.hasExtra("mode")) {
+                    graph.context.getSystemService(android.app.admin.DevicePolicyManager::class.java).setPermissionGrantState(
+                        android.content.ComponentName(graph.context, io.github.wi_wissen.goldfish.admin.AdminReceiver::class.java), name,
+                        android.Manifest.permission.POST_NOTIFICATIONS, android.app.admin.DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED,
+                    )
+                }
                 return "mode ${ops.unsafeCheckOpNoThrow(op, uid, name)}" // 0 allowed, 1 ignored, 2 errored, 3 default
             }
             "block_drives" -> graph.blocks.set(

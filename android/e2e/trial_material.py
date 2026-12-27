@@ -72,6 +72,7 @@ def own_storage():
 
 samba()
 set_up()
+shell("settings put global hide_error_dialogs 1")   # the test receiver installs for longer than a broadcast may take
 
 
 @step("The right to all files, given by Guppy")
@@ -147,8 +148,9 @@ def _():
 @step("New folder")
 def _():
     material()
-    tap("Create.*|New.*|Add.*", "desc")
-    say("offers: " + shown(30))
+    tap("speedDialView", "id")
+    say("offers: " + shown(50))
+    picture("new")
     tap("Folder|New folder|Directory")
     shell("input text Chemie")
     time.sleep(1)
@@ -159,8 +161,12 @@ def _():
 @step("Rename")
 def _():
     material()
-    select("Zweites.txt")
-    more()
+    name = find("Zweites.txt")
+    button = min((it for it in nodes() if it["id"] == "menuButton"), key=lambda it: abs(it["y"] - name["y"]))
+    finger(button["x"], button["y"])
+    time.sleep(1.5)
+    say("its menu: " + shown(30))
+    picture("item-menu")
     tap("Rename")
     shell("input keyevent KEYCODE_MOVE_HOME; input text Neu")
     time.sleep(1)
@@ -279,6 +285,8 @@ def write(label, text):
     tap(label, "text,desc")
     shell("input text " + shlex.quote(text))
     time.sleep(0.5)
+    if "mInputShown=true" in shell("dumpsys input_method"):
+        back()          # the keyboard, which covers the next field
 
 
 @step("Ways around: its own account while the drives are blocked")
@@ -295,12 +303,11 @@ def _():
     tap("SMB server")
     time.sleep(6)       # it looks for servers in the network by itself
     say("found by itself: " + shown(20))
-    tap("Add SMB server.*|Add server.*|Add manually.*|Add.*")
+    press("Add manually")
     write("Hostname", "10.0.2.2")
     write("Username", "mia")
     write("Password", "example-mia")
     picture("own-smb-filled")
-    back()              # the keyboard
     tap("Connect and add")
     time.sleep(8)
     say("added: " + shown(30))
