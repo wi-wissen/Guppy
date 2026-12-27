@@ -100,8 +100,11 @@ interface DeviceControl {
     /** Pauses apps or lets them go on. Returns the installed ones for which Android refused. */
     fun setSuspended(packages: List<String>, suspended: Boolean): List<String>
 
-    /** The managed configuration of an app: Boolean, Int, String or a list of String. */
+    /** The managed configuration of an app: Boolean, Int, String or a list of String. Throws if Android does not keep it. */
     fun setAppPolicy(packageName: String, values: Map<String, Any>)
+
+    /** Opens every web address in [packageName], or no longer. */
+    fun setAsBrowser(packageName: String, active: Boolean)
 
     fun setUsbDebugging(active: Boolean)
     fun reboot()

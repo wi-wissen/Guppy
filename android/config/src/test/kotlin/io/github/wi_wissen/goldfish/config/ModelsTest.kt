@@ -89,8 +89,21 @@ class ModelsTest {
         assertEquals(Kiosk(true, listOf("org.example.app", "com.android.chrome")), config.kiosk)
         assertEquals(listOf("100000000000000000001"), config.factoryResetAccounts)
         assertFalse(config.desktopMode)
+        assertEquals(QuickSettings.OPEN, config.quickSettings)
+        assertEquals(QuickSettings.CLOSED, AndroidConfig().quickSettings)
         assertEquals(AndroidConfig(), valid<AndroidConfig>("android-defaults.json"))
         assertTrue(AndroidConfig().desktopMode)
+    }
+
+    /** The example with Brave: what the app hands to Android. */
+    @Test
+    fun appSettings() {
+        val (localSend, brave) = valid<AndroidConfig>("android-brave.json").apps
+        assertTrue(localSend.settings.isEmpty())
+        assertEquals(false, brave.settings["BraveAIChatEnabled"])
+        assertEquals(2, brave.settings["TosDialogBehavior"])
+        assertEquals(listOf("chrome://flags"), brave.settings["URLBlocklist"])
+        assertTrue("URLBlocklist" in brave.toString() && "chrome://flags" !in brave.toString())
     }
 
     @Test

@@ -8,5 +8,6 @@
       1
     ]
   },
-  "desktop_mode": "yes"
+  "desktop_mode": "yes",
+  "quick_settings": "off"
 }

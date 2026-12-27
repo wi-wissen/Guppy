@@ -441,6 +441,7 @@ private fun AppResult.text(): Int = when (this) {
     AppResult.INSTALLING -> R.string.app_installing
     AppResult.WRONG_SIGNER -> R.string.app_wrong_signer
     AppResult.WRONG_PACKAGE -> R.string.app_wrong_package
+    AppResult.WRONG_PROCESSOR -> R.string.app_wrong_processor
     AppResult.DAMAGED -> R.string.app_damaged
     AppResult.OLDER -> R.string.app_older
     AppResult.NOT_FOUND -> R.string.app_not_found

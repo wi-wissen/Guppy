@@ -81,6 +81,7 @@
     <string name="app_installing">Wird installiert</string>
     <string name="app_wrong_signer">Abgelehnt: andere Signatur</string>
     <string name="app_wrong_package">Abgelehnt: Die Datei ist eine andere App</string>
+    <string name="app_wrong_processor">Abgelehnt: Die Datei ist für andere Prozessoren</string>
     <string name="app_damaged">Abgelehnt: Die Datei ist beschädigt</string>
     <string name="app_older">Die Quelle hat eine ältere Version</string>
     <string name="app_not_found">Bei der Quelle nicht gefunden</string>

@@ -147,6 +147,8 @@ public data class AndroidConfig(
     /** Google account IDs (digits), for FactoryResetProtectionPolicy. */
     val factoryResetAccounts: List<String> = emptyList(),
     val desktopMode: Boolean = true,
+    /** On pupil tablets; on teacher tablets they are always open. */
+    val quickSettings: QuickSettings = QuickSettings.CLOSED,
 ) : ConfigModel {
     override val file: ConfigFile get() = ConfigFile.ANDROID
 }
@@ -156,7 +158,12 @@ public data class AndroidApp(
     val source: AppSource,
     /** SHA-256 of the signing certificate, 64 lower-case hex digits; null only for F-Droid. */
     val signer: String?,
-)
+    /** What Android hands to the app as its managed settings: Boolean, Int, String or List<String>. */
+    val settings: Map<String, Any> = emptyMap(),
+) {
+    /** Only the names of the settings: their values may be private to the school. */
+    override fun toString(): String = "AndroidApp($packageName, $source, $signer, settings=${settings.keys})"
+}
 
 public sealed interface AppSource {
     public data object FDroid : AppSource
@@ -167,6 +174,9 @@ public sealed interface AppSource {
         override fun toString(): String = "Https(${redactAddress(url)})"
     }
 }
+
+/** Android's notifications and quick settings, pulled down from the top edge. */
+public enum class QuickSettings { CLOSED, OPEN }
 
 public data class Kiosk(val enabled: Boolean = false, val packages: List<String> = emptyList())
 
