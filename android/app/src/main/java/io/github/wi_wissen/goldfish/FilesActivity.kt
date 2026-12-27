@@ -33,7 +33,9 @@ import io.github.wi_wissen.goldfish.drives.DrivePath
 import io.github.wi_wissen.goldfish.drives.DriveSession
 import io.github.wi_wissen.goldfish.files.DriveDocumentsProvider
 import io.github.wi_wissen.goldfish.files.SignInAnswer
+import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.files.mimeType
+import io.github.wi_wissen.goldfish.files.settled
 import io.github.wi_wissen.goldfish.files.text
 import io.github.wi_wissen.goldfish.ui.FileRow
 import io.github.wi_wissen.goldfish.ui.FolderActions
@@ -158,9 +160,10 @@ open class FilesActivity : ComponentActivity() {
         }
         LaunchedEffect(open, current) { load(open, current) }
         BackHandler(enabled = current != null) { up() }
-        FolderScreen(state, actions(open) { leaving = it }, messages)
+        val unsaved by remember { graph.files.uploads.unsaved.settled() }.collectAsStateWithLifecycle(Unsaved())
+        FolderScreen(state.copy(unsaved = unsaved), actions(open) { leaving = it }, messages)
         if (leaving == Leaving.BUSY) {
-            StillOpenDialog({ leaving = null }) {
+            StillOpenDialog(unsaved.failed.isNotEmpty(), { leaving = null }) {
                 graph.files.end()
                 leaving = Leaving.OUT
             }
@@ -253,6 +256,8 @@ open class FilesActivity : ComponentActivity() {
             say(getString(R.string.start_app_failed))
         }
 
+        override fun saveAgain() = graph.files.uploads.retry()
+
         override fun saveHere() = copyHere(shared, finish = true)
 
         override fun signOut() {
@@ -307,7 +312,7 @@ open class FilesActivity : ComponentActivity() {
         val name = contentResolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
         val clean = (name ?: getString(R.string.files_unnamed)).map { if (it in "/\\:*?\"<>|" || it.isISOControl()) '_' else it }.joinToString("").take(120)
-        graph.files.uploads.add(session, at.drive, at.path, DriveDocumentsProvider.named(clean, type)) { target ->
+        graph.files.uploads.add(session, at.drive, at.path, DriveDocumentsProvider.named(clean, type), unseen = { isDestroyed }) { target ->
             (contentResolver.openInputStream(source) ?: throw IOException("empty")).use { input -> target.outputStream().use(input::copyTo) }
         }
     }

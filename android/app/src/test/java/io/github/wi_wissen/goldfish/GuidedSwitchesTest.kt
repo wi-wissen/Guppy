@@ -6,6 +6,7 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
@@ -73,6 +74,8 @@ class GuidedSwitchesTest {
         assertFalse("nor are the settings closed", graph.settingsGuard.isClosed)
         val home = Intent(app as Context, HomeActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         ActivityScenario.launch<HomeActivity>(home).use { page ->
+            // The page is read from the storage in the background.
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Fast fertig").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Fast fertig").assertIsDisplayed()
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
             page.onActivity { it.onBackPressedDispatcher.onBackPressed() }

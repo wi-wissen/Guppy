@@ -78,7 +78,15 @@ fun DesktopScreen(state: StartState, actions: StartActions, menuOpen: Boolean = 
         if (state.wallpaper != null) Image(state.wallpaper, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.lost) LostSign(actions.lostSeen)
+                UnsavedSign(state.unsaved, actions.saveAgain)
                 state.bookmarks.take(MAX_BOOKMARKS).forEach { DesktopIcon(it) { actions.openPage(it.id) } }
+            }
+            if (state.lockMissing || state.helpMissing) {
+                Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                    if (state.lockMissing) Notice(R.string.start_lock_required, R.string.start_lock_set, actions.setLock)
+                    if (state.helpMissing) Notice(R.string.start_help_missing, R.string.admin_title, actions.admin)
+                }
             }
             Taskbar(state, actions, { menu = !menu })
         }
@@ -92,7 +100,7 @@ fun DesktopScreen(state: StartState, actions: StartActions, menuOpen: Boolean = 
         }
     }
     if (asking) {
-        ResetDialog({ asking = false }) {
+        ResetDialog(state.unsaved.count, { asking = false }) {
             asking = false
             actions.reset()
         }
