@@ -92,6 +92,7 @@
     <string name="app_no_server">Not connected to a school server</string>
     <string name="app_installed">Installed</string>
     <string name="app_missing">Not installed</string>
+    <string name="kiosk_not_listed">This app is locked at the moment.</string>
     <string name="kiosk_no_files">Files and pictures are locked at the moment.</string>
     <string name="kiosk_files_gap">This tablet does not let the file app be stopped. Apps in the kiosk may still reach files.</string>
     <string name="kiosk_on">Kiosk</string>
