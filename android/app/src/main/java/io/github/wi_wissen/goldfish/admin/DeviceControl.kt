@@ -103,8 +103,11 @@ interface DeviceControl {
     /** The managed configuration of an app: Boolean, Int, String or a list of String. Throws if Android does not keep it. */
     fun setAppPolicy(packageName: String, values: Map<String, Any>)
 
-    /** Opens every web address in [packageName], or no longer. */
-    fun setAsBrowser(packageName: String, active: Boolean)
+    /** The app that opens web addresses without a question; null if Android would ask. */
+    fun defaultBrowser(): String?
+
+    /** Hidden apps are as good as not installed, but keep their data. This app and the WebView of Android stay. */
+    fun setHidden(packages: List<String>, hidden: Boolean)
 
     fun setUsbDebugging(active: Boolean)
     fun reboot()

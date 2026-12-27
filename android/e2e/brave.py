@@ -95,6 +95,28 @@ def result():
     return None if now.get("running") is not False else now.get("results", {}).get(BRAVE)
 
 
+def opens_links():
+    found = re.search(r"packageName=(\S+)", shell("cmd package resolve-activity -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d https://example.org"))
+    return found and found[1]
+
+
+def welcome():
+    """Brave greets everybody whose data are empty, so after every reset. No setting turns that off. Returns the pages."""
+    pages = []
+    for _ in range(6):
+        time.sleep(6)       # each page comes with an animation
+        shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null")
+        button = re.search(r'resource-id="[^"]*:id/onboarding_(later|continue|start_browsing)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
+                           shell("cat /sdcard/ui.xml"))
+        if button:
+            pages.append(button[1])
+            left, top, right, bottom = map(int, button.groups()[1:])
+            shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+        elif "WelcomeOnboarding" not in shell("dumpsys activity activities | grep -m1 ResumedActivity"):
+            break
+    return pages
+
+
 def suspended(package):
     return "suspended=true" in shell(f"dumpsys package {package} | grep -m1 'suspended='")
 
@@ -102,6 +124,38 @@ def suspended(package):
 def tap_middle():
     size = re.search(r"cur=(\d+)x(\d+)", shell("dumpsys window displays"))
     shell(f"input tap {int(size[1]) // 2} {int(size[2]) // 2}")
+
+
+def finger(x, y):
+    """At the touchscreen of the emulator. The file dialog of Android 11 ignores "input tap", which is no finger to it."""
+    for down in (1, 0):
+        adb("emu", "event", "mouse", str(x), str(y), "0", str(down))
+        time.sleep(0.1)
+
+
+FILTER = {"mode": "block", "categories": [], "block": [BLOCKED], "allow": []}
+
+
+def connect():
+    adb("forward", "tcp:47100", "tcp:47100")
+    for _ in range(8):
+        found = Teacher(key, "e2e-01")
+        if until(lambda: found.state, 8):
+            return found
+        found.close()
+    return found
+
+
+def webfilter(on, **more):
+    teacher.send(cmd="webfilter", on=on, **more)
+    check(f"web filter {'on' if on else 'off'}", teacher.becomes("webfilter", on), teacher.state)
+
+
+def filtered(browser):
+    check(f"{browser} does not pause", not suspended(browser))
+    check(f"{browser}: a blocked website is not asked any more",
+          in_force(lambda: not arrives(BLOCKED, 4, browser)) and not arrives(BLOCKED, 8, browser), Web.asked[-4:])
+    check(f"{browser}: another one is", arrives(FREE, browser=browser), said())
 
 
 web = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Web)
@@ -114,10 +168,37 @@ until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
 installed = adb("install", os.environ["BRAVE_BEFORE"])
 before = version()
 check("an older Brave is there", "Success" in installed and before, installed)
-set_up(FILES, os.environ["GUPPY_APK"])
+has_chrome = f"package:{CHROME}" in shell("pm list packages --user 0").split()
+# The school also names Chrome, so that it stays.
+both = {**FILES["android.json"], "kiosk": {"enabled": False, "packages": [CHROME]}}
+set_up({**FILES, "android.json": both}, os.environ["GUPPY_APK"])
 check("the search for updates ends", until(result, 600), shell("logcat -d -s Guppy:* | tail -20"))
 check("Brave is new, from the fixed address of the school", result() == "UPDATED" and (version() or 0) > (before or 0), (result(), before, version()))
 now = version()
+if has_chrome:
+    say("Brave beside Chrome")
+    check("the reset ran", until(reset_done, 180), state())
+    # Chrome hides once or twice until Android has noted its choice. Only what stays that way counts.
+    def settled():
+        return opens_links() == BRAVE and f"package:{CHROME}" in shell("pm list packages --user 0").split()
+    end_of_wait, since = time.monotonic() + 180, None
+    while time.monotonic() < end_of_wait and not (since and time.monotonic() - since > 45):
+        since = (since or time.monotonic()) if settled() else None
+        time.sleep(1)
+    check("links open in Brave while Chrome is there", settled(), (opens_links(), shell("logcat -d -s Guppy:* | grep -i browser")))
+    print("note  " + shell("logcat -d -s Guppy:* | grep 'default browser'").strip())
+    shell(f"echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent {CHROME}")
+    visit(FREE, "/")
+    until(lambda: on_top(BRAVE), 60)
+    welcome()
+    teacher = connect()
+    check("every website opens in both", arrives(BLOCKED, 60) and arrives(BLOCKED, 60, CHROME), Web.asked[-4:])
+    webfilter(True, settings=FILTER)
+    filtered(BRAVE)
+    filtered(CHROME)
+    webfilter(False)
+    teacher.close()
+    shell("rm /data/local/tmp/chrome-command-line")     # on this Android Brave obeys it too
 
 say("Guppy installs Brave")
 adb("shell", f"am broadcast -n {APP}/.E2eReceiver --es do remove")
@@ -128,13 +209,21 @@ set_up(FILES, os.environ["GUPPY_APK"])
 check("the search for updates ends", until(result, 600), shell("logcat -d -s Guppy:* | tail -20"))
 check("Brave is there", (result(), version()) == ("UPDATED", now), (result(), version()))
 check("the reset ran", until(reset_done, 180), state())
+until(lambda: opens_links() == BRAVE, 60)
+check("Android opens links in Brave", opens_links() == BRAVE, opens_links())
+if has_chrome:
+    check("Chrome, which the school has not listed, is hidden", CHROME not in shell("pm list packages --user 0"), shell("pm list packages --user 0 | grep -i chrome"))
+check("Android still has its WebView", re.search(r"Current WebView package[^(]*\(name, version\): \(\S+, \S+\)", shell("dumpsys webviewupdate")), shell("dumpsys webviewupdate | head -20"))
 
 say("The settings of the school")
 shell("input keyevent HOME")
 shell(f"monkey -p {BRAVE} -c android.intent.category.LAUNCHER 1")
 until(lambda: on_top(BRAVE), 60)
 time.sleep(15)
-check("the first start asks nothing", on_top(BRAVE), (shell("dumpsys activity activities | grep ResumedActivity"), said()))
+check("Brave does not ask to become the default browser", on_top(BRAVE), (shell("dumpsys activity activities | grep ResumedActivity"), said()))
+shot("brave-0-welcome")
+pages = welcome()
+check("its welcome is short", len(pages) in (1, 2), (pages, said()))
 page = f"/{time.time():.2f}"
 shell(f"am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'http://{FREE}:{web.server_port}{page}'")
 check("a link opens in Brave, without a question", until(lambda: on_top(BRAVE) and FREE + page in Web.asked, 90), (said(), Web.asked[-3:]))
@@ -164,58 +253,39 @@ for answer in range(3):         # Android may ask for the camera or the files fi
     if button:
         shell(f"input tap {button.x} {button.y}")
 if check("the file dialog opens", until(lambda: on_top("documentsui"), 20), (shell("dumpsys activity activities | grep ResumedActivity"), said())):
-    chosen = []
-    until(lambda: chosen.append(find("homework.txt")) or chosen[-1], 20)
-    if check("the homework is in it", chosen[-1], said()):
-        shell(f"input tap {chosen[-1].x} {chosen[-1].y}")
-        check("and reaches the website", until(lambda: FREE + "/chosen/homework.txt" in Web.asked), Web.asked[-3:])
+    taps = 0
+    while taps < 3 and on_top("documentsui"):       # its list still moves when it has just opened
+        time.sleep(3)
+        chosen = find("homework.txt")
+        if chosen:
+            finger(chosen.x, chosen.y)
+            taps += 1
+            until(lambda: not on_top("documentsui"), 8)
+    check("the homework is in it", taps, said())
+    print(f"note  {taps} taps on the file")
+    check("and reaches the website", until(lambda: FREE + "/chosen/homework.txt" in Web.asked),
+          (Web.asked[-3:], shell("dumpsys activity activities | grep ResumedActivity"), said(), shell("logcat -d -t 400 | grep -iE 'chromium|SelectFile|DocumentsUI' | tail -8")))
 shot("brave-3-upload")
 visit(FREE, "/save")
 until(lambda: FREE + "/save" in Web.asked)
 time.sleep(4)
 tap_middle()
-if until(lambda: find("Download", "Allow"), 6):      # where to, or the permission
-    button = find("Download", "Allow")
-    shell(f"input tap {button.x} {button.y}")
+for _ in range(3):      # the permission, where to, and whether to keep a file that came without encryption
+    if until(lambda: find("Download", "Allow", "Keep"), 6):
+        button = find("Download", "Allow", "Keep")
+        shell(f"input tap {button.x} {button.y}")
 check("a file can be saved", until(lambda: "paper.pdf" in shell("ls /sdcard/Download"), 20), (said(), shell("ls /sdcard/Download")))
 shot("brave-4-save")
 
-
-def connect():
-    adb("forward", "tcp:47100", "tcp:47100")
-    for _ in range(8):
-        found = Teacher(key, "e2e-01")
-        if until(lambda: found.state, 8):
-            return found
-        found.close()
-    return found
-
-
 say("The web filter of a teacher")
 teacher = connect()
-
-
-def webfilter(on, **more):
-    teacher.send(cmd="webfilter", on=on, **more)
-    check(f"web filter {'on' if on else 'off'}", teacher.becomes("webfilter", on), teacher.state)
-
-
-FILTER = {"mode": "block", "categories": [], "block": [BLOCKED], "allow": []}
-browsers = [BRAVE]
-if "package:" in shell(f"pm path {CHROME}"):
-    shell(f"echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent {CHROME}")
-    browsers.append(CHROME)
-check("before it every website opens", all(arrives(BLOCKED, 60, it) for it in browsers), Web.asked[-4:])
+check("before it every website opens", arrives(BLOCKED, 60), Web.asked[-4:])
 webfilter(True, settings=FILTER)
-for browser in browsers:
-    check(f"{browser} does not pause", not suspended(browser))
-    check(f"{browser}: a blocked website is not asked any more",
-          in_force(lambda it=browser: not arrives(BLOCKED, 4, it)) and not arrives(BLOCKED, 8, browser), Web.asked[-4:])
-    check(f"{browser}: another one is", arrives(FREE, browser=browser), said())
+filtered(BRAVE)
 shot("brave-5-webfilter")
 shell(f"kill -9 $(pidof {APP})")
 time.sleep(10)
-check("it holds when Guppy has crashed", not any(arrives(BLOCKED, 8, it) for it in browsers), Web.asked[-4:])
+check("it holds when Guppy has crashed", not arrives(BLOCKED, 8), Web.asked[-4:])
 teacher.close()
 teacher = connect()
 check("and Guppy still says so", teacher.becomes("webfilter", True), teacher.state)
@@ -243,6 +313,10 @@ adb("wait-for-device")
 until(lambda: boot_count() > boot, 240)
 reconnect(boot + 1)
 check("the reset ran", until(reset_done, 240), state())
+visit(FREE, "/")
+until(lambda: on_top(BRAVE), 60)
+pages = welcome()
+check("Brave is empty again: it greets again", pages, said())
 check("the filter has ended", arrives(BLOCKED, 90), said())
 kept = restrictions()
 check("the settings of the school have not", "BraveWalletDisabled" in kept and "URLAllowlist" not in kept, kept)

@@ -185,17 +185,12 @@ class BlocksTest {
     }
 
     @Test
-    fun `apps that are no longer listed lose their settings, and the school's browser opens the links`() {
-        listed = listOf(app("org.example.app", "x" to 1), app(BRAVE))
+    fun `apps that are no longer listed lose their settings`() {
+        listed = listOf(app("org.example.app", "x" to 1))
         settings().apply()
-        assertNull("not installed yet", device.browser)
-        device.installed += BRAVE
-        settings().apply()
-        assertEquals(BRAVE, device.browser)
         listed = emptyList()
         settings().apply()
         assertTrue(device.appPolicies.getValue("org.example.app").isEmpty())
-        assertNull(device.browser)
         assertTrue(state.settledApps.isEmpty())
     }
 

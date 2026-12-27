@@ -21,6 +21,7 @@ import io.github.wi_wissen.goldfish.admin.AppSettings
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.admin.PolicyManager
+import io.github.wi_wissen.goldfish.admin.SchoolBrowser
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppCatalog
@@ -59,6 +60,8 @@ import io.github.wi_wissen.goldfish.store.ConfigEditor
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import io.github.wi_wissen.goldfish.store.SecretBox
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -68,10 +71,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
 
 /** Builds the parts of the app once per process and connects them. */
 class AppGraph(
@@ -161,6 +163,10 @@ class AppGraph(
     }
 
     val appSettings = AppSettings(control, state, { config.settings()?.android?.apps.orEmpty() }, catalog::isInstalled)
+    private val browser = SchoolBrowser(
+        control, state, ::browserRules, catalog::isInstalled, catalog::browsers,
+        mayHide = { reset.status.value is ResetState.Idle },
+    )
     val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
 
     private val resetSteps = ResetSteps(
@@ -176,12 +182,13 @@ class AppGraph(
     )
     /** The tablet was emptied. The start screen begins the new session, even if it opens only after the reset. */
     val newSession = MutableStateFlow(false)
-    val reset = ResetController(
+    val reset: ResetController = ResetController(
         scope = scope,
         state = state,
         runner = ResetRunner(resetSteps.all()),
         bootCount = ::bootCount,
         prepare = {
+            browser.showListed()
             files.end()
             look.forget()
             resetAids()
@@ -210,6 +217,7 @@ class AppGraph(
         onInstalled = {
             appSettings.apply()
             blocks.onInstalled()
+            scope.launch { chooseBrowser() }
         },
     )
     val capture = ScreenCapture(context) { rights().projectMedia }
@@ -290,6 +298,19 @@ class AppGraph(
         desktop.refresh()
         look.start()
         look.refresh()
+        scope.launch { chooseBrowser() }
+    }
+
+    private fun browserRules(): SchoolBrowser.Rules {
+        val settings = config.settings()
+        val android = settings?.android
+        return SchoolBrowser.Rules(settings?.device?.role == DeviceRole.PUPIL, android?.apps?.map { it.packageName }.orEmpty(), android?.kiosk?.packages.orEmpty())
+    }
+
+    private suspend fun chooseBrowser() {
+        reset.status.first { it is ResetState.Idle }
+        browser.apply()
+        blocks.onInstalled() // while one was hidden, Android could not pause it
     }
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */
@@ -339,6 +360,7 @@ class AppGraph(
         files.end()
         blocks.liftAll()
         appSettings.clear()
+        browser.showAll()
         kiosk.stop()
         settingsGuard.open()
         reset.forget()

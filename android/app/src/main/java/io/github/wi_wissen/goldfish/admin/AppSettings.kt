@@ -28,7 +28,6 @@ class AppSettings(
         state.settledApps = before + wanted
         val failed = (before + wanted + FILTERED).filterNot { name -> settle(name, school[name].orEmpty()) }
         state.settledApps = wanted + failed.filter { it in before }
-        chooseBrowser(listed().map { it.packageName }.firstOrNull { it in FILTERED && isInstalled(it) })
     }
 
     /** [policy] null: no filter. Throws if an installed browser does not take it; another gets it with its installation. */
@@ -47,7 +46,6 @@ class AppSettings(
         filter = null
         (state.settledApps + FILTERED).forEach { name -> runCatching { control.setAppPolicy(name, emptyMap()) } }
         state.settledApps = emptySet()
-        chooseBrowser(null)
     }
 
     private fun settle(name: String, school: Map<String, Any>): Boolean = try {
@@ -56,16 +54,6 @@ class AppSettings(
     } catch (e: RuntimeException) {
         Log.w("Guppy", "settings of $name refused: ${e.javaClass.simpleName}")
         false
-    }
-
-    /** Links open in the browser the school has chosen, without a question. */
-    private fun chooseBrowser(packageName: String?) {
-        try {
-            (FILTERED - setOfNotNull(packageName)).forEach { control.setAsBrowser(it, false) }
-            packageName?.let { control.setAsBrowser(it, true) }
-        } catch (e: RuntimeException) {
-            Log.w("Guppy", "browser not chosen: ${e.javaClass.simpleName}")
-        }
     }
 
     companion object {
