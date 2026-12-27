@@ -220,7 +220,7 @@ const en = {
     accepted: "Folders accepted.",
     discarded: "Proposal discarded.",
     take: "Take over from a tablet",
-    takeHint: "Rather arrange it on a tablet? Device setup, “Arrange the start screen”, then “Save for the whole school”. Open the file guppy-startseite.json here.",
+    takeHint: "Rather arrange it on a tablet? Device setup, Apps, “Arrange the start screen”, then “Save for the whole school” in the menu with the three dots. Open the file guppy-startseite.json here.",
     cableRead: "Read over USB",
     cableHint: "Or over the cable: on the tablet, turn on “Allow USB debugging” in Device setup, then connect it. Only the arrangement is read.",
     cableUnsupported: "The cable works only in Chrome or Edge.",

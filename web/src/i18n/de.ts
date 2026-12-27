@@ -210,7 +210,7 @@ const de: Texts = {
     accepted: "Ordner übernommen.",
     discarded: "Vorschlag verworfen.",
     take: "Vom Tablet übernehmen",
-    takeHint: "Lieber am Tablet anordnen? Geräte-Einrichtung, „Startbildschirm anordnen“, dann „Für die ganze Schule sichern“. Die Datei guppy-startseite.json hier öffnen.",
+    takeHint: "Lieber am Tablet anordnen? Geräte-Einrichtung, Apps, „Startbildschirm anordnen“, dann im Menü mit den drei Punkten „Für die ganze Schule sichern“. Die Datei guppy-startseite.json hier öffnen.",
     cableRead: "Über USB lesen",
     cableHint: "Oder über das Kabel: am Tablet in der Geräte-Einrichtung „USB-Debugging erlauben“ einschalten, dann anstecken. Gelesen wird nur die Anordnung.",
     cableUnsupported: "Über das Kabel geht es nur in Chrome oder Edge.",
