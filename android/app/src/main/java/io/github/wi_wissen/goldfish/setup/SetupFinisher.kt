@@ -30,7 +30,12 @@ sealed interface FinishOutcome {
 
     data object Accepted : FinishOutcome {
         override val resultCode = 1
-        override fun toJson(): String = JSONObject().put("ok", true).toString()
+        override fun toJson() = toJson(emptyList())
+
+        /** [missing]: what a person still has to switch on, on the tablet. */
+        fun toJson(missing: List<GuidedSwitch>): String = JSONObject().put("ok", true).apply {
+            if (missing.isNotEmpty()) put("missing_switches", JSONArray(missing.map { it.id }))
+        }.toString()
     }
 
     data class Refused(val problems: List<FinishProblem>) : FinishOutcome {
@@ -112,6 +117,7 @@ class SetupFinisher(
         state.lastResetBoot = -1
         state.resetAttempts = null
         state.policiesPending = true
+        state.switchesPending = true
         state.finished = true
         staged.clear()
         return FinishOutcome.Accepted

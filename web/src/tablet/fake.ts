@@ -16,6 +16,8 @@ export interface FakeOptions {
   accounts?: string[];
   users?: number;
   owner?: string | null;
+  /** What the app could not switch on itself. */
+  missingSwitches?: string[];
   /** Milliseconds per command, so that the demo can be followed. */
   delay?: number;
   /** Answers instead of the tablet. Undefined: the tablet answers. */
@@ -170,7 +172,8 @@ export class FakeTablet implements Tablet {
       .map((it) => ({ ...it, code: it.code === "missing_file" ? "missing_file" : "invalid_file" }));
     if (problems.length) return answer(2, JSON.stringify({ ok: false, problems }));
     this.finished = true;
-    return answer(1, '{"ok":true}');
+    const missing = this.options.missingSwitches ?? [];
+    return answer(1, JSON.stringify({ ok: true, ...(missing.length ? { missing_switches: missing } : {}) }));
   }
 }
 
