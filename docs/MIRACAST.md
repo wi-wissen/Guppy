@@ -106,7 +106,7 @@ What this means:
 
 ## Proposal
 
-**Teacher's tablet.** A tile "Auf Beamer zeigen" in Guppy's quick settings. While it is connected the tile is lit and ends the mirroring with one touch. Before connecting, a short page of our own:
+**Whoever is a teacher**, on a teacher's tablet or signed in on a pupils' one: a tile "Auf Beamer zeigen" in Guppy's quick settings. While it is connected the tile is lit and ends the mirroring with one touch. Before connecting, a short page of our own:
 
 - "Alles auf diesem Bildschirm ist dann für die Klasse zu sehen, auch die Übersicht mit den Bildschirmen der Schüler und Benachrichtigungen."
 - "Weiter" opens the choice of the projector.
@@ -154,16 +154,18 @@ The emulator has no Wi-Fi Direct. With one Samsung tablet and one projector, abo
 
 ## What is built
 
-- `projector/Projector.kt`: whether the tablet offers it, which page opens, the name of the connected projector, and disconnecting. No tile yet (track D).
+- `projector/Projector.kt`: whether the tablet offers it, which page opens, the name of the connected projector, and disconnecting.
+- The tile in Guppy's quick settings, for whoever has a teacher's rights (`graph.rights.teacher`). With a projector it is lit, names it and leads to "Trennen".
 - A page before it that says what the class will see, and that ends the connection while there is one.
 - "Bildschirm zeigen" asks first and names the projector it ends. That any recording ends it is read in Android's code, not seen.
 - The pictures of pupils are covered on every second display, by cable too, and while "Bildschirm zeigen" puts the page on the tablets of the class, until "Trotzdem zeigen". Names, seats and signs stay visible: without them nobody can lead the class at the projector.
 - The classroom page leaves no picture in the recent apps, from Android 13 on.
-- Pupils: `DISALLOW_WIFI_DIRECT` from Android 13 on.
+- Pupils: `DISALLOW_WIFI_DIRECT` from Android 13 on, lifted while a teacher is signed in there and set again at every start.
 
-Not built: leading back from the other settings pages. Teachers' tablets have them open today.
+Where Android's settings are closed, the tile is there only if the tablet has Samsung's page, which is an app of its own. For the others the guard of the
+settings has to open that one page (`SettingsGuard`, track A); not built.
 
 ## Next steps
 
-1. The tile (track D).
+1. One page of the closed settings (track A).
 2. The hour with a real tablet. Before that nothing about it in the README or on the website.

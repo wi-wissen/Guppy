@@ -28,7 +28,8 @@ class ProjectorTest {
     private val packages = shadowOf(context.packageManager)
     private val desktop = MutableStateFlow(DesktopState())
     private var offered = true
-    private val projector = Projector(context, MainScope(), desktop) { offered }
+    private var closed: String? = null
+    private val projector = Projector(context, MainScope(), desktop, { offered }) { closed }
 
     private fun install(name: String, activity: String, open: Boolean = true) {
         val app = ApplicationInfo().apply { packageName = name; enabled = true }
@@ -49,7 +50,7 @@ class ProjectorTest {
         packages.setSystemFeature(PackageManager.FEATURE_WIFI_DIRECT, true)
         assertTrue(projector.isAvailable)
         offered = false
-        assertFalse("on a pupil tablet, or while something is locked", projector.isAvailable)
+        assertFalse("nobody with a teacher's rights, or something is locked", projector.isAvailable)
     }
 
     @Test
@@ -59,7 +60,9 @@ class ProjectorTest {
         packages.addIntentFilterForActivity(settings, IntentFilter(Settings.ACTION_CAST_SETTINGS).apply { addCategory("android.intent.category.DEFAULT") })
         install(samsung.packageName, samsung.className, open = false)
         assertEquals("one that only the system may open", Settings.ACTION_CAST_SETTINGS, projector.page()!!.action)
+        closed = settings.packageName
+        assertNull("Android's settings are closed", projector.page())
         install(samsung.packageName, samsung.className)
-        assertEquals(samsung, projector.page()!!.component)
+        assertEquals("an app of its own", samsung, projector.page()!!.component)
     }
 }

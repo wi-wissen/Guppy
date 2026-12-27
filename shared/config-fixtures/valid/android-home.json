@@ -18,6 +18,7 @@
   },
   "app_sets": [
     { "name": "Klassenarbeit", "items": ["org.geogebra.android", "https://mathe.example.org"] },
-    { "name": "Lesezeit", "items": ["org.kiwix.kiwixmobile", "https://mathe.example.org/"] }
+    { "name": "Lesezeit", "items": ["org.kiwix.kiwixmobile", "https://mathe.example.org/"] },
+    { "name": "Nur Übungsseiten", "items": ["https://anton.app/", "https://mathe.example.org"] }
   ]
 }

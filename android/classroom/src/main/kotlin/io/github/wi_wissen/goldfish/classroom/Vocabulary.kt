@@ -108,9 +108,6 @@ public enum class PictureState(internal val id: String) {
     }
 }
 
-/** An app the teacher can choose for the kiosk. */
-public data class KioskApp(val packageName: String, val label: String)
-
 /**
  * A picture: 0xAARRGGBB, row after row without gaps, as Bitmap.getPixels and setPixels use it. The array
  * must not change afterwards.
@@ -166,14 +163,20 @@ internal val SHORT_NAME = Regex("[a-z0-9._-]{1,32}")
 internal val PACKAGE_NAME = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
 internal const val MAX_PACKAGE_NAME = 223
 
-internal const val MAX_KIOSK_APPS = 60
-internal val KIOSK_MINUTES = 1..480
-
 /** One line for people out of a text from the network. */
 internal fun cleanText(value: Any?, max: Int): String =
     if (value !is String) "" else value.filterNot { it.isISOControl() || it.category == CharCategory.FORMAT || it.category == CharCategory.LINE_SEPARATOR || it.category == CharCategory.PARAGRAPH_SEPARATOR }.trim().take(max)
 
-/** The valid package names of a list from the network. */
-internal fun cleanPackages(value: Any?): List<String> =
-    (value as? List<*>).orEmpty().take(MAX_KIOSK_APPS)
-        .filterIsInstance<String>().filter { it.length <= MAX_PACKAGE_NAME && PACKAGE_NAME.matches(it) }.distinct()
+/** Why a block in force does not hold completely: "incomplete" in the state of a tablet. */
+public enum class Gap(public val id: String) {
+    /** The app for files of Android could not be stopped. */
+    FILES("files"),
+
+    /** Something a newer tablet knows. */
+    OTHER("other");
+
+    internal companion object {
+        fun read(value: Any?): Set<Gap> = (value as? List<*>).orEmpty().take(8).filterIsInstance<String>()
+            .mapTo(linkedSetOf()) { id -> entries.firstOrNull { it.id == id } ?: OTHER }
+    }
+}

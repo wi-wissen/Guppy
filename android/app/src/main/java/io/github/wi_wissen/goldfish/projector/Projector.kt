@@ -29,8 +29,10 @@ class Projector(
     private val context: Context,
     private val scope: CoroutineScope,
     desktop: StateFlow<DesktopState>,
-    /** On a teacher's tablet, and not while something is locked. */
+    /** A teacher is here, and nothing is locked. */
     private val mayOffer: () -> Boolean,
+    /** The app of Android's settings while it is closed: its page would not open. */
+    private val closed: () -> String? = { null },
 ) {
     private val packages get() = context.packageManager
 
@@ -79,7 +81,7 @@ class Projector(
 
     /** The first page this tablet has: Samsung's choice of the projector, then Android's page by its new and old name. */
     fun page(): Intent? = PAGES.map { it().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }.firstOrNull { page ->
-        packages.resolveActivity(page, 0)?.activityInfo?.run { exported && isEnabled(packageName) } == true
+        packages.resolveActivity(page, 0)?.activityInfo?.run { exported && isEnabled(packageName) && packageName != closed() } == true
     }
 
     /** From anywhere, also from above another app: first says what the class will see. */

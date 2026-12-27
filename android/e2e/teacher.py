@@ -14,8 +14,9 @@ import subprocess
 import tempfile
 import time
 
-from tablet import (APP, OUT, Picture, Teacher, check, close, end, find, give_up, hook, nodes, on_top, own_address, reset_done, said, say, school_key,
-                    sees, set_up, shell, shot, tap, until)
+import dav
+from tablet import (APP, OUT, Picture, Teacher, adb, boot_count, check, close, end, find, give_up, hook, nodes, on_top, own_address, reconnect, reset_done, said, say, school_key,
+                    sees, set_up, shell, shot, state, tap, until)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCREEN = "/run/goldfish-test"
@@ -90,9 +91,21 @@ set_up({
     "device.json": {"room": "r900", "number": "99", "role": "teacher"},
     "admin.json": {"password": "e2e-password"},
     "classroom.json": {"private_key": private},
+    "netdrives.json": {"services": [{"name": "E2E", "drives": [{"name": "E2E", "url": "dav://10.0.2.2:8765/", "personal": True}]}]},
 }, os.environ["GUPPY_APK"])
 until(reset_done, 60)
-shell("input keyevent HOME")
+
+
+def skip_sign_in():
+    """With a network drive a session begins with the page for the sign-in, on every tablet."""
+    if not sees("Continue without signing in", "Username", seconds=60):
+        return False
+    if "mInputShown=true" in shell("dumpsys input_method | grep -o 'mInputShown=[a-z]*'"):
+        shell("input keyevent BACK")  # after the PIN Android's keyboard is up, and the button is below it
+    return tap("Continue without signing in")
+
+
+check("the sign-in can be skipped", skip_sign_in(), said())
 check("start screen in front", until(lambda: on_top("HomeActivity"), 30))
 check("without a screen lock there is no classroom", sees("A teacher tablet needs a screen lock.") and not find("Classroom"), said())
 shot("teacher-1-no-lock")
@@ -238,11 +251,128 @@ if check("the picture arrives", until(lambda: shown().get("pictures", 0) > 0, 30
     shot("teacher-5-showing")
     shell("input keyevent HOME")
     tap("Classroom")
+shell("settings put system screen_off_timeout 10000; am start -a android.settings.SETTINGS")
+time.sleep(25)
+check("the screen stays on while it is shown, also in another app", "mWakefulness=Awake" in shell("dumpsys power | grep mWakefulness="))
+shell("input keyevent SLEEP")
+time.sleep(20)
+check("switched off, the showing goes on for a moment", device.state.get("shown") == "fullscreen", device.state)
+check("and then ends", device.becomes("shown", "", seconds=60), device.state)
+shell("settings put system screen_off_timeout 1800000; input keyevent WAKEUP; wm dismiss-keyguard; sleep 1; input text 2580; input keyevent ENTER; sleep 1; input keyevent HOME")
+tap("Classroom")
+check("the page says why", sees("The screen was off for a minute, so it is no longer shown."), said())
+tap("Show screen")
+check("shown again", device.becomes("shown", "fullscreen"), device.state)
 tap("Stop showing")
 check("the showing ends", device.becomes("shown", ""), device.state)
 check("and with it the recording", until(lambda: "CaptureService" not in shell(f"dumpsys activity services {APP}"), 15))
 
+say("Laid aside with an open class")
+
+
+def connections():
+    """Of the tablet, as the device sees them."""
+    out = subprocess.run(["sudo", "-n", "ss", "-Htn", "state", "established", "sport", "=", ":47100"], stdout=subprocess.PIPE, text=True, check=False).stdout
+    return sum(own_address() in line for line in out.splitlines())
+
+
+tap("Screens")
+check("the screen is locked", device.becomes("locked", True), device.state)
+check("the tablet is connected", until(lambda: connections() > 0, 10))
+tap("r900-07")
+check("a large view is open", sees("View", "Control"), said())
+shell("dumpsys battery unplug; input keyevent SLEEP")
+time.sleep(5)
+check("it still is with its screen off", connections() > 0)
+check("an end is planned", "CLASS_RESTS" in shell("dumpsys alarm"))
+shell(f"am broadcast -a {APP}.CLASS_RESTS -p {APP}")  # as the alarm does ten minutes later
+check("then nobody is connected any more", until(lambda: not connections(), 10), connections())
+time.sleep(8)
+check("and nobody tries again", not connections())
+check("the lock stays on the device", device.state.get("locked") is True, device.state)
+begin = time.monotonic()
+shell("input keyevent WAKEUP")
+back = until(connections, 9) and time.monotonic() - begin
+check("connected again as soon as the screen is on", back, networks())
+print(f"      after {back:.1f} s, before anybody has unlocked the tablet")
+shell("wm dismiss-keyguard; sleep 1; input text 2580; input keyevent ENTER; dumpsys battery reset")
+check("the class is still open, without the large view and its old picture", sees("All devices", seconds=30), said())
+check("with the device", sees("r900-07", seconds=10), said())
+tap("Screens")
+check("and unlocks the device", device.becomes("locked", False), device.state)
+
+say("The next teacher finds nothing of this one")
+(dav.ROOT / "Notiz.txt").write_text("x")
+dav.start()
+KEEPER = "com.android.chrome"
+PIN = 2580
+
+
+def unlock():
+    """The lock of the school, which only teachers know."""
+    shell("input keyevent WAKEUP; wm dismiss-keyguard")
+    time.sleep(2)
+    shell(f"input text {PIN}; input keyevent ENTER")
+    return until(lambda: "isKeyguardShowing=true" not in shell("dumpsys window | grep -o 'isKeyguardShowing=[a-z]*'"), 20)
+
+
+def use():
+    """Something of a person in an app and in the shared folder."""
+    shell(f"mkdir -p /data/data/{KEEPER}/files; echo x > /data/data/{KEEPER}/files/of-mia; echo x > /sdcard/Download/of-mia.txt")
+    return "yes" in shell(f"test -e /data/data/{KEEPER}/files/of-mia && echo yes")
+
+
+def is_clean():
+    return "yes" not in shell(f"test -e /data/data/{KEEPER}/files/of-mia -o -e /sdcard/Download/of-mia.txt && echo yes")
+
+
+def works_again(when, since=None):
+    """[since]: when somebody could begin, to tell how long a teacher waits."""
+    since = since or time.monotonic()
+    check(f"{when}: nothing of the person is left", until(reset_done, 180) and is_clean(), state())
+    empty = time.monotonic() - since
+    check(f"{when}: the lock of the school stays", state().get("screen_lock") is True, state())
+    check(f"{when}: the sign-in comes first and can be skipped", skip_sign_in(), said())
+    check(f"{when}: the classroom opens and finds the device", tap("Classroom") and sees("r900-07", seconds=60), said())
+    print(f"note  {when}: empty after {empty:.0f} s, the classroom with its device after {time.monotonic() - since:.0f} s", flush=True)
+    shot("teacher-7-" + when.replace(" ", "-"))
+    tap("Close")
+
+
+tap("Close")
+shell("input keyevent HOME")
+answer = hook("sign_in", f"--es user {dav.USER} --es password {dav.PASSWORD}")
+check("a teacher signs in and leaves something", answer == "ok" and use(), answer)
+answer = hook("sign_out")
+check("signs out", answer == "ok", answer)
+works_again("after signing out")
+
+check("somebody leaves something", use())
+hook("day_before")
+shell("input keyevent SLEEP")
+time.sleep(2)
+shell("input keyevent WAKEUP")
+until(lambda: state().get("resetting"), 20)
+unlock()
+works_again("on a new day", time.monotonic())
+
+check("somebody leaves something", use())
+boot = boot_count()
+adb("reboot")
+time.sleep(20)
+adb("wait-for-device")
+until(lambda: shell("getprop sys.boot_completed").strip() == "1" and boot_count() > boot, 240)
+time.sleep(5)
+check("the lock of the school opens", unlock())
+unlocked = time.monotonic()
+reconnect(boot + 1)
+shell("svc wifi disable")
+until(own_address, 30)
+works_again("after a restart", unlocked)
+
 say("The end")
+tap("Classroom")
+sees("r900-07", seconds=60)
 # The connections that stand have processes of their own.
 subprocess.run(["sudo", "-n", "pkill", "-f", "sshd.*goldfish-test-sshd_config"], check=False)
 subprocess.run(["sudo", "-n", "pkill", "-f", "sshd.*goldfish-classroom"], check=False)
@@ -250,6 +380,21 @@ check("a device that is gone is not reachable", sees("Not reachable", "Switched 
 shot("teacher-6-gone")
 tap("Close")
 check("start screen in front again", until(lambda: on_top("HomeActivity")))
+
+say("Emptied: also what the keyboard remembers, as on a pupil's tablet")
+keyboard = shell("settings get secure default_input_method").split("/")[0].strip()
+remembered = f"/data/data/{keyboard}/files/goldfish-test-mark"
+shell(f"mkdir -p /data/data/{keyboard}/files; echo x > {remembered}")
+check("the keyboard has something to forget", "goldfish-test-mark" in shell(f"ls {remembered}"), keyboard)
+last = state().get("reset_time")
+hook("reset")
+check("the reset ran", until(lambda: state().get("reset_time") != last and reset_done(), 180), state())
+check("what the keyboard remembers is gone", "No such file" in shell(f"ls {remembered} 2>&1"))
+check("the reset has woken the keyboard", "keyboard has not come up" not in shell("logcat -d -s Guppy:*"))
+check("and closed it again", "mInputShown=true" not in shell("dumpsys input_method"))
+check("the same keyboard is chosen", shell("settings get secure default_input_method").split("/")[0].strip() == keyboard)
+check("the sign-in comes after it too", skip_sign_in(), said())
+check("start screen in front after it", until(lambda: on_top("HomeActivity")))
 answer = shell("locksettings clear --old 2580").strip()
 check("the screen lock cannot be taken away", "verified" in shell("locksettings verify --old 2580").lower(), answer)
 print("      " + answer[:200])

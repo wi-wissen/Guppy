@@ -3,7 +3,6 @@ package io.github.wi_wissen.goldfish
 import android.app.NotificationManager
 import android.database.Cursor
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
 import androidx.compose.runtime.Composable
@@ -12,7 +11,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.config.ConfigFile
@@ -25,10 +23,12 @@ import io.github.wi_wissen.goldfish.drives.DriveFile
 import io.github.wi_wissen.goldfish.drives.DrivePath
 import io.github.wi_wissen.goldfish.drives.DriveProblem
 import io.github.wi_wissen.goldfish.files.DriveDocumentsProvider
+import io.github.wi_wissen.goldfish.files.FilesController
 import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.files.Uploads
 import io.github.wi_wissen.goldfish.files.settled
+import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.FileRow
 import io.github.wi_wissen.goldfish.ui.FolderActions
 import io.github.wi_wissen.goldfish.ui.FolderScreen
@@ -37,7 +37,10 @@ import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.ServiceChoice
 import io.github.wi_wissen.goldfish.ui.SignInScreen
 import io.github.wi_wissen.goldfish.ui.SignInState
-import io.github.wi_wissen.goldfish.ui.SignedOutDialog
+import io.github.wi_wissen.goldfish.ui.SignOutDialog
+import java.io.File
+import java.io.FileNotFoundException
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -56,9 +59,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import java.io.FileNotFoundException
-import java.util.concurrent.CountDownLatch
 
 /** A server in memory: address without scheme -> path -> content; null is a folder. */
 class FakeServer : DriveFactory {
@@ -237,6 +237,44 @@ class FilesTest {
         assertTrue("$own/Physik/Fertig.pdf" !in app.server.files)
         assertEquals(id("Physik/Neu"), provider.createDocument(id("Physik"), Document.MIME_TYPE_DIR, "Neu"))
         assertTrue("nothing is left on the tablet", File(app.cacheDir, "drives").listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun `search and move`() {
+        setUp()
+        assertNull(signIn())
+        fun search(words: String) = provider.querySearchDocuments("0", words, null as Array<String>?)
+        assertEquals(listOf(id("Physik/Messung.csv")), search("mess").all(Document.COLUMN_DOCUMENT_ID) { getString(it) })
+        assertEquals(emptyList<String>(), search("goldfish").all(Document.COLUMN_DISPLAY_NAME) { getString(it) })
+        val flags = provider.queryRoots(null).all(Root.COLUMN_FLAGS) { getInt(it) }.single()
+        assertTrue("or Android's file app shows no search", flags and Root.FLAG_SUPPORTS_SEARCH != 0)
+
+        assertEquals(id("Physik/Aufsatz.txt"), provider.moveDocument(id("Aufsatz.txt"), id(""), id("Physik")))
+        assertEquals("alt", app.server.files["$own/Physik/Aufsatz.txt"]!!.decodeToString())
+        assertTrue("$own/Aufsatz.txt" !in app.server.files)
+        // Then Android's file app copies it instead, or says so.
+        assertThrows(FileNotFoundException::class.java) { provider.moveDocument(id("Physik"), id(""), id("Physik")) }
+        assertThrows(FileNotFoundException::class.java) { provider.moveDocument(id(""), id(""), id("Physik")) }
+        assertThrows(FileNotFoundException::class.java) {
+            provider.moveDocument(id("Physik/Aufsatz.txt"), id("Physik"), graph.files.documentId("1", DrivePath.ROOT))
+        }
+        provider.openDocument(id("Physik/Aufsatz.txt"), "rw", null).use {
+            assertThrows("an app writes it", FileNotFoundException::class.java) { provider.moveDocument(id("Physik/Aufsatz.txt"), id("Physik"), id("")) }
+            assertThrows("and its folder", FileNotFoundException::class.java) { provider.moveDocument(id("Physik"), id(""), id("Neu")) }
+        }
+        graph.files.end()
+        assertThrows(FileNotFoundException::class.java) { search("mess") }
+    }
+
+    @Test
+    fun `the share menu shows the name of a file and not its address`() {
+        setUp()
+        assertNull(signIn())
+        for (path in listOf("Aufsatz.txt", "Physik/Messung.csv")) {
+            // As Android does where it may not ask for the name.
+            assertEquals(path.substringAfterLast('/'), graph.files.uri("0", DrivePath.parse(path)).path!!.substringAfterLast('/'))
+            assertEquals(path.substringAfterLast('/'), provider.queryDocument(id(path), null).all(Document.COLUMN_DISPLAY_NAME) { getString(it) }.single())
+        }
     }
 
     @Test
@@ -518,6 +556,91 @@ class FilesTest {
     }
 
     @Test
+    fun `whoever loses the sign-in with the app is told, and only they`() {
+        setUp()
+        fun again() = FilesController(app, graph, app.server) // as after a crash
+        assertTrue("nobody was signed in", !again().cutOff.value)
+        assertNull(signIn())
+        val next = again()
+        assertTrue(next.cutOff.value)
+        assertTrue("until they sign in or the tablet is emptied", again().cutOff.value)
+        runBlocking { next.leave() }
+        assertTrue("a reset forgets it", !next.cutOff.value && !again().cutOff.value)
+
+        assertNull(signIn())
+        val names = app.createDeviceProtectedStorageContext().getSharedPreferences("state", android.content.Context.MODE_PRIVATE).all.values.joinToString()
+        assertTrue("nobody can read who it was", "mia" !in names)
+        graph.blocks.set(Block.DRIVES, true, null)
+        until("locked drives end the sign-in") { graph.files.session.value == null }
+        assertTrue("and the person is told", graph.files.cutOff.value)
+    }
+
+    /** The storage of this test never gets ready, so a reset begins but does not end. */
+    private fun emptying(what: String) = until(what) { graph.reset.status.value is ResetState.Running && !graph.state.hasOwner && graph.files.session.value == null }
+
+    private fun signedIn() {
+        setUp()
+        graph.state.finished = true
+        graph.state.lastResetBoot = graph.bootCount()
+        assertNull(signIn())
+    }
+
+    @Test
+    fun `signing out empties the tablet without a further question`() {
+        signedIn()
+        assertTrue(runBlocking { graph.signOut() })
+        emptying("after the sign-out")
+        assertTrue(!graph.files.cutOff.value && !graph.files.uploads.lost.value)
+    }
+
+    @Test
+    fun `a drive that takes too long leaves the person the choice`() {
+        signedIn()
+        graph.files.waitMs = 300
+        val never = CountDownLatch(1)
+        app.server.beforeWrite = { never.await() }
+        save("zu spät")
+        closeArrives()
+        assertTrue(!runBlocking { graph.signOut() })
+        assertEquals("mia", graph.files.session.value?.user)
+        assertTrue("nothing has happened", !graph.reset.isBootResetDue() && graph.reset.status.value is ResetState.Idle)
+        graph.signOutAnyway()
+        emptying("trotzdem trennen")
+        assertTrue("they have read it", !graph.files.uploads.lost.value)
+        never.countDown()
+    }
+
+    @Test
+    fun `whoever closes the page while signing out wants to leave`() {
+        signedIn()
+        graph.files.waitMs = 300
+        val never = CountDownLatch(1)
+        app.server.beforeWrite = { never.await() }
+        save("zu spät")
+        closeArrives()
+        runBlocking {
+            val page = launch(start = CoroutineStart.UNDISPATCHED) { graph.signOut() }
+            assertTrue("if the app dies now, the next start empties the tablet", graph.reset.isBootResetDue())
+            page.cancelAndJoin()
+        }
+        emptying("although the page is closed")
+        assertTrue("and what was lost is told", graph.files.uploads.lost.value)
+        never.countDown()
+    }
+
+    @Test
+    fun `nobody signs in on what somebody else has left`() {
+        signedIn()
+        graph.files.end() // cut off, not signed out
+        val again = runBlocking { graph.files.signIn(graph.files.services[0], " SCHULE\\Mia ", "right".toCharArray()) }
+        assertEquals("the same person goes on, however they type their name", SignInAnswer.Done, again)
+        graph.files.end()
+        val answer = runBlocking { graph.files.signIn(graph.files.services[0], "ben", "right".toCharArray()) }
+        assertEquals(R.string.files_other_person, (answer as SignInAnswer.Refused).text)
+        emptying("for the other person")
+    }
+
+    @Test
     fun `a page that was closed keeps what it could not store`() {
         setUp()
         assertNull(signIn())
@@ -615,6 +738,31 @@ class FilesTest {
     }
 
     @Test
+    fun `half of a copy is not stored, half of what an app wrote is`() {
+        setUp()
+        assertNull(signIn())
+        val session = graph.files.session.value!!
+        val drive = id("Aufsatz.txt").substringBefore(":").substringAfter("-")
+        lateinit var end: (java.io.IOException?) -> Unit
+        graph.files.uploads.openFile = { file, mode, closed ->
+            end = closed
+            android.os.ParcelFileDescriptor.open(file, mode)
+        }
+        fun breakOff(name: String, isCopy: Boolean) {
+            app.server.files["$own/$name"] = ByteArray(0) // as createDocument leaves it
+            val path = io.github.wi_wissen.goldfish.drives.DrivePath.ROOT.child(name)
+            val opened = graph.files.uploads.open(session, drive, path, "w", isCopy) { session.use(drive) { it.stat(path) } }
+            android.os.ParcelFileDescriptor.AutoCloseOutputStream(opened).use { it.write("halb".toByteArray()) }
+            end(java.io.IOException("the other side is dead"))
+            assertTrue(runBlocking { graph.files.uploads.awaitAll(5_000) })
+        }
+        breakOff("Film.mp4", isCopy = true)
+        assertNull(app.server.files["$own/Film.mp4"])
+        breakOff("Notiz.txt", isCopy = false)
+        assertEquals("halb", app.server.files["$own/Notiz.txt"]!!.decodeToString())
+    }
+
+    @Test
     fun `somebody else saved meanwhile, so both stay`() {
         setUp()
         assertNull(signIn())
@@ -630,15 +778,11 @@ class FilesTest {
         assertEquals("x.pdf", DriveDocumentsProvider.named("x.pdf", "application/pdf"))
     }
 
-    private fun shot(name: String, content: @Composable () -> Unit) {
-        compose.setContent { GuppyTheme(content = content) }
-        compose.waitForIdle()
-        captureScreenRoboImage("build/outputs/screenshots/$name.png")
-    }
+    private fun shot(name: String, content: @Composable () -> Unit) = compose.bothLooks(name.removeSuffix("-dark"), content)
 
     private val services = listOf(ServiceChoice("Schulserver", false), ServiceChoice("LernSax", true))
 
-    @Test fun signInScreen() = shot("files-sign-in") { SignInScreen(SignInState(services), {}) { _, _, _ -> } }
+    @Test fun signInScreen() = shot("files-sign-in") { SignInScreen(SignInState(services), {}, {}) { _, _, _ -> } }
 
     @Test
     @Config(qualifiers = "de-w600dp-h960dp-port-night-mdpi", application = TestApp::class)
@@ -648,7 +792,7 @@ class FilesTest {
 
     @Test fun drives() = shot("files-drives") {
         FolderScreen(
-            FolderState(null, "mia.muster", listOf(FileRow("0", "Eigene Dateien", true), FileRow("1", "Klasse 7b", true), FileRow("2", "Tausch", true, "Der Server ist nicht erreichbar. Prüfe die Netzwerkverbindung.", true))),
+            FolderState(null, "mia.muster", listOf(FileRow("0", "Eigene Dateien", true), FileRow("1", "Klasse 7b", true), FileRow("2", "Tausch", true, "Der Server ist nicht erreichbar. Prüfe die Netzwerkverbindung.", true), FileRow("tablet", "Dateien auf diesem Tablet", true))),
             object : FolderActions {},
         )
     }
@@ -667,7 +811,7 @@ class FilesTest {
         )
     }
 
-    @Test fun signedOut() = shot("files-signed-out") { SignedOutDialog({}, {}) }
+    @Test fun signOutAsks() = shot("files-sign-out") { SignOutDialog({}, {}) }
 
     @Test
     fun signInSendsWhatWasTyped() {

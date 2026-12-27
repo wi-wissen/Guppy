@@ -14,9 +14,12 @@ import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.desktop.monitors
+import io.github.wi_wissen.goldfish.files.FileApp
 import io.github.wi_wissen.goldfish.graph
+import io.github.wi_wissen.goldfish.kiosk.HomeGuard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -25,17 +28,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Remote control, single pictures of the screen, and the note "Fernansicht aktiv" above every app. It asks for
- * no events but the opening of Android's settings, which are closed for pupils.
+ * no events but that windows open: Android's settings are closed for pupils, and in an exam the choice of pictures.
  */
 class GuppyAccessibilityService : AccessibilityService() {
     val injector = InputInjector(this)
+    val topStrip = TopStrip(this)
     private var overlay: ClassroomOverlay? = null
     private val settingsPackage by lazy { graph.catalog.settingsPackage() }
     private var quietUntil = 0L
+    private val homeGuard by lazy { HomeGuard(this, graph) }
+    private var guarding: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     /** A window has changed. */
@@ -50,6 +57,7 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         overlay = overlay ?: ClassroomOverlay(this, graph)
+        guarding = guarding ?: scope.launch { homeGuard.run() }
         current.value = this
     }
 
@@ -59,6 +67,9 @@ class GuppyAccessibilityService : AccessibilityService() {
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         rememberApp(event)
+        homeGuard.onEvent(event)
+        rememberPage(event)
+        if (choosesPictures(event)) closePictures(event.packageName.toString())
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) cameForward(event.packageName?.toString())
         val guard = graph.settingsGuard
         if (!guard.isClosed) return
@@ -71,12 +82,54 @@ class GuppyAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** In a kiosk: another app that offers its files, and without files Android's choice of pictures, where no suspension can stop it. */
+    private fun choosesPictures(event: AccessibilityEvent): Boolean =
+        event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && (
+            event.packageName?.toString() in graph.fileGuard.strangers ||
+                FileApp.isPictureChooser(event.className?.toString()) && graph.fileGuard.closes(graph.kiosk.screen.value)
+            )
+
+    private var closing: Job? = null
+
+    /** Back, not to the start screen: it stands above the app of the exam and would be there again with it. */
+    private fun closePictures(chooser: String) {
+        if (closing?.isActive == true) return
+        closing = scope.launch {
+            Log.i("Guppy", "closed the choice of pictures")
+            val text = if (graph.kiosk.filesAllowed) R.string.kiosk_not_listed else R.string.kiosk_no_files
+            Toast.makeText(this@GuppyAccessibilityService, text, Toast.LENGTH_LONG).show()
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            val gone = withTimeoutOrNull(CLOSING_MS) {
+                while (true) {
+                    delay(QUIET_MS)
+                    when (appInFront()) {
+                        chooser -> performGlobalAction(GLOBAL_ACTION_BACK)
+                        null -> Unit // no answer: another "back" could end the app of the exam
+                        else -> break
+                    }
+                }
+                true
+            }
+            // Pictures must not stay in sight. The app of the exam goes on behind the start screen.
+            if (gone == null) performGlobalAction(GLOBAL_ACTION_HOME)
+        }
+    }
+
     /** The app whose page came last on each display. In memory only, and nothing but its name. */
     private val newest = ConcurrentHashMap<Int, String>()
 
     private fun rememberApp(event: AccessibilityEvent) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         newest[event.displayId] = event.packageName?.toString() ?: return
+    }
+
+    /** On the tablet's own screen. Before Android 13 nobody says which screen it was. */
+    val lastPages by lazy { LastPages(packageName, SystemClock::elapsedRealtime) }
+
+    private fun rememberPage(event: AccessibilityEvent) {
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && event.displayId != Display.DEFAULT_DISPLAY) return
+        lastPages.came(event.packageName?.toString() ?: return, event.className?.toString().orEmpty())
     }
 
     /**
@@ -180,6 +233,7 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         current.compareAndSet(this, null)
+        topStrip.hide()
         overlay?.close()
         overlay = null
         scope.cancel()
@@ -197,6 +251,7 @@ class GuppyAccessibilityService : AccessibilityService() {
             { it.run() },
             object : TakeScreenshotCallback {
                 override fun onSuccess(screenshot: ScreenshotResult) {
+                    if (waiting.isEmpty) return screenshot.hardwareBuffer.close() // too late: nobody waits any more
                     waiting.give(
                         try {
                             screenshot.toFrame()
@@ -230,6 +285,9 @@ class GuppyAccessibilityService : AccessibilityService() {
         private const val UNWANTED_MS = 5_000L
         private const val ANSWER_MS = 3_000L // a picture takes some tenths of a second
         private const val TRIES = 10
+
+        /** For "back" to close the choice of pictures; on a slow tablet it does not always arrive. */
+        private const val CLOSING_MS = 1_500L
         private const val SOON_MS = 500L
         private const val PATIENT_MS = 6_000L // longer than Android itself waits
         private val current = MutableStateFlow<GuppyAccessibilityService?>(null)

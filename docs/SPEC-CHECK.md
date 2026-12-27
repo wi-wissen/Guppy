@@ -10,7 +10,7 @@ Stand 27. Dezember 2026: `main` (f8a232b) mit den offenen Pull Requests #16 und 
 | ≠ | anders als beschrieben, mit Grund |
 | ✗ | fehlt |
 
-Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.py`, `two_networks.py`, `blocks.py`, `pupil.py`, `qr.sh`, `school.py` laufen im Emulator mit Android 11 und 16
+Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.py`, `two_networks.py`, `blocks.py`, `pupil.py`, `tap.py`, `qr.sh`, `school.py` laufen im Emulator mit Android 11 und 16
 (`android/e2e`). Namen auf `Test` sind Tests ohne Android oder mit nachgebildetem Android.
 
 ## Was fehlt oder offen ist, nach Wichtigkeit
@@ -72,7 +72,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 
 ### Was außerhalb der Apps liegen bleibt
 
-Einiges speichert Android nicht in der App, die es anzeigt. Geleert wird nur auf Schülertablets, nie auf Lehrertablets. „Spur“ heißt: `pupil.py` hinterlässt vor
+Einiges speichert Android nicht in der App, die es anzeigt. Geleert wird bei jedem Zurücksetzen, auf Lehrertablets ebenso: Auch sie werden geteilt. „Spur“ heißt: `pupil.py` hinterlässt vor
 dem Zurücksetzen etwas und sucht es danach.
 
 | Speicher | Wie geleert | Geprüft |
@@ -126,7 +126,7 @@ Geleert wird bei jedem Zurücksetzen. Weigert sich Android bei einem dieser Spei
 | Übersicht: WebP, 480 Pixel, höchstens ein Bild pro Sekunde | ✓ | `classroom.py`, `PupilServiceTest` |
 | Große Ansicht: volle Auflösung, 5 Bilder pro Sekunde, 1 Mbit/s | ✓ | `classroom.py`, `UntrustedBytesTest` |
 | Tippen und Text, `Esc` | ✓ | `classroom.py` |
-| Wischen, langes Drücken | ✓ | `pupil.py`, `InputTranslatorTest` |
+| Wischen, langes Drücken | ✓ | `pupil.py`, `InputTranslatorTest`. Einträge einer Liste werden angeklickt statt berührt, weil Androids Dateidialog nur einen echten Finger annimmt; `tap.py` |
 | „Geräte-Einrichtung“ bleibt für Lehrergeräte unsichtbar | ≠ | zusätzlich, wegen des Admin-Passworts; `classroom.py` |
 | Bildschirm sperren | ✓ | `run.sh` „Lock page“, `classroom.py` |
 | Internet sperren, Schulnetz bleibt | ✓ | `classroom.py`, `internet_block.py`; `two_networks.py`: keine App umgeht die Sperre, indem sie sich an ein Netz bindet. Stirbt der Sperrprozess, ist das Netz bis zu 5 s offen; ein Web-Proxy im Schulnetz gilt als „nicht gesperrt“ |
@@ -141,7 +141,7 @@ Geleert wird bei jedem Zurücksetzen. Weigert sich Android bei einem dieser Spei
 | Sperren enden beim Neustart | ✓ | `blocks.py` „A restart ends everything“ |
 | Lehrertablet: Übersicht, große Ansicht, alle Schalter, Bild zeigen | ○ | `teacher.py`, `ClassroomTest`, `GoldfishDeviceTest`; siehe oben, Nr. 2 |
 | Zertifikat bis Mitternacht für andere Tablets | ✓ | `school.py`, `ClassroomTest`; die Klassenraum-Seite bleibt danach offen, an Strang A gemeldet |
-| Lehrertablet verlangt Bildschirmsperre, wird nicht geleert | ✓ | `teacher.py` „the screen lock cannot be taken away“, `PupilTest`, `SetupTest`, `ResetTest` |
+| Lehrertablet verlangt Bildschirmsperre, wird geleert wie jedes andere | ✓ | `teacher.py` „the lock of the school stays“, `PupilTest`, `FilesTest`, `ResetTest` |
 
 ## Meine Dateien
 
@@ -149,6 +149,9 @@ Geleert wird bei jedem Zurücksetzen. Weigert sich Android bei einem dieser Spei
 | --- | --- | --- |
 | Anmelden oder ohne Anmeldung weiter, Name oder „Gast“ | ✓ | `files.py`, `FilesTest`, Bilder |
 | SMB und WebDAV | ✓ | `school.py` (Samba), `files.py`, `ServersTest` (Apache). Windows, Nextcloud, LernSax ○ |
+| Laufwerk in Androids Datei-App, eigene Seite als Rückfall | ○ | `files.py`, `FilesActivityTest`; Samsung und Xiaomi nicht geprüft |
+| Suche auf dem Laufwerk, Verschieben auf dem Server | ○ | `ServersTest` (Samba, Apache), `DriveSearchTest`, `FilesTest` |
+| Kiosk ohne „Meine Dateien“: kein Weg zu Dateien, danach und nach einem Neustart wieder da | ○ | `exam.py`, `PolicyTest`; Samsung und Xiaomi nicht geprüft |
 | Dateidialog: öffnen und speichern | ✓ | `files.py`, `school.py` |
 | „In Meine Dateien speichern“ im Teilen-Menü | ○ | `FilesTest` |
 | Passwort nur im Speicher, kein zweiter Versuch | ✓ | `school.py` „the password is nowhere on the tablet“, `FilesTest` „signing in and out“ |

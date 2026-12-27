@@ -1,6 +1,8 @@
 import type { Category } from "../layout/catalog";
 import type { SortedFiles } from "../config/package";
-import type { FailureCode, StepName } from "../installer/run";
+import type { Right } from "../installer/rights";
+import type { StepName } from "../installer/run";
+import type { FailureCode } from "../installer/failure";
 import type { ConnectionProblem } from "../tablet/tablet";
 
 /** The cause of a problem and what to do about it. */
@@ -31,7 +33,7 @@ const failures: Record<FailureCode, Advice> = {
   refusedFiles: ["The tablet refused files of the configuration.", "Correct the files, load them again and start over."],
   leftoverFiles: ["Files of an earlier attempt are still on the tablet.", "Add these files as well, or reset the tablet."],
   notStored: ["Files did not arrive on the tablet.", "Unlock the screen and try again."],
-  alreadyFinished: ["This tablet has already been set up.", "Name, Wi-Fi and kiosk can be changed in “Device setup” on the tablet. For a new start, remove it from the management there."],
+  alreadyFinished: ["This tablet has already been set up.", "Name, Wi-Fi and “Only certain apps” can be changed in “Device setup” on the tablet. For a new start, remove it from the management there."],
   refused: ["The tablet cannot finish the setup.", "The reasons are listed below."],
   internal: ["Something went wrong on this page.", "Try again. If it stays this way, please report it."],
 };
@@ -80,7 +82,7 @@ const en = {
       ["usb", "Set up in the browser", "Plug in the cable, choose the files, click once."],
     ],
     resetTitle: "What a restart does",
-    resetLead: "All pupils share one guest account. It is emptied at every start, or in between with “Reset” on the start screen.",
+    resetLead: "Everybody shares one guest account. It is emptied after signing out, at every start and on every new day, or in between with “Reset” on the start screen.",
     gone: "Gone after a restart",
     goneList: ["Downloads, photos and documents", "Browser history and forgotten sign-ins", "Data of all apps on the school's list", "Changed wallpaper, brightness and volume"],
     stays: "Stays",
@@ -108,7 +110,7 @@ const en = {
     demoText: "Nothing here is real. No tablet is needed and none is changed.",
     demoEnd: "End the demo",
     demoScenario: "What happens",
-    scenarios: { ok: "Everything works", account: "A Google account is left", cable: "The cable is pulled out", switch: "A switch is left for a person" },
+    scenarios: { ok: "Everything works", account: "A Google account is left", cable: "The cable is pulled out", switch: "A switch is left for a person", rights: "Set up by QR code" },
     prepare: "Prepare the tablet",
     prepareSteps: [
       "Reset the tablet: Settings → System → Reset options. The setup erases everything on it anyway.",
@@ -135,7 +137,7 @@ const en = {
     fileNames: {
       "device.json": "Room, number and role", "admin.json": "Admin password", "network.json": "Wi-Fi",
       "classroom.json": "School key", "netdrives.json": "Network drives", "desktop.json": "Bookmarks and wallpaper",
-      "server.json": "School server", "android.json": "Apps and kiosk",
+      "server.json": "School server", "android.json": "Apps and start screen",
     },
     picture: "Wallpaper",
     pictureUnused: "A picture is used only if desktop.json names it as “wallpaper”.",
@@ -152,8 +154,8 @@ const en = {
     role: "Role",
     pupil: "Pupil device",
     teacher: "Teacher tablet",
-    pupilHint: "Is emptied at every start.",
-    teacherHint: "Is not emptied and needs a screen lock.",
+    pupilHint: "Is emptied after signing out, at every start and on every new day.",
+    teacherHint: "Needs a screen lock. Is emptied like every other tablet.",
     deviceName: "Name of the tablet",
     nameUsed: (name: string) => `${name} was already given to another tablet.`,
     app: "Version",
@@ -199,6 +201,33 @@ const en = {
     bookmarks: "How do bookmarks open on the tablet?",
     manyTablets: "Many new tablets at once?",
     steps, failures, connection,
+  },
+  rights: {
+    found: "This tablet is set up already. Rights are missing.",
+    complete: "This tablet is set up already and has all rights.",
+    text: "Only missing rights are added here. Apps, configuration and name stay as they are.",
+    names: {
+      PROJECT_MEDIA: "Screen picture for the classroom",
+      MANAGE_EXTERNAL_STORAGE: "Access to all files, for the reset",
+      WRITE_SECURE_SETTINGS: "Android's settings, for the dark design",
+      NOTIFICATIONS: "Notifications of allowed apps",
+    } as Record<Right, string>,
+    there: "there",
+    missing: "missing",
+    restart: "At the end the tablet restarts and closes USB debugging again. Like every restart, this empties a pupil tablet.",
+    add: "Add missing rights",
+    close: "Restart and close USB",
+    running: "Up to 20 seconds …",
+    done: (model: string) => `${model} has all rights.`,
+    doneText: "The tablet restarts now and closes USB debugging again. You can unplug the cable.",
+    howTitle: "Add the dark design",
+    howLead: "After a setup with a QR code there is no dark design. It can be added over USB, without a new setup:",
+    how: [
+      "On the tablet, open “Device setup” and turn on “Allow USB debugging”. If “Only certain apps” is on, turn it off there first.",
+      "Connect the cable, open the page “Set up a tablet” and click “Connect tablet”.",
+      "Tap “Allow” on the tablet, without the tick at “Always allow from this computer”.",
+      "Click “Add missing rights”. The tablet restarts.",
+    ],
   },
   layout: {
     pageTitle: "Arrange the start screen",
@@ -271,10 +300,20 @@ const en = {
     allAppsOn: "What is not on the start screen is still in “All apps”.",
     allAppsOff: "Only what is on the start screen can be opened.",
     allAppsNeeds: "Can be switched off once something is on the start screen.",
+    kiosk: "Only certain apps",
+    kioskHint: "When this is on, the tablets always show only what is ticked here. One app or website is enough. A teacher can do the same for a lesson with an app set.",
+    kioskFiles: "Without “My files” the apps cannot open or save files.",
+    kioskOn: "Allow only these apps",
+    kioskNoBookmark: "No bookmark of the school",
+    kioskInBrowser: "Opens in a window of its own here, not in the browser",
+    kioskLast: "The last one: turn it off below first",
+    kioskEmpty: "None of these is a bookmark of the school, so nothing could be opened. Load desktop.json as well, or tick something else.",
+    filesHintInList: "Files can be looked at there",
+    websiteHint: "A website opens in a window of its own. The normal browser stays closed, unless it is ticked itself.",
     notifications: "Notifications",
     notificationsHint: "Pupils see and hear only the notifications of apps with a tick. From Android 13 on, an app without it cannot notify at all, not even with an alarm of its own. The clock keeps its alarm.",
     sets: "App sets for lessons",
-    setsHint: "Teachers switch such a set on from the classroom, for example for a test.",
+    setsHint: "Teachers switch such a set on from the classroom, for example for a test. “My files” belongs to it only if the set contains io.github.wi_wissen.goldfish. Then files on the drives and on the tablet can be looked at.",
     newSet: "New app set",
     setName: "App set",
     setNameLabel: "Name of the app set",
@@ -358,10 +397,11 @@ const en = {
     window: "In a window of its own",
     browser: "In the browser",
     hosts: "Also allowed",
-    inKiosk: "In the kiosk",
+    inKiosk: "Part of “Only certain apps”",
+    kioskWindow: "With “Only certain apps” it opens in a window of its own all the same, so that nobody gets a browser. What only the browser can do does not work there: signing in with Google or a passkey, camera, microphone and printing.",
     add: "Add website",
     remove: "Remove",
-    kiosk: "Turn the kiosk on: tablets show nothing but the websites ticked here and the apps under “kiosk” in android.json.",
+    kiosk: "Turn “Only certain apps” on: tablets show nothing but the websites ticked here and the apps android.json names for it.",
     save: "Save android.json",
     saveHint: "Everything stays in this browser tab. The other settings in android.json are kept.",
   },

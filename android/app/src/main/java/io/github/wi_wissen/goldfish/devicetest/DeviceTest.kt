@@ -22,6 +22,7 @@ enum class TestItem(val manual: Boolean) {
     DEVICE_OWNER(false),
     CAPTURE(false),
     FILES(false),
+    DRIVES(false),
     ACCESSIBILITY(false),
     NOTICES(false),
     SETTINGS(false),
@@ -62,6 +63,12 @@ class DeviceTest(private val context: Context, private val graph: AppGraph) {
         found[TestItem.NOTICES] = verdict(isListening)
         found[TestItem.CAPTURE] = verdict(graph.capture.probe())
         found[TestItem.FILES] = verdict(graph.control.holds(OwnRight.FILES))
+        // Both ways work, so this says which one the tablet has, and whether a kiosk without files can stop it.
+        val stops = graph.fileGuard.works(graph.kiosk.screen.value)
+        found[TestItem.DRIVES] = TestResult(
+            if (stops) TestVerdict.OK else TestVerdict.FAILED,
+            (graph.fileApp.packageName?.let { "${graph.fileApp.label} ($it)" } ?: "Guppy") + if (stops) "" else ", kiosk: not stopped",
+        )
         found[TestItem.NETWORK] = withContext(Dispatchers.IO) { NetworkCheck.run() }
             .let { TestResult(if (it == null) TestVerdict.OK else TestVerdict.FAILED, it.orEmpty()) }
         found[TestItem.SETTINGS] = graph.settingsGaps()

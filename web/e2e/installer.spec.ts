@@ -98,6 +98,23 @@ test.describe("demo", () => {
     await expect(page.getByTestId("connect")).toBeVisible();
   });
 
+  test("adds the missing rights to a tablet that was set up by QR code", async ({ page }) => {
+    await page.goto("install/?demo&delay=5");
+    await page.locator("select").selectOption("rights");
+    await page.getByTestId("connect").press("Enter");
+    const add = page.getByTestId("add-rights");
+    await expect(add).toBeFocused();
+    await expect(page.getByTestId("rights")).toContainText("Android's settings, for the dark design");
+    await expect(page.getByTestId("rights").getByText("missing", { exact: true })).toHaveCount(1);
+    await expect(page.getByTestId("start")).toBeHidden();
+    await expect(page.getByTestId("step-check")).toHaveCount(0);
+    await add.press("Enter");
+    await expect(page.getByTestId("rights-done")).toContainText("Samsung SM-X210 has all rights.");
+    await expect(page.getByTestId("message")).toContainText("closes USB debugging again");
+    // The next tablet can follow at once.
+    await expect(page.getByTestId("connect")).toBeFocused();
+  });
+
   test("goes on at the failed step", async ({ page }) => {
     await page.goto("install/?demo&delay=5");
     await page.getByLabel("What happens").selectOption("account");
@@ -316,7 +333,7 @@ test("websites: the page writes android.json", async ({ page }) => {
   ]);
   await expect(page.getByTestId("site")).toHaveCount(1);
   await page.getByLabel("Also allowed").fill("https://login.example.org/start");
-  await page.getByLabel("In the kiosk").check();
+  await page.getByLabel("Part of “Only certain apps”").check();
   await page.getByTestId("kiosk").check();
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("save").click()]);
   expect(download.suggestedFilename()).toBe("android.json");
