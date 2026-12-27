@@ -17,7 +17,8 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Every platform feels native. Goldfish OS follows GNOME, Guppy follows Android and Material 3: gestures,
   spacing, motion and wording of Android go before our own forms. Shared are name, colours, wallpapers and functions.
 - 2026-12-27: No session of an earlier day goes on. Pupil tablets sign out and reset after a night, at the latest before the screen shows
-  anything. No setting. The laptops get the same rule as a draft in `goldfish-os`. Teacher tablets are never emptied. Planned.
+  anything. No setting. The laptops get the same rule as a draft in `goldfish-os`. Teacher tablets are never emptied. Built: a
+  used tablet is emptied at midnight with the screen off. If Android has not woken it by then, the app of the day before can be seen for a moment after switching on.
 - 2026-12-27: Teachers restrict a class to chosen apps: the start screen, a set prepared by the school, or their own choice. Planned.
 - 2026-12-27: Pupils get notifications only from apps the school allows. Planned.
 - 2026-12-27: Pupils never make real settings. Android's settings and quick settings stay closed on pupil tablets, without a choice.
@@ -43,6 +44,9 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Before a merge the tests a change concerns run three times on both versions, all others once; at night everything runs five times
   (#87). On `main` only the run under way and the newest one are kept (#88).
 - 2026-12-27: Android 17 cannot be tested yet: with software graphics Google's emulator lacks a function every image of it needs.
+- 2026-12-27: Files that wait are sent again by themselves (#73), a tablet starts every day empty (#74), a restriction to certain apps also begins
+  while another app is in front after a restart (#82). Merged with one red check on Android 11, "internet back again": after the block ended the
+  way out took more than 20 s once. These changes do not touch the block; the cause is being looked for.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
@@ -80,3 +84,8 @@ Known problems:
   field itself, also while it is still being connected. Measured with injected keys on slow emulators: 7 of 50 times in
   a plain Android text field, 15 to 24 of 50 in ours, never on API 30, once in 160 times after 1.6 s or more. Not seen on a real tablet
   yet. The QR setup therefore shows the name of the tablet before it is taken; passwords can be made visible.
+- Android 11: Chrome opened about five seconds after a reset may close once; opened again it stays. A fault of Android,
+  not of the app: it cleans up behind the emptied Chrome in that moment (`ProcessList.createAppZygoteForProcessIfNeeded`,
+  NullPointerException, "start failure"). Seen in 1 of 60 rounds and once in CI.
+- Android 11 itself restarted in one trial in the emulator (run 52141123068), twice: a `SecurityException` in its permission
+  service the second time, no log of the first. No code of the app is in it. Not seen again in 60 rounds with a full log.

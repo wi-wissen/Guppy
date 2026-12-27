@@ -135,7 +135,7 @@ class PartsTest(unittest.TestCase):
         workflow = (SCRIPT.parent.parent / ".github/workflows/ci.yml").read_text()
         self.assertEqual(re.findall(r"^        try: (.*)$", workflow, re.M),
                          [f"${{{{ fromJSON(needs.parts.outputs.try_{name}) }}}}" for name in ("emulator", "finding", "teacher", "pupil", "school_apps")])
-        self.assertEqual(re.findall(r"^        test: (.*)$", workflow, re.M), ["[rules, lessons, setups]", "[blocks, pupil]"])
+        self.assertEqual(re.findall(r"^        test: (.*)$", workflow, re.M), ["[rules, lessons, setups]", "[teacher, two_networks]", "[blocks, pupil]"])
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.SystemClock
 import android.os.Build
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
@@ -49,6 +50,7 @@ class E2eReceiver : BroadcastReceiver() {
                     "$x,$y=%06x".format(frame.pixels[frame.height * y / 8 * frame.width + frame.width * x / 8] and 0xffffff)
                 }
             } ?: "nothing"
+            "school_is_mobile" -> graph.schoolSockets.transports = listOf(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)
             "network" -> return NetworkCheck.run()
             "wallpaper" -> WallpaperManager.getInstance(graph.context) // as an app of a pupil could
                 .setBitmap(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) })
@@ -88,12 +90,19 @@ class E2eReceiver : BroadcastReceiver() {
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()
+            "day_before" -> graph.state.sessionBegan = graph.bootCount() to SystemClock.elapsedRealtime() - 86_400_000L
             "crashed_resets" -> { // as if the app had died in every reset since the start
                 graph.state.resetAttempts = ResetAttempts(graph.bootCount(), ResetController.MAX_ATTEMPTS)
                 graph.state.lastResetBoot = -1
             }
             "kiosk" -> {
                 graph.kiosk.startTemporary(intent.getStringExtra("package")!!.split(','), intent.getIntExtra("minutes", 5))
+                graph.showHome()
+            }
+            "kiosk_always" -> { // as an admin does; without packages it ends
+                val packages = intent.getStringExtra("package")?.split(',').orEmpty()
+                check(graph.editor.setKiosk(packages.isNotEmpty(), packages).isEmpty())
+                graph.applySettings()
                 graph.showHome()
             }
             "kiosk_end" -> {

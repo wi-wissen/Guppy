@@ -22,10 +22,11 @@ import java.io.IOException
 import java.util.EnumSet
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
 import com.hierynomus.smbj.share.File as SmbFile
 
 /** A share of a Windows or Samba server: SMB 2.1 to 3.1.1, always signed, never as a guest. */
-internal class SmbDrive(private val address: DriveAddress, credentials: Credentials) : Drive {
+internal class SmbDrive(private val address: DriveAddress, credentials: Credentials, sockets: SocketFactory) : Drive {
     private val credentials = credentials.copy()
     private val client = SMBClient(
         SmbConfig.builder()
@@ -34,6 +35,8 @@ internal class SmbDrive(private val address: DriveAddress, credentials: Credenti
             .withSigningRequired(true)
             // Encrypts where the server can.
             .withEncryptData(true)
+            // The one of Java knows no time limit for the connection, the one of the library has one.
+            .apply { if (sockets !== SocketFactory.getDefault()) withSocketFactory(sockets) }
             .withTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .withSoTimeout(TIMEOUT_SECONDS * 2, TimeUnit.SECONDS)
             .build(),
