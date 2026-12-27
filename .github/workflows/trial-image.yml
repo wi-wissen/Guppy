@@ -1,0 +1,39 @@
+# Throwaway: where does the time go when Android's system image is loaded? Would a cache help?
+name: Trial image
+on:
+  push:
+    branches: [claude/trial-image-cache]
+permissions:
+  contents: read
+jobs:
+  load:
+    name: Load API ${{ matrix.api }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - api: 30
+            file: x86_64-30_r16.zip
+            sha1: 6ae21030eaadc041078444d3798e4b399f3e787d
+          - api: 36
+            file: x86_64-36_r07.zip
+            sha1: c6bf44bdcd885bb902b4ba752d111a073ad7a817
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          SECONDS=0; scripts/load-system-image.sh ${{ matrix.api }}; echo "MEASURED sdkmanager ${{ matrix.api }}: $SECONDS s"
+          du -sm "$ANDROID_HOME/system-images/android-${{ matrix.api }}" | sed 's/^/MEASURED MB on disk: /'
+          SECONDS=0; scripts/load-system-image.sh ${{ matrix.api }}; echo "MEASURED when it is there: $SECONDS s"
+      - run: |
+          cd "$RUNNER_TEMP"
+          SECONDS=0; curl -sSfo image.zip "https://dl.google.com/android/repository/sys-img/google_apis/${{ matrix.file }}"; echo "MEASURED download alone: $SECONDS s"
+          SECONDS=0; echo "${{ matrix.sha1 }}  image.zip" | sha1sum -c; echo "MEASURED checksum: $SECONDS s"
+          SECONDS=0; unzip -q image.zip -d out; echo "MEASURED unpacking alone: $SECONDS s"
+          SECONDS=0; tar -C out -cf - . | zstd -T0 -q -o image.zst; echo "MEASURED packing as a cache does: $SECONDS s, $(($(stat -c %s image.zst) / 1000000)) MB"
+          rm -rf out; mkdir out
+          SECONDS=0; zstd -dq --stdout image.zst | tar -C out -xf -; echo "MEASURED unpacking a cache: $SECONDS s"
