@@ -512,7 +512,7 @@ function checkAccount(c: Checker, path: Path, account: string, seen: Set<string>
 }
 
 function checkAndroid(c: Checker, obj: JsonObject): void {
-  c.keys([], obj, ["version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode", "quick_settings", "home", "app_sets"]);
+  c.keys([], obj, ["version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode", "home", "app_sets"]);
   const names = new Set<string>();
   const apps = obj.has("apps") ? c.list(["apps"], obj.get("apps")) : null;
   apps?.forEach((entry, index) => {
@@ -530,7 +530,6 @@ function checkAndroid(c: Checker, obj: JsonObject): void {
     if (account !== null) checkAccount(c, path, account, seen);
   });
   c.flag([], obj, "desktop_mode");
-  c.choice([], obj, "quick_settings", ["closed", "open"], '"closed" or "open"', '"closed" oder "open"');
   const home = obj.has("home") ? c.object(["home"], obj.get("home")) : null;
   if (home) checkHome(c, home);
   const sets = obj.has("app_sets") ? c.list(["app_sets"], obj.get("app_sets")) : null;

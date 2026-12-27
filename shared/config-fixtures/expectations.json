@@ -1633,12 +1633,6 @@
           "code": "type",
           "en": "\"desktop_mode\" must be true or false.",
           "de": "\"desktop_mode\" muss true oder false sein."
-        },
-        {
-          "line": 12,
-          "code": "value",
-          "en": "\"quick_settings\" is \"closed\" or \"open\", not \"off\".",
-          "de": "\"quick_settings\" ist \"closed\" oder \"open\", nicht \"off\"."
         }
       ],
       "goldfish": "none"

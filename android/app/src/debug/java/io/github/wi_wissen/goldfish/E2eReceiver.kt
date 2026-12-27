@@ -66,12 +66,6 @@ class E2eReceiver : BroadcastReceiver() {
                 graph.control.setMagnification(intent.getBooleanExtra("magnify", false))
                 return "${graph.control.canSetAids} ${graph.control.fontScale} ${graph.control.isMagnificationOn}"
             }
-            "quick_settings" -> { // as if the school had changed android.json
-                val content = JSONObject().put("version", 1).put("quick_settings", intent.getStringExtra("value"))
-                    .put("kiosk", JSONObject().put("enabled", false).put("packages", JSONArray(listOf(intent.getStringExtra("package")))))
-                graph.config.take(mapOf(ConfigFile.ANDROID to content.toString().toByteArray()), null, null)
-                graph.settingsGuard.close()
-            }
             "home" -> { // a folder with this app and nothing else, or without an app the start screen as before
                 val app = intent.getStringExtra("package")
                 val folder = JSONObject().put("folder", "E2E").put("items", JSONArray(listOf(app)))

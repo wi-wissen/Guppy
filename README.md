@@ -32,8 +32,7 @@ through the cable. The installer has a demo that needs no tablet.
 ## What closing the quick settings costs
 
 On pupil tablets Android's quick settings and notifications are closed, otherwise a pupil could switch the Wi-Fi
-off. Sound, brightness and rotation are in Guppy's own settings instead. `"quick_settings": "open"` in
-`android.json` keeps Android's. Seen on emulators with Android 11 and 16:
+off. Sound, brightness and rotation are in Guppy's own settings instead. Seen on emulators with Android 11 and 16:
 
 - No notifications: LocalSend is only noticed while it is open. After a download Brave and
   Chrome show a message of their own with "Open".
