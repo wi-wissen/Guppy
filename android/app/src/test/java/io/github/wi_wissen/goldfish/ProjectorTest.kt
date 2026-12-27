@@ -10,7 +10,6 @@ import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
-import io.github.wi_wissen.goldfish.desktop.DesktopState
 import io.github.wi_wissen.goldfish.projector.OnePage
 import io.github.wi_wissen.goldfish.projector.Projector
 import kotlinx.coroutines.MainScope
@@ -27,13 +26,13 @@ import org.robolectric.Shadows.shadowOf
 class ProjectorTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val packages = shadowOf(context.packageManager)
-    private val desktop = MutableStateFlow(DesktopState())
+    private val monitor = MutableStateFlow(false)
     private var offered = true
     private val watched = MutableStateFlow(false)
     private val page = ComponentName("com.android.settings", "com.android.settings.Settings\$WifiDisplaySettingsActivity")
     private val guard = SettingsGuard(FakeDevice(), { page.packageName }, { true })
     private val pages = OnePage(MainScope(), guard, { page.packageName }, watched, emptyFlow(), {}) { 0 }
-    private val projector = Projector(context, MainScope(), desktop, { offered }, pages)
+    private val projector = Projector(context, MainScope(), monitor, { offered }, pages)
 
     private fun install(name: String, activity: String, open: Boolean = true) {
         val app = ApplicationInfo().apply { packageName = name; enabled = true }

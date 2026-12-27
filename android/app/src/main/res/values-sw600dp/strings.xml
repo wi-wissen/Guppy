@@ -25,7 +25,6 @@
     <string name="management_remove_hint">Lifts every protection and deletes the configuration, the school key too. Afterwards this is an ordinary tablet.</string>
     <string name="management_remove_ask">Remove this tablet from management?</string>
     <string name="files_none">No network drives are set up on this tablet.</string>
-    <string name="desktop_leave">Tablet view</string>
     <string name="server_none_hint">A school server is optional. With server.json the tablet connects by itself.</string>
     <string name="server_not_paired">The school server no longer knows this tablet. Connect it again.</string>
     <string name="server_bad_settings">The settings of the school server are not valid. The tablet keeps its own.</string>
@@ -34,7 +33,6 @@
     <string name="qr_title">Set up tablet</string>
     <string name="qr_code_text">Enter the setup code and the number of this tablet. The code is on the page that shows the QR code.</string>
     <string name="qr_name_title">This tablet is called %1$s</string>
-    <string name="settings_desktop_text">With a keyboard, a mouse or a monitor the tablet works like a small computer. The start menu leads back to the tablet view.</string>
     <string name="settings_reset">Delete everything on this tablet</string>
     <string name="settings_about">About this tablet</string>
     <string name="switch_remote_control_text">The teacher can watch and help on the tablet. The tablet always shows when someone is watching.</string>

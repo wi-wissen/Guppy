@@ -86,7 +86,7 @@ What this means:
 - **Watching pupils from the teacher's tablet** records on the pupils' side only, so it does not disturb the teacher's projector **[C]**.
 - Samsung's Smart View may behave differently from Android's own code **[?]**.
 
-**Desktop mode:** Guppy takes a display for presentations as a monitor and opens its taskbar there if `desktop_mode` is on **[G]**. A projector over Miracast may count as one **[?]**: then it would show the desktop and not the tablet. To be tried; if so, Guppy should leave displays of the type Wi-Fi alone.
+**Monitor:** Guppy opens nothing of its own on a second display, so a projector shows what Android gives it.
 
 ## What stays after the reset
 
@@ -144,7 +144,7 @@ The emulator has no Wi-Fi Direct. With one Samsung tablet and one projector, abo
 1. Do the three signs above give the right answer? Does Samsung's dialog open from an app, and alone?
 2. Does the classroom stay connected, and how fast is the Wi-Fi during mirroring?
 3. "Bildschirm zeigen" while the projector runs, and the other way round.
-4. Does the desktop mode start on the projector?
+4. Do the lock page and the cover appear on the projector?
 5. A pupil's tablet with `DISALLOW_WIFI_DIRECT`: is Smart View closed?
 6. After a reset: is the projector free, is it still in the list, and does it ask for the PIN again?
 7. The same with the tablet the school really wants to buy.

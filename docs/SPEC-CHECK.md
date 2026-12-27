@@ -21,8 +21,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
    sperren, ansehen, steuern, Bildschirm zeigen.
    Nicht auf Android geprüft sind Webfilter, Kiosk, Zurücksetzen und Zeichen von der Lehrerseite aus.
 3. ✗ **Hinweis „Fernansicht aktiv“ am Monitor.** Er steht nur auf dem Tablet, auch wenn der Monitor beobachtet wird. An Strang A gemeldet.
-4. ○ **Desktop-Modus.** Kein Test auf Android, auch nicht für Sperre und Abdeckung am Monitor. Mit `desktop_mode: false` fehlt
-   dort die Sperre. An Strang A gemeldet.
+4. ○ **Sperre und Abdeckung am Monitor.** Belegt nur mit einem simulierten Monitor (`classroom.py`, Teil „monitor“, und `monitor.py`).
 5. ○ **Apps aus dem Schulnetz.** Zwischenspeicher, eigene APKs und `android.json` vom Schulserver sind fertig und im Emulator gegen den
    Entwurf goldfish-os#8 getestet. Bis zu dessen Übernahme meldet die Quelle `server` „kein Server“, und alles kommt aus dem Internet.
 6. ○ **Protokoll in Goldfish OS.** `platform`, `features`, `reset` und `kiosk` liegen im Entwurf goldfish-os#7. Bis zur Übernahme
@@ -160,15 +159,12 @@ Geleert wird bei jedem Zurücksetzen. Weigert sich Android bei einem dieser Spei
 | Darstellung aus `.goldfish.json` und `.guppy.json`, Seite „Darstellung“ | ✓ | `files.py`, `LookTest`, `LookFixturesTest`, `LookScreenshotTest` |
 | Laufwerke ohne Verschlüsselung (`dav:`) | ≠ | erlaubt wie in Goldfish OS, mit Warnung auf der Webseite und bei der Anmeldung |
 
-## Desktop-Modus, Schulserver, große Zahl
+## Bildschirm, Schulserver, große Zahl
 
 | Anforderung | | Beleg oder Grund |
 | --- | --- | --- |
-| Fensteransicht oder DeX | ≠ | Android lässt sich nicht von einer App umschalten. Sie öffnet Fenster, wo das Tablet es kann, sonst Vollbild |
-| Taskleiste, Startmenü, automatisch oder von Hand, abschaltbar | ○ | `DesktopTest`, Bilder |
 | Klassenraum zeigt den benutzten Bildschirm | ○ | kein Test. Vom Monitor nur ein Bild pro Sekunde, weil Android dort ohne Abfrage nicht aufnimmt |
 | Sperre deckt alle Bildschirme ab | ○ | kein Test; siehe oben, Nr. 4 |
-| Lehreransicht im Fenster wie am Rechner | ○ | Bild der breiten Ansicht |
 | Kopplung, Lehreranmeldung, Einstellungen vom Server | ✓ | `school.py` und `SchoolServerTest` gegen den Server von Goldfish OS |
 | Einrichtung per QR-Code | ≠ | `qr.sh`: Bildschirmbild und Dateizugriff erteilt sich Guppy selbst, für die Fernsteuerung schaltet jemand die Bedienungshilfe ein (3 Tipps). Androids Assistent ○ |
 | APK-Verteilung im Schulnetz | ○ | `school_apps.py`: zehn Tablets, eine Anfrage ins Internet; siehe oben, Nr. 5 |

@@ -347,7 +347,7 @@ class AdminActivity : ComponentActivity() {
             kioskFilesGap = graph.fileGuard.gap.value,
             rules = RULES.map { (key, text) -> text to graph.policies.isActive(key) },
             recovery = graph.policies.factoryResetProtection,
-            settingsGaps = if (settings?.device?.role == DeviceRole.TEACHER) listOf("status bar").takeIf { graph.settingsGuard.statusBarRefused } else graph.settingsGaps(),
+            settingsGaps = graph.settingsGaps().takeUnless { settings?.device?.role == DeviceRole.TEACHER },
             unsaved = graph.files.uploads.unsaved.value.count,
             projector = graph.projector.state,
             usbOpen = graph.policies.usbOpen,

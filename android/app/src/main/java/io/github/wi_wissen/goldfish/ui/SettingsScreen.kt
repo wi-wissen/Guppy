@@ -61,15 +61,13 @@ enum class SettingsSection(val title: Int, val icon: Int) {
     ACCOUNT(R.string.settings_account, R.drawable.ic_person),
     CONTROLS(R.string.controls_title, R.drawable.ic_tune),
     LOOK(R.string.look_title, R.drawable.ic_palette),
-    DESKTOP(R.string.desktop_open, R.drawable.ic_desktop),
     RESET(R.string.start_reset, R.drawable.ic_reset),
     ABOUT(R.string.settings_about, R.drawable.ic_info),
     ADMIN(R.string.admin_title, R.drawable.ic_admin),
     ;
 
-    fun isThere(files: Boolean, desktop: Boolean) = when (this) {
+    fun isThere(files: Boolean) = when (this) {
         ACCOUNT -> files
-        DESKTOP -> desktop
         else -> true
     }
 }
@@ -80,7 +78,6 @@ data class SettingsState(
     /** Null: the guest. */
     val user: String? = null,
     val signingOut: Boolean = false,
-    val desktop: Boolean = false,
     val deviceName: String = "",
     val room: String = "",
     val model: String = "",
@@ -97,7 +94,6 @@ class SettingsActions(
     val close: () -> Unit = {},
     val files: () -> Unit = {},
     val signOut: () -> Unit = {},
-    val desktop: () -> Unit = {},
     val reset: () -> Unit = {},
     val admin: () -> Unit = {},
     val controls: ControlsActions = ControlsActions(),
@@ -165,7 +161,7 @@ fun SettingsScreen(
 private fun Entries(state: SettingsState, open: SettingsSection?, modifier: Modifier, choose: (SettingsSection) -> Unit) {
     val groups = listOf(
         listOfNotNull(SettingsSection.ACCOUNT.takeIf { state.files }),
-        listOfNotNull(SettingsSection.CONTROLS, SettingsSection.LOOK, SettingsSection.DESKTOP.takeIf { state.desktop }),
+        listOfNotNull(SettingsSection.CONTROLS, SettingsSection.LOOK),
         listOf(SettingsSection.RESET, SettingsSection.ABOUT, SettingsSection.ADMIN),
     ).filter { it.isNotEmpty() }
     Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(20.dp)) {
@@ -199,7 +195,6 @@ private fun hint(section: SettingsSection, state: SettingsState): String = when 
     SettingsSection.ACCOUNT -> state.user ?: stringResource(R.string.settings_account_guest)
     SettingsSection.CONTROLS -> stringResource(R.string.controls_hint)
     SettingsSection.LOOK -> stringResource(if (state.canBeDark) R.string.settings_look else R.string.settings_look_light)
-    SettingsSection.DESKTOP -> stringResource(R.string.settings_desktop)
     SettingsSection.RESET -> stringResource(R.string.settings_reset)
     SettingsSection.ABOUT -> stringResource(R.string.settings_about_hint)
     SettingsSection.ADMIN -> stringResource(R.string.settings_admin)
@@ -222,7 +217,6 @@ private fun Page(section: SettingsSection, state: SettingsState, actions: Settin
         }
         SettingsSection.CONTROLS -> ControlsPane(state.controls, actions.controls)
         SettingsSection.LOOK -> look()
-        SettingsSection.DESKTOP -> Simple(stringResource(R.string.settings_desktop_text), stringResource(R.string.settings_desktop_open), actions.desktop)
         SettingsSection.RESET -> {
             var asking by rememberSaveable { mutableStateOf(false) }
             Simple(stringResource(R.string.reset_ask_text), stringResource(R.string.start_reset)) { asking = true }

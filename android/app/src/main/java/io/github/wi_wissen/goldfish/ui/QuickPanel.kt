@@ -71,9 +71,9 @@ internal fun QuickPanel(open: Boolean, state: StartState, actions: StartActions,
     }
 }
 
-/** Two sliders and tiles, those in use filled. The same at the clock of the desktop. */
+/** Two sliders and tiles, those in use filled. */
 @Composable
-internal fun QuickSettings(state: StartState, actions: StartActions, close: () -> Unit, above: @Composable () -> Unit = {}) {
+internal fun QuickSettings(state: StartState, actions: StartActions, close: () -> Unit) {
     val controls = state.controls
     val on = stringResource(R.string.quick_on)
     val off = stringResource(R.string.quick_off)
@@ -86,7 +86,7 @@ internal fun QuickSettings(state: StartState, actions: StartActions, close: () -
         if (state.canBeDark) add { QuickTile(R.drawable.ic_dark, stringResource(R.string.quick_dark), if (dark) on else off, dark, it, change = actions.dark) }
         state.projector?.let { (connected) ->
             add { modifier ->
-                QuickTile(R.drawable.ic_desktop, stringResource(R.string.projector_title), connected ?: off, connected != null, modifier, isButton = true) {
+                QuickTile(R.drawable.ic_monitor, stringResource(R.string.projector_title), connected ?: off, connected != null, modifier, isButton = true) {
                     close()
                     actions.projector()
                 }
@@ -104,7 +104,6 @@ internal fun QuickSettings(state: StartState, actions: StartActions, close: () -
         }
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(if (isPhone()) 14.dp else 20.dp), Arrangement.spacedBy(8.dp)) {
-        above()
         QuickLevel(stringResource(R.string.controls_brightness), R.drawable.ic_light, controls.brightness, 1f, actions.controls.brightness)
         controls.sound?.let { sound ->
             val icon = if (sound == 0) R.drawable.ic_sound_off else R.drawable.ic_sound

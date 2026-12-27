@@ -9,15 +9,11 @@ import android.media.MediaRouter
 import android.provider.Settings
 import android.util.Log
 import io.github.wi_wissen.goldfish.ProjectorActivity
-import io.github.wi_wissen.goldfish.desktop.DesktopState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
@@ -28,17 +24,14 @@ import kotlinx.coroutines.launch
 class Projector(
     private val context: Context,
     private val scope: CoroutineScope,
-    desktop: StateFlow<DesktopState>,
+    /** Whoever stands in front of a second display sees what is on the tablet, by cable as well as by radio. */
+    val secondDisplay: StateFlow<Boolean>,
     /** A teacher is here, and nothing is locked. */
     private val mayOffer: () -> Boolean,
     /** The only way into Android's settings while they are closed. */
     private val pages: OnePage,
 ) {
     private val packages get() = context.packageManager
-
-    /** Whoever stands in front of a second display sees what is on the tablet, by cable as well as by radio. */
-    val secondDisplay: StateFlow<Boolean> = desktop.map { it.monitor != null }
-        .stateIn(scope, SharingStarted.Eagerly, desktop.value.monitor != null)
 
     private val current = MutableStateFlow<String?>(null)
 

@@ -43,6 +43,7 @@ import io.github.wi_wissen.goldfish.apps.NightlyLook
 import io.github.wi_wissen.goldfish.apps.SchoolDownloads
 import io.github.wi_wissen.goldfish.apps.Shortcuts
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.capture.Monitors
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
@@ -52,7 +53,6 @@ import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.controls.DeviceControls
-import io.github.wi_wissen.goldfish.desktop.DesktopController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.drives.DriveFactory
 import io.github.wi_wissen.goldfish.files.FileApp
@@ -119,7 +119,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.random.Random
 
@@ -169,11 +168,9 @@ class AppGraph(
     val controls = DeviceControls(context, control)
 
     /** Closed only in a session that has begun with a reset. */
-    val settingsGuard = SettingsGuard(
-        control, catalog::settingsPackage,
-        mayClose = { state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil() },
-        mayCloseBar = { state.finished && !state.switchesPending && state.lastResetBoot == bootCount() },
-    )
+    val settingsGuard = SettingsGuard(control, catalog::settingsPackage) {
+        state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil()
+    }
 
     val switches = GuidedSwitches(state, ::isOn) { complete ->
         scope.launch {
@@ -368,7 +365,6 @@ class AppGraph(
             teacher.end() // the next one opens the classroom anew
             resetAids()
             controls.forget()
-            desktop.choose(null)
             kiosk.forgetOpened()
             droppedApps.remove()
         },
@@ -424,7 +420,7 @@ class AppGraph(
 
     val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
-    val desktop = DesktopController(context, this)
+    private val monitors = Monitors(context, this)
     val projectorPage: OnePage = OnePage(
         scope, settingsGuard, catalog::settingsPackage,
         isWatched = GuppyAccessibilityService.instance.map { it != null }
@@ -434,7 +430,7 @@ class AppGraph(
         clock = SystemClock::elapsedRealtime,
     )
     val projector: Projector = Projector(
-        context, scope, desktop.state,
+        context, scope, monitors.isConnected,
         mayOffer = { rights.teacher.value && !kiosk.screen.value.pinned },
         pages = projectorPage,
     )
@@ -484,7 +480,7 @@ class AppGraph(
         scope.launch { GuppyAccessibilityService.instance.collect { switches.check() } }
         scope.launch { NoticeListener.instance.collect { switches.check() } }
         onUnlocked()
-        desktop.start()
+        monitors.start()
         projector.start()
         scope.launch { kiosk.screen.map { it.pinned }.distinctUntilChanged().collect { if (it) projectorPage.leave() } }
         scope.launch { // the first value also puts right what a crash left
@@ -623,7 +619,6 @@ class AppGraph(
         schoolHome.apply()
         applyNotifications()
         pupil.refresh()
-        desktop.refresh()
         look.start()
         look.refresh()
         scope.launch { chooseBrowser() }
@@ -820,7 +815,7 @@ class AppGraph(
         // The lock page and the cover belong on every screen. Usually the accessibility service puts them there, see
         // ClassroomOverlay.
         val covers = kiosk.screen.value.held || reset.status.value !is ResetState.Idle
-        if (covers && GuppyAccessibilityService.instance.value == null) desktop.showOnMonitor(cover = true)
+        if (covers && GuppyAccessibilityService.instance.value == null) monitors.cover()
     }
 
     /** Returns when neither a lock page nor a reset covers the screens any more. */

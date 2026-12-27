@@ -10,10 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Pupils do not get into Android's settings. Up to Android 14 a device owner may suspend that app; it survives a
  * restart. Android 15 and newer refuse it: there the most important pages are closed one by one, and the accessibility
- * service leads back to the start screen.
- *
- * Android's notifications and quick settings are closed on every tablet, also on that of a teacher: Guppy has its own, the
- * same everywhere.
+ * service leads back to the start screen. Android's notifications and quick settings go with them.
  *
  * Never hide the app: until the first unlock after a restart, Android's stand-in for the start screen is part of it.
  * Without it Android 11, 14 and 15 do not finish starting ("No home screen found").
@@ -26,8 +23,6 @@ class SettingsGuard(
     private val settingsPackage: () -> String,
     /** On a pupil tablet, after the reset that begins the session. */
     private val mayClose: () -> Boolean,
-    /** On every tablet that is set up, in the same session. */
-    private val mayCloseBar: () -> Boolean = mayClose,
 ) {
     @Volatile
     private var state = State.UNKNOWN
@@ -42,9 +37,6 @@ class SettingsGuard(
     val leadsAway: Boolean get() = state == State.LED_AWAY || state == State.ONE_PAGE
 
     private val statusBar = MutableStateFlow(false)
-
-    /** What this process has done with it. Null: nothing yet, it may be closed from before. */
-    private var bar: Boolean? = null
 
     /** Then Guppy offers its own. */
     val isStatusBarClosed: StateFlow<Boolean> = statusBar.asStateFlow()
@@ -83,14 +75,9 @@ class SettingsGuard(
 
     @Synchronized
     fun close() {
-        if (mayCloseBar()) {
-            statusBarRefused = attempt("status bar") { control.setStatusBarClosed(true) } == null
-            statusBar.value = !statusBarRefused
-            bar = true
-        } else {
-            openBar()
-        }
-        if (!mayClose()) return openSettings()
+        if (!mayClose()) return open()
+        statusBarRefused = attempt("status bar") { control.setStatusBarClosed(true) } == null
+        statusBar.value = !statusBarRefused
         if (isClosed) return
         rules().forEach { attempt(it) { control.setRestriction(it, true) } }
         suspendSettings()
@@ -101,24 +88,14 @@ class SettingsGuard(
         state = if (suspended) State.SUSPENDED else State.LED_AWAY
     }
 
-    /** For an admin, before a restart, and when the tablet is given back. */
+    /** For an admin, on a teacher tablet, before a restart, and when the tablet is given back. */
     @Synchronized
     fun open() {
-        openBar()
-        openSettings()
-    }
-
-    private fun openBar() {
-        if (bar == false) return
-        attempt("status bar") { control.setStatusBarClosed(false) }
-        statusBar.value = false
-        bar = false
-    }
-
-    private fun openSettings() {
         if (state == State.OPEN) return
         attempt("suspend") { control.setSuspended(listOf(settingsPackage()), false) }
         rules().forEach { attempt(it) { control.setRestriction(it, false) } }
+        attempt("status bar") { control.setStatusBarClosed(false) }
+        statusBar.value = false
         state = State.OPEN
     }
 
