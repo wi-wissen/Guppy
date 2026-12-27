@@ -297,44 +297,15 @@ class ScreenShow {
 }
 ```
 
-## School server
-
-Optional: everything above works without it. All functions block (background thread) and throw `ServerException` with
-`code`, `en`, `de`. The pairing pins the server's certificate; nothing is sent to a server with another one.
-
-```kotlin
-class SchoolServer(tablet: TabletReport) {
-    fun pair(pairingKey: String, serverName: String? = null): ServerPairing          // ServerConfig of :config; finds the server itself
-    fun report(pairing: ServerPairing): ReportResult                                 // at the start and now and then; keep result.pairing
-    fun settings(pairing: ServerPairing, state: String? = null): SettingsResult      // NotDistributed, Unchanged, Changed
-    fun signIn(pairing: ServerPairing, username: String, password: String): SignInResult   // SignedIn, PasswordDue, Wrong, Locked
-    fun setPassword(pairing: ServerPairing, session: ServerSession, newPassword: String): ServerSession   // after PasswordDue
-    fun signOut(pairing: ServerPairing, session: ServerSession)
-    fun classroomPermission(pairing: ServerPairing, session: ServerSession, schoolPublicKey: String): TeacherPermission.WithCertificate
-}
-class TabletReport(deviceId, name, room, number, teacher, vendor, model, serial, cpu, ram, disk, version, updates)
-class ServerPairing { val name; val address; val fingerprint; val code; fun toJson(); companion { fun parse(json) } }   // secret: keep it encrypted
-class ServerSession { val username; val displayName; val role: PersonRole; val drives: List<ServerDrive> }   // in memory only
-class SettingsResult.Changed { val files: Map<ConfigFile, ByteArray>; val wallpaper: ByteArray?; val state: String }
-```
-
-- `ServerException.Code.NOT_PAIRED` from any call: the server has forgotten the tablet, call `pair` again.
-- `Changed.files` holds only what is new, each file already checked by `:config`: apply all, then keep `state`.
-  `admin.json` comes as `AdminConfig.Hashes`: the password hash of the server's account in the form of `crypt(3)`, with
-  Goldfish OS as a rule yescrypt (`$y$`). `CryptHash.verify(password, hash)` checks a password against it (16 MiB and a
-  moment: not on the main thread); `CryptHash.supports(hash)` before keeping it, otherwise keep the old admin password.
-- A teacher signs in with `signIn`, then `classroomPermission(…, schoolKey.publicKeyLine())` gives what `Classroom`
-  takes. It ends at midnight of the server.
-- The drives of a session are `smb://<pairing.address>/<share>` with the same name and password.
-- Not built: pairing with the admin password (Goldfish OS: Device setup), caches, the teacher's reset of a pupil's
-  password.
-
 ## Finding devices
 
 `PupilService` and `Classroom` bring their own mDNS (`_goldfish-classroom._tcp`, TXT `room`, `seat`, `boot`,
 `v=1`), on every private IPv4 network of the tablet. Goldfish OS announces over IPv4 and IPv6 and looks for IPv4
 first, so IPv4 is enough. Both need a `WifiManager.MulticastLock` while they run. A name that somebody else has is
 tried again every 10 seconds, never changed: the host certificate is for this name.
+
+`SchoolServerFinder` finds the school server (`_goldfish-server._tcp`) the same way, for `:server`:
+`ServerSync(device, SchoolServerFinder())`. It needs the `MulticastLock` as well.
 
 ## Additions to the protocol
 
@@ -373,6 +344,7 @@ them, as `.github/workflows/classroom.yml` runs them:
 # Ubuntu: avahi-daemon avahi-utils dbus openssh-server python3-gi python3-pil
 ssh-keygen -q -t ed25519 -N "" -f /tmp/key
 sudo android/classroom/src/test/goldfish/device.sh ../goldfish-os /tmp/key &   # a real pupil device of Goldfish OS
-# GUPPY_LOAD=1 adds the load test: 800 devices, 32 of them in the room, and 800 tablets at a school server
+# GUPPY_LOAD=1 adds the load test: 800 devices, 32 of them in the room,
+# and 800 tablets at a school server (at 127.0.0.4, beside the ones of :server)
 GUPPY_INTEROP=required GUPPY_GOLDFISH_KEY=/tmp/key GOLDFISH_OS=$PWD/../goldfish-os ./gradlew :classroom:test
 ```

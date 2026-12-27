@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package io.github.wi_wissen.goldfish.classroom
+package io.github.wi_wissen.goldfish.config
 
 import java.security.MessageDigest
 import javax.crypto.Mac

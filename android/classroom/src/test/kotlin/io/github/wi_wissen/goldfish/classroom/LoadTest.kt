@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.wi_wissen.goldfish.classroom
 
+import io.github.wi_wissen.goldfish.server.DeviceIdentity
+import io.github.wi_wissen.goldfish.server.FoundServer
+import io.github.wi_wissen.goldfish.server.Inventory
+import io.github.wi_wissen.goldfish.server.ServerState
+import io.github.wi_wissen.goldfish.server.ServerSync
+import io.github.wi_wissen.goldfish.server.SyncResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -8,7 +14,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.Timeout
-import java.io.File
 import java.net.InetSocketAddress
 import java.util.Base64
 import java.util.concurrent.Callable
@@ -117,43 +122,31 @@ class LoadTest {
 
     @Test
     fun `800 tablets pair with the school server, report and get their settings`() {
-        Goldfish.need()
-        val folder = Goldfish.folder()
-        File(folder, "school").writeText(TestKeys.pem())
         val key = Base64.getEncoder().encodeToString(DeviceKey.generate().seed)
-        val server = Goldfish.script("server_peer.py", folder.path, "$folder/school", key).redirectError(File(folder, "server.log")).start()
         val pool = Executors.newFixedThreadPool(32)
-        try {
-            val lines = server.inputStream.bufferedReader()
-            val fingerprint = (Json.parse(checkNotNull(lines.readLine())) as Map<*, *>)["fingerprint"] as String
-            server.outputStream.write("{\"distribute\":true}\n".toByteArray())
-            server.outputStream.flush()
-            lines.readLine()
+        SchoolServerPeer("127.0.0.4", key).use { server ->
+            server.distribute("""{"version":1,"wifi":{"ssid":"Schule","password":"example WLAN 1"}}""")
             val slowest = ConcurrentHashMap<String, Long>()
-            fun <T> timed(what: String, block: () -> T): T {
+            fun timed(what: String, block: () -> SyncResult): SyncResult {
                 val start = System.nanoTime()
-                return block().also { slowest.merge(what, (System.nanoTime() - start) / 1_000_000, ::maxOf) }
+                return block().also { slowest.merge(what, (System.nanoTime() - start) / 1_000_000, ::maxOf); it.problem?.let { problem -> throw problem } }
             }
             val start = System.nanoTime()
             val done = pool.invokeAll((1..800).map { number ->
                 Callable {
                     val name = "r%d-%02d".format(number / 32, number % 32)
-                    val client = SchoolServer(TabletReport("tablet$number", name, name.substringBefore('-'), name.substringAfter('-'), false), loopback = true, port = 47110)
-                    val pairing = timed("pair") { client.pairAt("127.0.0.1", 47110, key) }
-                    timed("report") { client.report(pairing) }
-                    val settings = timed("settings") { client.settings(pairing) } as SettingsResult.Changed
-                    timed("unchanged") { client.settings(pairing, settings.state) } == SettingsResult.Unchanged && pairing.fingerprint == fingerprint
+                    val sync = ServerSync(DeviceIdentity("tablet$number", name)) { listOf(FoundServer("r12-01", listOf(server.address), setOf("server"))) }
+                    val inventory = Inventory(name.substringBefore('-'), name.substringAfter('-'))
+                    val first = timed("pair, report, settings") { sync.run(ServerState.EMPTY, server.config, inventory) }
+                    val state = first.state.applied(checkNotNull(first.settings))
+                    val second = timed("report, nothing new") { sync.run(state, server.config, inventory) }
+                    second.settings == null && second.state.pairing?.fingerprint == server.fingerprint
                 }
             }, 150, TimeUnit.SECONDS)
-            assertEquals(800, done.count { !it.isCancelled && it.get() })
-            println("LOAD 800 tablets paired, reported and fetched settings in ${(System.nanoTime() - start) / 1_000_000_000} s with 32 at a time; slowest in ms: ${slowest.toSortedMap()}")
-            server.outputStream.write("{}\n".toByteArray())
-            server.outputStream.flush()
-            assertTrue(((Json.parse(lines.readLine()) as Map<*, *>)["devices"] as Map<*, *>).size >= 800)
-        } finally {
             pool.shutdownNow()
-            server.destroy()
-            folder.deleteRecursively()
+            assertEquals(800, done.count { !it.isCancelled && it.get() })
+            println("LOAD 800 tablets paired, got their settings and came again in ${(System.nanoTime() - start) / 1_000_000_000} s with 32 at a time; slowest in ms: ${slowest.toSortedMap()}")
+            assertTrue((server.devices() as Map<*, *>).size >= 800)
         }
     }
 }

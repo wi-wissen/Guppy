@@ -19,6 +19,8 @@ kotlin {
 
 dependencies {
     api(project(":config"))
+    // Only for its ServerFinder; the rest of the school server is none of this module's business.
+    api(project(":server"))
     api(libs.kotlinx.coroutines.core)
     implementation(libs.sshd.core)
     implementation(libs.bouncycastle.provider)

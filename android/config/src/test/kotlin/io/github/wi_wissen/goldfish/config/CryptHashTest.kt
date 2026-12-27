@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package io.github.wi_wissen.goldfish.classroom
+package io.github.wi_wissen.goldfish.config
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.util.Base64
 
 class CryptHashTest {
     private val passwords = listOf("geheim", "", "Grüße €😀 mit Leerzeichen", "x".repeat(63), "x".repeat(64), "x".repeat(65), "x".repeat(200))
@@ -19,25 +22,26 @@ class CryptHashTest {
 
     @Test
     fun `the same as the crypt of Linux`() {
-        // Python's crypt module (until 3.12) is libxcrypt.
+        // Python's crypt module (until 3.12) is libxcrypt. One password a line in Base64, hashes in the same order.
         val script = """
-            import crypt, json, sys, warnings
-            passwords = json.load(sys.stdin)
+            import base64, crypt, sys
             salts = ["${'$'}y${'$'}j9T${'$'}", "${'$'}y${'$'}j75${'$'}", "${'$'}y${'$'}jAT${'$'}", "${'$'}6${'$'}", "${'$'}6${'$'}rounds=1234${'$'}", "${'$'}5${'$'}"]
-            out = []
-            for number, word in enumerate(passwords):
+            for number, line in enumerate(sys.stdin.read().split("\n")[:-1]):
+                word = base64.b64decode(line).decode()
                 for prefix in salts:
-                    out.append([word, crypt.crypt(word, prefix + ("abcdefgh%d.F5Jx5fExrKuPp53xLKQ" % number)[:20 if "y" in prefix else 9])])
-            print(json.dumps(out))
+                    print(crypt.crypt(word, prefix + ("abcdefgh%d.F5Jx5fExrKuPp53xLKQ" % number)[:20 if "y" in prefix else 9]))
         """.trimIndent()
-        val peer = ProcessBuilder(Goldfish.python, "-W", "ignore", "-c", script).start()
-        peer.outputStream.use { it.write(Json.write(passwords).toByteArray()) }
-        val answer = peer.inputStream.readBytes().decodeToString()
-        Goldfish.need(peer.waitFor() == 0, "a Python with the module crypt (GUPPY_PYTHON, at most 3.12)")
-        val pairs = (Json.parse(answer) as List<*>).map { it as List<*> }
-        assertTrue(pairs.size == passwords.size * 6)
+        val peer = ProcessBuilder(System.getenv("GUPPY_PYTHON") ?: "python3", "-W", "ignore", "-c", script)
+            .redirectError(ProcessBuilder.Redirect.DISCARD).start()
+        peer.outputStream.use { out -> passwords.forEach { out.write((Base64.getEncoder().encodeToString(it.toByteArray()) + "\n").toByteArray()) } }
+        val hashes = peer.inputStream.bufferedReader().readLines()
+        val works = peer.waitFor() == 0
+        if (System.getenv("GUPPY_INTEROP") == "required") check(works) { "missing: a Python with the module crypt (GUPPY_PYTHON, at most 3.12)" }
+        assumeTrue("no Python with the module crypt", works)
+        assertEquals(passwords.size * 6, hashes.size)
+        val pairs = hashes.mapIndexed { index, hash -> passwords[index / 6] to hash }
         for ((word, hash) in pairs) {
-            assertTrue("$word $hash", CryptHash.verify(word as String, hash as String))
+            assertTrue("$word $hash", CryptHash.verify(word, hash))
             assertFalse("$word $hash", CryptHash.verify(word + "x", hash))
         }
     }
