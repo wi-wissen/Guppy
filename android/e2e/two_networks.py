@@ -29,7 +29,8 @@ def join():
     if until(in_school, 15):
         return
     index = shell("cat /sys/class/net/eth0/ifindex").strip()
-    shell(f"ip address add {SCHOOL}60/24 broadcast + dev eth0; ip route add {SCHOOL}0/24 dev eth0 table {1000 + int(index)}")
+    print("      " + shell(f"ip address add {SCHOOL}60/24 broadcast + dev eth0; "
+                           f"ip route add {SCHOOL}0/24 dev eth0 src {SCHOOL}60 table {1000 + int(index)}; ip route show table all | grep {SCHOOL}"))
 
 
 def networks():
@@ -84,7 +85,7 @@ tap("Screens")
 if not check("a command reaches it", device.becomes("locked", True, 40), (device.state, said())):
     print(networks())
 shot("two-networks")
-print(shell("for mark in 0 0x64 0x65; do ip route get 192.168.77.1 mark $mark; done 2>&1; toybox nc -w2 192.168.77.1 47100 </dev/null 2>&1 | head -c 60"))
+print(shell("for mark in 0 0x64 0x65 0x50064 0x50065; do ip route get 192.168.77.1 mark $mark; done 2>&1; toybox nc -w2 192.168.77.1 47100 </dev/null 2>&1 | head -c 60"))
 print(subprocess.run(f"sudo iptables -L OUTPUT -v -n; grep 'Connection from' {OUT}/goldfish-sshd.log", shell=True, stdout=subprocess.PIPE, text=True).stdout)
 crash = shell("logcat -d -b crash -v brief")
 check("the app has not crashed", "wi_wissen" not in crash, crash[-800:])
