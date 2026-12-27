@@ -34,7 +34,13 @@ internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
     val accounts = c.list(root, "factory_reset_accounts")?.items.orEmpty().mapIndexedNotNull { index, item ->
         c.asText(index.toString(), item)?.also { checkAccount(c, item, it, seen) }
     }
-    return AndroidConfig(apps, kiosk, accounts, c.bool(root, "desktop_mode") ?: true, webApps)
+    return AndroidConfig(
+        apps = apps,
+        kiosk = kiosk,
+        factoryResetAccounts = accounts,
+        desktopMode = c.bool(root, "desktop_mode") ?: true,
+        webApps = webApps,
+    )
 }
 
 private fun checkApp(c: Checker, index: Int, item: Node, packages: MutableSet<String>): AndroidApp? {
