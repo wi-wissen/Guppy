@@ -474,12 +474,13 @@ check "start screen in front again" until_ 20 on_top HomeActivity
 
 # with_python <script> [arguments...]: runs a script that prints the same lines, and counts them
 with_python() {
-    local answer wrong
-    answer=$(timeout 600 python3 "$(dirname "$0")/$1" "${@:2}" 2>&1)
+    local answer wrong late=0
+    answer=$(timeout 900 python3 "$(dirname "$0")/$1" "${@:2}" 2>&1) || { [ $? -ne 124 ] || late=1; }
     printf '%s\n' "$answer"
     passed=$((passed + $(grep -c '^ok ' <<<"$answer")))
     wrong=$(grep -c '^FAIL ' <<<"$answer")
     if grep -q '^Traceback' <<<"$answer"; then wrong=$((wrong + 1)); fi
+    if [ "$late" -eq 1 ]; then echo "FAIL $1 did not end within 15 minutes"; wrong=$((wrong + 1)); fi
     failed=$((failed + wrong))
     [ "$wrong" -eq 0 ] || explain
 }
