@@ -43,7 +43,6 @@ jobs:
         include:
           - { api: 36, target: google_apis }
           - { api: 30, target: google_apis }
-          - { api: 30, target: default }
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk

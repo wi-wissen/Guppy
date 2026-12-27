@@ -24,21 +24,23 @@ booted; sleep 10
 echo "== $(sh_ getprop ro.build.fingerprint), browser: $(sh_ cmd package resolve-activity --brief -a android.intent.action.VIEW -d https://example.org | tail -1)"
 timeout 180 adb install -r "$GUPPY_APK" >/dev/null; for i in 1 2 3 4 5 6; do sh_ dpm set-device-owner "$APP/.admin.AdminReceiver" | grep Success && break; sleep 10; done
 sh_ settings put system screen_off_timeout 1800000; [ -f "${BRAVE:-}" ] && timeout 300 adb install "$BRAVE" >/dev/null
-night state; look start; page 0-light
-echo "== 1 UiModeManager.setNightMode"; night api; look after; sh_ "logcat -d -s UiModeManager:*" | tail -3
-echo "== 2 the setting with WRITE_SECURE_SETTINGS"; sh_ pm grant $APP android.permission.WRITE_SECURE_SETTINGS; night secure; look "after writing"
-sh_ input keyevent SLEEP; sleep 3; sh_ input keyevent WAKEUP; look "after the screen was off"
-echo "== 2b leaving the car mode, which reads the setting again"; before=$(sh_ dumpsys activity activities | grep -c 'state=RESUMED'); shot 2b-before; night car; shot 2b-at-once; look "after car mode"; shot 2b-after; page 2b-dark
-sh_ dumpsys notification --noredact | grep -iE 'NotificationRecord.*(android|car)' | head
-night secure --ez on false; night car; look "and light again"
-echo "== 2c the setting, and a restart"; night secure; timeout 30 adb reboot; sleep 20; booted; sleep 20; look "after the restart"; shot 2c-restart
-night secure --ez on false; night car; look "light"
-echo "== 3 what somebody notices while another app is open"
-sh_ am start -a android.intent.action.VIEW -d "http://10.0.2.2:8099/dark.html" >/dev/null; sleep 8
-for on in true false; do
-    sh_ logcat -b all -c; night secure --ez on $on; night car; for n in 1 2 3; do shot 3-$on-$n; done; sleep 4
-    sh_ dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'
-    echo "  notifications, relaunches and car mode:"; sh_ "logcat -b events,main,system -d -v time" | grep -E 'notification_enqueue|wm_relaunch|am_relaunch|CAR_MODE|CarMode|UiModeManager|wm_create_activity' | cut -c1-220 | head -30 | sed 's/^/     /'
-done
-echo "== 4 a car mode of the user or another app stays"; sh_ cmd uimode car yes; night secure; night car; sh_ dumpsys uimode | grep -E 'mCarModeEnabled'; sh_ cmd uimode car no; look "end"
+cat > /tmp/page/dark.html <<'H'
+<!doctype html><meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width"><style>body{font:40px sans-serif}p::after{content:"LIGHT"}@media (prefers-color-scheme:dark){p::after{content:"DARK"}}</style><p id=p>The page is </p><input autofocus style="font:40px sans-serif"><script>setInterval(()=>document.title=(matchMedia("(prefers-color-scheme:dark)").matches?"now dark ":"now light ")+document.querySelector("input").value,300)</script>
+H
+sh_ pm grant $APP android.permission.WRITE_SECURE_SETTINGS; night secure --ez on false; night car
+sh_ 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome'
+texts() { sh_ uiautomator dump /sdcard/ui.xml >/dev/null; sh_ cat /sdcard/ui.xml | grep -oE '(text|content-desc)="[^"]*(Halbfertig|now |The page|LIGHT|DARK)[^"]*"' | sort -u | tr '\n' ' '; }
+both() { # <name>: what stands there before, in the dark and light again
+    echo "  before: $(texts)"; shot "$1-0"
+    sh_ logcat -b events -c; night secure; night car; sleep 5; echo "  dark: $(texts)"; shot "$1-1"
+    night secure --ez on false; night car; sleep 5; echo "  light: $(texts)"; shot "$1-2"
+    sh_ "logcat -b events -d" | grep -E 'relaunch' | grep -v launcher | cut -c1-160 | head -4
+}
+echo "== a page with a half-typed text"
+sh_ am start -n com.android.chrome/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d "http://10.0.2.2:8099/dark.html" >/dev/null; sleep 14
+sh_ input tap 500 330; sleep 1; sh_ input text Halbfertig; sleep 2; both page
+echo "== a new contact with a half-typed name"
+sh_ am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact >/dev/null; sleep 8; shot contact-start
+at=$(sh_ uiautomator dump /sdcard/ui.xml >/dev/null; sh_ cat /sdcard/ui.xml | grep -oE '<node [^>]*EditText[^>]*>' | head -1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+echo "  field at: $at"; [ -z "$at" ] || sh_ input tap $at; sleep 1; sh_ input text Halbfertig; sleep 2; both contact
 exit 0
