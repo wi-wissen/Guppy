@@ -164,7 +164,7 @@ if check("sign-in", answer == "ok", answer):
     hook("settings")
     in_front = r"dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'"
     check("the page of the settings is open", until(lambda: "SettingsActivity" in shell(in_front)), shell(in_front))
-    hook("wallpaper", "--es id lilies")
+    hook("choose_picture", "--es id lilies")
     look = ROOT / ".guppy.json"
     check("a choice is stored on the drive", until(lambda: look.exists() and '"lilies"' in look.read_text()), sorted(p.name for p in ROOT.iterdir()))
     check("and not in the file of Goldfish OS", "lilies" not in (ROOT / ".goldfish.json").read_text(), (ROOT / ".goldfish.json").read_text())

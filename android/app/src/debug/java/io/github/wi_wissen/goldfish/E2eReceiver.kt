@@ -106,7 +106,7 @@ class E2eReceiver : BroadcastReceiver() {
             "sign_out" -> return if (graph.files.signOut()) null else "busy"
             "look" -> return graph.files.look.value?.let { "${it.account.style} ${it.wallpaper}" }
             "settings" -> graph.context.startActivity(Intent(graph.context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            "wallpaper" -> graph.look.change { it.withWallpaper(intent.getStringExtra("id")!!) }
+            "choose_picture" -> graph.look.change { it.withWallpaper(intent.getStringExtra("id")!!) }
             // The picture behind the apps, and the colour Android takes from it for them (from Android 12 on).
             "theme" -> return "${graph.state.systemWallpaper} " +
                 if (Build.VERSION.SDK_INT >= 31) "%08x".format(graph.context.getColor(android.R.color.system_accent1_500)) else "-"
