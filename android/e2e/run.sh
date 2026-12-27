@@ -25,7 +25,7 @@ check() { local name=$1; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else b
 # What was in front and what the app wrote, because nobody can look at the emulator afterwards.
 explain() {
     sh_ dumpsys activity activities | grep -E -A2 'ResumedActivity|mLockTaskModeTasks' | grep -v rootWasReset | head -9 | sed 's/^ */      | /'
-    sh_ "logcat -d -v time -s Guppy:* GuppyE2e:* AndroidRuntime:E ActivityTaskManager:E LockTaskController:* MediaProjectionManagerService:* MediaProjectionPermissionActivity:* ActivityManager:I" | grep -vE "ActivityManager.*(Start proc|Background|Slow|START|Flag|Displayed)" | grep -vE "beginning of" | tail -40 | cut -c1-260 | sed 's/^/      > /'
+    sh_ "logcat -d -v time -s Guppy:* GuppyE2e:* AndroidRuntime:E ActivityTaskManager:I LockTaskController:* MediaProjectionManagerService:* MediaProjectionPermissionActivity:* ActivityManager:I" | grep -vE "ActivityManager.*(Start proc|Background|Slow|START|Flag|Displayed)" | grep -vE "beginning of" | grep -vE 'ProcessObserver|frozen apps|E2eReceiver|BIND_PLAY' | tail -60 | cut -c1-260 | sed 's/^/      > /'
 }
 # has <name> <text> <regular expression>
 has() { if grep -Eq -- "$3" <<<"$2"; then ok "$1"; else bad "$1" "no match for /$3/ in: $(head -c 600 <<<"$2")"; fi; }
@@ -53,6 +53,7 @@ top() { sh_ dumpsys activity activities | grep -E 'topResumedActivity|mResumedAc
 until_() { local end=$((SECONDS + $1)); shift; while ! "$@"; do [ $SECONDS -lt $end ] || return 1; sleep 2; done; }
 
 on_top() { top | grep -q "$1"; }
+has_focus() { sh_ dumpsys window | grep -E "mCurrentFocus=.*$1" >/dev/null; }
 answers() { [ -n "$(state)" ]; }
 reset_done() {
     local s; s=$(state)
@@ -155,9 +156,10 @@ echo '{"version": 1, "wifi": {"ssid": "AndroidWifi", "password": ""}}' | send ne
 printf '{"version": 1, "kiosk": {"enabled": false, "packages": ["%s"]}}' "$VICTIM" | send android.json
 ssh-keygen -q -t ed25519 -N '' -C goldfish-classroom -f "$KEYS/school"
 python3 -c 'import json,sys; print(json.dumps({"version": 1, "private_key": open(sys.argv[1]).read()}))' "$KEYS/school" | send classroom.json
+echo '{"version": 1, "services": [{"name": "E2E", "drives": [{"name": "E2E", "url": "dav://10.0.2.2:8765/", "personal": true}]}]}' | send netdrives.json
 has "an unknown name is refused" "$(echo x | send other.json 2>&1)" 'Exception|rror'
 answer=$(status)
-for file in device admin network android classroom; do has "$file.json is accepted" "$answer" "\"$file.json\":\{\"ok\":true"; done
+for file in device admin network android classroom netdrives; do has "$file.json is accepted" "$answer" "\"$file.json\":\{\"ok\":true"; done
 sh_ am start -n $APP/.HomeActivity >/dev/null; sleep 4; shot 01-setup
 
 traces() {
@@ -175,6 +177,22 @@ traces_gone() {
     local s; s=$(state)
     has "$1: every step worked" "$(field "$s" reset_failures)" '^\[\]$'
     [ "$(field "$s" reset_failures)" = "[]" ] || explain
+}
+
+# A new session begins with the sign-in of "Meine Dateien".
+to_start_screen() {
+    check "the sign-in is offered" until_ 30 on_top FilesActivity
+    until_ 20 has_focus FilesActivity # before that a touch is lost on a slow emulator
+    sh_ input tap 20 400 # somebody is there; without a touch it would open again shortly after the start
+    sleep 1
+    sh_ input keyevent HOME
+    check "start screen in front" until_ 30 on_top HomeActivity
+    # Android's own lock screen may come late; it would stand between the pupil and the tablet.
+    check "no lock screen of Android" no_keyguard
+}
+no_keyguard() {
+    local said; said=$(sh_ "dumpsys window; dumpsys activity activities" | grep -oE '(is|m)KeyguardShowing=[a-z]+' | sort -u)
+    [ -n "$said" ] && ! grep -q '=true' <<<"$said"
 }
 
 say "Finish"
@@ -196,7 +214,7 @@ has "every rule was accepted" "$(field "$s" policy_failures)" '^\[\]$'
 has "only the opened USB rule is missing" "$(field "$s" missing_rules)" "^\['no_debugging_features'\]$"
 hasnot "the status is closed" "$(status)" '"protocol"'
 has "the finish is closed" "$(finish)" 'result=0'
-check "start screen in front" until_ 30 on_top HomeActivity
+to_start_screen
 sleep 3; shot 03-start
 
 if [ "${GUPPY_ONLY:-}" = internet-block ]; then
@@ -243,6 +261,19 @@ sleep 2; do_ unlock >/dev/null
 check "the app comes back" until_ 20 on_top "$VICTIM"
 sh_ input keyevent HOME
 
+say "Lock while a page of this app is open"
+# Where lock task mode began decides who can end it, so several times.
+for _ in 1 2 3; do
+    sh_ am start -n $APP/.FilesActivity >/dev/null
+    until_ 20 on_top FilesActivity
+    do_ lock >/dev/null
+    check "lock page in front of \"Meine Dateien\"" until_ 20 locked
+    do_ unlock >/dev/null
+    check "lifted" until_ 20 unlocked
+done
+sleep 2
+check "start screen in front" on_top HomeActivity
+
 say "Kiosk"
 do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null
 kiosk_on() { [ "$(field "$(state)" lock_task)" = 1 ]; }
@@ -265,6 +296,18 @@ do_ reset >/dev/null; sleep 1
 reset_again() { [ "$(field "$(state)" reset_time)" != "$before" ] && reset_done; }
 check "ran" until_ 180 reset_again
 traces_gone "on demand"
+to_start_screen
+
+say "Reset while the class is locked"
+do_ lock >/dev/null
+check "lock page in front" until_ 20 locked
+before=$(field "$(state)" reset_time)
+do_ reset >/dev/null; sleep 1
+check "ran" until_ 180 reset_again
+check "still locked" until_ 20 locked
+do_ unlock >/dev/null
+check "lifted" until_ 20 unlocked
+to_start_screen
 
 say "The app dies in every reset"
 do_ crashed_resets >/dev/null
@@ -277,9 +320,17 @@ sleep 2; shot 05-stuck
 sh_ input keyevent HOME; sh_ input keyevent BACK
 sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 3
 check "still closed after home, back and settings" stuck
+do_ repair >/dev/null
+free_for_admin() { on_top AdminActivity && [ "$(field "$(state)" lock_task)" = 0 ]; }
+check "opens for an admin" until_ 30 free_for_admin
+sh_ am start -a android.settings.SETTINGS >/dev/null
+check "who can open Android's settings" until_ 20 on_top settings
+sh_ input keyevent HOME
+check "and is closed again afterwards" until_ 20 stuck
 do_ reset >/dev/null
 check "a reset that works opens it" until_ 180 kiosk_off
 check "and is complete" until_ 60 reset_done
+to_start_screen
 
 no_crash "before the restart"
 
@@ -301,7 +352,7 @@ has "configuration still there" "$(field "$s" name)" '^e2e-01$'
 accessible() { [ "$(field "$(state)" accessibility)" = True ]; }
 check "accessibility service is connected without a touch" until_ 60 accessible
 alive_since
-check "start screen in front" until_ 30 on_top HomeActivity
+to_start_screen
 sleep 2; shot 06-after-restart
 taken=$(do_ capture)
 has "a picture of the screen without a question" "$taken" '^true$'
@@ -320,6 +371,9 @@ with_python() {
     failed=$((failed + wrong))
     [ "$wrong" -eq 0 ] || explain
 }
+
+say "Meine Dateien"
+with_python files.py
 
 say "Classroom, after the restart"
 adb forward tcp:47100 tcp:47100 >/dev/null

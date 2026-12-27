@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- The device owner grants it to itself. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <!-- Empties the shared storage at the reset. Granted by the installer. -->
@@ -42,7 +44,8 @@
         android:label="@string/app_name"
         android:resizeableActivity="true"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Guppy">
+        android:theme="@style/Theme.Guppy"
+        android:usesCleartextTraffic="true">
 
         <activity
             android:name=".HomeActivity"
@@ -80,6 +83,40 @@
             android:launchMode="singleTask"
             android:taskAffinity="io.github.wi_wissen.goldfish.classroom"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".FilesActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="false"
+            android:label="@string/files_title"
+            android:launchMode="singleTask"
+            android:taskAffinity="io.github.wi_wissen.goldfish.files"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".SaveActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/files_save"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+        <provider
+            android:name=".files.DriveDocumentsProvider"
+            android:authorities="io.github.wi_wissen.goldfish.files"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
 
         <!-- Device owner -->
         <receiver

@@ -26,6 +26,10 @@ import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
+import io.github.wi_wissen.goldfish.config.AccountLook
+import io.github.wi_wissen.goldfish.drives.DriveFactory
+import io.github.wi_wissen.goldfish.files.FilesController
+import io.github.wi_wissen.goldfish.files.Wallpapers
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
@@ -48,10 +52,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Builds the parts of the app once per process and connects them. */
@@ -59,6 +65,7 @@ class AppGraph(
     val context: Context,
     val control: DeviceControl = AndroidDeviceControl(context),
     box: SecretBox = AesGcmBox.androidKeystore("guppy"),
+    drives: DriveFactory? = null,
 ) {
     val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
@@ -83,7 +90,7 @@ class AppGraph(
     private val resetSteps = ResetSteps(
         control = control,
         settings = config::settings,
-        wallpaper = { config.wallpaper.takeIf(File::isFile) },
+        wallpaper = ::schoolWallpaper,
         alsoEmptied = catalog::emptiedPackages,
         storage = SharedStorage(Environment.getExternalStorageDirectory()) {
             Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED && Environment.isExternalStorageManager()
@@ -91,15 +98,19 @@ class AppGraph(
         removeScreenLock = policies::removeScreenLock,
         ownPackage = context.packageName,
     )
+    /** The tablet was emptied. The start screen begins the new session, even if it opens only after the reset. */
+    val newSession = MutableStateFlow(false)
     val reset = ResetController(
         scope = scope,
         state = state,
         runner = ResetRunner(resetSteps.all()),
         bootCount = ::bootCount,
         prepare = {
+            files.end()
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome()
         },
+        afterwards = { newSession.value = true },
     )
     val packages = AndroidPackages(context, policies)
     val updater = AppUpdater(
@@ -115,6 +126,7 @@ class AppGraph(
     val capture = ScreenCapture(context)
     val pupil = PupilController(context, this)
     val teacher = TeacherController(context, this)
+    val files = drives?.let { FilesController(context, this, it) } ?: FilesController(context, this)
     val deviceTest = DeviceTest(context, this)
 
     private val started = AtomicBoolean(false)
@@ -187,6 +199,7 @@ class AppGraph(
     fun removeManagement() {
         pupil.stop()
         teacher.end()
+        files.end()
         blocks.liftAll()
         kiosk.stop()
         reset.forget()
@@ -226,6 +239,28 @@ class AppGraph(
             secureSettings = context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) ==
                 PackageManager.PERMISSION_GRANTED,
         )
+    }
+
+    /** The picture behind the start screen: the person's choice, else the school's, else none. */
+    fun wallpaper(): File? {
+        val chosen = files.look.value?.wallpaper
+        return if (chosen == null || chosen == AccountLook.SCHOOL_WALLPAPER) schoolWallpaper() else picture(chosen)
+    }
+
+    private fun schoolWallpaper(): File? = config.wallpaper.takeIf(File::isFile)
+        ?: config.settings()?.desktop?.appearance?.wallpaper?.takeIf { it in Wallpapers.IDS }?.let(::picture)
+
+    /** Android's wallpaper wants a file, so a picture that comes with the app is unpacked once. */
+    private fun picture(id: String): File? {
+        val file = File(context.filesDir, "wallpaper-$id.webp")
+        if (file.isFile) return file
+        return try {
+            val temporary = File(context.filesDir, "wallpaper.part")
+            context.assets.open("wallpapers/$id.webp").use { input -> temporary.outputStream().use(input::copyTo) }
+            file.takeIf { temporary.renameTo(it) }
+        } catch (_: IOException) {
+            null
+        }
     }
 
     /** Counts the starts of the tablet since its last factory reset. */
@@ -270,6 +305,22 @@ class AppGraph(
         if (showing) rememberApp()
         kiosk.setShowing(showing)
         if (showing) showHome()
+    }
+
+    enum class Repair { NONE, ASKED, OPEN }
+
+    /** An admin has signed in on a tablet that stays closed because its reset does not work. */
+    val repair = MutableStateFlow(Repair.NONE)
+
+    /**
+     * To repair the tablet the admin may need Android's settings, and those open only outside of the lock task mode.
+     * Only the home screen can end that, and it closes the page of the admin with it: so the home screen comes to the
+     * front, ends the mode and opens the page again. It closes the tablet as soon as somebody comes back to it.
+     */
+    fun startRepair() {
+        if (!kiosk.screen.value.covered) return
+        repair.value = Repair.ASKED
+        showHome()
     }
 
     companion object {

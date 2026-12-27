@@ -1,0 +1,14 @@
+# Wallpaper credits
+
+The selection of Goldfish OS (`config/wallpapers/`), scaled down. Photos from Unsplash under the
+[Unsplash License](https://unsplash.com/license), not under the licence of this repository.
+
+| File | Name (German, English) | Photo | Source |
+|---|---|---|---|
+| `beach.webp` | Strand, Beach | [Sean Oulashin](https://unsplash.com/@oulashin) | https://unsplash.com/photos/KMn4VEeEPR8 |
+| `mountains-sunset.webp` | Berge im Abendlicht, Mountains at sunset | [Emma Swoboda](https://unsplash.com/@emmakphoto) | https://unsplash.com/photos/rJQZ1yYo-pg |
+| `elephant.webp` | Elefant, Elephant | [Rohit Varma](https://unsplash.com/@rohit_varma) | https://unsplash.com/photos/fMie92h_Hg0 |
+| `kitten.webp` | Kätzchen, Kitten | [Andriyko Podilnyk](https://unsplash.com/@andriyko) | https://unsplash.com/photos/RCfi7vgJjUY |
+| `mountains-stars.webp` | Sternenhimmel, Starry sky | [Benjamin Voros](https://unsplash.com/@vorosbenisop) | https://unsplash.com/photos/phIFdC6lA4E |
+| `flowers.webp` | Blumen, Flowers | [Roma Kaiuk](https://unsplash.com/@roma_kaiuk) | https://unsplash.com/photos/YQLoeZEXC2U |
+| `jellyfish.webp` | Quallen, Jellyfish | [Florian Olivo](https://unsplash.com/@florianolv) | https://unsplash.com/photos/QP-6IYWN1Rg |

@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""A WebDAV server and the checks of "Meine Dateien" for the emulator test.
+
+    files.py      (called by run.sh; netdrives.json must name dav://10.0.2.2:8765/)
+
+Prints "ok" and "FAIL" lines as run.sh does. Only the standard library is needed.
+"""
+import base64
+import email.utils
+import hashlib
+import http.server
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.parse
+
+APP = "io.github.wi_wissen.goldfish"
+PORT = 8765
+USER, PASSWORD = "mia", "drive-password"
+ROOT = pathlib.Path(tempfile.mkdtemp(prefix="guppy-dav-"))
+signed_in = 0
+root = "0:"
+
+
+class Dav(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *_):
+        pass
+
+    def path_of(self, address):
+        names = [n for n in urllib.parse.unquote(urllib.parse.urlsplit(address).path).split("/") if n]
+        assert ".." not in names
+        return ROOT.joinpath(*names)
+
+    def answer(self, code, body=b"", **headers):
+        self.send_response(code)
+        for name, value in headers.items():
+            self.send_header(name.replace("_", "-"), value)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def tag(self, path):
+        return '"' + hashlib.sha256(path.read_bytes()).hexdigest()[:16] + '"'
+
+    def handle_one(self):
+        global signed_in
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        wanted = "Basic " + base64.b64encode(f"{USER}:{PASSWORD}".encode()).decode()
+        if self.headers.get("Authorization") != wanted:
+            return self.answer(401, WWW_Authenticate='Basic realm="e2e"')
+        signed_in += 1
+        path = self.path_of(self.path)
+        if self.command == "PUT":
+            if self.headers.get("If-None-Match") == "*" and path.exists():
+                return self.answer(412)
+            match = self.headers.get("If-Match")
+            if match and (not path.exists() or match != self.tag(path)):
+                return self.answer(412)
+            path.write_bytes(body)
+            return self.answer(201)
+        if self.command == "MKCOL":
+            path.mkdir()
+            return self.answer(201)
+        if not path.exists():
+            return self.answer(404)
+        if self.command == "PROPFIND":
+            shown = [path] + (sorted(path.iterdir()) if path.is_dir() and self.headers.get("Depth") == "1" else [])
+            return self.answer(207, ('<?xml version="1.0"?><multistatus xmlns="DAV:">' + "".join(map(self.entry, shown)) + "</multistatus>").encode(),
+                               Content_Type="application/xml")
+        if self.command == "GET":
+            data, start = path.read_bytes(), 0
+            wanted_range = self.headers.get("Range", "")
+            if wanted_range.startswith("bytes="):
+                start = int(wanted_range[6:].split("-")[0])
+                return self.answer(206, data[start:], Content_Range=f"bytes {start}-{len(data) - 1}/{len(data)}", ETag=self.tag(path))
+            return self.answer(200, data, ETag=self.tag(path))
+        if self.command == "DELETE":
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+            return self.answer(204)
+        if self.command == "MOVE":
+            path.rename(self.path_of(self.headers["Destination"]))
+            return self.answer(201)
+        return self.answer(405)
+
+    do_GET = do_PUT = do_PROPFIND = do_MKCOL = do_DELETE = do_MOVE = handle_one
+
+    def entry(self, path):
+        href = "/" + urllib.parse.quote(str(path.relative_to(ROOT)).removeprefix("."))
+        date = email.utils.formatdate(path.stat().st_mtime, usegmt=True)
+        kind = "<resourcetype><collection/></resourcetype>" if path.is_dir() else \
+            f"<resourcetype/><getcontentlength>{path.stat().st_size}</getcontentlength><getetag>{self.tag(path)}</getetag>"
+        return (f"<response><href>{href}</href><propstat><prop>{kind}<getlastmodified>{date}</getlastmodified></prop>"
+                "<status>HTTP/1.1 200 OK</status></propstat></response>")
+
+
+def check(name, good, detail=""):
+    print(f"ok    {name}" if good else f"FAIL  {name}\n      {str(detail)[:500]}", flush=True)
+    return good
+
+
+def shell(command):
+    done = subprocess.run(["adb", "shell", command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=90)
+    return done.stdout.decode(errors="replace").replace("\r", "")
+
+
+def hook(command, extras=""):
+    text = shell(f"am broadcast -n {APP}/.E2eReceiver --es do {command} {extras}")
+    return text[text.index('data="') + 6:text.rindex('"')] if 'data="' in text else text
+
+
+def until(condition, seconds=20):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if condition():
+            return True
+        time.sleep(0.5)
+    return False
+
+
+def document(path):
+    # The id of the drive changes with every sign-in.
+    return f"content://{APP}.files/document/" + urllib.parse.quote(root + path, safe="")
+
+
+ROADS = f"content query --uri content://{APP}.files/root"
+big = bytes(range(256)) * 12_000                  # 3 MB, read in pieces
+(ROOT / "Aufsatz.txt").write_text("vom Laptop\n")
+(ROOT / "Physik").mkdir()
+(ROOT / "Physik" / "Bild.bin").write_bytes(big)
+(ROOT / ".goldfish.json").write_text('{"style": "dark", "wallpaper": "beach"}')
+threading.Thread(target=http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Dav).serve_forever, daemon=True).start()
+
+check("nobody is signed in, no drive is shown", "No result" in shell(ROADS), shell(ROADS))
+answer = hook("sign_in", f"--es user {USER} --es password wrong")
+check("a wrong password is refused", answer == "SIGN_IN", answer)
+answer = hook("sign_in", f"--es user {USER} --es password {PASSWORD}")
+if check("sign-in", answer == "ok", answer):
+    roots = shell(ROADS)
+    root = (re.search(r"document_id=([^,\s]*)", roots) or [None, "0:"])[1]
+    check("the drive is in the file dialog", "title=E2E" in roots, roots)
+    listing = shell(f"content query --uri {document('')}/children")
+    check("with its files, without hidden ones", "Aufsatz.txt" in listing and "Physik" in listing and ".goldfish" not in listing, listing)
+    text = shell(f"content read --uri '{document('Aufsatz.txt')}'")
+    check("the file from the laptop opens", text == "vom Laptop\n", text)
+    summed = shell(f"content read --uri '{document('Physik/Bild.bin')}' | sha256sum")
+    check("a large file arrives complete", hashlib.sha256(big).hexdigest() in summed, summed)
+    shell(f"echo 'vom Tablet' | content write --uri '{document('Aufsatz.txt')}'")
+    check("the change is on the drive", until(lambda: (ROOT / "Aufsatz.txt").read_text() == "vom Tablet\n"), (ROOT / "Aufsatz.txt").read_text())
+    check("appearance of the person", hook("look") == "DARK beach", hook("look"))
+    answer = hook("sign_out")
+    check("sign-out", answer == "ok", answer)
+    check("the drive is gone", "No result" in shell(ROADS), shell(ROADS))
+    text = shell(f"content read --uri '{document('Aufsatz.txt')}'")
+    check("and its files are closed", "vom Tablet" not in text, text)
+    answer = hook("sign_in", f"--es user {USER} --es password {PASSWORD}")
+    text = shell(f"content read --uri '{document('Aufsatz.txt')}'")
+    check("the old address stays closed after the next sign-in", answer == "ok" and "vom Tablet" not in text, answer + text)
+    hook("sign_out")
+    left = shell(f"grep -rl 'vom Tablet\\|{PASSWORD}' /data/data/{APP} /data/user_de/0/{APP} /sdcard 2>/dev/null")
+    check("nothing of it is left on the tablet", left.strip() == "", left)
+shutil.rmtree(ROOT)

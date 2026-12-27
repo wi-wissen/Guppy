@@ -21,13 +21,11 @@ import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.Problem
 import io.github.wi_wissen.goldfish.devicetest.TestItem
-import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.store.AdminAuth
 import io.github.wi_wissen.goldfish.ui.AdminActions
 import io.github.wi_wissen.goldfish.ui.AdminScreen
 import io.github.wi_wissen.goldfish.ui.AdminState
 import io.github.wi_wissen.goldfish.ui.AppRow
-import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.KioskChoice
 import io.github.wi_wissen.goldfish.ui.LoginMessage
 import io.github.wi_wissen.goldfish.ui.LoginScreen
@@ -54,7 +52,7 @@ class AdminActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
-        followScreenRule()
+        open.value = graph.repair.value == AppGraph.Repair.OPEN
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(graph.updater.status, graph.kiosk.screen, open, reload) { _, _, isOpen, _ -> isOpen }
@@ -62,7 +60,7 @@ class AdminActivity : ComponentActivity() {
             }
         }
         setContent {
-            GuppyTheme {
+            SchoolTheme {
                 val isOpen by open.collectAsStateWithLifecycle()
                 val current by state.collectAsStateWithLifecycle()
                 if (isOpen) AdminScreen(current, actions) else Login()
@@ -109,9 +107,8 @@ class AdminActivity : ComponentActivity() {
             run {
                 when (withContext(Dispatchers.Default) { graph.auth.check(password) }) {
                     AdminAuth.Result.Ok -> {
-                        // To repair a tablet that does not open, the admin may need Android's settings.
-                        graph.kiosk.setCovered(false)
                         open.value = true
+                        graph.startRepair()
                     }
                     AdminAuth.Result.Wrong -> message = LoginMessage.Wrong
                     is AdminAuth.Result.Wait -> message = LoginMessage.Wait("…")

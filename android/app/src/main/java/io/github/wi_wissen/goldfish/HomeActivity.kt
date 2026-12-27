@@ -27,11 +27,12 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.kiosk.followScreenRule
+import io.github.wi_wissen.goldfish.kiosk.isPinned
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
-import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.LockScreen
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
 import io.github.wi_wissen.goldfish.ui.ShownScreen
@@ -54,8 +55,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 /** The home screen of the tablet: start screen, cover while resetting, or "not set up yet". */
@@ -77,13 +80,18 @@ class HomeActivity : ComponentActivity() {
         if (isHome) followScreenRule()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                // The admin may have opened a tablet that is closed because its reset failed.
-                graph.reset.status.collect { graph.kiosk.setCovered(it !is ResetState.Idle) }
+                // Somebody is back from the repair.
+                graph.repair.compareAndSet(AppGraph.Repair.OPEN, AppGraph.Repair.NONE)
+                combine(graph.reset.status, graph.repair) { status, repair -> Pair(status !is ResetState.Idle, repair) }
+                    .collectLatest { (closed, repair) ->
+                        graph.kiosk.setCovered(closed && repair == AppGraph.Repair.NONE)
+                        if (repair == AppGraph.Repair.ASKED) openForRepair()
+                    }
             }
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, graph.blocks.active, changes()) { reset, _, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.files.look), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest {
                         if (graph.state.finished && !isHome) {
                             graph.showHome()
@@ -97,9 +105,24 @@ class HomeActivity : ComponentActivity() {
         lifecycleScope.launch {
             // What was copied must not reach the next pupil. Only the app in front may empty this.
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                graph.reset.status.first { it is ResetState.Running }
-                graph.reset.status.first { it is ResetState.Idle }
-                runCatching { getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
+                graph.newSession.collect { isNew ->
+                    if (!isNew) return@collect
+                    runCatching { getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
+                    // A new session begins as in Goldfish OS: with the sign-in, which can be skipped.
+                    // A class that was locked meanwhile gets it after the lock.
+                    var rule: ScreenRule
+                    do {
+                        rule = graph.kiosk.screen.first { !it.covered && !it.held }
+                        delay(300) // lock task mode ends first
+                    } while (graph.kiosk.screen.value != rule)
+                    if (graph.files.services.isEmpty() || rule.pinned) {
+                        graph.newSession.value = false
+                    } else {
+                        // The page itself says when somebody has seen it: shortly after the start Android may open
+                        // the start screen once more, on top of it.
+                        startActivity(Intent(this@HomeActivity, FilesActivity::class.java))
+                    }
+                }
             }
         }
         lifecycleScope.launch {
@@ -125,7 +148,7 @@ class HomeActivity : ComponentActivity() {
             val teacher by (pupil?.shown ?: NOTHING).collectAsStateWithLifecycle()
             // The teacher's screen stands above the lock page.
             val picture = teacher?.takeIf { rule.showing && it.mode == ShowMode.FULLSCREEN }
-            GuppyTheme {
+            SchoolTheme {
                 val shown = current
                 when {
                     reset is ResetState.Running -> CoverScreen(reset as ResetState.Running)
@@ -154,10 +177,20 @@ class HomeActivity : ComponentActivity() {
         reset = { graph.reset.start() },
         admin = ::openAdmin,
         classroom = { startActivity(Intent(this, TeacherActivity::class.java)) },
+        files = { startActivity(Intent(this, FilesActivity::class.java)) },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
     )
 
     private fun failed() = Toast.makeText(this, R.string.start_app_failed, Toast.LENGTH_SHORT).show()
+
+    private suspend fun openForRepair() {
+        val free = withTimeoutOrNull(REPAIR_MS) {
+            while (isPinned()) delay(100)
+            true
+        }
+        graph.repair.value = if (free == true) AppGraph.Repair.OPEN else AppGraph.Repair.NONE
+        openAdmin()
+    }
 
     private fun openAdmin() = startActivity(Intent(this, AdminActivity::class.java))
 
@@ -209,8 +242,10 @@ class HomeActivity : ComponentActivity() {
                 kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
                 lockMissing = teacher && !graph.control.isScreenLockSet,
                 classroom = graph.teacher.isAvailable,
+                files = settings.netdrives != null,
+                user = graph.files.session.value?.user,
                 blocks = graph.blocks.active.value,
-                wallpaper = wallpaper(graph.config.wallpaper),
+                wallpaper = graph.wallpaper()?.let(::wallpaper),
             ),
         )
     }
@@ -220,11 +255,11 @@ class HomeActivity : ComponentActivity() {
     private fun icon(name: String, draw: () -> android.graphics.Bitmap): ImageBitmap =
         icons.getOrPut(name) { draw().asImageBitmap() }
 
-    private var picture: Pair<Long, ImageBitmap?>? = null
+    private var picture: Pair<String, ImageBitmap?>? = null
 
     /** Decoded once and no larger than the screen needs. */
     private fun wallpaper(file: File): ImageBitmap? {
-        val stamp = file.lastModified()
+        val stamp = file.path + file.lastModified()
         picture?.let { if (it.first == stamp) return it.second }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
@@ -239,6 +274,7 @@ class HomeActivity : ComponentActivity() {
 
     private companion object {
         const val ICON = 192
+        const val REPAIR_MS = 10_000L
         val NOTHING = MutableStateFlow<ShownPicture?>(null)
     }
 }

@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish.admin
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.app.WallpaperManager
@@ -70,6 +71,17 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
             Intent("com.google.android.gms.auth.FRP_CONFIG_CHANGED").setPackage("com.google.android.gms"),
         )
         return if (policy == null) FactoryResetProtection.NO_ACCOUNTS else FactoryResetProtection.ACTIVE
+    }
+
+    override fun allowOwnNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val granted = dpm.setPermissionGrantState(
+            admin,
+            context.packageName,
+            Manifest.permission.POST_NOTIFICATIONS,
+            DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED,
+        )
+        check(granted) { "not granted" }
     }
 
     override fun setAsHome(active: Boolean) {
@@ -241,14 +253,20 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         // As always-on VPN Android starts the service itself, without a question. No lockdown: with
         // it the school network would be cut off as well.
         dpm.setAlwaysOnVpnPackage(admin, if (blocked) context.packageName else null, false)
-        if (blocked) return InternetProbe.await(VPN_TIMEOUT_MS).also { if (!it) Log.w("Guppy", "the internet block does not take effect") }
+        if (blocked) return (InternetProbe.await(VPN_TIMEOUT_MS) && !leadsThroughProxy()).also { if (!it) Log.w("Guppy", "the internet block does not take effect") }
         context.stopService(Intent(context, InternetBlockService::class.java))
         val end = SystemClock.elapsedRealtime() + VPN_TIMEOUT_MS
         while (leadsThroughVpn() && SystemClock.elapsedRealtime() < end) Thread.sleep(50)
         return leadsThroughVpn()
     }
 
-    override fun internetBlockHolds(): Boolean = InternetProbe.await(HOLDS_MS)
+    override fun internetBlockHolds(): Boolean = !leadsThroughProxy() && InternetProbe.await(HOLDS_MS)
+
+    /**
+     * The school network stays open, and so does a web proxy in it. What counts is the proxy Android gives to the apps
+     * at this moment; one that is set in an app itself cannot be seen from here.
+     */
+    private fun leadsThroughProxy(): Boolean = context.getSystemService(ConnectivityManager::class.java).defaultProxy != null
 
     override fun onInternetBlockLost(action: () -> Unit) {
         val vpn = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_VPN)
