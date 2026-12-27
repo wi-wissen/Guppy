@@ -1,4 +1,4 @@
-name: Browser functions
+name: Titanium and the others
 on:
   push:
     branches: [claude/web-tmp-starts]
@@ -40,11 +40,12 @@ jobs:
     name: Emulator (${{ matrix.image }})
     needs: app
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 110
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
-        image: ["30", "36"]
+        image: ["36", "30"]
         try: [1]
     env:
       GUPPY_API: 37
@@ -64,6 +65,19 @@ jobs:
           pip install --quiet websocket-client
           curl -fsSL -o "$RUNNER_TEMP/brave.apk" https://github.com/brave/brave-browser/releases/latest/download/BraveMonox64.apk
           echo "BRAVE_APK=$RUNNER_TEMP/brave.apk" >> "$GITHUB_ENV"
+      - name: Titanium's releases, sizes and signers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          R=repos/jqssun/android-titanium-browser/releases
+          gh api "$R?per_page=12" --jq '.[]|"\(.tag_name) \(.published_at) \(.author.login) " + ([.assets[]|"\(.name) \(.size) \(.digest)"]|join(" | "))'
+          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1); AAPT=$(dirname "$SIGNER")/aapt2
+          for i in 0 11; do for abi in arm64-v8a armeabi-v7a; do
+            u=$(gh api "$R?per_page=12" --jq ".[$i].assets[]|select(.name|endswith(\"$abi.apk\"))|.browser_download_url"); f="$RUNNER_TEMP/t-$i-$abi.apk"
+            curl -fsSL -o "$f" "$u"; echo "$u"; "$SIGNER" verify --min-sdk-version 30 --print-certs "$f" | grep -i SHA-256
+            "$AAPT" dump badging "$f" | grep -E "^package|dkVersion|native-code"
+          done; done
+          echo "TITANIUM_APK=$RUNNER_TEMP/t-0-arm64-v8a.apk" >> "$GITHUB_ENV"
       - name: Allow KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
@@ -85,7 +99,9 @@ jobs:
           # Once with animations, as on a real tablet: Android shows some of its windows only then.
           disable-animations: ${{ matrix.try != 5 }}
           # Each line runs in a shell of its own; the second test also runs if the first one fails.
-          script: python3 tmp/webview_trial.py
+          script: |
+            timeout 3000 python3 tmp/titanium_trial.py
+            python3 tmp/webview_trial.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
