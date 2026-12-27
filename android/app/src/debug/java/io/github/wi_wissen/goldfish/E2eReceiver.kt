@@ -88,6 +88,14 @@ class E2eReceiver : BroadcastReceiver() {
                 }
                 return Runtime.getRuntime().run { "${(totalMemory() - freeMemory()) shr 20} of ${maxMemory() shr 20}" }
             }
+            "networks" -> { // as if the network had changed so many times
+                val pupil = graph.pupil.service.value ?: return "no classroom"
+                repeat(intent.getStringExtra("times")!!.toInt()) {
+                    pupil.networkChanged()
+                    delay(4)
+                }
+                return "ok"
+            }
             "repair" -> graph.startRepair() // as if an admin had signed in
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
