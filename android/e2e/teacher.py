@@ -347,6 +347,7 @@ check("what the keyboard remembers is gone", "No such file" in shell(f"ls {remem
 check("the reset has woken the keyboard", "keyboard has not come up" not in shell("logcat -d -s Guppy:*"))
 check("and closed it again", "mInputShown=true" not in shell("dumpsys input_method"))
 check("the same keyboard is chosen", shell("settings get secure default_input_method").split("/")[0].strip() == keyboard)
+check("the sign-in comes after it too", skip_sign_in(), said())
 check("start screen in front after it", until(lambda: on_top("HomeActivity")))
 answer = shell("locksettings clear --old 2580").strip()
 check("the screen lock cannot be taken away", "verified" in shell("locksettings verify --old 2580").lower(), answer)

@@ -3,7 +3,6 @@ package io.github.wi_wissen.goldfish
 import android.app.NotificationManager
 import android.database.Cursor
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
 import androidx.compose.runtime.Composable
@@ -12,7 +11,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.config.ConfigFile
@@ -40,6 +38,9 @@ import io.github.wi_wissen.goldfish.ui.ServiceChoice
 import io.github.wi_wissen.goldfish.ui.SignInScreen
 import io.github.wi_wissen.goldfish.ui.SignInState
 import io.github.wi_wissen.goldfish.ui.SignOutDialog
+import java.io.File
+import java.io.FileNotFoundException
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -58,9 +59,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import java.io.FileNotFoundException
-import java.util.concurrent.CountDownLatch
 
 /** A server in memory: address without scheme -> path -> content; null is a folder. */
 class FakeServer : DriveFactory {
@@ -717,11 +715,7 @@ class FilesTest {
         assertEquals("x.pdf", DriveDocumentsProvider.named("x.pdf", "application/pdf"))
     }
 
-    private fun shot(name: String, content: @Composable () -> Unit) {
-        compose.setContent { GuppyTheme(content = content) }
-        compose.waitForIdle()
-        captureScreenRoboImage("build/outputs/screenshots/$name.png")
-    }
+    private fun shot(name: String, content: @Composable () -> Unit) = compose.bothLooks(name.removeSuffix("-dark"), content)
 
     private val services = listOf(ServiceChoice("Schulserver", false), ServiceChoice("LernSax", true))
 

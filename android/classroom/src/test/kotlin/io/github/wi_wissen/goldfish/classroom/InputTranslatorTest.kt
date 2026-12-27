@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish.classroom
 
 import io.github.wi_wissen.goldfish.classroom.RemoteInput.Key
 import io.github.wi_wissen.goldfish.classroom.RemoteInput.LongPress
+import io.github.wi_wissen.goldfish.classroom.RemoteInput.Press
 import io.github.wi_wissen.goldfish.classroom.RemoteInput.Scroll
 import io.github.wi_wissen.goldfish.classroom.RemoteInput.Swipe
 import io.github.wi_wissen.goldfish.classroom.RemoteInput.Tap
@@ -22,19 +23,19 @@ class InputTranslatorTest {
     @Test
     fun `clicks, long presses, swipes and the wheel`() {
         input.pointer(1, 10, 20); now += 80; input.pointer(0, 12, 21)
-        got(Tap(10, 20))
+        got(Press(10, 20), Tap(10, 20))
         input.pointer(1, 10, 20); now += 700; input.pointer(0, 10, 20)
-        got(LongPress(10, 20))
+        got(Press(10, 20), LongPress(10, 20))
         input.pointer(4, 5, 6); input.pointer(0, 5, 6)
         got(LongPress(5, 6))
         input.pointer(1, 0, 0); now += 50; input.pointer(1, 50, 0); now += 50; input.pointer(0, 100, 0)
-        got(Swipe(listOf(Swipe.Point(0, 0, 0), Swipe.Point(50, 0, 50), Swipe.Point(100, 0, 100))))
+        got(Press(0, 0), Swipe(listOf(Swipe.Point(0, 0, 0), Swipe.Point(50, 0, 50), Swipe.Point(100, 0, 100))))
         input.pointer(16, 7, 8); input.pointer(0, 7, 8); input.pointer(8, 7, 8); input.pointer(0, 7, 8)
         got(Scroll(7, 8, 0, 1), Scroll(7, 8, 0, -1))
         input.pointer(1, 0, 0)
         repeat(10_000) { now++; input.pointer(1, it % 900, it % 700) }
         input.pointer(0, 33, 44)
-        val swipe = events.single() as Swipe
+        val swipe = events.filterNot { it is Press }.single() as Swipe
         assertTrue(swipe.points.size <= 201 && swipe.points.last() == Swipe.Point(33, 44, 10_000))
         assertTrue(swipe.points.zipWithNext().all { (a, b) -> a.atMs <= b.atMs })
     }
@@ -70,6 +71,6 @@ class InputTranslatorTest {
         input.reset()
         input.pointer(0, 300, 300)
         type('a'.code)
-        got(Text("a"))
+        got(Press(1, 1), Text("a")) // Press carries nothing out
     }
 }

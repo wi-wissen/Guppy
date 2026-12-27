@@ -94,6 +94,16 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: The reset also empties pupils' keyboards and the storage that apps share, and pupils' devices make no calls (#83 with #77). Emulator and school
   server three times on Android 11 and 16; red were known faults (#97, #121) and once Brave on Android 11, green when repeated, not explained (track F). The
   freeze seen once after a reset did not come back in six runs, its cause is unknown. The merged state has only unit tests until the run of `main`.
+- 2026-12-27: Remote control: a tap also counts in Android's file dialog (#58). All 31 jobs green on Android 11 and 16; the combination with #83, #106, #114 and
+  #115 is judged by the run of `main`.
+- 2026-12-27: The editor knows a kiosk of apps and websites, also of a single website (#91); the tablet's side is #93. Every job green on Android 11 and 16 but
+  two checks on 16: Google's launcher in front after a crash (#119).
+- 2026-12-27: The job "Emulator" runs in three parts side by side: rules, lessons, setups (#94). The longest takes about 13 instead of 18 minutes. Each part three
+  times on Android 11 and 16: 17 of 18 green, the red one is the known "the app comes back" (#128).
+- 2026-12-27: A tablet that nobody restarts looks for apps and settings once a day: idle, on the charger, in a network that costs nothing; after a week
+  without that on battery as well (#103). All 29 jobs green on Android 11 and 16. Not tested: a real night on a real tablet.
+- 2026-12-27: guppy.wi7.net is the only address of the website, the updates and the school server's source (#126). All jobs green on Android 11 and 16.
+  Not tested: an update from the real address. goldfish-os #8 has to be there before the first release.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
