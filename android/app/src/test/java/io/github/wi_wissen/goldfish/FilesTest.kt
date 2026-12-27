@@ -30,6 +30,7 @@ import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.files.Uploads
 import io.github.wi_wissen.goldfish.files.settled
+import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.FileRow
 import io.github.wi_wissen.goldfish.ui.FolderActions
 import io.github.wi_wissen.goldfish.ui.FolderScreen
@@ -38,7 +39,7 @@ import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.ServiceChoice
 import io.github.wi_wissen.goldfish.ui.SignInScreen
 import io.github.wi_wissen.goldfish.ui.SignInState
-import io.github.wi_wissen.goldfish.ui.SignedOutDialog
+import io.github.wi_wissen.goldfish.ui.SignOutDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -503,16 +504,81 @@ class FilesTest {
         assertNull(signIn())
         val next = again()
         assertTrue(next.cutOff.value)
-        assertTrue("told once", !again().cutOff.value)
+        assertTrue("until they sign in or the tablet is emptied", again().cutOff.value)
         runBlocking { next.leave() }
-        assertTrue("a reset forgets it", !next.cutOff.value)
+        assertTrue("a reset forgets it", !next.cutOff.value && !again().cutOff.value)
 
         assertNull(signIn())
-        assertTrue(runBlocking { graph.files.signOut() })
-        assertTrue("signed out on purpose", !again().cutOff.value)
+        val names = app.createDeviceProtectedStorageContext().getSharedPreferences("state", android.content.Context.MODE_PRIVATE).all.values.joinToString()
+        assertTrue("nobody can read who it was", "mia" !in names)
+        graph.blocks.set(Block.DRIVES, true, null)
+        until("locked drives end the sign-in") { graph.files.session.value == null }
+        assertTrue("and the person is told", graph.files.cutOff.value)
+    }
+
+    /** The storage of this test never gets ready, so a reset begins but does not end. */
+    private fun emptying(what: String) = until(what) { graph.reset.status.value is ResetState.Running && !graph.state.hasOwner && graph.files.session.value == null }
+
+    private fun signedIn() {
+        setUp()
+        graph.state.finished = true
+        graph.state.lastResetBoot = graph.bootCount()
         assertNull(signIn())
-        graph.state.signedInBoot = graph.bootCount() - 1
-        assertTrue("another person after a restart", !again().cutOff.value)
+    }
+
+    @Test
+    fun `signing out empties the tablet without a further question`() {
+        signedIn()
+        assertTrue(runBlocking { graph.signOut() })
+        emptying("after the sign-out")
+        assertTrue(!graph.files.cutOff.value && !graph.files.uploads.lost.value)
+    }
+
+    @Test
+    fun `a drive that takes too long leaves the person the choice`() {
+        signedIn()
+        graph.files.waitMs = 300
+        val never = CountDownLatch(1)
+        app.server.beforeWrite = { never.await() }
+        save("zu spät")
+        closeArrives()
+        assertTrue(!runBlocking { graph.signOut() })
+        assertEquals("mia", graph.files.session.value?.user)
+        assertTrue("nothing has happened", !graph.reset.isBootResetDue() && graph.reset.status.value is ResetState.Idle)
+        graph.signOutAnyway()
+        emptying("trotzdem trennen")
+        assertTrue("they have read it", !graph.files.uploads.lost.value)
+        never.countDown()
+    }
+
+    @Test
+    fun `whoever closes the page while signing out wants to leave`() {
+        signedIn()
+        graph.files.waitMs = 300
+        val never = CountDownLatch(1)
+        app.server.beforeWrite = { never.await() }
+        save("zu spät")
+        closeArrives()
+        runBlocking {
+            val page = launch(start = CoroutineStart.UNDISPATCHED) { graph.signOut() }
+            assertTrue("if the app dies now, the next start empties the tablet", graph.reset.isBootResetDue())
+            page.cancelAndJoin()
+        }
+        emptying("although the page is closed")
+        assertTrue("and what was lost is told", graph.files.uploads.lost.value)
+        never.countDown()
+    }
+
+    @Test
+    fun `nobody signs in on what somebody else has left`() {
+        signedIn()
+        graph.files.end() // cut off, not signed out
+        val again = runBlocking { graph.files.signIn(graph.files.services[0], " SCHULE\\Mia ", "right".toCharArray()) }
+        assertEquals("the same person goes on, however they type their name", SignInAnswer.Done, again)
+        graph.files.end()
+        val answer = runBlocking { graph.files.signIn(graph.files.services[0], "ben", "right".toCharArray()) }
+        assertEquals(R.string.files_other_person, (answer as SignInAnswer.Refused).text)
+        emptying("for the other person")
     }
 
     @Test
@@ -665,7 +731,7 @@ class FilesTest {
         )
     }
 
-    @Test fun signedOut() = shot("files-signed-out") { SignedOutDialog({}, {}) }
+    @Test fun signOutAsks() = shot("files-sign-out") { SignOutDialog({}, {}) }
 
     @Test
     fun signInSendsWhatWasTyped() {

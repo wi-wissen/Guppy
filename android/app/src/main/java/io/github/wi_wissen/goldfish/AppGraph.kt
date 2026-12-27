@@ -69,6 +69,8 @@ import io.github.wi_wissen.goldfish.store.ConfigEditor
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import io.github.wi_wissen.goldfish.store.SecretBox
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -211,7 +213,8 @@ class AppGraph(
         storage = SharedStorage(Environment.getExternalStorageDirectory()) {
             Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED && Environment.isExternalStorageManager()
         },
-        removeScreenLock = policies::removeScreenLock,
+        // A teacher tablet keeps the lock of the school.
+        removeScreenLock = { !isPupil() || policies.removeScreenLock() },
         ownPackage = context.packageName,
     )
     /** The tablet was emptied. The start screen begins the new session, even if it opens only after the reset. */
@@ -227,7 +230,8 @@ class AppGraph(
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome() // covers everything, then there is time for the last files
             files.leave()
-            look.forget()
+            look.forgetAll()
+            teacher.end() // the next one opens the classroom anew
             resetAids()
             desktop.choose(null)
             droppedApps.remove()
@@ -302,6 +306,32 @@ class AppGraph(
         desktop.start()
     }
 
+    /**
+     * "Abmelden", which the person has confirmed: waits for running transfers and then empties the tablet, on every
+     * role. False: files are still open, nothing has happened, and the person can wait or [signOutAnyway]. Whoever closes
+     * the page meanwhile has said that they are leaving, so then the tablet is emptied in any case.
+     */
+    suspend fun signOut(): Boolean {
+        reset.announce()
+        val work = scope.async { files.signOut().also { if (it) reset.start() } } // at once, not when the page has time
+        try {
+            return work.await().also { if (!it) reset.withdraw() }
+        } catch (e: CancellationException) {
+            scope.launch {
+                work.await()
+                reset.start()
+            }
+            throw e
+        }
+    }
+
+    /** "Trotzdem trennen": the person has read that files get lost. */
+    fun signOutAnyway() {
+        reset.announce()
+        files.end()
+        reset.start()
+    }
+
     /** Somebody takes the tablet, and it was not emptied at midnight. The cover comes as fast as it can. */
     private fun onTaken() {
         if (isNewDay()) reset.start()
@@ -326,8 +356,7 @@ class AppGraph(
         }
     }
 
-    /** Teacher tablets keep what is on them, as at a restart. */
-    private fun isNewDay() = state.finished && state.resetsAtBoot && !state.policiesPending &&
+    private fun isNewDay() = state.finished && !state.policiesPending &&
         state.lastResetBoot == bootCount() && reset.status.value is ResetState.Idle && newDay.isDue()
 
     /**
@@ -349,6 +378,7 @@ class AppGraph(
         if (!context.getSystemService(UserManager::class.java).isUserUnlocked) return
         if (!state.finished) return
         look.start()
+        state.takeOver(bootCount())
         reset.ensureBootReset()
         if (!started.compareAndSet(false, true)) return
         keepAccessibility()
@@ -357,8 +387,6 @@ class AppGraph(
             val afterSetup = state.policiesPending
             applySettings()
             state.policiesPending = false
-            // A tablet that is not emptied at the start has no reset to wait for, only the restart.
-            if (!state.resetsAtBoot && SystemClock.elapsedRealtime() < JUST_STARTED_MS) droppedApps.remove()
             server.load()
             if (!afterSetup && server.isUsed) delay(Random.nextLong(SERVER_WAIT_MS)) // not the whole school at once
             server.run()
@@ -587,7 +615,6 @@ class AppGraph(
         const val TAG = "Guppy"
         private const val SWITCH_WAIT_MS = 8_000L
         private const val SERVER_WAIT_MS = 60_000L
-        private const val JUST_STARTED_MS = 10 * 60_000L
         private const val USB_LOCK_DELAY_MS = 3_000L
         private const val NEW_DAY_MS = 600_000L
     }

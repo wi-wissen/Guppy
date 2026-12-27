@@ -19,7 +19,6 @@
     <string name="look_lasts_person">Stored in your personal folder and there again on every tablet. Style, accent colour and photos also apply on computers with Goldfish OS.</string>
     <string name="look_lasts_session">Lasts until you sign out, because you have no personal folder here.</string>
     <string name="look_lasts_guest">Lasts until the next reset of the tablet.</string>
-    <string name="look_lasts_teacher">Stays on this tablet.</string>
     <string name="look_not_saved">The appearance was not stored. %1$s</string>
     <string name="accent_blue">Blue</string>
     <string name="accent_teal">Teal</string>

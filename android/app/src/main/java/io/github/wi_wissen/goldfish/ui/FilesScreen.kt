@@ -370,14 +370,14 @@ fun StillOpenDialog(failed: Boolean, back: () -> Unit, force: () -> Unit) {
     )
 }
 
-/** After the sign-out: what apps have kept is still on the tablet. */
+/** Before the sign-out. Afterwards nobody is asked any more: whoever comes next must not find anything. */
 @Composable
-fun SignedOutDialog(keep: () -> Unit, reset: () -> Unit) {
+fun SignOutDialog(back: () -> Unit, signOut: () -> Unit) {
     AlertDialog(
-        onDismissRequest = keep,
-        title = { Text(stringResource(R.string.files_out)) },
-        text = { Text(stringResource(R.string.files_out_text)) },
-        confirmButton = { Button(reset) { Text(stringResource(R.string.start_reset)) } },
-        dismissButton = { TextButton(keep) { Text(stringResource(R.string.files_out_keep)) } },
+        onDismissRequest = back,
+        title = { Text(stringResource(R.string.files_sign_out_ask)) },
+        text = { Text(stringResource(R.string.files_sign_out_text)) },
+        confirmButton = { Button(signOut) { Text(stringResource(R.string.files_sign_out)) } },
+        dismissButton = { TextButton(back) { Text(stringResource(R.string.cancel)) } },
     )
 }

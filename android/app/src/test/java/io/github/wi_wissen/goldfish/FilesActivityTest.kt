@@ -28,6 +28,7 @@ class FilesActivityTest {
     fun `a class locked at the start gets the sign-in after the lock`() {
         graph.config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.NETDRIVES to DRIVES)
         graph.state.finished = true
+        graph.state.lastResetBoot = graph.bootCount()
         graph.kiosk.setScreenLocked(true)
         graph.newSession.value = true
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
