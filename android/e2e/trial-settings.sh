@@ -20,26 +20,30 @@ all() {
     sh_ input keyevent HOME; sleep 2; gear; look "$1, gear"; echo "      $(texts)"; sh_ cmd statusbar collapse; sh_ input keyevent HOME; sleep 2
 }
 flags() { sh_ dumpsys package com.android.settings | grep -oE '(suspended|hidden)=[a-z]+' | sort -u | tr '\n' ' '; }
-say "Trial: hidden"
+after_restart() {
+    timeout 60 adb reboot; sleep 15; timeout 300 adb wait-for-device; until_ 240 booted; root
+    if until_ 150 answers; then
+        sleep 20; until_ 240 reset_done; s=$(state)
+        echo "note  $1: starts again; $(flags), owner $(field "$s" owner), reset $(field "$s" reset_failures), rules $(field "$s" policy_failures), $(page)"
+        return
+    fi
+    echo "note  $1: DOES NOT START AGAIN; $(flags)"
+    echo "      boot_completed=$(sh_ getprop sys.boot_completed) bootanim=$(sh_ getprop init.svc.bootanim) $(page) $(owners | tr '\n' ' ' | cut -c1-200)"
+    sh_ dumpsys user | grep -E 'State:|UserInfo' | head -5
+    sh_ "dumpsys activity activities" | grep -E 'ResumedActivity|mFocusedApp|topDisplay' | head -8 | cut -c1-200
+    sh_ "logcat -d -b crash -v time" | tail -40 | cut -c1-260 | sed 's/^/      > /'
+    sh_ "logcat -d -v time" | grep -iE 'FallbackHome|HomeActivity|no home|Guppy|has died|FATAL|watchdog|START u0' | tail -50 | cut -c1-260 | sed 's/^/      + /'
+}
+say "Trial: $(sh_ getprop ro.build.version.release)"
 sh_ logcat -c
-echo "note  suspend answers: $(do_ suspend --es package com.android.settings)"
-sh_ "logcat -d -v brief" | grep -iE 'suspend' | head -8 | cut -c1-250 | sed 's/^/      > /'
-do_ suspend --es package com.android.settings --ez on false >/dev/null
+answer=$(do_ suspend --es package com.android.settings)
+echo "note  suspend answers: $answer, $(flags)"
+if [ "$answer" = "[]" ]; then
+    sh_ am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 3; look "suspended, SETTINGS"; sh_ input keyevent HOME
+    sh_ cmd statusbar expand-settings; sleep 3; tap_id 'content-desc="Open settings'; sleep 4; look "suspended, gear"; sh_ cmd statusbar collapse; sh_ input keyevent HOME
+    for n in 1 2 3; do after_restart "suspended, restart $n"; done
+    do_ suspend --es package com.android.settings --ez on false >/dev/null
+fi
 echo "note  hide answers: $(do_ hide --es package com.android.settings), $(flags)"
-sh_ "logcat -d -v brief" | grep -iE 'hidden|hide' | head -8 | cut -c1-250 | sed 's/^/      > /'
-all "hidden"
-echo "note  accessibility still on: $(field "$(state)" accessibility)"
-do_ lock >/dev/null; sleep 5; look "locked while hidden"; do_ unlock >/dev/null; sleep 3
-echo "note  recording while hidden: $(do_ capture)"
-timeout 60 adb reboot; sleep 15; timeout 300 adb wait-for-device; until_ 240 booted; until_ 120 answers; wait_after_lock "restart"; until_ 240 reset_done
-s=$(state); echo "note  after the restart: $(flags), accessibility $(field "$s" accessibility), reset $(field "$s" reset_failures), rules $(field "$s" policy_failures), wifi $(sh_ cmd wifi status | grep -m1 -i connected)"
-sh_ "logcat -d -b crash -v brief" | tail -20 | cut -c1-220 | sed 's/^/      > /'
-echo "note  lift: $(do_ hide --es package com.android.settings --ez on false), $(flags)"
-all "shown again"
-
-say "Trial: single restrictions"
-for key in no_config_credentials no_config_date_time no_control_apps no_config_wifi no_config_bluetooth disallow_config_private_dns no_config_tethering no_config_vpn no_config_locale no_airplane_mode no_config_location no_network_reset no_config_mobile_networks no_change_wifi_state; do echo "note  $key: $(do_ restrict --es key $key)"; done
-for action in WIFI_SETTINGS DATE_SETTINGS LOCALE_SETTINGS BLUETOOTH_SETTINGS VPN_SETTINGS SECURITY_SETTINGS APPLICATION_SETTINGS TETHER_SETTINGS AIRPLANE_MODE_SETTINGS ACCESSIBILITY_SETTINGS; do
-    sh_ input keyevent HOME; sleep 2; sh_ am start -a android.settings.$action >/dev/null 2>&1; sleep 3; look "restricted, $action"
-    echo "      $(sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml" | grep -oE 'text="[^"]+"' | tr '\n' ' ' | cut -c1-500)"
-done
+sh_ am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 3; look "hidden, SETTINGS"
+for n in 1 2 3 4 5; do after_restart "hidden, restart $n"; done
