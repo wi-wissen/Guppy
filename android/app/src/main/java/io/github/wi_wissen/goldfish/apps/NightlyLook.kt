@@ -16,6 +16,7 @@ import io.github.wi_wissen.goldfish.graph
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.store.LocalState
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
@@ -61,17 +62,22 @@ class NightlyLook(private val context: Context, private val state: LocalState, p
     /** Never negative: the clock may have been wrong. */
     private fun sinceLast(): Long = (clock() - state.lastLook).let { if (it < 0) OVERDUE_AFTER_MS else it }
 
-    /** What the job [id] does. [search] is false if something could not be reached. */
-    suspend fun run(id: Int, graph: AppGraph, search: suspend () -> Boolean = graph::lookForNews) {
+    /**
+     * What the job [id] does. [search] is false if something could not be reached. Returns whether Android should come
+     * back soon: whoever is still signed in at night is signed out by the reset of the new day, and it looks after that.
+     */
+    suspend fun run(id: Int, graph: AppGraph, search: suspend () -> Boolean = graph::lookForNews): Boolean {
         val battery = context.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         when {
-            sinceLast() < RECENT_MS -> return
-            isUsed(graph) || id == OVERDUE && battery <= ENOUGH_BATTERY -> if (id == OVERDUE) planOverdue(AGAIN_MS)
+            sinceLast() < RECENT_MS -> Unit
+            isUsed(graph) -> return true
+            id == OVERDUE && battery <= ENOUGH_BATTERY -> planOverdue(AGAIN_MS)
             else -> {
                 Log.i("Guppy", "looks for settings and apps while nobody uses the tablet")
                 if (search()) done() else if (id == OVERDUE) planOverdue(AGAIN_MS)
             }
         }
+        return false
     }
 
     /** An open class counts as well, and somebody who has not signed out may have files that are not saved yet. */
@@ -98,8 +104,13 @@ class LookService : JobService() {
         val graph = graph
         if (!graph.state.finished) return false
         running = graph.scope.launch {
-            graph.nightlyLook.run(params.jobId, graph)
-        }.also { job -> job.invokeOnCompletion { if (it == null || !job.isCancelled) jobFinished(params, false) } }
+            var again = false
+            try {
+                again = graph.nightlyLook.run(params.jobId, graph)
+            } finally {
+                if (isActive) jobFinished(params, again) // otherwise Android has ended it
+            }
+        }
         return true
     }
 

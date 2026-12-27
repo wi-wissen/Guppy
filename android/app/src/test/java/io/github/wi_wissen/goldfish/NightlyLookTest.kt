@@ -75,9 +75,11 @@ class NightlyLookTest {
 
     private var reached = true
 
+    private var again = false
+
     private fun looks(id: Int): Boolean {
         val before = graph.state.lastLook
-        runBlocking { look.run(id, graph) { reached } }
+        again = runBlocking { look.run(id, graph) { reached } }
         return graph.state.lastLook != before
     }
 
@@ -86,9 +88,11 @@ class NightlyLookTest {
         look.done()
         hoursLater(3)
         assertFalse("a start has just looked", looks(NightlyLook.NIGHT))
+        assertFalse(again)
         hoursLater(20)
         screen(true)
         assertFalse("somebody works", looks(NightlyLook.NIGHT))
+        assertTrue("so it comes back this night, not tomorrow", again)
         screen(false)
         battery(50)
         assertFalse(looks(NightlyLook.OVERDUE))
