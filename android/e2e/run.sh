@@ -391,6 +391,10 @@ with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" monitor
 shot 08-after-monitor
 until_ 60 reset_done
 
+say "Desktop mode, and a monitor that repeats the tablet"
+with_python desktop.py "$KEYS/school" e2e-01 "$VICTIM"
+until_ 60 reset_done
+
 no_crash "after the restart"
 
 say "The app dies while the internet is blocked"
