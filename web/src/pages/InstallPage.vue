@@ -11,8 +11,8 @@ import SiteHeader from "../components/SiteHeader.vue";
 import type { ConfigFileName } from "../config/checks";
 import type { Problem } from "../config/json";
 import {
-  checkPackage, type DeviceIdentity, deviceFile, deviceName, fileKind, identityFrom, type InputFile,
-  isDeviceNameShort, isNamePart, templateProblems, toUtf8, unpack, wallpaperName,
+  checkPackage, type DeviceIdentity, deviceFile, deviceName, identityFrom, type InputFile,
+  isDeviceNameShort, isNamePart, sortFiles, templateProblems, wallpaperName,
 } from "../config/package";
 import { demoApk, demoConnector, demoFiles, type Scenario, SCENARIOS } from "../installer/demo";
 import { addEntry, type InventoryEntry, nextNumber } from "../installer/inventory";
@@ -161,33 +161,14 @@ export default defineComponent({
       }))));
     },
     async takeFiles(files: InputFile[]): Promise<void> {
-      const ignored: string[] = [];
-      const unknown: string[] = [];
-      const broken: string[] = [];
-      for (const file of await unpack(files)) {
-        const kind = fileKind(file.name);
-        if (kind.kind === "config") {
-          // Read as text once: the tablet gets plain UTF-8 where that is possible.
-          this.loaded = { ...this.loaded, [kind.target]: markRaw({ name: file.name, bytes: this.plain(kind.target, file.bytes) }) };
-          if (kind.target === "device.json") this.identity = { ...this.identity, ...identityFrom(file.bytes) };
-        } else if (kind.kind === "picture") this.picture = markRaw(file);
-        else if (kind.kind === "goldfish") ignored.push(file.name);
-        else (/\.zip$/i.test(file.name) ? broken : unknown).push(file.name);
+      const sorted = await sortFiles(files);
+      for (const [name, file] of sorted.config) {
+        this.loaded = { ...this.loaded, [name]: markRaw(file) };
+        if (name === "device.json") this.identity = { ...this.identity, ...identityFrom(file.bytes) };
       }
-      const t = this.$t.install;
-      this.notes = [
-        ...(ignored.length ? [t.ignored(ignored.join(", "))] : []),
-        ...(unknown.length ? [t.unknown(unknown.join(", "))] : []),
-        ...(broken.length ? [t.zipBroken(broken.join(", "))] : []),
-      ];
+      if (sorted.picture) this.picture = markRaw(sorted.picture);
+      this.notes = this.$t.install.sortNotes(sorted);
       this.forgetRun();
-    },
-    plain(name: ConfigFileName, bytes: Uint8Array): Uint8Array {
-      try {
-        return toUtf8(name, bytes);
-      } catch {
-        return bytes; // The check says what is wrong with it.
-      }
     },
     removeFile(key: string): void {
       if (key === "picture") this.picture = null;
@@ -203,7 +184,7 @@ export default defineComponent({
 
     async readReleases(): Promise<void> {
       try {
-        this.releases = await loadReleases(new URL(this.$lang === "de" ? "../../" : "../", location.href));
+        ({ releases: this.releases } = await loadReleases(new URL(this.$lang === "de" ? "../../" : "../", location.href)));
         this.channel = this.releases.stable ? "stable" : "testing";
         this.releaseFailed = false;
       } catch {
@@ -308,6 +289,10 @@ export default defineComponent({
       this.doneAs = this.name;
       this.tablet = null;
       void tablet.close();
+    },
+    /** An earlier list goes on: its names count as used. */
+    loadInventory(entries: InventoryEntry[]): void {
+      this.inventory = this.inventory.reduce(addEntry, entries);
     },
     next(): void {
       this.doneAs = "";
@@ -437,7 +422,8 @@ export default defineComponent({
       </section>
     </div>
 
-    <InventoryCard v-if="inventory.length" :entries="inventory" @saved="unsaved = false" />
+    <InventoryCard v-if="!demo || inventory.length" :entries="inventory" @saved="unsaved = false" @load="loadInventory" />
+    <p v-if="!demo" class="px-2 text-on-surface-variant">{{ $t.install.manyTablets }} <a class="link" href="../qr/">{{ $t.qr.title }}</a></p>
   </main>
   <SiteFooter />
 </template>

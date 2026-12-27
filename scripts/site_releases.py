@@ -13,11 +13,15 @@ import argparse
 import hashlib
 import json
 import pathlib
+import shutil
 import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import release_version  # noqa: E402
+
+
+SIGNER = pathlib.Path(__file__).resolve().parent.parent / "android" / "signer.sha256"
 
 
 def gh(*args):
@@ -52,8 +56,9 @@ def checksums(text):
     return sums
 
 
-def fetch(repo, release, version, target, download):
-    """Writes the APK of RELEASE to TARGET and returns its entry for releases.json."""
+def fetch(repo, release, channel, version, target, download):
+    """Writes the APK of RELEASE to TARGET and returns its entry for releases.json. A copy named after the
+    channel keeps its address, for QR codes."""
     file = f"guppy-{version}.apk"
     assets = {asset["name"]: asset["id"] for asset in release["assets"]}
     for name in (file, "SHA256SUMS"):
@@ -64,6 +69,7 @@ def fetch(repo, release, version, target, download):
     if checksums(download(repo, assets["SHA256SUMS"]).decode()).get(file) != digest:
         raise SystemExit(f"{file} does not match SHA256SUMS")
     (target / file).write_bytes(data)
+    shutil.copyfile(target / file, target / f"guppy-{channel}.apk")
     return {"version": version, "file": file, "size": len(data), "sha256": digest}
 
 
@@ -71,11 +77,14 @@ def download_asset(repo, asset):
     return gh("api", "-H", "Accept: application/octet-stream", f"repos/{repo}/releases/assets/{asset}")
 
 
-def build(repo, site, releases, download=download_asset):
+def build(repo, site, releases, download=download_asset, signer=SIGNER):
     target = site / "apk"
     target.mkdir(parents=True, exist_ok=True)
-    result = {channel: fetch(repo, release, version, target, download)
+    result = {channel: fetch(repo, release, channel, version, target, download)
               for channel, (_, version, release) in sorted(newest(releases).items())}
+    if result and signer.exists():
+        # Public: the fingerprint every APK here is signed with.
+        result["signer"] = signer.read_text().strip()
     (target / "releases.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
 

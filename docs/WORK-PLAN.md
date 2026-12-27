@@ -45,8 +45,12 @@ tested digitally; the real tablet comes at the end.
    page plus installer, demo with a simulated tablet, retry at the failed step, `inventory.csv`.
    End-to-end tests with Playwright.
 4. Stage 5 in a new pure JVM module `android/drives`: SMB (smbj) and WebDAV (OkHttp), tested against local
-   Samba and WebDAV servers, afterwards the DocumentsProvider and "Meine Dateien" UI together with track A.
-5. Stage 7: device list, QR code page, load test.
+   Samba and WebDAV servers, the app side of stage 5 is with track A.
+5. Stage 7: device list, QR code page.
+6. Stage 6, server side of the tablet, in a new pure JVM module `android/server` (taken over from track C on
+   2026-12-27): pairing, teacher sign-in, certificate until midnight, settings from the server, tested against
+   the server code of `goldfish-os`.
+7. (Moved to track A on 27 Dec 2026: the DocumentsProvider and the "Meine Dateien" screens.)
 
 ### C: classroom (`android/classroom`, pull request in `goldfish-os`)
 
@@ -57,5 +61,4 @@ tested digitally; the real tablet comes at the end.
 3. `goldfish-os`: the fields `platform` and `features` and the commands `reset` and `kiosk`, backward
    compatible, with tests, as a draft pull request. Never merged by a session: the maintainer decides.
 4. Teacher logic: rooms, tiles, connections, showing the own screen encoded once for many receivers,
-   permissions until midnight. Then the school server client (pairing, sign-in, certificate, settings)
-   against the server code of `goldfish-os`, and a load test with up to 800 simulated devices.
+   permissions until midnight. Then a load test with up to 800 simulated devices.

@@ -40,9 +40,13 @@ class SiteTest(unittest.TestCase):
     def build(self, *releases):
         with tempfile.TemporaryDirectory() as directory:
             site = pathlib.Path(directory)
-            result = site_releases.build("o/r", site, releases, lambda _, asset: self.files[asset])
+            signer = site / "signer.sha256"
+            signer.write_text("ab" * 32 + "\n")
+            result = site_releases.build("o/r", site, releases, lambda _, asset: self.files[asset], signer)
             self.assertEqual(json.loads((site / "apk/releases.json").read_text()), result)
-            for entry in result.values():
+            self.assertEqual(result.pop("signer", None), "ab" * 32 if releases and result else None)
+            for channel, entry in result.items():
+                self.assertEqual((site / f"apk/guppy-{channel}.apk").read_bytes(), (site / "apk" / entry["file"]).read_bytes())
                 self.assertEqual((site / "apk" / entry["file"]).stat().st_size, entry["size"])
             return {channel: entry["version"] for channel, entry in result.items()}
 
