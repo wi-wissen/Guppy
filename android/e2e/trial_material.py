@@ -282,7 +282,7 @@ def _():
 
 
 def write(label, text):
-    tap(label, "text,desc")
+    tap(label, "id")
     shell("input text " + shlex.quote(text))
     time.sleep(0.5)
     if "mInputShown=true" in shell("dumpsys input_method"):
@@ -304,13 +304,15 @@ def _():
     time.sleep(6)       # it looks for servers in the network by itself
     say("found by itself: " + shown(20))
     press("Add manually")
-    write("Hostname", "10.0.2.2")
-    write("Username", "mia")
-    write("Password", "example-mia")
+    write("hostEdit", "10.0.2.2")
+    write("usernameEdit", "mia")
+    write("passwordEdit", "example-mia")
     picture("own-smb-filled")
     tap("Connect and add")
-    time.sleep(8)
-    say("added: " + shown(30))
+    result("the account is added", until(lambda: "Connect and add" not in shown(60), 60), shown(40))
+    picture("own-smb-added")
+    if find("Add manually", seconds=1):
+        back()
     drawer()
     tap("10.0.2.2.*")
     time.sleep(5)

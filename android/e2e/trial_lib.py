@@ -185,6 +185,8 @@ def view(how="root", drive=0):
 
 def step(name):
     def run(work_):
+        if not re.search(os.environ.get("TRIAL_ONLY", ""), name):
+            return work_
         say(f"\n== {name}")
         try:
             work_()

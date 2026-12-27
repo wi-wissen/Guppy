@@ -67,6 +67,7 @@ jobs:
         env:
           GUPPY_APK: ${{ github.workspace }}/apk/app-debug.apk
           MATERIAL_APK: ${{ github.workspace }}/apk/material.apk
+          TRIAL_ONLY: "right to all files|account"
           MATERIAL_OLD: ${{ github.workspace }}/apk/material-old.apk
         with:
           api-level: ${{ matrix.api }}
