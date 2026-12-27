@@ -188,6 +188,7 @@ tap("Secret")
 check("the password of a website is asked for", sees("10.0.2.2 asks for a username and a password.", seconds=15), said())
 write("mia")
 shell("input keyevent KEYCODE_ENTER")  # leads to the password
+check("the username stays as it was typed", sees("mia", seconds=5) and not find("Mia"), said())
 write("geheim", "•" * 6)
 shell("input keyevent KEYCODE_ENTER")
 check("and opens it", sees("Secret page", seconds=15), f"{said()}, the server got {signed_in}")

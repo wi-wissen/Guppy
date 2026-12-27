@@ -1,9 +1,9 @@
 name: Trial
 on:
   push:
-    branches: [claude/signin-trial]
+    branches: [claude/typed-names-trial]
 concurrency:
-  group: signin-trial
+  group: typed-names-trial
   cancel-in-progress: true
 permissions:
   contents: read

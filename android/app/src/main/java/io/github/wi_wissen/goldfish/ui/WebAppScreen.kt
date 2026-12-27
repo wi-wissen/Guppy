@@ -146,6 +146,7 @@ private fun Problem(problem: PageProblem, actions: WebAppActions) {
 
 @Composable
 private fun SignInDialog(host: String, actions: WebAppActions) {
+    asBefore = android.provider.Settings.Global.getInt(androidx.compose.ui.platform.LocalContext.current.contentResolver, "guppy_before", 0) == 1
     var user by remember(host) { mutableStateOf("") }
     var password by remember(host) { mutableStateOf("") }
     val first = remember { FocusRequester() }
@@ -156,7 +157,7 @@ private fun SignInDialog(host: String, actions: WebAppActions) {
             LaunchedEffect(host) { first.requestFocus() } // in here: the dialog is a window of its own
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.web_sign_in_text, host))
-                OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth().focusRequester(first), label = { Text(stringResource(R.string.files_user)) }, singleLine = true, keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next))
+                OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth().focusRequester(first), label = { Text(stringResource(R.string.files_user)) }, singleLine = true, keyboardOptions = if (asBefore) Before else ExactName)
                 OutlinedTextField(
                     password,
                     { password = it },

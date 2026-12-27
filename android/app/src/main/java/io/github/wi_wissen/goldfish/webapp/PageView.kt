@@ -3,7 +3,10 @@ package io.github.wi_wissen.goldfish.webapp
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.MotionEvent
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.webkit.WebView
+import io.github.wi_wissen.goldfish.ui.learnNothing
 
 /**
  * A web view that loads its page again when it is pulled down, but only where the page itself does not scroll: Android
@@ -35,6 +38,9 @@ class PageView(context: Context, private val onPull: (Float) -> Unit, private va
         lastY = event.y
         return super.onTouchEvent(event)
     }
+
+    /** A name typed into a page is not to be offered to the next pupil. */
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? = super.onCreateInputConnection(outAttrs).also { outAttrs.learnNothing() }
 
     private var firstY = 0f
 

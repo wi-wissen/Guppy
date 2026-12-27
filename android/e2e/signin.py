@@ -63,9 +63,13 @@ from webpages import turn
 API = 36
 fresh_start(); tap("Download"); time.sleep(5)
 bad = {}
-for n in range(36):
+began = time.monotonic()
+for n in range(48):
+    if time.monotonic() - began > 19 * 60: break
     turn[0] = n
-    way = ("keyboard as new", "keyboard and Google as new", "keyboard ended")[n % 3]
+    before = n % 2 == 0
+    shell(f"settings put global guppy_before {int(before)}")
+    way = ("keyboard as new", "keyboard ended")[n // 2 % 2] + (", field BEFORE" if before else ", field NOW")
     ime = shell("settings get secure default_input_method").strip().split("/")[0]
     if "as new" in way: shell(f"pm clear {ime}")
     if "Google" in way: shell("pm clear com.google.android.gms")
@@ -74,14 +78,15 @@ for n in range(36):
     time.sleep(2)
     fresh_start(); signed_in.clear(); shell("logcat -c"); tap("Secret")
     came = sees("10.0.2.2 asks for a username and a password.", seconds=15)
+    if n < 2: print("   inputType", shell("dumpsys input_method | grep -m3 -iE 'inputType=|privateImeOptions'"), flush=True)
     write("mia"); one = said()
     pass
-    shell("input keyevent KEYCODE_ENTER"); write("geheim", "\u2022" * 6); two = said()
+    shell("input keyevent KEYCODE_ENTER"); time.sleep(1); named = "mia" if find("mia") else [w for w in said() if w.lower().startswith("mia")]; write("geheim", "\u2022" * 6); two = said()
     pass
     shell("input keyevent KEYCODE_ENTER")
-    good = sees("Secret page", seconds=12); bad[way] = bad.get(way, 0) + (not good)
+    good = sees("Secret page", seconds=12); bad.setdefault(way, []).append(int(not good))
     got = [it and base64.b64decode(it.split()[1]).decode(errors="replace") if it else None for it in signed_in]
-    print("TURN", n, way, "asked", bool(came), "GOOD" if good else "BAD", "server got", got, flush=True)
+    print("TURN", n, way, "asked", bool(came), "GOOD" if good else "BAD", "after enter", named, "server got", got, flush=True)
     if not good:
         print("   after name", one, "after password", two, "now", said(), flush=True)
         print(shell("logcat -d | grep -iE 'Guppy|chromium|LatinIme|autofill|FATAL|ANR|KEYCODE' | tail -20"), flush=True)
