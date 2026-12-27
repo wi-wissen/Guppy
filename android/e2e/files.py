@@ -108,6 +108,31 @@ if check("sign-in", answer == "ok", answer):
         check("other apps get the chosen colour, not that of the picture, at the latest when the screen was off", at_once or until(followed),
               before + " -> " + hook("theme") + "\n" + shell("logcat -d -v time -s ThemeOverlayController:V | grep -E 'olor events|colors received|seed color' | cut -c1-130 | tail -8"))
         print("note  other apps got the colours " + ("at once" if at_once else "not before the screen was off, or not at all"), flush=True)
+    # The drive in Android's own file app.
+    def my_files():
+        shell(f"am start -n {APP}/.FilesActivity")
+        return tablet.sees("E2E")
+
+    shell("input keyevent HOME")
+    check("one sign for files on the start screen", tablet.sees("Meine Dateien", "My files") and not tablet.find("Files", "Dateien"), tablet.said())
+    my_files()
+    tablet.tap("E2E")
+    check("a drive opens in Android's file app", until(lambda: tablet.on_top("documentsui")), shell("dumpsys activity activities | grep ResumedActivity"))
+    check("with the files of the person", tablet.sees("Aufsatz.txt") and tablet.find("Physik"), tablet.said())
+    tablet.shot("06-files-android")
+    search = next((it for it in ("Search", "Suchen", "Suche") if tablet.find(it)), None)
+    if check("and a search", search, tablet.said()):
+        tablet.tap(search)
+        shell("input text bild; input keyevent ENTER")
+        check("which finds a file in a folder", tablet.sees("Bild.bin", seconds=30) and not tablet.find("Aufsatz.txt"), tablet.said())
+        tablet.shot("06-files-search")
+    hook("kiosk", f"--es package com.android.chrome,{APP}")
+    time.sleep(3)
+    my_files()
+    tablet.tap("E2E")
+    check("in a kiosk that names it too", until(lambda: tablet.on_top("documentsui")) and tablet.sees("Aufsatz.txt"), tablet.said())
+    hook("kiosk_end")
+    time.sleep(3)
     shell("input keyevent HOME")
     # As a person does it, with an app in between that keeps something.
     VIEWER = "com.android.chrome"
@@ -202,6 +227,12 @@ if check("sign-in", answer == "ok", answer):
     check("away once more", unsaved("0 [Aufsatz.txt] UNREACHABLE lost=false"), hook("unsaved"))
     time.sleep(20)  # several tries
     check("the sign stays while the tablet tries again", hook("unsaved") == "0 [Aufsatz.txt] UNREACHABLE lost=false", hook("unsaved"))
+    # An exam without files stops Android's file app and clears what it keeps. The waiting file is not there.
+    hook("kiosk", "--es package com.android.chrome")
+    time.sleep(8)
+    check("nor does an exam lose it", hook("unsaved") == "0 [Aufsatz.txt] UNREACHABLE lost=false", hook("unsaved"))
+    hook("kiosk_end")
+    time.sleep(3)
     dav.away = False
     check("stored without a touch", unsaved("0 [] null lost=false", 75) and essay.read_text() == "diesmal von selbst\n", essay.read_text())
     dav.slow = 6

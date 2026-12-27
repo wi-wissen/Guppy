@@ -57,7 +57,10 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.text.Collator
 
-/** "Meine Dateien": sign in, look into the drives, sign out. */
+/**
+ * "Meine Dateien": sign in, choose a drive, sign out. What is in a drive is shown by Android's own file app, and here
+ * where a tablet has none or where another app saves something.
+ */
 open class FilesActivity : ComponentActivity() {
     /** Null: the list of drives. */
     private class Place(val drive: String, val path: DrivePath)
@@ -81,6 +84,8 @@ open class FilesActivity : ComponentActivity() {
             return
         }
         setContent { SchoolTheme { Content() } }
+        // Also when another app comes here through the share menu. Who has lost the sign-in comes here for it in every kiosk.
+        lifecycleScope.launch { graph.kiosk.screen.collect { if (!graph.kiosk.filesAllowed && !it.asking) finish() } }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 delay(maxOf(SEEN_MS, STARTING_MS - SystemClock.elapsedRealtime()))
@@ -130,7 +135,7 @@ open class FilesActivity : ComponentActivity() {
                 return
             }
             pass?.takeIf { !busy }?.let { // while busy the drives are still being connected
-                WithoutDrivesScreen(it.user, problem, ::finish) { leaving = Leaving.ASKED }
+                WithoutDrivesScreen(it.user, problem, ::finish, tablet()) { leaving = Leaving.ASKED }
                 if (leaving == Leaving.ASKED) SignOutDialog({ leaving = null }) { signOut { leaving = it } }
                 return
             }
@@ -143,6 +148,7 @@ open class FilesActivity : ComponentActivity() {
                     locked = blocks.any { it.id == "drives" },
                 ),
                 ::finish,
+                tablet(),
             ) { index, user, password ->
                 busy = true
                 problem = null
@@ -187,7 +193,8 @@ open class FilesActivity : ComponentActivity() {
         if (at == null) {
             folder.value = FolderState(
                 null, session.user,
-                session.drives.map { FileRow(it.id, it.name, true, it.problem?.let { problem -> getString(problem.text()) }.orEmpty(), it.problem != null) },
+                session.drives.map { FileRow(it.id, it.name, true, it.problem?.let { problem -> getString(problem.text()) }.orEmpty(), it.problem != null) } +
+                    listOfNotNull(tablet()?.let { FileRow(TABLET, getString(R.string.files_tablet), true) }),
                 saving = saving,
             )
             return
@@ -207,6 +214,10 @@ open class FilesActivity : ComponentActivity() {
             FolderState(title, session.user, problem = e.problem.text(), saving = saving)
         }
     }
+
+    /** Opens what is stored on the tablet. Null where nothing could, or while another app saves something. */
+    private fun tablet(): (() -> Unit)? =
+        if (shared.isNotEmpty() || graph.fileApp.packageName == null) null else ({ if (!graph.fileApp.openTablet()) say(getString(R.string.start_app_failed)) })
 
     private fun row(entry: DriveEntry) = FileRow(
         entry.name, entry.name, entry.isFolder,
@@ -236,7 +247,8 @@ open class FilesActivity : ComponentActivity() {
         override fun open(row: FileRow) {
             val at = place.value
             when {
-                at == null -> place.value = Place(row.id, DrivePath.ROOT)
+                at == null && row.id == TABLET -> tablet()?.invoke()
+                at == null -> if (shared.isNotEmpty() || !graph.fileApp.openDrive(row.id)) place.value = Place(row.id, DrivePath.ROOT)
                 row.folder -> place.value = Place(at.drive, at.path.child(row.name))
                 else -> entries[row.name]?.let { show(at.drive, it) }
             }
@@ -319,6 +331,7 @@ open class FilesActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val TABLET = "tablet"
         const val SEEN_MS = 3_000L
 
         // While the tablet is still starting, Android's own launcher puts the start screen in front once more, up to

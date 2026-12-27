@@ -53,7 +53,9 @@ import io.github.wi_wissen.goldfish.controls.DeviceControls
 import io.github.wi_wissen.goldfish.desktop.DesktopController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.drives.DriveFactory
+import io.github.wi_wissen.goldfish.files.FileApp
 import io.github.wi_wissen.goldfish.files.FilesController
+import io.github.wi_wissen.goldfish.kiosk.FileGuard
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.kiosk.Pin
 import io.github.wi_wissen.goldfish.kiosk.keepPupilHeld
@@ -134,11 +136,23 @@ class AppGraph(
     val finisher = SetupFinisher(setupStore, config, state, ::rights)
     val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
     val policies = PolicyManager(control, state, box, context.packageName, ::bootCount)
-    val catalog = AppCatalog(context)
+    val catalog = AppCatalog(context, ::fileAppBehind)
     val shortcuts = Shortcuts(context)
-    val kiosk: KioskController = KioskController(control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope, { schoolHome.apply(alsoOpen = it) }) {
+    val kiosk: KioskController = KioskController(
+        control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope,
+        companions = { setOfNotNull(fileAppBehind()) }, beforeOpen = { schoolHome.apply(alsoOpen = it) },
+    ) {
         if (StartPages.isAddress(it)) isSchoolPage(it) else catalog.isInstalled(it)
     }
+
+    val fileApp = FileApp(context)
+    val fileGuard = FileGuard(
+        control, context.packageName, { fileApp.packageName }, { fileApp.pictureChoosers() }, pausedElsewhere = { state.pausedApps },
+    ) { fileApp.givers() - FileApp.MEDIA_STORAGE }
+    private var guarding: Job? = null
+
+    /** Android's file app, if "Meine Dateien" is there to open it. */
+    private fun fileAppBehind(): String? = if (files.services.isEmpty()) null else fileApp.packageName
 
     /** Only then the kiosk can open it. */
     fun isSchoolPage(address: String): Boolean = config.settings()?.let { StartPages.inKiosk(StartPages.of(it), setOf(address)).isNotEmpty() } ?: false
@@ -256,9 +270,10 @@ class AppGraph(
     private val schoolHome: SchoolHome = SchoolHome(
         control, state,
         { config.settings()?.takeIf { it.device?.role == DeviceRole.PUPIL }?.android?.home },
-        catalog::offered, catalog::browsers,
+        offered = { catalog.offered() - setOfNotNull(fileAppBehind()) }, // "Meine Dateien" opens it
+        browsers = catalog::browsers,
         kiosk = { kiosk.screen.value.kiosk.orEmpty() },
-        pausedElsewhere = { blocks.paused() },
+        pausedElsewhere = { blocks.paused() + fileGuard.held },
     )
 
     val windows = WebAppWindows(context)
@@ -513,7 +528,7 @@ class AppGraph(
         state.takeOver(bootCount())
         reset.ensureBootReset()
         if (!started.compareAndSet(false, true)) return
-        keepAccessibility()
+        keepWatch()
         scope.launch {
             blocks.restore()
             launch { merge(blocks.active, kiosk.screen.map { it.kiosk }.distinctUntilChanged()).drop(1).collect { schoolHome.apply() } }
@@ -527,6 +542,13 @@ class AppGraph(
             updater.runAtStart(immediately = afterSetup)
             if (updater.hasReached) nightlyLook.done()
         }
+    }
+
+    /** What has to hold as long as this process lives, from a start of the tablet or from the setup on. */
+    private fun keepWatch() {
+        keepAccessibility()
+        guarding?.cancel()
+        guarding = scope.launch { fileGuard.follow(kiosk.screen) }
     }
 
     /** In the settings of Android everybody could switch the accessibility service off, and with it the note about the view. */
@@ -597,7 +619,7 @@ class AppGraph(
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */
     fun afterSetup() {
-        if (!started.getAndSet(true)) keepAccessibility()
+        if (!started.getAndSet(true)) keepWatch()
         setSetupOpen(false)
         switches.check()
         qrStore.clear() // of a setup with a QR code that was broken off
@@ -680,6 +702,8 @@ class AppGraph(
         appSettings.clear()
         browser.showAll()
         kiosk.stop()
+        guarding?.cancel()
+        fileGuard.open()
         settingsGuard.open()
         reset.forget()
         policies.removeManagement()

@@ -197,6 +197,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("lock_task", lockTask)
             .put("failed_logins", graph.state.failedLogins)
             .put("locked_page", graph.kiosk.screen.value.held)
+            .put("files_gap", graph.fileGuard.gap.value)
             .put("leads_away", graph.settingsGuard.leadsAway)
             .put("screen_lock", graph.control.isScreenLockSet)
             .put("new_session", graph.newSession.value)
