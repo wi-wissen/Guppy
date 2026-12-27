@@ -13,7 +13,7 @@ import {
   itemKey, itemProblems, keyOf, type Layout, type ListKey, listOf, newFolder, place, placedKeys, positionOf,
   readLayout, remove, renameFolder, shift, suggestFolders, writeLayout,
 } from "../../layout/model";
-import { type Arrangement, type Difference, difference, isSame, readArrangement, strangers, takeOver } from "../../layout/takeover";
+import { type Difference, difference, type Found, isSame, onlyMissing, readArrangement, strangers, takeOver } from "../../layout/takeover";
 
 const PER_PAGE = 24;
 /** Movements up to this are a click. */
@@ -60,8 +60,10 @@ export default defineComponent({
     /** Folders that were proposed and wait for a yes. */
     proposal: null as Layout | null,
     /** The proposal comes from a tablet. */
-    taken: null as { arrangement: Arrangement; strangers: Choice[]; leaveOut: string[] } | null,
+    taken: null as { found: Found; strangers: Choice[]; leaveOut: string[] } | null,
     takeProblems: [] as Problem[],
+    /** What the last tablet calls its apps: only to show, for apps the files of the school do not list. */
+    tabletNames: new Map() as ReadonlyMap<string, string>,
     takeNote: "",
     /** Typed by a person, and not placed yet. */
     typed: [] as string[],
@@ -91,7 +93,8 @@ export default defineComponent({
     all(): Choice[] {
       const known = choices(this.android, this.desktop, this.proposal ?? this.layout);
       const keys = new Set(known.map((it) => itemKey(it.item)));
-      return [...known, ...choices(null, null, { ...emptyLayout(), grid: this.typed }).filter((it) => !keys.has(itemKey(it.item)))];
+      return [...known, ...choices(null, null, { ...emptyLayout(), grid: this.typed }).filter((it) => !keys.has(itemKey(it.item)))]
+        .map(this.named);
     },
     /** What a kiosk or a set can hold: the files of the tablet as well. */
     pickable(): Choice[] {
@@ -142,8 +145,10 @@ export default defineComponent({
       const t = this.$t.layout;
       const it: Difference = difference(this.layout, this.proposal);
       const names = (keys: string[]) => keys.map((key) => this.labels.get(key) ?? this.oldLabels.get(key) ?? key).join(", ");
+      const stays = onlyMissing(this.layout, this.taken.found);
       return [
-        { title: t.added, names: names(it.added) }, { title: t.gone, names: names(it.gone) }, { title: t.moved, names: names(it.moved) },
+        { title: t.added, names: names(it.added) }, { title: t.gone, names: names(it.gone) },
+        { title: t.staysMissing, names: names(stays) }, { title: t.moved, names: names(it.moved.filter((key) => !stays.includes(key))) },
         { title: t.newFolders, names: it.newFolders.join(", ") }, { title: t.goneFolders, names: it.goneFolders.join(", ") },
         { title: "", names: it.sorted ? t.sorted : "" },
         { title: "", names: it.allApps ? (this.proposal.allApps ? t.allAppsNowOn : t.allAppsNowOff) : "" },
@@ -151,7 +156,7 @@ export default defineComponent({
     },
     /** Of what the proposal does not name any more. */
     oldLabels(): ReadonlyMap<string, string> {
-      return new Map(choices(this.android, this.desktop, this.layout).map((it) => [itemKey(it.item), it.label]));
+      return new Map(choices(this.android, this.desktop, this.layout).map(this.named).map((it) => [itemKey(it.item), it.label]));
     },
     /** Without a tile and without "all apps" no app could be opened. */
     proposalEmpty(): boolean {
@@ -190,6 +195,9 @@ export default defineComponent({
   },
   methods: {
     keyOf, isAddress, isFolder,
+    named(it: Choice): Choice {
+      return it.loose ? { ...it, label: this.tabletNames.get(it.item) ?? it.label } : it;
+    },
     nameOf(entry: Entry): string {
       return isFolder(entry) ? entry.folder : this.labels.get(itemKey(entry)) ?? entry;
     },
@@ -365,13 +373,14 @@ export default defineComponent({
       this.takeNote = "";
       this.selected = this.folder = null;
       if ("problems" in found) return;
-      const arrangement = found.arrangement;
-      if (!arrangement || isSame(difference(this.layout, takeOver(this.layout, arrangement)))) {
-        this.takeNote = arrangement ? this.$t.layout.takeSame : this.$t.layout.takeNothing;
+      const tablet = found.found;
+      if (!tablet || isSame(difference(this.layout, takeOver(this.layout, tablet)))) {
+        this.takeNote = tablet ? this.$t.layout.takeSame : this.$t.layout.takeNothing;
         return;
       }
       this.page = 0;
-      this.taken = { arrangement, strangers: strangers(arrangement, this.android, this.desktop, this.layout), leaveOut: [] };
+      this.tabletNames = tablet.names;
+      this.taken = { found: tablet, strangers: strangers(tablet.arrangement, this.android, this.desktop, this.layout).map(this.named), leaveOut: [] };
       this.propose();
       this.say(this.$t.layout.taken);
       void this.$nextTick(() => (this.$refs.proposal as HTMLElement).focus());
@@ -383,7 +392,7 @@ export default defineComponent({
       this.propose();
     },
     propose(): void {
-      this.proposal = takeOver(this.layout, this.taken!.arrangement, this.taken!.leaveOut);
+      this.proposal = takeOver(this.layout, this.taken!.found, this.taken!.leaveOut);
     },
     suggest(): void {
       this.takeProblems = [];

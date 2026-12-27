@@ -291,7 +291,7 @@ export function suggestFolders(layout: Layout, available: readonly string[], nam
 
 // --- Back into the file -------------------------------------------------------------
 
-const plain = (value: Json): unknown =>
+export const plain = (value: Json): unknown =>
   value instanceof Map ? Object.fromEntries([...value].map(([key, it]) => [key, plain(it)]))
     : Array.isArray(value) ? value.map(plain) : value;
 

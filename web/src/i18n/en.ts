@@ -226,6 +226,7 @@ const en = {
     takenDone: "Arrangement taken over.",
     added: "New",
     gone: "No longer there",
+    staysMissing: "Stays, because that tablet does not have the app",
     moved: "In another folder or area",
     newFolders: "New folders",
     goneFolders: "Folders that go",

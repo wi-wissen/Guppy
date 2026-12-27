@@ -216,6 +216,7 @@ const de: Texts = {
     takenDone: "Anordnung übernommen.",
     added: "Neu",
     gone: "Nicht mehr dabei",
+    staysMissing: "Bleibt, weil das Tablet die App nicht hat",
     moved: "In einem anderen Ordner oder Bereich",
     newFolders: "Neue Ordner",
     goneFolders: "Ordner, die wegfallen",

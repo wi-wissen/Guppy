@@ -138,15 +138,22 @@ After a successful finish the provider and the receiver are disabled.
 
 ## The arrangement of a tablet
 
-An admin can arrange the start screen on one tablet and take it over into the editor of the website. The tablet hands out exactly
+An admin can arrange the start screen on one tablet and take it over into the editor of the website. The tablet hands out
 
 ```json
-{ "version": 1, "home": { "dock": [], "grid": [], "all_apps": true } }
+{ "version": 1, "home": { "dock": [], "grid": ["com.android.deskclock"], "all_apps": true },
+  "names": { "com.android.deskclock": "Uhr" }, "not_installed": ["org.krita"] }
 ```
 
 UTF-8, at most 256 KiB, `home` with the rules of `android.json`. Any other key is refused. "Classroom", "My files" and "Settings" are left
 out: they stand there by themselves. If nobody has arranged anything by hand, it is `{ "version": 1 }`. `all_apps` is the value in force.
 Gaps between tiles are not in the format: `grid` is one list, and where a page ends depends on the size of the tablet.
+
+- `names`, optional: what the tablet calls the apps in `home`. A hint for people, shown as text; it never gets into `android.json`.
+- `not_installed`, optional: apps of the school that this tablet does not have, so nobody could arrange them. The website keeps those it
+  has on the start screen, and says so.
+
+The ways out of the tablet:
 
 - **As a file:** `guppy-startseite.json`. It never counts as `android.json`, which would replace the apps of the school.
 - **Over USB:** `content read --uri content://io.github.wi_wissen.goldfish.home/layout`. It answers the shell only, and only while an admin

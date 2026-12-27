@@ -260,26 +260,29 @@ const arrangement = (home: unknown, more = {}) => json("guppy-startseite.json", 
 test("takes over the arrangement of a tablet, after a look at it", async ({ page }) => {
   await drag(page, tile(page, "Krita"), page.getByTestId("grid"));
   const take = page.getByTestId("take-file");
+  await drag(page, tile(page, "VLC"), page.getByTestId("grid"));
   await take.setInputFiles(arrangement({
     dock: ["https://moodle.example.org"], grid: ["com.android.camera2", { folder: "Mathe", items: [IDS[0], IDS[1]] }, "https://fremd.example.org"], all_apps: false,
-  }));
+  }, { names: { "com.android.camera2": "Kamera <b>", [IDS[2]!]: "Not Krita" }, not_installed: [IDS[3]] }));
   const proposal = page.getByTestId("proposal");
   await expect(proposal.getByText("This is how the tablet is arranged.")).toBeFocused();
   await expect(page.getByTestId("changes")).toContainText("No longer there: Krita");
+  await expect(page.getByTestId("changes")).toContainText("does not have the app: VLC");
+  await expect(page.getByTestId("strangers")).toContainText("Kamera <b>");
   await expect(page.getByTestId("changes")).toContainText("New folders: Mathe");
   await expect(page.getByTestId("changes")).toContainText("is turned off");
   const strangers = page.getByTestId("strangers").getByRole("checkbox");
   await expect(strangers).toHaveCount(2);
-  await expect(page.getByTestId("grid").locator("[data-key]")).toHaveCount(3);
+  await expect(page.getByTestId("grid").locator("[data-key]")).toHaveCount(4);
   await page.getByTestId("strangers").getByLabel(/fremd\.example\.org/).uncheck();
-  await expect(page.getByTestId("grid").locator("[data-key]")).toHaveCount(2);
+  expect(await labels(page.getByTestId("grid"))).toEqual(["Kamera <b>", "Mathe folder with 2", "VLC"]);
   await page.getByTestId("accept").click();
   await expect(page.getByTestId("layout-message")).toHaveText("Arrangement taken over.");
   expect(await save(page)).toEqual({
-    ...APPS, home: { dock: ["https://moodle.example.org"], grid: ["com.android.camera2", { folder: "Mathe", items: [IDS[0], IDS[1]] }], all_apps: false },
+    ...APPS, home: { dock: ["https://moodle.example.org"], grid: ["com.android.camera2", { folder: "Mathe", items: [IDS[0], IDS[1]] }, IDS[3]], all_apps: false },
   });
   await page.getByTestId("undo").click();
-  expect(await labels(page.getByTestId("grid"))).toEqual(["Krita"]);
+  expect(await labels(page.getByTestId("grid"))).toEqual(["Krita", "VLC"]);
 });
 
 test("says why an arrangement is not taken over", async ({ page }) => {

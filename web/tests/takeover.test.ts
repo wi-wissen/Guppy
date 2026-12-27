@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { APP } from "../src/config/checks";
 import { emptyLayout, itemKey, type Layout } from "../src/layout/model";
-import { type Arrangement, difference, isSame, readArrangement, strangers, takeOver } from "../src/layout/takeover";
+import { type Arrangement, difference, type Found, isSame, onlyMissing, readArrangement, strangers, takeOver } from "../src/layout/takeover";
 
 const file = (data: unknown) => new TextEncoder().encode(JSON.stringify(data));
 const read = (home: unknown, more = {}) => readArrangement(file({ version: 1, home, ...more }));
@@ -11,17 +11,26 @@ const start: Layout = {
 };
 const { dock, grid, allApps } = start;
 const change = (after: Partial<Arrangement>) => difference(start, { ...start, ...after });
+const found = (arrangement: Arrangement, more: Partial<Found> = {}): Found => ({ arrangement, names: new Map(), notInstalled: [], ...more });
 const NONE = { added: [], gone: [], moved: [], newFolders: [], goneFolders: [], sorted: false, allApps: false };
 
 describe("what a tablet hands out", () => {
   it("is read with the rules of android.json", () => {
-    expect(read({ dock, grid, all_apps: true })).toEqual({ arrangement: { dock, grid, allApps } });
-    expect(read({ dock: [], grid: ["c.d", { folder: "x", items: [APP] }], all_apps: false })).toEqual({ arrangement: { dock: [], grid: ["c.d"], allApps: false } });
+    expect(read({ dock, grid, all_apps: true })).toEqual({ found: found({ dock, grid, allApps }) });
+    expect(read({ dock: [], grid: ["c.d", { folder: "x", items: [APP] }], all_apps: false })).toEqual({ found: found({ dock: [], grid: ["c.d"], allApps: false }) });
   });
 
   it("can be nothing", () => {
-    expect(readArrangement(file({ version: 1 }))).toEqual({ arrangement: null });
-    expect(read({ dock: [], grid: [], all_apps: true })).toEqual({ arrangement: null });
+    expect(readArrangement(file({ version: 1 }))).toEqual({ found: null });
+    expect(read({ dock: [], grid: [], all_apps: true })).toEqual({ found: null });
+  });
+
+  it("can name apps, as a hint only", () => {
+    const more = { names: { "c.d": "  Uhr\u202e\n", "e.f": 7, "g.h": "", "m.a": "x".repeat(99) }, not_installed: ["m.b"] };
+    const result = read({ grid }, more);
+    expect(result).toEqual({ found: found({ dock: [], grid, allApps: true }, { names: new Map([["c.d", "Uhr"], ["m.a", "x".repeat(60)]]), notInstalled: ["m.b"] }) });
+    expect("problems" in read({ grid }, { not_installed: ["a b"] })).toBe(true);
+    expect("problems" in read({ grid }, { not_installed: "m.b" })).toBe(true);
   });
 
   it("is refused with any other key, too large, or broken", () => {
@@ -30,7 +39,7 @@ describe("what a tablet hands out", () => {
       return "problems" in found ? found.problems.map((it) => it.code) : "read";
     };
     expect(code(file({ version: 1, apps: [], home: { dock } }))).toEqual(["unknown_key"]);
-    expect(code(file({ version: 1, home: { dock }, name: "R1-03" }))).toEqual(["unknown_key"]);
+    expect(code(file({ version: 1, home: { dock }, room: "R1-03" }))).toEqual(["unknown_key"]);
     expect(code(file([1]))).toEqual(["unknown_key"]);
     expect(code(file({ version: 2, home: { dock } }))).not.toBe("read");
     expect(code(file({ home: { dock } }))).not.toBe("read");
@@ -47,7 +56,7 @@ describe("what a tablet hands out", () => {
 describe("taking it over", () => {
   it("changes nothing but the start screen", () => {
     const before = JSON.stringify(start);
-    expect(takeOver(start, { dock: ["x.y"], grid: ["m.a"], allApps: false })).toEqual({ ...start, dock: ["x.y"], grid: ["m.a"], allApps: false });
+    expect(takeOver(start, found({ dock: ["x.y"], grid: ["m.a"], allApps: false }))).toEqual({ ...start, dock: ["x.y"], grid: ["m.a"], allApps: false });
     expect(JSON.stringify(start)).toBe(before);
   });
 
@@ -57,10 +66,23 @@ describe("taking it over", () => {
     const brought: Arrangement = {
       dock: ["https://moodle.example.org/"], grid: ["c.d", "com.android.camera2", { folder: "Neu", items: ["https://fremd.example.org"] }, "a.b"], allApps: true,
     };
-    const found = strangers(brought, android, desktop, start);
-    expect(found.map((it) => it.item)).toEqual(["com.android.camera2", "https://fremd.example.org"]);
-    const next = takeOver(start, brought, found.map((it) => itemKey(it.item)));
+    const unknown = strangers(brought, android, desktop, start);
+    expect(unknown.map((it) => it.item)).toEqual(["com.android.camera2", "https://fremd.example.org"]);
+    const next = takeOver(start, found(brought), unknown.map((it) => itemKey(it.item)));
     expect(next.grid).toEqual(["c.d", "a.b"]);
+  });
+
+  it("keeps an app that is missing only because the tablet does not have it", () => {
+    // From the dock, from a folder that is still there, and from one that is not. "x.y" was never on the start screen.
+    const layout: Layout = { ...start, grid: [...start.grid, { folder: "Karten", items: ["k.k"] }] };
+    const tablet = found({ dock: [], grid: ["c.d", { folder: "Mathe", items: ["m.a", "m.c"] }], allApps: true }, { notInstalled: ["a.b", "m.b", "k.k", "m.a", "x.y"] });
+    expect(onlyMissing(layout, tablet)).toEqual(["a.b", "m.b", "k.k"]);
+    const next = takeOver(layout, tablet);
+    expect(next).toEqual({ ...layout, dock: ["a.b"], grid: ["c.d", { folder: "Mathe", items: ["m.a", "m.c", "m.b"] }, "k.k"] });
+    expect(difference(layout, next).gone).toEqual(["g.h"]);
+    const full = takeOver(layout, found({ dock: ["d.a", "d.b", "d.c", "d.d"], grid: [], allApps: true }, { notInstalled: ["a.b"] }));
+    expect(full.dock).toHaveLength(4);
+    expect(full.grid).toEqual(["a.b"]);
   });
 
   it("says what is different", () => {
