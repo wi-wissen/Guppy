@@ -9,8 +9,6 @@ on:
         description: How often to block and unblock
         type: number
         default: 50
-  push: # TEMPORARY
-    branches: [claude/classroom-measure]
 
 permissions:
   contents: read
