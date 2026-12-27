@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish.capture
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.view.Display
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Remote control, single pictures of the screen, and the note "Fernansicht aktiv" above every app. It asks for
@@ -57,6 +59,7 @@ class GuppyAccessibilityService : AccessibilityService() {
      * of the app and, for the pages of the app for permissions, the title is looked at, and nothing is kept.
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        rememberApp(event)
         val guard = graph.settingsGuard
         if (!guard.isClosed) return
         val isSettings = guard.leadsAway && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
@@ -67,6 +70,20 @@ class GuppyAccessibilityService : AccessibilityService() {
             leadAway("the settings")
         }
     }
+
+    /** The app whose page came last on each display. In memory only, and nothing but its name. */
+    private val newest = ConcurrentHashMap<Int, String>()
+
+    private fun rememberApp(event: AccessibilityEvent) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        newest[event.displayId] = event.packageName?.toString() ?: return
+    }
+
+    /**
+     * An app from the start screen came last there. Known at once and without a question. Android's own windows do not
+     * count: behind them there may be nothing, and then the monitor would stay empty.
+     */
+    fun showedApp(display: Int): Boolean = newest[display]?.let(graph.catalog::isOffered) == true
 
     private suspend fun closePermissionPage() {
         // Without an answer the page may be there, and perhaps nothing changes any more.
