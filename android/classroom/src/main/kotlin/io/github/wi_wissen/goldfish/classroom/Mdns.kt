@@ -352,7 +352,7 @@ internal class ServiceFinder(
     }
 
     /**
-     * Asks for all devices: at once, then after 1, 3, 9 … seconds, at last every 30 minutes, and says which ones it
+     * Asks for all devices: at once, then after 1, 2, 4 … seconds, at last every 30 minutes, and says which ones it
      * knows: only the others answer. When a whole school answers at once, some answers get lost.
      */
     private fun ask(round: Int, next: Long) {
@@ -364,7 +364,7 @@ internal class ServiceFinder(
             .chunked(MAX_KNOWN)
         send { DnsMessage(questions = listOf(Question(type, DnsMessage.PTR)), answers = known.firstOrNull().orEmpty(), more = known.size > 1) }
         for (index in 1 until known.size) send { DnsMessage(answers = known[index], more = index < known.size - 1) }
-        later(next) { ask(round, minOf(next * 3, MAX_INTERVAL)) }
+        later(next) { ask(round, minOf(next * 2, MAX_INTERVAL)) }
     }
 
     private fun expire() {
