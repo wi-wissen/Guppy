@@ -71,7 +71,16 @@ class FakeDevice : DeviceControl {
     }
     override fun setVolume(percent: Int) = call("volume $percent")
     override fun setBrightnessValue(value: Int) = call("brightness value $value")
-    override fun setWallpaper(picture: File?, where: Wall) = call("wallpaper ${picture?.name}" + if (where == Wall.BOTH) "" else " $where")
+    /** Android has the picture but does not answer, as while nothing of it is on the screen. */
+    @Volatile
+    var wallpaperUnanswered = false
+    override fun setWallpaper(picture: File?, where: Wall) {
+        call("wallpaper ${picture?.name}" + if (where == Wall.BOTH) "" else " $where")
+        if (wallpaperUnanswered) try {
+            Thread.sleep(30_000)
+        } catch (_: InterruptedException) { // as WallpaperManager does it
+        }
+    }
     override fun setOnlyWifi(wifi: Wifi) = call("wifi ${wifi.ssid}")
     override fun turnOnWifi() = call("wifi_on")
     override fun isScreenLockTokenActive() = tokenActive
