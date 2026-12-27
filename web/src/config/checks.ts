@@ -409,8 +409,13 @@ function isAppSource(source: string): boolean {
     (parts.host.includes(":") || /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(parts.host));
 }
 
+const MAX_SETTINGS = 100;
+const MAX_SETTING_NAME = 200;
+const MAX_SETTING_TEXT = 10000;
+const MAX_SETTING_LIST = 1000;
+
 function checkApp(c: Checker, path: Path, app: JsonObject, names: Set<string>): void {
-  c.keys(path, app, ["package", "source", "signer"], ["package", "source"]);
+  c.keys(path, app, ["package", "source", "signer", "settings"], ["package", "source"]);
   const name = c.text(path, app, "package");
   if (name !== null && checkPackageName(c, [...path, "package"], name, names) && name === APP) {
     c.add([...path, "package"], "value", 'Guppy updates itself; leave it out of "apps".',
@@ -434,6 +439,42 @@ function checkApp(c: Checker, path: Path, app: JsonObject, names: Set<string>): 
     c.add(path, "missing_key", '"signer" is missing (only apps from "fdroid" do without it).',
       '"signer" fehlt (nur Apps von "fdroid" brauchen es nicht).');
   }
+  const settings = app.has("settings") ? c.object([...path, "settings"], app.get("settings")) : null;
+  if (settings) checkSettings(c, [...path, "settings"], settings, name ?? "");
+}
+
+/** The kinds of values Android can hand to an app. Which names an app knows is up to the app. */
+function checkSettings(c: Checker, path: Path, settings: JsonObject, packageName: string): void {
+  if (packageName.startsWith("com.android.") && packageName !== "com.android.chrome") {
+    c.add(path, "value", '"settings" are for apps of the school, not for parts of Android.',
+      '"settings" sind für Apps der Schule, nicht für Teile von Android.');
+  }
+  if (settings.size > MAX_SETTINGS) {
+    c.add(path, "value", `an app can have at most ${MAX_SETTINGS} settings.`,
+      `eine App kann höchstens ${MAX_SETTINGS} Einstellungen haben.`);
+  }
+  for (const [key, value] of settings) checkSetting(c, [...path, key], key, value);
+}
+
+function checkSetting(c: Checker, path: Path, key: string, value: Json): void {
+  const name = echo(key);
+  let texts: string[] = [];
+  if (Array.isArray(value)) texts = value.map((item, index) => c.string([...path, index], item)).filter((it) => it !== null);
+  else if (typeof value === "string") texts = [value];
+  else if (typeof value === "number" ? !isInt32(c.doc.numberText(path)) : typeof value !== "boolean") {
+    c.add(path, "type", `"${name}" must be true, false, a whole number, a text or a list of texts.`,
+      `"${name}" muss true, false, eine ganze Zahl, ein Text oder eine Liste von Texten sein.`);
+  }
+  if (key.length < 1 || key.length > MAX_SETTING_NAME || texts.length > MAX_SETTING_LIST || texts.some((it) => it.length > MAX_SETTING_TEXT)) {
+    c.add(path, "value",
+      `"${name}" is too long: at most ${MAX_SETTING_NAME} characters for the name, ${MAX_SETTING_TEXT} for a text and ${MAX_SETTING_LIST} entries in a list.`,
+      `"${name}" ist zu lang: höchstens ${MAX_SETTING_NAME} Zeichen für den Namen, ${MAX_SETTING_TEXT} für einen Text und ${MAX_SETTING_LIST} Einträge in einer Liste.`);
+  }
+}
+
+/** A whole number as Android's settings hold it: 32 bits, written without a point or an exponent. */
+function isInt32(text: string): boolean {
+  return /^-?[0-9]+$/.test(text) && Number(text) === (Number(text) | 0);
 }
 
 function checkKiosk(c: Checker, kiosk: JsonObject): void {

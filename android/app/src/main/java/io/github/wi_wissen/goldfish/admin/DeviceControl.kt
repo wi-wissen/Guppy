@@ -77,6 +77,9 @@ interface DeviceControl {
     /** The managed configuration of an app: Boolean, Int, String or a list of String. */
     fun setAppPolicy(packageName: String, values: Map<String, Any>)
 
+    /** Opens every web address in [packageName], or no longer. */
+    fun setAsBrowser(packageName: String, active: Boolean)
+
     fun setUsbDebugging(active: Boolean)
     fun reboot()
 

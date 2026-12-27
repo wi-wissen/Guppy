@@ -106,6 +106,10 @@ class FakeDevice : DeviceControl {
     override fun setAppPolicy(packageName: String, values: Map<String, Any>) {
         appPolicies[packageName] = values
     }
+    var browser: String? = null
+    override fun setAsBrowser(packageName: String, active: Boolean) {
+        if (active) browser = packageName else if (browser == packageName) browser = null
+    }
     override fun setUsbDebugging(active: Boolean) = call("usb $active")
     override fun reboot() = call("reboot")
     override fun giveUpOwnership() {
