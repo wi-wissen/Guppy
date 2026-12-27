@@ -65,9 +65,12 @@ object StandardApps {
     private fun refuse(vararg rights: String) = rights.associateWith { false }
     private fun view(vararg types: String) = types.map { Opens(Intent.ACTION_VIEW, it) }
 
-    /** Brave has a file for each kind of processor. Whatever is no 32-bit tablet gets that for ARM. */
-    private val BRAVE = "https://github.com/brave/brave-browser/releases/latest/download/" +
-        if (Build.SUPPORTED_64_BIT_ABIS.isEmpty() && "armeabi-v7a" in Build.SUPPORTED_ABIS) "BraveMonoarm.apk" else "Bravearm64Universal.apk"
+    /** Brave has a file for each kind of processor. */
+    private val BRAVE = "https://github.com/brave/brave-browser/releases/latest/download/" + when (Build.SUPPORTED_ABIS.firstOrNull()) {
+        "armeabi-v7a" -> "BraveMonoarm.apk"
+        "x86_64" -> "BraveMonox64.apk" // emulators
+        else -> "Bravearm64Universal.apk"
+    }
 
     /** No private tabs, no AI, no wallet, no news. The same as in shared/config-fixtures/valid/android-brave.json. */
     private val BRAVE_SETTINGS = mapOf(
