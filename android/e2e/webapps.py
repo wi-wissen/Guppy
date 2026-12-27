@@ -20,7 +20,7 @@ import urllib.parse
 import zlib
 
 import tablet
-from tablet import APP, Node, Picture, adb, check, close, end, find, hook, on_top, reset_done, said, say, sees, set_up, shell, shot, state, tap, until
+from tablet import APP, Node, Picture, adb, check, close, end, find, hook, on_top, reset_done, said, say, set_up, shell, shot, state, until
 
 PORT = 8767
 OWN = f"http://10.0.2.2:{PORT}"
@@ -29,6 +29,8 @@ VIDEO = f"http://video.localhost:{PORT}"
 FOREIGN = f"http://foreign.localhost:{PORT}"
 WINDOW = "webapp.WebAppActivity"
 MARK = "guppy-e2e-sign-in"
+COLOR = (0x20, 0x40, 0x60)
+layouts = {}     # title of a page: what it has said about its parts
 asked = []       # (host, method, path, cookie, body)
 lock = threading.Lock()
 
@@ -48,6 +50,46 @@ def nodes():
 tablet.nodes = nodes
 
 
+def in_page(label):
+    """The place of a part of the page on the screen, as the page itself has said, if it is the one that is shown."""
+    words = set(said())
+    if not on_top(WINDOW) or "Try again" in words:
+        return None  # a page of the app stands in front of it
+    # WebView always gives the title. The start page has links that are called like the other pages.
+    title = next((it for it in ["Start page", *layouts] if it in words and it in layouts), None)
+    parts = {it[0].strip(): it[1:] for it in layouts[title]["parts"]} if title else {}
+    part = parts.get(label)
+    if not part and "IFRAME" in parts and "Player" in layouts:
+        inside = next((it for it in layouts["Player"]["parts"] if it[0].strip() == label), None)
+        part = inside and [inside[1] + parts["IFRAME"][2] + 2, inside[2] + parts["IFRAME"][3] + 2]
+    if not part:
+        return None
+    picture = Picture()
+    # Below the status bar, which has the colour of the website.
+    top = next((y for y in range(0, 200) if not close(picture.at(picture.width // 2, y), COLOR, 12)), 0)
+    scale = layouts[title]["scale"]
+    return int(part[0] * scale), int(part[1] * scale) + top
+
+
+def sees(*labels, seconds=20):
+    return until(lambda: tablet.find(*labels) or any(in_page(it) for it in labels), seconds)
+
+
+def tap(label, seconds=20):
+    end_of_wait = time.monotonic() + seconds
+    while True:
+        place = in_page(label)
+        if not place:
+            found = tablet.find(label)
+            place = found and (found.x, found.y)
+        if place:
+            shell(f"input tap {place[0]} {place[1]}")
+            time.sleep(1)
+            return True
+        if time.monotonic() > end_of_wait:
+            return check(f'"{label}" is on the screen', False, f"{said()} {list(layouts)}")
+
+
 def png():
     """A green square of 192 pixels."""
     def part(kind, data):
@@ -56,10 +98,18 @@ def png():
     return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", 192, 192, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b"")
 
 
+# Every page tells where its parts are, whenever it is shown. WebView gives an accessibility service that is no screen
+# reader the texts of a page only now and then.
+REPORT = """<script>function report(){var b=[];document.querySelectorAll('a,button,input,p,h3,iframe').forEach(function(e){
+var r=e.getBoundingClientRect();b.push([e.getAttribute('aria-label')||e.textContent||e.tagName,r.left+r.width/2,r.top+r.height/2,r.left,r.top])});
+var x=new XMLHttpRequest();x.open('POST','/layout');x.send(JSON.stringify({title:document.title,scale:devicePixelRatio,parts:b}))}
+addEventListener('pageshow',function(){setTimeout(report,300)})</script>"""
+
+
 def page(title, body):
     return (f"<!doctype html><html><head><title>{title}</title><meta name=viewport content='width=device-width'>"
             "<meta name=theme-color content='#204060'><link rel=manifest href=/manifest.json><style>body{font:20px sans-serif;margin:16px}a,button,input{display:inline-block;margin:6px;"
-            f"padding:10px;font-size:18px}}iframe{{width:90%;height:130px}}</style></head><body><h3>{title}</h3>{body}</body></html>").encode()
+            f"padding:10px;font-size:18px}}iframe{{width:90%;height:130px}}</style></head><body><h3>{title}</h3>{body}{REPORT}</body></html>").encode()
 
 
 START = f"""
@@ -74,7 +124,7 @@ START = f"""
 <a href=/file>Download</a> <a href=/files>Files</a> <a href=/secret>Secret</a> <a href=/frames>Frames</a> <a href=/long>Long</a>
 <button onclick="let a=document.createElement('a');a.href=window.URL.createObjectURL(new Blob(['x']));a.download='x.txt';a.click()">Made here</button>
 <p id=out>not signed in</p>
-<script>onmessage=e=>{{if(e.origin=='{LISTED}'){{document.getElementById('out').textContent='signed in by '+e.data;fetch('/told')}}}}</script>"""
+<script>onmessage=e=>{{if(e.origin=='{LISTED}'){{document.getElementById('out').textContent='signed in by '+e.data;fetch('/told');report()}}}}</script>"""
 
 
 class Web(http.server.BaseHTTPRequestHandler):
@@ -98,6 +148,9 @@ class Web(http.server.BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         path = urllib.parse.urlsplit(self.path).path
         host = self.headers.get("Host", "").split(":")[0]
+        if path == "/layout":
+            layouts[json.loads(body)["title"]] = json.loads(body)
+            return self.answer(204)
         with lock:
             asked.append((host, self.command, path, self.headers.get("Cookie", ""), body))
         if path == "/start":
@@ -250,7 +303,7 @@ check("the page is loaded", arrives("/start"), asked)
 if not check("and shown", sees("Inside", seconds=30), str(looked)):
     end()  # nothing below could work
 shot("webapps-window")
-check("the status bar has the colour of the website", close(Picture().at(5, 5), (0x20, 0x40, 0x60), 12), Picture().at(5, 5))
+check("the status bar has the colour of the website", close(Picture().at(5, 5), COLOR, 12), Picture().at(5, 5))
 check("in a process of its own", pid(":web") not in ("", main), pid(":web"))
 tasks = shell("dumpsys activity | grep -i description")
 check("with its name among the recent apps", "Schule" in tasks, tasks[:1500])
@@ -343,8 +396,10 @@ def upload(name):
     if not sees("aufgabe.txt", seconds=8):
         tap("Show roots")
         tap("Downloads")
-    tap("aufgabe.txt")
-    until(lambda: on_top(WINDOW), 15)
+    for _ in range(4):  # the list may still be moving
+        tap("aufgabe.txt")
+        if until(lambda: on_top(WINDOW), 6):
+            break
     forget()
     tap("Send")
     return check(name, arrives("/upload") and b"from the website" in seen("/upload")[-1][4], asked)

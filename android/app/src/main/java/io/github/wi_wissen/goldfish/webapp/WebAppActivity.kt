@@ -85,8 +85,14 @@ class WebAppActivity : ComponentActivity() {
     /** The page of the window and above it those it has opened, for example to sign in. */
     private val views = mutableListOf<WebView>()
 
-    /** The page a person sees. A new window counts from its first page on. */
-    private val top: WebView? get() = views.lastOrNull { it.visibility == View.VISIBLE }
+    /**
+     * New ones without a page yet. They lie below the others until then, not invisible: an old WebView would take no
+     * touches afterwards (seen with 83).
+     */
+    private val empty = mutableSetOf<WebView>()
+
+    /** The page a person sees. */
+    private val top: WebView? get() = views.lastOrNull { it !in empty }
 
     private var url = ""
     private var key = ""
@@ -258,11 +264,13 @@ class WebAppActivity : ComponentActivity() {
 
     private fun add(view: WebView) {
         views += view
-        frame.addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        frame.addView(view, if (view in empty) 0 else -1, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        readTopOnly()
     }
 
     private fun drop(view: WebView) {
         views -= view
+        empty -= view
         frame.removeView(view)
         view.destroy()
         readTopOnly()
@@ -413,8 +421,8 @@ class WebAppActivity : ComponentActivity() {
             val verdict = rules.page(url)
             if (verdict != Verdict.OPEN) return slippedThrough(view, url, verdict)
             if (url == SiteRules.BLANK) return
-            if (view.visibility != View.VISIBLE) {
-                view.visibility = View.VISIBLE
+            if (empty.remove(view)) {
+                view.bringToFront()
                 view.requestFocus()
                 readTopOnly()
             }
@@ -496,7 +504,7 @@ class WebAppActivity : ComponentActivity() {
 
     /** A new window that was to show a refused page, and nothing else, closes. */
     private fun closeIfEmpty(view: WebView) {
-        if (view.visibility != View.VISIBLE && view in views) view.post { if (view in views) drop(view) }
+        if (view in empty) view.post { if (view in empty) drop(view) }
     }
 
     private inner class Windows : WebChromeClient() {
@@ -504,7 +512,7 @@ class WebAppActivity : ComponentActivity() {
         override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
             if (!isUserGesture || views.size >= MAX_VIEWS) return false
             val child = newView()
-            child.visibility = View.INVISIBLE // until it shows a page
+            empty += child
             add(child)
             (resultMsg.obj as WebView.WebViewTransport).webView = child
             resultMsg.sendToTarget()
@@ -564,7 +572,7 @@ class WebAppActivity : ComponentActivity() {
     // --- Files
 
     private fun download(address: String, agent: String?, disposition: String?, type: String?) {
-        views.lastOrNull()?.let(::closeIfEmpty) // the window that was only opened for the file
+        empty.lastOrNull()?.let(::closeIfEmpty) // the window that was only opened for the file
         if (!address.startsWith("data:") && SiteRules.hostOf(address) == null) return tellMissing(R.string.web_download_impossible)
         tell(getString(R.string.web_downloading))
         lifecycleScope.launch {
