@@ -95,12 +95,14 @@ say("Many changes of the network")
 # the same moment (job of run 52118013069: "invalid pthread_t passed to pthread_kill").
 pid = shell(f"pidof {APP}").strip()
 answers = []
-for _ in range(20):
+# As right after a start, when everything wants to run at once: then a thread is often held up at the wrong place.
+shell("for i in 1 2 3 4 5 6 7 8 9 10 11 12; do (timeout 400 sh -c 'while :; do :; done' >/dev/null 2>&1 &) ; done")
+for _ in range(80):
     answers.append(hook("networks", "--es times 500"))
     if shell(f"pidof {APP}").strip() != pid:
         break
 time.sleep(3)
-check("the app lives through 10000 of them", answers == ["ok"] * 20 and shell(f"pidof {APP}").strip() == pid,
+check("the app lives through 40000 of them", answers == ["ok"] * 80 and shell(f"pidof {APP}").strip() == pid,
       (len(answers), answers[-1], shell("logcat -d -b crash -v brief | head -40")))
 check("and the tablet is still found", until(lambda: found().get("e2e-01", ("none",))[0] == own_address(), 60), (found(), log()))
 crash = shell("logcat -d -b crash -v brief")

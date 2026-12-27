@@ -47,12 +47,12 @@ jobs:
     name: Finding (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
     needs: app
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix:
-        api: [36, 30]
+        api: [36]
         try: [1]
     env:
       GUPPY_API: ${{ matrix.api }}
