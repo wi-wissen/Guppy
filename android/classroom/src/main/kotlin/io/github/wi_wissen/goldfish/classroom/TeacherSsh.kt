@@ -29,6 +29,7 @@ import java.security.KeyPair
 import java.security.PublicKey
 import java.time.Duration
 import java.time.Instant
+import javax.net.SocketFactory
 
 /** What a teacher tablet signs in with at the devices. */
 public sealed interface TeacherPermission {
@@ -71,9 +72,9 @@ internal class Outgoing(private val session: ClientSession, private val channel:
 
 /**
  * The SSH client of a teacher tablet, for all devices. A device must show a host certificate for its name,
- * signed with the school's key.
+ * signed with the school's key. [sockets] make the connections, if something has to be done to them first.
  */
-internal class TeacherSsh(permission: TeacherPermission) : AutoCloseable {
+internal class TeacherSsh(permission: TeacherPermission, sockets: SocketFactory? = null) : AutoCloseable {
     private val identity: KeyPair
     private val school: PublicKey
     private val client: SshClient = ClientBuilder.builder().factory { NamingClient() }.build() as SshClient
@@ -90,6 +91,7 @@ internal class TeacherSsh(permission: TeacherPermission) : AutoCloseable {
                 school = permission.school
             }
         }
+        sockets?.let { client.ioServiceFactoryFactory = SocketServiceFactoryFactory(it) }
         client.hostConfigEntryResolver = HostConfigEntryResolver.EMPTY
         client.keyIdentityProvider = KeyIdentityProvider.EMPTY_KEYS_PROVIDER
         client.filePasswordProvider = FilePasswordProvider.EMPTY

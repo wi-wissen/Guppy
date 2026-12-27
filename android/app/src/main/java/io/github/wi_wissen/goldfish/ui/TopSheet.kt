@@ -30,6 +30,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import io.github.wi_wissen.goldfish.notices.Notice
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +77,15 @@ internal fun TopSheet(open: Boolean, side: Side, state: StartState, actions: Sta
                 if (side == Side.NOTICES) notices() else QuickSettings(state, actions, close) { BlockNotes(state.blocks) }
             }
         }
+    }
+}
+
+@Composable
+internal fun NoticeSheet(notices: List<Notice>, app: (String) -> NoticeApp, actions: NoticeActions, removeAll: () -> Unit) {
+    if (notices.isEmpty()) return NoNotices()
+    Column(Modifier.padding(16.dp)) {
+        NoticeList(notices, app, actions, Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()))
+        if (notices.any { !it.stays }) TextButton(removeAll, Modifier.align(Alignment.End).padding(top = 8.dp)) { Text(stringResource(R.string.panel_remove_all)) }
     }
 }
 
