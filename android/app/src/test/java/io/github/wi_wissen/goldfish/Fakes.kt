@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish
 
 import io.github.wi_wissen.goldfish.admin.DeviceControl
+import io.github.wi_wissen.goldfish.admin.Wall
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.config.ConfigFile
@@ -70,7 +71,7 @@ class FakeDevice : DeviceControl {
     }
     override fun setVolume(percent: Int) = call("volume $percent")
     override fun setBrightnessValue(value: Int) = call("brightness value $value")
-    override fun setWallpaper(picture: File?, color: File?) = call("wallpaper ${picture?.name}")
+    override fun setWallpaper(picture: File?, where: Wall) = call("wallpaper ${picture?.name}" + if (where == Wall.BOTH) "" else " $where")
     override fun setOnlyWifi(wifi: Wifi) = call("wifi ${wifi.ssid}")
     override fun turnOnWifi() = call("wifi_on")
     override fun isScreenLockTokenActive() = tokenActive

@@ -195,7 +195,7 @@ if check("sign-in", answer == "ok", answer):
             time.sleep(5)
             shell("input keyevent WAKEUP")
         check("other apps get the chosen colour, not that of the picture, at the latest when the screen was off", at_once or until(followed),
-              before + " -> " + hook("theme") + "\n" + shell("logcat -d -v time -s ThemeOverlayController:V | tail -12"))
+              before + " -> " + hook("theme") + "\n" + shell("logcat -d -v time -s ThemeOverlayController:V | grep -E 'olor events|colors received|seed color' | cut -c1-130 | tail -8"))
         print("note  other apps got the colours " + ("at once" if at_once else "not before the screen was off, or not at all"), flush=True)
     shell("input keyevent HOME")
     answer = hook("sign_out")

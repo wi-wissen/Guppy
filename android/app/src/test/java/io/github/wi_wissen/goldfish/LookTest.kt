@@ -109,6 +109,35 @@ class LookTest {
         }
     }
 
+    private fun wallpapers(count: Int): List<String> {
+        val end = System.currentTimeMillis() + 15_000
+        fun all() = app.device.calls.filter { it.startsWith("wallpaper") }
+        while (all().size < count) {
+            check(System.currentTimeMillis() < end) { all() }
+            Thread.sleep(20)
+        }
+        return all()
+    }
+
+    @Test
+    fun `a pupil's tablet has no lock screen, so Android only gets the colour, again if it did not follow`() {
+        graph.state.finished = true
+        setUp()
+        graph.look.change { it.with(Accent.RED).withWallpaper("beach") }
+        assertEquals(listOf("wallpaper color.png", "wallpaper color.png"), wallpapers(2))
+    }
+
+    @Test
+    fun `the lock screen of a teacher tablet shows the photo`() {
+        graph.state.finished = true
+        graph.config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r204", "number": "00", "role": "teacher"}""")
+        graph.look.start()
+        graph.look.change { it.with(Accent.RED).withWallpaper("beach") }
+        assertEquals(listOf("wallpaper wallpaper.webp LOCK", "wallpaper color.png HOME", "wallpaper color.png HOME"), wallpapers(3))
+        graph.look.change { it.with(Accent.GREEN) }
+        assertEquals("the photo is the same", "wallpaper color.png HOME", wallpapers(4)[3])
+    }
+
     @Test
     fun `the pictures are there and every one gives a colour`() {
         val files = app.assets.list("wallpapers")!!.filter { it.endsWith(".webp") }.toSet()
