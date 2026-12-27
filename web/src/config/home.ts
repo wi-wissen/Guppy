@@ -15,26 +15,17 @@ export const MAX_SETS = 100;
 export const MAX_NAME = 40;
 
 export function checkHome(c: Checker, home: JsonObject): void {
-  c.keys(["home"], home, ["dock", "grid", "pages", "all_apps"]);
-  const inDock = new Set<string>();
+  c.keys(["home"], home, ["dock", "pages", "all_apps"]);
+  const seen = new Set<string>();
   const dock = home.has("dock") ? c.list(["home", "dock"], home.get("dock")) : null;
-  dock?.forEach((item, at) => checkItem(c, ["home", "dock", at], item, inDock));
+  dock?.forEach((item, at) => checkItem(c, ["home", "dock", at], item, seen));
   if (dock) atMost(c, ["home", "dock"], dock, MAX_DOCK);
-
-  // Each of the two stands for itself beside the dock: a file may have both, and then "pages" counts.
-  const grid = home.has("grid") ? c.list(["home", "grid"], home.get("grid")) : null;
-  if (grid) {
-    checkEntries(c, ["home", "grid"], grid, new Set(inDock), new Set());
-    atMost(c, ["home", "grid"], grid, MAX_GRID);
-  }
   const pages = home.has("pages") ? c.list(["home", "pages"], home.get("pages")) : null;
-  if (pages) checkPages(c, pages, new Set(inDock));
-
-  const inForce = pages?.length ? pages : grid;
-  if (c.flag(["home"], home, "all_apps") === false && !dock?.length && !inForce?.length) {
+  if (pages) checkPages(c, pages, seen);
+  if (c.flag(["home"], home, "all_apps") === false && !dock?.length && !pages?.length) {
     c.add(["home", "all_apps"], "empty",
-      'without "all_apps", "dock", "grid" or "pages" must name something, or no app could be opened.',
-      'ohne "all_apps" muss in "dock", "grid" oder "pages" etwas stehen, sonst ließe sich keine App öffnen.');
+      'without "all_apps", "dock" or "pages" must name something, or no app could be opened.',
+      'ohne "all_apps" muss in "dock" oder "pages" etwas stehen, sonst ließe sich keine App öffnen.');
   }
 }
 
