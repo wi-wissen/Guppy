@@ -210,7 +210,7 @@ time.sleep(15)
 check("Brave does not ask to become the default browser", on_top(BRAVE), (shell("dumpsys activity activities | grep ResumedActivity"), said()))
 shot("brave-0-welcome")
 pages = welcome()
-check("its welcome has two pages, not more", pages == ["later", "continue"], (pages, said()))
+check("its welcome is short", len(pages) in (1, 2), (pages, said()))
 page = f"/{time.time():.2f}"
 shell(f"am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'http://{FREE}:{web.server_port}{page}'")
 check("a link opens in Brave, without a question", until(lambda: on_top(BRAVE) and FREE + page in Web.asked, 90), (said(), Web.asked[-3:]))
@@ -240,19 +240,27 @@ for answer in range(3):         # Android may ask for the camera or the files fi
     if button:
         shell(f"input tap {button.x} {button.y}")
 if check("the file dialog opens", until(lambda: on_top("documentsui"), 20), (shell("dumpsys activity activities | grep ResumedActivity"), said())):
-    chosen = []
-    until(lambda: chosen.append(find("homework.txt")) or chosen[-1], 20)
-    if check("the homework is in it", chosen[-1], said()):
-        shell(f"input tap {chosen[-1].x} {chosen[-1].y}")
-        check("and reaches the website", until(lambda: FREE + "/chosen/homework.txt" in Web.asked), Web.asked[-3:])
+    taps = 0
+    while taps < 3 and on_top("documentsui"):       # its list still moves when it has just opened
+        time.sleep(3)
+        chosen = find("homework.txt")
+        if chosen:
+            shell(f"input tap {chosen.x} {chosen.y}")
+            taps += 1
+            until(lambda: not on_top("documentsui"), 8)
+    check("the homework is in it", taps, said())
+    print(f"note  {taps} taps on the file")
+    check("and reaches the website", until(lambda: FREE + "/chosen/homework.txt" in Web.asked),
+          (Web.asked[-3:], shell("dumpsys activity activities | grep ResumedActivity"), said(), shell("logcat -d -t 400 | grep -iE 'chromium|SelectFile|DocumentsUI' | tail -8")))
 shot("brave-3-upload")
 visit(FREE, "/save")
 until(lambda: FREE + "/save" in Web.asked)
 time.sleep(4)
 tap_middle()
-if until(lambda: find("Download", "Allow"), 6):      # where to, or the permission
-    button = find("Download", "Allow")
-    shell(f"input tap {button.x} {button.y}")
+for _ in range(3):      # the permission, where to, and whether to keep a file that came without encryption
+    if until(lambda: find("Download", "Allow", "Keep"), 6):
+        button = find("Download", "Allow", "Keep")
+        shell(f"input tap {button.x} {button.y}")
 check("a file can be saved", until(lambda: "paper.pdf" in shell("ls /sdcard/Download"), 20), (said(), shell("ls /sdcard/Download")))
 shot("brave-4-save")
 

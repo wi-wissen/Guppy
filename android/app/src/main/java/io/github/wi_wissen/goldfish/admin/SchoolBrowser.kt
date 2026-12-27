@@ -38,9 +38,14 @@ class SchoolBrowser(
         if (control.defaultBrowser() == wanted) return@withLock
         // The school has listed another one too. It hides for a moment; Android keeps its choice when it is back.
         val others = browsers().filter { it != wanted }
-        if (hide(others)) withTimeoutOrNull(CHOICE_MS) { while (control.defaultBrowser() != wanted) delay(LOOK_MS) }
-        show(others)
-        if (control.defaultBrowser() != wanted) Log.w("Guppy", "$wanted is not the default browser")
+        for (pause in CHOICE_MS) {
+            // Links lead to the only one at once. That Android notes it as its choice takes longer, and nothing tells when.
+            if (hide(others)) delay(pause)
+            show(others)
+            delay(LOOK_MS)
+            if (control.defaultBrowser() == wanted) return@withLock
+        }
+        Log.w("Guppy", "$wanted is not the default browser")
     }
 
     /** Before a reset: a browser the school has listed must not be hidden now. */
@@ -72,8 +77,8 @@ class SchoolBrowser(
     }
 
     private companion object {
-        const val CHOICE_MS = 30_000L
+        val CHOICE_MS = listOf(10_000L, 30_000L)
         const val CLEAR_MS = 20_000L
-        const val LOOK_MS = 500L
+        const val LOOK_MS = 1_000L
     }
 }
