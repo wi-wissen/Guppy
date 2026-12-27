@@ -27,5 +27,5 @@ hardware, behaviour of the manufacturer's Android, Samsung DeX, a week of lesson
 
 | Stage | State |
 | --- | --- |
-| 0, 1 | app and installer on `main`; 74 of 74 emulator checks on API 30 and 36. Open: two fixes from the review (reset attempts across restarts, password wait and the clock), the real installer against the real app, the minified build |
+| 0, 1 | built and digitally tested: 78 of 78 emulator checks on API 30 and 36, the web installer's code sets up the real, shrunk app. Open: real tablet, permanent signing key |
 | 2 to 7 | modules on `main`; the app side is in draft pull requests |
