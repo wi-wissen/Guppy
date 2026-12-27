@@ -58,6 +58,19 @@ shows() { find_ "$1" >/dev/null; }
 # After a failure: what uiautomator says and sees.
 on_screen() { sh_ "uiautomator dump /sdcard/ui.xml; grep -oE '(text|content-desc)=\"[^\"]+\"' /sdcard/ui.xml | head -30; dumpsys input_method | grep -m1 mInputShown" | sed "s/^/      | /" | cut -c1-200; }
 tap() { local at; at=$(find_ "$1" || { sleep 2; find_ "$1"; } || { sleep 4; find_ "$1"; }) || { bad "\"$1\" is on the screen" "$(top)"; on_screen; return 1; }; sh_ input tap "$at"; sleep 1; }
+# type_into <label> <text>: as a person does, who waits for the keyboard and looks at what stands there. While the
+# keyboard is still starting, Android can deliver a key twice: seen on API 36 with animations as "AABCDE-12345".
+keyboard() { sh_ "dumpsys input_method | grep -c 'mInputShown=true'" | grep -qv '^0'; }
+type_into() {
+    tap "$1" || return
+    until_ 10 keyboard; sleep 1
+    for _ in 1 2; do
+        sh_ input text "$2"; sleep 1
+        if shows "$2"; then return; fi
+        echo "note  \"$1\" does not hold what was typed, once more"; on_screen
+        sh_ "input keyevent KEYCODE_MOVE_END; input keyevent $(printf 'KEYCODE_DEL %.0s' $(seq 20))"
+    done
+}
 finish_logs() {
     timeout 60 adb logcat -d > "$OUT/logcat-qr.txt" 2>/dev/null
     printf '\nQR setup: %d checks passed, %d failed\n' "$passed" "$failed" | tee "$OUT/summary-qr.txt"
@@ -90,11 +103,11 @@ sh_ am broadcast -n $APP/.E2eQrReceiver --es sealed "$sealed" >/dev/null
 if until_ 30 shows "Setup code"; then ok "asks for the setup code"; else bad "asks for the setup code" "$(top)"; shot qr-0; exit 1; fi
 sh_ input keyevent BACK; sleep 1
 if on_top PolicyComplianceActivity; then ok "the back key does not leave it"; else bad "the back key does not leave it" "$(top)"; fi
-tap "Setup code"; sh_ input text ABCDE-12345
-tap "Number"; sh_ input text 03
+type_into "Setup code" ABCDE-12345
+type_into "Number" 03
 shot qr-1-code
 sh_ input keyevent ENTER
-if until_ 40 shows "Open setting"; then ok "asks for the access to all files"; else bad "asks for the access to all files" "$(top)"; shot qr-2; exit 1; fi
+if until_ 40 shows "Open setting"; then ok "asks for the access to all files"; else bad "asks for the access to all files" "$(top)"; on_screen; shot qr-2; exit 1; fi
 has "not finished without it" "$(field finished)" False
 shot qr-2-files
 tap "Open setting"
