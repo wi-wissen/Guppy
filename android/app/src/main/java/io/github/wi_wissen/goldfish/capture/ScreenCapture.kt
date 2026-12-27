@@ -162,6 +162,7 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
             try {
                 if (task.taskInfo?.baseIntent?.component?.className == page) task.finishAndRemoveTask()
             } catch (_: IllegalArgumentException) {
+                Log.w("Guppy", "trial: page was gone")
                 // It has closed by itself in this moment, and Android no longer knows it.
             }
         }
@@ -177,7 +178,6 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
     }
 
     internal fun onRefused() {
-        Log.w("Guppy", "trial: refused")
         starting?.complete(false)
     }
 
