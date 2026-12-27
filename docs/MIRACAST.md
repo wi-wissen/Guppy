@@ -1,6 +1,6 @@
 # The tablet on the projector: Miracast and AirPlay
 
-A finding of 27 December 2026. Nothing is built yet. The maintainer's projectors speak Miracast and AirPlay.
+A finding of 27 December 2026. Built since, **but never tried with a projector**: see [What is built](#what-is-built). The maintainer's projectors speak Miracast and AirPlay.
 
 | Mark | Meaning |
 | --- | --- |
@@ -115,7 +115,7 @@ As long as a wireless display is connected, "Bildschirm zeigen" asks first and n
 
 As long as any second display is connected, the pupils' screens in the overview are covered, with the reason, until the teacher asks for them (with track C, who owns that page).
 
-The reset, signing out, the lock page and the end of a class cut the connection.
+The reset, signing out and the lock page cut the connection. Closing the classroom page does not: a teacher who opens a presentation next still wants the projector.
 
 **Pupils' tablets: off, and really off.** Set `DISALLOW_WIFI_DIRECT` from Android 13 on. On Android 11 and 12 only the closed settings and quick settings (#52) help. Nothing of Guppy's needs Wi-Fi Direct **[G]**. Does Samsung's Smart View respect the rule? **[?]**
 
@@ -152,8 +152,18 @@ The emulator has no Wi-Fi Direct. With one Samsung tablet and one projector, abo
 6. After a reset: is the projector free, is it still in the list, and does it ask for the PIN again?
 7. The same with the tablet the school really wants to buy.
 
+## What is built
+
+- `projector/Projector.kt`: whether the tablet offers it, which page opens, the name of the connected projector, and disconnecting. No tile yet (track D).
+- A page before it that says what the class will see, and that ends the connection while there is one.
+- "Bildschirm zeigen" asks first and names the projector it ends. That any recording ends it is read in Android's code, not seen.
+- The pictures of pupils are covered on every second display, by cable too, until "Trotzdem zeigen". Names, seats and signs stay visible: without them nobody can lead the class at the projector.
+- The classroom page leaves no picture in the recent apps, from Android 13 on.
+- Pupils: `DISALLOW_WIFI_DIRECT` from Android 13 on.
+
+Not built: leading back from the other settings pages. Teachers' tablets have them open today.
+
 ## Next steps
 
-1. `DISALLOW_WIFI_DIRECT` for pupils: one line and a test that Android accepts it.
-2. The tile (with track D), the page before it, the questions and the end of the mirroring, as a draft, marked as not tried on a real device.
-3. The hour with a real tablet. Before that nothing about it in the README or on the website.
+1. The tile (track D).
+2. The hour with a real tablet. Before that nothing about it in the README or on the website.
