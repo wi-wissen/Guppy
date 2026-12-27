@@ -158,6 +158,33 @@ class View:
             self.write(struct.pack(">BBHI", 4, down, 0, keysym))
 
 
+class Follower(View):
+    """A view that is told when the picture gets another size, as the pages of the teachers are."""
+
+    def __init__(self):
+        super().__init__()
+        self.sizes = [(self.width, self.height)]
+        self.write(struct.pack(">BBHii", 2, 0, 2, 0, -223))
+        self.ended = ""
+        threading.Thread(target=self.follow, daemon=True).start()
+
+    def follow(self):
+        try:
+            while True:
+                self.write(struct.pack(">BBHHHH", 3, 0, 0, 0, self.width, self.height))
+                _, count = struct.unpack(">xBH", self.exact(4))
+                for _ in range(count):
+                    _, _, w, h, encoding = struct.unpack(">HHHHi", self.exact(12))
+                    if encoding == -223:
+                        self.width, self.height = w, h
+                    else:
+                        self.exact(w * h * 4)
+                        if self.sizes[-1] != (self.width, self.height):
+                            self.sizes.append((self.width, self.height))  # with a picture in it
+        except (ValueError, OSError) as e:
+            self.ended = str(e)
+
+
 def show(seconds):
     """The teacher's screen, all orange, as an RFB server over the SSH connection."""
     process = ssh("view show")
@@ -262,11 +289,15 @@ def monitor():
         shell("settings delete global overlay_display_devices")
         check("the monitor is unplugged", until(lambda: not displays()) and until(lambda: {o[0] for o in overlays()} <= {"0"}), overlays())
         check("the tablet is still locked", until(held))
+        check("an open view is back on the tablet", until(lambda: follower.sizes[-1] == tablet, 15) and not follower.ended, (follower.sizes, follower.ended))
+        follower.process.kill()
         control.send(cmd="unlock")
         check("and opens", until(lambda: not inside("locked_page")))
 
     control.send(cmd="pictures", on=True)
     check("without a monitor the note is on the tablet", until(lambda: [o for o in overlays() if o[0] == "0"]), overlays())
+    follower = Follower()
+    tablet = follower.sizes[0]
     shell("cmd uimode night no; settings put global overlay_display_devices 1280x720/160")
     if not check("a monitor is there", until(displays), shell("dumpsys display | grep DisplayInfo")):
         return
@@ -291,6 +322,7 @@ def monitor():
         sizes.append((view.width, view.height))
         return sizes[-1] == (1280, 720)
 
+    check("an open view changes to the monitor by itself", until(lambda: follower.sizes[-1] == (1280, 720), 15), (follower.sizes, follower.ended))
     check("the teacher sees the monitor", until(sees_monitor, 10), (sizes, shell(f"am broadcast -n {APP}/.E2eReceiver --es do windows")))
 
     control.send(cmd="lock")
