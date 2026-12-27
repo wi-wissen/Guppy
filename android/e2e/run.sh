@@ -299,6 +299,7 @@ own_panel() { words | grep -q 'Dark theme'; }
 all_apps() { words | grep -q 'Search apps'; }
 no_panel() { ! own_panel; }
 no_all_apps() { ! all_apps; }
+do_ desktop --ez on false >/dev/null; sleep 2; shot 03-home
 sh_ input swipe 1900 3 1900 900 300
 check "a swipe from the edge opens Guppy's quick settings" until_ 10 own_panel
 shot 03-quick; sh_ input keyevent HOME; check "home closes them" until_ 10 no_panel
@@ -306,6 +307,7 @@ sh_ input tap 1900 10; check "a touch on the status bar opens them too" until_ 1
 sh_ input keyevent BACK; check "back closes them" until_ 10 no_panel
 sh_ input swipe 1280 700 1280 200 300; check "a swipe up shows all apps" until_ 10 all_apps
 shot 03-all-apps; sh_ input keyevent HOME; check "home closes them" until_ 10 no_all_apps
+do_ desktop --ez on true >/dev/null; sleep 1
 sh_ am start -n $APP/.SettingsActivity >/dev/null; sleep 3; shot 03-controls
 before=$(sh_ settings get system screen_brightness)
 check "a pupil may change the brightness" tap_desc 'Helligkeit|Brightness'
