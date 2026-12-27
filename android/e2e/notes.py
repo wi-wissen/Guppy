@@ -26,7 +26,7 @@ def install(source, installer):
 
 def page(name):
     """Android's page for this app alone, as a person uses it."""
-    shell("am force-stop com.android.settings; input keyevent HOME")
+    shell("am force-stop com.android.settings; am force-stop com.google.android.permissioncontroller; am force-stop com.android.permissioncontroller; input keyevent HOME"); time.sleep(2)
     print(shell(f"am start -W -a android.settings.NOTIFICATION_LISTENER_DETAIL_SETTINGS --es android.provider.extra.NOTIFICATION_LISTENER_COMPONENT_NAME {LISTENER}").strip()[:400])
     time.sleep(4)
     print("page:", shell("dumpsys activity activities | grep ResumedActivity | head -1").strip(), said())
@@ -41,18 +41,19 @@ def page(name):
 
 
 def off():
+    if find("Close"): tap("Close")
     shell(f"cmd notification disallow_listener {LISTENER}"); time.sleep(1)
 
 
-if api >= 33:
-    say("A file from the browser: the case that Android refuses")
-    install(4, None); check("refused, so the trial can tell the difference", not page("download")); off()
-    say("Installed by nobody known, as adb does")
-    install(0, None); page("adb"); off()
 say("As the assistant of the QR code does it: its own package, no source given")
 install(0, ASSISTANT); check("allowed", page("assistant")); off()
 say("The same as device owner")
 print(shell(f"dpm set-device-owner {APP}/.admin.AdminReceiver")); time.sleep(3)
-check("allowed as device owner", page("owner"))
-print("bound:", shell("dumpsys notification | grep -iE 'NoteTrialListener' | head -5"))
+check("allowed as device owner", page("owner")); off()
+print("released:", shell(f"dpm remove-active-admin {APP}/.admin.AdminReceiver"))
+say("Installed by nobody known, as adb does")
+install(0, None); page("adb"); off()
+say("As the assistant, once more, after a refusal in between")
+install(4, None); check("a file from the browser is refused", not page("download")); off()
+install(0, ASSISTANT); check("allowed again", page("assistant2")); off()
 end()
