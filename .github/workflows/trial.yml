@@ -1,7 +1,7 @@
-name: Trial accent
+name: Trial bar
 on:
   push:
-    branches: [claude/look-trial-accent]
+    branches: [claude/look-trial-bar]
 permissions:
   contents: read
 jobs:
@@ -32,7 +32,7 @@ jobs:
           path: ${{ runner.temp }}/apk
           retention-days: 3
   accent:
-    name: Accent (API ${{ matrix.api }}, ${{ matrix.role }})
+    name: Bar (API ${{ matrix.api }}, ${{ matrix.role }})
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 45

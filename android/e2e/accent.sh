@@ -37,18 +37,15 @@ do_ desktop --ez on false >/dev/null
 a() { sh_ am broadcast -n $APP/.E2eAccentReceiver --es do "$1" "${@:2}" | grep -o 'data=.*'; }
 setting() { sh_ settings get secure theme_customization_overlay_packages; }
 colors() { local want=$1; sleep "${2:-10}"; echo "     $(a read --es color "$want")"; echo "     setting: $(setting)"; }
-SEEDS="3584e4 f5821f 1b2b4b e62d42 9141ac 3a944a"
+post() { sh_ "cmd notification post -t 'Internet ist gesperrt' guppy-$1 'von der Lehrkraft'"; }
+bar() { sleep 3; shot "$1"; echo "  $1: disabled $(sh_ dumpsys statusbar | grep -E 'mDisabled1=|mDisabled2=' | head -2 | tr -s ' \n' ' ')"; }
+say "role $ROLE"; post 1; post 2; sh_ input keyevent HOME; bar home
 FILES="am start -a android.intent.action.OPEN_DOCUMENT -c android.intent.category.OPENABLE -t '*/*'"
-round() {
-    for c in $SEEDS; do
-        do_ choose_color --es color $c >/dev/null
-        for t in 2 4 6 9; do sleep 2; said=$(a read --es color $c); w=$(grep -oE 'seed [0-9a-f]+ hue [0-9]+' <<<"$said" | grep -oE '[0-9]+$'); g=$(grep -oE 'Android [0-9a-f]+ hue [0-9]+' <<<"$said" | grep -oE '[0-9]+$'); d=$(( (g - w + 540) % 360 - 180 )); [ ${d#-} -lt 15 ] && break; d="$d MISSED"; done
-        echo "  $c wanted $w got $g off $d after about $t s, set $(sh_ logcat -d -s ThemeOverlayController:I | grep -c 'allowing color events') times"; sleep 3
-    done
-}
-say "role $ROLE"; do_ choose_picture --es id beach >/dev/null; sleep 6
-round; round
-say "dark"; do_ dark >/dev/null; sh_ input keyevent HOME; sleep 2; shot home
-say crashes; sh_ "logcat -d -b crash -v brief" | grep -A6 wi_wissen | head -20
-sh_ "logcat -d -v time -s ThemeOverlayController:I" | grep -E 'olor events|colors received' | cut -c1-140 | tail -60
+sh_ "$FILES" >/dev/null; bar app; sh_ input keyevent HOME
+do_ kiosk --es package com.android.chrome --ei minutes 5 >/dev/null; sleep 6; bar kiosk; do_ kiosk_end >/dev/null; sleep 3
+if [ "$ROLE" = teacher ]; then
+    # Are the two halves of the edge two things? What a swipe from the top edge of a teacher's tablet opens.
+    for x in 400 2200; do sh_ input swipe $x 2 $x 900 400; sleep 2; shot "swipe-$x"; sh_ cmd statusbar collapse; sleep 1; done
+fi
+sh_ dumpsys notification --noredact | grep -E 'guppy-[12]' | head -4
 exit 0
