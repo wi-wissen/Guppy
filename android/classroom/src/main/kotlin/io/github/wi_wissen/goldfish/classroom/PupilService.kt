@@ -232,8 +232,19 @@ public class PupilService(
     /** A block changed by something else than [PupilDevice.setBlock], or in force before [start]. */
     public fun blockChanged(block: Block, on: Boolean): Unit = change { if (on) blocks.add(block) else blocks.remove(block) }
 
+    /**
+     * The lock page came or went without [PupilDevice.setLocked], for example with a reset, or it was there before
+     * [start]. Otherwise a teacher sees the wrong state and cannot lift the lock.
+     */
+    public fun lockChanged(on: Boolean) {
+        lockTo(on)
+    }
+
+    /** The kiosk now in force, also one from before [start]; empty: none. */
+    public fun kioskChanged(packages: List<String>): Unit = change { (kiosk != packages).also { kiosk = packages.toList() } }
+
     /** The time of the kiosk is over. */
-    public fun kioskEnded(): Unit = change { kiosk.isNotEmpty().also { kiosk = emptyList() } }
+    public fun kioskEnded(): Unit = kioskChanged(emptyList())
 
     /** The pupil closed the window with the teacher's screen. */
     public fun closeShownWindow() {
@@ -272,7 +283,7 @@ public class PupilService(
             demand = wanted
         }
         mutableState.value = PupilState(
-            viewers.isNotEmpty(), demand != CaptureDemand.NONE, !locked && views.any { it.mode == ViewMode.CONTROL }, locked,
+            viewers.isNotEmpty(), demand != CaptureDemand.NONE, !closed() && views.any { it.mode == ViewMode.CONTROL }, locked,
             blocks.toSet(), kiosk, showing, sign, demand,
         )
     }
@@ -292,6 +303,23 @@ public class PupilService(
 
     private fun now() = System.nanoTime() / 1_000_000
 
+    /** No input reaches the tablet: locked, or the teacher's screen fills it. Under the lock. */
+    private fun closed() = locked || showing == ShowMode.FULLSCREEN
+
+    /** Returns whether that is new. */
+    private fun lockTo(on: Boolean): Boolean {
+        val changed = synchronized(lock) { (on != locked).also { locked = on } }
+        if (changed) {
+            log.info(if (on) "locked" else "unlocked")
+            if (on) releaseKeys()
+        }
+        change { changed }
+        return changed
+    }
+
+    /** What a teacher holds down in a large view must not stay down behind the lock. */
+    private fun releaseKeys() = synchronized(lock) { views.toList() }.forEach { it.release() }
+
     // --- Commands of a teacher
 
     private fun command(viewer: Viewer, header: Map<String, Any?>) {
@@ -299,13 +327,8 @@ public class PupilService(
         when (val name = header["cmd"]) {
             "pictures" -> viewer.pictures(on)
             "lock", "unlock" -> offered(Feature.LOCK) {
-                val lock = name == "lock"
-                val changed = synchronized(this.lock) { (lock != locked).also { locked = lock } }
-                if (changed) {
-                    log.info(if (lock) "locked" else "unlocked")
-                    if (lock) synchronized(this.lock) { views.toList() }.forEach { it.release() }
-                    work { device.setLocked(lock) }
-                }
+                val on = name == "lock"
+                if (lockTo(on)) work { device.setLocked(on) }
                 change { true }
             }
             "clear-sign" -> change { putSign(null); true }
@@ -371,6 +394,7 @@ public class PupilService(
             if (mode == showing) null else { showing = mode; showConnection.also { showConnection = null } }
         }
         old?.close()
+        if (mode == ShowMode.FULLSCREEN) releaseKeys()
         if (old != null || mode == null) mutableShown.value = null
         change { true }
     }
@@ -493,14 +517,14 @@ public class PupilService(
 
     /** One large view. */
     private inner class View(private val connection: Incoming, val mode: ViewMode) {
-        private val translator = InputTranslator { event -> work { if (synchronized(lock) { !locked }) device.input(event) } }
+        private val translator = InputTranslator { event -> work { if (synchronized(lock) { !closed() }) device.input(event) } }
         val rfb = RfbView(connection.input, connection.output, config.name, jpeg, object : RfbInput {
             override fun key(down: Boolean, keysym: Int, xt: Int?) = input { translator.key(down, keysym, xt) }
             override fun pointer(mask: Int, x: Int, y: Int) = input { translator.pointer(mask, x, y) }
         })
 
         private fun input(block: () -> Unit) {
-            if (mode == ViewMode.CONTROL && synchronized(lock) { !locked }) synchronized(translator) { block() }
+            if (mode == ViewMode.CONTROL && synchronized(lock) { !closed() }) synchronized(translator) { block() }
         }
 
         fun release() = synchronized(translator) { translator.reset() }

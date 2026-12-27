@@ -161,13 +161,15 @@ class PupilService(config: PupilConfig, device: PupilDevice, jpeg: JpegCodec) : 
     fun setSign(sign: Sign?): Boolean          // false: no teacher is connected
     fun setUser(name: String)                  // "Meine Dateien"; "" = guest
     fun blockChanged(block: Block, on: Boolean)    // changed by something else than setBlock
+    fun lockChanged(on: Boolean)               // the lock page came or went by something else than setLocked
+    fun kioskChanged(packages: List<String>)   // the kiosk in force changed by something else than setKiosk
     fun kioskEnded()                           // the time is over: the app ends the kiosk itself
     fun closeShownWindow()                     // the pupil closed the window
     fun networkChanged()                       // announce again (ConnectivityManager callback)
 }
 
 data class PupilState(
-    val connected: Boolean,                    // a teacher is connected: the overlay is visible, signs are possible
+    val connected: Boolean,                    // a teacher is connected: signs are possible
     val viewed: Boolean,                       // "Fernansicht aktiv"
     val controlled: Boolean,                   // "Fernsteuerung aktiv"
     val locked: Boolean,
@@ -182,8 +184,11 @@ class ShownPicture(val frame: Frame, val mode: ShowMode, val teacher: String)
 ```
 
 After a restart everything starts unlocked and unblocked: the app creates a new `PupilService` and undoes what the
-last one left (`setBlock(…, false, null)` is **not** called for that). `reset()` keeps the lock and the blocks. When the app process alone was restarted, pass
-what is in force with `blockChanged` before `start()`.
+last one left (`setBlock(…, false, null)` is **not** called for that). `reset()` keeps the lock and the blocks. When the app process or the
+service alone was restarted, pass what is in force with `blockChanged`, `lockChanged` and `kioskChanged` before `start()`;
+later pass on every change that did not come from the service. While `showing` is `FULLSCREEN` no input reaches the
+tablet, as with the lock. The note "Fernansicht aktiv" depends on `viewed` alone: a large view may be open without
+`connected`.
 
 A `PupilService` uses the multicast address 224.0.0.251: hold a `WifiManager.MulticastLock` while it runs.
 
