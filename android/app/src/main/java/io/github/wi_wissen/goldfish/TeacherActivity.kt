@@ -26,6 +26,7 @@ import io.github.wi_wissen.goldfish.classroom.RoomSwitch
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ViewMode
 import io.github.wi_wissen.goldfish.classroom.WebfilterSettings
+import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.ui.ClassroomActions
 import io.github.wi_wissen.goldfish.ui.ClassroomScreen
 import io.github.wi_wissen.goldfish.ui.LargeView
@@ -43,6 +44,7 @@ class TeacherActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        followScreenRule()
         val classroom = graph.teacher.open()
         if (classroom == null) {
             finish()
