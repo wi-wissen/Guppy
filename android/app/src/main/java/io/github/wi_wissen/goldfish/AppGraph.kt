@@ -294,7 +294,7 @@ class AppGraph(
         settings = config::settings,
         ownPackage = context.packageName,
         ownVersion = checkNotNull(packages.installed(context.packageName)).versionCode,
-        updateBase = BuildConfig.UPDATE_BASE,
+        updateBases = BuildConfig.UPDATE_BASE.split(" ").filter { it.isNotEmpty() },
         channel = { server.channel },
         onInstalled = {
             appSettings.apply()

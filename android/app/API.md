@@ -5,8 +5,11 @@ The interface to the installer is `docs/SETUP-PROTOCOL.md`.
 ## Update channel
 
 The app looks for its own updates at `<base>/stable.json` or `<base>/testing.json`, chosen by `updates`
-in `device.json`. `<base>` is the Gradle property `guppyUpdateBase`
-(default `https://wi-wissen.github.io/Guppy/app`). A static file instead of the GitHub API, because
+in `device.json`. The Gradle property `guppyUpdateBase` names the bases, separated by spaces:
+`https://guppy.wi7.net/app`, then `https://wi-wissen.github.io/Guppy/app`. The next one is asked if one is out of reach or has
+no such file, or something else than this. So a tablet finds its updates after a change of domain too, as long as GitHub leads
+the second address to the new one. Redirects are followed over https only. Whoever has the old domain then cannot give the tablet
+another app: the signature decides. A static file instead of the GitHub API, because
 GitHub limits requests per address and a whole school shares one.
 
 ```json

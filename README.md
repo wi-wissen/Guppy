@@ -21,15 +21,15 @@ Edge (or an Android device with Chrome), and a USB cable that carries data.
 
 1. Reset the tablet and finish the assistant without a Google account.
 2. Turn on USB debugging and connect the tablet.
-3. Open the web installer, choose the configuration files, enter room and number, click "Set up".
+3. Open the [web installer](https://guppy.wi7.net/install/), choose the configuration files, enter room and number, click "Set up".
 
 The files are those of Goldfish OS (`device.json`, `admin.json`, `network.json`, `classroom.json`,
 `netdrives.json`, `desktop.json`, `server.json`), made with its
 [configuration editor](https://goldfish-os.de/config/), plus `android.json` for apps, kiosk and reset
 protection ([rules](android/config/API.md#androidjson), [example with Brave](web/public/android.json)). They stay in the browser tab and leave it only
-through the cable. The installer has a demo that needs no tablet.
+through the cable. The installer has a [demo](https://guppy.wi7.net/install/?demo) that needs no tablet.
 
-"Arrange the start screen" on the same site sorts apps and bookmarks into dock, pages and folders, by dragging or by
+["Arrange the start screen"](https://guppy.wi7.net/start-screen/) on the same site sorts apps and bookmarks into dock, pages and folders, by dragging or by
 keyboard, and makes the app sets for lessons. The result is an `android.json` for the cable, the QR code or the school
 server. A start screen of 40 apps adds about 220 bytes to the QR code. If the code gets too fine with it (over 1500
 bytes with a school server, 2900 without), the page leaves it out and says so.

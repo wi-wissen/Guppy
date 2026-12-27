@@ -36,7 +36,7 @@ PORT = 8766
 SDK = pathlib.Path(os.environ.get("ANDROID_HOME") or os.environ["ANDROID_SDK_ROOT"])
 APK, NEXT = os.environ["GUPPY_APK"], os.environ["GUPPY_APK_NEXT"]
 HERE = pathlib.Path(__file__).resolve().parent
-UPDATES = re.search(r"^guppyUpdateBase=https://([^/\s]+)(\S*)", (HERE.parent / "gradle.properties").read_text(), re.M)
+UPDATES = re.search(r"^guppyUpdateBase=https://([^/\s]+)(\S*) https://([^/\s]+)(\S*)$", (HERE.parent / "gradle.properties").read_text(), re.M)
 work = pathlib.Path(tempfile.mkdtemp(prefix="guppy-apps-"))
 passed = failed = 0
 
@@ -116,6 +116,7 @@ def app(package, version, store, abi=None, icon=None):
 # --- The servers
 
 files, log, cut = {}, [], set()      # address → contents; (address, answer); addresses whose answer breaks off
+moved = {}                           # address → where it leads
 agents = []                          # (program, address, answer): "Guppy" is the tablet, "goldfish-os" a cache
 offline = threading.Event()          # the internet is off
 pause = [0]                          # seconds before an APK is sent
@@ -130,6 +131,8 @@ class Site(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         address = f"https://{self.headers['Host']}{self.path}"
+        if address in moved:
+            return self.answer(address, 301, b"", Location=moved[address])
         data = files.get(address)
         if data is None:
             return self.answer(address, 404, b"")
@@ -332,12 +335,14 @@ def publish(address, package, version, contents):
 
 
 BASE = f"https://{UPDATES[1]}{UPDATES[2]}"
+SECOND = f"https://{UPDATES[3]}{UPDATES[4]}"
+NEW = "https://new.example.org/app"
 
 
-def offer(contents, digest=None):
-    files[f"{BASE}/guppy.apk"] = contents
-    files[f"{BASE}/stable.json"] = json.dumps({
-        "version_code": 2, "url": f"{BASE}/guppy.apk", "sha256": digest or hashlib.sha256(contents).hexdigest()}).encode()
+def offer(contents, digest=None, base=BASE):
+    files[f"{base}/guppy.apk"] = contents
+    files[f"{base}/stable.json"] = json.dumps({
+        "version_code": 2, "url": f"{base}/guppy.apk", "sha256": digest or hashlib.sha256(contents).hexdigest()}).encode()
 
 
 maker, maker_signer = key("maker")
@@ -444,8 +449,15 @@ def tests():
         APP: ("WRONG_SIGNER", 1, "Guppy itself: not with the signature of somebody else"),
     })
 
-    print("\n== Guppy updates itself", flush=True)
-    offer(following)
+    print("\n== Guppy updates itself, although the domain of the website has changed", flush=True)
+    # GitHub leads its own address to whatever domain the website has.
+    offer(following, base=NEW)
+    files[f"{BASE}/stable.json"] = b"<html>This domain is for sale</html>"
+    moved[f"{SECOND}/stable.json"] = f"{NEW}/stable.json".replace("https:", "http:")
+    search()
+    results({APP: ("DAMAGED", 1, "not by way of an address without encryption")})
+    check("it was asked for", (f"{SECOND}/stable.json", 301) in log, log[-5:])
+    moved[f"{SECOND}/stable.json"] = f"{NEW}/stable.json"
     search()
     check("the new version runs", until(lambda: asked("E2eReceiver", "state").get("version") == 2, 180), asked("E2eReceiver", "state"))
     time.sleep(13)
@@ -469,7 +481,7 @@ def internet():
     """The sites of this test and the proxy that leads to them."""
     authority("trusted")
     authority("stranger")
-    contexts.update({it: site(it, "trusted") for it in ("downloads.example.org", "f-droid.org", UPDATES[1])})
+    contexts.update({it: site(it, "trusted") for it in ("downloads.example.org", "f-droid.org", UPDATES[1], UPDATES[3], "new.example.org")})
     contexts["untrusted.example.org"] = site("untrusted.example.org", "stranger")
     http.server.ThreadingHTTPServer.daemon_threads = True
     proxy = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Proxy)
