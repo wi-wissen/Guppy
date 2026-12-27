@@ -43,7 +43,10 @@ class SchoolBrowser(
             if (hide(others)) delay(pause)
             show(others)
             delay(LOOK_MS)
-            if (control.defaultBrowser() == wanted) return@withLock
+            if (control.defaultBrowser() == wanted) {
+                Log.i("Guppy", "$wanted is the default browser after $pause ms")
+                return@withLock
+            }
         }
         Log.w("Guppy", "$wanted is not the default browser")
     }

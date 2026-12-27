@@ -126,6 +126,13 @@ def tap_middle():
     shell(f"input tap {int(size[1]) // 2} {int(size[2]) // 2}")
 
 
+def finger(x, y):
+    """At the touchscreen of the emulator. The file dialog of Android 11 ignores "input tap", which is no finger to it."""
+    for down in (1, 0):
+        adb("emu", "event", "mouse", str(x), str(y), "0", str(down))
+        time.sleep(0.1)
+
+
 FILTER = {"mode": "block", "categories": [], "block": [BLOCKED], "allow": []}
 
 
@@ -171,9 +178,15 @@ now = version()
 if has_chrome:
     say("Brave beside Chrome")
     check("the reset ran", until(reset_done, 180), state())
-    until(lambda: opens_links() == BRAVE, 60)
-    check("Android opens links in Brave", opens_links() == BRAVE, opens_links())
-    check("Chrome is there again", until(lambda: f"package:{CHROME}" in shell("pm list packages --user 0").split(), 40))
+    # Chrome hides once or twice until Android has noted its choice. Only what stays that way counts.
+    def settled():
+        return opens_links() == BRAVE and f"package:{CHROME}" in shell("pm list packages --user 0").split()
+    end_of_wait, since = time.monotonic() + 180, None
+    while time.monotonic() < end_of_wait and not (since and time.monotonic() - since > 45):
+        since = (since or time.monotonic()) if settled() else None
+        time.sleep(1)
+    check("links open in Brave while Chrome is there", settled(), (opens_links(), shell("logcat -d -s Guppy:* | grep -i browser")))
+    print("note  " + shell("logcat -d -s Guppy:* | grep 'default browser'").strip())
     shell(f"echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line; am set-debug-app --persistent {CHROME}")
     visit(FREE, "/")
     until(lambda: on_top(BRAVE), 60)
@@ -245,7 +258,7 @@ if check("the file dialog opens", until(lambda: on_top("documentsui"), 20), (she
         time.sleep(3)
         chosen = find("homework.txt")
         if chosen:
-            shell(f"input tap {chosen.x} {chosen.y}")
+            finger(chosen.x, chosen.y)
             taps += 1
             until(lambda: not on_top("documentsui"), 8)
     check("the homework is in it", taps, said())
