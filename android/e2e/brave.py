@@ -151,16 +151,52 @@ def webfilter(on, **more):
     check(f"web filter {'on' if on else 'off'}", teacher.becomes("webfilter", on), teacher.state)
 
 
+def node(pattern):
+    shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null")
+    found = re.search(pattern + r'[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', shell("cat /sdcard/ui.xml"))
+    return found and ((int(found[1]) + int(found[3])) // 2, (int(found[2]) + int(found[4])) // 2)
+
+
+def press(pattern, seconds=15):
+    where = []
+    if not until(lambda: where.append(node(pattern)) or where[-1], seconds):
+        return False
+    shell(f"input tap {where[-1][0]} {where[-1][1]}")
+    time.sleep(2)
+    return True
+
+
+def bookmark(browser, title, site):
+    """Opens a bookmark of the school from the menu, as a pupil does. Whether the website was asked."""
+    page = f"/bookmark-{title.lower()}"
+    Web.asked[:] = [it for it in Web.asked if it != site + page]
+    visit(FREE, "/", browser)
+    time.sleep(3)
+    for step in (r'resource-id="[^"]*:id/menu_button"', r'text="Bookmarks[^"]*"', r'text="School"', f'text="{title}"'):
+        if not press(step):
+            print(f"note  {browser}: not found: {step}; there is {said()}")
+            return None
+    return until(lambda: site + page in Web.asked, 15)
+
+
+def bookmarks(browser):
+    check(f"{browser} has the bookmarks of the school", bookmark(browser, "Free", FREE), said())
+
+
 def filtered(browser):
     check(f"{browser} does not pause", not suspended(browser))
     check(f"{browser}: a blocked website is not asked any more",
           in_force(lambda: not arrives(BLOCKED, 4, browser)) and not arrives(BLOCKED, 8, browser), Web.asked[-4:])
     check(f"{browser}: another one is", arrives(FREE, browser=browser), said())
+    check(f"{browser}: the bookmark of a blocked website does not lead there", bookmark(browser, "Blocked", BLOCKED) is False, said())
 
 
 web = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Web)
 threading.Thread(target=web.serve_forever, daemon=True).start()
 subprocess.run(["sudo", "-n", "sh", "-c", f"echo '10.0.2.2 {FREE} {BLOCKED}' >> /etc/hosts"], check=False)
+
+FILES["desktop.json"] = {"bookmarks": [
+    {"title": title, "url": f"http://{site}:{web.server_port}/bookmark-{title.lower()}"} for title, site in (("Free", FREE), ("Blocked", BLOCKED))]}
 
 say("Guppy updates Brave")
 adb("wait-for-device")
@@ -193,6 +229,8 @@ if has_chrome:
     welcome()
     teacher = connect()
     check("every website opens in both", arrives(BLOCKED, 60) and arrives(BLOCKED, 60, CHROME), Web.asked[-4:])
+    bookmarks(BRAVE)
+    bookmarks(CHROME)
     webfilter(True, settings=FILTER)
     filtered(BRAVE)
     filtered(CHROME)
@@ -317,6 +355,7 @@ visit(FREE, "/")
 until(lambda: on_top(BRAVE), 60)
 pages = welcome()
 check("Brave is empty again: it greets again", pages, said())
+bookmarks(BRAVE)
 check("the filter has ended", arrives(BLOCKED, 90), said())
 kept = restrictions()
 check("the settings of the school have not", "BraveWalletDisabled" in kept and "URLAllowlist" not in kept, kept)
