@@ -148,8 +148,10 @@ def set_up(files, apk):
     root()
     if "Success" not in adb("install", "-r", apk):
         give_up("the APK installs")
-    if not until(lambda: "Success" in shell(f"dpm set-device-owner {APP}/.admin.AdminReceiver"), 40):
-        give_up("device owner")
+    # Android 16 speaks of accounts that do not exist until it has looked for them.
+    said = []
+    if not until(lambda: said.append(shell(f"dpm set-device-owner {APP}/.admin.AdminReceiver")) or "Success" in said[-1], 120):
+        give_up("device owner", said[-1])
     shell(f"cmd appops set {APP} PROJECT_MEDIA allow; cmd appops set {APP} MANAGE_EXTERNAL_STORAGE allow; "
           f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS")
     for name, content in files.items():
