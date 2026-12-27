@@ -165,7 +165,16 @@ public data class HomeLayout(
     val grid: List<HomeEntry> = emptyList(),
     /** False: only what stands here can be opened. */
     val allApps: Boolean = true,
-)
+) {
+    /** Everything on the start screen in its order: the dock, then the grid with what is in the folders. */
+    val items: List<String>
+        get() = dock + grid.flatMap {
+            when (it) {
+                is HomeEntry.Item -> listOf(it.item)
+                is HomeEntry.Folder -> it.items
+            }
+        }
+}
 
 public sealed interface HomeEntry {
     public data class Item(val item: String) : HomeEntry
