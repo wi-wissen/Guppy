@@ -10,6 +10,10 @@
             android:name=".E2eQrReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <receiver
+            android:name=".E2eServerReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
         <activity
             android:name=".E2eFieldActivity"
             android:exported="true"
