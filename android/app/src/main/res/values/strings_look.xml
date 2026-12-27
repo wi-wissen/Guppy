@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- "Darstellung". The names of colours and photos are those of Goldfish OS. -->
 <resources>
-    <string name="look_title">Appearance</string>
+    <string name="look_title">Display</string>
     <string name="look_preview">Preview</string>
     <string name="look_style">Style</string>
     <string name="look_auto">Automatic</string>

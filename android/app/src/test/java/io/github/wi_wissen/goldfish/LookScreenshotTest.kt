@@ -300,7 +300,7 @@ class LookScreenshotTest {
         val opened = mutableListOf<String>()
         val actions = SettingsActions({ opened += "close" }, { opened += "files" }, { opened += "sign out" }, { opened += "desktop" }, { opened += "reset" }, { opened += "admin" })
         compose.setContent { GuppyTheme { SettingsScreen(SETTINGS, actions) { Text("look") } } }
-        compose.onNodeWithText("Darstellung").performClick()
+        compose.onNodeWithText("Display").performClick()
         compose.onNodeWithText("look").assertExists()
         compose.onNodeWithContentDescription("Einstellungen").performClick()
         compose.onNodeWithText("look").assertDoesNotExist()

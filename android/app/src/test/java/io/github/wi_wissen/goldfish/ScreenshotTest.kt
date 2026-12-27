@@ -202,7 +202,7 @@ class ScreenshotTest {
 
     @Test fun cover() = shot("cover") { CoverScreen(ResetState.Running(ResetStepId.STORAGE, 1, 7)) }
 
-    @Test fun lock() = shot("lock") { LockScreen() }
+    @Test fun lock() = shot("lock") { LockScreen("09:41" to "Montag, 28. Dezember") }
 
     @Test fun setupNeeded() = shot("setup-needed") { SetupNeededScreen("0.1.0", false) }
 

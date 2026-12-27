@@ -14,7 +14,6 @@
     <string name="cover_settings">Einstellungen werden zurückgesetzt</string>
     <string name="lock">Sperren</string>
     <string name="lock_title">Bildschirm gesperrt</string>
-    <string name="lock_text">Bitte nach vorn schauen.</string>
     <string name="need_title">Dieses Tablet ist noch nicht eingerichtet</string>
     <string name="need_text">Per USB mit einem Computer verbinden und dort den Guppy-Installer in Chrome oder Edge öffnen.</string>
     <string name="need_waiting">Der Installer richtet das Tablet gerade ein. Bitte das Kabel angesteckt lassen.</string>
