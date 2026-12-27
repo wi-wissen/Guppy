@@ -133,7 +133,7 @@ public class DriveSession private constructor(
         disconnect()
     }
 
-    private fun disconnect() = drives.forEach { runCatching { it.drive?.close() } }
+    private fun disconnect() = drives.forEach { quietly { it.drive?.close() } }
 
     override fun toString(): String = "DriveSession(${drives.size} drives)"
 
@@ -173,7 +173,7 @@ public class DriveSession private constructor(
                         error.problem
                     }
                     if (problem != null) {
-                        runCatching { drive?.close() }
+                        quietly { drive?.close() }
                         drive = null
                     }
                     refused = problem == DriveProblem.SIGN_IN
@@ -184,7 +184,7 @@ public class DriveSession private constructor(
                 }
                 return DriveSession(shown, service.name, connected)
             } catch (error: Throwable) {
-                connected.forEach { runCatching { it.drive?.close() } }
+                connected.forEach { quietly { it.drive?.close() } }
                 throw error
             } finally {
                 password.fill('\u0000')

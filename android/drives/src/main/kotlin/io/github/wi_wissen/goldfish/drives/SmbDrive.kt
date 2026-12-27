@@ -67,13 +67,13 @@ internal class SmbDrive(private val address: DriveAddress, credentials: Credenti
             share = connected
             return connected
         } catch (error: Exception) {
-            runCatching { connection.close(true) }
+            quietly { connection.close(true) }
             throw error
         }
     }
 
     private fun drop() = synchronized(this) {
-        runCatching { share?.treeConnect?.session?.connection?.close(true) }
+        quietly { share?.treeConnect?.session?.connection?.close(true) }
         share = null
     }
 
@@ -134,7 +134,7 @@ internal class SmbDrive(private val address: DriveAddress, credentials: Credenti
         try {
             OpenFile(entry(path, file.fileInformation), file)
         } catch (error: Exception) {
-            runCatching { file.close() }
+            quietly { file.close() }
             throw error
         }
     }
@@ -148,7 +148,7 @@ internal class SmbDrive(private val address: DriveAddress, credentials: Credenti
         }
 
         override fun close() {
-            runCatching { file.close() }
+            quietly { file.close() }
         }
     }
 
@@ -179,7 +179,7 @@ internal class SmbDrive(private val address: DriveAddress, credentials: Credenti
             file.rename(target, replacing != null)
             stored = true
         } finally {
-            if (!stored) runCatching { file.deleteOnClose() }
+            if (!stored) quietly { file.deleteOnClose() }
             file.close()
         }
         entry(path, share.getFileInformation(target))
@@ -228,7 +228,7 @@ internal class SmbDrive(private val address: DriveAddress, credentials: Credenti
             drop()
         }
         credentials.close()
-        runCatching { client.close() }
+        quietly { client.close() }
     }
 
     companion object {

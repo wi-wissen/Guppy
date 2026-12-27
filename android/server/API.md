@@ -83,3 +83,6 @@ A fixed teacher tablet uses the school key and needs none of this.
 ```sh
 GOLDFISH_OS=$PWD/../../goldfish-os GUPPY_INTEROP=required ./gradlew :server:test    # Python 3.12+, openssl, ssh-keygen
 ```
+
+`TeacherCertificateTest` goes the whole way of a teacher: sign in at the original server, take its certificate and lock a
+tablet of `:classroom` with it; a tablet of another school refuses it.
