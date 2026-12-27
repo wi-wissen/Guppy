@@ -93,7 +93,7 @@ class ScreenshotTest {
         deviceName = "r204-07",
         settings = true,
         backdrop = io.github.wi_wissen.goldfish.look.Pictures(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-            .backdrop(io.github.wi_wissen.goldfish.look.Picture.Collection("goldfish"), dark = false),
+            .backdrop(io.github.wi_wissen.goldfish.look.Picture.Collection("tones"), dark = false),
         time = "09:41",
         date = "Montag, 28. Dezember",
         apps = samples.tiles,

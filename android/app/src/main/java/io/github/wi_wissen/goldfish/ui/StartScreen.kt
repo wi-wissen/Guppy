@@ -1,10 +1,12 @@
 package io.github.wi_wissen.goldfish.ui
 
+import android.content.res.Configuration
 import android.graphics.BlurMaskFilter
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,41 +20,57 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -60,15 +78,20 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.Block
@@ -76,6 +99,7 @@ import io.github.wi_wissen.goldfish.look.AppIcon
 import io.github.wi_wissen.goldfish.look.Backdrop
 import io.github.wi_wissen.goldfish.look.Ink
 import java.text.Collator
+import kotlin.math.abs
 
 /** With an [icon] in the common shape, see AppIcons, and its drawing in one colour, or with a [symbol] of Guppy. */
 class StartTile private constructor(val id: String, val label: String, val icon: ImageBitmap?, val mark: ImageBitmap?, val symbol: Int?) {
@@ -116,6 +140,8 @@ data class StartState(
     /** False in the kiosk. */
     val settings: Boolean = false,
     val themedIcons: Boolean = false,
+    /** The first installed browser of the school, for the dock. */
+    val browser: String? = null,
 )
 
 class StartActions(
@@ -128,26 +154,48 @@ class StartActions(
     val files: () -> Unit = {},
     val desktop: (Boolean) -> Unit = {},
     val settings: () -> Unit = {},
+    val openSettings: (SettingsSection) -> Unit = {},
+    val androidShade: () -> Unit = {},
 )
 
 /**
- * The home screen as Android's launchers have it: icons with their names directly on the picture, in pages. Everything
- * else is in "Einstellungen", an icon like the others.
+ * The home screen as Android's launcher has it on a tablet: the date with who and where at the top left, icons in a
+ * grid directly on the picture, favourites in a dock, all apps with a search after swiping up. The measures are those of
+ * the grid "6_by_5" for tablets in Launcher3, res/xml/device_profiles.xml. The time is in Android's status bar.
  */
 @Composable
-fun StartScreen(state: StartState, actions: StartActions) {
+fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, allAppsOpen: Boolean = false) {
     var asking by rememberSaveable { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    var allApps by rememberSaveable { mutableStateOf(allAppsOpen) }
+    LaunchedEffect(homePressed) { if (homePressed > 0) allApps = false }
+    val up = { if (!state.kiosk) allApps = true }
+    val down = { if (!state.kiosk) actions.androidShade() }
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).verticalSwipes(up, down)) {
         if (state.backdrop != null) Image(state.backdrop.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Column(Modifier.fillMaxSize()) {
-            Head(state, actions) { asking = true }
-            Places(state, actions, Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)))
-        }
+        Home(state, actions, up) { asking = true }
     }
+    if (allApps && !state.kiosk) AllApps(state, actions) { allApps = false }
     if (asking) {
         ResetDialog(onDismiss = { asking = false }) {
             asking = false
             actions.reset()
+        }
+    }
+}
+
+/** Once for each swipe, as soon as the finger has gone far enough. The pages keep the sideways ones. */
+private fun Modifier.verticalSwipes(up: () -> Unit, down: () -> Unit) = composed {
+    val onUp by rememberUpdatedState(up)
+    val onDown by rememberUpdatedState(down)
+    pointerInput(Unit) {
+        var way = 0f
+        var done = false
+        detectVerticalDragGestures(onDragStart = { way = 0f; done = false }) { _, step ->
+            way += step
+            if (!done && abs(way) > SWIPE.toPx()) {
+                done = true
+                if (way < 0) onUp() else onDown()
+            }
         }
     }
 }
@@ -163,48 +211,89 @@ private fun veil(state: StartState, strength: (Ink) -> Float): Color {
     return (if (ink.black) Color.White else Color.Black).copy(alpha = strength(ink))
 }
 
-/** Name and clock on the picture itself. A veil makes them readable where the picture alone does not. */
+/** What is where. */
+private class Arranged(val dock: List<Place>, val grid: List<Place>, val all: List<Place>)
+
 @Composable
-private fun Head(state: StartState, actions: StartActions, reset: () -> Unit) {
-    val color = inkColor(state)
-    // Large text on a narrow screen: the clock goes below the name.
-    val stacked = LocalDensity.current.fontScale > 1.3f && LocalWindowInfo.current.containerDpSize.width < 840.dp
-    // It then reaches down to where the picture has its subject, which steps back.
-    val veil = veil(state) { if (stacked) maxOf(it.head, 0.6f) else it.head }
-    val clock: @Composable () -> Unit = {
-        Text(state.time, color = color, style = MaterialTheme.typography.displayMediumEmphasized)
-        Text(state.date, color = color, style = MaterialTheme.typography.titleMedium)
+private fun arrange(state: StartState, actions: StartActions, columns: Int): Arranged {
+    val files = Place(stringResource(R.string.files_title), R.drawable.ic_folder, actions.files).takeIf { state.files }
+    val classroom = Place(stringResource(R.string.classroom), R.drawable.ic_tablet, actions.classroom).takeIf { state.classroom }
+    val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
+    val apps = state.apps.map { app -> Place(app) { actions.openApp(app.id) } }
+    val pages = state.bookmarks.map { page -> Place(page) { actions.openPage(page.id) } }
+    val collator = Collator.getInstance()
+    val byName = Comparator<Place> { a, b -> collator.compare(a.tile.label, b.tile.label) }
+    // The school's order, otherwise the browser and then the first ones. A kiosk has few apps, they keep their names.
+    val own = apps.take(state.first.coerceAtMost(apps.size))
+    val favourites = (own.ifEmpty { apps.filter { it.tile.id == state.browser } } + apps).distinct()
+    val dock = if (state.kiosk) emptyList() else (listOfNotNull(classroom, files) + favourites.take(DOCK_APPS)).take(columns)
+    val others = (listOfNotNull(classroom, files) + own + ((apps - own.toSet()) + pages).sortedWith(byName)) - dock.toSet()
+    return Arranged(dock, others, (listOfNotNull(classroom, files, settings) + apps + pages).sortedWith(byName))
+}
+
+@Composable
+private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, reset: () -> Unit) {
+    val insets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth > maxHeight
+        val margin = when {
+            wide -> if (maxWidth >= 1000.dp) 120.dp else 48.dp
+            else -> if (maxWidth >= 700.dp) 54.dp else 16.dp
+        }
+        // Larger text needs wider places, or long names break in the middle of a word.
+        val columns = ((maxWidth - margin * 2) / (100.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f))).toInt().coerceIn(3, 6)
+        val arranged = arrange(state, actions, columns)
+        val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
+        Column(Modifier.fillMaxSize()) {
+            Glance(state, actions, margin, reset)
+            Column(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(insets).padding(horizontal = margin)) {
+                Grid(arranged.grid, settings, state, actions, columns, if (wide) 16.dp else 40.dp, showAll, Modifier.weight(1f))
+                if (arranged.dock.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().padding(bottom = if (wide) 24.dp else 48.dp), Arrangement.Center) {
+                        val beside = (columns - arranged.dock.size) / 2f / columns
+                        if (beside > 0) Spacer(Modifier.weight(beside))
+                        arranged.dock.forEach { place ->
+                            Box(Modifier.weight(1f / columns), contentAlignment = Alignment.Center) {
+                                AppTile(place.tile, state.themedIcons, ICON_SIZE, place.open)
+                            }
+                        }
+                        if (beside > 0) Spacer(Modifier.weight(beside))
+                    }
+                }
+            }
+        }
     }
+}
+
+/** At the place of Android's glance area. */
+@Composable
+private fun Glance(state: StartState, actions: StartActions, margin: Dp, reset: () -> Unit) {
+    val color = inkColor(state)
+    val veil = veil(state) { it.head }
     Row(
         Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to veil, 0.6f to veil, 1f to veil.copy(alpha = 0f)))
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
-            .padding(start = 24.dp, end = 32.dp, top = 16.dp, bottom = 56.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(start = margin, end = margin, top = 20.dp, bottom = 24.dp),
     ) {
         val hint = stringResource(if (state.user == null) R.string.files_sign_in else R.string.files_title)
         Row(
-            Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
-                .clickable(state.files, onClickLabel = hint, role = Role.Button, onClick = actions.files).padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            Modifier.clip(RoundedCornerShape(28.dp)).clickable(state.files, onClickLabel = hint, role = Role.Button, onClick = actions.files).padding(8.dp),
+            Arrangement.spacedBy(16.dp),
+            Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(72.dp).background(MaterialTheme.colorScheme.secondaryContainer, CookieShape()), contentAlignment = Alignment.Center) {
-                Image(painterResource(if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) R.drawable.mark_dark else R.drawable.mark), null, Modifier.size(48.dp))
+            Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.secondaryContainer, CookieShape()), contentAlignment = Alignment.Center) {
+                Image(painterResource(if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) R.drawable.mark_dark else R.drawable.mark), null, Modifier.size(34.dp))
             }
-            Column(Modifier.padding(start = 20.dp)) {
-                Text(
-                    state.user ?: stringResource(if (state.teacher) R.string.start_teacher else R.string.start_guest),
-                    color = color,
-                    style = MaterialTheme.typography.headlineMediumEmphasized,
-                )
+            Column {
+                Text(state.date, color = color, style = MaterialTheme.typography.headlineSmall)
                 FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(state.deviceName, color = color, style = MaterialTheme.typography.titleMedium)
+                    val who = state.user ?: stringResource(if (state.teacher) R.string.start_teacher else R.string.start_guest)
+                    Text(stringResource(R.string.start_who_where, who, state.deviceName), color = color, style = MaterialTheme.typography.bodyLarge)
                     if (state.kiosk) KioskMark(state.kioskUntil, actions, reset)
                     BlockMarks(state.blocks, color)
                 }
-                if (stacked) clock()
             }
         }
-        if (!stacked) Column(horizontalAlignment = Alignment.End) { clock() }
     }
 }
 
@@ -263,51 +352,106 @@ private class Place(val tile: StartTile, val open: () -> Unit) {
 }
 
 @Composable
-private fun Places(state: StartState, actions: StartActions, modifier: Modifier) {
-    val files = stringResource(R.string.files_title)
-    val classroom = stringResource(R.string.classroom)
-    val places = buildList {
-        if (state.classroom) add(Place(classroom, R.drawable.ic_tablet, actions.classroom))
-        if (state.files) add(Place(files, R.drawable.ic_folder, actions.files))
-        state.inOrder().forEach { (tile, page) -> add(Place(tile) { if (page) actions.openPage(tile.id) else actions.openApp(tile.id) }) }
-    }
-    val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
-    val all = places.size + if (settings == null) 0 else 1
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val lines = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() } * 2
-            // Wider with large text, so that a long name is not broken in the middle of a word.
-            val most = (maxWidth / (136.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.4f))).toInt().coerceIn(2, 8)
-            // Rows of the same length: nine icons stand as 5 and 4, not as 8 and a lonely one.
-            val needed = (all + most - 1) / most
-            val columns = if (needed < 2) most else (all + needed - 1) / needed
-            val rows = ((maxHeight - DOTS - if (state.lockMissing) NOTICE else 0.dp) / (ICON_SIZE + lines + 32.dp)).toInt().coerceAtLeast(1)
-            val pages = withSettings(places, settings, columns * rows)
-            val pager = rememberPagerState { pages.size }
-            // A few stand at the bottom, within reach and clear of the picture. Full pages all begin at the same height.
-            Column(Modifier.fillMaxSize(), Arrangement.Bottom) {
-                if (state.lockMissing) LockMissing(actions.setLock, Modifier.padding(bottom = 8.dp))
-                HorizontalPager(pager, (if (pages.size > 1) Modifier.weight(1f) else Modifier).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp)) { at ->
-                    Column(if (pages.size > 1) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
-                        pages[at].chunked(columns).forEach { row ->
-                            Row(Modifier.fillMaxWidth()) {
-                                row.forEach { Tile(it, state, Modifier.weight(1f)) }
-                                if (row.size < columns) Spacer(Modifier.weight((columns - row.size).toFloat()))
-                            }
+private fun Grid(places: List<Place>, settings: Place?, state: StartState, actions: StartActions, columns: Int, gap: Dp, showAll: () -> Unit, modifier: Modifier) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val lines = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() } * 2
+        val rows = ((maxHeight - HANDLE - if (state.lockMissing) NOTICE else 0.dp) / (ICON_SIZE + 8.dp + lines + gap)).toInt().coerceAtLeast(1)
+        val pages = withSettings(places, settings, columns * rows)
+        val pager = rememberPagerState { pages.size }
+        // A few stand at the bottom, within reach. Full pages all begin at the same height.
+        Column(Modifier.fillMaxSize(), Arrangement.Bottom, Alignment.CenterHorizontally) {
+            if (state.apps.isEmpty() && state.bookmarks.isEmpty()) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text(
+                        stringResource(R.string.start_no_apps),
+                        Modifier.widthIn(max = 480.dp).softVeil(veil(state, Ink::labels)),
+                        color = inkColor(state),
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (state.lockMissing) LockMissing(actions.setLock, Modifier.padding(bottom = 8.dp))
+            HorizontalPager(pager, (if (pages.size > 1) Modifier.weight(1f) else Modifier).fillMaxWidth()) { at ->
+                Column(if (pages.size > 1) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
+                    pages[at].chunked(columns).forEach { row ->
+                        Row(Modifier.fillMaxWidth().padding(bottom = gap)) {
+                            row.forEach { Tile(it, state.themedIcons, inkColor(state), veil(state, Ink::labels), Modifier.weight(1f)) }
+                            if (row.size < columns) Spacer(Modifier.weight((columns - row.size).toFloat()))
                         }
                     }
                 }
-                Dots(pager, state, Modifier.align(Alignment.CenterHorizontally).height(DOTS))
             }
+            Handle(pager, state, showAll)
         }
-        if (state.apps.isEmpty() && state.bookmarks.isEmpty()) {
-            Text(
-                stringResource(R.string.start_no_apps),
-                Modifier.padding(24.dp).widthIn(max = 480.dp).softVeil(veil(state, Ink::labels)),
-                color = inkColor(state),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
+    }
+}
+
+/**
+ * The dots of the pages, and below them an arrow to all apps for whoever cannot swipe or does not know that one can.
+ * Android's launcher shows the same arrow when an aid for operation is on.
+ */
+@Composable
+private fun Handle(pager: PagerState, state: StartState, showAll: () -> Unit) {
+    val label = stringResource(R.string.start_all_apps)
+    Column(
+        Modifier.height(HANDLE).widthIn(min = 96.dp).clip(CircleShape)
+            .then(if (state.kiosk) Modifier else Modifier.clickable(role = Role.Button, onClick = showAll).semantics { contentDescription = label }),
+        Arrangement.Center,
+        Alignment.CenterHorizontally,
+    ) {
+        Dots(pager, state, Modifier)
+        if (!state.kiosk) Icon(Icons.Filled.KeyboardArrowUp, null, Modifier.softVeil(veil(state, Ink::labels)).size(24.dp), tint = inkColor(state))
+    }
+}
+
+/** Everything by name, below a search which also finds the pages of the school and those of "Einstellungen". */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AllApps(state: StartState, actions: StartActions, close: () -> Unit) {
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var search by rememberSaveable { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalConfiguration.current.keyboard == Configuration.KEYBOARD_QWERTY
+    LaunchedEffect(Unit) { if (keyboard) focus.requestFocus() }
+    fun opening(place: Place) = Place(place.tile) {
+        close()
+        place.open()
+    }
+    val all = arrange(state, actions, 6).all
+    val pages = SettingsSection.entries.filter { it.isThere(state.files, state.desktop) }
+        .map { section -> Place(stringResource(section.title), section.icon) { actions.openSettings(section) } }
+    val wanted = search.trim()
+    val found = if (wanted.isEmpty()) all else (all + pages.filter { state.settings }).filter { it.tile.label.contains(wanted, ignoreCase = true) }
+    ModalBottomSheet(close, sheetState = sheet, sheetMaxWidth = 1104.dp, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            TextField(
+                search,
+                { search = it },
+                Modifier.padding(horizontal = 24.dp).widthIn(max = 480.dp).fillMaxWidth().focusRequester(focus),
+                placeholder = { Text(stringResource(R.string.desktop_search)) },
+                leadingIcon = { Icon(Icons.Filled.Search, null) },
+                singleLine = true,
+                shape = CircleShape,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                ),
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { if (wanted.isNotEmpty()) found.firstOrNull()?.let { opening(it).open() } }),
             )
+            if (found.isEmpty()) Text(stringResource(R.string.start_nothing_found), Modifier.padding(32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val width = 126.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.4f)
+            LazyVerticalGrid(
+                GridCells.Adaptive(width),
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                items(found) { Tile(opening(it), state.themedIcons, MaterialTheme.colorScheme.onSurface, Color.Transparent, Modifier) }
+            }
         }
     }
 }
@@ -320,9 +464,13 @@ private fun withSettings(places: List<Place>, settings: Place?, perPage: Int): L
     return listOf(places.take(perPage - 1) + settings) + places.drop(perPage - 1).chunked(perPage)
 }
 
-private val ICON_SIZE = 68.dp
-private val DOTS = 40.dp
+private val ICON_SIZE = 60.dp
+private val HANDLE = 48.dp
+private val SWIPE = 48.dp
 private val NOTICE = 88.dp
+
+/** Beside "Klassenraum" and "Meine Dateien". */
+private const val DOCK_APPS = 3
 
 @Composable
 private fun Dots(pager: PagerState, state: StartState, modifier: Modifier) = Row(
@@ -349,19 +497,16 @@ private fun Modifier.softVeil(color: Color): Modifier = if (color.alpha == 0f) t
 }
 
 @Composable
-private fun Tile(place: Place, state: StartState, modifier: Modifier) = AppTile(place.tile, state.themedIcons, ICON_SIZE, place.open, modifier, PaddingValues(horizontal = 8.dp, vertical = 12.dp)) {
-    // Room for two lines, but the veil only as large as the name.
-    Box(Modifier.padding(top = 8.dp).heightIn(min = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() } * 2)) {
-        Text(
-            place.tile.label,
-            Modifier.softVeil(veil(state, Ink::labels)),
-            color = inkColor(state),
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
-    }
+private fun Tile(place: Place, themed: Boolean, ink: Color, veil: Color, modifier: Modifier) = AppTile(place.tile, themed, ICON_SIZE, place.open, modifier, PaddingValues(horizontal = 4.dp)) {
+    Text(
+        place.tile.label,
+        Modifier.padding(top = 8.dp).softVeil(veil),
+        color = ink,
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+    )
 }
 
 @Composable

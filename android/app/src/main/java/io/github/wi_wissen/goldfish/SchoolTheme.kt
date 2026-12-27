@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.wi_wissen.goldfish.config.Style
@@ -37,8 +38,8 @@ fun ComponentActivity.darkSystemIcons(dark: Boolean) = WindowCompat.getInsetsCon
 @Composable
 fun ComponentActivity.backdrop(look: Look): Backdrop? {
     val dark = look.isDark()
-    val found by produceState<Backdrop?>(null, look.picture, dark) {
-        value = withContext(Dispatchers.IO) { graph.look.pictures.backdrop(look.picture, dark) }
+    val found by produceState<Backdrop?>(null, look.picture, dark, look.seed, LocalConfiguration.current.orientation) {
+        value = withContext(Dispatchers.IO) { graph.look.pictures.backdrop(look.picture, dark, look.seed) }
     }
     return found
 }

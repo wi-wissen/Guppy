@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish
 
+import android.accessibilityservice.AccessibilityService
 import android.app.admin.DevicePolicyManager
 import android.content.BroadcastReceiver
 import android.content.ClipboardManager
@@ -25,6 +26,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.config.DeviceRole
@@ -39,6 +41,7 @@ import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
 import io.github.wi_wissen.goldfish.ui.DesktopScreen
 import io.github.wi_wissen.goldfish.ui.LockScreen
+import io.github.wi_wissen.goldfish.ui.SettingsSection
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
 import io.github.wi_wissen.goldfish.ui.ShownScreen
 import io.github.wi_wissen.goldfish.ui.StartActions
@@ -180,7 +183,8 @@ open class HomeActivity : ComponentActivity() {
                     } else {
                         // The clock of Android stands on the picture too.
                         backdrop?.let { SideEffect { darkSystemIcons(it.ink.black) } }
-                        StartScreen(state, actions)
+                        val home by homePressed.collectAsStateWithLifecycle()
+                        StartScreen(state, actions, home)
                     }
                 }
             }
@@ -189,6 +193,14 @@ open class HomeActivity : ComponentActivity() {
 
     /** Opened by hand from the app list before the setup, it is an ordinary window and gives way afterwards. */
     private val isHome get() = intent.hasCategory(Intent.CATEGORY_HOME)
+
+    /** Closes what lies over the start screen, as in every launcher. */
+    private val homePressed = MutableStateFlow(0)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        homePressed.value++
+    }
 
     override fun onStart() {
         super.onStart()
@@ -204,6 +216,11 @@ open class HomeActivity : ComponentActivity() {
         classroom = { startActivity(Intent(this, TeacherActivity::class.java)) },
         files = { startActivity(Intent(this, FilesActivity::class.java)) },
         settings = { startActivity(Intent(this, SettingsActivity::class.java)) },
+        openSettings = { section ->
+            val page = if (section == SettingsSection.ADMIN) AdminActivity::class.java else SettingsActivity::class.java
+            startActivity(Intent(this, page).putExtra(SettingsActivity.SECTION, section.name))
+        },
+        androidShade = { GuppyAccessibilityService.instance.value?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
     )
 
@@ -292,6 +309,7 @@ open class HomeActivity : ComponentActivity() {
                 pinned = if (kiosk != null) apps.size else settings.android.apps.size.coerceIn(3, 8),
                 blocks = graph.blocks.active.value,
                 settings = kiosk == null,
+                browser = graph.catalog.browsers().firstOrNull(),
                 first = settings.android.apps.count { own -> apps.any { it.packageName == own.packageName } },
             ),
         )

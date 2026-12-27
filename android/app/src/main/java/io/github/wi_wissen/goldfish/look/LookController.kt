@@ -53,8 +53,14 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     val problem: StateFlow<DriveProblem?> = trouble.asStateFlow()
 
     /** Picture and theme for Android itself. */
-    private val system = MutableStateFlow<Pair<Picture, Boolean>?>(null)
+    private val system = MutableStateFlow<Shown?>(null)
     private val started = AtomicBoolean(false)
+
+    private data class Shown(val picture: Picture, val dark: Boolean, val seed: Int?) {
+        constructor(look: Look, dark: Boolean) : this(look.picture, dark, look.seed.takeIf { (look.picture as? Picture.Collection)?.isDrawn == true })
+
+        val stamp get() = "$picture $dark" + (seed?.let { " $it" } ?: "")
+    }
 
     /** As soon as the configuration is readable. */
     fun start() {
@@ -67,7 +73,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         } ?: Choice()
         refresh()
         graph.scope.launch { graph.files.look.collect { refresh() } }
-        graph.scope.launch(Dispatchers.IO) { system.filterNotNull().collectLatest { (picture, dark) -> showBehindApps(picture, dark) } }
+        graph.scope.launch(Dispatchers.IO) { system.filterNotNull().collectLatest(::showBehindApps) }
     }
 
     /** The person, the school's settings or Android's theme have changed. */
@@ -85,7 +91,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         }
         chosen.value = now
         shown.value = look
-        system.value = look.picture to isDark(look.style)
+        system.value = Shown(look, isDark(look.style))
     }
 
     private fun isDark(style: Style?) = style?.let { it == Style.DARK }
@@ -102,22 +108,21 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     /** For the reset. */
     fun schoolWallpaper(): File? {
         val appearance = graph.config.settings()?.desktop?.appearance
-        val dark = isDark(appearance?.style)
-        val picture = Look.ofSchool(appearance, schoolPicture())
-        graph.state.systemWallpaper = "$picture $dark"
-        return pictures.file(picture, dark)
+        val look = Look.of(Choice(), appearance, schoolPicture())
+        val shown = Shown(look, isDark(look.style))
+        graph.state.systemWallpaper = shown.stamp
+        return pictures.file(shown.picture, shown.dark, shown.seed)
     }
 
     /** From Android 12 on other apps take their colours from Android's own wallpaper, so they follow. */
-    private suspend fun showBehindApps(picture: Picture, dark: Boolean) {
+    private suspend fun showBehindApps(shown: Shown) {
         if (!graph.state.finished) return
         delay(SETTLE_MS) // somebody is trying one after the other
         graph.reset.status.first { it is ResetState.Idle }
-        val stamp = "$picture $dark"
-        if (graph.state.systemWallpaper == stamp) return
+        if (graph.state.systemWallpaper == shown.stamp) return
         try {
-            graph.control.setWallpaper(pictures.file(picture, dark) ?: return)
-            graph.state.systemWallpaper = stamp
+            graph.control.setWallpaper(pictures.file(shown.picture, shown.dark, shown.seed) ?: return)
+            graph.state.systemWallpaper = shown.stamp
         } catch (e: RuntimeException) {
             Log.w("Guppy", "wallpaper refused: ${e.javaClass.simpleName}")
         } catch (e: java.io.IOException) {

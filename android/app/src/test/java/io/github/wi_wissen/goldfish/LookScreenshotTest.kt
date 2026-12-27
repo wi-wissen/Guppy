@@ -1,30 +1,31 @@
 package io.github.wi_wissen.goldfish
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.classroom.Block
@@ -45,7 +46,6 @@ import io.github.wi_wissen.goldfish.ui.SettingsState
 import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
-import io.github.wi_wissen.goldfish.ui.StartTile
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -94,7 +94,7 @@ class LookScreenshotTest {
 
     private fun startShot(name: String, choice: Choice, state: StartState = start) {
         val look = looks(choice)
-        compose.setContent { Themed(look) { dark -> StartScreen(state.copy(backdrop = pictures.backdrop(look.picture, dark)), StartActions()) } }
+        compose.setContent { Themed(look) { dark -> StartScreen(state.copy(backdrop = pictures.backdrop(look.picture, dark, look.seed)), StartActions()) } }
         save(name)
     }
 
@@ -108,8 +108,8 @@ class LookScreenshotTest {
             Themed(look) { dark ->
                 SettingsScreen(SETTINGS, SettingsActions(), start = SettingsSection.LOOK) {
                     AppearancePane(
-                        AppearanceState(choice, look, null, R.string.look_lasts_person, pictures.backdrop(look.picture, dark), aids),
-                        thumbnail = pictures::thumbnail,
+                        AppearanceState(choice, look, null, R.string.look_lasts_person, pictures.backdrop(look.picture, dark, look.seed), aids),
+                        thumbnail = { picture, dark -> pictures.thumbnail(picture, dark, look.seed) },
                         setAids = { aids = it },
                     ) { choice = it(choice) }
                 }
@@ -129,6 +129,77 @@ class LookScreenshotTest {
 
     @Test @Config(qualifiers = PORTRAIT_DARK)
     fun startPortraitDark() = startShot("look-start-teal-portrait-dark", teal)
+
+    @Test fun startAllApps() = openedShot("look-start-all-apps") { StartScreen(it, StartActions(), allAppsOpen = true) }
+
+    private fun openedShot(name: String, content: @Composable (StartState) -> Unit) {
+        compose.setContent { Themed(Look()) { dark -> content(start.copy(user = "mia.muster", backdrop = pictures.backdrop(Look().picture, dark))) } }
+        save(name)
+    }
+
+    private val opened = mutableListOf<String>()
+    private var home by mutableStateOf(0)
+
+    private fun live(state: StartState = start) = compose.setContent {
+        GuppyTheme {
+            StartScreen(
+                state,
+                StartActions({ opened += it }, { opened += it }, files = { opened += "files" }, settings = { opened += "settings" }, openSettings = { opened += it.name }, androidShade = { opened += "Android" }),
+                homePressed = home,
+            )
+        }
+    }
+
+    private fun swipe(up: Boolean) {
+        compose.onRoot().performTouchInput { if (up) swipeUp(height * 0.6f, height * 0.3f) else swipeDown(height * 0.3f, height * 0.6f) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `swiping up shows all apps, and the search finds pages and settings too`() {
+        live()
+        compose.onNodeWithText("Apps suchen").assertDoesNotExist()
+        swipe(up = true)
+        compose.onNodeWithText("Apps suchen").performTextInput("darst")
+        compose.onNodeWithText("Darstellung").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Apps suchen").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Alle Apps").performClick()
+        compose.onNodeWithText("Apps suchen").performTextInput("lern")
+        compose.onAllNodesWithText("LernSax").onLast().performClick()
+        assertEquals(listOf("LOOK", "https://lernsax.example.org"), opened)
+        swipe(up = true)
+        compose.onNodeWithText("Apps suchen").assertExists()
+        home++
+        compose.waitForIdle()
+        compose.onNodeWithText("Apps suchen").assertDoesNotExist()
+    }
+
+    @Test
+    fun `swiping down opens those of Android`() {
+        live()
+        swipe(up = false)
+        assertEquals(listOf("Android"), opened)
+    }
+
+    @Test
+    fun `a kiosk has neither`() {
+        live(start.copy(kiosk = true, settings = false))
+        swipe(up = true)
+        swipe(up = false)
+        compose.onNodeWithText("Apps suchen").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Alle Apps").assertDoesNotExist()
+        assertEquals(emptyList<String>(), opened)
+        compose.onNodeWithText("Kiwix").assertExists()
+    }
+
+    @Test
+    fun `the dock has names for TalkBack and follows the school`() {
+        live(start.copy(classroom = true, teacher = true, first = 0, browser = "org.kiwix.kiwixmobile"))
+        listOf("Klassenraum", "Meine Dateien", "Kiwix", "LocalSend", "phyphox").forEach { compose.onNodeWithContentDescription(it).assertIsDisplayed() }
+        compose.onNodeWithText("Kiwix").assertDoesNotExist()
+        compose.onNodeWithText("AnkiDroid").assertExists()
+    }
 
     @Test fun startFromAPhoto() = startShot("look-start-photo", Choice().with(LookColor.Picture).withWallpaper("jellyfish"))
 
@@ -203,13 +274,14 @@ class LookScreenshotTest {
         val many = (1..60).map { samples.tile(Samples.App("App $it", "org.example.$it", samples.old(Samples.Kind.entries[it % 4], "$it", android.graphics.Color.HSVToColor(floatArrayOf(it * 37f % 360, 0.6f, 0.65f))))) }
         var signIns = 0
         compose.setContent { Themed(Look()) { StartScreen(start.copy(apps = many, backdrop = pictures.backdrop(Look().picture, false)), StartActions(files = { signIns++ })) } }
-        compose.onNodeWithText("App 1").assertIsDisplayed()
+        compose.onNodeWithContentDescription("App 1").assertIsDisplayed()
+        compose.onNodeWithText("App 5").assertIsDisplayed()
         compose.onNodeWithText("Einstellungen").assertIsDisplayed()
         save("look-start-pages")
-        compose.onNodeWithText("Meine Dateien").performTouchInput { swipeLeft(startX = 900f, endX = 0f) }
+        compose.onNodeWithText("App 5").performTouchInput { swipeLeft(startX = 700f, endX = -100f) }
         compose.waitForIdle()
-        compose.onNodeWithText("App 1").assertIsNotDisplayed()
-        compose.onNodeWithText("Gast").performClick()
+        compose.onNodeWithText("App 5").assertIsNotDisplayed()
+        compose.onNodeWithText("Gast", substring = true).performClick()
         assertEquals("the name leads to the sign-in", 1, signIns)
     }
 

@@ -21,6 +21,7 @@ import io.github.wi_wissen.goldfish.ui.AppearancePane
 import io.github.wi_wissen.goldfish.ui.AppearanceState
 import io.github.wi_wissen.goldfish.ui.SettingsActions
 import io.github.wi_wissen.goldfish.ui.SettingsScreen
+import io.github.wi_wissen.goldfish.ui.SettingsSection
 import io.github.wi_wissen.goldfish.ui.SettingsState
 import io.github.wi_wissen.goldfish.ui.SignedOutDialog
 import io.github.wi_wissen.goldfish.ui.StillOpenDialog
@@ -36,6 +37,7 @@ class SettingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         graph.onUnlocked()
+        wanted.value = intent.section()
         lifecycleScope.launch {
             // A kiosk is there for its apps only.
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -45,11 +47,12 @@ class SettingsActivity : ComponentActivity() {
         }
         setContent {
             SchoolTheme {
+                val asked by wanted.collectAsStateWithLifecycle()
                 val messages = remember { SnackbarHostState() }
                 val problem by graph.look.problem.collectAsStateWithLifecycle()
                 LaunchedEffect(problem) { problem?.let { messages.showSnackbar(getString(R.string.look_not_saved, getString(it.text()))) } }
                 val leave by leaving.collectAsStateWithLifecycle()
-                SettingsScreen(state().copy(signingOut = leave == Leaving.WAITING), actions, messages) { Appearance() }
+                SettingsScreen(state().copy(signingOut = leave == Leaving.WAITING), actions, messages, asked) { Appearance() }
                 when (leave) {
                     Leaving.BUSY -> StillOpenDialog({ leaving.value = null }) {
                         graph.files.end()
@@ -63,6 +66,20 @@ class SettingsActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** The page somebody looked for on the start screen. */
+    private val wanted = MutableStateFlow<SettingsSection?>(null)
+
+    private fun Intent.section() = getStringExtra(SECTION)?.let { name -> SettingsSection.entries.find { it.name == name } }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.section()?.let { wanted.value = it }
+    }
+
+    companion object {
+        const val SECTION = "section"
     }
 
     private enum class Leaving { WAITING, BUSY, OUT }
@@ -124,7 +141,7 @@ class SettingsActivity : ComponentActivity() {
         val pictures = graph.look.pictures
         AppearancePane(
             AppearanceState(choice, look, graph.look.schoolChoice(), lasts, backdrop(look)),
-            { picture, dark -> withContext(Dispatchers.IO) { pictures.thumbnail(picture, dark) } },
+            { picture, dark -> withContext(Dispatchers.IO) { pictures.thumbnail(picture, dark, look.seed) } },
             change = graph.look::change,
         )
     }

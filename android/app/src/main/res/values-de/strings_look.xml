@@ -30,6 +30,7 @@
     <string name="accent_pink">Rosa</string>
     <string name="accent_purple">Lila</string>
     <string name="accent_slate">Schiefer</string>
+    <string name="wallpaper_tones">Farbtöne</string>
     <string name="wallpaper_goldfish">Goldfisch</string>
     <string name="wallpaper_reef">Riff</string>
     <string name="wallpaper_waves">Wellen</string>
@@ -52,4 +53,7 @@
     <string name="look_percent">%1$d %%</string>
     <string name="look_icons">Icons in der Farbe</string>
     <string name="look_icons_text">App-Icons werden zu Zeichnungen in dieser Farbe. Wo es keine Zeichnung gibt, bleibt das eigene Icon.</string>
+    <string name="start_all_apps">Alle Apps</string>
+    <string name="start_nothing_found">Nichts gefunden</string>
+    <string name="start_who_where">%1$s · %2$s</string>
 </resources>

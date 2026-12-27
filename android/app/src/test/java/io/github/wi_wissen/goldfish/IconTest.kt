@@ -73,15 +73,15 @@ class IconTest {
 
     private fun startShot(name: String, themed: Boolean, dark: Boolean, seed: Int?, picture: String) {
         compose.setContent {
-            GuppyTheme(dark, seed) { StartScreen(start.copy(themedIcons = themed, backdrop = Pictures(context).backdrop(Picture.Collection(picture), dark)), StartActions()) }
+            GuppyTheme(dark, seed) { StartScreen(start.copy(themedIcons = themed, backdrop = Pictures(context).backdrop(Picture.Collection(picture), dark, seed)), StartActions()) }
         }
         save(name)
     }
 
-    @Test fun original() = startShot("look-icons", false, false, null, "goldfish")
-    @Test fun themed() = startShot("look-icons-themed", true, false, null, "goldfish")
-    @Test fun themedTeal() = startShot("look-icons-themed-teal", true, false, 0x2190a4, "reef")
-    @Test fun themedDark() = startShot("look-icons-themed-dark", true, true, 0x9141ac, "bubbles")
+    @Test fun original() = startShot("look-icons", false, false, null, "tones")
+    @Test fun themed() = startShot("look-icons-themed", true, false, null, "tones")
+    @Test fun themedTeal() = startShot("look-icons-themed-teal", true, false, 0x2190a4, "tones")
+    @Test fun themedDark() = startShot("look-icons-themed-dark", true, true, 0x9141ac, "tones")
 
     @Test
     fun desktop() {
