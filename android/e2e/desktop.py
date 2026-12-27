@@ -82,7 +82,9 @@ def until(condition, seconds=20):
 def check(name, good, detail=""):
     if callable(good):
         good = until(good)
-    print(f"ok    {name}" if good else f"FAIL  {name}\n      {str(detail or windows())[:900]}", flush=True)
+    if not good:        # what it looks like now, not before the waiting
+        detail = detail() if callable(detail) else detail or windows()
+    print(f"ok    {name}" if good else f"FAIL  {name}\n      {str(detail)[:900]}", flush=True)
     return good
 
 
@@ -141,12 +143,13 @@ def tests():
     if not check("the teacher is connected", lambda: teacher.state):
         return
     shell("input -d 0 keyevent HOME")
-    check("without a monitor there is no desktop", lambda: desktop().get("monitor") == -1 and not desktop().get("active"), desktop())
+    # An emulator has a keyboard, so the tablet shows the desktop even without a monitor.
+    check("no monitor is there", lambda: desktop().get("monitor") == -1, desktop)
     # The recording of the screen is a display for Android, too.
     teacher.send(cmd="pictures", on=True)
     check("a teacher sees the tablet", lambda: teacher.pictures > 0, teacher.state)
     time.sleep(3)
-    check("the recording is no monitor", desktop().get("monitor") == -1 and not desktop().get("active"), desktop())
+    check("the recording is no monitor", desktop().get("monitor") == -1, desktop)
     check("and no page of the desktop is open in it", "DesktopActivity" not in str(windows()))
     teacher.send(cmd="pictures", on=False)
     until(lambda: not displays())
@@ -156,7 +159,7 @@ def tests():
         return
     monitor = desktop()["monitor"]
     check("taskbar and start menu are on the monitor", lambda: "DesktopActivity" in top(monitor))
-    check("the tablet keeps its own page", lambda: "HomeActivity" in top(0))
+    check("the tablet keeps a page of its own", lambda: top(0).startswith(APP) and "DesktopActivity" not in " ".join(apps_on(0)))
     check("and shows the desktop too", desktop().get("active") is True, desktop())
 
     answer = hook("E2eDesktopReceiver", "open", package=TEST_APP)
@@ -168,7 +171,7 @@ def tests():
     check("without the app from before", TEST_APP not in " ".join(apps_on(monitor)))
 
     disconnect()
-    check("unplugged: the app notices it", lambda: desktop().get("monitor") == -1 and not desktop().get("active"), desktop())
+    check("unplugged: the app notices it", lambda: desktop().get("monitor") == -1, desktop)
     check("the taskbar page does not move to the tablet", lambda: top(0).startswith(APP) and "DesktopActivity" not in " ".join(apps_on(0)))
 
     # desktop_mode false: the monitor repeats the tablet, and nothing of ours may end that.
