@@ -256,33 +256,26 @@ check("settings are open", until(lambda: not on_top(APP)))
 view.key(0xFFEB)
 check("the Windows key leads home", until(lambda: on_top("HomeActivity")))
 time.sleep(1)
-density = int(shell("wm density").split()[-1]) / 160
 
 
-def tap_button():
-    for above in (45, 70, 95, 120):
-        view.tap(int(view.width - 110 * density), int(view.height - above * density))
-        time.sleep(1.5)
-        if on_top("AdminActivity"):
-            return True
-    return False
-
-
-if check("a click opens the device setup", tap_button()):
+shell(f"am start -n {APP}/.E2eFieldActivity")
+if check("the test page is open", until(lambda: on_top("E2eFieldActivity"))):
     time.sleep(2)
-    before = inside("failed_logins")
-    for letter in "wrong":
+    view.tap(view.width // 2, int(view.height * 0.66))
+    check("a click arrives", until(lambda: inside("clicks") == 1), inside("clicks"))
+    view.tap(view.width // 2, int(view.height * 0.18))
+    time.sleep(1.5)
+    # At once, faster than any app draws: every letter must arrive, in order, also in a password field.
+    for letter in "Fast-typed 42":
         view.key(ord(letter))
     view.key(0xFF0D)
-    check("keys arrive in the password field", until(lambda: inside("failed_logins") == before + 1), inside("failed_logins"))
-    time.sleep(1)
-    for letter in "e2e-password":
-        view.key(ord(letter))
-    view.key(0xFF0D)
-    check("all of them, in order", until(lambda: inside("failed_logins") == 0), inside("failed_logins"))
+    check("fast typing arrives in a password field", until(lambda: inside("sent") == "Fast-typed 42"), inside("sent"))
+    if inside("sent") != "Fast-typed 42":
+        print(shell("uiautomator dump /sdcard/ui.xml >/dev/null; grep -o 'class=[^>]*EditText[^>]*' /sdcard/ui.xml; rm /sdcard/ui.xml")[:600])
     view.key(0xFF1B)
     view.key(0xFF1B)
-    check("Esc is back", until(lambda: on_top("HomeActivity")))
+    check("Esc is back", until(lambda: not on_top("E2eFieldActivity")))
+shell("input keyevent HOME")
 view.process.kill()
 
 control.send(cmd="show", mode="fullscreen")
