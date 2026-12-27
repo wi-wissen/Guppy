@@ -278,6 +278,22 @@
     <string name="files_saved">Saved in %1$s</string>
     <string name="files_not_saved">Not saved on the network drive</string>
     <string name="files_lost">Guppy was restarted before everything had reached the drive. Please check your last file.</string>
+    <string name="files_again">Try again</string>
+    <string name="files_lost_before">Files of the last session could not be saved.</string>
+    <string name="files_lost_ok">Got it</string>
+    <string name="files_not_out_failed">Some files are not on the network drive. “Disconnect anyway” discards them.</string>
+    <plurals name="files_waiting">
+        <item quantity="one">%1$d file is still being saved to the network drive …</item>
+        <item quantity="other">%1$d files are still being saved to the network drive …</item>
+    </plurals>
+    <plurals name="files_more">
+        <item quantity="one">and %1$d more</item>
+        <item quantity="other">and %1$d more</item>
+    </plurals>
+    <plurals name="reset_ask_unsaved">
+        <item quantity="one">%1$d file is not on the network drive yet. The tablet keeps trying for half a minute at most, then it is lost.</item>
+        <item quantity="other">%1$d files are not on the network drive yet. The tablet keeps trying for half a minute at most, then they are lost.</item>
+    </plurals>
     <string name="files_unnamed">File</string>
     <string name="files_none">No network drives are set up on this tablet.</string>
     <string name="drive_sign_in">Wrong username or password.</string>

@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.Block
+import io.github.wi_wissen.goldfish.files.Unsaved
 
 class StartTile(val id: String, val label: String, val icon: ImageBitmap?)
 
@@ -83,6 +85,9 @@ data class StartState(
     /** So many of the apps, from the first on, stand in the taskbar. */
     val pinned: Int = 5,
     val wallpaper: ImageBitmap? = null,
+    val unsaved: Unsaved = Unsaved(),
+    /** Files of the session before were lost. */
+    val lost: Boolean = false,
 )
 
 class StartActions(
@@ -94,6 +99,8 @@ class StartActions(
     val classroom: () -> Unit = {},
     val files: () -> Unit = {},
     val desktop: (Boolean) -> Unit = {},
+    val saveAgain: () -> Unit = {},
+    val lostSeen: () -> Unit = {},
 )
 
 @Composable
@@ -108,6 +115,8 @@ fun StartScreen(state: StartState, actions: StartActions) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 32.dp, vertical = 24.dp)) {
             Head(state)
             if (state.lockMissing) LockMissing(actions.setLock)
+            if (state.lost) LostSign(actions.lostSeen, Modifier.padding(top = 20.dp))
+            UnsavedSign(state.unsaved, actions.saveAgain, Modifier.padding(top = 20.dp))
             if (state.classroom) ClassroomButton(actions.classroom)
             Tiles(state, actions, Modifier.weight(1f))
             Row(
@@ -125,7 +134,7 @@ fun StartScreen(state: StartState, actions: StartActions) {
         }
     }
     if (asking) {
-        ResetDialog(onDismiss = { asking = false }) {
+        ResetDialog(state.unsaved.count, onDismiss = { asking = false }) {
             asking = false
             actions.reset()
         }
@@ -284,12 +293,17 @@ private fun BarButton(icon: Painter, text: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun ResetDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+fun ResetDialog(unsaved: Int, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Filled.Refresh, null) },
         title = { Text(stringResource(R.string.reset_ask_title)) },
-        text = { Text(stringResource(R.string.reset_ask_text)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.reset_ask_text))
+                if (unsaved > 0) Text(pluralStringResource(R.plurals.reset_ask_unsaved, unsaved, unsaved), fontWeight = FontWeight.Medium)
+            }
+        },
         confirmButton = { Button(onConfirm) { Text(stringResource(R.string.start_reset)) } },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
