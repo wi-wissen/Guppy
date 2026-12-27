@@ -19,7 +19,7 @@ private val HOST = Regex("[a-z0-9]([a-z0-9.-]*[a-z0-9])?")
 private val ACCOUNT_ID = Regex("[0-9]{10,30}")
 
 internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
-    c.keys(root, listOf("version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode"))
+    c.keys(root, listOf("version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode", "home", "app_sets"))
     val packages = HashSet<String>()
     val apps = c.list(root, "apps")?.items.orEmpty().mapIndexedNotNull { index, item ->
         checkApp(c, index, item, packages)
@@ -29,7 +29,10 @@ internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
     val accounts = c.list(root, "factory_reset_accounts")?.items.orEmpty().mapIndexedNotNull { index, item ->
         c.asText(index.toString(), item)?.also { checkAccount(c, item, it, seen) }
     }
-    return AndroidConfig(apps, kiosk, accounts, c.bool(root, "desktop_mode") ?: true)
+    val desktopMode = c.bool(root, "desktop_mode") ?: true
+    val home = c.obj(root, "home")?.let { checkHome(c, it) }
+    val appSets = c.list(root, "app_sets")?.let { checkAppSets(c, it) }.orEmpty()
+    return AndroidConfig(apps, kiosk, accounts, desktopMode, home, appSets)
 }
 
 private fun checkApp(c: Checker, index: Int, item: Node, packages: MutableSet<String>): AndroidApp? {
@@ -68,7 +71,7 @@ private fun checkApp(c: Checker, index: Int, item: Node, packages: MutableSet<St
 }
 
 /** Whether [name] is a package name that was not listed before. */
-private fun checkPackageName(c: Checker, node: Node, name: String, seen: MutableSet<String>): Boolean {
+internal fun checkPackageName(c: Checker, node: Node, name: String, seen: MutableSet<String>): Boolean {
     if (name.length > MAX_PACKAGE_NAME || !PACKAGE_NAME.matches(name)) {
         c.add(
             node, VALUE,
