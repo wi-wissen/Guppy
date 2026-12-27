@@ -202,12 +202,12 @@ if check("sign-in", answer == "ok", answer):
     check("sent again to a slow drive", unsaved("1 [] null lost=false", 5), hook("unsaved"))
     check("and stored", unsaved("0 [] null lost=false") and essay.read_text() == "im Funkloch\n", essay.read_text())
     slow, away = 0, True
-    write("von selbst")
+    write("diesmal von selbst")  # longer than the text before: "content write" does not shorten a file
     check("away once more", unsaved("0 [Aufsatz.txt] UNREACHABLE lost=false"), hook("unsaved"))
     time.sleep(20)  # several tries
     check("the sign stays while the tablet tries again", hook("unsaved") == "0 [Aufsatz.txt] UNREACHABLE lost=false", hook("unsaved"))
     away = False
-    check("stored without a touch", unsaved("0 [] null lost=false", 75) and essay.read_text() == "von selbst\n", essay.read_text())
+    check("stored without a touch", unsaved("0 [] null lost=false", 75) and essay.read_text() == "diesmal von selbst\n", essay.read_text())
     slow = 6
     check("the sign is gone", until(lambda: tablet.find("Meine Dateien", "My files") and not tablet.find(again), 20), tablet.said())
 
