@@ -359,6 +359,14 @@ check("a download is where the browser puts it", until(lambda: "from the website
 check("with the sign-in", any(MARK in it[3] for it in seen("/file")), seen("/file"))
 
 
+def finger(x, y):
+    """At the touchscreen of the emulator. The file dialog listens to fingers only, and neither "input tap" of Android 11
+    nor the gestures of an accessibility service say that they are one."""
+    for down in (1, 0):
+        adb("emu", "event", "mouse", str(x), str(y), "0", str(down))
+        time.sleep(0.1)
+
+
 def upload(name):
     fresh_start()
     tap("Files")
@@ -372,12 +380,10 @@ def upload(name):
     if not sees("aufgabe.txt", seconds=8):
         tap("Show roots")
         tap("Downloads")
-    # As a finger, through the app's own remote control: "input tap" of Android 11 names no tool, and this dialog
-    # listens to fingers only.
     for _ in range(4):  # the list may still be moving
         row = tablet.find("aufgabe.txt")
         if row:
-            shell(f"am broadcast -n {APP}/.E2eWebReceiver --ei x {row.x} --ei y {row.y}")
+            finger(row.x, row.y)
         if until(lambda: on_top(WINDOW), 6):
             break
     forget()
