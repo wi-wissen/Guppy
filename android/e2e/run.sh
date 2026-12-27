@@ -182,8 +182,17 @@ to_start_screen() {
     check "the sign-in is offered" until_ 30 on_top FilesActivity
     sh_ input tap 20 400 # somebody is there; without a touch it would open again shortly after the start
     sleep 1
+    # Shortly after the start Android sometimes loses a key press; a pupil would press again.
+    presses=0
+    check "start screen in front" until_ 30 home_leads_back
+    [ "$presses" -le 1 ] || echo "note  the home key was pressed $presses times"
+}
+home_leads_back() {
+    on_top HomeActivity && return
+    presses=$((presses + 1))
     sh_ input keyevent HOME
-    check "start screen in front" until_ 30 on_top HomeActivity
+    sleep 2
+    on_top HomeActivity
 }
 
 say "Finish"
