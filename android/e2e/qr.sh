@@ -28,12 +28,17 @@ on_top() { top | grep -q "$1"; }
 reconnect() {
     answers() { [ -n "$(state)" ]; }
     sleep 12
-    timeout 60 adb wait-for-device
-    if ! until_ 60 answers; then
-        adb kill-server; adb start-server >/dev/null 2>&1 # it sometimes keeps a dead connection
-        until_ 60 answers || { bad "the emulator answers again" "$(adb devices)"; exit 1; }
-    fi
-    timeout 30 adb root >/dev/null 2>&1; sleep 2; timeout 60 adb wait-for-device
+    local try
+    for try in 1 2 3; do
+        if until_ 25 answers; then
+            timeout 30 adb root >/dev/null 2>&1; sleep 2; timeout 60 adb wait-for-device
+            return
+        fi
+        # adb keeps the dead connection ("device offline") and does not notice the new one.
+        echo "note  connecting again ($try): $(adb devices | sed -n 2p)"
+        adb kill-server; adb start-server >/dev/null 2>&1
+    done
+    bad "the emulator answers again" "$(adb devices)"; exit 1
 }
 # find <text>: the middle of what shows this text
 find_() {
@@ -95,6 +100,7 @@ shot qr-3-android
 tap "Allow access to manage all files"
 sh_ input keyevent BACK
 finished() { [ "$(field finished)" = True ]; }
+reconnect # the finish locks USB debugging at once
 if until_ 60 finished; then ok "finishes by itself on the way back"; else bad "finishes by itself on the way back" "$(top)"; shot qr-4; exit 1; fi
 reconnect
 has "name of the tablet" "$(field name)" '^qr-03$'

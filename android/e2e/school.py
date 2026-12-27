@@ -61,14 +61,13 @@ def server(command, **extras):
 def reconnected():
     """New rules lock USB debugging again; the test receiver opens it after ten seconds."""
     time.sleep(13)
-    for attempt in range(2):
-        adb("wait-for-device", timeout=60)
-        end = time.monotonic() + 60
+    for _ in range(4):
+        end = time.monotonic() + 25
         while time.monotonic() < end:
             if '"finished":true' in hook("E2eReceiver", "state"):
                 return True
             time.sleep(2)
-        adb("kill-server")
+        adb("kill-server")  # it keeps the dead connection
         adb("start-server")
     return check("the emulator answers again", False, adb("devices"))
 
@@ -144,6 +143,8 @@ def finish():
 
 
 def tests():
+    if '"finished":true' not in hook("E2eReceiver", "state"):
+        reconnected()
     if not check("the tablet is set up", '"finished":true' in hook("E2eReceiver", "state"), hook("E2eReceiver", "state")):
         return
 
