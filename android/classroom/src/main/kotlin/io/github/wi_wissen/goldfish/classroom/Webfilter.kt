@@ -103,7 +103,8 @@ public class CategoryLists private constructor(internal val ai: List<String>, in
 
         /** The copy that comes with the app. */
         public val BUNDLED: CategoryLists by lazy {
-            fun load(name: String) = CategoryLists::class.java.getResourceAsStream("webfilter/$name.txt")!!.use { it.readBytes().decodeToString() }
+            // The whole path: R8 may move the class to another package.
+            fun load(name: String) = CategoryLists::class.java.getResourceAsStream("/io/github/wi_wissen/goldfish/classroom/webfilter/$name.txt")!!.use { it.readBytes().decodeToString() }
             CategoryLists(entries(load("ai"))!!, entries(load("games"))!!)
         }
 

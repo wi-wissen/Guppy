@@ -30,7 +30,7 @@ dependencies {
 
 tasks.test {
     // The original in goldfish-os, see Goldfish.kt. Its state is no input Gradle could know.
-    for (name in listOf("GOLDFISH_OS", "GUPPY_PYTHON", "GUPPY_INTEROP")) {
+    for (name in listOf("GOLDFISH_OS", "GUPPY_PYTHON", "GUPPY_INTEROP", "GUPPY_GOLDFISH_KEY")) {
         inputs.property(name, providers.environmentVariable(name).orElse(""))
     }
     outputs.upToDateWhen { false }
