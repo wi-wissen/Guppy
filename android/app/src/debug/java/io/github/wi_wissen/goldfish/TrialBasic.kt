@@ -45,6 +45,14 @@ fun trialBasic(context: Context, intent: Intent): String {
             dpm.addPersistentPreferredActivity(admin, filter, ComponentName(found.packageName, found.name))
             found.name
         }
+        // The keyboard: as device owner, and with the right that only the installer over USB can give.
+        "secure" -> runCatching { dpm.setSecureSetting(admin, app, intent.getStringExtra("value")); "ok" }.getOrElse { it.toString() }
+        "write" -> runCatching { android.provider.Settings.Secure.putString(context.contentResolver, app, intent.getStringExtra("value")).toString() }.getOrElse { it.toString() }
+        "permit" -> runCatching { dpm.setPermittedInputMethods(admin, app.split(',').filter(String::isNotEmpty).ifEmpty { null }).toString() }.getOrElse { it.toString() }
+        "clear" -> kotlinx.coroutines.runBlocking { context.graph.control.clearAppData(app) }.toString()
+        "imes" -> context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).run {
+            "installed " + inputMethodList.joinToString { it.id } + "; enabled " + enabledInputMethodList.joinToString { it.id + ' ' + getEnabledInputMethodSubtypeList(it, true).map { sub -> sub.languageTag.ifEmpty { sub.locale } } }
+        }
         "unprefer" -> { dpm.clearPackagePersistentPreferredActivities(admin, app); "ok" }
         "hide" -> dpm.setApplicationHidden(admin, app, intent.getBooleanExtra("on", true)).toString()
         "updates" -> context.graph.updater.status.value.toString()

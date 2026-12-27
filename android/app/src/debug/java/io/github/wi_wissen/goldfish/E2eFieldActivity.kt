@@ -44,9 +44,9 @@ class E2eFieldActivity : ComponentActivity() {
                 OutlinedTextField(
                     text,
                     { text = it },
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = if (intent.hasExtra("plain")) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardOptions = if (intent.hasExtra("plain")) KeyboardOptions(imeAction = ImeAction.Done) else KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { sent = text; text = "" }),
                 )
                 Button({ clicks++ }, Modifier.fillMaxSize(0.5f)) { Text("click") }

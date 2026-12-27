@@ -1,8 +1,8 @@
-# Trial on a branch of its own, never for main: the same basic apps on every tablet. One emulator at a time.
-name: Trial basic apps
+# Trial on a branch of its own, never for main: music player and keyboard of Fossify. One emulator at a time.
+name: Trial music and keyboard
 on:
   push:
-    branches: [claude/trial-basic]
+    branches: [claude/trial-music]
 permissions:
   contents: read
 concurrency:
@@ -31,7 +31,7 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 3
   trial:
-    name: ${{ matrix.trial }} (API ${{ matrix.api }}, ${{ matrix.target }})
+    name: ${{ matrix.trial }} (API ${{ matrix.api }}, sound ${{ matrix.sound }})
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -40,10 +40,12 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - { api: 36, target: google_apis, trial: basic5 }
-          - { api: 30, target: google_apis, trial: basic5 }
-          - { api: 36, target: google_apis, trial: basic4 }
-          - { api: 30, target: google_apis, trial: basic4 }
+          - { api: 36, target: google_apis, trial: music, sound: "on" }
+          - { api: 36, target: google_apis, trial: keyboard, sound: "off" }
+          - { api: 30, target: google_apis, trial: music, sound: "on" }
+          - { api: 30, target: google_apis, trial: keyboard, sound: "off" }
+          - { api: 34, target: google_apis, trial: music, sound: "on" }
+          - { api: 36, target: google_apis, trial: music, sound: "off" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,13 +56,18 @@ jobs:
           path: apk
       - run: |
           sudo apt-get update -q
-          sudo apt-get install -qy webp ffmpeg imagemagick
+          sudo apt-get install -qy webp ffmpeg imagemagick pulseaudio pulseaudio-utils
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=trial rate=44100
+          pactl set-default-sink trial
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           GUPPY_APK: ${{ github.workspace }}/apk/app-debug.apk
+          TRIAL_SOUND: ${{ matrix.sound }}
+          QEMU_AUDIO_DRV: pa
         with:
           api-level: ${{ matrix.api }}
           target: ${{ matrix.target }}
@@ -70,6 +77,6 @@ jobs:
           ram-size: 4096M
           disk-size: 8G
           force-avd-creation: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot ${{ matrix.sound == 'off' && '-noaudio' || '-audio pa' }} -no-boot-anim -camera-back emulated -camera-front none
           disable-animations: true
           script: python3 ./android/e2e/trial_${{ matrix.trial }}.py
