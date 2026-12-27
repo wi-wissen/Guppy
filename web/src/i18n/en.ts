@@ -126,6 +126,7 @@ const en = {
     fileOk: "in order",
     fileProblems: (count: number) => (count === 1 ? "1 problem" : `${count} problems`),
     line: (line: number) => `Line ${line}: `,
+    openDrives: (names: string[]) => `Without encryption: ${names.join(", ")}. With dav:// anyone in the network can read the passwords. Use davs:// if the server offers it.`,
     adminMissing: "admin.json with the admin password is still missing.",
     fileNames: {
       "device.json": "Room, number and role", "admin.json": "Admin password", "network.json": "Wi-Fi",

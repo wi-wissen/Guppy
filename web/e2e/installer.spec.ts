@@ -142,6 +142,13 @@ test.describe("configuration", () => {
     await expect(page.getByTestId("device-name")).toHaveCount(0);
   });
 
+  test("warns about drives without encryption, but takes them", async ({ page }) => {
+    await page.goto("install/?demo&delay=5");
+    await page.getByTestId("files").setInputFiles(file("netdrives.json", [{ name: "A", drives: [{ name: "Cloud", url: "dav://x/" }] }]));
+    await expect(page.getByText("Without encryption: Cloud.")).toBeVisible();
+    await expect(page.getByTestId("file-netdrives.json")).toContainText("in order");
+  });
+
   test("needs the picture desktop.json names", async ({ page }) => {
     await page.goto("install/?demo&delay=5");
     await page.getByTestId("files").setInputFiles(file("desktop.json", { version: 1, wallpaper: "school.png" }));
