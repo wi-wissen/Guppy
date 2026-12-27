@@ -175,6 +175,9 @@ data class StartState(
     val allApps: Boolean = true,
     /** The kiosk comes from a teacher in the classroom, for now. */
     val byTeacher: Boolean = false,
+    /** Idea only: the marks, or also the person and the device, stand in the status bar. */
+    val marksAbove: Boolean = false,
+    val whoAbove: Boolean = false,
     val unsaved: Unsaved = Unsaved(),
     /** Files of the session before were lost. */
     val lost: Boolean = false,
@@ -414,9 +417,9 @@ private fun Glance(state: StartState, actions: StartActions, margin: Dp, reset: 
                 Text(state.date, color = color, style = MaterialTheme.typography.headlineSmall)
                 FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val who = state.user ?: stringResource(if (state.teacher) R.string.start_teacher else R.string.start_guest)
-                    Text(stringResource(R.string.start_who_where, who, state.deviceName), color = color, style = MaterialTheme.typography.bodyLarge)
+                    if (!state.whoAbove) Text(stringResource(R.string.start_who_where, who, state.deviceName), color = color, style = MaterialTheme.typography.bodyLarge)
                     if (state.kiosk) KioskMark(state.byTeacher, state.kioskUntil, actions, reset)
-                    BlockMarks(state.blocks, color)
+                    if (!state.marksAbove) BlockMarks(state.blocks, color)
                 }
             }
         }
