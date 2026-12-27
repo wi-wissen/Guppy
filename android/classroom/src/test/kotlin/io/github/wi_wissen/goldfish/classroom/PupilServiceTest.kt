@@ -202,6 +202,7 @@ class PupilServiceTest {
         assertTrue(Pictures.difference(frames.poll(5, TimeUnit.SECONDS)!!, screen) < 3)
         client.pointer(1, 100, 200)
         client.pointer(0, 101, 200)
+        assertEquals("Press(x=100, y=200)", device.next())
         assertEquals("Tap(x=100, y=200)", device.next())
         client.key(true, 'ä'.code)
         assertEquals("Text(text=ä)", device.next())

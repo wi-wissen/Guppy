@@ -14,8 +14,8 @@ import androidx.annotation.RequiresApi
  * cursor belongs where the teacher tapped, and a map, a drawing or a game would not know what was meant.
  */
 class TapTarget(private val service: AccessibilityService) {
-    /** The entry of a list at this place that takes [action], or null. Asks the app in front, so it may take a while. */
-    fun find(display: Int, x: Int, y: Int, action: AccessibilityNodeInfo.AccessibilityAction): AccessibilityNodeInfo? {
+    /** The entry of a list at this place, or null: also if a button lies in the entry. Asks the app in front, so it may take a while. */
+    fun find(display: Int, x: Int, y: Int): AccessibilityNodeInfo? {
         val region = Region()
         val window = service.windowsOnAllDisplays.get(display).orEmpty().sortedByDescending { it.layer }.firstOrNull {
             it.getRegionInScreen(region)
@@ -31,7 +31,7 @@ class TapTarget(private val service: AccessibilityService) {
         val bounds = Rect()
         while (node != null) {
             if (node.className == WEB_VIEW) return null
-            if (node.isVisibleToUser && action in node.actionList) found = node.takeIf { it.isEntry(parent) }
+            if (node.isVisibleToUser && (node.isClickable || node.isLongClickable || node.takesClicks())) found = node.takeIf { it.isEntry(parent) }
             var next: AccessibilityNodeInfo? = null
             for (index in node.childCount - 1 downTo 0) { // the last one lies above the others
                 if (++asked > MAX_ASKED) return null
@@ -47,6 +47,10 @@ class TapTarget(private val service: AccessibilityService) {
         }
         return found
     }
+
+    /** The file dialog says it only here. */
+    private fun AccessibilityNodeInfo.takesClicks() =
+        AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK in actionList || AccessibilityNodeInfo.AccessibilityAction.ACTION_LONG_CLICK in actionList
 
     private fun AccessibilityNodeInfo.isEntry(parent: AccessibilityNodeInfo?) =
         !isEditable && (collectionItemInfo != null || parent?.collectionInfo != null)

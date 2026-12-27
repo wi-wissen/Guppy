@@ -17,6 +17,7 @@ import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import io.github.wi_wissen.goldfish.classroom.RemoteInput
 import io.github.wi_wissen.goldfish.classroom.SpecialKey
 import java.util.ArrayDeque
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -24,15 +25,25 @@ import java.util.concurrent.atomic.AtomicBoolean
 class InputInjector(private val service: AccessibilityService) {
     private val main = Handler(Looper.getMainLooper())
 
-    // Android runs one gesture at a time and cancels the running one when the next arrives.
-    private val waiting = ArrayDeque<Touch>()
-    private var running = false
+    /**
+     * Everything in the order in which the teacher did it. Android runs one gesture at a time and cancels the running one
+     * when the next arrives, and an app shows a letter a moment after it got it: the next one builds on what the field
+     * says. So each waits for the one before.
+     */
+    private val actions = ArrayDeque<() -> Unit>()
+    private var settling = false
 
-    /** [tap]: the place of a tap that may be a click instead, and which one. */
-    private class Touch(val gesture: GestureDescription, val tap: Triple<Int, Int, AccessibilityAction>? = null)
+    /** The touch that is being carried out, or 0. */
+    private var touching = 0
+    private var touches = 0
+    private var waitingTouches = 0
 
     private val target = TapTarget(service)
     private val search = Executors.newSingleThreadExecutor { Thread(it, "tap-target").apply { isDaemon = true } }
+
+    /** What lies where the button went down: known by the time it is let go. */
+    private class Pressed(val x: Int, val y: Int, val display: Int, val entry: CompletableFuture<AccessibilityNodeInfo?>)
+    private var pressed: Pressed? = null
 
     /** Where the teacher's view comes from, so that is where clicks go. */
     @Volatile
@@ -41,8 +52,9 @@ class InputInjector(private val service: AccessibilityService) {
     fun input(event: RemoteInput) {
         main.post {
             when (event) {
-                is RemoteInput.Tap -> gesture(listOf(event.x to event.y), TAP_MS, AccessibilityAction.ACTION_CLICK)
-                is RemoteInput.LongPress -> gesture(listOf(event.x to event.y), LONG_PRESS_MS, AccessibilityAction.ACTION_LONG_CLICK)
+                is RemoteInput.Press -> pressed = look(event.x, event.y)
+                is RemoteInput.Tap -> tap(event.x, event.y, TAP_MS, AccessibilityAction.ACTION_CLICK)
+                is RemoteInput.LongPress -> tap(event.x, event.y, LONG_PRESS_MS, AccessibilityAction.ACTION_LONG_CLICK)
                 is RemoteInput.Swipe -> gesture(event.points.map { it.x to it.y }, event.points.last().atMs)
                 is RemoteInput.Scroll -> scroll(event)
                 is RemoteInput.Text -> inOrder { text(event.text) }
@@ -51,18 +63,14 @@ class InputInjector(private val service: AccessibilityService) {
         }
     }
 
-    // An app shows a letter a moment after it got it. The next one builds on what the field says, so it waits.
-    private val keys = ArrayDeque<() -> Unit>()
-    private var settling = false
-
     private fun inOrder(action: () -> Unit) {
-        if (keys.size >= MAX_KEYS) return
-        keys += action
-        nextKey()
+        if (actions.size >= MAX_ACTIONS) return
+        actions += action
+        nextAction()
     }
 
-    private fun nextKey() {
-        while (!settling) (keys.poll() ?: return)()
+    private fun nextAction() {
+        while (!settling && touching == 0) (actions.poll() ?: return)()
     }
 
     private fun settle(node: AccessibilityNodeInfo, length: Int) {
@@ -73,7 +81,7 @@ class InputInjector(private val service: AccessibilityService) {
                 val shown = node.refresh() && node.content().length == length
                 if (shown || SystemClock.uptimeMillis() >= end) {
                     // The app may still have to draw what Enter then sends.
-                    main.postDelayed({ settling = false; nextKey() }, FRAME_MS)
+                    main.postDelayed({ settling = false; nextAction() }, FRAME_MS)
                 } else {
                     main.postDelayed(this, FRAME_MS)
                 }
@@ -82,7 +90,12 @@ class InputInjector(private val service: AccessibilityService) {
         main.post(look)
     }
 
-    private fun gesture(points: List<Pair<Int, Int>>, durationMs: Long, click: AccessibilityAction? = null) {
+    private fun gesture(points: List<Pair<Int, Int>>, durationMs: Long) {
+        val gesture = build(points, durationMs)
+        touch(durationMs) { dispatch(gesture, it) }
+    }
+
+    private fun build(points: List<Pair<Int, Int>>, durationMs: Long): GestureDescription {
         val path = Path()
         points.forEachIndexed { index, (x, y) ->
             val px = x.coerceAtLeast(0).toFloat()
@@ -90,61 +103,79 @@ class InputInjector(private val service: AccessibilityService) {
             if (index == 0) path.moveTo(px, py) else path.lineTo(px, py)
         }
         val duration = durationMs.coerceIn(MIN_MS, GestureDescription.getMaxGestureDuration())
-        if (waiting.size >= MAX_WAITING) return
-        val gesture = GestureDescription.Builder().setDisplayId(display).addStroke(GestureDescription.StrokeDescription(path, 0, duration)).build()
-        waiting += Touch(gesture, click?.let { Triple(points.first().first, points.first().second, it) })
-        next()
+        return GestureDescription.Builder().setDisplayId(display).addStroke(GestureDescription.StrokeDescription(path, 0, duration)).build()
     }
 
-    private fun next() {
-        if (running) return
-        val touch = waiting.poll() ?: return
-        running = true
-        if (touch.tap == null) dispatch(touch.gesture) else click(touch.tap) { dispatch(touch.gesture) }
-    }
-
-    /** Clicks an entry of a list, or leaves it to the [gesture]. Exactly one of the two happens. */
-    private fun click(tap: Triple<Int, Int, AccessibilityAction>, gesture: () -> Unit) {
-        val (x, y, action) = tap
-        val display = display
-        val decided = AtomicBoolean()
-        val begin = SystemClock.uptimeMillis()
-        fun say(what: String) {
-            if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "$what ${if (action == AccessibilityAction.ACTION_CLICK) "short" else "long"} after ${SystemClock.uptimeMillis() - begin} ms")
-        }
-        val instead = Runnable {
-            if (decided.compareAndSet(false, true)) {
-                say("gesture")
-                gesture()
-            }
-        }
-        main.postDelayed(instead, SEARCH_MS)
-        search.execute {
-            val entry = try { target.find(display, x, y, action) } catch (_: RuntimeException) { null }
-            if (entry == null) {
-                main.removeCallbacks(instead)
-                main.post(instead)
-            } else if (decided.compareAndSet(false, true)) {
-                main.removeCallbacks(instead)
-                // No gesture after a refusal: an app that is slow says no as well, and may still do it.
-                entry.performAction(action.id)
-                say("click")
-                main.post(::finished)
-            }
+    /** [start] gets the number of the touch, and [finished] is called with it. */
+    private fun touch(durationMs: Long, start: (Int) -> Unit) {
+        if (waitingTouches >= MAX_WAITING || actions.size >= MAX_ACTIONS) return
+        waitingTouches++
+        inOrder {
+            waitingTouches--
+            val number = ++touches
+            touching = number
+            // Android did not answer, for example because the screen went off: the others must not wait forever.
+            main.postDelayed({ finished(number) }, durationMs.coerceAtMost(GestureDescription.getMaxGestureDuration()) + LOST_MS)
+            start(number)
         }
     }
 
-    private fun dispatch(gesture: GestureDescription) {
+    private fun dispatch(gesture: GestureDescription, number: Int) {
         val done = object : AccessibilityService.GestureResultCallback() {
-            override fun onCompleted(description: GestureDescription?) = finished()
-            override fun onCancelled(description: GestureDescription?) = finished()
+            override fun onCompleted(description: GestureDescription?) = finished(number)
+            override fun onCancelled(description: GestureDescription?) = finished(number)
         }
-        if (!service.dispatchGesture(gesture, done, main)) finished()
+        if (!service.dispatchGesture(gesture, done, main)) finished(number)
     }
 
-    private fun finished() {
-        running = false
-        next()
+    private fun finished(number: Int) {
+        if (touching != number) return
+        touching = 0
+        nextAction()
+    }
+
+    private fun look(x: Int, y: Int): Pressed {
+        val display = display
+        val entry = CompletableFuture.supplyAsync({
+            try { target.find(display, x, y) } catch (_: RuntimeException) { null }
+        }, search)
+        return Pressed(x, y, display, entry)
+    }
+
+    /** Clicks an entry of a list; everything else gets the gesture. Exactly one of the two happens. */
+    private fun tap(x: Int, y: Int, durationMs: Long, action: AccessibilityAction) {
+        val known = pressed?.takeIf { it.x == x && it.y == y && it.display == display }
+        pressed = null
+        val there = known ?: look(x, y) // the right button is a long press at once
+        val gesture = build(listOf(x to y), durationMs)
+        touch(durationMs) { number ->
+            val decided = AtomicBoolean()
+            val begin = SystemClock.uptimeMillis()
+            val instead = Runnable {
+                if (decided.compareAndSet(false, true)) {
+                    say("gesture", action, begin)
+                    dispatch(gesture, number)
+                }
+            }
+            main.postDelayed(instead, if (known != null) SEARCH_AFTER_PRESS_MS else SEARCH_MS)
+            there.entry.thenAcceptAsync({ entry ->
+                if (entry == null || action !in entry.actionList) {
+                    main.removeCallbacks(instead)
+                    main.postAtFrontOfQueue(instead)
+                } else if (decided.compareAndSet(false, true)) {
+                    main.removeCallbacks(instead)
+                    // No gesture after a refusal: an app that is slow says no as well, and may still do it.
+                    entry.performAction(action.id)
+                    say("click", action, begin)
+                    main.post { finished(number) }
+                }
+            }, search)
+        }
+    }
+
+    private fun say(what: String, action: AccessibilityAction, begin: Long) {
+        if (!Log.isLoggable(TAG, Log.DEBUG)) return
+        Log.d(TAG, "$what ${if (action == AccessibilityAction.ACTION_CLICK) "short" else "long"} after ${SystemClock.uptimeMillis() - begin} ms")
     }
 
     /** A step of the wheel moves the content by a fixed piece, as a short swipe the other way. */
@@ -239,8 +270,9 @@ class InputInjector(private val service: AccessibilityService) {
     fun forget() {
         main.post {
             typed = null
-            keys.clear()
-            waiting.clear()
+            pressed = null
+            actions.clear()
+            waitingTouches = 0
         }
     }
 
@@ -292,11 +324,13 @@ class InputInjector(private val service: AccessibilityService) {
         const val LONG_PRESS_MS = 700L
         const val SCROLL_MS = 120L
         const val SEARCH_MS = 150L
+        const val SEARCH_AFTER_PRESS_MS = 50L
+        const val LOST_MS = 2_000L
         const val TAG = "GuppyTap" // "setprop log.tag.GuppyTap DEBUG" tells how long the search takes
         const val MIN_MS = 20L
         const val SCROLL_DP = 90
         const val MAX_WAITING = 20
-        const val MAX_KEYS = 200
+        const val MAX_ACTIONS = 200
         const val SETTLE_MS = 300L
         const val FRAME_MS = 20L
         val KEY_CODES = mapOf(

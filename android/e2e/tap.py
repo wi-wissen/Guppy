@@ -115,7 +115,14 @@ time.sleep(1)
 check("ten taps are ten clicks", state().get("clicks") == 10, state().get("clicks"))
 how = decided()
 print(f"      {how}")
-check("by gesture, decided within 50 ms", len(how) == 10 and all(line.startswith("gesture") and int(line.split()[-2]) < 50 for line in how), how)
+waits = sorted(int(line.split()[-2]) for line in how)
+check("by gesture, and hardly later than the finger is up", len(how) == 10 and all(line.startswith("gesture") for line in how) and waits[5] < 30 and waits[-1] < 80, how)
+view.press(1, view.width / 2, view.height * .18)  # the field, and at once a word and Enter
+for keysym in (*map(ord, "abc"), 0xff0d):
+    for down in (1, 0):
+        view.write(struct.pack(">BBHI", 4, down, 0, keysym))
+check("what is typed right after a tap goes where the tap went", until(lambda: state().get("sent") == "abc", 10), state().get("sent"))
+decided()
 
 say("An entry of an ordinary list")
 shell("am start -a android.settings.SETTINGS")
