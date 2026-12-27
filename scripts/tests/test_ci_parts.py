@@ -138,6 +138,14 @@ class PartsTest(unittest.TestCase):
                          [f"${{{{ fromJSON(needs.parts.outputs.try_{name}) }}}}" for name in ("emulator", "finding", "teacher", "pupil", "websites", "school_apps")])
         self.assertEqual(re.findall(r"^        test: (.*)$", workflow, re.M), ["[rules, lessons, setups]", "[teacher, two_networks]", "[blocks, pupil, notices, tap]"])
 
+    def test_every_emulator_waits_for_its_whole_system_image(self):
+        for path in (SCRIPT.parent.parent / ".github/workflows").glob("*.yml"):
+            steps = re.split(r"^      - ", path.read_text(), flags=re.M)
+            for before, step in zip(steps, steps[1:]):
+                if step.startswith("uses: reactivecircus/android-emulator-runner@"):
+                    api = re.search(r"api-level: (.*)", step)[1]
+                    self.assertTrue(before.startswith(f"run: scripts/load-system-image.sh {api}\n"), f"{path.name}: {before}")
+
 
 if __name__ == "__main__":
     unittest.main()
