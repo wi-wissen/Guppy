@@ -54,6 +54,20 @@ interface DeviceControl {
     /** Turns the accessibility service on. Returns whether it already was. */
     fun enableAccessibility(): Boolean
 
+    /**
+     * Aids for reading, which pupils do not find in Android's settings any more. False: the right for it is missing, as
+     * after a setup with a QR code.
+     */
+    val canSetAids: Boolean
+
+    /** 1.0 is Android's default. */
+    val fontScale: Float
+    fun setFontScale(scale: Float)
+
+    /** Touching the screen three times enlarges it. */
+    val isMagnificationOn: Boolean
+    fun setMagnification(on: Boolean)
+
     /** Android's notice "Viewing full screen" would lie over the lock page and over the teacher's picture. */
     fun hideFullScreenNotice()
     fun isAccessibilityEnabled(): Boolean

@@ -78,6 +78,19 @@ class FakeDevice : DeviceControl {
         }
     override fun hasRemovableStorage() = removableStorage
     override fun onStorageChanged(action: () -> Unit) { onStorage = action }
+    override var canSetAids = true
+    private var scale = 1f
+    override val fontScale get() = scale
+    override fun setFontScale(scale: Float) {
+        call("font_scale")
+        this.scale = scale
+    }
+    private var magnifies = false
+    override val isMagnificationOn get() = magnifies
+    override fun setMagnification(on: Boolean) {
+        call("magnification")
+        magnifies = on
+    }
     override fun hideFullScreenNotice() = call("full_screen_notice")
     var accessibilityOn = true
     override fun isAccessibilityEnabled() = accessibilityOn

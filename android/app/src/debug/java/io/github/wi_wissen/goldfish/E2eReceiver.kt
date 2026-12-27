@@ -48,6 +48,11 @@ class E2eReceiver : BroadcastReceiver() {
             }
             "display_pixel" -> return GuppyAccessibilityService.instance.value?.takePicture(intent.getIntExtra("display", 0))
                 ?.let { "%08x".format(it.pixels[it.height / 2 * it.width + it.width / 8]) }
+            "aids" -> {
+                intent.getStringExtra("scale")?.let { graph.control.setFontScale(it.toFloat()) }
+                graph.control.setMagnification(intent.getBooleanExtra("magnify", false))
+                return "${graph.control.canSetAids} ${graph.control.fontScale} ${graph.control.isMagnificationOn}"
+            }
             "admin" -> graph.settingsGuard.open() // the first thing after the sign-in of an admin
             "repair" -> graph.startRepair() // as if an admin had signed in
             "lock" -> graph.setScreenLocked(true)

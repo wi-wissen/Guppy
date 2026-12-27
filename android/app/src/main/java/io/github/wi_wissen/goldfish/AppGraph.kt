@@ -103,6 +103,17 @@ class AppGraph(
 
     private fun isPupil() = config.settings()?.device?.role == DeviceRole.PUPIL
 
+    /** What one person needs for reading does not stay for the next. */
+    fun resetAids() {
+        if (!control.canSetAids) return
+        try {
+            if (control.fontScale != 1f) control.setFontScale(1f)
+            if (control.isMagnificationOn) control.setMagnification(false)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "aids not reset: ${e.javaClass.simpleName}")
+        }
+    }
+
     fun removePupilsScreenLock() {
         if (state.finished && isPupil() && control.isScreenLockSet) policies.removeScreenLock()
     }
@@ -129,6 +140,7 @@ class AppGraph(
         bootCount = ::bootCount,
         prepare = {
             files.end()
+            resetAids()
             desktop.choose(null)
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome()
