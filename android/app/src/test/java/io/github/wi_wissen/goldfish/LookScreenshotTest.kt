@@ -187,7 +187,7 @@ class LookScreenshotTest {
     @Test @Config(qualifiers = PORTRAIT)
     fun `the list leads to each page and back`() {
         val opened = mutableListOf<String>()
-        val actions = SettingsActions({ opened += "close" }, { opened += "files" }, { opened += "desktop" }, { opened += "reset" }, { opened += "admin" })
+        val actions = SettingsActions({ opened += "close" }, { opened += "files" }, { opened += "sign out" }, { opened += "desktop" }, { opened += "reset" }, { opened += "admin" })
         compose.setContent { GuppyTheme { SettingsScreen(SETTINGS, actions) { Text("look") } } }
         compose.onNodeWithText("Darstellung").performClick()
         compose.onNodeWithText("look").assertExists()
@@ -199,9 +199,12 @@ class LookScreenshotTest {
         compose.onNodeWithText("Tablet zurücksetzen?").assertExists()
         compose.onAllNodes(hasText("Zurücksetzen") and hasClickAction()).onLast().performClick()
         compose.onNodeWithContentDescription("Einstellungen").performClick()
+        compose.onNodeWithText("Konto").performClick()
+        compose.onNodeWithText("Abmelden").performClick()
+        compose.onNodeWithContentDescription("Einstellungen").performClick()
         compose.onNodeWithText("Geräte-Einrichtung").performClick()
         compose.onNodeWithContentDescription("Schließen").performClick()
-        assertEquals(listOf("reset", "admin", "close"), opened)
+        assertEquals(listOf("reset", "sign out", "admin", "close"), opened)
     }
 
     /** More than fit on a page. */

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
@@ -67,6 +69,7 @@ data class SettingsState(
     val files: Boolean = false,
     /** Null: the guest. */
     val user: String? = null,
+    val signingOut: Boolean = false,
     val desktop: Boolean = false,
     val deviceName: String = "",
     val room: String = "",
@@ -78,6 +81,7 @@ data class SettingsState(
 class SettingsActions(
     val close: () -> Unit = {},
     val files: () -> Unit = {},
+    val signOut: () -> Unit = {},
     val desktop: () -> Unit = {},
     val reset: () -> Unit = {},
     val admin: () -> Unit = {},
@@ -188,11 +192,17 @@ private fun hint(section: SettingsSection, state: SettingsState): String = when 
 private fun Page(section: SettingsSection, state: SettingsState, actions: SettingsActions, titled: Boolean, look: @Composable () -> Unit) {
     if (titled) Text(stringResource(section.title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmallEmphasized)
     when (section) {
-        SettingsSection.ACCOUNT -> Simple(
-            state.user?.let { stringResource(R.string.settings_account_text, it) } ?: stringResource(R.string.settings_account_text_guest),
-            stringResource(if (state.user == null) R.string.files_sign_in else R.string.files_title),
-            actions.files,
-        )
+        SettingsSection.ACCOUNT -> if (state.user == null) {
+            Simple(stringResource(R.string.settings_account_text_guest), stringResource(R.string.files_sign_in), actions.files)
+        } else {
+            Text(stringResource(R.string.files_signed_in, state.user), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(actions.signOut, ButtonDefaults.shapes(), enabled = !state.signingOut) {
+                    Text(stringResource(if (state.signingOut) R.string.files_signing_out else R.string.files_sign_out))
+                }
+                FilledTonalButton(actions.files, ButtonDefaults.shapes()) { Text(stringResource(R.string.files_title)) }
+            }
+        }
         SettingsSection.LOOK -> look()
         SettingsSection.DESKTOP -> Simple(stringResource(R.string.settings_desktop_text), stringResource(R.string.settings_desktop_open), actions.desktop)
         SettingsSection.RESET -> {

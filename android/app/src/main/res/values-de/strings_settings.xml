@@ -5,7 +5,6 @@
     <string name="settings_account">Konto</string>
     <string name="settings_account_guest">Gast, nicht angemeldet</string>
     <string name="settings_account_text_guest">Melde dich an, um deine Dateien zu öffnen. Deine Darstellung kommt dann mit.</string>
-    <string name="settings_account_text">Angemeldet als %1$s. Abmelden kannst du dich in „Meine Dateien“.</string>
     <string name="settings_look">Hell oder dunkel, Farbe, Hintergrund</string>
     <string name="settings_desktop">Taskleiste und Startmenü wie am Computer</string>
     <string name="settings_desktop_text">Mit Tastatur, Maus oder Monitor arbeitet das Tablet wie ein kleiner Computer. Über das Startmenü geht es zurück zur Tablet-Ansicht.</string>
