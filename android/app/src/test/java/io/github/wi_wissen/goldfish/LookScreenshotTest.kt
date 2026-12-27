@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -154,7 +156,7 @@ class LookScreenshotTest {
         GuppyTheme {
             StartScreen(
                 state,
-                StartActions({ opened += it }, { opened += it }, files = { opened += "files" }, settings = { opened += "settings" }, openSettings = { opened += it.name }, signOut = { opened += "sign out" }, androidShade = { opened += "Android" }),
+                StartActions({ opened += it }, { opened += it }, files = { opened += "files" }, settings = { opened += "settings" }, openSettings = { opened += it.name }, signOut = { opened += "sign out" }, androidShade = { left -> opened += if (left) "Android left" else "Android right" }),
                 homePressed = home,
                 helped = true,
             )
@@ -205,7 +207,9 @@ class LookScreenshotTest {
     fun `where Android's own are open, those come`() {
         live()
         swipe(up = false)
-        assertEquals(listOf("Android"), opened)
+        compose.onRoot().performTouchInput { swipe(Offset(width * 0.2f, height * 0.3f), Offset(width * 0.2f, height * 0.6f)) }
+        compose.waitForIdle()
+        assertEquals("the right half, then the left one", listOf("Android right", "Android left"), opened)
         compose.onNodeWithText("Dunkles Design").assertDoesNotExist()
     }
 

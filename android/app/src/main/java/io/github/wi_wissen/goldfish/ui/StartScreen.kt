@@ -99,6 +99,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.apps.Shortcut
+import io.github.wi_wissen.goldfish.capture.Side
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.config.HomeEntry
 import io.github.wi_wissen.goldfish.config.HomeLayout
@@ -175,6 +176,8 @@ data class StartState(
     val allApps: Boolean = true,
     /** The kiosk comes from a teacher in the classroom, for now. */
     val byTeacher: Boolean = false,
+    /** The marks of the blocks stand beside Android's clock already. */
+    val marksAbove: Boolean = false,
     val unsaved: Unsaved = Unsaved(),
     /** Files of the session before were lost. */
     val lost: Boolean = false,
@@ -198,7 +201,10 @@ class StartActions(
     val dark: (Boolean) -> Unit = {},
     /** Asks first. */
     val signOut: () -> Unit = {},
-    val androidShade: () -> Unit = {},
+    /** The left half opens the notifications, the right one the quick settings. */
+    val androidShade: (Boolean) -> Unit = {},
+    /** Guppy's own instead. False: nobody can draw it now. */
+    val panel: (Side) -> Boolean = { false },
     val saveAgain: () -> Unit = {},
     val lostSeen: () -> Unit = {},
 )
@@ -209,7 +215,7 @@ class StartActions(
  * the grid "6_by_5" for tablets in Launcher3, res/xml/device_profiles.xml. The time is in Android's status bar.
  */
 @Composable
-fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, topTouched: Int = 0, allAppsOpen: Boolean = false, quickOpen: Boolean = false, helped: Boolean = rememberHelped()) {
+fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, allAppsOpen: Boolean = false, quickOpen: Boolean = false, helped: Boolean = rememberHelped()) {
     var asking by rememberSaveable { mutableStateOf(false) }
     val drawer = rememberDrawer(allAppsOpen)
     var quick by rememberSaveable { mutableStateOf(quickOpen) }
@@ -229,24 +235,25 @@ fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, 
         folderCloses = true
         pressed = null
     }
-    LaunchedEffect(topTouched) { if (topTouched > 0) quick = !quick }
     // An app has grown out of all apps. Nobody comes back to them, as in Launcher3.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         drawer.shut()
         folder = null
     }
-    val down = {
+    // As at the upper edge: on the left the notifications, on the right the quick settings.
+    val down = { left: Boolean ->
         when {
-            state.kiosk -> Unit
-            state.ownQuickSettings -> quick = true
-            else -> actions.androidShade()
+            !state.ownQuickSettings -> if (!state.kiosk) actions.androidShade(left)
+            actions.panel(if (left) Side.NOTICES else Side.CONTROLS) -> Unit
+            !state.kiosk -> quick = true // without the service that draws the panel
         }
     }
     val haptic = LocalHapticFeedback.current
     CompositionLocalProvider(LocalHomePressed provides homePressed, LocalOrigin provides { touched[0] = it; origin(it) }) {
         BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
             val height = constraints.maxHeight.toFloat()
-            val swipes = Modifier.verticalSwipes(drawer.takeIf { state.hasDrawer && !quick }, height, { quick = false }, down)
+            val middle = constraints.maxWidth / 2f
+            val swipes = Modifier.verticalSwipes(drawer.takeIf { state.hasDrawer && !quick }, height, { quick = false }) { x -> down(x < middle) }
             val presses = if (!state.settings) Modifier else Modifier.pointerInput(Unit) {
                 detectTapGestures(onLongPress = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -285,12 +292,13 @@ private val LocalHomePressed = staticCompositionLocalOf { 0 }
  * Upwards the [drawer] follows the finger. Downwards, or without a drawer, the direction counts once the finger has gone
  * far enough. The pages keep the sideways ones.
  */
-private fun Modifier.verticalSwipes(drawer: Drawer?, height: Float, up: () -> Unit, down: () -> Unit) = composed {
+private fun Modifier.verticalSwipes(drawer: Drawer?, height: Float, up: () -> Unit, down: (Float) -> Unit) = composed {
     val onUp by rememberUpdatedState(up)
     val onDown by rememberUpdatedState(down)
     val moved by rememberUpdatedState(drawer)
     var way by remember { mutableFloatStateOf(0f) }
     var done by remember { mutableStateOf(false) }
+    var from by remember { mutableFloatStateOf(0f) }
     val far = with(LocalDensity.current) { SWIPE.toPx() }
     val drag = rememberDraggableState { step ->
         way += step
@@ -299,10 +307,10 @@ private fun Modifier.verticalSwipes(drawer: Drawer?, height: Float, up: () -> Un
             now.move(-step / height)
         } else if (!done && abs(way) > far) {
             done = true
-            if (way < 0) onUp() else onDown()
+            if (way < 0) onUp() else onDown(from)
         }
     }
-    draggable(drag, Orientation.Vertical, onDragStarted = { way = 0f; done = false }, onDragStopped = { speed -> moved?.takeIf { it.part > 0f || way < 0 }?.release(-speed / height) })
+    draggable(drag, Orientation.Vertical, onDragStarted = { way = 0f; done = false; from = it.x }, onDragStopped = { speed -> moved?.takeIf { it.part > 0f || way < 0 }?.release(-speed / height) })
 }
 
 @Composable
@@ -416,7 +424,7 @@ private fun Glance(state: StartState, actions: StartActions, margin: Dp, reset: 
                     val who = state.user ?: stringResource(if (state.teacher) R.string.start_teacher else R.string.start_guest)
                     Text(stringResource(R.string.start_who_where, who, state.deviceName), color = color, style = MaterialTheme.typography.bodyLarge)
                     if (state.kiosk) KioskMark(state.byTeacher, state.kioskUntil, actions, reset)
-                    BlockMarks(state.blocks, color)
+                    if (!state.marksAbove) BlockMarks(state.blocks, color)
                 }
             }
         }

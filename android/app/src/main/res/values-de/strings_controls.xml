@@ -21,4 +21,14 @@
     <string name="quick_battery">Akku %1$s</string>
     <string name="sign_out_title">Abmelden?</string>
     <string name="sign_out_text">Deine Laufwerke werden getrennt. Danach kannst du auch das Gerät zurücksetzen.</string>
+    <string name="panel_notices">Benachrichtigungen</string>
+    <string name="panel_no_notices">Keine Benachrichtigungen</string>
+    <string name="panel_by_teacher">Von der Lehrkraft eingestellt</string>
+    <string name="panel_webfilter_also">Webfilter auch an</string>
+    <string name="panel_internet">Websites und Apps erreichen das Internet nicht.</string>
+    <string name="panel_webfilter">Nicht jede Website öffnet sich.</string>
+    <string name="panel_drives">Netzlaufwerke lassen sich gerade nicht öffnen.</string>
+    <string name="panel_localsend">LocalSend sendet und empfängt nichts.</string>
+    <string name="panel_storage">Angesteckte Speicher lassen sich nicht öffnen.</string>
+    <string name="panel_media">Über das USB-Kabel lassen sich keine Dateien übertragen.</string>
 </resources>
