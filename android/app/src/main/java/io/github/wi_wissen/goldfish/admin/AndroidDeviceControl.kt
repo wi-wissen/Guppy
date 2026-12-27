@@ -12,23 +12,24 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
 import android.util.Log
 import io.github.wi_wissen.goldfish.HomeActivity
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.InternetBlockService
+import io.github.wi_wissen.goldfish.classroom.InternetProbe
 import io.github.wi_wissen.goldfish.config.Wifi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.Executor
 import kotlin.coroutines.resume
@@ -235,23 +236,24 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         // As always-on VPN Android starts the service itself, without a question. No lockdown: with
         // it the school network would be cut off as well.
         dpm.setAlwaysOnVpnPackage(admin, if (blocked) context.packageName else null, false)
-        if (!blocked) context.stopService(Intent(context, InternetBlockService::class.java))
-        val done = runBlocking {
-            withTimeoutOrNull(VPN_TIMEOUT_MS) {
-                InternetBlockService.isActive.first { it == blocked }
-                // Its rules count a moment later. Only then may a teacher read "blocked".
-                while (blocked && !leadsThroughVpn()) delay(50)
-                true
-            } ?: false
-        }
-        if (!blocked) return InternetBlockService.isActive.value
-        if (!done) {
-            // Never "blocked" without being sure of it.
-            Log.w("Guppy", "the internet block does not take effect")
-            dpm.setAlwaysOnVpnPackage(admin, null, false)
-            context.stopService(Intent(context, InternetBlockService::class.java))
-        }
-        return done
+        if (blocked) return InternetProbe.await(VPN_TIMEOUT_MS).also { if (!it) Log.w("Guppy", "the internet block does not take effect") }
+        context.stopService(Intent(context, InternetBlockService::class.java))
+        val end = SystemClock.elapsedRealtime() + VPN_TIMEOUT_MS
+        while (leadsThroughVpn() && SystemClock.elapsedRealtime() < end) Thread.sleep(50)
+        return leadsThroughVpn()
+    }
+
+    override fun internetBlockHolds(): Boolean = InternetProbe.await(HOLDS_MS)
+
+    override fun onInternetBlockLost(action: () -> Unit) {
+        val vpn = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build()
+        context.getSystemService(ConnectivityManager::class.java).registerNetworkCallback(
+            vpn,
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onLost(network: Network) = action()
+            },
+        )
     }
 
     private fun leadsThroughVpn(): Boolean {
@@ -292,6 +294,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
 
     private companion object {
         const val VPN_TIMEOUT_MS = 8_000L
+        const val HOLDS_MS = 1_500L
         const val MAX_NETWORKS = 64
         val HEX_KEY = Regex("[0-9A-Fa-f]{64}")
         val SERVICE: String =

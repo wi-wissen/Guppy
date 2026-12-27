@@ -75,10 +75,19 @@ class FakeDevice : DeviceControl {
     val suspended = mutableSetOf<String>()
     val notSuspendable = mutableSetOf<String>()
     val appPolicies = mutableMapOf<String, Map<String, Any>>()
+    /** Android sets the block up, but it does not take effect. */
+    var blockFails = false
+    private var onLost: () -> Unit = {}
     override fun setInternetBlocked(blocked: Boolean): Boolean {
         call("internet_blocked")
-        internetBlocked = blocked
-        return blocked
+        internetBlocked = blocked && !blockFails
+        return internetBlocked
+    }
+    override fun internetBlockHolds() = internetBlocked
+    override fun onInternetBlockLost(action: () -> Unit) { onLost = action }
+    fun loseInternetBlock() {
+        internetBlocked = false
+        onLost()
     }
     override fun setSuspended(packages: List<String>, suspended: Boolean): List<String> {
         if (suspended) this.suspended += packages - notSuspendable else this.suspended -= packages.toSet()

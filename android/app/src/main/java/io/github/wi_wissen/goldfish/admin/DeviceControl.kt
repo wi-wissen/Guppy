@@ -55,6 +55,12 @@ interface DeviceControl {
     /** Leads everything outside the school network into nothing. Waits until that is in force. */
     fun setInternetBlocked(blocked: Boolean): Boolean
 
+    /** Asks the block itself. */
+    fun internetBlockHolds(): Boolean
+
+    /** [action] runs whenever the block falls away, also when it was lifted. */
+    fun onInternetBlockLost(action: () -> Unit)
+
     /** Pauses apps or lets them go on. Returns the installed ones for which Android refused. */
     fun setSuspended(packages: List<String>, suspended: Boolean): List<String>
 

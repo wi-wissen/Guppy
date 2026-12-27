@@ -6,15 +6,13 @@ import android.os.ParcelFileDescriptor
 import android.system.OsConstants
 import android.util.Log
 import io.github.wi_wissen.goldfish.R
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
 import kotlin.concurrent.thread
 
 /**
- * "Internet sperren": a VPN that leads nowhere. Nothing leaves the tablet through it. Android starts it as
+ * "Internet sperren", in a process of its own, so that it stays when the app dies: a VPN that leads nowhere. Nothing leaves the tablet through it. Android starts it as
  * the always-on VPN of the device owner, so nobody is asked and no pupil can end it.
  */
 class InternetBlockService : VpnService() {
@@ -43,12 +41,18 @@ class InternetBlockService : VpnService() {
         (PublicRoutes.IPV4 + PublicRoutes.IPV6).forEach { builder.addRoute(it.address, it.prefix) }
         val opened = builder.establish() ?: return
         tunnel = opened
-        active.value = true
         thread(name = "internet-block", isDaemon = true) {
-            // Reads and forgets. Without this the queue fills up, with the same effect but less order.
+            // Reads and forgets, except for the probes that ask whether the block holds.
             val buffer = ByteArray(32 * 1024)
             try {
-                FileInputStream(opened.fileDescriptor).use { while (it.read(buffer) >= 0) Unit }
+                val output = FileOutputStream(opened.fileDescriptor)
+                FileInputStream(opened.fileDescriptor).use { input ->
+                    while (true) {
+                        val length = input.read(buffer)
+                        if (length < 0) break
+                        InternetProbe.answer(buffer, length)?.let(output::write)
+                    }
+                }
             } catch (_: IOException) {
                 // closed
             }
@@ -63,17 +67,11 @@ class InternetBlockService : VpnService() {
     }
 
     private fun close() {
-        active.value = false
         try {
             tunnel?.close()
         } catch (_: IOException) {
             // already closed
         }
         tunnel = null
-    }
-
-    companion object {
-        private val active = MutableStateFlow(false)
-        val isActive: StateFlow<Boolean> = active.asStateFlow()
     }
 }

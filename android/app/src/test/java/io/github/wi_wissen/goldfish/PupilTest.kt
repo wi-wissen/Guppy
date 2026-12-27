@@ -10,7 +10,9 @@ import io.github.wi_wissen.goldfish.classroom.PupilService
 import io.github.wi_wissen.goldfish.classroom.PupilState
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.reset.ResetState
+import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -18,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowLog
 import java.io.File
 
 /** The classroom as the parts of the app work together, with the real service of :classroom. */
@@ -28,7 +31,13 @@ class PupilTest {
     private val graph = AppGraph(app, device, testBox())
     private val key = File("../../shared/config-fixtures/valid/classroom-test-only-key.json").readText()
 
-    @After fun stop() = graph.pupil.stop()
+    @Before fun log() { ShadowLog.stream = System.out }
+
+    @After
+    fun stop() {
+        graph.pupil.stop()
+        runBlocking { graph.pupil.ending?.join() } // the next test needs the port
+    }
 
     private fun setUp(deviceFile: String) {
         graph.state.finished = true

@@ -19,6 +19,7 @@ import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -73,7 +74,20 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             kioskApps = graph.catalog.startApps((wanted.android.kiosk.packages + wanted.android.apps.map { it.packageName }).distinct(), only = false)
                 .map { KioskApp(it.packageName, it.label) },
         )
-        job = graph.scope.launch { run(config) }
+        val before = ending
+        job = graph.scope.launch {
+            before?.join() // there is only one port
+            while (true) {
+                try {
+                    run(config)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("Guppy", "classroom ended: ${e.javaClass.simpleName}")
+                }
+                delay(RETRY_MS)
+            }
+        }
     }
 
     /** The device setup is in front: no teacher sees or controls it. */
@@ -84,18 +98,27 @@ class PupilController(private val context: Context, private val graph: AppGraph)
     }
 
     private val privatePages = AtomicInteger()
+
+    /** The service before this one, which may still be closing. */
+    @Volatile
+    internal var ending: Job? = null
+        private set
     private val secluded get() = privatePages.get() > 0
 
     @Synchronized
     fun stop() {
-        job?.cancel()
+        job?.let {
+            it.cancel()
+            ending = it
+        }
         job = null
         running = null
     }
 
     private suspend fun run(config: PupilConfig) {
         val pupil = PupilService(config, Device(), AndroidJpeg)
-        graph.blocks.active.value.forEach { pupil.blockChanged(it, true) }
+        var blocks = graph.blocks.active.value
+        blocks.forEach { pupil.blockChanged(it, true) }
         pupil.follow(graph.kiosk.screen.value)
         pupil.setPrivate(secluded)
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -122,6 +145,14 @@ class PupilController(private val context: Context, private val graph: AppGraph)
                 launch {
                     pupil.state.map { it.capture }.distinctUntilChanged().collectLatest { demand ->
                         ScreenFeed(context, graph.capture, pupil).run(demand)
+                    }
+                }
+                launch {
+                    // A block can fall away and come back without the teacher.
+                    graph.blocks.active.collect { now ->
+                        (now - blocks).forEach { pupil.blockChanged(it, true) }
+                        (blocks - now).forEach { pupil.blockChanged(it, false) }
+                        blocks = now
                     }
                 }
                 launch {
@@ -160,9 +191,13 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             } catch (e: IOException) {
                 // The port is still held by the service before this one.
                 Log.w("Guppy", "classroom not started: ${e.javaClass.simpleName}")
-                delay(3_000)
+                delay(RETRY_MS)
             }
         }
+    }
+
+    private companion object {
+        const val RETRY_MS = 3_000L
     }
 
     private inner class Device : PupilDevice {
