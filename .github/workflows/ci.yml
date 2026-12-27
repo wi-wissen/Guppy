@@ -119,6 +119,45 @@ jobs:
           path: android/drives/build/reports/tests
           retention-days: 7
 
+  # The tablet's side of the school server against the original server of Goldfish OS.
+  server:
+    name: School server
+    needs: wrapper
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: wi-wissen/goldfish-os
+          ref: 89ac67ef43b5bfb50172923366dcccdbea574e5e
+          path: goldfish-os
+          sparse-checkout: |
+            server
+            classroom
+            system/usr/lib/goldfish
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
+      - run: ./gradlew :server:test
+        working-directory: android
+        env:
+          GUPPY_INTEROP: required
+          GOLDFISH_OS: ${{ github.workspace }}/goldfish-os
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: server-test-report
+          path: android/server/build/reports/tests
+          retention-days: 7
+
   # The app is built by another work track. Its jobs start as soon as its tests are there.
   parts:
     name: What is there
