@@ -144,7 +144,7 @@ class ScreenshotTest {
         lastReset = "28.12.2026, 07:52" to null,
         test = mapOf(
             TestItem.DEVICE_OWNER to TestResult(TestVerdict.OK), TestItem.CAPTURE to TestResult(TestVerdict.OK),
-            TestItem.ACCESSIBILITY to TestResult(TestVerdict.OK), TestItem.SETTINGS to TestResult(TestVerdict.OK),
+            TestItem.ACCESSIBILITY to TestResult(TestVerdict.OK), TestItem.NOTICES to TestResult(TestVerdict.OK), TestItem.SETTINGS to TestResult(TestVerdict.OK),
             TestItem.CLEAR_APPS to TestResult(TestVerdict.FAILED, "com.example.notes"),
             TestItem.DESKTOP to TestResult(TestVerdict.OPEN, "Android 16, freeform: yes"),
         ),

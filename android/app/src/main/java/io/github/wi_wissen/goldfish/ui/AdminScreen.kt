@@ -672,6 +672,7 @@ private fun TestItem.text(): Int = when (this) {
     TestItem.CAPTURE -> R.string.test_capture
     TestItem.FILES -> R.string.test_files
     TestItem.ACCESSIBILITY -> R.string.test_accessibility
+    TestItem.NOTICES -> R.string.test_notices
     TestItem.SETTINGS -> R.string.test_settings
     TestItem.NETWORK -> R.string.test_network
     TestItem.CLEAR_APPS -> R.string.test_clear_apps
