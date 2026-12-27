@@ -388,7 +388,7 @@ private fun KioskMark(until: String?, actions: StartActions, reset: () -> Unit) 
 }
 
 @Composable
-private fun LockMissing(onSet: () -> Unit, modifier: Modifier) {
+internal fun LockMissing(onSet: () -> Unit, modifier: Modifier) {
     Surface(
         modifier.fillMaxWidth().padding(horizontal = 24.dp),
         color = MaterialTheme.colorScheme.tertiaryContainer,
