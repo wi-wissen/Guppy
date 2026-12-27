@@ -26,12 +26,14 @@ import io.github.wi_wissen.goldfish.drives.DriveException
 import io.github.wi_wissen.goldfish.drives.DrivePath
 import io.github.wi_wissen.goldfish.drives.DriveSession
 import io.github.wi_wissen.goldfish.files.DriveDocumentsProvider
+import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.files.mimeType
 import io.github.wi_wissen.goldfish.files.text
 import io.github.wi_wissen.goldfish.ui.FileRow
 import io.github.wi_wissen.goldfish.ui.FolderActions
 import io.github.wi_wissen.goldfish.ui.FolderScreen
 import io.github.wi_wissen.goldfish.ui.FolderState
+import io.github.wi_wissen.goldfish.ui.NewPasswordScreen
 import io.github.wi_wissen.goldfish.ui.ServiceChoice
 import io.github.wi_wissen.goldfish.ui.SignInScreen
 import io.github.wi_wissen.goldfish.ui.SignInState
@@ -77,7 +79,8 @@ open class FilesActivity : ComponentActivity() {
         val blocks by graph.blocks.active.collectAsStateWithLifecycle()
         val state by folder.collectAsStateWithLifecycle()
         val current by place.collectAsStateWithLifecycle()
-        var problem by remember { mutableStateOf<Int?>(null) }
+        var problem by remember { mutableStateOf<String?>(null) }
+        var renewing by remember { mutableStateOf(false) }
         var busy by remember { mutableStateOf(false) }
         var leaving by remember { mutableStateOf<Leaving?>(null) }
         val open = session
@@ -90,10 +93,23 @@ open class FilesActivity : ComponentActivity() {
                 }
                 return
             }
+            val answered = { answer: SignInAnswer ->
+                problem = (answer as? SignInAnswer.Refused)?.let { getString(it.text, it.detail) }
+                renewing = answer == SignInAnswer.PasswordDue || renewing && answer != SignInAnswer.Done
+                busy = false
+                if (answer == SignInAnswer.Done && shared.isEmpty()) greet()
+            }
+            if (renewing) {
+                NewPasswordScreen(busy, problem, { renewing = false; problem = null; graph.files.end() }) { new ->
+                    busy = true
+                    lifecycleScope.launch { answered(graph.files.setNewPassword(new)) }
+                }
+                return
+            }
             val services = remember { graph.files.services }
             SignInScreen(
                 SignInState(
-                    services.map { service -> ServiceChoice(service.name, service.drives.any { it.url.startsWith("dav:") }) },
+                    services.map { service -> ServiceChoice(service.name, service.plain) },
                     busy,
                     problem,
                     locked = blocks.any { it.id == "drives" },
@@ -102,11 +118,7 @@ open class FilesActivity : ComponentActivity() {
             ) { index, user, password ->
                 busy = true
                 problem = null
-                lifecycleScope.launch {
-                    problem = graph.files.signIn(services[index], user, password)?.text()
-                    busy = false
-                    if (problem == null && shared.isEmpty()) greet()
-                }
+                lifecycleScope.launch { answered(graph.files.signIn(services[index], user, password)) }
             }
             return
         }

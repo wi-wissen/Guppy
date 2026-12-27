@@ -83,7 +83,7 @@ open class HomeActivity : ComponentActivity() {
         if (!onMonitor) followScreenRule()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.files.look), changes()) { reset, _, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.files.look, graph.server.teacherPass), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest { if (it is ResetState.Idle) page.value = load() }
             }
         }
@@ -221,7 +221,7 @@ open class HomeActivity : ComponentActivity() {
                 kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
                 lockMissing = teacher && !graph.control.isScreenLockSet,
                 classroom = graph.teacher.isAvailable,
-                files = settings.netdrives != null,
+                files = graph.files.services.isNotEmpty(),
                 user = graph.files.session.value?.user,
                 pinned = if (kiosk != null) apps.size else settings.android.apps.size.coerceIn(3, 8),
                 blocks = graph.blocks.active.value,

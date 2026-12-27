@@ -36,6 +36,7 @@ import io.github.wi_wissen.goldfish.reset.ResetRunner
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.reset.ResetSteps
 import io.github.wi_wissen.goldfish.reset.SharedStorage
+import io.github.wi_wissen.goldfish.server.ServerController
 import io.github.wi_wissen.goldfish.setup.FinishReceiver
 import io.github.wi_wissen.goldfish.setup.SetupFinisher
 import io.github.wi_wissen.goldfish.setup.SetupProvider
@@ -58,6 +59,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.random.Random
 
 /** Builds the parts of the app once per process and connects them. */
 class AppGraph(
@@ -119,11 +121,13 @@ class AppGraph(
         ownPackage = context.packageName,
         ownVersion = BuildConfig.VERSION_CODE.toLong(),
         updateBase = BuildConfig.UPDATE_BASE,
+        channel = { server.channel },
     )
     val capture = ScreenCapture(context)
     val pupil = PupilController(context, this)
     val desktop = DesktopController(context, this)
     val teacher = TeacherController(context, this)
+    val server = ServerController(context, this)
     val files = drives?.let { FilesController(context, this, it) } ?: FilesController(context, this)
     val deviceTest = DeviceTest(context, this)
 
@@ -149,6 +153,9 @@ class AppGraph(
             val afterSetup = state.policiesPending
             applySettings()
             state.policiesPending = false
+            server.load()
+            if (!afterSetup) delay(Random.nextLong(SERVER_WAIT_MS))
+            server.run()
             updater.runAtStart(immediately = afterSetup)
         }
     }
@@ -178,8 +185,15 @@ class AppGraph(
             BuildHooks.onUsbLocked(this@AppGraph)
             state.policiesPending = false
             pupil.refresh()
+            server.run()
             updater.runAtStart(immediately = true)
         }
+    }
+
+    /** The setup with a QR code. Android's assistant is still in front; the start screen does the rest. */
+    fun afterQrSetup() {
+        setSetupOpen(false)
+        policies.apply(config.settings() ?: return)
     }
 
     /** "Aus der Verwaltung entfernen": the tablet becomes an ordinary one, the app forgets everything. */
@@ -187,6 +201,7 @@ class AppGraph(
         pupil.stop()
         teacher.end()
         files.end()
+        server.endSession()
         blocks.liftAll()
         kiosk.stop()
         policies.removeManagement()
@@ -295,6 +310,7 @@ class AppGraph(
 
     companion object {
         const val TAG = "Guppy"
+        private const val SERVER_WAIT_MS = 60_000L
         private const val USB_LOCK_DELAY_MS = 3_000L
     }
 }

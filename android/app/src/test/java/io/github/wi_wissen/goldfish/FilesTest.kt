@@ -23,6 +23,7 @@ import io.github.wi_wissen.goldfish.drives.DriveFile
 import io.github.wi_wissen.goldfish.drives.DrivePath
 import io.github.wi_wissen.goldfish.drives.DriveProblem
 import io.github.wi_wissen.goldfish.files.DriveDocumentsProvider
+import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.files.Uploads
 import io.github.wi_wissen.goldfish.ui.FileRow
 import io.github.wi_wissen.goldfish.ui.FolderActions
@@ -132,7 +133,11 @@ class FilesTest {
         app.server.files["$own/.goldfish.json"] = """{"style": "dark", "wallpaper": "../../evil"}""".toByteArray()
     }
 
-    private fun signIn(): DriveProblem? = runBlocking { graph.files.signIn(graph.files.services[0], "mia", "right".toCharArray()) }
+    /** The text of the refusal, null: signed in. */
+    private fun signIn(): Int? = runBlocking {
+        val answer = graph.files.signIn(graph.files.services[0], "mia", "right".toCharArray())
+        if (answer == SignInAnswer.Done) null else (answer as SignInAnswer.Refused).text
+    }
 
     private val provider by lazy { Robolectric.buildContentProvider(DriveDocumentsProvider::class.java).create(
             app.packageManager.resolveContentProvider(DriveDocumentsProvider.AUTHORITY, 0),
@@ -146,7 +151,7 @@ class FilesTest {
     fun `signing in and out`() {
         setUp()
         app.server.accept = false
-        assertEquals(DriveProblem.SIGN_IN, signIn())
+        assertEquals(R.string.drive_sign_in, signIn())
         assertNull(graph.files.session.value)
         assertEquals("the refused password is tried on no further drive", 1, app.server.tries)
         app.server.accept = true
@@ -183,7 +188,7 @@ class FilesTest {
         val end = System.currentTimeMillis() + 5_000
         while (graph.files.session.value != null && System.currentTimeMillis() < end) Thread.sleep(20)
         assertNull("the teacher disconnects them", graph.files.session.value)
-        assertEquals(DriveProblem.CLOSED, signIn())
+        assertEquals(R.string.files_locked, signIn())
         graph.blocks.set(Block.DRIVES, false, null)
         assertNull(signIn())
     }
@@ -266,7 +271,7 @@ class FilesTest {
     @Test
     @Config(qualifiers = "de-w600dp-h960dp-port-night-mdpi", application = TestApp::class)
     fun signInProblem() = shot("files-sign-in-problem-dark") {
-        SignInScreen(SignInState(services.drop(1), problem = R.string.drive_sign_in), {}) { _, _, _ -> }
+        SignInScreen(SignInState(services.drop(1), problem = "Benutzername oder Passwort ist falsch."), {}) { _, _, _ -> }
     }
 
     @Test fun drives() = shot("files-drives") {

@@ -13,6 +13,12 @@ import io.github.wi_wissen.goldfish.drives.DriveFactory
 import io.github.wi_wissen.goldfish.drives.DrivePath
 import io.github.wi_wissen.goldfish.drives.DriveProblem
 import io.github.wi_wissen.goldfish.drives.DriveSession
+import io.github.wi_wissen.goldfish.server.PasswordChange
+import io.github.wi_wissen.goldfish.server.SchoolAccount
+import io.github.wi_wissen.goldfish.server.SchoolSession
+import io.github.wi_wissen.goldfish.server.ServerException
+import io.github.wi_wissen.goldfish.server.SignIn
+import io.github.wi_wissen.goldfish.server.text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,7 +53,13 @@ class FilesController(
 
     private val signing = Mutex()
 
-    val services: List<NetdriveService> get() = graph.config.settings()?.netdrives?.services.orEmpty()
+    /** The school server first, as in Goldfish OS. */
+    val services: List<FilesService>
+        get() = listOfNotNull(graph.server.pairing?.let { FilesService(context.getString(R.string.school_service), null) }) +
+            graph.config.settings()?.netdrives?.services.orEmpty().map { FilesService(it.name, it) }
+
+    /** Signed in with a first password; waits for [setNewPassword]. */
+    private var passwordDue: Pair<SchoolSession, String>? = null
     val isLocked: Boolean get() = Block.DRIVES in graph.blocks.active.value
 
     init {
@@ -57,25 +69,67 @@ class FilesController(
         }
     }
 
-    /** Null: signed in. The array is overwritten. */
-    suspend fun signIn(service: NetdriveService, user: String, password: CharArray): DriveProblem? {
-        if (!signing.tryLock()) return DriveProblem.BUSY
+    /** The array is overwritten. */
+    suspend fun signIn(service: FilesService, user: String, password: CharArray): SignInAnswer = attempt(password) {
+        end()
+        val drives = service.drives
+        if (drives != null) {
+            connect(drives, user, password)
+        } else {
+            when (val answer = SchoolAccount(checkNotNull(graph.server.pairing)).signIn(user, password.copyOf())) {
+                is SignIn.Active -> enter(answer.session, user, password)
+                is SignIn.PasswordDue -> {
+                    passwordDue = answer.session to user
+                    SignInAnswer.PasswordDue
+                }
+                SignIn.Wrong -> SignInAnswer.Refused(R.string.drive_sign_in)
+                is SignIn.Locked -> SignInAnswer.Refused(R.string.sign_in_locked, answer.seconds.toString())
+            }
+        }
+    }
+
+    /** After a first password. The array is overwritten. */
+    suspend fun setNewPassword(new: CharArray): SignInAnswer = attempt(new) {
+        val (session, user) = passwordDue ?: return@attempt SignInAnswer.Refused(R.string.drive_closed)
+        when (val answer = session.setPassword(new.copyOf())) {
+            PasswordChange.Changed -> {
+                passwordDue = null
+                enter(session, user, new)
+            }
+            is PasswordChange.Weak -> SignInAnswer.Refused(R.string.plain_text, answer.message)
+            PasswordChange.Wrong -> SignInAnswer.Refused(R.string.server_refused)
+            is PasswordChange.Locked -> SignInAnswer.Refused(R.string.sign_in_locked, answer.seconds.toString())
+        }
+    }
+
+    private fun enter(session: SchoolSession, user: String, password: CharArray): SignInAnswer {
+        graph.server.begin(session)
+        val answer = connect(session.drives(), user, password)
+        if (answer != SignInAnswer.Done) graph.server.endSession()
+        return answer
+    }
+
+    private fun connect(service: NetdriveService, user: String, password: CharArray): SignInAnswer {
+        val opened = DriveSession.signIn(service, user, password, factory, context.getString(R.string.files_drive))
+        // The teacher may have locked the drives while the server was answering.
+        if (isLocked) {
+            opened.abort()
+            return SignInAnswer.Refused(R.string.files_locked)
+        }
+        personalLook.value = readLook(opened)
+        change(opened)
+        return SignInAnswer.Done
+    }
+
+    private suspend fun attempt(password: CharArray, work: () -> SignInAnswer): SignInAnswer {
+        if (!signing.tryLock()) return SignInAnswer.Refused(R.string.drive_busy)
         try {
-            if (isLocked) return DriveProblem.CLOSED
-            end()
-            val opened = withContext(Dispatchers.IO) {
-                DriveSession.signIn(service, user, password, factory, context.getString(R.string.files_drive))
-            }
-            // The teacher may have locked the drives while the server was answering.
-            if (isLocked) {
-                opened.abort()
-                return DriveProblem.CLOSED
-            }
-            personalLook.value = withContext(Dispatchers.IO) { readLook(opened) }
-            change(opened)
-            return null
+            if (isLocked) return SignInAnswer.Refused(R.string.files_locked)
+            return withContext(Dispatchers.IO) { work() }
         } catch (e: DriveException) {
-            return e.problem
+            return SignInAnswer.Refused(e.problem.text())
+        } catch (e: ServerException) {
+            return SignInAnswer.Refused(e.problem.text())
         } finally {
             password.fill('\u0000')
             signing.unlock()
@@ -92,6 +146,8 @@ class FilesController(
 
     /** At once: the teacher has locked the drives, the tablet is reset, or "Trotzdem trennen". */
     fun end() {
+        passwordDue = null
+        graph.server.endSession()
         val open = current.value ?: return
         change(null)
         personalLook.value = null
@@ -129,6 +185,22 @@ class FilesController(
     private companion object {
         const val WAIT_MS = 30_000L
     }
+}
+
+/** [drives] null: the school server, which names the drives after the sign-in. */
+class FilesService(val name: String, val drives: NetdriveService?) {
+    /** The password travels readable through the network. */
+    val plain: Boolean get() = drives?.drives.orEmpty().any { it.url.startsWith("dav:") }
+}
+
+sealed interface SignInAnswer {
+    data object Done : SignInAnswer
+
+    /** Signed in with a first password: an own one is needed now. */
+    data object PasswordDue : SignInAnswer
+
+    /** [text] is a sentence for people, with [detail] in it. */
+    data class Refused(val text: Int, val detail: String = "") : SignInAnswer
 }
 
 /** The pictures of Goldfish OS that a person or the school can choose. */

@@ -67,6 +67,29 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
         }
     }
 
+    /** Something small that must not lie readable on the tablet. */
+    fun secret(name: String): ByteArray? = synchronized(lock) {
+        val sealed = AtomicFile(File(dir, "$name.secret")).readOrNull() ?: return null
+        try {
+            box.open(sealed)
+        } catch (_: GeneralSecurityException) {
+            null
+        }
+    }
+
+    fun putSecret(name: String, content: ByteArray) = synchronized(lock) {
+        dir.mkdirs()
+        AtomicFile(File(dir, "$name.secret")).write(box.seal(content))
+    }
+
+    /** Changed settings of the school server, already checked. The wallpaper goes with desktop.json. */
+    fun take(files: Map<ConfigFile, ByteArray>, picture: ByteArray?) = synchronized(lock) {
+        files.filterKeys { it != ConfigFile.ADMIN }.forEach { (file, content) -> put(file, content) }
+        if (ConfigFile.DESKTOP in files) {
+            if (picture == null) wallpaper.delete() else AtomicFile(wallpaper).write(picture)
+        }
+    }
+
     fun clear() = synchronized(lock) {
         cached = null
         dir.deleteRecursively()
