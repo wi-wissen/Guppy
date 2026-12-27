@@ -83,6 +83,12 @@ class E2eReceiver : BroadcastReceiver() {
                 return Runtime.getRuntime().run { "${(totalMemory() - freeMemory()) shr 20} of ${maxMemory() shr 20}" }
             }
             "repair" -> graph.startRepair() // as if an admin had signed in
+            "note" -> return io.github.wi_wissen.goldfish.capture.NoteTrial.run(graph.context, intent.getIntExtra("action", -1))
+            "notes_of" -> {
+                val dpm = graph.context.getSystemService(android.app.admin.DevicePolicyManager::class.java)
+                val admin = android.content.ComponentName(graph.context, io.github.wi_wissen.goldfish.admin.AdminReceiver::class.java)
+                return dpm.setPermissionGrantState(admin, intent.getStringExtra("package")!!, "android.permission.POST_NOTIFICATIONS", intent.getIntExtra("state", 0)).toString()
+            }
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()
