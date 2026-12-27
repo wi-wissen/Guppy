@@ -214,7 +214,9 @@ if check("the picture arrives", until(lambda: shown().get("pictures", 0) > 0, 30
     check("and it is the tablet's screen", until(same, 15), shown())
     pictures = shown()["pictures"]
     shell("input keyevent HOME")
-    check("also outside the app", until(lambda: shown()["pictures"] > pictures and same(), 15), shown())
+    if not check("also outside the app", until(lambda: shown()["pictures"] > pictures and same(), 15), shown()):
+        print(shell("dumpsys activity activities | grep ResumedActivity; dumpsys media_projection; "
+                    f"logcat -d -v time --pid=$(pidof {APP}) | tail -30"), log_of_device())
     shot("teacher-5-showing")
     shell("input keyevent HOME")
     tap("Classroom")
@@ -223,16 +225,16 @@ check("the showing ends", device.becomes("shown", ""), device.state)
 check("and with it the recording", until(lambda: "CaptureService" not in shell(f"dumpsys activity services {APP}"), 15))
 
 say("The end")
+# The connections that stand have processes of their own.
 subprocess.run(["sudo", "-n", "pkill", "-f", "sshd.*goldfish-test-sshd_config"], check=False)
+subprocess.run(["sudo", "-n", "pkill", "-f", "sshd.*goldfish-classroom"], check=False)
 check("a device that is gone is not reachable", sees("Not reachable", "Switched off or not in the network", seconds=40), said())
 shot("teacher-6-gone")
 tap("Close")
 check("start screen in front again", until(lambda: on_top("HomeActivity")))
-shell("am start -a android.settings.SETTINGS")
-until(lambda: on_top("settings"))
-shell("locksettings clear --old 2580")
-shell("input keyevent HOME")
-check("without the screen lock the classroom is closed again", until(lambda: not find("Classroom") and find("A teacher tablet needs a screen lock."), 20), said())
+answer = shell("locksettings clear --old 2580").strip()
+check("the screen lock cannot be taken away", "verified" in shell("locksettings verify --old 2580").lower(), answer)
+print("      " + answer[:200])
 crash = shell("logcat -d -b crash -v brief")
 check("the app has not crashed", "wi_wissen" not in crash, crash[-800:])
 end()

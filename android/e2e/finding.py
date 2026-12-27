@@ -74,7 +74,9 @@ subprocess.run(["sudo", "-n", "systemctl", "restart", "avahi-daemon"], check=Tru
 time.sleep(3)
 check("and nobody finds the tablet", "e2e-01" not in found(), found())
 shell("svc wifi enable; svc data enable")
-check("it is found again by itself", until(lambda: found().get("e2e-01", ("none",))[0] == own_address(), 90), log())
+if not until(own_address, 10):  # Android 11 does not ask for one again on this interface
+    print("      " + shell(f"ip link set eth0 up; ip address add {address}/24 broadcast + dev eth0; ip -4 -o addr show dev eth0"))
+check("it is found again by itself", until(lambda: found().get("e2e-01", ("none",))[0] == own_address(), 90), (found(), shell("ip -4 -o addr show"), log()))
 check("the device test is content again", until(lambda: hook("network") == "ok", 30), hook("network"))
 print(log())
 crash = shell("logcat -d -b crash -v brief")

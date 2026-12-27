@@ -101,6 +101,9 @@ class Capture:
                 self.views.append(View(self, socket.socket(fileno=self.fds.pop(0)), header["mode"], payload or b""))
             elif header.get("cmd") == "locked":
                 self.locked = bool(header["on"])
+                # As the real one: "no large view" before the first one is there would end it at once.
+                if not self.views:
+                    continue
             self.report()
 
     def run(self):
