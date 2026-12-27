@@ -1,0 +1,81 @@
+name: Networks trial
+
+on:
+  push:
+    branches: [claude/classroom-networks]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=8 -Dorg.gradle.internal.repository.initial.backoff=1000
+
+jobs:
+  trial:
+    name: ${{ matrix.test }} (API ${{ matrix.api }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 36]
+        test: [two_networks]
+    env:
+      GOLDFISH_OS: ${{ github.workspace }}/goldfish-os
+      GUPPY_API: ${{ matrix.api }}
+      GUPPY_APK: ${{ github.workspace }}/android/app/build/outputs/apk/e2e/app-e2e.apk
+      GUPPY_OUT: ${{ github.workspace }}/e2e-out
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: wi-wissen/goldfish-os
+          ref: 89ac67ef43b5bfb50172923366dcccdbea574e5e
+          path: goldfish-os
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - run: ./gradlew :app:assembleE2e -PguppyVersionCode=1 -PguppyVersionName=0.1.0-e2e.1
+        working-directory: android
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p "$GUPPY_OUT"
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq avahi-daemon dbus dnsmasq-base openssh-server python3-gi python3-pil
+          android/e2e/${{ matrix.test }}.sh
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          cores: 4
+          ram-size: 4096M
+          disk-size: 8G
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -net-tap guppy0
+          disable-animations: true
+          script: ./android/e2e/${{ matrix.test }}.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.test }}-${{ matrix.api }}
+          path: e2e-out
+          if-no-files-found: ignore
+          retention-days: 14
