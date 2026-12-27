@@ -47,3 +47,20 @@ debug key. `debug` works too. Only these two contain `.E2eReceiver`, and it answ
 | `apps.AppUpdater` | listed apps and the app itself |
 | `store.ConfigStore` | the configuration in force, encrypted |
 | `capture.ScreenCapture` | recording of the screen |
+
+## Notifications
+
+`notices/NoticeListener` is Android's way to read the notifications of other apps. It works only after somebody has allowed
+it: `cmd notification allow_listener io.github.wi_wissen.goldfish/.notices.NoticeListener` over USB, or the switch on
+Android's page (`ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS`). A device owner cannot allow it by itself.
+
+- `NoticeListener.isAccessGranted(context)`: is the switch on? `NoticeListener.instance`: not null while Android has the
+  service connected. That may end for a moment, for example with an update, so ask the first one for a missing right.
+- `AppGraph.notices` holds what is shown: `card` for some seconds above every app, `list` for the rest of the session.
+  Contents are only in the memory, never in the log, a file or the classroom protocol. The teacher sees the card if it is
+  on the screen that is being watched, as everything else.
+- Only apps with `"notifications": true`, and in the kiosk only its apps. No card over the lock page, the teacher's
+  screen in full or a reset. A sign-out and a reset remove everything, also at Android. Teacher tablets show nothing here.
+- Android's levels: "default" and "high" bring a card and a sound, "low" only a place in the list, "min" nothing.
+  A button that wants a written answer is left out; the app itself has a field for it.
+- From Android 13 on every other app loses the right to notify, except those that can set an alarm or a timer.
