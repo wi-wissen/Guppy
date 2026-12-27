@@ -2,6 +2,8 @@ package io.github.wi_wissen.goldfish.capture
 
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import io.github.wi_wissen.goldfish.classroom.Frame
 import kotlinx.coroutines.CompletableDeferred
@@ -64,22 +66,33 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
     internal var last: Frame? = null
         private set
 
+    /** How many pictures Android has sent since the app started, to tell on which side a still picture hangs. */
+    @Volatile
+    internal var received = 0
+        private set
+
     internal fun deliver(frame: Frame) {
+        received++
         last = frame
         changes.tryEmit(Unit)
         val now = System.nanoTime() / 1_000_000
         uses.values.forEach { use ->
-            use.behind = now < use.next
-            if (use.behind) return@forEach
+            if (now < use.next) {
+                // It may be the last change before the screen comes to rest, so it must not get lost.
+                if (!use.behind) Handler(Looper.myLooper() ?: Looper.getMainLooper()).postDelayed({ catchUp(use) }, use.next - now)
+                use.behind = true
+                return@forEach
+            }
+            use.behind = false
             use.next = now + use.everyMs * 9 / 10 // the recording keeps the pace, this only thins it out
             use.consumer?.invoke(frame)
         }
     }
 
-    /** For a user slower than the recording: the last change before the screen came to rest. */
-    fun catchUp(user: Any) {
-        val use = uses[user]?.takeIf { it.behind } ?: return
+    private fun catchUp(use: Use) {
+        if (!use.behind || uses.values.none { it === use }) return
         use.behind = false
+        use.next = System.nanoTime() / 1_000_000 + use.everyMs * 9 / 10
         last?.let { use.consumer?.invoke(it) }
     }
 

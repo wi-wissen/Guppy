@@ -33,4 +33,10 @@ Requirement by requirement: [SPEC-CHECK.md](SPEC-CHECK.md).
 | 0, 1 | built and digitally tested: 78 of 78 emulator checks on API 30 and 36, the web installer's code sets up the real, shrunk app. Once (9d356e1, API 36) a reset left files behind; the cause is unknown. Since then the reset checks and repeats for about 40 s, and the tablet stays closed if anything is left; 12 of 12 runs clean, five runs per version every night. Known: on Android 12 and later the school Wi-Fi can be missing after the setup until the next restart, the correction is in #21. Open: real tablet; permanent signing key |
 | 2, 3, 4 | on `main`; pupil tablet digitally tested, **teacher tablet not yet**. Tablets are found on the network without being told an address, also after the network was gone (16 of 16 checks, four runs each on API 30 and 36, against Avahi). The pupil tablet passes 135 of 135 emulator checks on API 30 and 36, six runs each; the internet block measured over 400 rounds and 48 crashes of the app. If the block's own process dies, the internet is open for up to 5 s and the teacher sees it. Open: the classroom page of the teacher tablet on Android, the effect of web filter, LocalSend and USB blocks, real tablet, a room full of tablets |
 | 5 | built and digitally tested: 182 of 182 emulator checks on API 30 and 36, six runs each; 224 restarts on API 36 without Android's lock screen. Open: real tablet, Windows server, Nextcloud, LernSax, saving from office apps |
-| 6, 7 | modules on `main`; the app side is in draft pull requests |
+| 6, 7 | the app side is in #21: desktop mode, notes and lock page on a monitor (simulated, API 36; Android 11 hides that monitor from accessibility services), school server, QR setup. Open: real tablet, real monitor, Samsung DeX, Android's own QR assistant, updates in the school network |
+
+Known problems:
+
+- "Show screen" on API 30: in two runs of `teacher.py` the class kept an old picture for 15 s after the teacher had
+  left the app. One cause is corrected in #21 (a last change that came too early was dropped); the first of the two runs
+  was without that code, so there may be a second cause.
