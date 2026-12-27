@@ -10,7 +10,7 @@ Stand 27. Dezember 2026: `main` (f8a232b) mit den offenen Pull Requests #16 und 
 | ≠ | anders als beschrieben, mit Grund |
 | ✗ | fehlt |
 
-Tests: `run.sh`, `classroom.py`, `files.py`, `qr.sh`, `school.py` laufen im Emulator mit Android 11 und 16
+Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `qr.sh`, `school.py` laufen im Emulator mit Android 11 und 16
 (`android/e2e`). Namen auf `Test` sind Tests ohne Android oder mit nachgebildetem Android.
 
 ## Was fehlt oder offen ist, nach Wichtigkeit
@@ -93,7 +93,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `qr.sh`, `school.py` laufen im Emul
 
 | Anforderung | | Beleg oder Grund |
 | --- | --- | --- |
-| Finden, Verbindung, Anmeldung, Ausweis, Kanäle | ✓ | `AvahiTest`, `MdnsTest`, `SshTest`, `LinkInteropTest`; mDNS auf Android selbst ○ |
+| Finden, Verbindung, Anmeldung, Ausweis, Kanäle | ✓ | `finding.py`: Avahi findet das Tablet im Emulator, auch nach einem Netzausfall; `AvahiTest`, `MdnsTest`, `SshTest`, `LinkInteropTest`. Ob ein echter Access Point Multicast durchlässt, zeigt erst der Gerätetest |
 | Felder und Befehle in Goldfish OS | ○ | Entwurf goldfish-os#7 mit Tests, nicht übernommen |
 | Aufnahme ohne Abfrage, keine ohne Lehrergerät | ✓ | `run.sh`, `classroom.py` „the recording has ended“ |
 | Ersatz durch Einzelbilder der Bedienungshilfe | ○ | kein Test |
