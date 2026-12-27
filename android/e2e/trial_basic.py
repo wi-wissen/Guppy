@@ -130,11 +130,17 @@ api = int(shell("getprop ro.build.version.sdk").strip())
 @step("Guppy loads them from F-Droid")
 def _():
     begun = time.monotonic()
-    until(lambda: "running=false" in basic("updates") and "documents" in basic("updates"), 900)
+    def there():
+        found = shell("pm list packages org.fossify")
+        return all(it in found for it in APPS)
+    until(there, 1500)
+    say(shell("logcat -d -v time -s Guppy:* | grep -v GuppyE2e | tail -30"))
     say(basic("updates"))
     say(f"{time.monotonic() - begun:.0f} s after the setup")
-    there = shell("pm list packages org.fossify")
-    result("all installed", all(it in there for it in APPS), there.split())
+    if not result("all installed", there(), shell("pm list packages org.fossify").split()):
+        say(shell("curl -sI https://f-droid.org/api/v1/packages/org.fossify.math | head -3; ping -c1 f-droid.org | head -2"))
+        the_end()
+        raise SystemExit(1)
     say("on this Android: " + ", ".join(sorted(it[8:] for it in shell("pm list packages -s").split() if re.search(
         r"photos|gallery|calendar|clock|calculator|notes|keep|recorder|music|camera|chrome|docs|pdf|contacts|dialer|video|tv", it))))
 
