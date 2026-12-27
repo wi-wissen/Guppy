@@ -82,6 +82,14 @@ class GuppyAccessibilityService : AccessibilityService() {
             .filterKeys { id -> all.get(id).orEmpty().any { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY } }
     }
 
+    /** An app somebody has opened there: not this one, and not a start screen Android puts on every monitor. */
+    fun isAppOpenOn(display: Int): Boolean {
+        val own = graph.catalog.homeScreens() + packageName
+        return windowsOnAllDisplays.get(display).orEmpty().any { window ->
+            window.type == AccessibilityWindowInfo.TYPE_APPLICATION && window.root?.packageName?.toString().let { it != null && it !in own }
+        }
+    }
+
     /** The package of the window in use, null if Android does not tell. */
     fun appInFront(): String? = rootInActiveWindow?.packageName?.toString()
 
