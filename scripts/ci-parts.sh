@@ -27,26 +27,31 @@ if [ "$event" = pull_request ]; then
 fi
 
 # How often each emulator test runs, and how often at night. A new one needs its name here, a line "try_..." in the job
-# "parts" of ci.yml and that in its matrix.
-declare -A night=([emulator]=5 [finding]=3 [teacher]=3 [blocks]=3 [pupil]=3 [school_apps]=5 [notices]=3 [tap]=3 [websites]=3) times=()
+# "parts" of ci.yml and that in its matrix. "emulator" names the three parts of that job together.
+declare -A night=([rules]=5 [lessons]=5 [setups]=5 [finding]=3 [teacher]=3 [blocks]=3 [pupil]=3 [school_apps]=5 [notices]=3 [tap]=3 [websites]=3) times=()
 for name in "${!night[@]}"; do
   times[$name]=1
   if [ "$event" = schedule ] || [ "$often" = true ]; then times[$name]=${night[$name]}; fi
 done
 [[ "$named" =~ ^[3-5]$ ]] || { echo "3 to 5 times, not \"$named\"" >&2; exit 1; }
-for name in ${tests//,/ }; do
+tests=" ${tests//,/ } "
+for name in ${tests// emulator / rules lessons setups }; do
   # A wrong name must not look like several good runs.
   if [ -z "${night[$name]:-}" ]; then echo "no test \"$name\"; there are: $(printf '%s\n' "${!night[@]}" | sort | xargs)" >&2; exit 1; fi
   if [ "$named" -gt "${times[$name]}" ]; then times[$name]=$named; fi
 done
 count() { seq -s, "$1" | sed 's/.*/[&]/'; }
-# The job "pupil" has several tests: it counts as far as the one that runs most often, and leaves out the rest of the others.
-most=1
-for name in blocks pupil notices tap; do if [ "${times[$name]}" -gt "$most" ]; then most=${times[$name]}; fi; done
-leave_out=
-for name in blocks pupil notices tap; do
-  for ((try = times[$name] + 1; try <= most; try++)); do leave_out+="${leave_out:+,}{\"test\":\"$name\",\"try\":$try}"; done
-done
+# several JOB TEST...: a job with several tests in its matrix counts as far as the one that runs most often, and leaves out
+# the rest of the others.
+several() {
+  local job=$1 name try most=1 out=; shift
+  for name in "$@"; do if [ "${times[$name]}" -gt "$most" ]; then most=${times[$name]}; fi; done
+  for name in "$@"; do
+    for ((try = times[$name] + 1; try <= most; try++)); do out+="${out:+,}{\"test\":\"$name\",\"try\":$try}"; done
+  done
+  echo "try_$job=$(count "$most")"
+  echo "${job}_leaves_out=[$out]"
+}
 
 on="both versions, Android 11 and 16"
 if [ "$draft" = true ]; then on="Android 16 only"; fi
@@ -59,6 +64,6 @@ echo "draft=$draft"
 echo "app=$app"
 echo "e2e=$e2e"
 echo "apis=$apis"
-for name in emulator finding school_apps teacher websites; do echo "try_$name=$(count "${times[$name]}")"; done
-echo "try_pupil=$(count "$most")"
-echo "pupil_leaves_out=[$leave_out]"
+for name in finding school_apps teacher websites; do echo "try_$name=$(count "${times[$name]}")"; done
+several emulator rules lessons setups
+several pupil blocks pupil notices tap
