@@ -142,6 +142,7 @@ data class AdminState(
 enum class MissingRight(val title: Int, val hint: Int, val canAsk: Boolean) {
     FILES(R.string.right_files, R.string.right_files_hint, true),
     INPUT(R.string.right_input, R.string.right_input_hint, true),
+    NOTICES(R.string.right_notices, R.string.right_notices_hint, true),
     CAPTURE(R.string.right_capture, R.string.right_capture_hint, false),
 }
 
@@ -352,7 +353,7 @@ private fun DevicePage(state: AdminState, actions: AdminActions, messages: Snack
     var room by rememberSaveable(state.room) { mutableStateOf(state.room) }
     var number by rememberSaveable(state.number) { mutableStateOf(state.number) }
     var teacher by rememberSaveable(state.teacher) { mutableStateOf(state.teacher) }
-    if (!state.teacher) MissingRights(state.missing.filter { it == MissingRight.INPUT }, actions)
+    if (!state.teacher) MissingRights(state.missing.filter { it == MissingRight.INPUT || it == MissingRight.NOTICES }, actions)
     Group {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             OutlinedTextField(room, { room = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.device_room)) }, singleLine = true)
@@ -444,6 +445,7 @@ private fun AppResult.text(): Int = when (this) {
     AppResult.INSTALLING -> R.string.app_installing
     AppResult.WRONG_SIGNER -> R.string.app_wrong_signer
     AppResult.WRONG_PACKAGE -> R.string.app_wrong_package
+    AppResult.WRONG_PROCESSOR -> R.string.app_wrong_processor
     AppResult.DAMAGED -> R.string.app_damaged
     AppResult.OLDER -> R.string.app_older
     AppResult.NOT_FOUND -> R.string.app_not_found
@@ -671,6 +673,7 @@ private fun TestItem.text(): Int = when (this) {
     TestItem.CAPTURE -> R.string.test_capture
     TestItem.FILES -> R.string.test_files
     TestItem.ACCESSIBILITY -> R.string.test_accessibility
+    TestItem.NOTICES -> R.string.test_notices
     TestItem.SETTINGS -> R.string.test_settings
     TestItem.NETWORK -> R.string.test_network
     TestItem.CLEAR_APPS -> R.string.test_clear_apps

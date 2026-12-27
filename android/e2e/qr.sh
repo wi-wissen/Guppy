@@ -91,6 +91,7 @@ sh_ cmd appops set $APP MANAGE_EXTERNAL_STORAGE default
 sh_ pm revoke $APP android.permission.WRITE_SECURE_SETTINGS
 sh_ cmd appops set $APP WRITE_SETTINGS default
 sh_ settings delete secure enabled_accessibility_services
+sh_ cmd notification disallow_listener $APP/.notices.NoticeListener
 sh_ rm -f /sdcard/Download/qr.txt
 owner() { sh_ dpm set-device-owner "$APP/.admin.AdminReceiver" | grep -q Success; }
 if until_ 40 owner; then ok "device owner"; else bad "device owner"; exit 1; fi
@@ -143,9 +144,10 @@ has "and deleted a download" "$(sh_ "ls /sdcard/Download/qr.txt")" 'No such file
 say "No way past a missing switch"
 # asks_for_switch <after what>: the page with the missing switch is there, not the start screen.
 almost_done() { on_top HomeActivity && shows "Almost done"; }
+missing="'remote_control', 'notifications'"
 asks_for_switch() {
     if until_ 40 almost_done; then ok "$1: the page with the missing switch"; else bad "$1: the page with the missing switch" "$(top)"; on_screen; shot "qr-missed-$passed"; fi
-    has "$1: the switch is still missing" "$(field missing_switches)" "^\['remote_control'\]$"
+    has "$1: the switch is still missing" "$(field missing_switches)" "^\[$missing\]$"
     if keyboard; then bad "$1: no keyboard lies over it"; shot "qr-keyboard-$passed"; else ok "$1: no keyboard lies over it"; fi
 }
 asks_for_switch "after the reset"
@@ -185,6 +187,23 @@ until_ 20 shows "Use Guppy: remote control"
 tap "Use Guppy: remote control"
 until_ 20 shows "Allow"
 shot qr-4-question
+tap "Allow"
+missing="'notifications'"
+asks_for_switch "with one of two switches"
+shot qr-4-second
+tap "Open setting"
+until_ 20 shows "Allow notification access"
+shot qr-4-access
+sh_ input keyevent BACK; sleep 1
+asks_for_switch "BACK without the second switch"
+restart
+if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
+asks_for_switch "after a restart with one of two"
+tap "Open setting"
+until_ 20 shows "Allow notification access"
+tap "Allow notification access"
+until_ 20 shows "Allow"
+shot qr-4-question-2
 tap "Allow"
 complete_() { [ "$(field missing_switches)" = "[]" ] && on_top HomeActivity; }
 if until_ 30 complete_; then ok "comes back by itself, and nothing is missing"; else bad "comes back by itself, and nothing is missing" "$(top) $(state)"; shot qr-4; fi

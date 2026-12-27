@@ -94,7 +94,7 @@ export default defineComponent({
         <div class="grid max-h-80 gap-x-4 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
           <label v-for="it in choices" :key="it.item" class="flex min-h-12 min-w-0 cursor-pointer items-center gap-3">
             <input v-model="draft.keys" type="checkbox" :value="itemKey(it.item)" class="size-5 shrink-0 accent-primary">
-            <TilePicture :items="[it]" class="size-9" />
+            <TilePicture :items="[it]" small />
             <span class="min-w-0"><span class="block truncate">{{ it.label }}</span><span class="block truncate text-xs text-on-surface-variant">{{ it.item }}</span></span>
           </label>
         </div>

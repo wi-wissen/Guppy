@@ -189,6 +189,7 @@ check("a permission for an app", granted in shell(f"dumpsys package {CHROME}"))
 last = state().get("reset_time")
 hook("reset")
 check("the reset ran", until(lambda: state().get("reset_time") != last and reset_done(), 180), state())
+emptied = time.monotonic()
 check("the history of the browser is gone", in_browser() == 0, shell(f"grep -rl {SECRET} /data/data/{CHROME}"))
 for store in left:
     there, said_ = finds(store)
@@ -220,6 +221,9 @@ say("Signs")
 teacher = connect()
 if not check("the teacher is connected", teacher.state):
     end()
+# Five seconds after an app was emptied, Android 11 ends the process its helpers come from. If Chrome starts one in that
+# moment, Android stumbles (ProcessList.createAppZygoteForProcessIfNeeded, NullPointerException) and closes Chrome.
+time.sleep(max(0, 8 - (time.monotonic() - emptied)))
 shell(f"am start -n {CHROME}/com.google.android.apps.chrome.Main")
 check("the pupil works in an app", until(lambda: on_top(CHROME)))
 teacher.send(cmd="pictures", on=True)

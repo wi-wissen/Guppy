@@ -120,7 +120,7 @@ class ModelsTest {
         assertEquals(
             listOf(
                 AndroidApp("org.localsend.localsend_app", AppSource.FDroid, null),
-                AndroidApp("org.example.app", AppSource.Https("https://downloads.example.org:8443/app.apk?v=1"), signer),
+                AndroidApp("org.example.app", AppSource.Https("https://downloads.example.org:8443/app.apk?v=1"), signer, notifications = true),
                 AndroidApp("org.example.School", AppSource.SchoolServer, signer),
             ),
             config.apps,
@@ -130,6 +130,17 @@ class ModelsTest {
         assertFalse(config.desktopMode)
         assertEquals(AndroidConfig(), valid<AndroidConfig>("android-defaults.json"))
         assertTrue(AndroidConfig().desktopMode)
+    }
+
+    /** The example with Brave: what the app hands to Android. */
+    @Test
+    fun appSettings() {
+        val (localSend, brave) = valid<AndroidConfig>("android-brave.json").apps
+        assertTrue(localSend.settings.isEmpty())
+        assertEquals(false, brave.settings["BraveAIChatEnabled"])
+        assertEquals(2, brave.settings["TosDialogBehavior"])
+        assertEquals(listOf("chrome://flags"), brave.settings["URLBlocklist"])
+        assertTrue("URLBlocklist" in brave.toString() && "chrome://flags" !in brave.toString())
     }
 
     @Test
