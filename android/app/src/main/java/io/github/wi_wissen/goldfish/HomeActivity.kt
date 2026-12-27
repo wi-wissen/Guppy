@@ -28,6 +28,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.config.DeviceRole
@@ -201,7 +202,7 @@ open class HomeActivity : ComponentActivity() {
     }
 
     private val actions = StartActions(
-        openApp = { if (!graph.catalog.open(it, options())) failed() },
+        openApp = { if (graph.catalog.open(it, options())) tellAbout(it) else failed() },
         openPage = { if (!graph.catalog.openPage(it, options())) failed() },
         reset = { graph.reset.start() },
         admin = ::openAdmin,
@@ -223,6 +224,11 @@ open class HomeActivity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         graph.desktop.refresh() // a keyboard was connected or removed
+    }
+
+    /** In the background LocalSend gets nothing, and says nothing about it (docs/LOCALSEND.md). */
+    private fun tellAbout(app: String) {
+        if (app == Blocks.LOCALSEND && graph.localSendTold.compareAndSet(false, true)) Toast.makeText(this, R.string.localsend_stay_open, Toast.LENGTH_LONG).show()
     }
 
     private fun failed() = Toast.makeText(this, R.string.start_app_failed, Toast.LENGTH_SHORT).show()

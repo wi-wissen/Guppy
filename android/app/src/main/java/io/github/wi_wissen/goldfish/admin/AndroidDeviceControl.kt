@@ -106,6 +106,19 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         check(granted) { "not granted" }
     }
 
+    override fun setMayNotify(packageName: String, allowed: Boolean?) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val wanted = when (allowed) {
+            true -> DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
+            false -> DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED
+            null -> DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT
+        }
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        if (dpm.getPermissionGrantState(admin, packageName, permission) == wanted) return
+        // Refused for an app that does not ask for the right at all, and for some of the system.
+        dpm.setPermissionGrantState(admin, packageName, permission, wanted)
+    }
+
     override fun setAsHome(active: Boolean) {
         dpm.clearPackagePersistentPreferredActivities(admin, context.packageName)
         if (!active) return

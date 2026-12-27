@@ -190,6 +190,8 @@ public data class AndroidApp(
     val source: AppSource,
     /** SHA-256 of the signing certificate, 64 lower-case hex digits; null only for F-Droid. */
     val signer: String?,
+    /** Pupils see what this app notifies about. */
+    val notifications: Boolean = false,
 )
 
 public sealed interface AppSource {

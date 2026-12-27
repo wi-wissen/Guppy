@@ -13,6 +13,7 @@ import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.NetworkCheck
 import io.github.wi_wissen.goldfish.files.SignInAnswer
+import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.reset.ResetAttempts
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -74,7 +75,21 @@ class E2eReceiver : BroadcastReceiver() {
                 }
                 return Runtime.getRuntime().run { "${(totalMemory() - freeMemory()) shr 20} of ${maxMemory() shr 20}" }
             }
+            "networks" -> { // as if the network had changed so many times
+                val pupil = graph.pupil.service.value ?: return "no classroom"
+                repeat(intent.getStringExtra("times")!!.toInt()) {
+                    pupil.networkChanged()
+                    delay(4)
+                }
+                return "ok"
+            }
             "repair" -> graph.startRepair() // as if an admin had signed in
+            "notices" -> return graph.notices.run { "card=${card.value?.text} list=${list.value.map { it.text }} bound=${NoticeListener.instance.value != null}" }
+            "notice" -> { // as a tap on the newest one, or on one of its buttons
+                val notice = graph.notices.list.value.firstOrNull() ?: return "none"
+                val at = intent.getIntExtra("action", -1)
+                if (at < 0) graph.notices.open(notice) else graph.notices.press(notice, notice.actions[at])
+            }
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()

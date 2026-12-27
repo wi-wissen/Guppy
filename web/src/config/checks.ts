@@ -411,7 +411,8 @@ function isAppSource(source: string): boolean {
 }
 
 function checkApp(c: Checker, path: Path, app: JsonObject, names: Set<string>): void {
-  c.keys(path, app, ["package", "source", "signer"], ["package", "source"]);
+  c.keys(path, app, ["package", "source", "signer", "notifications"], ["package", "source"]);
+  c.flag(path, app, "notifications");
   const name = c.text(path, app, "package");
   if (name !== null && checkPackageName(c, [...path, "package"], name, names) && name === APP) {
     c.add([...path, "package"], "value", 'Guppy updates itself; leave it out of "apps".',

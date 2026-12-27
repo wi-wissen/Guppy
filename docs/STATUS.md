@@ -60,7 +60,9 @@ Known problems:
 
 - "Meine Dateien": files a drive did not take are kept and shown until the person leaves; before a reset the tablet tries for 30 seconds,
   and says afterwards if something was lost. It does not yet try again by itself when the network is back; that follows.
-- A change of the network can crash the app once in a while (seen once on Android 16); it starts again by itself. Being corrected.
+- Seen once on Android 16: a change of the network crashed the app. Corrected (#71) from the crash report and Android's source; it could not be
+  provoked, so no test proves the correction.
+- The app can hang for some seconds when a monitor is attached (since #64). Being corrected (#75).
 - Android 16 with Google's keyboard: whoever types on an attached keyboard in the first second after touching a field
   can lose the first letter, in the QR setup it was sometimes doubled. The on-screen keyboard writes those keys into the
   field itself, also while it is still being connected. Measured with injected keys on slow emulators: 7 of 50 times in
