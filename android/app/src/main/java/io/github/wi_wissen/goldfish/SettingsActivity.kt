@@ -22,7 +22,10 @@ import io.github.wi_wissen.goldfish.ui.AppearanceState
 import io.github.wi_wissen.goldfish.ui.SettingsActions
 import io.github.wi_wissen.goldfish.ui.SettingsScreen
 import io.github.wi_wissen.goldfish.ui.SettingsState
+import io.github.wi_wissen.goldfish.ui.SignedOutDialog
+import io.github.wi_wissen.goldfish.ui.StillOpenDialog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -45,14 +48,38 @@ class SettingsActivity : ComponentActivity() {
                 val messages = remember { SnackbarHostState() }
                 val problem by graph.look.problem.collectAsStateWithLifecycle()
                 LaunchedEffect(problem) { problem?.let { messages.showSnackbar(getString(R.string.look_not_saved, getString(it.text()))) } }
-                SettingsScreen(state(), actions, messages) { Appearance() }
+                val leave by leaving.collectAsStateWithLifecycle()
+                SettingsScreen(state().copy(signingOut = leave == Leaving.WAITING), actions, messages) { Appearance() }
+                when (leave) {
+                    Leaving.BUSY -> StillOpenDialog({ leaving.value = null }) {
+                        graph.files.end()
+                        leaving.value = Leaving.OUT
+                    }
+                    Leaving.OUT -> SignedOutDialog({ leaving.value = null }) {
+                        graph.reset.start()
+                        finish()
+                    }
+                    else -> Unit
+                }
             }
         }
+    }
+
+    private enum class Leaving { WAITING, BUSY, OUT }
+
+    private val leaving = MutableStateFlow<Leaving?>(null)
+
+    /** As in "Meine Dateien": it waits for running transfers. */
+    private fun signOut() {
+        if (leaving.value != null) return
+        leaving.value = Leaving.WAITING
+        lifecycleScope.launch { leaving.value = if (graph.files.signOut()) Leaving.OUT else Leaving.BUSY }
     }
 
     private val actions = SettingsActions(
         close = ::finish,
         files = { startActivity(Intent(this, FilesActivity::class.java)) },
+        signOut = ::signOut,
         desktop = {
             graph.desktop.choose(true)
             finish()

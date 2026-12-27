@@ -128,12 +128,10 @@ class StartActions(
 @Composable
 fun StartScreen(state: StartState, actions: StartActions) {
     var asking by rememberSaveable { mutableStateOf(false) }
-    val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         if (state.backdrop != null) Image(state.backdrop.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Column(Modifier.fillMaxSize()) {
             Head(state, actions) { asking = true }
-            if (state.lockMissing) LockMissing(actions.setLock, Modifier.windowInsetsPadding(sides))
             Places(state, actions, Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)))
         }
     }
@@ -277,13 +275,14 @@ private fun Places(state: StartState, actions: StartActions, modifier: Modifier)
             // Rows of the same length: nine icons stand as 5 and 4, not as 8 and a lonely one.
             val needed = (all + most - 1) / most
             val columns = if (needed < 2) most else (all + needed - 1) / needed
-            val rows = ((maxHeight - DOTS) / (ICON + lines + 32.dp)).toInt().coerceAtLeast(1)
+            val rows = ((maxHeight - DOTS - if (state.lockMissing) NOTICE else 0.dp) / (ICON + lines + 32.dp)).toInt().coerceAtLeast(1)
             val pages = withSettings(places, settings, columns * rows)
             val pager = rememberPagerState { pages.size }
-            Column(Modifier.fillMaxSize()) {
-                HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp)) { at ->
-                    // A few stand at the bottom, within reach and clear of the picture. Full pages all begin at the same height.
-                    Column(Modifier.fillMaxSize(), if (pages.size > 1) Arrangement.Top else Arrangement.Bottom) {
+            // A few stand at the bottom, within reach and clear of the picture. Full pages all begin at the same height.
+            Column(Modifier.fillMaxSize(), Arrangement.Bottom) {
+                if (state.lockMissing) LockMissing(actions.setLock, Modifier.padding(bottom = 8.dp))
+                HorizontalPager(pager, (if (pages.size > 1) Modifier.weight(1f) else Modifier).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp)) { at ->
+                    Column(if (pages.size > 1) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
                         pages[at].chunked(columns).forEach { row ->
                             Row(Modifier.fillMaxWidth()) {
                                 row.forEach { Tile(it, state, Modifier.weight(1f)) }
@@ -317,6 +316,7 @@ private fun withSettings(places: List<Place>, settings: Place?, perPage: Int): L
 
 private val ICON = 68.dp
 private val DOTS = 40.dp
+private val NOTICE = 88.dp
 
 @Composable
 private fun Dots(pager: PagerState, state: StartState, modifier: Modifier) = Row(
