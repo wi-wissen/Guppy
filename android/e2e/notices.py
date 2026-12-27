@@ -177,19 +177,31 @@ shot("notices-card-above-app")
 shell("input keyevent KEYCODE_HOME")
 
 say("A page nobody asked for")
-shell(f"monkey -p {CHAT} -c android.intent.category.LAUNCHER 1")
-until(lambda: on_top(CHAT), 15)
-shell("logcat -c")
-post("full", GAME, "--ez full true --ei id 8")
-time.sleep(6)
-opened = "opened from full" in log()
-print("      Android opened the page of the other app:", opened)
-if API >= 33:
-    check("an app that is not allowed cannot open a page", not opened, log())
-check("the app from before is in front", on_top(CHAT))
+# Android 11 opens the page of a full-screen notification while the screen is off, and no later version lets the app notify.
+
+
+def full(more=""):
+    """Whether Android opened the page, and whether it is still in front."""
+    shell(f"am broadcast -n '{GAME}/org.example.notes.Main$Post' --ez cancel true")
+    shell("input keyevent KEYCODE_WAKEUP; input keyevent KEYCODE_HOME")
+    time.sleep(2)
+    shell("input keyevent KEYCODE_SLEEP")
+    time.sleep(3)
+    shell("logcat -c")
+    post("full", GAME, f"--ez full true --ei id 8 {more}")
+    time.sleep(6)
+    found = "opened from full" in log(), on_top(GAME)
+    shell("input keyevent KEYCODE_WAKEUP")
+    return found
+
+
+found = full()
+check("Android 11 opens it, later versions do not", found[0] == (API < 33), found)
+check("it does not stay in front", not found[1], found)
 if API < 33:
-    post("call", GAME, "--ez full true --es kind call --ei id 9")
-    check("a call may", until(lambda: on_top(GAME), 10) and not time.sleep(3) and on_top(GAME))
+    found = full("--es kind call")
+    check("a call does", found == (True, True), found)
+    shell(f"am force-stop {GAME}")
 shell("input keyevent KEYCODE_HOME")
 
 say("Where nothing may lie above")
