@@ -396,16 +396,30 @@ def upload(name):
     return check(name, arrives("/upload") and b"from the website" in seen("/upload")[-1][4], asked)
 
 
+def write(text, shown=None):
+    """As a person does, who waits for the keyboard and looks at what stands there: on Android 16 keys get lost while
+    Google's keyboard is starting (docs/STATUS.md)."""
+    for _ in range(2):
+        if not until(lambda: "mInputShown=true" in shell("dumpsys input_method"), 10):
+            print("note  no keyboard is on the screen", flush=True)
+        time.sleep(1)
+        shell(f"input text {text}")
+        if until(lambda: find(shown or text), 5):
+            return
+        # Google's keyboard can lay a page of its own over the field ("Try out your stylus"), which only a picture shows.
+        print(f"note  the field does not hold what was typed, once more: {said()}", flush=True)
+        shot(f"webapps-typing-{text}")
+
+
 tap("Made here")
 check("a file the page makes itself gets a note", sees("This file cannot be saved here.", seconds=10), said())
 upload("a file can be chosen and sent")
 fresh_start()
 tap("Secret")
 check("the password of a website is asked for", sees("10.0.2.2 asks for a username and a password.", seconds=15), said())
-time.sleep(1)
-shell("input text mia; input keyevent KEYCODE_ENTER")  # leads to the password
-time.sleep(2)
-shell("input text geheim")
+write("mia")
+shell("input keyevent KEYCODE_ENTER")  # leads to the password
+write("geheim", "•" * 6)
 shell("input keyevent KEYCODE_ENTER")
 check("and opens it", sees("Secret page", seconds=15), said())
 
