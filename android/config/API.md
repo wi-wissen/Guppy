@@ -126,7 +126,8 @@ data class AndroidApp(val packageName: String, val source: AppSource, val signer
 //   signer: 64 lower-case hex digits without colons; null only for FDroid
 sealed interface AppSource { data object FDroid; data object SchoolServer; data class Https(val url: String) }
 data class Kiosk(val enabled: Boolean, val packages: List<String>, val webApps: List<String>)
-data class WebApp(val url: String, val name: String?, val hosts: List<String>, val inBrowser: Boolean)
+data class WebApp(val url: String, val name: String?, val hosts: List<String>, val open: OpenIn?)
+enum class OpenIn { WINDOW, BROWSER }
 //   belongs to the bookmark with the same WebAddress.key(url)
 
 class ConfigPackage(
@@ -158,8 +159,8 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `desktop_mode` | `true` or `false` |
 | `web_apps[].url` | `http://` or `https://` address without user name, not twice |
 | `web_apps[].name` | name on the start screen; without it the title of the bookmark, or the name of the server |
-| `web_apps[].hosts` | further websites that open in its window, such as `login.example.org`, each with its subdomains |
-| `web_apps[].open` | `"window"` (as without the key) or `"browser"` |
+| `web_apps[].hosts` | further websites that open in its window, such as `login.example.org`, each with its subdomains; no `*` |
+| `web_apps[].open` | `"window"` or `"browser"`. Without the key: a window on tablets for pupils, the browser on teacher tablets |
 
 Every bookmark of `desktop.json` opens in a window of its own, so `web_apps` needs only the exceptions. An entry
 belongs to the bookmark with the same address; `https://Anton.app` and `https://anton.app/` are the same. An entry

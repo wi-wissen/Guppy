@@ -16,8 +16,8 @@ it("keeps everything else in android.json, and reads what it wrote", () => {
   const android = bytes({ version: 1, apps: [{ package: "org.example.a", source: "fdroid" }], kiosk: { enabled: false, packages: ["org.example.a"] } });
   const { sites } = sitesOf(desktop, android);
   sites[0]!.hosts = "https://Login.example.org/path, *.video.example.org  bücher.example";
-  sites[1]!.browser = true;
-  sites.push({ url: "https://extra.example/", name: "Extra", bookmark: false, browser: false, hosts: "", kiosk: true });
+  sites[1]!.open = "browser";
+  sites.push({ url: "https://extra.example/", name: "Extra", bookmark: false, open: "", hosts: "", kiosk: true });
   const file = androidFile(sites, true, desktop, android);
   expect(checkFile("android.json", file)).toEqual([]);
   expect(written(file)).toEqual({

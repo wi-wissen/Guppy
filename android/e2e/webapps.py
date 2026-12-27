@@ -17,7 +17,7 @@ import time
 import urllib.parse
 import zlib
 
-from tablet import APP, adb, boot_count, check, end, find, hook, nodes, on_top, reset_done, said, say, sees, set_up, shell, shot, state, tap, until
+from tablet import APP, Picture, adb, check, close, end, find, hook, nodes, on_top, reset_done, said, say, sees, set_up, shell, shot, state, tap, until
 
 PORT = 8767
 OWN = f"http://10.0.2.2:{PORT}"
@@ -40,7 +40,7 @@ def png():
 
 def page(title, body):
     return (f"<!doctype html><html><head><title>{title}</title><meta name=viewport content='width=device-width'>"
-            "<link rel=manifest href=/manifest.json><style>body{font:20px sans-serif;margin:16px}a,button,input{display:inline-block;margin:6px;"
+            "<meta name=theme-color content='#204060'><link rel=manifest href=/manifest.json><style>body{font:20px sans-serif;margin:16px}a,button,input{display:inline-block;margin:6px;"
             f"padding:10px;font-size:18px}}iframe{{width:90%;height:130px}}</style></head><body><h3>{title}</h3>{body}</body></html>").encode()
 
 
@@ -53,7 +53,8 @@ START = f"""
 <button onclick="window.open('{LISTED}/popup')">Popup</button>
 <form method=post action={FOREIGN}/post style=display:inline><button>Foreign form</button></form>
 <form method=post action=/post-on style=display:inline><button>Form redirect</button></form>
-<a href=/file>Download</a> <a href=/files>Files</a> <a href=/secret>Secret</a> <a href=/frames>Frames</a>
+<a href=/file>Download</a> <a href=/files>Files</a> <a href=/secret>Secret</a> <a href=/frames>Frames</a> <a href=/long>Long</a>
+<button onclick="let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['x']));a.download='x.txt';a.click()">Made here</button>
 <p id=out>not signed in</p>
 <script>onmessage=e=>{{if(e.origin=='{LISTED}')document.getElementById('out').textContent='signed in by '+e.data}}</script>"""
 
@@ -98,6 +99,8 @@ class Web(http.server.BaseHTTPRequestHandler):
         if path == "/files":
             return self.answer(200, page("Files", "<form method=post action=/upload enctype=multipart/form-data><input type=file name=f aria-label=Choose>"
                                                   "<button>Send</button></form>"))
+        if path == "/long":
+            return self.answer(200, page("Long page", "".join(f"<p>Line {i}</p>" for i in range(1, 80))))
         if path == "/secret":
             if self.headers.get("Authorization") == "Basic bWlhOmdlaGVpbQ==":  # mia:geheim
                 return self.answer(200, page("Secret page", "open"))
@@ -137,15 +140,19 @@ def open_start(name="Schule"):
 
 
 def fresh_start():
-    """The start page of the website, through the button in the bar."""
+    """Closes the window and opens it again: it begins with the start page and keeps the sign-in."""
+    shell(f"am broadcast -n {APP}/.E2eWebReceiver --ez close true")
     forget()
-    tap("Start page")  # its description; the title of the page has the same words, so look at the server
-    if not arrives("/start", seconds=8):
-        node = [it for it in nodes() if "Start page" in it.words and it.clickable]
-        if node:
-            shell(f"input tap {node[0].x} {node[0].y}")
-        arrives("/start", seconds=10)
-    time.sleep(1)
+    open_start()
+    arrives("/start", seconds=10)
+    sees("Inside", seconds=15)
+
+
+def pull(down=0.6):
+    """A finger from the top of the page downwards."""
+    size = re.search(r"(\d+)x(\d+)", shell("wm size").splitlines()[-1])
+    width, height = int(size.group(1)), int(size.group(2))
+    shell(f"input swipe {width * 9 // 10} {height // 4} {width * 9 // 10} {int(height * (0.25 + down))} 600")
 
 
 def refused(name, button, path, on_the_way=None):
@@ -200,14 +207,37 @@ check("a tap opens it", open_start(), shell("dumpsys activity activities | grep 
 check("the page is loaded", arrives("/start"), asked)
 check("and shown", sees("Inside", seconds=30), said())
 shot("webapps-window")
+check("the status bar has the colour of the website", close(Picture().at(5, 5), (0x20, 0x40, 0x60), 12), Picture().at(5, 5))
 check("in a process of its own", pid(":web") not in ("", main), pid(":web"))
 recents = shell("dumpsys activity recents")
 check("with its name among the recent apps", re.search(r"lastDescription.*Schule|label=\"?Schule|Schule", recents), recents[:1500])
+check("the window has no controls of its own", not {"Reload", "Back", "Schule"} & set(said()), said())
+forget()
+pull(0.1)
+time.sleep(2)
+check("pulling a little does nothing", not seen("/start"), asked)
+pull()
+check("pulling down loads the page again", arrives("/start", seconds=10), asked)
+sees("Inside")
+forget()
+tap("Long")
+sees("Line 1", seconds=15)
+shell("input swipe 600 900 600 300 300")
+time.sleep(1)
+forget()
+shell("input swipe 600 400 600 700 300")
+time.sleep(2)
+check("scrolling back up does not", not seen("/long"), asked)
+shell("input keyevent KEYCODE_BACK")
+sees("Inside")
 forget()
 tap("Inside")
 check("a link inside works", arrives("/inside", "10.0.2.2"), asked)
 shell("input keyevent KEYCODE_BACK")
 check("back works", sees("Foreign link", seconds=15), said())
+shell("input keyevent KEYCODE_BACK")
+check("at the first page it leads to the start screen", until(lambda: on_top("HomeActivity"), 10), shell("dumpsys activity activities | grep ResumedActivity"))
+open_start()
 
 say("Staying inside")
 refused("a link", "Foreign link", "/link")
@@ -274,6 +304,8 @@ def upload(name):
     return check(name, arrives("/upload") and b"from the website" in seen("/upload")[-1][4], asked)
 
 
+tap("Made here")
+check("a file the page makes itself gets a note", sees("This file cannot be saved here.", seconds=10), said())
 upload("a file can be chosen and sent")
 fresh_start()
 tap("Secret")
@@ -309,7 +341,8 @@ refused("a link to a filtered page", "Listed link", "/listed")
 block("webfilter", False)
 check("a website of the internet opens", open_start("Online") and sees("Example Domain", seconds=30), said())
 check("the internet is blocked", block("internet", True))
-tap("Reload")
+time.sleep(3)
+pull()
 check("the window has none either", sees("The page cannot be reached", seconds=40), said())
 check("the school's website still opens", open_start() and sees("Inside", seconds=15), said())
 fresh_start()

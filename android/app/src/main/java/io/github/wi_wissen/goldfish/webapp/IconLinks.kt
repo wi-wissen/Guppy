@@ -7,12 +7,14 @@ import java.net.URL
 
 /** Finds the pictures a website names for itself. The input comes from the web: every part may be missing or odd. */
 object IconLinks {
-    class Found(val manifest: String?, val icons: List<String>)
+    class Found(val manifest: String?, val icons: List<String>, val color: Int?)
 
     private class Icon(val url: String, val size: Int)
 
     private val LINK = Regex("<link\\b[^>]{0,2000}>", RegexOption.IGNORE_CASE)
     private val ATTRIBUTE = Regex("([a-zA-Z-]{1,40})\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s\"'>]+)")
+    private val THEME = Regex("<meta\\b[^>]{0,500}\\bname\\s*=\\s*[\"']?theme-color\\b[^>]{0,500}>", RegexOption.IGNORE_CASE)
+    private val HEX = Regex("#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
     private val SIZE = Regex("(\\d{1,5})[xX]\\d{1,5}")
 
     /** What the start page names: pictures for the home screen of a phone first, then the small ones of the tab. */
@@ -21,7 +23,7 @@ object IconLinks {
         val touch = mutableListOf<Icon>()
         val small = mutableListOf<Icon>()
         for (link in LINK.findAll(html).take(MAX_LINKS)) {
-            val attributes = ATTRIBUTE.findAll(link.value).associate { it.groupValues[1].lowercase() to it.groupValues[2].trim('"', '\'').replace("&amp;", "&") }
+            val attributes = attributes(link.value)
             val url = attributes["href"]?.let { resolve(address, it) } ?: continue
             val kinds = attributes["rel"].orEmpty().lowercase().split(' ')
             val size = size(attributes["sizes"].orEmpty())
@@ -31,18 +33,36 @@ object IconLinks {
                 "icon" in kinds && !isVector(url, attributes["type"]) -> small += Icon(url, size)
             }
         }
-        return Found(manifest, best(touch) + best(small))
+        return Found(manifest, best(touch) + best(small), THEME.find(html)?.let { color(attributes(it.value)["content"]) })
     }
 
+    private fun attributes(tag: String) = ATTRIBUTE.findAll(tag).associate {
+        it.groupValues[1].lowercase() to it.groupValues[2].trim('"', '\'').replace("&amp;", "&")
+    }
+
+    /** "#1b2b4b" or "#fff"; other ways to write a colour are rare here. */
+    fun color(text: String?): Int? {
+        val digits = HEX.matchEntire(text.orEmpty().trim())?.groupValues?.get(1) ?: return null
+        val six = if (digits.length == 3) digits.map { "$it$it" }.joinToString("") else digits
+        return 0xFF000000.toInt() or six.toInt(16)
+    }
+
+    fun colorInManifest(json: String): Int? = try {
+        color(JSONObject(json).optString("theme_color"))
+    } catch (_: JSONException) {
+        null
+    }
+
+    /** First those made to be cut into any shape ("maskable"). */
     fun inManifest(json: String, address: String): List<String> = try {
         val icons = JSONObject(json).optJSONArray("icons")
-        best(
-            (0 until minOf(icons?.length() ?: 0, MAX_LINKS)).mapNotNull { index ->
-                val icon = icons?.optJSONObject(index) ?: return@mapNotNull null
-                val url = resolve(address, icon.optString("src")) ?: return@mapNotNull null
-                if (isVector(url, icon.optString("type")) || icon.optString("purpose") == "monochrome") null else Icon(url, size(icon.optString("sizes")))
-            },
-        )
+        val (maskable, others) = (0 until minOf(icons?.length() ?: 0, MAX_LINKS)).mapNotNull { index ->
+            val icon = icons?.optJSONObject(index) ?: return@mapNotNull null
+            val url = resolve(address, icon.optString("src")) ?: return@mapNotNull null
+            val purpose = icon.optString("purpose").lowercase()
+            if (isVector(url, icon.optString("type")) || purpose == "monochrome") null else Icon(url, size(icon.optString("sizes"))) to ("maskable" in purpose)
+        }.partition { it.second }
+        best(maskable.map { it.first }) + best(others.map { it.first })
     } catch (_: JSONException) {
         emptyList()
     }

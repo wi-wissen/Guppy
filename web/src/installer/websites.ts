@@ -7,7 +7,8 @@ export interface Site {
   name: string;
   /** From desktop.json: address and name are changed there. */
   bookmark: boolean;
-  browser: boolean;
+  /** Empty: a window for pupils, the browser for teachers. */
+  open: "" | "window" | "browser";
   /** As typed: further websites, with spaces or commas between them. */
   hosts: string;
   kiosk: boolean;
@@ -48,7 +49,7 @@ export function sitesOf(desktop: Uint8Array | null, android: Uint8Array | null):
     kiosk: settings?.kiosk?.enabled ?? false,
     sites: sites.map((it) => {
       const rule = rules.get(addressKey(it.url));
-      return { ...it, name: rule?.name ?? it.name, browser: rule?.open === "browser", hosts: (rule?.hosts ?? []).join(", "), kiosk: inKiosk.has(addressKey(it.url)) };
+      return { ...it, name: rule?.name ?? it.name, open: rule?.open === "browser" || rule?.open === "window" ? rule.open : "", hosts: (rule?.hosts ?? []).join(", "), kiosk: inKiosk.has(addressKey(it.url)) };
     }),
   };
 }
@@ -60,11 +61,10 @@ export function androidFile(sites: readonly Site[], kiosk: boolean, desktop: Uin
   const list = sites.flatMap((it) => {
     const hosts = [...new Set(it.hosts.split(/[\s,;]+/).filter(Boolean).map(hostOf))];
     const name = it.name.trim() && it.name !== titles.get(addressKey(it.url)) ? it.name.trim() : undefined;
-    // A bookmark without a rule opens in a window of its own anyway.
-    if (it.bookmark && !it.browser && !hosts.length && !name) return [];
-    return [{ url: it.url.trim(), ...(name && { name }), ...(hosts.length && { hosts }), ...(it.browser && { open: "browser" }) }];
+    if (it.bookmark && !it.open && !hosts.length && !name) return [];
+    return [{ url: it.url.trim(), ...(name && { name }), ...(hosts.length && { hosts }), ...(it.open && { open: it.open }) }];
   });
-  const shown = sites.filter((it) => it.kiosk && !it.browser).map((it) => it.url.trim());
+  const shown = sites.filter((it) => it.kiosk && it.open !== "browser").map((it) => it.url.trim());
   const packages = oldKiosk?.packages ?? [];
   const data = {
     version: 1,

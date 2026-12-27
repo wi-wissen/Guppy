@@ -2,7 +2,11 @@ package io.github.wi_wissen.goldfish.webapp
 
 import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.Bookmark
+import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.config.OpenIn
 import io.github.wi_wissen.goldfish.config.WebAddress
+import io.github.wi_wissen.goldfish.config.WebApp
+import io.github.wi_wissen.goldfish.store.DeviceSettings
 
 /** A website on the start screen. */
 data class StartPage(val url: String, val name: String, val hosts: List<String> = emptyList(), val inBrowser: Boolean = false) {
@@ -11,23 +15,27 @@ data class StartPage(val url: String, val name: String, val hosts: List<String> 
 
 object StartPages {
     /** The bookmarks of the school in their order, refined by android.json, then what only android.json has. */
-    fun of(bookmarks: List<Bookmark>, android: AndroidConfig): List<StartPage> {
+    fun of(bookmarks: List<Bookmark>, android: AndroidConfig, teacher: Boolean): List<StartPage> {
+        // Teachers surf freely, so on their tablet a window must be asked for.
+        fun inBrowser(rule: WebApp?) = if (teacher) rule?.open != OpenIn.WINDOW else rule?.open == OpenIn.BROWSER
         val rules = android.webApps.associateBy { WebAddress.key(it.url) }
         val pages = bookmarks.map { mark ->
             val rule = rules[WebAddress.key(mark.url)]
             // Goldfish OS checks bookmarks less strictly. What has no host opens in the browser, as before.
-            val inBrowser = rule?.inBrowser ?: (WebAddress.host(mark.url) == null)
-            StartPage(mark.url, rule?.name ?: mark.title, rule?.hosts.orEmpty(), inBrowser)
+            StartPage(mark.url, rule?.name ?: mark.title, rule?.hosts.orEmpty(), inBrowser(rule) || WebAddress.host(mark.url) == null)
         }
         val known = pages.mapTo(HashSet()) { it.key }
         return pages + android.webApps.filter { WebAddress.key(it.url) !in known }
-            .map { StartPage(it.url, it.name ?: WebAddress.host(it.url) ?: it.url, it.hosts, it.inBrowser) }
+            .map { StartPage(it.url, it.name ?: WebAddress.host(it.url) ?: it.url, it.hosts, inBrowser(it)) }
     }
 
-    /** The websites among the entries of the kiosk, in its order. */
+    fun of(settings: DeviceSettings): List<StartPage> =
+        of(settings.desktop?.bookmarks.orEmpty(), settings.android, settings.device.role == DeviceRole.TEACHER)
+
+    /** The websites among the entries of the kiosk, in its order. There they always have a window. */
     fun inKiosk(pages: List<StartPage>, kiosk: Set<String>): List<StartPage> = kiosk.filter(::isAddress).map { url ->
-        pages.find { it.key == WebAddress.key(url) } ?: StartPage(url, WebAddress.host(url) ?: url)
-    }.filter { !it.inBrowser }
+        (pages.find { it.key == WebAddress.key(url) } ?: StartPage(url, WebAddress.host(url) ?: url)).copy(inBrowser = false)
+    }
 
     /** The kiosk names apps by their package and websites by their address. */
     fun isAddress(entry: String): Boolean = "://" in entry

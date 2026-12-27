@@ -100,8 +100,8 @@ class ModelsTest {
             listOf(
                 WebApp("https://anton.app/", "ANTON", listOf("login.example.org", "video.example.org")),
                 WebApp("https://www.lernsax.de"),
-                WebApp("https://meet.example.org/room", inBrowser = true),
-                WebApp("http://plan.r204.example.org:8080/plan?class=7a"),
+                WebApp("https://meet.example.org/room", open = OpenIn.BROWSER),
+                WebApp("http://plan.r204.example.org:8080/plan?class=7a", open = OpenIn.WINDOW),
             ),
             config.webApps,
         )

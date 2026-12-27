@@ -50,6 +50,7 @@ import io.github.wi_wissen.goldfish.ui.clockTime
 import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.longDate
 import io.github.wi_wissen.goldfish.ui.showSystemBars
+import io.github.wi_wissen.goldfish.webapp.IconPicture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.awaitClose
@@ -270,7 +271,7 @@ open class HomeActivity : ComponentActivity() {
                 date = longDate(),
                 apps = apps.map { app -> StartTile(app.packageName, app.label, icon(app.packageName) { app.icon.toBitmap(ICON, ICON) }) },
                 bookmarks = graph.startPages().map { page ->
-                    StartTile(page.url, page.name, icon("${page.url} ${page.name} ${graph.icons.version.value}") { graph.icons.bitmap(page) })
+                    StartTile(page.url, page.name, icon("${page.url} ${page.name} ${graph.icons.version.value}") { IconPicture.rounded(graph.icons.picture(page)) })
                 },
                 kiosk = kiosk != null,
                 kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },

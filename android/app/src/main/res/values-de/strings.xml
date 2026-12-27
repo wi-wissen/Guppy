@@ -333,9 +333,6 @@
     <string name="file_error">Die Änderung wurde nicht gespeichert: %1$s</string>
 
     <!-- Websites in eigenen Fenstern -->
-    <string name="web_back">Zurück</string>
-    <string name="web_reload">Neu laden</string>
-    <string name="web_home">Startseite</string>
     <string name="web_again">Erneut versuchen</string>
     <string name="web_not_part">%1$s gehört nicht zu %2$s.</string>
     <string name="web_no_page">Dieser Link führt zu einer anderen App und öffnet sich hier nicht.</string>
@@ -356,4 +353,9 @@
     <string name="web_download_failed">Die Datei ließ sich nicht laden.</string>
     <string name="web_download_impossible">Diese Datei lässt sich hier nicht speichern.</string>
     <string name="web_open">Öffnen</string>
+    <string name="web_none">Websites lassen sich gerade nicht anzeigen</string>
+    <string name="web_none_text">Android aktualisiert den Teil, der Websites anzeigt, oder er fehlt. Versuch es in ein paar Minuten noch einmal.</string>
+    <string name="web_no_google">Anmelden mit Google funktioniert hier nicht.</string>
+    <string name="web_in_browser">Zum Browser</string>
+    <string name="test_web_view">Websites: Android System WebView ist aktuell</string>
 </resources>

@@ -6,13 +6,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.Binder
 import android.os.IBinder
@@ -25,14 +25,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.nio.ByteBuffer
 import kotlin.coroutines.resume
 
-/** The pictures on the start screen for websites: all of one size and shape. */
+/** Pictures of websites: squares as the website offers them. Their shape among the apps comes later. */
 object IconPicture {
-    const val SIZE = 192
+    /** As large as fits into one message between processes. */
+    const val SIZE = 384
 
     /** Smaller ones would only be a blur. */
     private const val MIN = 48
     private const val MAX = 4096
-    private const val ROUND = SIZE * 0.28f
+    private const val ROUND = 0.28f
     private val COLOURS = intArrayOf(0xFF1B6E8C.toInt(), 0xFF3D5A98.toInt(), 0xFF6B4C9A.toInt(), 0xFF9A3F6B.toInt(), 0xFFA8481C.toInt(), 0xFF7A5400.toInt(), 0xFF3F6F2A.toInt(), 0xFF1E7463.toInt())
 
     /** Null for what is no usable picture. Runs in [IconDecoder] only. */
@@ -44,43 +45,48 @@ object IconPicture {
         var sample = 1
         while (minOf(width, height) / (sample * 2) >= SIZE) sample *= 2
         val picture = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
-        return shaped { canvas ->
-            canvas.drawColor(Color.WHITE)
-            // A picture with clear corners is a sign of its own and gets some room; the others fill the shape.
-            val clear = Color.alpha(picture.getPixel(0, 0)) < 128
-            val room = if (clear) SIZE * 0.14f else 0f
-            val scale = (SIZE - 2 * room) / maxOf(picture.width, picture.height)
-            val (w, h) = picture.width * scale to picture.height * scale
+        val scale = SIZE.toFloat() / maxOf(picture.width, picture.height)
+        val (w, h) = picture.width * scale to picture.height * scale
+        return square { canvas ->
             val place = RectF((SIZE - w) / 2, (SIZE - h) / 2, (SIZE + w) / 2, (SIZE + h) / 2)
-            canvas.drawBitmap(picture, Rect(0, 0, picture.width, picture.height), place, Paint(Paint.FILTER_BITMAP_FLAG))
+            canvas.drawBitmap(picture, null, place, Paint(Paint.FILTER_BITMAP_FLAG))
         }
     }
 
-    /** The first letter on a colour that stays the same for the same website. */
-    fun letter(name: String, key: String): Bitmap = shaped { canvas ->
-        canvas.drawColor(COLOURS[Math.floorMod(key.hashCode(), COLOURS.size)])
+    /** The first letter on the website's colour, or on one that stays the same for the same website. */
+    fun letter(name: String, key: String, color: Int? = null): Bitmap = square { canvas ->
+        val ground = color ?: COLOURS[Math.floorMod(key.hashCode(), COLOURS.size)]
+        canvas.drawColor(ground)
         val at = name.codePoints().filter(Character::isLetterOrDigit).findFirst()
         val text = if (at.isPresent) String(Character.toChars(at.asInt)).uppercase() else "·"
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = SIZE * 0.52f
+            this.color = if (isLight(ground)) 0xFF0F1829.toInt() else Color.WHITE
+            textSize = SIZE * 0.56f
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         canvas.drawText(text, SIZE / 2f, SIZE / 2f - (paint.ascent() + paint.descent()) / 2, paint)
     }
 
-    private fun shaped(draw: (Canvas) -> Unit): Bitmap {
-        val content = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-        draw(Canvas(content))
-        val result = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-        val shape = Path().apply { addRoundRect(0f, 0f, SIZE.toFloat(), SIZE.toFloat(), ROUND, ROUND, Path.Direction.CW) }
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            shader = android.graphics.BitmapShader(content, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+    /** Whether dark signs can be read better on [color]. */
+    fun isLight(color: Int): Boolean = Color.luminance(color) > 0.36f
+
+    /** On white where the picture is clear, with round corners. */
+    fun rounded(picture: Bitmap): Bitmap {
+        val content = square { canvas ->
+            canvas.drawColor(Color.WHITE)
+            // A picture with clear corners is a sign of its own and gets some room.
+            val room = if (Color.alpha(picture.getPixel(0, 0)) < 128) SIZE * 0.14f else 0f
+            canvas.drawBitmap(picture, null, RectF(room, room, SIZE - room, SIZE - room), Paint(Paint.FILTER_BITMAP_FLAG))
         }
-        Canvas(result).drawPath(shape, paint)
-        return result
+        return square { canvas ->
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(content, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+            canvas.drawRoundRect(0f, 0f, SIZE.toFloat(), SIZE.toFloat(), SIZE * ROUND, SIZE * ROUND, paint)
+        }
     }
+
+    private fun square(draw: (Canvas) -> Unit): Bitmap =
+        Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) }
 }
 
 /**

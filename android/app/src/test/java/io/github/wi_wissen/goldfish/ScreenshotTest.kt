@@ -111,7 +111,7 @@ class ScreenshotTest {
         return StartTile("org.example.${label.lowercase()}", label, bitmap.asImageBitmap())
     }
 
-    private fun website(name: String, url: String) = StartTile(url, name, IconPicture.letter(name, url).asImageBitmap())
+    private fun website(name: String, url: String) = StartTile(url, name, IconPicture.rounded(IconPicture.letter(name, url)).asImageBitmap())
 
     private val start = StartState(
         deviceName = "r204-07",
@@ -315,13 +315,14 @@ class ScreenshotTest {
     @Config(qualifiers = PORTRAIT)
     fun adminPortrait() = page(AdminSection.DEVICE, "admin-device-portrait")
 
-    private val website = WebAppState("ANTON", IconPicture.letter("ANTON", "https://anton.app/").asImageBitmap())
+    private val website = WebAppState("ANTON", IconPicture.rounded(IconPicture.letter("ANTON", "https://anton.app/")).asImageBitmap(), color = 0xFF1E7463.toInt())
 
     private fun website(name: String, state: WebAppState) = shot(name) {
         WebAppScreen(state, WebAppActions()) { modifier -> Box(modifier.background(Color.White)) }
     }
 
-    @Test fun webApp() = website("web-app", website.copy(progress = 0.4f))
+    @Test fun webApp() = website("web-app-splash", website.copy(splash = true))
+    @Test fun webAppPull() = website("web-app-pull", website.copy(pull = 0.7f))
     @Test @Config(qualifiers = TABLET_DARK) fun webAppFiltered() = website("web-app-filtered-dark", website.copy(problem = PageProblem.FILTERED))
     @Test @Config(qualifiers = PORTRAIT) fun webAppOffline() = website("web-app-offline-portrait", website.copy(problem = PageProblem.OFFLINE))
     @Test fun webAppSignIn() = website("web-app-sign-in", website.copy(asking = "plan.schule.example"))

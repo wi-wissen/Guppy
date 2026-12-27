@@ -28,7 +28,7 @@ internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
     }
     val addresses = HashSet<String>()
     val webApps = c.list(root, "web_apps")?.items.orEmpty().mapIndexedNotNull { index, item -> checkWebApp(c, index, item, addresses) }
-    val inBrowser = webApps.filter { it.inBrowser }.mapTo(HashSet()) { WebAddress.key(it.url) }
+    val inBrowser = webApps.filter { it.open == OpenIn.BROWSER }.mapTo(HashSet()) { WebAddress.key(it.url) }
     val kiosk = c.obj(root, "kiosk")?.let { checkKiosk(c, it, inBrowser) } ?: Kiosk()
     val seen = HashSet<String>()
     val accounts = c.list(root, "factory_reset_accounts")?.items.orEmpty().mapIndexedNotNull { index, item ->
@@ -128,8 +128,12 @@ private fun checkWebApp(c: Checker, index: Int, item: Node, addresses: MutableSe
         }
         host.lowercase()
     }
-    val inBrowser = c.oneOfTwo(app, "open", "window", "browser") == "browser"
-    return WebApp(url.orEmpty(), name, hosts, inBrowser)
+    val open = when (c.oneOfTwo(app, "open", "window", "browser")) {
+        "window" -> OpenIn.WINDOW
+        "browser" -> OpenIn.BROWSER
+        else -> null
+    }
+    return WebApp(url.orEmpty(), name, hosts, open)
 }
 
 private fun checkWebsite(c: Checker, node: Node, url: String, seen: MutableSet<String>) {

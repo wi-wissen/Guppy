@@ -1708,8 +1708,8 @@
         {
           "line": 12,
           "code": "value",
-          "en": "\"*.example.org\" is not the name of a website (for example login.example.org, without https:// and without a path).",
-          "de": "\"*.example.org\" ist kein Name einer Website (zum Beispiel login.example.org, ohne https:// und ohne Pfad)."
+          "en": "\"*\" is not the name of a website (for example login.example.org, without https:// and without a path).",
+          "de": "\"*\" ist kein Name einer Website (zum Beispiel login.example.org, ohne https:// und ohne Pfad)."
         },
         {
           "line": 13,

@@ -209,7 +209,7 @@ class AppGraph(
     /** The websites on the start screen, in the kiosk only those that belong to it. */
     fun startPages(): List<StartPage> {
         val settings = config.settings() ?: return emptyList()
-        val all = StartPages.of(settings.desktop?.bookmarks.orEmpty(), settings.android)
+        val all = StartPages.of(settings)
         return kiosk.screen.value.kiosk?.let { StartPages.inKiosk(all, it) } ?: all
     }
 
@@ -219,7 +219,7 @@ class AppGraph(
     @Synchronized
     private fun followPages() {
         val settings = config.settings() ?: return
-        val all = StartPages.of(settings.desktop?.bookmarks.orEmpty(), settings.android)
+        val all = StartPages.of(settings)
         if (all == pages) return
         val kept = pages?.intersect(all.toSet()) ?: all
         pages = all

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.UserManager
+import android.webkit.WebView
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
@@ -21,6 +22,7 @@ enum class TestItem(val manual: Boolean) {
     ACCESSIBILITY(false),
     NETWORK(false),
     CLEAR_APPS(false),
+    WEB_VIEW(false),
     FACTORY_RESET(true),
     LOCK_PAGE(true),
     DESKTOP(true),
@@ -50,6 +52,7 @@ class DeviceTest(private val context: Context, private val graph: AppGraph) {
         found[TestItem.CLEAR_APPS] = graph.state.resetReport?.steps?.find { it.step == ResetStepId.APPS }
             ?.let { TestResult(if (it.ok) TestVerdict.OK else TestVerdict.FAILED, it.failures.joinToString()) }
             ?: TestResult(TestVerdict.OPEN)
+        found[TestItem.WEB_VIEW] = webView(runCatching { WebView.getCurrentWebViewPackage()?.versionName }.getOrNull())
         TestItem.entries.filter { it.manual }.forEach { item ->
             found[item] = (found[item] ?: TestResult(TestVerdict.OPEN)).copy(detail = hint(item))
         }
@@ -85,6 +88,17 @@ class DeviceTest(private val context: Context, private val graph: AppGraph) {
     }
 
     companion object {
+        /**
+         * Android System WebView is updated by the app store, and without a Google account perhaps by nobody. Guppy keeps
+         * its own rules with any version, but websites and their security need a recent one.
+         */
+        private const val MIN_WEB_VIEW = 120
+
+        fun webView(version: String?): TestResult {
+            val good = (version?.substringBefore('.')?.toIntOrNull() ?: 0) >= MIN_WEB_VIEW
+            return TestResult(if (good) TestVerdict.OK else TestVerdict.FAILED, "WebView ${version ?: "-"}")
+        }
+
         fun parse(text: String?): Map<TestItem, TestResult> = try {
             val root = JSONObject(text ?: "{}")
             TestItem.entries.associateWith { item ->

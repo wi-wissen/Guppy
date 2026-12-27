@@ -177,9 +177,11 @@ public data class WebApp(
     val name: String? = null,
     /** Further websites that belong to it, each with its subdomains, in lower case. */
     val hosts: List<String> = emptyList(),
-    /** In the browser instead of a window of its own. */
-    val inBrowser: Boolean = false,
+    /** Null: not said. Then a pupil's tablet opens a window, a teacher's the browser. */
+    val open: OpenIn? = null,
 )
+
+public enum class OpenIn { WINDOW, BROWSER }
 
 /** [webApps]: addresses of websites that open in a window of their own. */
 public data class Kiosk(

@@ -1,29 +1,29 @@
 package io.github.wi_wissen.goldfish.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
@@ -38,14 +38,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
+import io.github.wi_wissen.goldfish.webapp.IconPicture
 
 /** Stands in place of a page. */
 enum class PageProblem(val title: Int, val text: Int) {
@@ -53,53 +56,72 @@ enum class PageProblem(val title: Int, val text: Int) {
     CERTIFICATE(R.string.web_certificate, R.string.web_certificate_text),
     FILTERED(R.string.web_filtered, R.string.web_filtered_text),
     FOREIGN(R.string.web_foreign, R.string.web_foreign_text),
+    NO_WEB_VIEW(R.string.web_none, R.string.web_none_text),
 }
 
 data class WebAppState(
     val name: String = "",
     val icon: ImageBitmap? = null,
-    /** Null: loaded. */
-    val progress: Float? = null,
+    /** The website's own colour, for the status bar and while it loads. */
+    val color: Int? = null,
+    /** Nothing of the website is there yet. */
+    val splash: Boolean = false,
+    /** How far the page is pulled down, 1: far enough to load it again. */
+    val pull: Float = 0f,
+    val reloading: Boolean = false,
     val problem: PageProblem? = null,
     /** The server that asks for a name and a password. */
     val asking: String? = null,
 )
 
 class WebAppActions(
-    val back: () -> Unit = {},
-    val reload: () -> Unit = {},
-    val home: () -> Unit = {},
+    val again: () -> Unit = {},
     val signIn: (String, String) -> Unit = { _, _ -> },
     val cancelSignIn: () -> Unit = {},
 )
 
-/** A website as an app: a narrow bar without an address, below it the page. */
+/** A website as an app: nothing but the page, below a status bar in its colour. */
 @Composable
 fun WebAppScreen(state: WebAppState, actions: WebAppActions, messages: SnackbarHostState = remember { SnackbarHostState() }, page: @Composable (Modifier) -> Unit) {
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(actions.back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.web_back)) }
-                state.icon?.let { Image(it, null, Modifier.padding(start = 4.dp).size(28.dp)) }
-                Text(
-                    state.name,
-                    Modifier.weight(1f).padding(horizontal = 12.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                IconButton(actions.reload) { Icon(Icons.Filled.Refresh, stringResource(R.string.web_reload)) }
-                IconButton(actions.home) { Icon(Icons.Filled.Home, stringResource(R.string.web_home)) }
-            }
-            Box(Modifier.fillMaxWidth().weight(1f)) {
-                page(Modifier.fillMaxSize())
-                if (state.problem != null) Problem(state.problem, actions)
-                if (state.progress != null) LinearProgressIndicator({ state.progress }, Modifier.fillMaxWidth().align(Alignment.TopCenter))
-                SnackbarHost(messages, Modifier.align(Alignment.BottomCenter))
-            }
+    val ground = state.color?.let(::Color) ?: MaterialTheme.colorScheme.surfaceContainer
+    val onGround = if (IconPicture.isLight(ground.toArgb())) Brand.DeepNavy else Color.White
+    Column(Modifier.fillMaxSize().background(ground)) {
+        Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars))
+        Box(Modifier.fillMaxWidth().weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
+            page(Modifier.fillMaxSize())
+            if (state.splash) Splash(state, ground, onGround)
+            if (state.problem != null) Problem(state.problem, actions)
+            if (state.pull > 0f || state.reloading) PullMark(state)
+            SnackbarHost(messages, Modifier.align(Alignment.BottomCenter))
         }
     }
     if (state.asking != null) SignInDialog(state.asking, actions)
+}
+
+/** As an app shows its icon while it starts. */
+@Composable
+private fun Splash(state: WebAppState, ground: Color, onGround: Color) {
+    Column(
+        Modifier.fillMaxSize().background(ground),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+    ) {
+        state.icon?.let { Image(it, null, Modifier.size(112.dp)) }
+        Text(state.name, Modifier.padding(horizontal = 32.dp), color = onGround, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun BoxScope.PullMark(state: WebAppState) {
+    Surface(
+        Modifier.align(Alignment.TopCenter).padding(top = (8 + 40 * state.pull).dp).size(44.dp).alpha(if (state.reloading) 1f else state.pull),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shadowElevation = 4.dp,
+    ) {
+        val inside = Modifier.padding(10.dp)
+        if (state.reloading) CircularProgressIndicator(inside, strokeWidth = 3.dp) else CircularProgressIndicator({ state.pull }, inside, strokeWidth = 3.dp)
+    }
 }
 
 @Composable
@@ -112,10 +134,7 @@ private fun Problem(problem: PageProblem, actions: WebAppActions) {
         ) {
             Text(stringResource(problem.title), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             Text(stringResource(problem.text), Modifier.widthIn(max = 480.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(actions.home) { Text(stringResource(R.string.web_home)) }
-                Button(actions.reload) { Text(stringResource(R.string.web_again)) }
-            }
+            Button(actions.again, Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.web_again)) }
         }
     }
 }

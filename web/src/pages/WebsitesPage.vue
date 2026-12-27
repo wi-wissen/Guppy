@@ -65,7 +65,7 @@ export default defineComponent({
       this.kiosk = read.kiosk;
     },
     add(): void {
-      this.sites.push({ url: "https://", name: "", bookmark: false, browser: false, hosts: "", kiosk: false });
+      this.sites.push({ url: "https://", name: "", bookmark: false, open: "", hosts: "", kiosk: false });
     },
     save(): void {
       const url = URL.createObjectURL(new Blob([this.result! as Uint8Array<ArrayBuffer>], { type: "application/json" }));
@@ -119,12 +119,13 @@ export default defineComponent({
             </div>
             <div class="grid gap-3">
               <label class="block"><span class="mb-1 block text-sm font-semibold">{{ $t.websites.opens }}</span>
-                <select v-model="site.browser" class="field">
-                  <option :value="false">{{ $t.websites.window }}</option>
-                  <option :value="true">{{ $t.websites.browser }}</option>
+                <select v-model="site.open" class="field">
+                  <option value="">{{ $t.websites.usual }}</option>
+                  <option value="window">{{ $t.websites.window }}</option>
+                  <option value="browser">{{ $t.websites.browser }}</option>
                 </select>
               </label>
-              <template v-if="!site.browser">
+              <template v-if="site.open !== 'browser'">
                 <label class="block"><span class="mb-1 block text-sm font-semibold">{{ $t.websites.hosts }}</span><input v-model="site.hosts" class="field" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="login.example.org, video.example.org"></label>
                 <label class="flex min-h-12 cursor-pointer items-center gap-3"><input v-model="site.kiosk" type="checkbox" class="size-5 accent-primary">{{ $t.websites.inKiosk }}</label>
               </template>

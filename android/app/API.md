@@ -40,7 +40,12 @@ debug key. `debug` works too. Only these two contain `.E2eReceiver`, and it answ
 ## Websites in windows of their own
 
 A bookmark opens in `WebAppActivity`, one window for each website, with Android's WebView. A custom tab or an
-installed PWA of Chrome would not keep anybody on the website.
+installed PWA of Chrome would not keep anybody on the website. On a teacher tablet it opens in the browser, unless
+`android.json` says `"open": "window"`.
+
+The window has no controls. Android's back gesture leads through the pages and at the first one to the start screen.
+Pulling down where the page does not scroll loads it again (or F5). The status bar has the website's `theme-color`; while the
+first page loads, icon and name are shown.
 
 **What opens** (`SiteRules`): pages of the bookmark's host and of the `hosts` in `android.json`, each with its
 subdomains; `www.` counts as the website itself. Everything else shows a note: links, redirects, scripts, new windows,
@@ -68,8 +73,15 @@ well (seen with 133, not with 83). **Internet block**: a VPN for all apps, so it
 file dialog, which also shows the drives.
 
 **Icons** come once from the website's manifest or touch icon and are decoded in a process without rights
-(`IconDecoder`, at most 700 KB and 4096 pixels). Without one the start screen shows a letter. They stay after a reset.
+(`IconDecoder`, at most 700 KB and 4096 pixels). The order: the manifest's maskable icon, its others, the
+touch icon, the small ones. Without one the start screen shows a letter on the website's colour. They stay after a reset.
 
 What does not work, so that `"open": "browser"` is better: signing in with Google (Google refuses WebView), passkeys,
 printing, web push, PDFs inside a page (downloaded instead), files a page makes itself (`blob:`) and downloads that answer
-a form. Camera, microphone and location are refused on purpose: Guppy manages the tablet and holds no such rights.
+a form. Camera, microphone and location are refused on purpose: Guppy manages the tablet and holds no such rights. A photo is taken with the camera app and then
+chosen. For camera, microphone, Google and `blob:` the window says so and offers the browser, but not in the kiosk; about
+printing, passkeys and web push Android tells an app nothing.
+
+**An old WebView**: Guppy's own rules hold with any version (tested with 83, of 2020). Websites and their security need a
+recent one, so the device test shows the version and wants 120 or newer. While Android updates it, or if it is missing, the
+window says that websites cannot be shown.

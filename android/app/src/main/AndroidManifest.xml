@@ -125,6 +125,7 @@
             android:exported="false"
             android:process=":web"
             android:taskAffinity="io.github.wi_wissen.goldfish.web"
+            android:theme="@style/Theme.Guppy.Website"
             android:windowSoftInputMode="adjustResize" />
         <!-- Pictures from the web are decoded without any rights. -->
         <service
