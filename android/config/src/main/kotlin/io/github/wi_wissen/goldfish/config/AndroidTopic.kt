@@ -56,7 +56,7 @@ internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
 
 private fun checkApp(c: Checker, index: Int, item: Node, packages: MutableSet<String>): AndroidApp? {
     val app = c.asObject(index.toString(), item) ?: return null
-    c.keys(app, listOf("package", "source", "signer", "settings"), required = listOf("package", "source"))
+    c.keys(app, listOf("package", "source", "signer", "settings", "notifications"), required = listOf("package", "source"))
     val name = c.text(app, "package")
     if (name != null) {
         val node = app.entries.getValue("package")
@@ -87,7 +87,7 @@ private fun checkApp(c: Checker, index: Int, item: Node, packages: MutableSet<St
         )
     }
     val settings = c.obj(app, "settings")?.let { checkSettings(c, it, name.orEmpty()) }.orEmpty()
-    return AndroidApp(name.orEmpty(), source ?: AppSource.FDroid, signer?.replace(":", "")?.lowercase(), settings)
+    return AndroidApp(name.orEmpty(), source ?: AppSource.FDroid, signer?.replace(":", "")?.lowercase(), settings, c.bool(app, "notifications") ?: false)
 }
 
 /** The kinds of values Android can hand to an app. Which names an app knows is up to the app. */
