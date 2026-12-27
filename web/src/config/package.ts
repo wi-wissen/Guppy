@@ -2,9 +2,8 @@
  * The set of files a person loads into the page: what each one is, what is
  * wrong with it, and what goes to the tablet.
  */
-import { addressKey } from "./address";
 import { type ConfigFileName, CONFIG_FILES, checkDocument, echo } from "./checks";
-import { ConfigError, decode, type Document, type Json, type Problem, parseDocument, strip } from "./json";
+import { ConfigError, decode, type Document, type Problem, parseDocument, strip } from "./json";
 import { readZip } from "./zip";
 
 export const MAX_WALLPAPER_BYTES = 20 * 1024 * 1024;
@@ -68,7 +67,6 @@ export function wallpaperName(files: ConfigFiles): string | null {
  */
 export function checkPackage(files: ConfigFiles, picture: Uint8Array | null): Problem[] {
   const problems: Problem[] = [];
-  const sound = new Map<ConfigFileName, Document>();
   for (const name of CONFIG_FILES) {
     const bytes = files.get(name);
     if (!bytes) {
@@ -96,31 +94,8 @@ export function checkPackage(files: ConfigFiles, picture: Uint8Array | null): Pr
       });
     }
     if (name === "android.json" && !files.has("server.json")) problems.push(...appsWithoutServer(doc));
-    sound.set(name, doc);
   }
-  const android = sound.get("android.json");
-  // The school server may bring the bookmarks later. A desktop.json with a problem says nothing about them.
-  const bookmarksKnown = files.has("desktop.json") ? sound.has("desktop.json") : !files.has("server.json");
-  if (android && bookmarksKnown) problems.push(...checkKioskPages(android, sound.get("desktop.json")));
   return problems;
-}
-
-/** A kiosk with nothing but websites the tablet does not know would open an empty start screen. */
-function checkKioskPages(android: Document, desktop: Document | undefined): Problem[] {
-  const list = (from: Json | undefined, key: string): Json[] => {
-    const found = from instanceof Map ? from.get(key) : undefined;
-    return Array.isArray(found) ? found : [];
-  };
-  const urls = (entries: Json[]) => entries.map((it) => (it instanceof Map ? it.get("url") : null)).filter((it) => typeof it === "string");
-  const kiosk = android.data instanceof Map ? android.data.get("kiosk") : undefined;
-  const pages = list(kiosk, "web_apps").filter((it) => typeof it === "string");
-  if (!(kiosk instanceof Map) || kiosk.get("enabled") !== true || list(kiosk, "packages").length || !pages.length) return [];
-  const known = new Set([...urls(list(desktop?.data, "bookmarks")), ...urls(list(android.data, "web_apps"))].map(addressKey));
-  return pages.some((it) => known.has(addressKey(it))) ? [] : [{
-    file: android.file, line: android.line(["kiosk", "web_apps"]), code: "empty",
-    en: 'no website of the kiosk is a bookmark in desktop.json or in "web_apps", so nothing could be opened.',
-    de: 'keine Website des Kiosks ist ein Lesezeichen in desktop.json oder steht in "web_apps", es ließe sich also nichts öffnen.',
-  }];
 }
 
 function checkPicture(doc: Document, name: string | null, picture: Uint8Array | null): Problem[] {

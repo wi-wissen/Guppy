@@ -34,7 +34,6 @@ public object GoldfishConfig {
     public fun parsePackage(files: Map<ConfigFile, ByteArray>, wallpaper: Wallpaper? = null): ConfigResult<ConfigPackage> {
         val problems = ArrayList<Problem>()
         val models = HashMap<ConfigFile, ConfigModel>()
-        var androidRoot: Node.Obj? = null
         for (file in ConfigFile.entries) {
             val bytes = files[file]
             if (bytes == null) {
@@ -54,14 +53,7 @@ public object GoldfishConfig {
                 problems += checkNamedWallpaper(root.entries.getValue("wallpaper").line, model.wallpaper, wallpaper)
             }
             if (model is AdminConfig.Hashes) problems += hashedPassword(root)
-            if (model is AndroidConfig) androidRoot = root
             if (model is AndroidConfig && ConfigFile.SERVER !in files) problems += checkServerSources(root)
-        }
-        val android = models[ConfigFile.ANDROID] as AndroidConfig?
-        // The school server may bring the bookmarks later. A desktop.json with a problem says nothing about them.
-        val bookmarksKnown = if (ConfigFile.DESKTOP in files) ConfigFile.DESKTOP in models else ConfigFile.SERVER !in files
-        if (android != null && bookmarksKnown) {
-            problems += checkKioskPages(androidRoot!!, android, models[ConfigFile.DESKTOP] as DesktopConfig?)
         }
         if (problems.isNotEmpty()) return Invalid(problems)
         return Ok(

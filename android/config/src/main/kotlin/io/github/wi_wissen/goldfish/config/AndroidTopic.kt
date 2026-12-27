@@ -185,20 +185,6 @@ private fun checkKiosk(c: Checker, node: Node.Obj): Kiosk {
     return Kiosk(enabled, packages, webApps)
 }
 
-/** A kiosk with nothing but websites the tablet does not know would open an empty start screen. */
-internal fun checkKioskPages(root: Node.Obj, android: AndroidConfig, desktop: DesktopConfig?): List<Problem> {
-    if (!android.kiosk.enabled || android.kiosk.packages.isNotEmpty() || android.kiosk.webApps.isEmpty()) return emptyList()
-    val known = (desktop?.bookmarks.orEmpty().map { it.url } + android.webApps.map { it.url }).mapTo(HashSet(), WebAddress::key)
-    if (android.kiosk.webApps.any { WebAddress.key(it) in known }) return emptyList()
-    val c = Checker(ConfigFile.ANDROID.fileName)
-    c.add(
-        (root.entries.getValue("kiosk") as Node.Obj).entries.getValue("web_apps"), EMPTY,
-        "no website of the kiosk is a bookmark in desktop.json or in \"web_apps\", so nothing could be opened.",
-        "keine Website des Kiosks ist ein Lesezeichen in desktop.json oder steht in \"web_apps\", es ließe sich also nichts öffnen.",
-    )
-    return c.problems
-}
-
 private fun checkAccount(c: Checker, node: Node, account: String, seen: MutableSet<String>) {
     when {
         '@' in account -> c.add(

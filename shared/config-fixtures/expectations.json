@@ -2282,26 +2282,6 @@
       ]
     },
     {
-      "dir": "packages/kiosk-unknown-page",
-      "files": {
-        "device.json": "device.json",
-        "admin.json": "admin.json",
-        "desktop.json": "desktop.json",
-        "android.json": "android.json"
-      },
-      "wallpaper": null,
-      "ok": false,
-      "problems": [
-        {
-          "file": "android.json",
-          "line": 6,
-          "code": "empty",
-          "en": "no website of the kiosk is a bookmark in desktop.json or in \"web_apps\", so nothing could be opened.",
-          "de": "keine Website des Kiosks ist ein Lesezeichen in desktop.json oder steht in \"web_apps\", es ließe sich also nichts öffnen."
-        }
-      ]
-    },
-    {
       "dir": "packages/several-problems",
       "files": {
         "device.json": "device.json",
