@@ -1,10 +1,13 @@
 package io.github.wi_wissen.goldfish
 
 import android.app.ActivityManager
+import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.Color
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.NetworkCheck
@@ -39,6 +42,8 @@ class E2eReceiver : BroadcastReceiver() {
             "state" -> return state(graph)
             "open_usb" -> return graph.policies.openUsb().toString() // stays open when the app starts again
             "network" -> return NetworkCheck.run()
+            "wallpaper" -> WallpaperManager.getInstance(graph.context) // as an app of a pupil could
+                .setBitmap(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) })
             "capture" -> return graph.capture.probe().toString()
             "windows" -> return GuppyAccessibilityService.instance.value?.run {
                 val all = windowsOnAllDisplays
@@ -106,6 +111,8 @@ class E2eReceiver : BroadcastReceiver() {
             .put("locked_page", graph.kiosk.screen.value.held)
             .put("sent", E2eFieldActivity.sent)
             .put("clicks", E2eFieldActivity.clicks)
+            .put("holds", E2eFieldActivity.holds)
+            .put("swiped", E2eFieldActivity.swiped)
             .put("shown_pixel", graph.pupil.service.value?.shown?.value?.frame?.let { "%08x".format(it.pixels[it.pixels.size / 2]) })
             .put("usb", prefs(graph.context).getString("usb_evidence", ""))
             .toString()
