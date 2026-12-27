@@ -12,7 +12,7 @@ import javax.crypto.spec.SecretKeySpec
 
 /** A tablet that remembers what was asked of it. */
 class FakeDevice : DeviceControl {
-    val calls = mutableListOf<String>()
+    val calls: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
     val restrictions = mutableSetOf<String>()
     val broken = mutableSetOf<String>()
     var lockTask: Pair<Set<String>, Int> = emptySet<String>() to 0
@@ -99,9 +99,11 @@ class FakeDevice : DeviceControl {
     override var isNight = false
     override var canSetNight = true
     var nightWorks = true
+    var whileSwitching = { }
     override fun setNight(on: Boolean): Boolean {
-        call("night $on")
+        whileSwitching()
         if (nightWorks) isNight = on
+        call("night $on")
         return isNight == on
     }
     private var scale = 1f

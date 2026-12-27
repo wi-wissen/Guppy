@@ -111,7 +111,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     }
 
     /** Android's dark theme was switched outside of Guppy, or came with a restart. */
-    fun onAndroidChanged() {
+    fun onAndroidChanged() = synchronized(switching) {
         val before = graph.state.night
         val now = graph.control.isNight
         val isTeacher = graph.config.settings()?.device?.role == DeviceRole.TEACHER
@@ -126,8 +126,11 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     private fun followNight(dark: Boolean) {
         if (!graph.control.canSetNight || refused) return
         val holds = try {
-            graph.state.night = dark // first, so that [onAndroidChanged] knows where it comes from
-            graph.control.setNight(dark)
+            // Android reports a change already while it switches. It must not look like the choice of a person.
+            synchronized(switching) {
+                graph.state.night = dark
+                graph.control.setNight(dark)
+            }
         } catch (e: RuntimeException) {
             Log.w("Guppy", "dark theme refused: ${e.javaClass.simpleName}")
             false
@@ -136,6 +139,8 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         refused = true
         refresh()
     }
+
+    private val switching = Any()
 
     /** Until the app starts again, or light and dark would take turns. */
     @Volatile

@@ -302,7 +302,7 @@ open class HomeActivity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         graph.desktop.refresh() // a keyboard was connected or removed
-        graph.look.onAndroidChanged()
+        lifecycleScope.launch(Dispatchers.Default) { graph.look.onAndroidChanged() }
     }
 
     private fun failed() = Toast.makeText(this, R.string.start_app_failed, Toast.LENGTH_SHORT).show()
