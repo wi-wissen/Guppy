@@ -51,6 +51,10 @@ Nothing has been tested on a real tablet yet.
   after an ordinary block.
 - 2026-12-27: The second app for the emulators is made out of the first in 2 s instead of being built again in 102 s; at night both are built (#89).
 - 2026-12-27: "Always" in Android's dialog for choosing an app outlives the reset on Android 11 and 16; two ways around it are being tried.
+- 2026-12-27, wishes of the maintainer: the reset after signing out is no longer a choice on pupils' tablets (A); Miracast to the projector, on
+  teachers' tablets first (G, finding); an admin arranges the start page on a tablet and the school's configuration takes it over (D and B); active
+  blocks in the status bar, swiping down on the left opens notifications, on the right quick settings (D, pictures first). No local users beside
+  Guppy's: every right, block and the classroom would have to be set up again for each of them.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
