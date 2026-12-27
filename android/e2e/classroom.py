@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """A teacher for the emulator test: signs in with OpenSSH as Goldfish OS does and tries every command.
 
-    classroom.py KEY DEVICE TEST-APP [crash]     (called by run.sh; "adb forward tcp:47100 tcp:47100" must be set)
+    classroom.py KEY DEVICE TEST-APP [crash|monitor]     (called by run.sh; "adb forward tcp:47100 tcp:47100" must be set)
 
 "crash": only what happens to the internet block when the app dies.
+"monitor": only a second screen with a picture of its own, made by Android's developer options.
 Prints "ok" and "FAIL" lines as run.sh does. Only the standard library is needed.
 """
 import http.server
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -18,6 +20,7 @@ import time
 
 KEY, DEVICE, TEST_APP = sys.argv[1:4]
 CRASH = sys.argv[4:] == ["crash"]
+MONITOR = sys.argv[4:] == ["monitor"]
 APP = "io.github.wi_wissen.goldfish"
 
 
@@ -215,6 +218,94 @@ if not check("the tablet lets the school key in and proves its name", until(lamb
     control.process.kill()
     print("      " + control.process.stderr.read(2000).decode(errors="replace"))
     sys.exit(1)
+
+
+def monitor():
+    """The note, the lock page and the cover belong on every screen."""
+    def displays():
+        return set(re.findall(r"mDisplayId=(\d+)", shell("dumpsys display"))) - {"0"}
+
+    def overlays():
+        """(display, width, height) of every window that this app has put above the others."""
+        found = []
+        for window in re.split(r"(?m)^  Window #", shell("dumpsys window windows"))[1:]:
+            display = re.search(r"mDisplayId=(\d+)", window)
+            frame = re.search(r"[ m][fF]rame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", window)
+            if APP in window.splitlines()[0] and "ACCESSIBILITY_OVERLAY" in window and display and frame:
+                left, top, right, bottom = map(int, frame.groups())
+                found.append((display[1], right - left, bottom - top))
+        return found
+
+    def there(width, height):
+        return [size for display, *size in overlays() if display == number and size[0] >= width and size[1] >= height]
+
+    def pixel():
+        """A point on the left of the monitor, as the accessibility service sees it; one picture a second."""
+        time.sleep(1.2)
+        text = shell(f"am broadcast -n {APP}/.E2eReceiver --es do display_pixel --ei display {number}")
+        return tuple(bytes.fromhex(text[text.index('data="') + 6:text.rindex('"')])[1:4])
+
+    def light():
+        return min(pixel()) > 150
+
+    def covered():
+        return bool(there(1280, 600)) and max(pixel()) < 110
+
+    before = displays()
+    control.send(cmd="pictures", on=True)
+    check("without a monitor the note is on the tablet", until(lambda: [o for o in overlays() if o[0] == "0"]), overlays())
+    shell("cmd uimode night no; settings put global overlay_display_devices 1280x720/160")
+    if not check("a monitor is there", until(lambda: displays() - before), displays()):
+        return
+    number = max(displays() - before, key=int)
+    time.sleep(3)
+    shell(f"am start --display {number} -a android.settings.SETTINGS")
+    check("an app is open on it", until(light, 30), pixel())
+    check("\"Fernansicht aktiv\" is on the monitor too", until(lambda: there(50, 20)), overlays())
+    check("and covers nothing else", not there(1280, 600), overlays())
+    view = View()
+    check("the teacher sees the monitor", until(lambda: (view.width, view.height) == (1280, 720), 1), (view.width, view.height))
+    view.process.kill()
+
+    control.send(cmd="lock")
+    check("the lock covers the monitor", until(covered) and until(held), overlays())
+    seen = []
+    for _ in range(6):
+        seen.append([size for display, *size in overlays() if display == number])
+        time.sleep(1)
+    # Android lists the windows from the top down.
+    check("the note stays above the cover, and both stay", all(len(s) == 2 and s[0][1] < 600 <= s[1][1] for s in seen), seen)
+    control.send(cmd="unlock")
+    check("the app on it is back", until(lambda: not there(1280, 600)) and until(light), (overlays(), pixel()))
+
+    control.send(cmd="show", mode="fullscreen")
+    control.becomes("shown", "fullscreen")
+    process = show(45)
+    orange = lambda: pixel()[0] > 200 and pixel()[2] < 90
+    check("the teacher's screen is on the monitor too", until(lambda: there(1280, 600), 15) and until(orange, 15), (overlays(), pixel()))
+    process.kill()
+    control.send(cmd="show", mode="")
+    check("and goes away", until(lambda: not there(1280, 600), 30), overlays())
+
+    control.send(cmd="reset")
+    check("the cover of a reset is on the monitor", until(lambda: there(1280, 600), 15), overlays())
+    check("until the reset has ended", until(lambda: not inside("resetting") and not there(1280, 600), 120), overlays())
+
+    shell(f"am start --display {number} -a android.settings.SETTINGS")
+    control.send(cmd="lock")
+    check("locked once more", until(lambda: there(1280, 600)), overlays())
+    shell("settings delete global overlay_display_devices")
+    check("the monitor is unplugged", until(lambda: not displays() - before) and until(lambda: {o[0] for o in overlays()} <= {"0"}), overlays())
+    check("the tablet is still locked", until(held))
+    control.send(cmd="unlock")
+    check("and opens", until(lambda: not inside("locked_page")))
+
+
+if MONITOR:
+    monitor()
+    sys.exit(0)
+
+
 class Neighbour(http.server.BaseHTTPRequestHandler):
     """Refuses every request, which is an answer too, and remembers when one came from the "internet"."""
     arrived = []
@@ -229,7 +320,16 @@ class Neighbour(http.server.BaseHTTPRequestHandler):
 
 
 OUTSIDE_ADDRESS = "198.51.100.7"
-neighbour = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Neighbour)
+
+
+class NeighbourServer(http.server.ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # As a web proxy it is asked by every app of the tablet, and some hang up before the answer.
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
+
+
+neighbour = NeighbourServer(("0.0.0.0", 0), Neighbour)
 threading.Thread(target=neighbour.serve_forever, daemon=True).start()
 NEIGHBOUR = ("10.0.2.2", neighbour.server_port)  # this computer, as the emulator sees it
 check("the school network answers", until(lambda: reaches(*NEIGHBOUR), 20), last_answer + shell("ip route"))
@@ -311,6 +411,21 @@ if check("internet blocked", control.becomes("internet", True), control.state):
     check("the school network stays", reaches(*NEIGHBOUR))
 control.send(cmd="internet", on=False)
 check("internet back", control.becomes("internet", False), control.state)
+# The school network stays open, so a web proxy in it would lead around the block.
+shell(f"settings put global http_proxy {NEIGHBOUR[0]}:{NEIGHBOUR[1]}")
+time.sleep(2)
+control.send(cmd="internet", on=True)
+check("with a web proxy nobody claims that it is blocked", not control.becomes("internet", True, 25), control.state)
+shell("settings put global http_proxy :0")
+time.sleep(2)
+control.send(cmd="internet", on=True)
+if check("without it the block works", control.becomes("internet", True, 25), control.state):
+    shell(f"settings put global http_proxy {NEIGHBOUR[0]}:{NEIGHBOUR[1]}")
+    check("a proxy that comes later is noticed", control.becomes("internet", False, 30), control.state)
+    shell("settings put global http_proxy :0")
+    check("and the block comes back without it", control.becomes("internet", True, 30), control.state)
+control.send(cmd="internet", on=False)
+check("internet back again", control.becomes("internet", False) and until(lambda: reaches(*OUTSIDE), 20), control.state)
 if outside:
     check("reaches the internet again", until(lambda: reaches(*OUTSIDE), 20))
 for block in ("webfilter", "localsend", "storage", "media"):

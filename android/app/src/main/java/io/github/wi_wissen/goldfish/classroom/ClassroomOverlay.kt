@@ -1,7 +1,8 @@
 package io.github.wi_wissen.goldfish.classroom
 
-import android.accessibilityservice.AccessibilityService
+import android.content.Context
 import android.graphics.PixelFormat
+import android.util.Log
 import android.view.Gravity
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
@@ -26,8 +27,13 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.wi_wissen.goldfish.AppGraph
+import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.reset.ResetState
+import io.github.wi_wissen.goldfish.ui.CoverScreen
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
+import io.github.wi_wissen.goldfish.ui.LockScreen
 import io.github.wi_wissen.goldfish.ui.RebootNotice
+import io.github.wi_wissen.goldfish.ui.ShownScreen
 import io.github.wi_wissen.goldfish.ui.ShownWindow
 import io.github.wi_wissen.goldfish.ui.SignMenu
 import io.github.wi_wissen.goldfish.ui.ViewedPill
@@ -36,6 +42,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -47,53 +56,142 @@ import kotlin.math.roundToInt
 /**
  * What stands above every app: "Fernansicht aktiv" with "Melden", the notice before a restart, and the window
  * with the teacher's screen. An accessibility service may put windows there without a further right.
+ *
+ * All of it is on a connected monitor as well, and there also the lock page, the cover of a reset and the teacher's
+ * screen in full: on the tablet these are the home screen, but whether Android shows that on a monitor is its choice.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class ClassroomOverlay(private val service: AccessibilityService, private val graph: AppGraph) {
+class ClassroomOverlay(private val service: GuppyAccessibilityService, private val graph: AppGraph) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val manager = service.getSystemService(WindowManager::class.java)
-    private val pill = Window { Pill() }
-    private val shown = Window { Shown() }
+    private val tablet = Screen(service, isMonitor = false)
+    private val monitors = mutableMapOf<Int, Screen>()
+
+    private data class Wanted(val note: Boolean, val window: Boolean, val cover: Boolean) {
+        val any get() = note || window || cover
+    }
 
     init {
         val state = graph.pupil.service.flatMapLatest { it?.state ?: flowOf(null) }
+        val note = combine(state, graph.pupil.rebootNotice, graph.capture.recording) { pupil, notice, recording -> showsNote(pupil, recording) || notice != null }
+        val window = graph.pupil.service.flatMapLatest { it?.shown ?: flowOf(null) }.map { it?.mode == ShowMode.WINDOW }
+        val cover = graph.kiosk.screen.map { it.held || it.covered }
         scope.launch {
-            combine(state, graph.pupil.rebootNotice, graph.capture.recording) { pupil, notice, recording -> showsNote(pupil, recording) || notice != null }
-                .distinctUntilChanged().collect { pill.show(it, pillPlace()) }
+            combine(note, window, cover, ::Wanted).distinctUntilChanged().collectLatest { wanted ->
+                tablet.show(wanted)
+                do {
+                    followMonitors(wanted)
+                    delay(LOOK_MS)
+                } while (wanted.any)
+            }
         }
-        scope.launch {
-            graph.pupil.service.flatMapLatest { it?.shown ?: flowOf(null) }
-                .map { it?.mode == ShowMode.WINDOW }
-                .distinctUntilChanged().collect { shown.show(it, windowPlace()) }
+    }
+
+    /**
+     * Only monitors with a picture of their own. The others repeat the tablet and its notes, and a window there would
+     * end that.
+     */
+    private fun followMonitors(wanted: Wanted) {
+        val used = if (wanted.any) service.monitorsWithWindows() else emptyMap()
+        monitors.keys.filter { it !in used }.forEach { monitors.remove(it)?.close() }
+        used.forEach { (id, display) ->
+            val screen = monitors.getOrPut(id) { Screen(service.createDisplayContext(display), isMonitor = true) }
+            if (!screen.show(wanted)) monitors.remove(id)?.close() // it was unplugged at this moment
         }
     }
 
     fun close() {
         scope.cancel()
-        pill.show(false, pillPlace())
-        shown.show(false, windowPlace())
+        tablet.close()
+        monitors.values.forEach { it.close() }
+        monitors.clear()
     }
 
-    private fun place(width: Int, height: Int) = LayoutParams(
-        width,
-        height,
-        LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-        // Touches beside the window go to the app below, and the app keeps the keyboard.
-        LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCH_MODAL or LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
-        PixelFormat.TRANSLUCENT,
-    )
+    /** The windows of this app on one display. */
+    private inner class Screen(private val context: Context, private val isMonitor: Boolean) {
+        private val manager = context.getSystemService(WindowManager::class.java)
+        private val pill = Window { Pill() }
+        private val shown: Window = Window { Shown { x, y -> moveShown(x, y) } }
+        private val cover = Window { Cover() }
 
-    private fun pillPlace() = place(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-        gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-    }
+        /** False: Android does not take windows for this display. */
+        fun show(wanted: Wanted): Boolean = try {
+            if (isMonitor) {
+                // The newest window lies above the others, and nothing may hide the note.
+                if (wanted.cover && !cover.isThere) listOf(shown, pill).forEach { it.show(false, ::pillPlace) }
+                cover.show(wanted.cover, ::coverPlace)
+            }
+            shown.show(wanted.window, ::windowPlace)
+            pill.show(wanted.note, ::pillPlace)
+            true
+        } catch (e: RuntimeException) {
+            Log.w("Guppy", "no window on this display: ${e.javaClass.simpleName}")
+            if (!isMonitor) throw e
+            false
+        }
 
-    private fun windowPlace(): LayoutParams {
-        val metrics = service.resources.displayMetrics
-        val width = (minOf(metrics.widthPixels, metrics.heightPixels) * 0.7f).roundToInt()
-        return place(width, width * 10 / 16 + (48 * metrics.density).roundToInt()).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = metrics.widthPixels - width - (16 * metrics.density).roundToInt()
-            y = (56 * metrics.density).roundToInt()
+        fun close() {
+            listOf(pill, shown, cover).forEach { window -> runCatching { window.show(false, ::pillPlace) } }
+        }
+
+        private fun moveShown(x: Float, y: Float) = shown.move(x, y)
+
+        private fun place(width: Int, height: Int, flags: Int) =
+            LayoutParams(width, height, LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags, PixelFormat.TRANSLUCENT)
+
+        private fun pillPlace() = place(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, BESIDE).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        }
+
+        /** Takes the touches and the keyboard as well. */
+        private fun coverPlace() = place(
+            LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, LayoutParams.FLAG_LAYOUT_IN_SCREEN or LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        ).apply { fitInsetsTypes = 0 }
+
+        private fun windowPlace(): LayoutParams {
+            val metrics = context.resources.displayMetrics
+            val width = (minOf(metrics.widthPixels, metrics.heightPixels) * 0.7f).roundToInt()
+            return place(width, width * 10 / 16 + (48 * metrics.density).roundToInt(), BESIDE).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = metrics.widthPixels - width - (16 * metrics.density).roundToInt()
+                y = (56 * metrics.density).roundToInt()
+            }
+        }
+
+        /** A Compose view in a window of its own, which needs what an activity otherwise provides. */
+        private inner class Window(private val content: @Composable () -> Unit) {
+            private var view: ComposeView? = null
+            private var owner: Owner? = null
+            val isThere get() = view != null
+
+            fun show(visible: Boolean, place: () -> LayoutParams) {
+                if (visible == (view != null)) return
+                if (!visible) {
+                    val old = view
+                    view = null
+                    owner?.end()
+                    owner = null
+                    manager.removeView(old)
+                    return
+                }
+                val owner = Owner()
+                val view = ComposeView(context).apply {
+                    setViewTreeLifecycleOwner(owner)
+                    setViewTreeSavedStateRegistryOwner(owner)
+                    setContent { GuppyTheme { content() } }
+                }
+                manager.addView(view, place())
+                this.owner = owner
+                this.view = view
+            }
+
+            fun move(dx: Float, dy: Float) {
+                val view = view ?: return
+                val place = view.layoutParams as LayoutParams
+                val metrics = context.resources.displayMetrics
+                place.x = (place.x + dx.roundToInt()).coerceIn(0, maxOf(0, metrics.widthPixels - view.width))
+                place.y = (place.y + dy.roundToInt()).coerceIn(0, maxOf(0, metrics.heightPixels - view.height))
+                manager.updateViewLayout(view, place)
+            }
         }
     }
 
@@ -119,51 +217,39 @@ class ClassroomOverlay(private val service: AccessibilityService, private val gr
     }
 
     @Composable
-    private fun Shown() {
+    private fun Shown(move: (Float, Float) -> Unit) {
         val pupil by graph.pupil.service.collectAsStateWithLifecycle()
         val current = pupil ?: return
         val picture by current.shown.collectAsStateWithLifecycle()
         picture?.let {
-            ShownWindow(it, Modifier.pointerInput(Unit) { detectDragGestures { _, by -> shown.move(by.x, by.y) } }, current::closeShownWindow)
+            ShownWindow(it, Modifier.pointerInput(Unit) { detectDragGestures { _, by -> move(by.x, by.y) } }, current::closeShownWindow)
         }
     }
 
-    /** A Compose view in a window of its own, which needs what an activity otherwise provides. */
-    private inner class Window(private val content: @Composable () -> Unit) {
-        private var view: ComposeView? = null
-        private var owner: Owner? = null
-
-        fun show(visible: Boolean, place: LayoutParams) {
-            if (visible == (view != null)) return
-            if (!visible) {
-                manager.removeView(view)
-                owner?.end()
-                view = null
-                owner = null
-                return
-            }
-            val owner = Owner()
-            val view = ComposeView(service).apply {
-                setViewTreeLifecycleOwner(owner)
-                setViewTreeSavedStateRegistryOwner(owner)
-                setContent { GuppyTheme { content() } }
-            }
-            manager.addView(view, place)
-            this.owner = owner
-            this.view = view
-        }
-
-        fun move(dx: Float, dy: Float) {
-            val view = view ?: return
-            val place = view.layoutParams as LayoutParams
-            val metrics = service.resources.displayMetrics
-            place.x = (place.x + dx.roundToInt()).coerceIn(0, maxOf(0, metrics.widthPixels - view.width))
-            place.y = (place.y + dy.roundToInt()).coerceIn(0, maxOf(0, metrics.heightPixels - view.height))
-            manager.updateViewLayout(view, place)
+    /** The same pages as on the home screen. The way out of a tablet that is stuck is there, not here. */
+    @Composable
+    private fun Cover() {
+        val reset by graph.reset.status.collectAsStateWithLifecycle()
+        val rule by graph.kiosk.screen.collectAsStateWithLifecycle()
+        val pupil by graph.pupil.service.collectAsStateWithLifecycle()
+        val picture by (pupil?.shown ?: NOTHING).collectAsStateWithLifecycle()
+        val running = reset as? ResetState.Running
+        val shown = picture?.takeIf { rule.showing && it.mode == ShowMode.FULLSCREEN }
+        when {
+            running != null -> CoverScreen(running)
+            shown != null && !rule.covered -> ShownScreen(shown)
+            else -> LockScreen()
         }
     }
 
     companion object {
+        /** Android tells nobody when a monitor gets a picture of its own. */
+        private const val LOOK_MS = 1_000L
+
+        // Touches beside the window go to the app below, and the app keeps the keyboard.
+        private const val BESIDE = LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCH_MODAL or LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+        private val NOTHING = MutableStateFlow<ShownPicture?>(null)
+
         /** Whoever can be seen must know it: also in a large view without an overview, and until the recording has ended. */
         fun showsNote(pupil: PupilState?, recording: Boolean): Boolean = recording || pupil?.viewed == true || pupil?.sign != null
     }

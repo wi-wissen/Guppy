@@ -25,18 +25,25 @@ import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
+import io.github.wi_wissen.goldfish.config.AccountLook
+import io.github.wi_wissen.goldfish.desktop.DesktopController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
+import io.github.wi_wissen.goldfish.drives.DriveFactory
+import io.github.wi_wissen.goldfish.files.FilesController
+import io.github.wi_wissen.goldfish.files.Wallpapers
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.reset.ResetSteps
 import io.github.wi_wissen.goldfish.reset.SharedStorage
+import io.github.wi_wissen.goldfish.server.ServerController
 import io.github.wi_wissen.goldfish.setup.FinishReceiver
 import io.github.wi_wissen.goldfish.setup.SetupFinisher
 import io.github.wi_wissen.goldfish.setup.SetupProvider
 import io.github.wi_wissen.goldfish.setup.SetupRights
 import io.github.wi_wissen.goldfish.setup.SetupStore
+import io.github.wi_wissen.goldfish.setup.qr.QrSetupFlow
 import io.github.wi_wissen.goldfish.store.AdminAuth
 import io.github.wi_wissen.goldfish.store.AesGcmBox
 import io.github.wi_wissen.goldfish.store.ConfigEditor
@@ -48,17 +55,21 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.random.Random
 
 /** Builds the parts of the app once per process and connects them. */
 class AppGraph(
     val context: Context,
     val control: DeviceControl = AndroidDeviceControl(context),
-    box: SecretBox = AesGcmBox.androidKeystore("guppy"),
+    private val box: SecretBox = AesGcmBox.androidKeystore("guppy"),
+    drives: DriveFactory? = null,
 ) {
     val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
@@ -70,6 +81,7 @@ class AppGraph(
     val config = ConfigStore(File(context.filesDir, "config"), box)
     val editor = ConfigEditor(config)
     val setupStore = SetupStore(File(context.filesDir, "setup"), box)
+    private val qrStore = SetupStore(File(context.filesDir, "setup-qr"), box)
     val finisher = SetupFinisher(setupStore, config, state, ::rights)
     val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
     val policies = PolicyManager(control, state, box, context.packageName, ::bootCount)
@@ -83,7 +95,7 @@ class AppGraph(
     private val resetSteps = ResetSteps(
         control = control,
         settings = config::settings,
-        wallpaper = { config.wallpaper.takeIf(File::isFile) },
+        wallpaper = ::schoolWallpaper,
         alsoEmptied = catalog::emptiedPackages,
         storage = SharedStorage(Environment.getExternalStorageDirectory()) {
             Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED && Environment.isExternalStorageManager()
@@ -91,15 +103,20 @@ class AppGraph(
         removeScreenLock = policies::removeScreenLock,
         ownPackage = context.packageName,
     )
+    /** The tablet was emptied. The start screen begins the new session, even if it opens only after the reset. */
+    val newSession = MutableStateFlow(false)
     val reset = ResetController(
         scope = scope,
         state = state,
         runner = ResetRunner(resetSteps.all()),
         bootCount = ::bootCount,
         prepare = {
+            files.end()
+            desktop.choose(null)
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome()
         },
+        afterwards = { newSession.value = true },
     )
     val packages = AndroidPackages(context, policies)
     val updater = AppUpdater(
@@ -111,10 +128,14 @@ class AppGraph(
         ownPackage = context.packageName,
         ownVersion = BuildConfig.VERSION_CODE.toLong(),
         updateBase = BuildConfig.UPDATE_BASE,
+        channel = { server.channel },
     )
-    val capture = ScreenCapture(context)
+    val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
+    val desktop = DesktopController(context, this)
     val teacher = TeacherController(context, this)
+    val server = ServerController(context, this)
+    val files = drives?.let { FilesController(context, this, it) } ?: FilesController(context, this)
     val deviceTest = DeviceTest(context, this)
 
     private val started = AtomicBoolean(false)
@@ -125,6 +146,7 @@ class AppGraph(
             reset.status.map { it !is ResetState.Idle }.distinctUntilChanged().collect(kiosk::setCovered)
         }
         onUnlocked()
+        desktop.start()
     }
 
     /** Once per process, as soon as the configuration is readable. Called from every entry point. */
@@ -139,6 +161,9 @@ class AppGraph(
             val afterSetup = state.policiesPending
             applySettings()
             state.policiesPending = false
+            server.load()
+            if (!afterSetup && server.isUsed) delay(Random.nextLong(SERVER_WAIT_MS)) // not the whole school at once
+            server.run()
             updater.runAtStart(immediately = afterSetup)
         }
     }
@@ -162,12 +187,14 @@ class AppGraph(
         BuildHooks.onUsbLocked(this)
         kiosk.setPermanent(settings.android.kiosk)
         pupil.refresh()
+        desktop.refresh()
     }
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */
     fun afterSetup() {
         if (!started.getAndSet(true)) keepAccessibility()
         setSetupOpen(false)
+        qrStore.clear() // of a setup with a QR code that was broken off
         scope.launch {
             val settings = config.settings() ?: return@launch
             policies.apply(settings, lockUsb = false) // from here on this app is the home screen
@@ -179,21 +206,43 @@ class AppGraph(
             BuildHooks.onUsbLocked(this@AppGraph)
             state.policiesPending = false
             pupil.refresh()
+            server.run()
             updater.runAtStart(immediately = true)
         }
+    }
+
+    /**
+     * The setup with a QR code has a store of its own. ADB gives two of the rights, so this way they may be
+     * missing: no screen pictures and no remote control then.
+     */
+    fun qrSetup(sealed: String): QrSetupFlow {
+        val finisher = SetupFinisher(qrStore, config, state, { rights().copy(projectMedia = true, secureSettings = true) })
+        return QrSetupFlow(sealed, qrStore, finisher, Environment::isExternalStorageManager, ::afterQrSetup)
+    }
+
+    /**
+     * Android's assistant is still in front. The reset and the apps follow in [onUnlocked], when it has ended and
+     * the start screen appears.
+     */
+    private fun afterQrSetup() {
+        setSetupOpen(false)
+        applySettings()
     }
 
     /** "Aus der Verwaltung entfernen": the tablet becomes an ordinary one, the app forgets everything. */
     fun removeManagement() {
         pupil.stop()
         teacher.end()
+        files.end()
         blocks.liftAll()
         kiosk.stop()
         reset.forget()
         policies.removeManagement()
         config.clear()
         setupStore.clear()
+        qrStore.clear()
         state.clear()
+        server.forget()
         setSetupOpen(true)
         started.set(false)
     }
@@ -228,6 +277,28 @@ class AppGraph(
         )
     }
 
+    /** The picture behind the start screen: the person's choice, else the school's, else none. */
+    fun wallpaper(): File? {
+        val chosen = files.look.value?.wallpaper
+        return if (chosen == null || chosen == AccountLook.SCHOOL_WALLPAPER) schoolWallpaper() else picture(chosen)
+    }
+
+    private fun schoolWallpaper(): File? = config.wallpaper.takeIf(File::isFile)
+        ?: config.settings()?.desktop?.appearance?.wallpaper?.takeIf { it in Wallpapers.IDS }?.let(::picture)
+
+    /** Android's wallpaper wants a file, so a picture that comes with the app is unpacked once. */
+    private fun picture(id: String): File? {
+        val file = File(context.filesDir, "wallpaper-$id.webp")
+        if (file.isFile) return file
+        return try {
+            val temporary = File(context.filesDir, "wallpaper.part")
+            context.assets.open("wallpapers/$id.webp").use { input -> temporary.outputStream().use(input::copyTo) }
+            file.takeIf { temporary.renameTo(it) }
+        } catch (_: IOException) {
+            null
+        }
+    }
+
     /** Counts the starts of the tablet since its last factory reset. */
     fun bootCount(): Int = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
 
@@ -239,6 +310,8 @@ class AppGraph(
         context.startActivity(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
+        // The lock page and the cover belong on every screen.
+        if (kiosk.screen.value.held || reset.status.value !is ResetState.Idle) desktop.showOnMonitor()
     }
 
     /**
@@ -272,8 +345,25 @@ class AppGraph(
         if (showing) showHome()
     }
 
+    enum class Repair { NONE, ASKED, OPEN }
+
+    /** An admin has signed in on a tablet that stays closed because its reset does not work. */
+    val repair = MutableStateFlow(Repair.NONE)
+
+    /**
+     * To repair the tablet the admin may need Android's settings, and those open only outside of the lock task mode.
+     * Only the home screen can end that, and it closes the page of the admin with it: so the home screen comes to the
+     * front, ends the mode and opens the page again. It closes the tablet as soon as somebody comes back to it.
+     */
+    fun startRepair() {
+        if (!kiosk.screen.value.covered) return
+        repair.value = Repair.ASKED
+        showHome()
+    }
+
     companion object {
         const val TAG = "Guppy"
+        private const val SERVER_WAIT_MS = 60_000L
         private const val USB_LOCK_DELAY_MS = 3_000L
     }
 }

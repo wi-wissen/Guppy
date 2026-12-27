@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish.admin
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.app.WallpaperManager
@@ -19,8 +20,11 @@ import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.SystemClock
 import android.os.UserManager
+import android.os.storage.StorageManager
+import android.os.storage.StorageVolume
 import android.provider.Settings
 import android.util.Log
 import io.github.wi_wissen.goldfish.HomeActivity
@@ -28,6 +32,8 @@ import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.InternetBlockService
 import io.github.wi_wissen.goldfish.classroom.InternetProbe
 import io.github.wi_wissen.goldfish.config.Wifi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
@@ -70,6 +76,17 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
             Intent("com.google.android.gms.auth.FRP_CONFIG_CHANGED").setPackage("com.google.android.gms"),
         )
         return if (policy == null) FactoryResetProtection.NO_ACCOUNTS else FactoryResetProtection.ACTIVE
+    }
+
+    override fun allowOwnNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val granted = dpm.setPermissionGrantState(
+            admin,
+            context.packageName,
+            Manifest.permission.POST_NOTIFICATIONS,
+            DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED,
+        )
+        check(granted) { "not granted" }
     }
 
     override fun setAsHome(active: Boolean) {
@@ -237,18 +254,37 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         ?.split(':')?.filter(String::isNotEmpty).orEmpty()
         .map { ComponentName.unflattenFromString(it)?.flattenToString() ?: it }
 
+    private val storage get() = context.getSystemService(StorageManager::class.java)
+
+    override fun hasRemovableStorage(): Boolean = storage.storageVolumes.any {
+        it.isRemovable && (it.state == Environment.MEDIA_MOUNTED || it.state == Environment.MEDIA_MOUNTED_READ_ONLY)
+    }
+
+    override fun onStorageChanged(action: () -> Unit) = storage.registerStorageVolumeCallback(
+        Dispatchers.IO.asExecutor(),
+        object : StorageManager.StorageVolumeCallback() {
+            override fun onStateChanged(volume: StorageVolume) = action()
+        },
+    )
+
     override fun setInternetBlocked(blocked: Boolean): Boolean {
         // As always-on VPN Android starts the service itself, without a question. No lockdown: with
         // it the school network would be cut off as well.
         dpm.setAlwaysOnVpnPackage(admin, if (blocked) context.packageName else null, false)
-        if (blocked) return InternetProbe.await(VPN_TIMEOUT_MS).also { if (!it) Log.w("Guppy", "the internet block does not take effect") }
+        if (blocked) return (InternetProbe.await(VPN_TIMEOUT_MS) && !leadsThroughProxy()).also { if (!it) Log.w("Guppy", "the internet block does not take effect") }
         context.stopService(Intent(context, InternetBlockService::class.java))
         val end = SystemClock.elapsedRealtime() + VPN_TIMEOUT_MS
         while (leadsThroughVpn() && SystemClock.elapsedRealtime() < end) Thread.sleep(50)
         return leadsThroughVpn()
     }
 
-    override fun internetBlockHolds(): Boolean = InternetProbe.await(HOLDS_MS)
+    override fun internetBlockHolds(): Boolean = !leadsThroughProxy() && InternetProbe.await(HOLDS_MS)
+
+    /**
+     * The school network stays open, and so does a web proxy in it. What counts is the proxy Android gives to the apps
+     * at this moment; one that is set in an app itself cannot be seen from here.
+     */
+    private fun leadsThroughProxy(): Boolean = context.getSystemService(ConnectivityManager::class.java).defaultProxy != null
 
     override fun onInternetBlockLost(action: () -> Unit) {
         val vpn = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_VPN)
@@ -288,8 +324,12 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
 
     override fun setUsbDebugging(active: Boolean) {
         val value = if (active) "1" else "0"
-        Settings.Global.putString(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, value)
         dpm.setGlobalSetting(admin, Settings.Global.ADB_ENABLED, value)
+        try {
+            Settings.Global.putString(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, value)
+        } catch (_: SecurityException) {
+            // A tablet set up with a QR code has no right for this one. It only shows the page of the options.
+        }
     }
 
     override fun reboot() = dpm.reboot(admin)

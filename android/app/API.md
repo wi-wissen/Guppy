@@ -18,8 +18,9 @@ if the signature is the one it already has.
 
 ## Emulator test
 
-`android/e2e/run.sh` needs two **debug** builds with version code 1 and 2: it uses `.E2eReceiver`, which exists
-only in the debug build and only answers the ADB shell.
+`android/e2e/run.sh` needs two builds with version code 1 and 2 of the build type `e2e`
+(`./gradlew :app:assembleE2e`, `app/build/outputs/apk/e2e/app-e2e.apk`): shrunk like the release and signed with the
+debug key. `debug` works too. Only these two contain `.E2eReceiver`, and it answers only the ADB shell.
 
 ## Where the parts are
 

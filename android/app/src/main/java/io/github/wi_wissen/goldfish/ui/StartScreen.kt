@@ -46,7 +46,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -71,7 +73,15 @@ data class StartState(
     val kioskUntil: String? = null,
     val lockMissing: Boolean = false,
     val classroom: Boolean = false,
+    /** "Meine Dateien" is set up. */
+    val files: Boolean = false,
+    /** Who is signed in there, null: the guest. */
+    val user: String? = null,
     val blocks: Set<Block> = emptySet(),
+    /** The desktop mode can be chosen. */
+    val desktop: Boolean = false,
+    /** So many of the apps, from the first on, stand in the taskbar. */
+    val pinned: Int = 5,
     val wallpaper: ImageBitmap? = null,
 )
 
@@ -82,6 +92,8 @@ class StartActions(
     val admin: () -> Unit = {},
     val setLock: () -> Unit = {},
     val classroom: () -> Unit = {},
+    val files: () -> Unit = {},
+    val desktop: (Boolean) -> Unit = {},
 )
 
 @Composable
@@ -102,6 +114,11 @@ fun StartScreen(state: StartState, actions: StartActions) {
                 Modifier.fillMaxWidth().padding(top = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
             ) {
+                if (state.files) {
+                    BarButton(painterResource(R.drawable.ic_folder), stringResource(if (state.user == null) R.string.files_sign_in else R.string.files_title), actions.files)
+                    Spacer(Modifier.weight(1f))
+                }
+                if (state.desktop) BarButton(painterResource(R.drawable.ic_desktop), stringResource(R.string.desktop_open)) { actions.desktop(true) }
                 BarButton(Icons.Filled.Refresh, stringResource(R.string.start_reset)) { asking = true }
                 BarButton(Icons.Filled.Settings, stringResource(R.string.admin_title), actions.admin)
             }
@@ -121,7 +138,7 @@ private fun Head(state: StartState) {
         Image(painterResource(R.drawable.mark_dark), null, Modifier.size(56.dp))
         Column(Modifier.padding(start = 16.dp).weight(1f)) {
             Text(
-                stringResource(if (state.teacher) R.string.start_teacher else R.string.start_guest),
+                state.user ?: stringResource(if (state.teacher) R.string.start_teacher else R.string.start_guest),
                 color = Color.White,
                 style = MaterialTheme.typography.headlineSmall,
             )
@@ -251,7 +268,10 @@ private fun Tile(tile: StartTile, onClick: () -> Unit) {
 }
 
 @Composable
-private fun BarButton(icon: ImageVector, text: String, onClick: () -> Unit) {
+private fun BarButton(icon: ImageVector, text: String, onClick: () -> Unit) = BarButton(rememberVectorPainter(icon), text, onClick)
+
+@Composable
+private fun BarButton(icon: Painter, text: String, onClick: () -> Unit) {
     FilledTonalButton(
         onClick,
         colors = ButtonDefaults.filledTonalButtonColors(Color.White.copy(alpha = 0.14f), Color.White),

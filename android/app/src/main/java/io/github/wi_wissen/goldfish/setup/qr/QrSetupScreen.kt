@@ -1,0 +1,153 @@
+package io.github.wi_wissen.goldfish.setup.qr
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import io.github.wi_wissen.goldfish.R
+
+class QrActions(
+    val enter: (code: String, number: String) -> Unit = { _, _ -> },
+    val openFilesPage: () -> Unit = {},
+    val useUsb: () -> Unit = {},
+)
+
+@Composable
+fun QrSetupScreen(state: QrState, actions: QrActions) {
+    // Not saveable on purpose: the code opens the admin password, it must not land in the saved state.
+    var code by remember { mutableStateOf("") }
+    var number by remember { mutableStateOf("") }
+    Surface(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Column(
+                Modifier.widthIn(max = 460.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Image(painterResource(if (isSystemInDarkTheme()) R.drawable.mark_dark else R.drawable.mark), null, Modifier.size(96.dp))
+                when (state) {
+                    is QrState.Code -> CodePage(state, code, { code = it }, number, { number = it }) { actions.enter(code, number) }
+                    is QrState.Files -> FilesPage(state, actions.openFilesPage)
+                    QrState.Done -> Texts(stringResource(R.string.qr_title), stringResource(R.string.qr_ending))
+                }
+                if (state is QrState.Files || state is QrState.Code && !state.busy) {
+                    TextButton(actions.useUsb) { Text(stringResource(R.string.qr_use_usb)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Texts(title: String, text: String) {
+    Text(title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+}
+
+@Composable
+private fun ColumnScope.CodePage(
+    state: QrState.Code,
+    code: String,
+    onCode: (String) -> Unit,
+    number: String,
+    onNumber: (String) -> Unit,
+    onNext: () -> Unit,
+) {
+    val ready = !state.busy && code.isNotBlank() && number.isNotBlank()
+    val next = { if (ready) onNext() }
+    val wrongCode = state.message == QrState.Message.WRONG_CODE
+    val wrongNumber = state.message == QrState.Message.WRONG_NUMBER
+    Texts(stringResource(R.string.qr_title), stringResource(R.string.qr_code_text))
+    OutlinedTextField(
+        code,
+        onCode,
+        Modifier.fillMaxWidth(),
+        enabled = !state.busy,
+        label = { Text(stringResource(R.string.qr_code)) },
+        placeholder = { Text("ABCDE-12345") },
+        singleLine = true,
+        isError = wrongCode,
+        supportingText = if (wrongCode) ({ Text(stringResource(R.string.qr_wrong_code)) }) else null,
+        keyboardOptions = KeyboardOptions(KeyboardCapitalization.Characters, autoCorrectEnabled = false, KeyboardType.Ascii, ImeAction.Next),
+    )
+    OutlinedTextField(
+        number,
+        onNumber,
+        Modifier.fillMaxWidth(),
+        enabled = !state.busy,
+        label = { Text(stringResource(R.string.device_number)) },
+        placeholder = { Text("01") },
+        singleLine = true,
+        isError = wrongNumber,
+        supportingText = { Text(stringResource(if (wrongNumber) R.string.qr_wrong_number else R.string.qr_number_hint)) },
+        keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, KeyboardType.Ascii, ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { next() }),
+    )
+    val message = when (state.message) {
+        QrState.Message.UNREADABLE -> R.string.qr_unreadable
+        QrState.Message.BAD_FILES -> R.string.qr_bad_files
+        else -> null
+    }
+    if (message != null) {
+        val german = LocalConfiguration.current.locales[0].language == "de"
+        Column(
+            Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Assertive },
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(stringResource(message), color = MaterialTheme.colorScheme.error)
+            state.problems.forEach { Text(if (german) it.de else it.en, style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+    Button(next, enabled = ready) {
+        if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.qr_next))
+    }
+}
+
+@Composable
+private fun FilesPage(state: QrState.Files, onOpen: () -> Unit) {
+    Texts(stringResource(R.string.qr_files_title), stringResource(R.string.qr_files_text, state.name))
+    Text(stringResource(R.string.qr_files_how), textAlign = TextAlign.Center)
+    Button(onOpen) { Text(stringResource(R.string.qr_files_open)) }
+}

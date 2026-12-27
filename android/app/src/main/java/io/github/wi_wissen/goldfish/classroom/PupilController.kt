@@ -57,11 +57,15 @@ class PupilController(private val context: Context, private val graph: AppGraph)
         val settings = graph.config.settings()
         val key = (graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.schoolKey
         val wanted = settings?.takeIf { graph.state.finished && it.device.role == DeviceRole.PUPIL && key != null }
-        val identity = wanted?.let { listOf(it.device, key!!.fingerprint(), it.android) }
+        val identity = wanted?.let { listOf(it.device, key!!.fingerprint(), it.android, it.netdrives != null) }
         if (identity == running && (identity == null || job?.isActive == true)) return
+        val led = running != null
         stop()
         running = identity
-        if (wanted == null || key == null) return
+        if (wanted == null || key == null) {
+            if (led) letGo()
+            return
+        }
         val config = PupilConfig(
             name = wanted.device.name,
             room = wanted.device.room,
@@ -69,8 +73,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             schoolKey = key,
             hostKey = graph.config.deviceKey(),
             boot = graph.bootCount().toString(),
-            // "Meine Dateien" comes with stage 5; until then there is nothing to block.
-            features = Feature.ANDROID - Feature.DRIVES,
+            features = if (wanted.netdrives == null) Feature.ANDROID - Feature.DRIVES else Feature.ANDROID,
             kioskApps = graph.catalog.startApps((wanted.android.kiosk.packages + wanted.android.apps.map { it.packageName }).distinct(), only = false)
                 .map { KioskApp(it.packageName, it.label) },
         )
@@ -115,8 +118,20 @@ class PupilController(private val context: Context, private val graph: AppGraph)
         running = null
     }
 
+    /** No teacher reaches this tablet any more, so nobody could lift what the last one has set. */
+    private fun letGo() {
+        val before = ending
+        ending = graph.scope.launch {
+            before?.join()
+            graph.setScreenLocked(false)
+            graph.kiosk.endTemporary()
+            graph.blocks.liftAll()
+        }
+    }
+
     private suspend fun run(config: PupilConfig) {
         val pupil = PupilService(config, Device(), AndroidJpeg)
+        graph.files.session.value?.let { pupil.setUser(it.user) }
         var blocks = graph.blocks.active.value
         blocks.forEach { pupil.blockChanged(it, true) }
         pupil.follow(graph.kiosk.screen.value)
@@ -173,7 +188,8 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             runCatching { connectivity.unregisterNetworkCallback(networks) }
             runCatching { context.unregisterReceiver(screen) }
             if (multicast.isHeld) multicast.release()
-            graph.capture.stop()
+            graph.capture.release(pupil)
+            graph.setShowing(false) // the picture of the teacher ends with the connection
             pupil.close()
         }
     }

@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.util.Base64
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.reset.ResetAttempts
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -49,6 +50,9 @@ class E2eReceiver : BroadcastReceiver() {
             "wallpaper" -> WallpaperManager.getInstance(graph.context) // as an app of a pupil could
                 .setBitmap(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) })
             "capture" -> return graph.capture.probe().toString()
+            "display_pixel" -> return GuppyAccessibilityService.instance.value?.takePicture(intent.getIntExtra("display", 0))
+                ?.let { "%08x".format(it.pixels[it.height / 2 * it.width + it.width / 8]) }
+            "repair" -> graph.startRepair() // as if an admin had signed in
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()
@@ -64,6 +68,13 @@ class E2eReceiver : BroadcastReceiver() {
                 graph.kiosk.endTemporary()
                 graph.showHome()
             }
+            "sign_in" -> return graph.files.signIn(
+                graph.files.services.first(),
+                intent.getStringExtra("user")!!,
+                intent.getStringExtra("password")!!.toCharArray(),
+            ).let { if (it is SignInAnswer.Refused) graph.context.resources.getResourceEntryName(it.text) else null }
+            "sign_out" -> return if (graph.files.signOut()) null else "busy"
+            "look" -> return graph.files.look.value?.let { "${it.style} ${it.wallpaper}" }
             "install" -> {
                 val apk = File(intent.getStringExtra("file")!!)
                 graph.packages.install(apk, graph.packages.inspect(apk) ?: return "not an APK")

@@ -7,6 +7,7 @@ import io.github.wi_wissen.goldfish.config.ConfigResult
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.config.ProblemCode
+import io.github.wi_wissen.goldfish.config.Wallpaper
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import io.github.wi_wissen.goldfish.store.PasswordHash
@@ -64,10 +65,14 @@ class SetupFinisher(
     private val hash: (String) -> String = PasswordHash::create,
 ) {
     @Synchronized
-    fun finish(): FinishOutcome {
+    fun finish(): FinishOutcome = attempt {
+        check(rightProblems(rights()), staged.files(), staged.wallpaper())
+    }
+
+    private fun attempt(work: () -> FinishOutcome): FinishOutcome {
         if (state.finished) return FinishOutcome.Closed
         return try {
-            check()
+            work()
         } catch (e: Exception) {
             Log.e("Guppy", "finish failed: ${e.javaClass.simpleName}")
             FinishOutcome.Refused(
@@ -82,10 +87,8 @@ class SetupFinisher(
         }
     }
 
-    private fun check(): FinishOutcome {
-        val problems = rightProblems(rights()).toMutableList()
-        val files = staged.files()
-        val wallpaper = staged.wallpaper()
+    private fun check(missing: List<FinishProblem>, files: Map<ConfigFile, ByteArray>, wallpaper: Wallpaper?): FinishOutcome {
+        val problems = missing.toMutableList()
         val accepted = when (val result = GoldfishConfig.parsePackage(files, wallpaper)) {
             is ConfigResult.Ok -> result.value
             is ConfigResult.Invalid -> {

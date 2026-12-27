@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
@@ -80,13 +81,13 @@ class AppCatalog(private val context: Context) {
         null
     }
 
-    fun open(packageName: String): Boolean =
-        packages.getLaunchIntentForPackage(packageName)?.let(::start) ?: false
+    fun open(packageName: String, options: Bundle? = null): Boolean =
+        packages.getLaunchIntentForPackage(packageName)?.let { start(it, options) } ?: false
 
-    fun openPage(url: String): Boolean = start(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    fun openPage(url: String, options: Bundle? = null): Boolean = start(Intent(Intent.ACTION_VIEW, Uri.parse(url)), options)
 
-    private fun start(intent: Intent): Boolean = try {
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    private fun start(intent: Intent, options: Bundle?): Boolean = try {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options)
         true
     } catch (_: ActivityNotFoundException) {
         false

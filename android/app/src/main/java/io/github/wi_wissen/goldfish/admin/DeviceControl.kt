@@ -19,6 +19,9 @@ interface DeviceControl {
     /** An empty list removes the policy. */
     fun setFactoryResetAccounts(accounts: List<String>): FactoryResetProtection
 
+    /** From Android 13 on an app needs a permission for that. */
+    fun allowOwnNotifications()
+
     fun setAsHome(active: Boolean)
     fun setKeyguardDisabled(disabled: Boolean)
 
@@ -54,6 +57,10 @@ interface DeviceControl {
     /** Android's notice "Viewing full screen" would lie over the lock page and over the teacher's picture. */
     fun hideFullScreenNotice()
     fun isAccessibilityEnabled(): Boolean
+
+    /** A USB stick or memory card is in use at this moment. */
+    fun hasRemovableStorage(): Boolean
+    fun onStorageChanged(action: () -> Unit)
 
     /** Leads everything outside the school network into nothing. Waits until that is in force. */
     fun setInternetBlocked(blocked: Boolean): Boolean

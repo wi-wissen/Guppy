@@ -35,7 +35,7 @@ data class ScreenRule(
 
 /**
  * Kiosk, lock page and cover all use Android's lock task mode. This class keeps the wishes, tells
- * Android which apps and which buttons are allowed, and the visible activity enters or leaves the
+ * Android which apps and which buttons are allowed, and the home screen enters or leaves the
  * mode, because only an activity can (see [followScreenRule]).
  */
 class KioskController(
@@ -111,10 +111,7 @@ class KioskController(
     private fun update(next: ScreenRule) {
         // This app always stays on the list: Android closes the screens of an app it takes off.
         val packages = next.kiosk.orEmpty() + ownPackage
-        val features = when {
-            next.held || next.covered -> DevicePolicyManager.LOCK_TASK_FEATURE_NONE
-            else -> KIOSK_FEATURES
-        }
+        val features = if (next.held || next.covered) HELD_FEATURES else KIOSK_FEATURES
         try {
             control.setLockTask(packages, features)
         } catch (e: RuntimeException) {
@@ -126,8 +123,16 @@ class KioskController(
     companion object {
         const val MAX_MINUTES = 24 * 60
 
+        /**
+         * No button at all. The lock task mode must never touch Android's lock screen: right after the start it may
+         * still be up. Suppressed by the lock task mode, it would come back when that ends, although it is switched
+         * off (measured on Android 16). Where it is switched off, this flag changes nothing else.
+         */
+        const val HELD_FEATURES = DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD
+
         /** Home leads to the start screen, the power menu stays for switching off. */
-        const val KIOSK_FEATURES = DevicePolicyManager.LOCK_TASK_FEATURE_HOME or
+        const val KIOSK_FEATURES = HELD_FEATURES or
+            DevicePolicyManager.LOCK_TASK_FEATURE_HOME or
             DevicePolicyManager.LOCK_TASK_FEATURE_SYSTEM_INFO or
             DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS
     }
