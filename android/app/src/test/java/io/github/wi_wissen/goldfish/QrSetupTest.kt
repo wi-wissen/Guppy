@@ -39,13 +39,20 @@ class QrSetupTest {
     private val staged by lazy { SetupStore(folder.root.resolve("setup-qr"), testBox()) }
     private val config by lazy { ConfigStore(folder.root.resolve("config"), testBox()) }
     private var allFiles = true
+    private var helps = true
+    private val asked = mutableListOf<String>()
+    private val tablet = object : QrSetupFlow.Tablet {
+        override fun grantOwnRights() { asked += "rights" }
+        override val hasAllFiles get() = allFiles
+        override val helps get() = this@QrSetupTest.helps
+    }
     private var owner = true
     private var accepted = 0
 
     private fun flow(sealed: String) = QrSetupFlow(
         sealed, staged,
         SetupFinisher(staged, config, state, { SetupRights(owner, true, allFiles, true) }, { PasswordHash.create(it, 1000) }),
-        { allFiles },
+        tablet,
     ) { accepted++ }
 
     private val website = JSONObject(File("../../shared/qr-fixtures/sealed.json").readText())
@@ -95,6 +102,41 @@ class QrSetupTest {
         assertEquals(QrState.Done, flow.state.value)
         assertTrue(state.finished && state.resetsAtBoot)
         assertEquals(1, accepted)
+    }
+
+    @Test
+    fun `asks for the switch of the remote control, last`() = runBlocking {
+        allFiles = false
+        helps = false
+        val flow = flow(seal(mapOf("admin.json" to ADMIN_JSON)))
+        assertEquals("nothing before the setup code", emptyList<String>(), asked)
+        flow.enter(CODE, "07")
+        assertEquals(listOf("rights"), asked)
+        allFiles = true
+        flow.returned()
+        flow.returned()
+        assertEquals(QrState.Help("r204-07"), flow.state.value)
+        assertFalse(state.finished)
+        helps = true
+        flow.returned()
+        assertEquals(QrState.Done, flow.state.value)
+        assertEquals(1, accepted)
+    }
+
+    @Test
+    fun `the remote control can wait, and a teacher tablet does not need it`() = runBlocking {
+        helps = false
+        val teacher = flow(seal(mapOf("admin.json" to ADMIN_JSON), role = "teacher"))
+        teacher.skipHelp()
+        assertTrue("nothing to skip yet", teacher.state.value is QrState.Code)
+        teacher.enter(CODE, "00")
+        assertEquals(QrState.Done, teacher.state.value)
+        state.finished = false
+        val pupil = flow(seal(mapOf("admin.json" to ADMIN_JSON)))
+        pupil.enter(CODE, "07")
+        pupil.skipHelp()
+        assertEquals(QrState.Done, pupil.state.value)
+        assertTrue(state.finished)
     }
 
     @Test

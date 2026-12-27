@@ -2,6 +2,7 @@ package io.github.wi_wissen.goldfish.admin
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AppOpsManager
 import android.app.KeyguardManager
 import android.app.WallpaperManager
 import android.app.admin.DevicePolicyManager
@@ -21,6 +22,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Process
 import android.os.SystemClock
 import android.os.UserManager
 import android.os.storage.StorageManager
@@ -52,6 +54,21 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
 
     override fun isRestricted(key: String): Boolean =
         context.getSystemService(UserManager::class.java).hasUserRestriction(key)
+
+    override fun holds(right: OwnRight): Boolean = when (right) {
+        OwnRight.PICTURE -> context.getSystemService(AppOpsManager::class.java)
+            .unsafeCheckOpNoThrow(right.op, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
+        OwnRight.FILES -> Environment.isExternalStorageManager()
+        OwnRight.SETTINGS -> Settings.System.canWrite(context)
+    }
+
+    override fun grantOwn(right: OwnRight) {
+        // AppOpsService lets the owner of the device change the app-ops of its user. The method is a system API: not in
+        // the SDK, but on Google's list of interfaces every app may call ("sdk,system-api", Android 11 to 16).
+        AppOpsManager::class.java
+            .getMethod("setMode", String::class.java, Integer.TYPE, String::class.java, Integer.TYPE)
+            .invoke(context.getSystemService(AppOpsManager::class.java), right.op, Process.myUid(), context.packageName, AppOpsManager.MODE_ALLOWED)
+    }
 
     override fun setUserControlDisabled(packages: List<String>) =
         dpm.setUserControlDisabledPackages(admin, packages)
@@ -236,6 +253,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
 
     override fun enableAccessibility(): Boolean {
+        if (isAccessibilityEnabled()) return true // perhaps by hand, without the right to change it
         val services = enabledServices()
         val before = SERVICE in services
         val resolver = context.contentResolver

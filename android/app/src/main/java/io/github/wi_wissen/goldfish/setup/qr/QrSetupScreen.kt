@@ -5,6 +5,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +24,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +38,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -47,6 +51,8 @@ import io.github.wi_wissen.goldfish.R
 class QrActions(
     val enter: (code: String, number: String) -> Unit = { _, _ -> },
     val openFilesPage: () -> Unit = {},
+    val openHelpPage: () -> Unit = {},
+    val skipHelp: () -> Unit = {},
     val useUsb: () -> Unit = {},
 )
 
@@ -70,9 +76,10 @@ fun QrSetupScreen(state: QrState, actions: QrActions) {
                 when (state) {
                     is QrState.Code -> CodePage(state, code, { code = it }, number, { number = it }) { actions.enter(code, number) }
                     is QrState.Files -> FilesPage(state, actions.openFilesPage)
+                    is QrState.Help -> HelpPage(state, actions)
                     QrState.Done -> Texts(stringResource(R.string.qr_title), stringResource(R.string.qr_ending))
                 }
-                if (state is QrState.Files || state is QrState.Code && !state.busy) {
+                if (state is QrState.Files || state is QrState.Help || state is QrState.Code && !state.busy) {
                     TextButton(actions.useUsb) { Text(stringResource(R.string.qr_use_usb)) }
                 }
             }
@@ -142,6 +149,36 @@ private fun ColumnScope.CodePage(
     }
     Button(next, enabled = ready) {
         if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.qr_next))
+    }
+}
+
+@Composable
+private fun HelpPage(state: QrState.Help, actions: QrActions) {
+    Texts(stringResource(R.string.qr_help_title), stringResource(R.string.qr_help_text, state.name))
+    Text(stringResource(R.string.qr_help_how), textAlign = TextAlign.Center)
+    SwitchPicture()
+    Button(actions.openHelpPage) { Text(stringResource(R.string.qr_help_open)) }
+    TextButton(actions.skipHelp) { Text(stringResource(R.string.qr_help_skip)) }
+    Text(
+        stringResource(R.string.qr_help_without),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+        textAlign = TextAlign.Center,
+    )
+}
+
+/** What to look for on Android's page. Only a picture: nothing to touch, and nothing for a screen reader. */
+@Composable
+private fun SwitchPicture() {
+    Surface(
+        Modifier.fillMaxWidth().clearAndSetSemantics { },
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.accessibility_label), Modifier.weight(1f))
+            Switch(true, null)
+        }
     }
 }
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """A teacher for the emulator test: signs in with OpenSSH as Goldfish OS does and tries every command.
 
-    classroom.py KEY DEVICE TEST-APP [crash|monitor]     (called by run.sh; "adb forward tcp:47100 tcp:47100" must be set)
+    classroom.py KEY DEVICE TEST-APP [crash|monitor|help]     (called by run.sh; "adb forward tcp:47100 tcp:47100" must be set)
 
 "crash": only what happens to the internet block when the app dies.
+"help": only that somebody can watch and control, and what the teacher sees without the accessibility service.
 "monitor": only a second screen with a picture of its own, made by Android's developer options.
 Prints "ok" and "FAIL" lines as run.sh does. Only the standard library is needed.
 """
@@ -21,6 +22,7 @@ import time
 KEY, DEVICE, TEST_APP = sys.argv[1:4]
 CRASH = sys.argv[4:] == ["crash"]
 MONITOR = sys.argv[4:] == ["monitor"]
+HELP = sys.argv[4:] == ["help"]
 APP = "io.github.wi_wissen.goldfish"
 NOWHERE = "10.0.2.2:9"  # a light page that says that nobody answers
 
@@ -458,6 +460,35 @@ if CRASH:
         started = time.monotonic() + 1
         control.send(cmd="internet", on=True)
         crash_while_blocked()
+    sys.exit(0)
+
+
+def help_works():
+    check("the teacher is offered remote control", until(lambda: "control" in control.state.get("features", [])), control.state)
+    control.send(cmd="pictures", on=True)
+    check("an overview picture arrives", until(lambda: control.picture[:4] == b"RIFF", 30), control.state)
+    check("as a recording, not as single pictures", until(lambda: inside("recording"), 25))
+    view = View()
+    check("a large view with a picture", until(lambda: view.frame() > 5, 15))
+    windows = shell("dumpsys window windows")
+    check("\"Fernansicht aktiv\" stands above everything", "ACCESSIBILITY_OVERLAY" in windows or "ty=2032" in windows)
+    shell(f"am start -n {APP}/.E2eFieldActivity")
+    if check("the test page is open", until(lambda: on_top("E2eFieldActivity"))):
+        time.sleep(2)
+        view.tap(view.width // 2, int(view.height * 0.66))
+        check("a click arrives", until(lambda: inside("clicks") == 1), inside("clicks"))
+    view.process.kill()
+    shell("input keyevent HOME")
+
+
+if HELP:
+    help_works()
+    services = shell("settings get secure enabled_accessibility_services").strip()
+    shell("settings delete secure enabled_accessibility_services")
+    check("switched off, the teacher is no longer offered remote control", until(lambda: "control" not in control.state.get("features", ["control"])), control.state)
+    check("and nobody can watch unnoticed", control.becomes("picture", "none") and until(lambda: not inside("recording")), control.state)
+    shell(f"settings put secure enabled_accessibility_services {services}; settings put secure accessibility_enabled 1")
+    check("switched on again, it is back", until(lambda: "control" in control.state.get("features", [])), control.state)
     sys.exit(0)
 
 state = control.state

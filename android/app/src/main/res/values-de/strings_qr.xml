@@ -15,4 +15,10 @@
     <string name="qr_files_open">Einstellung öffnen</string>
     <string name="qr_use_usb">Stattdessen über USB einrichten</string>
     <string name="qr_ending">Einen Moment …</string>
+    <string name="qr_help_title">Fernsteuerung einschalten</string>
+    <string name="qr_help_text">%1$s ist fast fertig. Mit diesem Schalter kann die Lehrkraft auf dem Tablet zusehen und helfen. Das Tablet zeigt dabei immer an, dass jemand zusieht.</string>
+    <string name="qr_help_how">Auf der nächsten Seite „Guppy: Fernsteuerung“ antippen, den Schalter einschalten und „Zulassen“ wählen. Danach geht es hier von selbst weiter.</string>
+    <string name="qr_help_open">Öffnen</string>
+    <string name="qr_help_skip">Überspringen</string>
+    <string name="qr_help_without">Ohne den Schalter sieht die Lehrkraft kein Bild und kann nicht helfen. In der Geräte-Einrichtung lässt sich das nachholen.</string>
 </resources>

@@ -156,6 +156,8 @@ private fun ClassroomDevice.stateText(hasPicture: Boolean): Int? = when {
     connection == Connection.ASLEEP -> R.string.device_asleep
     connection == Connection.UNREACHABLE -> R.string.device_unreachable
     connection == Connection.CONNECTING -> R.string.device_connecting
+    // Without the accessibility service of the tablet there is no picture either.
+    Feature.CONTROL !in features -> R.string.control_off
     picture == PictureState.PRIVATE -> R.string.picture_private
     picture == PictureState.OFF -> R.string.picture_off
     picture == PictureState.PAUSED && hasPicture -> null

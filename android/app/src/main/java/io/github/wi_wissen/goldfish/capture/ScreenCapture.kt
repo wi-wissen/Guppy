@@ -22,8 +22,8 @@ import kotlinx.coroutines.withTimeout
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The recording of the screen with MediaProjection. The installer granted PROJECT_MEDIA, so
- * Android answers the permission intent at once and shows no question. A setup with a QR code cannot give that right.
+ * The recording of the screen with MediaProjection. With the app-op PROJECT_MEDIA, from the installer or taken as device
+ * owner ([io.github.wi_wissen.goldfish.admin.OwnRight]), Android answers the permission intent at once and asks nobody.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ScreenCapture(private val context: Context, private val isGranted: () -> Boolean) {

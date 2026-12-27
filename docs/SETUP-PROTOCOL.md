@@ -55,11 +55,28 @@ beside it, which is typed on each tablet together with the number:
 wallpaper. At most 256 KiB unpacked.
 
 `QrSetup.open` in `:config` reads it; `shared/qr-fixtures/` holds test data for both parts. The app asks for code and
-number in the activity for `ADMIN_POLICY_COMPLIANCE`, makes `device.json` itself, checks everything like a finish over
-USB, and grants what it can: the app-op `PROJECT_MEDIA` and `WRITE_SECURE_SETTINGS` need ADB, so screen pictures and
-remote control may be missing after a QR setup. The access to all files (`MANAGE_EXTERNAL_STORAGE`) is an app-op too,
-which no app can give itself, not even as device owner: the app has to open Android's page for it before it finishes,
-and must not finish without it, because the reset could not delete downloads and photos. Google Play Protect blocks apps that are not on Google's list.
+number in the activity for `ADMIN_POLICY_COMPLIANCE`, makes `device.json` itself and checks everything like a finish
+over USB. Fields of the bundle that it does not know are ignored ([KNOX.md](KNOX.md)).
+
+There is no shell in this setup, so the app takes the rights itself:
+
+| Right | How |
+| --- | --- |
+| `PROJECT_MEDIA`, `MANAGE_EXTERNAL_STORAGE`, `WRITE_SETTINGS` | The device owner sets these app-ops for itself with `AppOpsManager.setMode(String, …)`, reads them back, and does so again at every start and in the device test. Nothing but these three, only for its own package |
+| accessibility service | A person: the app opens Android's list, there "Guppy: remote control", the switch, "Allow". The app comes back by itself. The step can be skipped |
+| `WRITE_SECURE_SETTINGS` | Not available: `setPermissionGrantState` refuses it. Guppy therefore cannot turn its accessibility service on again after somebody has turned it off |
+
+`setMode` is a system API: not in the SDK, but on Google's list of interfaces any app may call (`sdk,system-api` for
+Android 11 to 16; no list for 17 was found), and `AppOpsService` lets the device owner in. A manufacturer or a later
+version may refuse it. Then the app opens Android's page for the access to all files and does not finish without it,
+because the reset could not delete downloads and photos. A missing `PROJECT_MEDIA` leaves one picture a second.
+
+Without the accessibility service the tablet cannot show "Fernansicht aktiv", so it sends no picture at all, and
+`control` is missing in `features` of the classroom protocol. Google Play Protect blocks apps that are not on Google's
+list ([PLAY-PROTECT.md](PLAY-PROTECT.md)).
+
+A list of serial numbers, so that nobody has to type the number, is not part of the code: with 200 tablets the QR code
+would need 3,400 to 3,800 bytes, and it holds 2,900 (measured; 30 tablets: 1,400 to 1,900).
 
 ## Status
 

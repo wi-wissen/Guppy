@@ -261,6 +261,8 @@ class AdminActivity : ComponentActivity() {
 
         /** Opens the page of Android on which the admin can give the right. */
         override fun askRight(right: MissingRight) {
+            graph.openSettingsForAdmin()
+            if (right == MissingRight.INPUT) graph.returnWhenHelpIsOn()
             startActivity(
                 when (right) {
                     MissingRight.FILES -> Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", packageName, null))
