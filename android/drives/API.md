@@ -35,6 +35,9 @@ session.abort()                   // at once: drives locked by the teacher, or t
 - SMB is always signed, and encrypted where the server can. A session as guest counts as a refused sign-in.
 - A file is stored completely or not at all: SMB writes `.~guppy-<uuid>` and renames it, WebDAV sends one PUT
   with its length and `If-Match` or `If-None-Match`.
+- Deleting a folder never deletes what a link in it points to. Of a Windows junction or symbolic link only the link
+  goes. Samba shows a symbolic link as a plain folder; it is known by the numbers of the folders, and deleting it is
+  `DENIED` while its target is not empty, as is deleting a folder that such a link beside it points to.
 - WebDAV signs in with Basic and follows redirects on the same server only, so the password goes nowhere else.
   `dav://` sends it readable for everyone in the network, as in Goldfish OS. Show a hint at the sign-in when a
   drive of the chosen service has `url.startsWith("dav:")`; the installer warns too. On Android, `dav://` also needs
