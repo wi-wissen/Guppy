@@ -162,9 +162,13 @@ plug()
 if not check("a stick is usable", until(lambda: stick() == "mounted", 30), shell("sm list-disks; sm list-volumes")):
     note("the rest about sticks cannot be tested on this image")
 else:
-    block("storage", True)
-    check("a stick that is in is no longer usable", until(lambda: stick() != "mounted", 10), shell("sm list-volumes"))
+    teacher.send(cmd="storage", on=True)
+    time.sleep(5)
+    # Android refuses a stick only at the moment it comes, and no app can take one out.
+    check("a stick that is in is not usable, or the tablet does not claim the block", stick() != "mounted" or not teacher.state.get("storage"),
+          (stick(), teacher.state))
     unplug()
+    check("without it the block is in force", teacher.becomes("storage", True), teacher.state)
     plug()
     time.sleep(8)
     check("and one that comes now is not either", stick() != "mounted", shell("sm list-volumes"))
