@@ -11,6 +11,7 @@ settings are the files in DIRECTORY/config, the switches DIRECTORY/state/setting
 """
 
 import errno
+import faulthandler
 import importlib.machinery
 import importlib.util
 import json
@@ -115,14 +116,21 @@ service.Server, service.Server4 = no_ipv6, OneAddress
 service.log = gsa.log = gsc.log = lambda text: print(text, file=sys.stderr, flush=True)
 socket_name = mock.patch.object(service.socket, "gethostname", lambda: name)
 socket_name.start()
+# The server listens some time before it answers. Whoever asks again and again meanwhile fills its queue, and then the
+# test itself does not get through. So: one connection that waits. If it takes long, server.log says where it hangs.
+faulthandler.dump_traceback_later(10, repeat=True)
 with mock.patch.object(service.signal, "signal"):
     threading.Thread(target=service.serve, daemon=True).start()
-    for _ in range(100):
+    end = time.monotonic() + 120
+    while True:
         try:
-            gs.fetch_certificate(address, timeout=1)
+            gs.fetch_certificate(address, timeout=60)
             break
-        except gs.ServerError:
+        except gs.ServerError as error:
+            if time.monotonic() > end:
+                sys.exit(f"The server does not answer: {error}")
             time.sleep(0.1)
+faulthandler.cancel_dump_traceback_later()
 fingerprint = (state / "fingerprint").read_text().strip()
 print(json.dumps({"fingerprint": fingerprint, "code": gs.short_code(fingerprint), "admin_password": ADMIN_PASSWORD,
                   "people": people}), flush=True)
