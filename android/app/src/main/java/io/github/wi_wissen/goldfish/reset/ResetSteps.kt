@@ -104,26 +104,32 @@ class SharedStorage(
     suspend fun empty(): List<String> = withContext(Dispatchers.IO) {
         // After the start the storage appears a little later than the start screen.
         if (withTimeoutOrNull(mountTimeoutMs) { while (!isReady()) delay(250); true } == null) return@withContext listOf("no access")
-        val deleted = mutableSetOf<Path>()
-        var reasons = deleteAll(deleted)
-        var left = leftOver(emptySet())
-        for ((round, pause) in pauses.withIndex()) {
+        val before = HashMap<Path, Before>()
+        var reasons = deleteAll(before)
+        var left = leftOver(before)
+        for (pause in pauses) {
             if (left == 0) break
             Log.w("Guppy", "storage: $left left, $reasons")
             delay(pause)
-            reasons = deleteAll(deleted)
-            left = leftOver(if (round < STRICT_ROUNDS) emptySet() else deleted)
+            reasons = deleteAll(before)
+            left = leftOver(before)
         }
         STANDARD_FOLDERS.forEach { File(root, it).mkdirs() }
-        if (left == 0) emptyList() else listOf("$left files $reasons")
+        if (left == 0) emptyList() else listOf("$left left $reasons")
     }
 
-    private fun deleteAll(deleted: MutableSet<Path>): Map<String, Int> {
+    /** The time of a file as it was found, and when it was deleted (0: not yet). */
+    private class Before(val modified: Long) {
+        var deleted = 0L
+    }
+
+    private fun deleteAll(before: MutableMap<Path, Before>): Map<String, Int> {
         val reasons = sortedMapOf<String, Int>()
         visit { path, problem ->
             val failure = problem ?: try {
+                val known = before[path]?.takeUnless { isNew(path, it) } ?: Before(modified(path)).also { before[path] = it }
                 remove(path)
-                deleted.add(path)
+                known.deleted = System.currentTimeMillis()
                 null
             } catch (_: NoSuchFileException) {
                 null
@@ -140,14 +146,27 @@ class SharedStorage(
     }
 
     /**
-     * Files that were there before and what cannot be looked into. A file that was deleted and is there again was
-     * made anew by an app that is running; an empty folder says nothing about anybody.
+     * What was there before, folders too, because their names can say something, and what cannot be looked into.
+     * Whether deleting has worked is not asked, only what is there.
      */
-    private fun leftOver(deleted: Set<Path>): Int {
+    private fun leftOver(before: Map<Path, Before>): Int {
         var count = 0
-        visit { path, problem -> if (problem != null || path !in deleted && !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) count++ }
+        visit { path, problem ->
+            val standard = path.parent == root.toPath() && path.fileName.toString() in SYSTEM_FOLDERS && Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)
+            if (problem != null || !standard && before[path]?.let { isNew(path, it) } != true) count++
+        }
         return count
     }
+
+    /** Only the time proves that a running app has made it anew: later than our deletion, and not the one from before. */
+    private fun isNew(path: Path, before: Before): Boolean = try {
+        val now = modified(path)
+        before.deleted > 0 && now > before.deleted && now != before.modified
+    } catch (_: IOException) {
+        false
+    }
+
+    private fun modified(path: Path) = Files.getLastModifiedTime(path, LinkOption.NOFOLLOW_LINKS).toMillis()
 
     /** Files before their folders. Does not follow links. */
     private fun visit(action: (Path, IOException?) -> Unit) {
@@ -173,9 +192,13 @@ class SharedStorage(
     }
 
     companion object {
-        private const val STRICT_ROUNDS = 2
         private const val MOUNT_TIMEOUT_MS = 90_000L
         private val PAUSES_MS = listOf(500L, 1_000L, 2_000L, 4_000L, 8_000L, 8_000L, 8_000L, 8_000L)
+        /** Android makes them again by itself. */
+        private val SYSTEM_FOLDERS = setOf(
+            "Alarms", "Audiobooks", "DCIM", "Documents", "Download", "Movies", "Music", "Notifications", "Pictures", "Podcasts", "Recordings",
+            "Ringtones",
+        )
         val STANDARD_FOLDERS = listOf(
             Environment.DIRECTORY_DOWNLOADS,
             Environment.DIRECTORY_PICTURES,

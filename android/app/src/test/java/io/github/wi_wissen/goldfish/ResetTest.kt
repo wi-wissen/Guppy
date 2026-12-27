@@ -39,6 +39,7 @@ import java.io.IOException
 import java.nio.file.AccessDeniedException
 import java.nio.file.FileSystemException
 import java.nio.file.Files
+import kotlin.concurrent.thread
 
 @RunWith(AndroidJUnit4::class)
 class ResetTest {
@@ -251,7 +252,12 @@ class ResetTest {
         assertEquals(listOf("wallpaper null", "brightness 60", "volume 30", "wifi School"), device.calls)
     }
 
-    private val short = List(8) { 1L }
+    private val short = List(8) { 20L }
+
+    private fun until(condition: () -> Boolean) {
+        repeat(200) { if (condition()) return else Thread.sleep(10) }
+        assertTrue(condition())
+    }
 
     private fun pupilsFiles() = folder.newFolder("sdcard").also { root ->
         repeat(20) { File(root, "Pictures/$it").mkdirs(); File(root, "Pictures/$it/a.jpg").writeText("x") }
@@ -270,18 +276,34 @@ class ResetTest {
     fun `storage that never gets empty is reported without names`() = runBlocking {
         val root = pupilsFiles()
         val storage = SharedStorage(root, short, remove = { if (it.endsWith("a.jpg")) throw AccessDeniedException("$it") else Files.delete(it) }) { true }
-        assertEquals(listOf("20 files {AccessDeniedException=20}"), storage.empty())
-        assertEquals(listOf("1 files {IOException=1}"), SharedStorage(File(root, "gone"), short) { true }.empty())
+        assertEquals(listOf("40 left {AccessDeniedException=20}"), storage.empty())
+        assertEquals(listOf("1 left {IOException=1}"), SharedStorage(File(root, "gone"), short) { true }.empty())
         assertEquals("no access", listOf("no access"), SharedStorage(root, short, mountTimeoutMs = 10) { false }.empty())
+    }
+
+    @Test
+    fun `nobody believes a deletion that has done nothing`() = runBlocking {
+        val root = pupilsFiles()
+        assertEquals(listOf("40 left {}"), SharedStorage(root, short, remove = {}) { true }.empty())
+        File(root, "Pictures/0/a.jpg").setLastModified(System.currentTimeMillis() + 86_400_000)
+        assertEquals("a time in the future proves nothing", listOf("40 left {}"), SharedStorage(root, short, remove = {}) { true }.empty())
+    }
+
+    @Test
+    fun `a folder with a name of its own counts`() = runBlocking {
+        val root = folder.newFolder("sdcard")
+        File(root, "Bewerbung Max Muster").mkdirs()
+        val storage = SharedStorage(root, short, remove = { throw AccessDeniedException("$it") }) { true }
+        assertEquals(listOf("1 left {AccessDeniedException=1}"), storage.empty())
     }
 
     @Test
     fun `an app that writes its own file again does not close the tablet`() = runBlocking {
         val root = pupilsFiles()
         val log = File(root, "Android/media/org.example/log.txt").apply { parentFile!!.mkdirs(); writeText("x") }
-        val storage = SharedStorage(root, short, remove = { Files.delete(it); if (it == log.toPath()) log.writeText("new") }) { true }
+        val storage = SharedStorage(root, short, remove = { Files.delete(it); if (it == log.toPath()) thread { Thread.sleep(3); log.writeText("new") }.let { } }) { true }
         assertEquals(emptyList<String>(), storage.empty())
-        assertTrue(log.isFile)
+        until { log.isFile }
     }
 
     @Test
