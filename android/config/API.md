@@ -73,6 +73,9 @@ when (val result = QrSetup.open(extras.getString("guppy"), typedCode)) {   // ab
 The format is in `docs/SETUP-PROTOCOL.md`. `AccountLook` and `GuppyLook` read and write the
 appearance of a person, `.goldfish.json` and `.guppy.json`; the formats are in `shared/look-fixtures/README.md`.
 
+`HomeLayout.toJson` writes the value of `home`, and its `fingerprint` changes only with the content. `Arrangement` is what a tablet hands to
+the editor of the website (`docs/SETUP-PROTOCOL.md`), with examples in `shared/home-fixtures`.
+
 ## Models
 
 ```kotlin
