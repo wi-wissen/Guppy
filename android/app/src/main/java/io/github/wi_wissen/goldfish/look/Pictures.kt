@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
+import android.util.Log
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -129,7 +130,8 @@ class Pictures(private val context: Context) {
                     open(picture, dark).use { input -> file.outputStream().use(input::copyTo) }
                 }
             }
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            Log.w("Guppy", "wallpaper not unpacked: ${e.javaClass.simpleName}")
             null
         }
     }

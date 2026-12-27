@@ -167,7 +167,7 @@ if check("sign-in", answer == "ok", answer):
     check("appearance of the person", hook("look") == "DARK beach", hook("look"))
     until(lambda: "beach" in hook("theme"))
     before = hook("theme")
-    check("the picture of the person is behind the apps too", "beach" in before, before)
+    check("the picture of the person is behind the apps too", "beach" in before, "beach" in before or before + "\n" + hook("look_state"))
     # Chosen on the tablet: a picture that Goldfish OS does not know.
     # On the page itself, as people do: Android takes over the colours at once only from the app in front.
     hook("settings")
