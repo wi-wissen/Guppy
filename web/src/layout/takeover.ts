@@ -66,7 +66,7 @@ function readNames(value: Json | undefined): Map<string, string> {
   const names = new Map<string, string>();
   if (!(value instanceof Map)) return names;
   for (const [key, name] of value) {
-    const text = typeof name === "string" ? strip(name.replace(/[\p{Cc}\p{Cf}]/gu, " ")).slice(0, MAX_LABEL) : "";
+    const text = typeof name === "string" ? [...strip(name.replace(/[\p{Cc}\p{Cf}]/gu, " "))].slice(0, MAX_LABEL).join("") : "";
     if (text) names.set(key, text);
   }
   return names;

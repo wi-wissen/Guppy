@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { APP } from "../src/config/checks";
 import { emptyLayout, itemKey, type Layout } from "../src/layout/model";
@@ -50,6 +51,20 @@ describe("what a tablet hands out", () => {
     expect(code(file({ version: 1, home: { dock: ["a.b", "a.c", "a.d", "a.e", "a.f"] } }))).not.toBe("read");
     // The address of a person must not come back in a message.
     expect(JSON.stringify(readArrangement(file({ version: 1, home: { grid: ["https://user:secret@example.org"] } })))).not.toContain("secret");
+  });
+});
+
+describe("the shared examples", () => {
+  const { cases } = JSON.parse(readFileSync(new URL("../../shared/home-fixtures/arrangements.json", import.meta.url), "utf8")) as {
+    cases: {
+      name: string; text: string; home: { dock: string[]; grid: Arrangement["grid"]; all_apps: boolean } | null;
+      said: Record<string, string>; missing: string[];
+    }[];
+  };
+  it.each(cases)("$name", ({ text, home, said, missing }) => {
+    expect(readArrangement(new TextEncoder().encode(text))).toEqual({
+      found: home && found({ dock: home.dock, grid: home.grid, allApps: home.all_apps }, { names: new Map(Object.entries(said)), notInstalled: missing }),
+    });
   });
 });
 
