@@ -26,6 +26,8 @@ check() { local name=$1; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else b
 explain() {
     sh_ dumpsys activity activities | grep -E -A2 'ResumedActivity|mLockTaskModeTasks' | grep -v rootWasReset | head -9 | sed 's/^ */      | /'
     sh_ "logcat -d -v time -s Guppy:* GuppyE2e:* AndroidRuntime:E ActivityTaskManager:I LockTaskController:* MediaProjectionManagerService:* MediaProjectionPermissionActivity:* ActivityManager:I" | grep -vE "ActivityManager.*(Start proc|Background|Slow|START|Flag|Displayed)" | grep -vE "beginning of" | grep -vE 'ProcessObserver|frozen apps|E2eReceiver|BIND_PLAY' | tail -60 | cut -c1-260 | sed 's/^/      > /'
+    # Which page Android opened and closed, and why.
+    sh_ "logcat -b events -d -v time | grep -E 'wm_(create|finish|destroy|new_intent|task_created|task_removed)' | grep -E '$APP|wm_task'" | tail -25 | cut -c1-220 | sed 's/^/      % /'
 }
 # has <name> <text> <regular expression>
 has() { if grep -Eq -- "$3" <<<"$2"; then ok "$1"; else bad "$1" "no match for /$3/ in: $(head -c 600 <<<"$2")"; fi; }
