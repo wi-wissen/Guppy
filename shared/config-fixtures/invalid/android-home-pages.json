@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "home": {
+    "dock": ["org.example.a"],
+    "pages": [
+      ["org.example.b", { "folder": "Mathe", "items": ["org.example.c"] }],
+      ["org.example.a"],
+      [],
+      "org.example.d",
+      [{ "folder": " mathe ", "items": ["org.example.e"] }],
+      [["org.example.f"]]
+    ]
+  }
+}

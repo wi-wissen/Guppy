@@ -162,13 +162,21 @@ public data class AndroidConfig(
  * (it has "://"; compare with [WebAddress.key]). What is not there or not allowed on a tablet is left out there.
  */
 public data class HomeLayout(
-    val dock: List<String> = emptyList(),
-    /** In this order; the pages fill by themselves. */
-    val grid: List<HomeEntry> = emptyList(),
+    val dock: List<String>,
+    /** In this order, without gaps. What does not fit on a page goes on in one of its own right after it. */
+    val pages: List<List<HomeEntry>>,
     /** False: only what stands here can be opened. */
-    val allApps: Boolean = true,
+    val allApps: Boolean,
+    /** False: the school gave one list ("grid"), which every tablet breaks into pages where its screen ends. */
+    val hasPages: Boolean,
 ) {
-    /** Everything on the start screen in its order: the dock, then the grid with what is in the folders. */
+    public constructor(dock: List<String> = emptyList(), grid: List<HomeEntry> = emptyList(), allApps: Boolean = true) :
+        this(dock, if (grid.isEmpty()) emptyList() else listOf(grid), allApps, hasPages = false)
+
+    /** All pages one after the other. */
+    val grid: List<HomeEntry> get() = pages.flatten()
+
+    /** Everything on the start screen in its order: the dock, then the pages with what is in the folders. */
     val items: List<String>
         get() = dock + grid.flatMap {
             when (it) {
@@ -176,6 +184,7 @@ public data class HomeLayout(
                 is HomeEntry.Folder -> it.items
             }
         }
+
 }
 
 public sealed interface HomeEntry {

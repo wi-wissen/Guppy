@@ -166,8 +166,9 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `desktop_mode` | `true` or `false` |
 | `home.dock` | at most 4 items. "Klassenraum" and "Meine Dateien" stand in front of them by themselves |
 | `home.grid` | at most 200 items or folders, in the order of the screen; pages fill by themselves |
+| `home.pages` | the same as pages: at most 20 lists of items and folders, none empty, at most 200 entries together. Without gaps; what does not fit on a screen goes on in a page of its own right after it. If it stands beside `grid`, `pages` counts; each of the two is checked by itself together with `dock` |
 | `home.grid[].folder`, `.items` | name of the folder, and 1 to 200 items; no folder in a folder |
-| `home.all_apps` | `true` (default) or `false`: nothing but `dock` and `grid` can be opened, so they must not both be empty |
+| `home.all_apps` | `true` (default) or `false`: nothing but `dock` and `pages` (or `grid`) can be opened, so they must not both be empty |
 | `app_sets` | at most 100 sets for a teacher to choose from |
 | `app_sets[].name`, `.items` | name of the set, and 1 to 200 items |
 

@@ -6,14 +6,18 @@ import java.security.MessageDigest
 /** The value of "home" in android.json, one entry per line. The same layout always gives the same text. */
 public fun HomeLayout.toJson(): String {
     fun list(items: List<String>) = items.joinToString(", ", "[", "]")
-    val rows = grid.map {
-        when (it) {
+    fun rows(entries: List<HomeEntry>, indent: String) = entries.joinToString(",\n") {
+        indent + when (it) {
             is HomeEntry.Item -> jsonText(it.item)
             is HomeEntry.Folder -> "{ \"folder\": ${jsonText(it.name)}, \"items\": ${list(it.items.map(::jsonText))} }"
         }
     }
-    val pages = if (rows.isEmpty()) "[]" else rows.joinToString(",\n", "[\n", "\n    ]") { "      $it" }
-    return "{\n    \"dock\": ${list(dock.map(::jsonText))},\n    \"grid\": $pages,\n    \"all_apps\": $allApps\n  }"
+    val where = when {
+        hasPages -> "\"pages\": [\n" + pages.joinToString(",\n") { "      [\n${rows(it, "        ")}\n      ]" } + "\n    ]"
+        pages.isEmpty() -> "\"grid\": []"
+        else -> "\"grid\": [\n${rows(grid, "      ")}\n    ]"
+    }
+    return "{\n    \"dock\": ${list(dock.map(::jsonText))},\n    $where,\n    \"all_apps\": $allApps\n  }"
 }
 
 /** Changes only with the content, not with how a file is written. */
