@@ -33,7 +33,7 @@ const failures: Record<FailureCode, Advice> = {
   refusedFiles: ["The tablet refused files of the configuration.", "Correct the files, load them again and start over."],
   leftoverFiles: ["Files of an earlier attempt are still on the tablet.", "Add these files as well, or reset the tablet."],
   notStored: ["Files did not arrive on the tablet.", "Unlock the screen and try again."],
-  alreadyFinished: ["This tablet has already been set up.", "Name, Wi-Fi and kiosk can be changed in “Device setup” on the tablet. For a new start, remove it from the management there."],
+  alreadyFinished: ["This tablet has already been set up.", "Name, Wi-Fi and “Only certain apps” can be changed in “Device setup” on the tablet. For a new start, remove it from the management there."],
   refused: ["The tablet cannot finish the setup.", "The reasons are listed below."],
   internal: ["Something went wrong on this page.", "Try again. If it stays this way, please report it."],
 };
@@ -134,7 +134,7 @@ const en = {
     fileNames: {
       "device.json": "Room, number and role", "admin.json": "Admin password", "network.json": "Wi-Fi",
       "classroom.json": "School key", "netdrives.json": "Network drives", "desktop.json": "Bookmarks and wallpaper",
-      "server.json": "School server", "android.json": "Apps and kiosk",
+      "server.json": "School server", "android.json": "Apps and start screen",
     },
     picture: "Wallpaper",
     pictureUnused: "A picture is used only if desktop.json names it as “wallpaper”.",
@@ -218,7 +218,7 @@ const en = {
     howTitle: "Add the dark design",
     howLead: "After a setup with a QR code there is no dark design. It can be added over USB, without a new setup:",
     how: [
-      "On the tablet, open “Device setup” and turn on “Allow USB debugging”. If a kiosk is on, end it there first.",
+      "On the tablet, open “Device setup” and turn on “Allow USB debugging”. If “Only certain apps” is on, turn it off there first.",
       "Connect the cable, open the page “Set up a tablet” and click “Connect tablet”.",
       "Tap “Allow” on the tablet, without the tick at “Always allow from this computer”.",
       "Click “Add missing rights”. The tablet restarts.",

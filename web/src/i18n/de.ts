@@ -78,7 +78,7 @@ const de: Texts = {
     fileNames: {
       "device.json": "Raum, Nummer und Rolle", "admin.json": "Admin-Passwort", "network.json": "WLAN",
       "classroom.json": "Schulschlüssel", "netdrives.json": "Netzlaufwerke", "desktop.json": "Lesezeichen und Hintergrundbild",
-      "server.json": "Schulserver", "android.json": "Apps und Kiosk",
+      "server.json": "Schulserver", "android.json": "Apps und Startbildschirm",
     },
     picture: "Hintergrundbild",
     pictureUnused: "Ein Bild wird nur verwendet, wenn desktop.json es als „wallpaper“ nennt.",
@@ -173,7 +173,7 @@ const de: Texts = {
       refusedFiles: ["Das Tablet hat Dateien der Konfiguration abgelehnt.", "Die Dateien korrigieren, neu laden und noch einmal beginnen."],
       leftoverFiles: ["Auf dem Tablet liegen noch Dateien eines früheren Versuchs.", "Diese Dateien auch hinzufügen oder das Tablet zurücksetzen."],
       notStored: ["Dateien sind nicht auf dem Tablet angekommen.", "Bildschirm entsperren und erneut versuchen."],
-      alreadyFinished: ["Dieses Tablet ist schon eingerichtet.", "Name, WLAN und Kiosk lassen sich in der „Geräte-Einrichtung“ am Tablet ändern. Für einen Neubeginn es dort aus der Verwaltung entfernen."],
+      alreadyFinished: ["Dieses Tablet ist schon eingerichtet.", "Name, WLAN und „Nur bestimmte Apps“ lassen sich in der „Geräte-Einrichtung“ am Tablet ändern. Für einen Neubeginn es dort aus der Verwaltung entfernen."],
       refused: ["Das Tablet kann die Einrichtung nicht abschließen.", "Die Gründe stehen darunter."],
       internal: ["Auf dieser Seite ist etwas schiefgegangen.", "Erneut versuchen. Bleibt es dabei, bitte melden."],
     },
@@ -206,7 +206,7 @@ const de: Texts = {
     howTitle: "Dunkles Design nachrüsten",
     howLead: "Nach der Einrichtung mit QR-Code gibt es kein dunkles Design. Es lässt sich über USB nachrüsten, ohne das Tablet neu einzurichten:",
     how: [
-      "Am Tablet die „Geräte-Einrichtung“ öffnen und „USB-Debugging erlauben“ einschalten. Läuft ein Kiosk, ihn dort vorher beenden.",
+      "Am Tablet die „Geräte-Einrichtung“ öffnen und „USB-Debugging erlauben“ einschalten. Ist dort „Nur bestimmte Apps“ eingeschaltet, vorher ausschalten.",
       "Das Kabel anstecken, die Seite „Tablet einrichten“ öffnen und „Tablet verbinden“ anklicken.",
       "Am Tablet „Zulassen“ antippen, ohne Haken bei „Von diesem Computer immer zulassen“.",
       "„Fehlende Rechte ergänzen“ anklicken. Das Tablet startet neu.",
