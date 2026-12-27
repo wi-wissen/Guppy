@@ -11,7 +11,6 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
-import android.net.Uri
 import android.os.Bundle
 import android.view.Display
 import android.view.WindowManager
@@ -34,20 +33,13 @@ import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
-import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.Style
-import io.github.wi_wissen.goldfish.config.WebAddress
 import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.files.settled
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.kiosk.isPinned
-import io.github.wi_wissen.goldfish.look.AppIcon
-import io.github.wi_wissen.goldfish.look.AppIcons
-import io.github.wi_wissen.goldfish.look.letterPicture
-import io.github.wi_wissen.goldfish.notices.NoticeListener
-import io.github.wi_wissen.goldfish.notices.Notices
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
@@ -61,13 +53,10 @@ import io.github.wi_wissen.goldfish.ui.ShownScreen
 import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
-import io.github.wi_wissen.goldfish.ui.StartTile
 import io.github.wi_wissen.goldfish.ui.StuckScreen
 import io.github.wi_wissen.goldfish.ui.SwitchesScreen
 import io.github.wi_wissen.goldfish.ui.actions
-import io.github.wi_wissen.goldfish.ui.clockTime
 import io.github.wi_wissen.goldfish.ui.hideSystemBars
-import io.github.wi_wissen.goldfish.ui.longDate
 import io.github.wi_wissen.goldfish.ui.showSystemBars
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -363,54 +352,10 @@ open class HomeActivity : ComponentActivity() {
         val settings = graph.config.settings() ?: return@withContext Page.Broken
         val missing = graph.switches.check()
         if (missing.isNotEmpty()) return@withContext Page.Switches(settings.device.name, missing)
-        val rule = graph.kiosk.screen.value
-        val kiosk = rule.kiosk
-        val shortcuts = if (kiosk == null) graph.shortcuts.all() else emptyMap()
-        val apps = graph.catalog.startApps(
-            first = kiosk?.toList() ?: settings.android.apps.map { it.packageName },
-            only = kiosk != null,
-        )
-        val teacher = settings.device.role == DeviceRole.TEACHER
-        // The start page itself may be what a kiosk allows. It keeps its folders then.
-        val home = settings.android.home?.takeIf { kiosk == null || kiosk == it.items.toSet() }
-        val allApps = home?.allApps != false || teacher
-        val named = home?.items?.mapTo(HashSet(), WebAddress::key).orEmpty()
-        Page.Start(
-            StartState(
-                deviceName = settings.device.name,
-                teacher = teacher,
-                time = clockTime(this@HomeActivity),
-                date = longDate(),
-                apps = apps.filter { allApps || it.packageName in named }.map { app ->
-                    val icon = icons.getOrPut(app.packageName) { maker.of(app.packageName, app.icon) }
-                    StartTile(app.packageName, app.label, icon, shortcuts[app.packageName].orEmpty())
-                },
-                bookmarks = if (kiosk != null) emptyList() else settings.desktop?.bookmarks.orEmpty().filter { allApps || WebAddress.key(it.url) in named }.map { page ->
-                    val host = Uri.parse(page.url).host.orEmpty()
-                    StartTile(page.url, page.title, icons.getOrPut("${page.url} ${page.title}") { maker.of(host, letterPicture(resources, page.title, host)) })
-                },
-                kiosk = kiosk != null,
-                home = home,
-                allApps = allApps,
-                kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
-                lockMissing = teacher && !graph.control.isScreenLockSet,
-                helpMissing = !graph.control.isAccessibilityEnabled(),
-                noticesMissing = Notices.allowedApps(settings).isNotEmpty() && !NoticeListener.isAccessGranted(this@HomeActivity),
-                classroom = graph.teacher.isAvailable,
-                files = graph.files.services.isNotEmpty(),
-                user = graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,
-                pinned = if (kiosk != null) apps.size else settings.android.apps.size.coerceIn(3, 8),
-                blocks = graph.blocks.active.value,
-                settings = kiosk == null,
-                canBeDark = graph.control.canSetNight,
-                browser = graph.catalog.browsers().firstOrNull(),
-                first = settings.android.apps.count { own -> apps.any { it.packageName == own.packageName } },
-            ),
-        )
+        Page.Start(tiles.state(settings))
     }
 
-    private val maker by lazy { AppIcons(applicationContext) }
-    private val icons = mutableMapOf<String, AppIcon>()
+    private val tiles by lazy { StartTiles(this) }
 
     private companion object {
         const val REPAIR_MS = 10_000L

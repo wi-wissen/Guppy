@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -17,11 +18,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -34,11 +40,11 @@ import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.config.Problem
 import io.github.wi_wissen.goldfish.devicetest.TestItem
-import io.github.wi_wissen.goldfish.look.AppIcons
-import io.github.wi_wissen.goldfish.look.letterPicture
+import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.server.Peer
 import io.github.wi_wissen.goldfish.server.ServerException
 import io.github.wi_wissen.goldfish.server.text
+import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.setup.arrangement
 import io.github.wi_wissen.goldfish.store.AdminAuth
 import io.github.wi_wissen.goldfish.store.Arranged
@@ -47,16 +53,16 @@ import io.github.wi_wissen.goldfish.ui.AdminScreen
 import io.github.wi_wissen.goldfish.ui.AdminState
 import io.github.wi_wissen.goldfish.ui.AppRow
 import io.github.wi_wissen.goldfish.ui.ArrangeActions
-import io.github.wi_wissen.goldfish.ui.ArrangeScreen
-import io.github.wi_wissen.goldfish.ui.ArrangeState
+import io.github.wi_wissen.goldfish.ui.Arranger
 import io.github.wi_wissen.goldfish.ui.KioskChoice
+import io.github.wi_wissen.goldfish.ui.LocalArranger
 import io.github.wi_wissen.goldfish.ui.LoginMessage
 import io.github.wi_wissen.goldfish.ui.LoginScreen
-import io.github.wi_wissen.goldfish.notices.NoticeListener
-import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.ui.MissingRight
 import io.github.wi_wissen.goldfish.ui.ServerView
-import io.github.wi_wissen.goldfish.ui.StartTile
+import io.github.wi_wissen.goldfish.ui.StartActions
+import io.github.wi_wissen.goldfish.ui.StartScreen
+import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.beginning
 import io.github.wi_wissen.goldfish.ui.clockTime
 import io.github.wi_wissen.goldfish.ui.dateAndTime
@@ -107,7 +113,7 @@ class AdminActivity : ComponentActivity() {
         close()
     }
 
-    private val arranging = MutableStateFlow<ArrangeState?>(null)
+    private val arranging = MutableStateFlow<Arranging?>(null)
 
     /** What is not finished when somebody else takes over the screen. */
     private var unfinished: HomeLayout? = null
@@ -183,10 +189,23 @@ class AdminActivity : ComponentActivity() {
         unregisterReceiver(screenOff)
     }
 
+    private class Arranging(val state: StartState, val begun: HomeLayout, val byHand: Boolean, val isDraft: Boolean)
+
+    /** The start screen itself, on which now things can be moved. */
     @androidx.compose.runtime.Composable
-    private fun Arrange(held: ArrangeState) {
+    private fun Arrange(held: Arranging) {
         val look by graph.look.current.collectAsStateWithLifecycle()
         val run = rememberAction()
+        val scope = rememberCoroutineScope()
+        val folder = stringResource(R.string.arrange_new_folder)
+        // A turned tablet has other pages. Those of this moment are the ones that are arranged.
+        DisposableEffect(Unit) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+            onDispose {
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                enableEdgeToEdge() // its signs had the colour for the picture
+            }
+        }
         fun end(change: () -> Unit) {
             unfinished = null
             run {
@@ -198,21 +217,23 @@ class AdminActivity : ComponentActivity() {
                 reload.update { it + 1 }
             }
         }
-        ArrangeScreen(
-            held.with(backdrop(look), look.themedIcons),
-            object : ArrangeActions {
-                override fun changed(layout: HomeLayout) {
-                    unfinished = layout
-                }
-
-                override fun done(layout: HomeLayout) = end {
+        val actions = ArrangeActions(
+            done = { layout ->
+                // Without a step it only looked: the pages of this screen are nobody's wish.
+                if (unfinished == null && !held.isDraft) end { } else end {
                     graph.config.arrange(Arranged.IN_FORCE, layout.takeIf { it != graph.config.schoolHome() })
                     graph.applySettings()
                 }
-
-                override fun discard() = end { }
-
-                override fun save(layout: HomeLayout) = run {
+            },
+            discard = { end { } },
+            backToSchool = if (!held.byHand) null else ({
+                end {
+                    graph.config.arrange(Arranged.IN_FORCE, null)
+                    graph.applySettings()
+                }
+            }),
+            save = { layout ->
+                run {
                     toSave = withContext(Dispatchers.IO) { graph.arrangement(layout).toBytes() }
                     try {
                         saveFile.launch(Arrangement.FILE_NAME)
@@ -221,32 +242,23 @@ class AdminActivity : ComponentActivity() {
                         Toast.makeText(this@AdminActivity, R.string.arrange_not_saved, Toast.LENGTH_LONG).show()
                     }
                 }
-
-                override fun backToSchool() = end {
-                    graph.config.arrange(Arranged.IN_FORCE, null)
-                    graph.applySettings()
-                }
             },
         )
+        val arranger = remember(held) { Arranger(held.begun, held.isDraft, held.state.apps + held.state.bookmarks, folder, scope, actions) { unfinished = it } }
+        val backdrop = backdrop(look)
+        backdrop?.let { SideEffect { darkSystemIcons(it.ink.black) } }
+        CompositionLocalProvider(LocalArranger provides arranger) {
+            StartScreen(held.state.copy(backdrop = backdrop, themedIcons = look.themedIcons), StartActions())
+        }
     }
 
-    private suspend fun arrangement(): ArrangeState? = withContext(Dispatchers.IO) {
+    private suspend fun arrangement(): Arranging? = withContext(Dispatchers.IO) {
         val settings = graph.config.settings() ?: return@withContext null
-        val listed = settings.android.apps.map { it.packageName }
-        val maker = AppIcons(applicationContext)
-        val apps = graph.catalog.startApps(listed, only = false).map { StartTile(it.packageName, it.label, maker.of(it.packageName, it.icon)) }
-        val pages = settings.desktop?.bookmarks.orEmpty().map { page ->
-            val host = Uri.parse(page.url).host.orEmpty()
-            StartTile(page.url, page.title, maker.of(host, letterPicture(resources, page.title, host)))
-        }
+        val state = StartTiles(this@AdminActivity).state(settings, all = true)
         val draft = graph.config.arranged(Arranged.DRAFT)
-        ArrangeState(
-            begun = draft ?: settings.android.home ?: beginning(apps, apps.count { it.id in listed }, pages, graph.catalog.browsers().firstOrNull()),
-            tiles = apps + pages,
-            fixed = listOfNotNull(
-                StartTile(getString(R.string.classroom), R.drawable.ic_tablet).takeIf { graph.teacher.isAvailable },
-                StartTile(getString(R.string.files_title), R.drawable.ic_folder).takeIf { graph.files.services.isNotEmpty() },
-            ),
+        Arranging(
+            state,
+            draft ?: settings.android.home ?: beginning(state.apps, state.first, state.bookmarks, state.browser),
             byHand = graph.config.arranged(Arranged.IN_FORCE) != null,
             isDraft = draft != null,
         )

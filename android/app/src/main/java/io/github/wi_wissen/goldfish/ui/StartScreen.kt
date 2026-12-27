@@ -103,6 +103,7 @@ import io.github.wi_wissen.goldfish.capture.Side
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.config.HomeEntry
 import io.github.wi_wissen.goldfish.config.HomeLayout
+import io.github.wi_wissen.goldfish.config.HomeList
 import io.github.wi_wissen.goldfish.config.WebAddress
 import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.files.Unsaved
@@ -217,7 +218,10 @@ class StartActions(
  * the grid "6_by_5" for tablets in Launcher3, res/xml/device_profiles.xml. The time is in Android's status bar.
  */
 @Composable
-fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, allAppsOpen: Boolean = false, quickOpen: Boolean = false, helped: Boolean = rememberHelped()) {
+fun StartScreen(everything: StartState, actions: StartActions, homePressed: Int = 0, allAppsOpen: Boolean = false, quickOpen: Boolean = false, helped: Boolean = rememberHelped()) {
+    val arranger = LocalArranger.current
+    // Whoever arranges has all apps to choose from, also where the school shows none but its own.
+    val state = if (arranger == null) everything else everything.copy(home = arranger.shown, allApps = true, kiosk = false, blocks = emptySet(), lockMissing = false, helpMissing = false, noticesMissing = false, unsaved = Unsaved(), lost = false)
     var asking by rememberSaveable { mutableStateOf(false) }
     val drawer = rememberDrawer(allAppsOpen)
     var quick by rememberSaveable { mutableStateOf(quickOpen) }
@@ -228,7 +232,7 @@ fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, 
     val touched = remember { arrayOf(Rect.Zero) }
     val openFolder = { place: Place ->
         folderCloses = false
-        folder = place to touched[0]
+        if (arranger == null) folder = place to touched[0] else arranger.openFolder = place.piece?.name
     }
     LaunchedEffect(homePressed) {
         if (homePressed == 0) return@LaunchedEffect
@@ -252,11 +256,11 @@ fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, 
     }
     val haptic = LocalHapticFeedback.current
     CompositionLocalProvider(LocalHomePressed provides homePressed, LocalOrigin provides { touched[0] = it; origin(it) }) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).then(if (arranger == null) Modifier else Modifier.arranging(arranger, drawer))) {
             val height = constraints.maxHeight.toFloat()
             val middle = constraints.maxWidth / 2f
             val swipes = Modifier.verticalSwipes(drawer.takeIf { state.hasDrawer && !quick }, height, { quick = false }) { x -> down(x < middle) }
-            val presses = if (!state.settings) Modifier else Modifier.pointerInput(Unit) {
+            val presses = if (!state.settings || arranger != null) Modifier else Modifier.pointerInput(Unit) {
                 detectTapGestures(onLongPress = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     pressed = it.round()
@@ -271,8 +275,10 @@ fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, 
                 },
             ) { Home(state, actions, drawer::open, openFolder, helped) { asking = true } }
             if (state.hasDrawer) AllApps(drawer, state, arrange(state, actions, 6, openFolder).all, actions, height)
-            folder?.let { (place, from) -> OpenFolder(place, from, folderCloses, state, actions, helped, { folderCloses = true }) { folder = null } }
+            if (arranger == null) folder?.let { (place, from) -> OpenFolder(place, from, folderCloses, state, actions, helped, { folderCloses = true }) { folder = null } }
+            else ArrangedFolder(arranger, arrange(state, actions, 6, openFolder), state, actions, helped)
             QuickPanel(quick, state, actions) { quick = false }
+            if (arranger != null) UnderFinger(arranger, state.themedIcons)
             pressed?.let { finger ->
                 val look = PressEntry(stringResource(R.string.start_style), painterResource(R.drawable.ic_palette), tinted = true) { actions.openSettings(SettingsSection.LOOK) }
                 PressMenu(listOf(look), remember(finger) { AtFinger(finger) }) { pressed = null }
@@ -327,15 +333,22 @@ private fun veil(state: StartState, strength: (Ink) -> Float): Color {
 }
 
 /** What is where. */
-private class Arranged(val dock: List<Place>, val grid: List<Place>, val all: List<Place>)
+internal class Arranged(
+    val dock: List<Place>,
+    /** Where the school breaks its pages. One list: where the screen ends. */
+    val pages: List<List<Place>>,
+    val all: List<Place>,
+    /** So many of the first page belong to the dock, which is too narrow for them. */
+    val overflow: Int = 0,
+)
 
 @Composable
-private fun arrange(state: StartState, actions: StartActions, columns: Int, openFolder: (Place) -> Unit): Arranged {
+internal fun arrange(state: StartState, actions: StartActions, columns: Int, openFolder: (Place) -> Unit): Arranged {
     val files = Place(stringResource(R.string.files_title), R.drawable.ic_folder, actions.files).takeIf { state.files }
     val classroom = Place(stringResource(R.string.classroom), R.drawable.ic_tablet, actions.classroom).takeIf { state.classroom }
     val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
-    val apps = state.apps.map { app -> Place(app) { actions.openApp(app.id) } }
-    val pages = state.bookmarks.map { page -> Place(page) { actions.openPage(page.id) } }
+    val apps = state.apps.map { app -> Place(app, piece = Piece(app.id)) { actions.openApp(app.id) } }
+    val pages = state.bookmarks.map { page -> Place(page, piece = Piece(page.id)) { actions.openPage(page.id) } }
     val collator = Collator.getInstance()
     val byName = Comparator<Place> { a, b -> collator.compare(a.tile.label, b.tile.label) }
     val all = (listOfNotNull(classroom, files, settings) + apps + pages).sortedWith(byName)
@@ -343,13 +356,16 @@ private fun arrange(state: StartState, actions: StartActions, columns: Int, open
         val known = apps.associateBy { it.tile.id } + pages.associateBy { WebAddress.key(it.tile.id) }
         fun find(item: String) = known[WebAddress.key(item)]
         val dock = listOfNotNull(classroom, files) + home.dock.mapNotNull(::find)
-        val grid = home.grid.mapNotNull { entry ->
-            when (entry) {
-                is HomeEntry.Item -> find(entry.item)
-                is HomeEntry.Folder -> entry.items.mapNotNull(::find).takeIf { it.isNotEmpty() }?.let { Place(entry.name, it, openFolder) }
+        val rest = dock.drop(columns)
+        val there = home.pages.map { page ->
+            page.mapNotNull { entry ->
+                when (entry) {
+                    is HomeEntry.Item -> find(entry.item)
+                    is HomeEntry.Folder -> entry.items.mapNotNull(::find).takeIf { it.isNotEmpty() }?.let { Place(entry.name, it, openFolder) }
+                }
             }
         }
-        return Arranged(dock.take(columns), dock.drop(columns) + grid, all)
+        return Arranged(dock.take(columns), if (there.isEmpty()) listOf(rest) else listOf(rest + there[0]) + there.drop(1), all, rest.size)
     }
     // The school's order, otherwise the browser and then the first ones. A kiosk has few apps, they keep their names.
     val own = apps.take(state.first.coerceAtMost(apps.size))
@@ -358,7 +374,7 @@ private fun arrange(state: StartState, actions: StartActions, columns: Int, open
     // A single app stands alone. The way to one's files is the name at the top.
     val ownPages = listOfNotNull(classroom, files.takeUnless { state.kiosk && apps.size + pages.size == 1 })
     val others = (ownPages + own + ((apps - own.toSet()) + pages).sortedWith(byName)) - dock.toSet()
-    return Arranged(dock, others, all)
+    return Arranged(dock, listOf(others), all)
 }
 
 @Composable
@@ -378,19 +394,19 @@ private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, 
         val arranged = arrange(state, actions, columns, openFolder)
         val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
         Column(Modifier.fillMaxSize()) {
-            Glance(state, actions, margin, reset)
+            if (LocalArranger.current == null) Glance(state, actions, margin, reset) else ArrangeBar(margin) { Glance(state, StartActions(), margin) { } }
             Column(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(insets).padding(horizontal = margin)) {
                 val sign = Modifier.widthIn(max = 640.dp).padding(bottom = 12.dp)
                 if (state.lost) LostSign(actions.lostSeen, sign)
                 UnsavedSign(state.unsaved, actions.saveAgain, sign)
-                Grid(arranged.grid, settings, state, actions, columns, if (wide) 16.dp else if (phone) 24.dp else 40.dp, showAll, helped, Modifier.weight(1f))
+                Grid(arranged, settings, state, actions, columns, if (wide) 16.dp else if (phone) 24.dp else 40.dp, showAll, helped, Modifier.weight(1f))
                 if (arranged.dock.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth().padding(bottom = if (wide) 24.dp else if (phone) 32.dp else 48.dp), Arrangement.Center) {
+                    Row(Modifier.fillMaxWidth().dockOf(LocalArranger.current).padding(bottom = if (wide) 24.dp else if (phone) 32.dp else 48.dp), Arrangement.Center) {
                         val beside = (columns - arranged.dock.size) / 2f / columns
                         if (beside > 0) Spacer(Modifier.weight(beside))
                         arranged.dock.forEach { place ->
                             Box(Modifier.weight(1f / columns), contentAlignment = Alignment.Center) {
-                                Pressable(place, actions) { AppTile(place.tile, state.themedIcons, ICON_SIZE, place.open, onLongPress = it) }
+                                Pressable(place, actions, list = HomeList.Dock) { open, press -> AppTile(place.tile, state.themedIcons, ICON_SIZE, open, onLongPress = press) }
                             }
                         }
                         if (beside > 0) Spacer(Modifier.weight(beside))
@@ -498,22 +514,26 @@ private fun Notice(@StringRes text: Int, @StringRes button: Int, onClick: () -> 
 }
 
 /** One icon: an app, a page of the school, "Meine Dateien", or a folder with what is [inside]. */
-internal class Place(val tile: StartTile, val inside: List<Place> = emptyList(), action: (Place) -> Unit) {
+internal class Place(val tile: StartTile, val inside: List<Place> = emptyList(), /** Null: it stands there by itself. */ val piece: Piece? = null, action: (Place) -> Unit) {
     constructor(label: String, symbol: Int, open: () -> Unit) : this(StartTile(label, symbol), action = { open() })
-    constructor(label: String, inside: List<Place>, open: (Place) -> Unit) : this(StartTile(label, inside.map { it.tile }), inside, open)
+    constructor(label: String, inside: List<Place>, open: (Place) -> Unit) : this(StartTile(label, inside.map { it.tile }), inside, Piece(label, isFolder = true), open)
 
     val open: () -> Unit = { action(this) }
 }
 
 @Composable
-private fun Grid(places: List<Place>, settings: Place?, state: StartState, actions: StartActions, columns: Int, gap: Dp, showAll: () -> Unit, helped: Boolean, modifier: Modifier) {
+private fun Grid(arranged: Arranged, settings: Place?, state: StartState, actions: StartActions, columns: Int, gap: Dp, showAll: () -> Unit, helped: Boolean, modifier: Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val lines = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() } * 2
         val rows = ((maxHeight - (if (helped) HANDLE else DOTS) - NOTICE * state.notices) / (ICON_SIZE + 8.dp + lines + gap)).toInt().coerceAtLeast(1)
-        val pages = withSettings(places, settings, columns * rows)
+        val arranger = LocalArranger.current
+        val pages = screenPages(arranged.pages, settings, columns * rows, arranger)
         val pager = rememberPagerState { pages.size }
+        if (arranger != null) ArrangedPages(arranger, pager, columns * rows - (if (settings == null) 0 else 1) - arranged.overflow, columns * rows)
         // The few apps of a kiosk stand in the middle.
-        val few = state.kiosk && places.size < columns
+        val few = state.kiosk && arranged.pages.sumOf { it.size } < columns
+        // The empty one at the end, while something is dragged, does not count.
+        val several = pages.size > 1 && (arranger == null || pages.count { it.isNotEmpty() } > 1)
         // Others stand at the bottom, within reach. Full pages all begin at the same height.
         Column(Modifier.fillMaxSize(), if (few) Arrangement.Center else Arrangement.Bottom, Alignment.CenterHorizontally) {
             if (state.apps.isEmpty() && state.bookmarks.isEmpty()) {
@@ -528,16 +548,10 @@ private fun Grid(places: List<Place>, settings: Place?, state: StartState, actio
                 }
             }
             Notices(state, actions, Modifier.padding(bottom = 8.dp))
-            HorizontalPager(pager, (if (pages.size > 1) Modifier.weight(1f) else Modifier).fillMaxWidth()) { at ->
-                Column(if (pages.size > 1) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
-                    pages[at].chunked(columns).forEach { row ->
-                        Row(Modifier.fillMaxWidth().padding(bottom = gap)) {
-                            val beside = if (few) (columns - row.size) / 2f else 0f
-                            if (beside > 0) Spacer(Modifier.weight(beside))
-                            row.forEach { Tile(it, state.themedIcons, inkColor(state), veil(state, Ink::labels), Modifier.weight(1f), actions) }
-                            if (row.size < columns) Spacer(Modifier.weight(columns - row.size - beside))
-                        }
-                    }
+            HorizontalPager(pager, (if (several || arranger != null) Modifier.weight(1f) else Modifier).fillMaxWidth(), userScrollEnabled = arranger?.drag == null, verticalAlignment = if (several) Alignment.Top else Alignment.Bottom) { at ->
+                val skip = if (at == 0) arranged.overflow else 0
+                CellPage(pages[at], columns, gap, if (several) Modifier.fillMaxSize() else Modifier.fillMaxWidth(), few, list = HomeList.Page(at), skip = skip) { place ->
+                    Tile(place, state.themedIcons, inkColor(state), veil(state, Ink::labels), Modifier, actions, if (pages[at].indexOf(place) < skip) HomeList.Dock else HomeList.Page(at))
                 }
             }
             if (helped && state.hasDrawer) Handle(pager, state, showAll) else Box(Modifier.height(DOTS), contentAlignment = Alignment.Center) { Dots(pager, inkColor(state), veil(state, Ink::labels)) }
@@ -560,14 +574,26 @@ private fun Handle(pager: PagerState, state: StartState, showAll: () -> Unit) {
 }
 
 /** "Einstellungen" is the last icon of the first page, so that nobody has to look for it. */
-private fun withSettings(places: List<Place>, settings: Place?, perPage: Int): List<List<Place>> {
-    if (settings == null) return places.chunked(perPage)
-    if (places.size < perPage) return listOf(places + settings)
-    if (perPage == 1) return listOf(listOf(settings)) + places.chunked(1)
-    return listOf(places.take(perPage - 1) + settings) + places.drop(perPage - 1).chunked(perPage)
+private fun screenPages(pages: List<List<Place>>, settings: Place?, perPage: Int, arranger: Arranger?): List<List<Place>> {
+    val shown = ArrayList<List<Place>>()
+    for (page in pages) {
+        if (page.isEmpty() && arranger == null) continue
+        var rest = page
+        if (shown.isEmpty() && settings != null) {
+            if (perPage == 1) shown += listOf(settings) else {
+                shown += rest.take(perPage - 1) + settings
+                rest = rest.drop(perPage - 1)
+                if (rest.isEmpty()) continue
+            }
+        }
+        shown += if (rest.isEmpty()) listOf(rest) else rest.chunked(perPage)
+    }
+    if (shown.isEmpty()) shown += listOfNotNull(settings)
+    // Beyond the last one waits a new page.
+    if (arranger?.drag != null && shown.last().any { it.piece != null && it.piece.key != arranger.drag?.piece?.key }) shown += emptyList<Place>()
+    return shown
 }
 
-private val ICON_SIZE = 60.dp
 private val HANDLE = 48.dp
 private val DOTS = 24.dp
 private val SWIPE = 48.dp
@@ -604,8 +630,8 @@ internal fun Modifier.softVeil(color: Color): Modifier = if (color.alpha == 0f) 
 }
 
 @Composable
-internal fun Tile(place: Place, themed: Boolean, ink: Color, veil: Color, modifier: Modifier, actions: StartActions) = Pressable(place, actions, modifier) { press ->
-    AppTile(place.tile, themed, ICON_SIZE, place.open, Modifier.fillMaxWidth(), PaddingValues(horizontal = if (isPhone()) 1.dp else 4.dp), press) {
+internal fun Tile(place: Place, themed: Boolean, ink: Color, veil: Color, modifier: Modifier, actions: StartActions, list: HomeList? = null) = Pressable(place, actions, modifier, list) { open, press ->
+    AppTile(place.tile, themed, ICON_SIZE, open, Modifier.fillMaxWidth(), PaddingValues(horizontal = if (isPhone()) 1.dp else 4.dp), press) {
         Text(
             place.tile.label,
             Modifier.padding(top = 8.dp).softVeil(veil),
@@ -618,14 +644,19 @@ internal fun Tile(place: Place, themed: Boolean, ink: Color, veil: Color, modifi
     }
 }
 
-/** A long press shows what the app itself offers. An icon without shortcuts has no long press. */
+/**
+ * A long press shows what the app itself offers. An icon without shortcuts has no long press. While somebody arranges, it
+ * lifts the icon instead, see [lifts].
+ */
 @Composable
-private fun Pressable(place: Place, actions: StartActions, modifier: Modifier = Modifier, icon: @Composable ((() -> Unit)?) -> Unit) {
+private fun Pressable(place: Place, actions: StartActions, modifier: Modifier = Modifier, list: HomeList? = null, icon: @Composable (open: () -> Unit, press: (() -> Unit)?) -> Unit) {
+    val arranger = LocalArranger.current
+    if (arranger != null) return Liftable(place, list, arranger, modifier) { icon(it, null) }
     val home = LocalHomePressed.current
     var open by remember(home) { mutableStateOf(false) }
     val shortcuts = place.tile.shortcuts
     Box(modifier) {
-        icon(if (shortcuts.isEmpty()) null else ({ open = true }))
+        icon(place.open, if (shortcuts.isEmpty()) null else ({ open = true }))
         if (open) {
             val entries = shortcuts.map { shortcut -> PressEntry(shortcut.label, shortcut.icon?.let { BitmapPainter(it.asImageBitmap()) }) { actions.openShortcut(shortcut) } }
             PressMenu(entries, AboveIcon) { open = false }

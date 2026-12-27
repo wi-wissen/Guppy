@@ -1,7 +1,6 @@
 package io.github.wi_wissen.goldfish.ui
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import io.github.wi_wissen.goldfish.config.HomeEntry
 import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.config.HomeList
@@ -11,9 +10,9 @@ import io.github.wi_wissen.goldfish.config.place
 import io.github.wi_wissen.goldfish.config.placeFolder
 import io.github.wi_wissen.goldfish.config.without
 import java.text.Collator
-import kotlin.math.abs
+import kotlin.math.min
 
-/** What can be moved: an app or a page by its [name], or a folder. */
+/** What can be moved: an app or a page of the school by its [name], or a folder. */
 data class Piece(val name: String, val isFolder: Boolean = false) {
     val key: String get() = if (isFolder) "folder ${name.lowercase()}" else WebAddress.key(name)
 }
@@ -24,67 +23,99 @@ internal val HomeEntry.piece: Piece
         is HomeEntry.Folder -> Piece(name, isFolder = true)
     }
 
+internal fun HomeLayout.folder(name: String): HomeEntry.Folder? = grid.filterIsInstance<HomeEntry.Folder>().find { it.name.equals(name, ignoreCase = true) }
+
 /** The pieces of a list, also those that this tablet does not have. */
 internal fun HomeLayout.pieces(list: HomeList): List<Piece> = when (list) {
     HomeList.Dock -> dock.map { Piece(it) }
-    HomeList.Grid -> grid.map(HomeEntry::piece)
-    is HomeList.Folder -> grid.filterIsInstance<HomeEntry.Folder>().find { it.name.equals(list.name, ignoreCase = true) }?.items.orEmpty().map { Piece(it) }
+    is HomeList.Page -> pages.getOrNull(list.at).orEmpty().map(HomeEntry::piece)
+    is HomeList.Folder -> folder(list.name)?.items.orEmpty().map { Piece(it) }
 }
 
 /** Where a piece goes when the finger lets it go. */
 sealed interface Drop {
-    /** Before or [after] the piece [beside], or to the end. */
-    data class Beside(val list: HomeList, val beside: Piece?, val after: Boolean = false) : Drop
+    /** In front of [beside], or to the end. The others make room. */
+    data class Into(val list: HomeList, val beside: Piece?) : Drop
 
     /** Into a folder, or with another piece into a new one. */
     data class Onto(val piece: Piece) : Drop
 
-    /** Off the start screen. */
+    /** Off the start screen. The app itself stays. */
     data object Away : Drop
 }
 
 /** Null if that is not possible there. */
 internal fun HomeLayout.drop(piece: Piece, to: Drop, newFolder: String): HomeLayout? = when (to) {
-    Drop.Away -> if (piece.isFolder) null else without(piece.name)
+    Drop.Away -> if (piece.isFolder) folder(piece.name)?.items?.fold(this) { left, item -> left.without(item) } else without(piece.name)
     is Drop.Onto -> when {
         piece.isFolder -> null
         to.piece.isFolder -> place(piece.name, HomeList.Folder(to.piece.name))
         else -> combine(piece.name, to.piece.name, newFolder)
     }
-    is Drop.Beside -> {
-        val others = pieces(to.list).filter { it.key != piece.key }
-        val found = others.indexOfFirst { it.key == to.beside?.key }
-        val at = if (found < 0) others.size else if (to.after) found + 1 else found
+    is Drop.Into -> {
+        val at = pieces(to.list).filter { it.key != piece.key }.let { others -> others.indexOfFirst { it.key == to.beside?.key }.let { if (it < 0) others.size else it } }
         when {
-            to.beside?.key == piece.key -> this
             !piece.isFolder -> place(piece.name, to.list, at)
-            to.list == HomeList.Grid -> placeFolder(piece.name, at)
+            to.list is HomeList.Page -> placeFolder(piece.name, to.list.at, at)
             else -> null
         }
+    }
+}
+
+/**
+ * As [drop], for the eyes while the finger is still down: what gets empty stays, so that the pages keep their numbers and
+ * nothing jumps.
+ */
+internal fun HomeLayout.preview(piece: Piece, to: Drop.Into): HomeLayout {
+    val entry = if (piece.isFolder) folder(piece.name) ?: return this else HomeEntry.Item(piece.name)
+    fun <T> List<T>.with(new: T, key: (T) -> String) = toMutableList().apply { add(indexOfFirst { key(it) == to.beside?.key }.let { if (it < 0) size else it }, new) }
+    fun List<String>.others() = filter { Piece(it).key != piece.key }
+    val others = pages.map { page -> page.filter { it.piece.key != piece.key }.map { if (it is HomeEntry.Folder && !piece.isFolder) it.copy(items = it.items.others()) else it } }
+    val dock = dock.others()
+    return when (val list = to.list) {
+        HomeList.Dock -> copy(dock = dock.with(piece.name) { Piece(it).key }, pages = others)
+        is HomeList.Page -> {
+            val enough = others + List((list.at + 1 - others.size).coerceAtLeast(0)) { emptyList() }
+            copy(dock = dock, pages = enough.mapIndexed { at, page -> if (at == list.at) page.with(entry) { it.piece.key } else page })
+        }
+        is HomeList.Folder -> copy(
+            dock = dock,
+            pages = others.map { page -> page.map { if (it is HomeEntry.Folder && it.name.equals(list.name, ignoreCase = true)) it.copy(items = it.items.with(piece.name) { one -> Piece(one).key }) else it } },
+        )
     }
 }
 
 /** One place forward (-1) or back (1), past what this tablet does not have. Null at the end. */
 internal fun HomeLayout.shift(piece: Piece, list: HomeList, by: Int, isHere: (Piece) -> Boolean): HomeLayout? {
     val here = pieces(list).filter(isHere)
-    val beside = here.getOrNull(here.indexOfFirst { it.key == piece.key } + by) ?: return null
-    return drop(piece, Drop.Beside(list, beside, after = by > 0), "")
+    val at = here.indexOfFirst { it.key == piece.key } + by
+    if (at !in here.indices) return null
+    return drop(piece, Drop.Into(list, (here - here[at - by]).getOrNull(at)), "")
 }
 
-/** Where a piece is on the screen. */
-internal data class Spot(val list: HomeList, val piece: Piece)
+/** Where the places of a page are on the screen. The first [skip] ones belong to the row at the bottom, which is too narrow. */
+internal class Cells(private val origin: Offset, private val columns: Int, private val width: Float, private val rows: List<Float>, private val bottom: Float, private val icon: Float, private val skip: Int = 0) {
+    /** The number of the place at the finger, between 0 and [count], which is the one after the last. */
+    fun at(finger: Offset, count: Int): Int {
+        val y = finger.y - origin.y
+        if (rows.isEmpty() || y >= bottom) return count
+        val row = rows.indexOfLast { it <= y }.coerceAtLeast(0)
+        val column = ((finger.x - origin.x) / width).toInt().coerceIn(0, columns - 1)
+        return (row * columns + column - skip).coerceIn(0, count)
+    }
 
-/** What lies under the finger. [areas] are the lists that can be seen, the uppermost first; a null list takes pieces away. */
-internal fun dropAt(at: Offset, dragged: Piece, spots: Map<Spot, Rect>, areas: List<Pair<HomeList?, Rect>>): Drop? {
-    val (list, _) = areas.firstOrNull { (_, area) -> area.contains(at) } ?: return null
-    if (list == null) return Drop.Away
-    if (dragged.isFolder && list != HomeList.Grid) return null
-    val there = spots.filterKeys { it.list == list }
-    val (spot, place) = there.minByOrNull { (_, rect) -> far(at.y, rect.top, rect.bottom) * 1_000 + far(at.x, rect.left, rect.right) } ?: return Drop.Beside(list, null)
-    // The middle of an icon means this one, its edges the gap beside it.
-    val inMiddle = place.contains(at) && abs(at.x - place.center.x) < place.width * MIDDLE
-    if (inMiddle && list == HomeList.Grid && !dragged.isFolder && spot.piece.key != dragged.key) return Drop.Onto(spot.piece)
-    return Drop.Beside(list, spot.piece, after = at.x > place.center.x)
+    /** So near to an icon that it means this one, not the gap beside it. The measure is that of Launcher3, CellLayout. */
+    fun means(finger: Offset, place: Int): Boolean {
+        val row = rows.getOrNull((place + skip) / columns) ?: return false
+        val center = origin + Offset(((place + skip) % columns + 0.5f) * width, row + icon / 2)
+        val high = (rows.getOrNull((place + skip) / columns + 1) ?: bottom) - row
+        return (finger - center).getDistance() <= (min(width, high) / 2 + VISIBLE * icon / 2) / 2
+    }
+
+    private companion object {
+        /** ICON_VISIBLE_AREA_FACTOR */
+        const val VISIBLE = 0.92f
+    }
 }
 
 /**
@@ -98,7 +129,3 @@ internal fun beginning(apps: List<StartTile>, first: Int, pages: List<StartTile>
     val grid = own + (apps.drop(first) + pages).sortedWith { a, b -> collator.compare(a.label, b.label) }
     return HomeLayout(dock.map { it.id }, (grid - dock.toSet()).map { HomeEntry.Item(it.id) })
 }
-
-private fun far(at: Float, from: Float, to: Float) = if (at < from) from - at else if (at > to) at - to else 0f
-
-private const val MIDDLE = 0.24f
