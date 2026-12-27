@@ -32,7 +32,7 @@ internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
     val desktopMode = c.bool(root, "desktop_mode") ?: true
     val home = c.obj(root, "home")?.let { checkHome(c, it) }
     val appSets = c.list(root, "app_sets")?.let { checkAppSets(c, it) }.orEmpty()
-    return AndroidConfig(apps, kiosk, accounts, desktopMode, home, appSets)
+    return AndroidConfig(apps, kiosk, accounts, desktopMode, home, appSets, "apps" in root.entries)
 }
 
 private fun checkApp(c: Checker, index: Int, item: Node, packages: MutableSet<String>): AndroidApp? {

@@ -151,6 +151,8 @@ public data class AndroidConfig(
     val home: HomeLayout? = null,
     /** What a teacher can limit the tablets to. */
     val appSets: List<AppSet> = emptyList(),
+    /** The file has the key "apps", perhaps with an empty list: it says which apps there are. */
+    val namesApps: Boolean = false,
 ) : ConfigModel {
     override val file: ConfigFile get() = ConfigFile.ANDROID
 }
