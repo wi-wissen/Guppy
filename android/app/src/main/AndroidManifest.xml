@@ -73,6 +73,15 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".TeacherActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="false"
+            android:label="@string/classroom"
+            android:launchMode="singleTask"
+            android:taskAffinity="io.github.wi_wissen.goldfish.classroom"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".kiosk.LockActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:excludeFromRecents="true"

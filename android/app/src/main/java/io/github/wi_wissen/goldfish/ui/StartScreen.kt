@@ -70,6 +70,7 @@ data class StartState(
     val kiosk: Boolean = false,
     val kioskUntil: String? = null,
     val lockMissing: Boolean = false,
+    val classroom: Boolean = false,
     val blocks: Set<Block> = emptySet(),
     val wallpaper: ImageBitmap? = null,
 )
@@ -80,6 +81,7 @@ class StartActions(
     val reset: () -> Unit = {},
     val admin: () -> Unit = {},
     val setLock: () -> Unit = {},
+    val classroom: () -> Unit = {},
 )
 
 @Composable
@@ -94,6 +96,7 @@ fun StartScreen(state: StartState, actions: StartActions) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 32.dp, vertical = 24.dp)) {
             Head(state)
             if (state.lockMissing) LockMissing(actions.setLock)
+            if (state.classroom) ClassroomButton(actions.classroom)
             Tiles(state, actions, Modifier.weight(1f))
             Row(
                 Modifier.fillMaxWidth().padding(top = 16.dp),
@@ -162,6 +165,22 @@ private fun LockMissing(onSet: () -> Unit) {
             TextButton(onSet, colors = ButtonDefaults.textButtonColors(contentColor = Brand.DeepNavy)) {
                 Text(stringResource(R.string.start_lock_set))
             }
+        }
+    }
+}
+
+/** The most important thing on a teacher tablet. */
+@Composable
+private fun ClassroomButton(onClick: () -> Unit) {
+    Surface(
+        Modifier.padding(top = 24.dp).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onClick),
+        color = Brand.Orange,
+        contentColor = Brand.DeepNavy,
+        shape = RoundedCornerShape(24.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 24.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_apps), null, Modifier.size(32.dp))
+            Text(stringResource(R.string.classroom), Modifier.padding(start = 16.dp), style = MaterialTheme.typography.titleLarge)
         }
     }
 }

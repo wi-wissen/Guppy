@@ -107,6 +107,7 @@ class HomeActivity : ComponentActivity() {
         openPage = { if (!graph.catalog.openPage(it)) failed() },
         reset = { graph.reset.start() },
         admin = ::openAdmin,
+        classroom = { startActivity(Intent(this, TeacherActivity::class.java)) },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
     )
 
@@ -161,6 +162,7 @@ class HomeActivity : ComponentActivity() {
                 kiosk = kiosk != null,
                 kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
                 lockMissing = teacher && !graph.control.isScreenLockSet,
+                classroom = graph.teacher.isAvailable,
                 blocks = graph.blocks.active.value,
                 wallpaper = wallpaper(graph.config.wallpaper),
             ),

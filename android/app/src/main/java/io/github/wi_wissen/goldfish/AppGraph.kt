@@ -22,6 +22,7 @@ import io.github.wi_wissen.goldfish.apps.NetworkWait
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
+import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.kiosk.LockActivity
@@ -112,6 +113,7 @@ class AppGraph(
     )
     val capture = ScreenCapture(context)
     val pupil = PupilController(context, this)
+    val teacher = TeacherController(context, this)
     val deviceTest = DeviceTest(context, this)
 
     private val started = AtomicBoolean(false)
@@ -170,6 +172,7 @@ class AppGraph(
     /** "Aus der Verwaltung entfernen": the tablet becomes an ordinary one, the app forgets everything. */
     fun removeManagement() {
         pupil.stop()
+        teacher.end()
         blocks.liftAll()
         kiosk.stop()
         policies.removeManagement()
