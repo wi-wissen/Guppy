@@ -75,6 +75,28 @@ class ModelsTest {
     }
 
     @Test
+    fun home() {
+        val config = valid<AndroidConfig>("android-home.json")
+        val home = requireNotNull(config.home)
+        assertEquals(listOf("com.android.chrome", "https://anton.app/"), home.dock)
+        assertEquals(HomeEntry.Item("https://lernsax.example.org/start?school=1"), home.grid[1])
+        assertEquals(HomeEntry.Folder("Mathe", listOf("org.geogebra.android", "https://mathe.example.org", "de.rwth_aachen.phyphox")), home.grid[2])
+        assertEquals(true, home.allApps)
+        assertEquals(listOf("Klassenarbeit", "Lesezeit"), config.appSets.map { it.name })
+        assertEquals(false, valid<AndroidConfig>("android-home-only.json").home?.allApps)
+        assertEquals(HomeLayout(), valid<AndroidConfig>("android-home-empty.json").home)
+        assertEquals(null, AndroidConfig().home)
+    }
+
+    @Test
+    fun oneAddressInTwoWays() {
+        assertEquals(WebAddress.key("https://Anton.app:443"), WebAddress.key("https://anton.app/"))
+        assertEquals("https://anton.app/A?b", WebAddress.key("https://anton.app/A?b"))
+        assertEquals("org.example.app", WebAddress.key("org.example.app"))
+        assertEquals("anton.app", WebAddress.host("https://anton.app/schule"))
+    }
+
+    @Test
     fun android() {
         val config = valid<AndroidConfig>("android.json")
         val signer = "0123456789abcdef".repeat(4)
