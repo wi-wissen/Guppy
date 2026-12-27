@@ -41,6 +41,16 @@ def never_a_browser(name):
     return check(f"{name}: no browser came to the front", not found, found)
 
 
+def text_menu():
+    """What can be done with selected text. The menu is a window of its own beside the page."""
+    for windows in ("--windows", ""):
+        dump = shell(f"rm -f /sdcard/ui.xml; uiautomator dump {windows} /sdcard/ui.xml 2>&1; cat /sdcard/ui.xml; rm -f /sdcard/ui.xml")
+        words = set(re.findall(r'(?:text|content-desc)="([^"]+)"', dump))
+        if words & {"Copy", "Select all", "Share"}:
+            return words
+    return None
+
+
 def begin():
     """The window anew, on its first page."""
     shell(f"am broadcast -n {APP}/.E2eWebReceiver --ez close true")
@@ -101,12 +111,10 @@ place = in_page("Selectable")
 if check("there is text to select", place, said()):
     shell(f"input swipe {place[0]} {place[1]} {place[0]} {place[1]} 1500")
     time.sleep(2)
-    # The menu is a window of its own, which only uiautomator sees.
-    dump = shell("uiautomator dump /sdcard/ui.xml >/dev/null; cat /sdcard/ui.xml; rm -f /sdcard/ui.xml")
-    menu = set(re.findall(r'(?:text|content-desc)="([^"]+)"', dump))
+    menu = until(text_menu, 15) or set()
     shot("web-kiosk-text")
-    check("it can be copied", "Copy" in menu, menu)
-    check("but not shared or searched for", not menu & {"Share", "Web search", "Translate", "Assist"}, menu)
+    check("it can be copied", "Copy" in menu, menu or "no menu was read")
+    check("but not shared or searched for", menu and not menu & {"Share", "Web search", "Translate", "Assist"}, menu)
     shell("input keyevent KEYCODE_BACK")
 never_a_browser("text")
 begin()
