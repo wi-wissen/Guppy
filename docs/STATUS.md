@@ -77,6 +77,14 @@ Nothing has been tested on a real tablet yet.
   the device is set up that way, only has more rights. So Android's shade and settings will be closed on teachers' tablets too. Not built yet (track A, D).
 - 2026-12-27: A search for apps that found no network is repeated after 15 s, 1, 5 and 15 min (#97). Emulator and school server three times on Android 11
   and 16; one job repeated, because the school server of the test had not started (#115).
+- 2026-12-27: Bookmarks open in windows of their own, without the browser's bars (#48). 38 of 39 emulator jobs green on Android 11 and 16. The red one is
+  not its own: an app that has only just opened when the teacher locks does not come back after the lock. Measured with 20 rounds each on Android 16: 10 of 20
+  on main and 10 of 20 with #48; two seconds after the opening 1 and 0 of 10. Open, track A.
+- 2026-12-27: The red wallpaper check on Android 16 (see #53) is cured (#121): after a setup with the start screen open all the time nothing started what
+  follows a person's look. `two_networks` three of three green on Android 16.
+- 2026-12-27: A file that waits is sent as soon as the tablet wakes (#106). 23 of 25 emulator jobs green on Android 11 and 16; one red for want of #97, which was
+  not in it yet, one never started, because the Android image arrived damaged. Both are being repeated.
+- 2026-12-27: The school server of the tests always starts, or says why not (#115). `school_apps` six of six green on Android 11 and 16.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
@@ -114,6 +122,10 @@ Known problems:
   field itself, also while it is still being connected. Measured with injected keys on slow emulators: 7 of 50 times in
   a plain Android text field, 15 to 24 of 50 in ours, never on API 30, once in 160 times after 1.6 s or more. Not seen on a real tablet
   yet. The QR setup therefore shows the name of the tablet before it is taken; passwords can be made visible.
+- Android 16 with Google's keyboard: on a tablet with a pen its page "Try out your stylus" can lie over a text field and
+  swallow what is typed until somebody closes it; after a reset it may come again. Measured on an emulator, whose
+  touchscreen also calls itself a stylus: 6 of 6 times, and 0 of 4 with Android's setting for handwriting switched off.
+  Guppy does not switch it off, because pens in school are for handwriting; only the emulator test of the websites does.
 - Android 11: Chrome opened about five seconds after a reset may close once; opened again it stays. A fault of Android,
   not of the app: it cleans up behind the emptied Chrome in that moment (`ProcessList.createAppZygoteForProcessIfNeeded`,
   NullPointerException, "start failure"). Seen in 1 of 60 rounds and once in CI.
