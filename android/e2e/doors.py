@@ -7,7 +7,7 @@ import re
 import sys
 import time
 
-from tablet import APP, end, hook, nodes, on_top, say, shell, shot, until
+from tablet import APP, end, find, hook, nodes, on_top, reset_done, say, shell, shot, until
 
 victim = sys.argv[1]
 S = "android.settings."
@@ -108,6 +108,43 @@ for package in re.findall(r"package:(\S+)", shell("pm list packages -s")):
     pages += [f"{package}/{name}" for name in sorted(names)[:4]]
 for page in list(dict.fromkeys(pages))[:90]:
     try_("", component=page)
+
+say('Does "Always" outlive the reset')
+
+
+def chooser(intent):
+    shell("input keyevent HOME")
+    time.sleep(1)
+    shell(f"am start {intent}")
+    time.sleep(3)
+    return "ResolverActivity" in top()[1]
+
+
+for intent in ("-a android.intent.action.PICK -t image/*", "-a android.media.action.IMAGE_CAPTURE", "-a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT x",
+               "-a android.intent.action.SENDTO -d smsto:123", "-a android.intent.action.GET_CONTENT -t image/*", "-a android.intent.action.VIEW -d geo:0,0", "-a android.intent.action.WEB_SEARCH --es query x"):
+    if not chooser(intent):
+        print(f"note  no choice: {intent}: {top()}")
+        continue
+    always = find("Always", "ALWAYS")
+    print(f"note  choice for {intent}: {words()}")
+    if always and not always.clickable or not always:
+        listed = [node for node in nodes() if node.clickable and node.words and not node.words & {"Always", "ALWAYS", "Just once", "JUST ONCE"}]
+        if listed:
+            shell(f"input tap {listed[-1].x} {listed[-1].y}")
+            time.sleep(1)
+            always = find("Always", "ALWAYS")
+    if not always:
+        continue
+    shell(f"input tap {always.x} {always.y}")
+    time.sleep(2)
+    kept = not chooser(intent)
+    print(f"note  the choice is kept in the session: {kept}, now {top()}")
+    hook("reset")
+    time.sleep(2)
+    until(reset_done, 120)
+    time.sleep(6)
+    print(f"{'ok   ' if chooser(intent) else 'FAIL '} after the reset Android asks again: {top()}")
+    break
 
 say("Rules in force")
 print(shell("dumpsys user | grep -A40 -m1 'Effective restrictions'"))
