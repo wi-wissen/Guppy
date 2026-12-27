@@ -6,14 +6,14 @@ The interface to the installer is `docs/SETUP-PROTOCOL.md`.
 
 The app looks for its own updates at `<base>/stable.json` or `<base>/testing.json`, chosen by `updates`
 in `device.json`. `<base>` is the Gradle property `guppyUpdateBase`
-(default `https://wi-wissen.github.io/guppy/app`). A static file instead of the GitHub API, because
+(default `https://wi-wissen.github.io/Guppy/app`). A static file instead of the GitHub API, because
 GitHub limits requests per address and a whole school shares one.
 
 ```json
 { "version_name": "0.1.0", "version_code": 1, "url": "https://…/guppy.apk", "sha256": "<64 hex digits>" }
 ```
 
-The app loads the APK only if `version_code` is higher than its own, checks the hash and installs it only
+`scripts/site_releases.py` writes these files. The app loads the APK only if `version_code` is higher than its own, checks the hash and installs it only
 if the signature is the one it already has.
 
 ## Emulator test

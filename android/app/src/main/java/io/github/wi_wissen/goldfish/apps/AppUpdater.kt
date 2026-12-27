@@ -114,8 +114,14 @@ class AppUpdater(
 
     private suspend fun updateSelf(channel: String): AppResult {
         if (updateBase.isEmpty()) return AppResult.CURRENT
+        val text = try {
+            downloads.text("$updateBase/$channel.json")
+        } catch (e: HttpStatusException) {
+            if (e.status == 404) return AppResult.CURRENT // nothing is released yet
+            throw e
+        }
         val root = try {
-            JSONObject(downloads.text("$updateBase/$channel.json"))
+            JSONObject(text)
         } catch (_: JSONException) {
             return AppResult.DAMAGED
         }

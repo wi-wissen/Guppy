@@ -145,6 +145,8 @@ class UpdaterTest {
             web.files["https://example.org/guppy/stable.json"] =
                 """{"version_code": $version, "url": "https://example.org/guppy/6.apk", "sha256": "$hash"}"""
         }
+        updater.run()
+        assertEquals("nothing released yet", AppResult.CURRENT, updater.result("own"))
         offer(6, "00".repeat(32))
         updater.run()
         assertEquals(AppResult.DAMAGED, updater.result("own"))
