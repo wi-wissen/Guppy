@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,6 +19,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.classroom.Block
@@ -154,8 +158,23 @@ class LookScreenshotTest {
     @Test
     fun more() {
         compose.setContent { Themed(Look()) { StartScreen(start.copy(backdrop = pictures.backdrop(Look().picture, false)), StartActions()) } }
-        compose.onNodeWithText("Mehr").performClick()
+        compose.onNodeWithContentDescription("Einstellungen und Zurücksetzen").performClick()
         save("look-start-more")
+    }
+
+    /** More than fit on a page. */
+    @Test
+    fun pages() {
+        val many = (1..60).map { tile("App $it", android.graphics.Color.HSVToColor(floatArrayOf(it * 37f % 360, 0.6f, 0.75f))) }
+        var signIns = 0
+        compose.setContent { Themed(Look()) { StartScreen(start.copy(apps = many, backdrop = pictures.backdrop(Look().picture, false)), StartActions(files = { signIns++ })) } }
+        compose.onNodeWithText("App 1").assertIsDisplayed()
+        save("look-start-pages")
+        compose.onNodeWithText("Meine Dateien").performTouchInput { swipeLeft(startX = 900f, endX = 0f) }
+        compose.waitForIdle()
+        compose.onNodeWithText("App 1").assertIsNotDisplayed()
+        compose.onNodeWithText("Gast").performClick()
+        assertEquals("the name leads to the sign-in", 1, signIns)
     }
 
     @Test

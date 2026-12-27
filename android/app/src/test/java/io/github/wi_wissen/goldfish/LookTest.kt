@@ -77,15 +77,16 @@ class LookTest {
         for (id in Wallpapers.IDS) for (dark in listOf(false, true)) {
             val backdrop = Pictures(app).backdrop(Picture.Collection(id), dark)
             assertNotNull(id, backdrop)
-            assertTrue("$id: a veil of ${backdrop!!.ink.veil} hides the picture", backdrop.ink.veil <= 0.6f)
+            assertTrue("$id: a veil of ${backdrop!!.ink} hides the picture", maxOf(backdrop.ink.head, backdrop.ink.labels) <= 0.6f)
         }
-        assertEquals(Ink(true, 0f), Ink.of(listOf(Rgb(0xffffff))))
-        assertEquals(Ink(false, 0f), Ink.of(listOf(Rgb(0x000000))))
-        val worst = listOf(Rgb(0xffffff), Rgb(0x000000))
-        val ink = Ink.of(worst)
+        val white = listOf(Rgb(0xffffff))
+        val black = listOf(Rgb(0x000000))
+        assertEquals(Ink(true, 0f, 0f), Ink.of(white, white))
+        assertEquals(Ink(false, 0f, 0f), Ink.of(black, black))
+        val ink = Ink.of(black, white + black)
         val text = if (ink.black) Color.Black else Color.White
-        for (place in worst) {
-            val behind = place.under(if (ink.black) 1f else 0f, ink.veil)
+        for (place in white + black) {
+            val behind = place.under(if (ink.black) 1f else 0f, ink.labels)
             assertTrue(contrast(text, Color(behind.red, behind.green, behind.blue)) >= 4.5f)
         }
     }
