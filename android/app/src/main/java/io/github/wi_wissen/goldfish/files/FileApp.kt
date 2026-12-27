@@ -39,6 +39,16 @@ class FileApp(private val context: Context) {
                 packages.checkPermission(Manifest.permission.MANAGE_DOCUMENTS, it.packageName) == PackageManager.PERMISSION_GRANTED
         }?.let { ComponentName(it.packageName, it.name) }
 
+    /**
+     * Android's choice of pictures. From Android 15 on it is an app of its own; before that it is a part of the storage
+     * for media, which every app needs and nobody may stop.
+     */
+    fun pictureChoosers(): Set<String> = listOf(
+        Intent("android.provider.action.PICK_IMAGES"),
+        Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),
+    ).flatMap { packages.queryIntentActivities(it, PackageManager.MATCH_SYSTEM_ONLY) }.map { it.activityInfo.packageName }
+        .filterTo(mutableSetOf()) { it in setOf("com.android.photopicker", "com.google.android.photopicker") }
+
     /** False: the page of this app has to show the drive. */
     fun openDrive(drive: String): Boolean = open(root(drive))
 

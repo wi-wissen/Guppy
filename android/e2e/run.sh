@@ -422,6 +422,27 @@ to_start_screen
 
 no_crash "before the restart"
 
+say "Restart into a kiosk, while an app is opened again and again"
+do_ kiosk_always --es package "$VICTIM" >/dev/null
+check "the kiosk is on" until_ 20 kiosk_on
+sleep 2
+timeout 60 adb reboot
+sleep 15
+timeout 300 adb wait-for-device
+while sleep 1; do timeout 5 adb shell am start -a android.media.action.STILL_IMAGE_CAMERA; done >/dev/null 2>&1 &
+pushy=$!
+until_ 240 booted
+until_ 120 answers
+wait_after_lock "restart into a kiosk"
+check "the reset ran" until_ 240 reset_done
+check "the kiosk begins all the same" until_ 20 kiosk_on
+sleep 5
+check "and stays" kiosk_on
+hasnot "without the other app" "$(top)" 'amera'
+kill $pushy; wait $pushy 2>/dev/null
+do_ kiosk_always >/dev/null
+check "the kiosk ends" until_ 20 kiosk_off
+
 say "Restart"
 traces
 sleep 2
@@ -476,6 +497,10 @@ until_ 60 reset_done
 
 say "Desktop mode, and a monitor that repeats the tablet"
 with_python desktop.py "$KEYS/school" e2e-01 "$VICTIM"
+until_ 60 reset_done
+
+say "A new day"
+with_python new_day.py "$VICTIM"
 until_ 60 reset_done
 
 no_crash "after the restart"

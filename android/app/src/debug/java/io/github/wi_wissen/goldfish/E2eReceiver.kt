@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.SystemClock
 import android.os.Build
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
@@ -88,12 +89,19 @@ class E2eReceiver : BroadcastReceiver() {
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()
+            "day_before" -> graph.state.sessionBegan = graph.bootCount() to SystemClock.elapsedRealtime() - 86_400_000L
             "crashed_resets" -> { // as if the app had died in every reset since the start
                 graph.state.resetAttempts = ResetAttempts(graph.bootCount(), ResetController.MAX_ATTEMPTS)
                 graph.state.lastResetBoot = -1
             }
             "kiosk" -> {
                 graph.kiosk.startTemporary(intent.getStringExtra("package")!!.split(','), intent.getIntExtra("minutes", 5))
+                graph.showHome()
+            }
+            "kiosk_always" -> { // as an admin does; without packages it ends
+                val packages = intent.getStringExtra("package")?.split(',').orEmpty()
+                check(graph.editor.setKiosk(packages.isNotEmpty(), packages).isEmpty())
+                graph.applySettings()
                 graph.showHome()
             }
             "kiosk_end" -> {
@@ -138,9 +146,10 @@ class E2eReceiver : BroadcastReceiver() {
         val report = graph.state.resetReport
         val lockTask = graph.context.getSystemService(ActivityManager::class.java).lockTaskModeState
         return JSONObject()
-            .put("version", BuildConfig.VERSION_CODE)
+            .put("version", graph.packages.installed(graph.context.packageName)?.versionCode)
             .put("owner", graph.control.isDeviceOwner)
             .put("finished", graph.state.finished)
+            .put("missing_switches", JSONArray(graph.switches.check().map { it.id }))
             .put("name", graph.config.settings()?.device?.name)
             .put("boot", graph.bootCount())
             .put("reset_boot", graph.state.lastResetBoot)
@@ -156,6 +165,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("lock_task", lockTask)
             .put("failed_logins", graph.state.failedLogins)
             .put("locked_page", graph.kiosk.screen.value.held)
+            .put("files_gap", graph.fileGuard.gap.value)
             .put("leads_away", graph.settingsGuard.leadsAway)
             .put("screen_lock", graph.control.isScreenLockSet)
             .put("new_session", graph.newSession.value)

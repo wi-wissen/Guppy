@@ -132,6 +132,17 @@ class ModelsTest {
         assertTrue(AndroidConfig().desktopMode)
     }
 
+    /** The example with Brave: what the app hands to Android. */
+    @Test
+    fun appSettings() {
+        val (localSend, brave) = valid<AndroidConfig>("android-brave.json").apps
+        assertTrue(localSend.settings.isEmpty())
+        assertEquals(false, brave.settings["BraveAIChatEnabled"])
+        assertEquals(2, brave.settings["TosDialogBehavior"])
+        assertEquals(listOf("chrome://flags"), brave.settings["URLBlocklist"])
+        assertTrue("URLBlocklist" in brave.toString() && "chrome://flags" !in brave.toString())
+    }
+
     @Test
     fun server() {
         assertEquals("r12-01", valid<ServerConfig>("server.json").server)

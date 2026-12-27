@@ -160,8 +160,6 @@ if check("sign-in", answer == "ok", answer):
     check("with its files, without hidden ones", "Aufsatz.txt" in listing and "Physik" in listing and ".goldfish" not in listing, listing)
     text = shell(f"content read --uri '{document('Aufsatz.txt')}'")
     check("the file from the laptop opens", text == "vom Laptop\n", text)
-    found = shell(f"content query --uri 'content://{APP}.files/root/0/search?query=bild' --projection _display_name")
-    check("the search finds a file in a folder", "Bild.bin" in found and "Aufsatz" not in found, found)
     summed = shell(f"content read --uri '{document('Physik/Bild.bin')}' | sha256sum")
     check("a large file arrives complete", hashlib.sha256(big).hexdigest() in summed, summed)
     shell(f"echo 'vom Tablet' | content write --uri '{document('Aufsatz.txt')}'")
@@ -205,8 +203,13 @@ if check("sign-in", answer == "ok", answer):
     tablet.tap("E2E")
     check("a drive opens in Android's file app", until(lambda: tablet.on_top("documentsui")), shell("dumpsys activity activities | grep ResumedActivity"))
     check("with the files of the person", tablet.sees("Aufsatz.txt") and tablet.find("Physik"), tablet.said())
-    check("and a search", tablet.find("Search", "Suchen", "Suche"), tablet.said())
     tablet.shot("06-files-android")
+    search = next((it for it in ("Search", "Suchen", "Suche") if tablet.find(it)), None)
+    if check("and a search", search, tablet.said()):
+        tablet.tap(search)
+        shell("input text bild; input keyevent ENTER")
+        check("which finds a file in a folder", tablet.sees("Bild.bin", seconds=30) and not tablet.find("Aufsatz.txt"), tablet.said())
+        tablet.shot("06-files-search")
     hook("kiosk", f"--es package com.android.chrome,{APP}")
     time.sleep(3)
     my_files()
@@ -251,11 +254,25 @@ if check("sign-in", answer == "ok", answer):
     tablet.shot("06-files-not-saved")
     answer = hook("sign_out")
     check("no sign-out that loses it", answer == "busy", answer)
-    away, slow = False, 6
+    away, slow = False, 20  # so slow that the tablet, which tries again by itself, is not faster than the tap
     again = "Try again" if tablet.find("Try again") else "Erneut versuchen"
     tablet.tap(again)
     check("sent again to a slow drive", unsaved("1 [] null lost=false", 5), hook("unsaved"))
     check("and stored", unsaved("0 [] null lost=false") and essay.read_text() == "im Funkloch\n", essay.read_text())
+    slow, away = 0, True
+    write("diesmal von selbst")  # longer than the text before: "content write" does not shorten a file
+    check("away once more", unsaved("0 [Aufsatz.txt] UNREACHABLE lost=false"), hook("unsaved"))
+    time.sleep(20)  # several tries
+    check("the sign stays while the tablet tries again", hook("unsaved") == "0 [Aufsatz.txt] UNREACHABLE lost=false", hook("unsaved"))
+    # An exam without files stops Android's file app and clears what it keeps. The waiting file is not there.
+    hook("kiosk", "--es package com.android.chrome")
+    time.sleep(8)
+    check("nor does an exam lose it", hook("unsaved") == "0 [Aufsatz.txt] UNREACHABLE lost=false", hook("unsaved"))
+    hook("kiosk_end")
+    time.sleep(3)
+    away = False
+    check("stored without a touch", unsaved("0 [] null lost=false", 75) and essay.read_text() == "diesmal von selbst\n", essay.read_text())
+    slow = 6
     check("the sign is gone", until(lambda: tablet.find("Meine Dateien", "My files") and not tablet.find(again), 20), tablet.said())
 
     def reset():
@@ -287,6 +304,6 @@ if check("sign-in", answer == "ok", answer):
     tablet.shot("06-files-lost")
     tablet.tap("Got it" if tablet.find("Got it") else "Verstanden")
     check("until it was read", hook("unsaved") == "0 [] null lost=false", hook("unsaved"))
-    left = shell(f"grep -rl 'vom Tablet\\|im Funkloch\\|kurz vor dem\\|zu lange\\|{PASSWORD}' /data/data/{APP} /data/user_de/0/{APP} /sdcard 2>/dev/null")
+    left = shell(f"grep -rl 'vom Tablet\\|im Funkloch\\|von selbst\\|kurz vor dem\\|zu lange\\|{PASSWORD}' /data/data/{APP} /data/user_de/0/{APP} /sdcard 2>/dev/null")
     check("nothing of it is left on the tablet", left.strip() == "", left)
 shutil.rmtree(ROOT)

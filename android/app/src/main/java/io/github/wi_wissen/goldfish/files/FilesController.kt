@@ -48,6 +48,9 @@ class FilesController(
         OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build(),
     ),
 ) {
+    /** Android's own file app, which copies files from one place to another but never writes one itself. */
+    fun isFileApp(packageName: String?): Boolean = packageName != null && packageName == graph.fileApp.packageName
+
     private val current = MutableStateFlow<DriveSession?>(null)
 
     /** Null: nobody is signed in, "Gast". */

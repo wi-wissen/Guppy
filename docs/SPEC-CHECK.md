@@ -126,6 +126,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | SMB und WebDAV | ✓ | `school.py` (Samba), `files.py`, `ServersTest` (Apache). Windows, Nextcloud, LernSax ○ |
 | Laufwerk in Androids Datei-App, eigene Seite als Rückfall | ○ | `files.py`, `FilesActivityTest`; Samsung und Xiaomi nicht geprüft |
 | Suche auf dem Laufwerk, Verschieben auf dem Server | ○ | `ServersTest` (Samba, Apache), `DriveSearchTest`, `FilesTest` |
+| Kiosk ohne „Meine Dateien“: kein Weg zu Dateien, danach und nach einem Neustart wieder da | ○ | `exam.py`, `PolicyTest`; Samsung und Xiaomi nicht geprüft |
 | Dateidialog: öffnen und speichern | ✓ | `files.py`, `school.py` |
 | „In Meine Dateien speichern“ im Teilen-Menü | ○ | `FilesTest` |
 | Passwort nur im Speicher, kein zweiter Versuch | ✓ | `school.py` „the password is nowhere on the tablet“, `FilesTest` „signing in and out“ |

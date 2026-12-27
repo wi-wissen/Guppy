@@ -9,9 +9,11 @@ import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.Kiosk
+import io.github.wi_wissen.goldfish.kiosk.FileGuard
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -184,6 +186,89 @@ class PolicyTest {
         kiosk.setPermanent(Kiosk(false, listOf("own", "org.a")))
         assertTrue(kiosk.filesAllowed)
         assertEquals("not over the lock page", setOf("own"), device.lockTask.first)
+    }
+
+    @Test
+    fun `an app in an exam gets no file dialog of Android either`() = runTest {
+        val kiosk = kiosk()
+        val guard = FileGuard(device, "own", { "files" })
+        backgroundScope.launch { guard.follow(kiosk.screen) }
+        runCurrent()
+        assertEquals(emptySet<String>(), device.suspended)
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertEquals(setOf("files"), device.suspended)
+        assertEquals("a dialog that is open already", listOf("files"), device.cleared)
+        kiosk.setScreenLocked(true)
+        kiosk.setScreenLocked(false)
+        runCurrent()
+        assertEquals("once for each kiosk", 1, device.cleared.size)
+        kiosk.startTemporary(listOf("org.b", "own"), 5)
+        runCurrent()
+        assertEquals("with files", emptySet<String>(), device.suspended)
+        kiosk.endTemporary()
+        runCurrent()
+        assertEquals(setOf("files"), device.suspended)
+        kiosk.setPermanent(Kiosk(true, listOf("org.a", "files")))
+        runCurrent()
+        assertEquals("the school names the file app itself", emptySet<String>(), device.suspended)
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        guard.open()
+        assertEquals(emptySet<String>(), device.suspended)
+    }
+
+    @Test
+    fun `nor Android's choice of pictures`() = runTest {
+        val kiosk = kiosk()
+        val guard = FileGuard(device, "own", { "files" }, { setOf("pictures") })
+        backgroundScope.launch { guard.follow(kiosk.screen) }
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertEquals(setOf("files", "pictures"), device.suspended)
+        assertEquals(listOf("files", "pictures"), device.cleared)
+        assertFalse(guard.gap.value)
+        kiosk.setPermanent(null)
+        runCurrent()
+        assertEquals(emptySet<String>(), device.suspended)
+        device.notSuspendable += "pictures"
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertTrue(guard.gap.value)
+    }
+
+    @Test
+    fun `a file app that is still stopped after a restart comes back`() = runTest {
+        device.suspended += "files"
+        backgroundScope.launch { FileGuard(device, "own", { "files" }).follow(kiosk().screen) }
+        runCurrent()
+        assertEquals(emptySet<String>(), device.suspended)
+        assertEquals(emptyList<String>(), device.cleared)
+    }
+
+    @Test
+    fun `a file app that cannot be stopped is told`() = runTest {
+        val kiosk = kiosk()
+        val guard = FileGuard(device, "own", { "files" })
+        backgroundScope.launch { guard.follow(kiosk.screen) }
+        runCurrent()
+        assertTrue(guard.works(kiosk.screen.value))
+        assertEquals("only tried", emptySet<String>(), device.suspended)
+        device.notSuspendable += "files"
+        assertFalse(guard.works(kiosk.screen.value))
+        assertFalse("no exam, no gap", guard.gap.value)
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertTrue(guard.gap.value)
+        assertFalse(guard.works(kiosk.screen.value))
+        kiosk.setPermanent(null)
+        runCurrent()
+        assertFalse(guard.gap.value)
+        device.notSuspendable.clear()
+        device.notClearable += "files"
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertTrue("a window from before stays", guard.gap.value)
     }
 
     @Test
