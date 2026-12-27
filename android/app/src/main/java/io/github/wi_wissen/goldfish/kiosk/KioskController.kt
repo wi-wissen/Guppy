@@ -112,7 +112,8 @@ class KioskController(
         // This app always stays on the list: Android closes the screens of an app it takes off.
         val packages = next.kiosk.orEmpty() + ownPackage
         val features = when {
-            next.held || next.covered -> DevicePolicyManager.LOCK_TASK_FEATURE_NONE
+            next.held -> DevicePolicyManager.LOCK_TASK_FEATURE_NONE
+            next.covered -> DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD
             else -> KIOSK_FEATURES
         }
         try {
