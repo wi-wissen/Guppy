@@ -53,6 +53,7 @@ top() { sh_ dumpsys activity activities | grep -E 'topResumedActivity|mResumedAc
 until_() { local end=$((SECONDS + $1)); shift; while ! "$@"; do [ $SECONDS -lt $end ] || return 1; sleep 2; done; }
 
 on_top() { top | grep -q "$1"; }
+has_focus() { sh_ dumpsys window | grep -E "mCurrentFocus=.*$1" >/dev/null; }
 answers() { [ -n "$(state)" ]; }
 reset_done() {
     local s; s=$(state)
@@ -181,6 +182,7 @@ traces_gone() {
 # A new session begins with the sign-in of "Meine Dateien".
 to_start_screen() {
     check "the sign-in is offered" until_ 30 on_top FilesActivity
+    until_ 20 has_focus FilesActivity # before that a touch is lost on a slow emulator
     sh_ input tap 20 400 # somebody is there; without a touch it would open again shortly after the start
     sleep 1
     sh_ input keyevent HOME
@@ -211,6 +213,8 @@ echo "      $s"
 # The emulator knew this network before, as a tablet does that was connected in Android's assistant.
 wifi_is_there() { sh_ cmd wifi list-networks | grep -q AndroidWifi; }
 check "the Wi-Fi of the school is stored" until_ 20 wifi_is_there
+wifi_is_connected() { sh_ cmd wifi status | grep -q 'is connected to.*AndroidWifi'; }
+check "and the tablet is connected to it" until_ 60 wifi_is_connected
 has "every rule was accepted" "$(field "$s" policy_failures)" '^\[\]$'
 has "only the opened USB rule is missing" "$(field "$s" missing_rules)" "^\['no_debugging_features'\]$"
 hasnot "the status is closed" "$(status)" '"protocol"'
