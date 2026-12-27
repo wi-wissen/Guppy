@@ -12,6 +12,7 @@ For a fresh emulator in the networks of two_networks.sh.
 import http.server
 import os
 import re
+import socket
 import subprocess
 import sys
 import tempfile
@@ -22,7 +23,7 @@ from tablet import APP, OUT, Teacher, adb, build_app, check, end, give_up, hook,
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCHOOL = "192.168.77."
-OUTSIDE = "198.51.100.7"  # reserved for documentation
+OUTSIDE, OUTSIDE6 = "198.51.100.7", "2001:db8:99::7"  # reserved for documentation, and public for the app
 AROUND = "io.github.wi_wissen.e2e.around"
 website = None
 
@@ -44,7 +45,9 @@ def ways_in():
     """Things a restart of the app or a change of the networks takes away."""
     join()
     index = shell("cat /sys/class/net/eth0/ifindex").strip()
-    shell(f"ip route replace {OUTSIDE}/32 via {SCHOOL}1 dev eth0 table {1000 + int(index)}")
+    table = 1000 + int(index)
+    shell(f"ip route replace {OUTSIDE}/32 via {SCHOOL}1 dev eth0 table {table}; ip -6 address add 2001:db8:77::60/64 dev eth0 nodad; "
+          f"ip -6 route replace 2001:db8:77::/64 dev eth0 table {table}; ip -6 route replace {OUTSIDE6}/128 via 2001:db8:77::1 dev eth0 table {table}")
     hook("school_is_mobile")
 
 
@@ -61,9 +64,20 @@ class Outside(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class Website(http.server.ThreadingHTTPServer):
+    address_family = socket.AF_INET6  # and IPv4 too
+
+
+def answer_udp(there):
+    while True:
+        data, who = there.recvfrom(100)
+        Outside.asked.append("udp " + who[0])
+        there.sendto(b"H", who)
+
+
 def around():
     """What an app of a pupil gets that ties itself to each network, in every way Android has for that."""
-    text = shell(f"am broadcast -f 32 -n {AROUND}/.Around --es host {OUTSIDE} --ei port {website.server_port}")
+    text = shell(f"am broadcast -f 32 -n {AROUND}/.Around --es hosts {OUTSIDE},{OUTSIDE6} --ei port {website.server_port}")
     found = re.search(r'result=1, data="(.*)"', text, re.S)
     return dict(part.split("=") for part in found.group(1).split()) if found else {"failed": text}
 
@@ -92,8 +106,12 @@ for _ in range(20):
 if not check("it is there", device.state):
     give_up("the device", open(f"{OUT}/device.log", encoding="utf-8").read()[-1500:])
 
-website = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Outside)
+website = Website(("::", 0), Outside)
 threading.Thread(target=website.serve_forever, daemon=True).start()
+by_udp = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+by_udp.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+by_udp.bind(("::", website.server_port))
+threading.Thread(target=answer_udp, args=(by_udp,), daemon=True).start()
 app = build_app(tempfile.mkdtemp(), AROUND, "".join(f'<uses-permission android:name="android.permission.{name}" />' for name in
                                                     ("INTERNET", "ACCESS_NETWORK_STATE", "CHANGE_NETWORK_STATE"))
                 + '<application><receiver android:name=".Around" android:exported="true" /></application>', f"{HERE}/around")
@@ -162,7 +180,9 @@ def reaches_internet():
 
 check("the internet is there", until(reaches_internet, 20))
 free = around()
-check("an app may choose between the networks", free.get("wifi.process") == free.get("mobile.process") == "THROUGH", free)
+ways = [f"{network}.{how}.{protocol}" for network, protocols in (("wifi", ("tcp4", "udp4")), ("mobile", ("tcp4", "udp4", "tcp6", "udp6")))
+        for how in ("process", "socket") for protocol in protocols]
+check("an app may choose between the networks, with TCP and UDP, IPv4 and IPv6", all(free.get(way) == "THROUGH" for way in ways), free)
 print(f"      {free}, asked by {sorted(set(Outside.asked))}")
 check("only the school knows the name of the drive", "192.168.77.1" not in shell("ping -c1 -W2 drive.schule.test 2>&1"))
 good, said_there = drive()

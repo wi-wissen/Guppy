@@ -14,6 +14,9 @@ sudo dnsmasq --conf-file=/dev/null --listen-address=192.168.77.1,10.0.2.3 --bind
     --address=/drive.schule.test/192.168.77.1 --dhcp-range=192.168.77.70,192.168.77.99,1h
 # A public address for the tests of the internet block. Both networks lead to it.
 sudo ip address add 198.51.100.7/32 dev lo
+# The same for IPv6, which only the network of the school has here.
+sudo ip address add 2001:db8:77::1/64 dev guppy0 nodad
+sudo ip address add 2001:db8:99::7/128 dev lo
 sudo iptables -I FORWARD -i guppy0 -j DROP
 # The emulator would carry connections out of its Wi-Fi to every address of this computer.
 sudo iptables -I OUTPUT -d 192.168.77.1 -m owner --uid-owner "$USER" -j REJECT
