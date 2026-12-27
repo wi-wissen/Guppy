@@ -19,13 +19,13 @@ import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.NetworkWait
+import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.kiosk.KioskController
-import io.github.wi_wissen.goldfish.kiosk.LockActivity
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -224,16 +224,35 @@ class AppGraph(
         )
     }
 
+    /**
+     * The lock page is a page of the home screen, so the home key leads to it and not past it. When it
+     * goes, the app from before comes back.
+     */
     fun setScreenLocked(locked: Boolean) {
+        if (locked) rememberApp()
         kiosk.setScreenLocked(locked)
-        if (locked) context.startActivity(LockActivity.intent(context))
+        if (locked) showHome()
+    }
+
+    private var appBefore: String? = null
+
+    private fun rememberApp() {
+        if (!kiosk.screen.value.held) appBefore = GuppyAccessibilityService.instance.value?.appInFront()
+    }
+
+    /** Called by the home screen as soon as nothing holds the pupil there any more. */
+    fun returnToApp() {
+        val app = appBefore ?: return
+        appBefore = null
+        if (app != context.packageName) catalog.open(app)
     }
 
     /** The teacher's screen covers this one, or no longer. */
     fun setShowing(showing: Boolean) {
         if (kiosk.screen.value.showing == showing) return
+        if (showing) rememberApp()
         kiosk.setShowing(showing)
-        if (showing) context.startActivity(LockActivity.intent(context))
+        if (showing) showHome()
     }
 
     companion object {

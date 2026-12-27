@@ -29,7 +29,7 @@ data class ScreenRule(
     /** Android's lock task mode must be on. */
     val pinned: Boolean get() = kiosk != null || held || covered
 
-    /** [LockActivity] is in front. */
+    /** The home screen shows a page that must not be left. */
     val held: Boolean get() = screenLocked || showing
 }
 
