@@ -80,6 +80,7 @@ class AdminActivity : ComponentActivity() {
     override fun onStart() {
         // Before anything is drawn. FLAG_SECURE is no way: on Android 16 every later recording stays black.
         graph.pupil.setPrivate(true)
+        graph.adminInFront = true
         // Back from the test of the lock page, in which the start screen has closed them.
         if (open.value) graph.scope.launch { graph.settingsGuard.open() }
         super.onStart()
@@ -88,6 +89,7 @@ class AdminActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         graph.pupil.setPrivate(false)
+        graph.adminInFront = false
         // The device test and the lock page put another window in front for a moment.
         if (!testing && !isChangingConfigurations) {
             open.value = false
@@ -118,7 +120,7 @@ class AdminActivity : ComponentActivity() {
             run {
                 when (withContext(Dispatchers.Default) { graph.auth.check(password) }) {
                     AdminAuth.Result.Ok -> {
-                        withContext(Dispatchers.Default) { graph.settingsGuard.open() }
+                        withContext(Dispatchers.Default) { graph.openSettingsForAdmin() }
                         open.value = true
                         graph.startRepair()
                     }
@@ -265,6 +267,11 @@ class AdminActivity : ComponentActivity() {
                     else -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                 },
             )
+        }
+
+        override fun openSettings() {
+            graph.openSettingsForAdmin()
+            startActivity(Intent(Settings.ACTION_SETTINGS))
         }
 
         override fun noteTest(item: TestItem, ok: Boolean) {

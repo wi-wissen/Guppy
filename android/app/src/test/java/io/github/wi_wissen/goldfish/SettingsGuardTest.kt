@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish
 
 import android.os.UserManager
+import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,5 +61,23 @@ class SettingsGuardTest {
         val rules = SettingsGuard.rules(36)
         listOf(UserManager.DISALLOW_CONFIG_BRIGHTNESS, UserManager.DISALLOW_ADJUST_VOLUME, UserManager.DISALLOW_CONFIG_SCREEN_TIMEOUT)
             .forEach { assertFalse(it, it in rules) }
+    }
+
+    @Test
+    fun `pages of the app for permissions are told from its questions and from other apps`() {
+        val permissions = PermissionPages.PACKAGES.first()
+        val texts = mapOf(
+            "app_name" to "Permission controller",
+            "safety_center_dashboard_page_title" to "Security & privacy",
+            "default_apps" to "Default apps",
+            "unused_apps" to "Permission controller",
+        )
+        val pages = PermissionPages(texts::get)
+        assertEquals(setOf("Security & privacy", "Default apps"), pages.titles())
+        assertTrue("Android hides its content", pages.isPage("Security & privacy") { null })
+        assertTrue("Android 11 shows it", pages.isPage("Default apps") { permissions })
+        assertFalse("the question whether an app may use the camera", pages.isPage("Permission controller") { null })
+        assertFalse("another app with the same title", pages.isPage("Default apps") { "org.example" })
+        assertFalse(pages.isPage(null) { null })
     }
 }

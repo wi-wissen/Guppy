@@ -257,6 +257,25 @@ for page in SETTINGS WIFI_SETTINGS ACCESSIBILITY_SETTINGS DATE_SETTINGS APPLICAT
     sleep 2; check "and stays closed" no_settings
     sh_ input keyevent HOME; sleep 1
 done
+# These pages belong to the app for permissions.
+no_page() { ! top | grep -q permissioncontroller; }
+for action in android.intent.action.SAFETY_CENTER android.intent.action.MANAGE_PERMISSIONS android.settings.MANAGE_DEFAULT_APPS_SETTINGS android.intent.action.REVIEW_PERMISSION_USAGE android.intent.action.MANAGE_UNUSED_APPS; do
+    answer=$(sh_ am start -W -a $action)
+    if grep -qE 'unable to resolve|Error' <<<"$answer"; then echo "note  ${action##*.}: not on this version"; continue; fi
+    sleep 2; check "${action##*.} leads nowhere" until_ 10 no_page
+    sleep 2; check "and stays closed" no_page
+    sh_ input keyevent HOME; sleep 1
+done
+# The same app asks for permissions, and that must go on.
+sh_ am start -n $APP/.E2eFieldActivity --ez ask true >/dev/null
+question() { top | grep -q GrantPermissionsActivity; }
+check "an app may ask for the camera" until_ 15 question
+sleep 4; check "the question stays" question
+allow() { sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml" | grep -oE '<node [^>]*permission_allow[^>]*>' | grep -m1 'clickable="true"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ' | { read -r l t r b && adb shell input tap $(((l + r) / 2)) $(((t + b) / 2)) </dev/null; }; }
+check "a pupil can answer it" allow
+granted() { sh_ dumpsys package $APP | grep -q 'android.permission.CAMERA: granted=true'; }
+check "and the answer counts" until_ 10 granted
+sh_ input keyevent HOME; sleep 1
 sh_ cmd statusbar expand-settings; sleep 3
 check "there is a gear" tap_desc 'Open settings'
 sleep 2; check "the gear leads nowhere" until_ 10 led_back
