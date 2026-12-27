@@ -72,6 +72,12 @@ Derselbe Ablauf startet auch ohne Neustart: über „Zurücksetzen“ auf dem St
 
 Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzelne App oder eine Auswahl lässt sich dauerhaft in `android.json` oder für eine Stunde aus dem Klassenraum festlegen.
 
+### Startbildschirm der Schule
+
+`home` in `android.json` legt den Startbildschirm für alle Tablets der Schule fest: `dock` für die Leiste unten, `grid` für die Seiten, darin auch Ordner. Ein Eintrag ist eine App oder ein Lesezeichen. Was installiert ist, aber dort fehlt, steht nur in „Alle Apps“. Mit `"all_apps": false` gibt es „Alle Apps“ nicht, und nur die genannten Apps lassen sich öffnen. Was auf einem Tablet fehlt oder nicht erlaubt ist, entfällt dort und steht in der „Geräte-Einrichtung“.
+
+`app_sets` nennt Auswahlen wie „Klassenarbeit“, auf die eine Lehrkraft die Tablets aus dem Klassenraum beschränken kann. Die Regeln stehen in `android/config/API.md`.
+
 ### Apps
 
 - `android.json` nennt jede App mit Paketname, Quelle und Signatur (SHA-256 des Zertifikats).
@@ -96,7 +102,7 @@ Die App liest die vorhandenen Dateien von Goldfish OS. Neu ist nur `android.json
 | `netdrives.json` | Dienste für „Meine Dateien“ |
 | `desktop.json` | Lesezeichen und Hintergrundbild |
 | `server.json` | Kopplung mit dem Schulserver |
-| `android.json` | Apps, Kiosk, Konten für den Geräteschutz, Desktop-Modus |
+| `android.json` | Apps, Kiosk, Startbildschirm, App-Auswahlen, Konten für den Geräteschutz, Desktop-Modus |
 
 ```json
 {
@@ -240,6 +246,7 @@ Die Anmeldung verbindet Laufwerke in der laufenden Gastsitzung. Das Konto auf de
 - **In den Apps:** Ein `DocumentsProvider` zeigt jedes Laufwerk im Dateidialog von Android, zum Öffnen und Speichern. Für Apps ohne diesen Dialog gibt es „In Meine Dateien speichern“ im Teilen-Menü.
 - **Passwort:** bleibt nur im Arbeitsspeicher und wird nach einem Fehler nicht an weiteren Laufwerken probiert.
 - **Abmelden:** wartet laufende Übertragungen ab, trennt die Laufwerke und bietet das Zurücksetzen des Tablets an. Ein Neustart meldet immer ab.
+- **Noch nicht gespeichert:** Startbildschirm und „Meine Dateien“ zeigen Dateien, die noch unterwegs sind oder die das Laufwerk nicht angenommen hat, mit Name und „Erneut versuchen“. Sie bleiben bis zum Abmelden erhalten. Vor jedem Zurücksetzen versucht das Tablet es hinter der Abdeckung noch höchstens 30 Sekunden. Geht etwas verloren, sagt es der nächste Startbildschirm ohne Namen.
 - **Darstellung:** Hell oder dunkel und Hintergrundbild kommen aus `.goldfish.json` im persönlichen Laufwerk, mit denselben Prüfregeln wie in Goldfish OS.
 
 ## Desktop-Modus

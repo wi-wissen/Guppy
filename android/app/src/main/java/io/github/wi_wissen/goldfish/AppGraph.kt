@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -179,11 +180,11 @@ class AppGraph(
         runner = ResetRunner(resetSteps.all()),
         bootCount = ::bootCount,
         prepare = {
-            files.end()
+            // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
+            showHome() // covers everything, then there is time for the last files
+            files.leave()
             resetAids()
             desktop.choose(null)
-            // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
-            showHome()
         },
         afterwards = {
             newSession.value = true
@@ -433,7 +434,9 @@ class AppGraph(
     private var appBefore: String? = null
 
     private fun rememberApp() {
-        if (!kiosk.screen.value.held) appBefore = GuppyAccessibilityService.instance.value?.appInFront()
+        if (kiosk.screen.value.held) return
+        // Half a second at most, and never on the main thread: the teacher's commands have threads of their own.
+        appBefore = GuppyAccessibilityService.instance.value?.let { runBlocking { it.appInFront() } }
     }
 
     /** Called by the home screen as soon as nothing holds the pupil there any more. */
