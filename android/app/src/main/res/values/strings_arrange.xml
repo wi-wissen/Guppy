@@ -26,4 +26,7 @@
     <string name="arrange_folder_new">New folder</string>
     <string name="arrange_folder_name">Name of the folder</string>
     <string name="arrange_folder_bad">1 to 40 characters, and no other folder may have this name.</string>
+    <string name="arrange_more">More</string>
+    <string name="arrange_show">Show</string>
+    <string name="arrange_others_count">Not on the start screen: %1$d</string>
 </resources>

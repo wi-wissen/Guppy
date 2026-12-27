@@ -26,4 +26,7 @@
     <string name="arrange_folder_new">Neuer Ordner</string>
     <string name="arrange_folder_name">Name des Ordners</string>
     <string name="arrange_folder_bad">1 bis 40 Zeichen, und kein anderer Ordner darf so heißen.</string>
+    <string name="arrange_more">Mehr</string>
+    <string name="arrange_show">Zeigen</string>
+    <string name="arrange_others_count">Nicht auf dem Startbildschirm: %1$d</string>
 </resources>
