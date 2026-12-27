@@ -38,6 +38,8 @@ def set_up_with_apps():
     def patched(*args, **more):
         if args[:1] == ("shell",) and "setup/admin.json" in str(args[1]):
             data = {"version": 1, "apps": [{"package": it, "source": "fdroid"} for it in APPS]}
+            if os.environ.get("TRIAL_SECOND") == "5":
+                data = {"version": 1, "basic_apps": True}
             real_adb("shell", f"content write --uri content://{APP}.setup/android.json", input=json.dumps(data).encode())
         return real_adb(*args, **more)
     trial_lib.adb = patched
