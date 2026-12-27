@@ -466,6 +466,7 @@ class FilesTest {
             "Android gives the network back after a rest" to {
                 connectivity.networkCallbacks.forEach { it.onBlockedStatusChanged(network, true); it.onBlockedStatusChanged(network, false) }
             },
+            "somebody asks for it" to uploads::retry,
             "the screen goes on" to {
                 app.sendBroadcast(android.content.Intent(android.content.Intent.ACTION_SCREEN_ON))
                 shadowOf(android.os.Looper.getMainLooper()).idle()

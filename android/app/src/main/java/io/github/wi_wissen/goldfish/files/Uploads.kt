@@ -130,7 +130,12 @@ class Uploads(
             failed.map { it.key.path.name },
             failed.firstOrNull()?.value?.failed,
         )
-        if (again?.isActive != true && session != null && passing().isNotEmpty()) again = scope.launch { tryAgain(session) }
+        if (session == null || passing().isEmpty()) {
+            again?.cancel() // nothing waits any more, for example because somebody has sent it by hand
+            again = null
+        } else if (again?.isActive != true) {
+            again = scope.launch { tryAgain(session) }
+        }
     }
 
     private var again: Job? = null
