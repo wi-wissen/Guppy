@@ -39,6 +39,10 @@ class ResetSteps(
     private val forgetWebApps: suspend () -> List<String>,
     private val removeScreenLock: () -> Boolean,
     private val ownPackage: String,
+    /** Android's list of pictures and files forgets what was deleted. */
+    private val forgetDeleted: () -> Unit = {},
+    /** Returns when the emptied keyboard has started, or after a while. */
+    private val wakeKeyboard: suspend () -> Unit = {},
 ) {
     /** Listed apps, kiosk apps and whatever else the start screen offers, each once. Never this app. */
     fun packagesToClear(): List<String> {
@@ -52,11 +56,13 @@ class ResetSteps(
         // Before the files: an open window could still be storing one.
         ResetStep(ResetStepId.WEB_APPS, 60_000L) { forgetWebApps() },
         ResetStep(ResetStepId.STORAGE, 5 * 60_000L) { storage.empty() },
+        ResetStep(ResetStepId.MEDIA_LIST, 60_000L) { off(forgetDeleted) },
         ResetStep(ResetStepId.SCREEN_LOCK, 20_000L) { if (removeScreenLock()) emptyList() else listOf("refused") },
         ResetStep(ResetStepId.WALLPAPER, 30_000L) { off { control.setWallpaper(wallpaper()) } },
         ResetStep(ResetStepId.BRIGHTNESS, 10_000L) { off { control.setBrightness(SchoolDefaults.BRIGHTNESS_PERCENT) } },
         ResetStep(ResetStepId.VOLUME, 10_000L) { off { control.setVolume(SchoolDefaults.VOLUME_PERCENT) } },
         ResetStep(ResetStepId.WIFI, 30_000L) { off { settings()?.network?.wifi?.let(control::setOnlyWifi) } },
+        ResetStep(ResetStepId.KEYBOARD, 30_000L) { wakeKeyboard(); emptyList() },
     )
 
     /** Returns the packages that could not be emptied. An app that is not installed has no data. */
