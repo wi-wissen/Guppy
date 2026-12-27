@@ -215,6 +215,9 @@ with mock.patch.object(service.signal, "signal"):
             socket.create_connection(("127.0.0.1", apps.PORT), 5).close()
             break
         except (gs.ServerError, OSError) as error:
+            if nginx and nginx.poll() is not None:  # for example another program has the port
+                log = root / "error.log"
+                sys.exit("nginx has ended:\n" + (log.read_text()[-1500:] if log.exists() else ""))
             if time.monotonic() > end:
                 sys.exit(f"The cache does not answer: {error}")
             time.sleep(0.1)
