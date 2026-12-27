@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish.capture
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
@@ -135,14 +136,26 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
         return try {
             context.startActivity(
                 Intent(context, CapturePermissionActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
             )
             withTimeout(if (granted) START_TIMEOUT_MS else ASK_TIMEOUT_MS) { answer.await() }
         } catch (_: TimeoutCancellationException) {
             null
         } finally {
             starting = null
+            closePages()
         }
+    }
+
+    /**
+     * Nothing of the asking stays on the screen or behind it, whatever came of it. A page that is left over would also
+     * be brought to the front by the next try, instead of a new one.
+     */
+    private fun closePages() {
+        val page = CapturePermissionActivity::class.java.name
+        context.getSystemService(ActivityManager::class.java).appTasks
+            .filter { it.taskInfo?.baseIntent?.component?.className == page }
+            .forEach { it.finishAndRemoveTask() }
     }
 
     private fun stop() {
