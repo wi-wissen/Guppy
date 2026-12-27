@@ -84,6 +84,21 @@ class LocalState(context: Context) {
             putString("blocks", value?.let { (listOf(it.first) + it.second).joinToString(" ") })
         }
 
+    /** The settings of the web filter while one is set. */
+    var webfilter: String?
+        get() = prefs.getString("webfilter", null)
+        set(value) = prefs.edit(commit = true) { putString("webfilter", value) }
+
+    /** The browsers that SchoolBrowser has hidden. */
+    var hiddenApps: Set<String>
+        get() = prefs.getStringSet("hidden_apps", null)?.toSet().orEmpty()
+        set(value) = prefs.edit(commit = true) { putStringSet("hidden_apps", value) }
+
+    /** The apps that have managed settings from here. */
+    var settledApps: Set<String>
+        get() = prefs.getStringSet("settled_apps", null)?.toSet().orEmpty()
+        set(value) = prefs.edit(commit = true) { putStringSet("settled_apps", value) }
+
     var screenLockToken: String?
         get() = prefs.getString("screen_lock_token", null)
         set(value) = prefs.edit(commit = true) { putString("screen_lock_token", value) }

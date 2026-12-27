@@ -10,7 +10,7 @@ cannot be reached, the tablet goes on with what it has.
 ## Pairing, report and settings
 
 ```kotlin
-val sync = ServerSync(DeviceIdentity(deviceId, "r204-07"), finder)
+val sync = ServerSync(DeviceIdentity(deviceId, "r204-07"), connections, finder) // into the network of the school
 
 // After the start with a random delay, and before looking for updates.
 val result = sync.run(state, serverConfig /* server.json or null */, inventory)
@@ -42,7 +42,7 @@ save(sync.pair(state, peer, adminPasswordOfTheServer))
 ## Sign-in
 
 ```kotlin
-val account = SchoolAccount(state.pairing!!)
+val account = SchoolAccount(state.pairing!!, connections)
 when (val result = account.signIn(name, password /* CharArray, overwritten */)) {
     is SignIn.Active -> result.session
     is SignIn.PasswordDue -> result.session   // first password: ask for an own one, session.setPassword(new)
@@ -69,7 +69,7 @@ A fixed teacher tablet uses the school key and needs none of this.
 Needs a goldfish-os with `docs/ANDROID-APPS.md`; an older server has caches for laptops only, and nothing here helps.
 
 ```kotlin
-val apps = SchoolApps(state.pairing!!, finder)
+val apps = SchoolApps(state.pairing!!, connections, finder)
 save(state.withCaches(apps.caches()))             // remembered: a cache helps on a day the server is off
 apps.reach(state.caches, room)                    // List<AppCache>: those that answer now, the own room first
     .first().get(url, etag, range) { sent -> … }  // SentFile: status 200, 206, 304, 404, 502, or 503 (ask again after retrySeconds)
