@@ -39,6 +39,9 @@ import io.github.wi_wissen.goldfish.drives.DriveFactory
 import io.github.wi_wissen.goldfish.files.FilesController
 import io.github.wi_wissen.goldfish.files.Wallpapers
 import io.github.wi_wissen.goldfish.kiosk.KioskController
+import io.github.wi_wissen.goldfish.notices.NoticeListener
+import io.github.wi_wissen.goldfish.notices.NoticeSound
+import io.github.wi_wissen.goldfish.notices.Notices
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -160,6 +163,25 @@ class AppGraph(
 
     val blocks = Blocks(control, state, ::bootCount, catalog::browsers, context.packageName, scope)
 
+    val notices = Notices(kiosk.screen, scope) { scope.launch { NoticeSound.play() } }
+
+    /** Whether this session has read that LocalSend must stay open. */
+    val localSendTold = AtomicBoolean(false)
+
+    /** Nothing an app has told one person stays for the next. */
+    fun forgetNotices() {
+        localSendTold.set(false)
+        NoticeListener.instance.value?.removeAll()
+        notices.clear()
+    }
+
+    /** Also for apps that were installed a moment ago. */
+    private fun applyNotifications() {
+        val settings = config.settings() ?: return
+        policies.applyNotifications(settings, catalog.allApps(), catalog.clocks())
+        if (notices.follow(settings)) NoticeListener.instance.value?.reload()
+    }
+
     private val resetSteps = ResetSteps(
         control = control,
         settings = config::settings,
@@ -182,6 +204,7 @@ class AppGraph(
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome() // covers everything, then there is time for the last files
             files.leave()
+            forgetNotices()
             resetAids()
             desktop.choose(null)
         },
@@ -252,6 +275,7 @@ class AppGraph(
             if (!afterSetup && server.isUsed) delay(Random.nextLong(SERVER_WAIT_MS)) // not the whole school at once
             server.run()
             updater.runAtStart(immediately = afterSetup)
+            applyNotifications()
         }
     }
 
@@ -274,6 +298,7 @@ class AppGraph(
         BuildHooks.onUsbLocked(this)
         settingsGuard.close() // or open them, for example after the change to a teacher tablet
         kiosk.setPermanent(settings.android.kiosk)
+        applyNotifications()
         pupil.refresh()
         desktop.refresh()
     }
@@ -296,6 +321,7 @@ class AppGraph(
             pupil.refresh()
             server.run()
             updater.runAtStart(immediately = true)
+            applyNotifications()
         }
     }
 
@@ -342,6 +368,7 @@ class AppGraph(
         pupil.stop()
         teacher.end()
         files.end()
+        forgetNotices()
         blocks.liftAll()
         kiosk.stop()
         settingsGuard.open()

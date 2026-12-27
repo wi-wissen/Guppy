@@ -8,6 +8,7 @@
     {
       "package": "org.example.app",
       "source": "https://downloads.example.org:8443/app.apk?v=1",
+      "notifications": true,
       "signer": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
     },
     {

@@ -31,6 +31,9 @@ interface DeviceControl {
     /** From Android 13 on an app needs a permission for that. */
     fun allowOwnNotifications()
 
+    /** Whether an app may notify, from Android 13 on; null leaves it to the person. Nobody can change it otherwise. */
+    fun setMayNotify(packageName: String, allowed: Boolean?)
+
     fun setAsHome(active: Boolean)
     fun setKeyguardDisabled(disabled: Boolean)
 

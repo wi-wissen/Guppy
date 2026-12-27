@@ -1,5 +1,13 @@
 package io.github.wi_wissen.goldfish
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import io.github.wi_wissen.goldfish.notices.Notice
+import io.github.wi_wissen.goldfish.ui.NoticeActions
+import io.github.wi_wissen.goldfish.ui.NoticeApp
+import io.github.wi_wissen.goldfish.ui.NoticeCard
+import io.github.wi_wissen.goldfish.ui.NoticeList
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -332,4 +340,27 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = PORTRAIT)
     fun adminPortrait() = page(AdminSection.DEVICE, "admin-device-portrait")
+
+    private val said = listOf(
+        Notice("a", "org.example.chat", "Klasse 7b", "Anna: Das Arbeitsblatt für morgen liegt in „Meine Dateien“.", 2, listOf(Notice.Action(0, "Gelesen")), opens = true),
+        Notice("b", "org.example.calendar", "Projektarbeit", "In 10 Minuten, Raum 204", 1, opens = true),
+    )
+
+    private fun app(name: String) = NoticeApp(if (name.endsWith("chat")) "Schulnachrichten" else "Kalender", null)
+
+    @Composable
+    private fun Notes() = Column(Modifier.width(480.dp).padding(8.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        NoticeCard(said[0], app(said[0].app), NoticeActions())
+        NoticeList(said, ::app, NoticeActions())
+    }
+
+    @Test fun notices() = shot("notices") { Notes() }
+
+    @Test
+    @Config(qualifiers = TABLET_DARK)
+    fun noticesDark() = shot("notices-dark") { Notes() }
+
+    @Test
+    @Config(fontScale = 2f)
+    fun noticesLarge() = shot("notices-large-text") { Notes() }
 }

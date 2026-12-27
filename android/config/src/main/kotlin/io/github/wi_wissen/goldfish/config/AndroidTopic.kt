@@ -37,7 +37,7 @@ internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
 
 private fun checkApp(c: Checker, index: Int, item: Node, packages: MutableSet<String>): AndroidApp? {
     val app = c.asObject(index.toString(), item) ?: return null
-    c.keys(app, listOf("package", "source", "signer"), required = listOf("package", "source"))
+    c.keys(app, listOf("package", "source", "signer", "notifications"), required = listOf("package", "source"))
     val name = c.text(app, "package")
     if (name != null) {
         val node = app.entries.getValue("package")
@@ -67,7 +67,7 @@ private fun checkApp(c: Checker, index: Int, item: Node, packages: MutableSet<St
             "\"signer\" fehlt (nur Apps von \"fdroid\" brauchen es nicht).",
         )
     }
-    return AndroidApp(name.orEmpty(), source ?: AppSource.FDroid, signer?.replace(":", "")?.lowercase())
+    return AndroidApp(name.orEmpty(), source ?: AppSource.FDroid, signer?.replace(":", "")?.lowercase(), c.bool(app, "notifications") ?: false)
 }
 
 /** Whether [name] is a package name that was not listed before. */
