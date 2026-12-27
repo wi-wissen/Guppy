@@ -117,7 +117,8 @@ class PupilController(private val context: Context, private val graph: AppGraph)
     private suspend fun run(config: PupilConfig) {
         val pupil = PupilService(config, Device(), AndroidJpeg)
         graph.files.session.value?.let { pupil.setUser(it.user) }
-        graph.blocks.active.value.forEach { pupil.blockChanged(it, true) }
+        var blocks = graph.blocks.active.value
+        blocks.forEach { pupil.blockChanged(it, true) }
         pupil.follow(graph.kiosk.screen.value)
         pupil.setPrivate(secluded)
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -144,6 +145,14 @@ class PupilController(private val context: Context, private val graph: AppGraph)
                 launch {
                     pupil.state.map { it.capture }.distinctUntilChanged().collectLatest { demand ->
                         ScreenFeed(context, graph.capture, pupil).run(demand)
+                    }
+                }
+                launch {
+                    // A block can fall away and come back without the teacher.
+                    graph.blocks.active.collect { now ->
+                        (now - blocks).forEach { pupil.blockChanged(it, true) }
+                        (blocks - now).forEach { pupil.blockChanged(it, false) }
+                        blocks = now
                     }
                 }
                 launch {
