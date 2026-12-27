@@ -38,27 +38,29 @@ class SiteIcons(
     val version: StateFlow<Int> = changes.asStateFlow()
     private val running = Mutex()
 
-    fun bitmap(page: StartPage): Bitmap = read(folder, page.key) ?: IconPicture.letter(page.name, page.key)
+    /** The website's own icon, a square, or a letter on its colour. */
+    fun picture(page: StartPage): Bitmap = read(folder, page.name, page.key)
 
     /** Fetches what is missing and forgets the icons of websites that are gone. */
     suspend fun refresh(pages: List<StartPage>) = running.withLock {
         withContext(Dispatchers.IO) {
             val wanted = pages.filter { SiteRules.hostOf(it.url) != null }.associateBy { file(folder, it.key) }
-            folder.listFiles().orEmpty().filter { it !in wanted }.forEach(File::delete)
+            folder.listFiles().orEmpty().filter { it !in wanted && it !in wanted.keys.map(::colorFile) }.forEach(File::delete)
             val missing = wanted.filterKeys { !it.isFile }
             if (missing.isEmpty()) return@withContext
             network.await()
             for ((file, page) in missing) {
-                val icon = try {
+                val look = try {
                     find(page.url)
                 } catch (e: IOException) {
                     Log.i("Guppy", "no icon of a website: ${e.javaClass.simpleName}") // tried again after the next start
                     null
                 } ?: continue
                 folder.mkdirs()
+                if (look.color != null) colorFile(file).writeText("#%06x".format(look.color and 0xFFFFFF))
                 val part = File(folder, "part")
-                part.outputStream().use { icon.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                if (part.renameTo(file)) changes.value++
+                look.icon?.let { icon -> part.outputStream().use { icon.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+                if (part.renameTo(file) || look.color != null) changes.value++
             }
         }
     }
@@ -68,12 +70,14 @@ class SiteIcons(
         folder.deleteRecursively()
     }
 
-    private suspend fun find(url: String): Bitmap? {
+    private class Look(val icon: Bitmap?, val color: Int?)
+
+    private suspend fun find(url: String): Look {
         val page = fetch(url, MAX_PAGE)
         val found = IconLinks.inPage(page.bytes.decodeToString(), page.url)
-        val inManifest = found.manifest?.let { address ->
-            runCatching { fetch(address, MAX_PAGE) }.getOrNull()?.let { IconLinks.inManifest(it.bytes.decodeToString(), it.url) }
-        }.orEmpty()
+        val manifest = found.manifest?.let { runCatching { fetch(it, MAX_PAGE) }.getOrNull() }
+        val inManifest = manifest?.let { IconLinks.inManifest(it.bytes.decodeToString(), it.url) }.orEmpty()
+        val color = manifest?.let { IconLinks.colorInManifest(it.bytes.decodeToString()) } ?: found.color
         val usual = listOf("/apple-touch-icon.png", "/favicon.ico").map { URL(URL(page.url), it).toString() }
         // The manifest's icons are made for this; its first is the best one.
         for (address in (inManifest.take(2) + found.icons.take(3) + usual).distinct()) {
@@ -82,9 +86,9 @@ class SiteIcons(
             } catch (_: IOException) {
                 continue
             }
-            decode(bytes)?.let { return it }
+            decode(bytes)?.let { return Look(it, color) }
         }
-        return null
+        return Look(null, color)
     }
 
     companion object {
@@ -93,10 +97,14 @@ class SiteIcons(
 
         private fun folder(context: Context) = File(context.filesDir, "site-icons")
         private fun file(folder: File, key: String) = File(folder, WebAppWindows.id(key) + ".png")
-        private fun read(folder: File, key: String): Bitmap? = file(folder, key).takeIf(File::isFile)?.let { BitmapFactory.decodeFile(it.path) }
+        private fun colorFile(icon: File) = File(icon.path.removeSuffix(".png") + ".txt")
+        private fun color(folder: File, key: String): Int? = colorFile(file(folder, key)).takeIf(File::isFile)?.let { IconLinks.color(it.readText()) }
+        private fun read(folder: File, name: String, key: String): Bitmap =
+            file(folder, key).takeIf(File::isFile)?.let { BitmapFactory.decodeFile(it.path) } ?: IconPicture.letter(name, key, color(folder, key))
 
         /** For the window itself, which lives in another process. */
-        fun read(context: Context, name: String, key: String): Bitmap = read(folder(context), key) ?: IconPicture.letter(name, key)
+        fun picture(context: Context, name: String, key: String): Bitmap = read(folder(context), name, key)
+        fun color(context: Context, key: String): Int? = color(folder(context), key)
 
         /** The first [max] bytes. A picture that was cut off is no picture for the decoder. */
         private fun load(url: String, max: Int): Answer {

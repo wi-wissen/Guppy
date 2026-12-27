@@ -35,6 +35,11 @@ const states: { name: string; path: string; act?: (page: Page) => Promise<unknow
     await expect(page.getByTestId("done")).toBeVisible({ timeout: 15_000 });
   } },
   { name: "QR code, no release", path: "de/qr/" },
+  { name: "websites", path: "de/websites/", act: async (page) => {
+    await page.getByTestId("files").setInputFiles([json("desktop.json", { version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }] })]);
+    await page.getByTestId("add").click();
+    await expect(page.getByRole("alert")).toBeVisible();
+  } },
   { name: "QR code, made", path: "qr/", act: async (page) => {
     await page.getByLabel("Room", { exact: true }).fill("r7");
     await page.getByTestId("files").setInputFiles([ADMIN, NETWORK]);

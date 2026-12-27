@@ -138,7 +138,7 @@ class AdminActivity : ComponentActivity() {
         val listed = settings?.android?.apps.orEmpty()
         val installed = graph.catalog.startApps(listed.map { it.packageName } + kiosk?.packages.orEmpty(), only = false)
         val labels = installed.associate { it.packageName to it.label }
-        val pages = settings?.let { StartPages.of(it.desktop?.bookmarks.orEmpty(), it.android) }.orEmpty().filter { !it.inBrowser }
+        val pages = settings?.let(StartPages::of).orEmpty().filter { !it.inBrowser }
         // An address can be written in several ways; the one of the start screen counts here.
         val kioskPages = kiosk?.webApps.orEmpty().map { url -> pages.find { it.key == WebAddress.key(url) }?.url ?: url }
         AdminState(

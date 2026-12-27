@@ -9,7 +9,7 @@
     { "name": "No address" },
     { "url": "https://a.example.org/", "name": " ",
       "hosts": ["https://b.example.org",
-        "*.example.org",
+        "*",
         "example",
         "c.example.org/path",
         7] },

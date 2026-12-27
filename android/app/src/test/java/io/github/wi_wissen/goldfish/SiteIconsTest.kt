@@ -67,13 +67,16 @@ class SiteIconsTest {
         assertEquals("https://school.example/m.json?a=1&b=2", found.manifest)
         assertEquals(listOf("https://school.example/de/touch.png", "https://cdn.example.org/l.png", "https://school.example/s.ico"), found.icons)
         assertEquals(
-            listOf("https://school.example/i/192.png", "https://school.example/i/512.png", "https://school.example/i/96.png"),
+            listOf("https://school.example/i/cut.png", "https://school.example/i/512.png", "https://school.example/i/192.png", "https://school.example/i/96.png"),
             IconLinks.inManifest(
                 """{"icons": [{"src": "96.png", "sizes": "96x96"}, {"src": "512.png", "sizes": "512x512"}, {"src": "a.svg", "sizes": "any", "type": "image/svg+xml"},
-                   {"src": "192.png", "sizes": "192x192"}, 7, {"src": "m.png", "purpose": "monochrome"}, {"sizes": "1x1"}]}""",
+                   {"src": "192.png", "sizes": "192x192"}, {"src": "cut.png", "sizes": "128x128", "purpose": "any maskable"}, 7, {"src": "m.png", "purpose": "monochrome"}, {"sizes": "1x1"}]}""",
                 "https://school.example/i/m.json",
             ),
         )
+        assertEquals(Color.rgb(0x1b, 0x2b, 0x4b), IconLinks.colorInManifest("""{"theme_color": "#1B2B4B"}"""))
+        assertEquals(Color.WHITE, IconLinks.inPage("<meta content='#fff' name=theme-color>", "https://a.example/").color)
+        listOf("", "red", "#12", "#12345678", "url(a)", null).forEach { assertNull(it, IconLinks.color(it)) }
         listOf("", "[]", "{", """{"icons": {}}""", """{"icons": [null]}""").forEach { assertEquals(it, emptyList<String>(), IconLinks.inManifest(it, "https://a.example/")) }
     }
 
@@ -85,22 +88,27 @@ class SiteIconsTest {
         assertNull(IconPicture.decode(ByteArray(0)))
         val icon = IconPicture.decode(png(300))!!
         assertEquals(Color.RED, icon.getPixel(96, 96))
-        assertEquals("round corner", 0, Color.alpha(icon.getPixel(0, 0)))
+        assertEquals("a square as it came", Color.RED, icon.getPixel(0, 0))
+        assertEquals("round corner", 0, Color.alpha(IconPicture.rounded(icon).getPixel(0, 0)))
+        val clear = Bitmap.createBitmap(200, 100, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }
+        val wide = IconPicture.decode(ByteArrayOutputStream().also { clear.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray())!!
+        assertEquals("stays clear", 0, Color.alpha(wide.getPixel(10, 10)))
+        assertEquals("the website's colour to the corner", Color.GREEN, IconPicture.letter("A", "a", Color.GREEN).getPixel(0, 0))
         listOf("", "  ", "ANTON", "\uD83D\uDE00", "\uD835\uDD38").forEach { assertNotNull(IconPicture.letter(it, "a")) }
     }
 
     @Test
     fun `an icon is fetched once and goes with its website`() = runBlocking {
         on("/start") { answer(200, """<link rel="manifest" href="/m.json">""".toByteArray()) }
-        on("/m.json") { answer(200, """{"icons": [{"src": "/broken.png", "sizes": "512x512"}, {"src": "/good.png", "sizes": "192x192"}]}""".toByteArray()) }
+        on("/m.json") { answer(200, """{"theme_color": "#102030", "icons": [{"src": "/broken.png", "sizes": "512x512"}, {"src": "/good.png", "sizes": "192x192"}]}""".toByteArray()) }
         on("/good.png") { answer(200, png(192, Color.GREEN)) }
         val icons = SiteIcons(ApplicationProvider.getApplicationContext(), {}, folder.newFolder("icons"), decode = { IconPicture.decode(it) })
         val page = StartPage("$base/start", "Start")
         val without = StartPage("$base/none", "None")
         icons.refresh(listOf(page, without))
         assertEquals(1, icons.version.value)
-        assertEquals(Color.GREEN, icons.bitmap(page).getPixel(96, 96))
-        assertEquals(IconPicture.SIZE, icons.bitmap(without).width)
+        assertEquals(Color.GREEN, icons.picture(page).getPixel(96, 96))
+        assertEquals(IconPicture.SIZE, icons.picture(without).width)
         asked.clear()
         icons.refresh(listOf(page))
         assertEquals("nothing is asked again", emptyList<String>(), asked)

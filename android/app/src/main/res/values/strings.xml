@@ -334,9 +334,6 @@
     <string name="file_error">The change was not saved: %1$s</string>
 
     <!-- Websites in windows of their own -->
-    <string name="web_back">Back</string>
-    <string name="web_reload">Reload</string>
-    <string name="web_home">Start page</string>
     <string name="web_again">Try again</string>
     <string name="web_not_part">%1$s does not belong to %2$s.</string>
     <string name="web_no_page">This link leads to another app and does not open here.</string>
@@ -357,4 +354,9 @@
     <string name="web_download_failed">The file could not be loaded.</string>
     <string name="web_download_impossible">This file cannot be saved here.</string>
     <string name="web_open">Open</string>
+    <string name="web_none">Websites cannot be shown right now</string>
+    <string name="web_none_text">Android is updating the part that shows websites, or it is missing. Try again in a few minutes.</string>
+    <string name="web_no_google">Signing in with Google does not work here.</string>
+    <string name="web_in_browser">To the browser</string>
+    <string name="test_web_view">Websites: Android System WebView is up to date</string>
 </resources>

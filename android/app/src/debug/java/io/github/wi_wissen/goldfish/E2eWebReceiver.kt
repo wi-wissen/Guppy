@@ -7,11 +7,15 @@ import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.classroom.WebfilterSettings
 import kotlinx.coroutines.launch
 
-/** For android/e2e/webapps.py: the switches of the classroom without a teacher. Not part of any release. */
+/** For android/e2e/webapps.py: the switches of the classroom without a teacher, and closing the windows. Not part of any release. */
 class E2eWebReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()
         val graph = context.graph
+        if (intent.hasExtra("close")) {
+            graph.windows.close()
+            return pending.finish()
+        }
         graph.scope.launch {
             val block = Block.entries.first { it.id == intent.getStringExtra("block") }
             val settings = intent.getStringExtra("sites")?.let { sites ->

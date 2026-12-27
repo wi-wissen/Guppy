@@ -120,11 +120,15 @@ enum class Accent { BLUE, TEAL, GREEN, YELLOW, ORANGE, RED, PINK, PURPLE, SLATE 
 class ServerConfig(val pairingKey: String, val server: String?)   // server: "r12-01", lower case
 
 data class AndroidConfig(apps: List<AndroidApp> = emptyList(), kiosk: Kiosk = Kiosk(false, emptyList()),
-                         factoryResetAccounts: List<String> = emptyList(), desktopMode: Boolean = true)
+                         factoryResetAccounts: List<String> = emptyList(), desktopMode: Boolean = true,
+                         webApps: List<WebApp> = emptyList())
 data class AndroidApp(val packageName: String, val source: AppSource, val signer: String?)
 //   signer: 64 lower-case hex digits without colons; null only for FDroid
 sealed interface AppSource { data object FDroid; data object SchoolServer; data class Https(val url: String) }
-data class Kiosk(val enabled: Boolean, val packages: List<String>)
+data class Kiosk(val enabled: Boolean, val packages: List<String>, val webApps: List<String>)
+data class WebApp(val url: String, val name: String?, val hosts: List<String>, val open: OpenIn?)
+enum class OpenIn { WINDOW, BROWSER }
+//   belongs to the bookmark with the same WebAddress.key(url)
 
 class ConfigPackage(
     val device: DeviceConfig, val admin: AdminConfig, val network: NetworkConfig?, val classroom: ClassroomConfig?,
@@ -148,10 +152,19 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `apps[].package` | Android application ID, at most 223 characters, not twice, not Guppy itself |
 | `apps[].source` | `"fdroid"`, `"server"` (the school server; needs `server.json`) or an `https://` address without user name and `#` |
 | `apps[].signer` | SHA-256 of the signing certificate, 64 hex digits, with or without colons. Required unless the source is `fdroid` |
-| `kiosk.enabled` | `true` needs at least one entry in `kiosk.packages` |
+| `kiosk.enabled` | `true` needs at least one entry in `kiosk.packages` or `kiosk.web_apps` |
 | `kiosk.packages` | application IDs, not twice; they need not be in `apps` (preinstalled apps are fine) |
+| `kiosk.web_apps` | addresses of websites that open in the kiosk, not twice, none that opens in the browser |
 | `factory_reset_accounts` | Google account IDs (digits only), **not** e-mail addresses, not twice |
 | `desktop_mode` | `true` or `false` |
+| `web_apps[].url` | `http://` or `https://` address without user name, not twice |
+| `web_apps[].name` | name on the start screen; without it the title of the bookmark, or the name of the server |
+| `web_apps[].hosts` | further websites that open in its window, such as `login.example.org`, each with its subdomains; no `*` |
+| `web_apps[].open` | `"window"` or `"browser"`. Without the key: a window on tablets for pupils, the browser on teacher tablets |
+
+Every bookmark of `desktop.json` opens in a window of its own, so `web_apps` needs only the exceptions. An entry
+belongs to the bookmark with the same address; `https://Anton.app` and `https://anton.app/` are the same. An entry
+without a bookmark appears on the start screen of the tablets only. How the windows work: `android/app/API.md`.
 
 Android hands these strings to the FRP management agent, that is Google Play services. Google documents the
 `userId` of `people.get` with `people/me`, `people/<userId>`, "as an integer string". The app must

@@ -4,6 +4,7 @@ import io.github.wi_wissen.goldfish.classroom.ChromePolicy
 import io.github.wi_wissen.goldfish.classroom.WebfilterSettings
 import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.Bookmark
+import io.github.wi_wissen.goldfish.config.OpenIn
 import io.github.wi_wissen.goldfish.config.WebApp
 import io.github.wi_wissen.goldfish.webapp.SiteRules
 import io.github.wi_wissen.goldfish.webapp.StartPage
@@ -85,10 +86,10 @@ class SiteRulesTest {
         val android = AndroidConfig(
             webApps = listOf(
                 WebApp("https://anton.app/", hosts = listOf("a.example")), WebApp("https://School.example/", hosts = listOf("login.example.org")),
-                WebApp("https://meet.example", "Conference", inBrowser = true),
+                WebApp("https://meet.example", "Conference", open = OpenIn.BROWSER),
             ),
         )
-        val pages = StartPages.of(bookmarks, android)
+        val pages = StartPages.of(bookmarks, android, teacher = false)
         assertEquals(
             listOf(
                 StartPage("https://school.example", "School", listOf("login.example.org")),
@@ -99,6 +100,8 @@ class SiteRulesTest {
             pages,
         )
         val kiosk = StartPages.inKiosk(pages, linkedSetOf("org.example.app", "https://anton.app", "https://new.example/a", "https://meet.example/"))
-        assertEquals(listOf(pages[3], StartPage("https://new.example/a", "new.example")), kiosk)
+        assertEquals(listOf(pages[3], StartPage("https://new.example/a", "new.example"), pages[1].copy(inBrowser = false)), kiosk)
+        val teacher = StartPages.of(bookmarks, AndroidConfig(webApps = listOf(WebApp("https://school.example", open = OpenIn.WINDOW), WebApp("https://anton.app/"))), teacher = true)
+        assertEquals("a teacher's tablet opens the browser unless told otherwise", listOf(false, true, true, true), teacher.map { it.inBrowser })
     }
 }
