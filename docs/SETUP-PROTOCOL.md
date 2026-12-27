@@ -97,6 +97,9 @@ SHA-256 over each serial number (without spaces around it, upper case, UTF-8), o
 - **Which serial number:** the app reads `Build.getSerial()`. The website takes what `inventory.csv` holds, which the
   installer reads over ADB (`ro.serialno`). Both are the same on emulators with Android 11, 14 and 16. On some makers'
   tablets they may differ from each other or from the label on the box: unverified.
+- **Permission:** Android tells the serial number even to the device owner only with `READ_PHONE_STATE`. The app grants it
+  to itself with `setPermissionGrantState`, only if the code has a list and nobody has typed a number. From Android 13 on
+  it gives it back with `revokeSelfPermissionOnKill`; to take it back at once would kill the app during the setup.
 
 The website refuses two tablets with the same serial number, the same four bytes or the same name. The app looks for
 its own serial number when the field for the number is left empty. If it is not in the list, fits more than one entry or

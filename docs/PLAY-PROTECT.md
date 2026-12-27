@@ -14,7 +14,7 @@ requests, before sending. Without the approval Android is expected to stop the s
 USB is, by the same reports, not affected.
 
 **Not in the first request:** the pull request that finds a tablet by its serial number needs `READ_PHONE_STATE`, which
-Android demands for this even of a device owner (measured on Android 16). In a forum, a developer reports that Play Protect let their app
+Android demands for this even of a device owner (measured on emulators with Android 11, 14 and 16). In a forum, a developer reports that Play Protect let their app
 through only after they had removed sensitive permissions. So it waits for Google's answer; the text for it is below, as
 a comment.
 
@@ -64,7 +64,7 @@ teacher's device in the school network, encrypted, and are not recorded by Guppy
 | VPN service | Blocks the internet on the tablet when the teacher asks for it. It forwards no traffic to anybody |
 
 <!-- Optional second step: only if the version with the list of tablets is released. Leave it out otherwise.
-| `READ_PHONE_STATE` | Reads the serial number once during the setup, so that a tablet finds its number in the school's own list. Not for calls or the phone number. The serial number is not stored and not sent; from Android 13 on the permission is given back when the app next ends |
+| `READ_PHONE_STATE` | Reads the serial number once during the setup, so that a tablet finds its number in the school's own list. Not for calls or the phone number. The serial number is not stored and not sent; from Android 13 on the permission is given back when the app next ends, on Android 11 and 12 it stays |
 -->
 
 **Data.** We receive no data from the tablets: no analytics, no accounts with us, no server of ours that collects
