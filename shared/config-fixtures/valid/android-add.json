@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "add": [
+    { "package": "de.rwth_aachen.phyphox", "source": "fdroid" }
+  ],
+  "remove": ["music"]
+}

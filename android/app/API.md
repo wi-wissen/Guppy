@@ -98,6 +98,15 @@ printing, passkeys and web push Android tells an app nothing.
 recent one, so the device test shows the version and wants 120 or newer. While Android updates it, or if it is missing, the
 window says that websites cannot be shown.
 
+## Standard apps
+
+`apps/StandardApps.kt` is the only list: address, signer, settings, rights, what each opens, and the apps it replaces
+(`android/config/API.md` says what the school writes). `ConfigStore.settings()` puts it together with `android.json`, so
+`settings.android.apps` always holds every app of the tablet. `admin/StandardAppRules.kt` puts it into force after every change of
+the configuration or the kiosk and after every installation, but never during a reset. In a kiosk a standard app that is not
+on the list opens nothing by default: Android would prefer it to the one that is. If another app starts it all the same,
+the accessibility service closes it (`FileGuard.strangers`).
+
 ## Notifications
 
 `notices/NoticeListener` is Android's way to read the notifications of other apps. It works only after somebody has allowed

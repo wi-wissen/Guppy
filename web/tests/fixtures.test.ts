@@ -27,6 +27,6 @@ describe("shared fixtures", () => {
 
   it("the example of the website is the one checked here", () => {
     expect(readFileSync(new URL("../public/android.json", import.meta.url), "utf8"))
-      .toBe(readFileSync(new URL("valid/android-brave.json", root), "utf8"));
+      .toBe(readFileSync(new URL("valid/android-add.json", root), "utf8"));
   });
 });

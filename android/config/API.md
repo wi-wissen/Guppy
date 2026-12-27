@@ -182,6 +182,8 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `home.all_apps` | `true` (default) or `false`: on pupil tablets nothing but `dock` and `pages` can be opened, so they must not both be empty. A bookmark in them keeps the browser open |
 | `app_sets` | at most 100 sets for a teacher to choose from |
 | `app_sets[].name`, `.items` | name of the set, and 1 to 200 items |
+| `apps` | the whole list of apps. Not together with `add` or `remove` |
+| `add`, `remove` | change the standard list below. `add[]` has the same keys as `apps[]`, `remove` the names of the table |
 
 Every bookmark of `desktop.json` opens in a window of its own, so `web_apps` needs only the exceptions. An entry
 belongs to the bookmark with the same address; `https://Anton.app` and `https://anton.app/` are the same. An entry
@@ -208,6 +210,35 @@ screen.
   "app_sets": [{ "name": "Klassenarbeit", "items": ["org.geogebra.android"] }]
 }
 ```
+
+### The standard list
+
+Every tablet gets the same ten apps, whatever its maker, also without `android.json` or with one that names no apps.
+Guppy knows their addresses, signers and settings itself (`apps/StandardApps.kt` in the app).
+
+| `remove` | App | Application ID |
+| --- | --- | --- |
+| `browser` | Brave, from its own address, with settings for a school | `com.brave.browser` |
+| `documents` | Fossify Documents (PDF) | `org.fossify.documents` |
+| `notes` | Fossify Notes | `org.fossify.notes` |
+| `camera` | Fossify Camera | `org.fossify.camera` |
+| `gallery` | Fossify Gallery | `org.fossify.gallery` |
+| `calculator` | Fossify Calculator | `org.fossify.math` |
+| `clock` | Fossify Clock | `org.fossify.clock` |
+| `calendar` | Fossify Calendar | `org.fossify.calendar` |
+| `music` | Gramophone | `org.akanework.gramophone` |
+| `localsend` | LocalSend | `org.localsend.localsend_app` |
+
+- `"add": [...]` puts apps on top. They stand in front, so a browser of the school opens the links. An entry for an app of the standard list replaces Guppy's own, for example with `"source": "server"`.
+- `"remove": ["music"]` leaves some out. The names stay when Guppy changes the app behind one.
+- `"apps": [...]` is the whole list instead; `"apps": []` is none.
+
+The Fossify apps and Gramophone have the rights they need, so they do not ask. They open their files without the
+question "open with", and the app of Android or Google for the same is hidden as long as ours is there, except the
+camera. That is the same for pupils and teachers; on a teacher's tablet the hidden app keeps its data. An app that the
+school names anywhere in this file, or a teacher in a kiosk, is never hidden. Nothing of the list belongs to a kiosk by
+itself: only what is on the list of the kiosk opens. An app that no list names any more goes with the next reset, if
+Guppy installed it.
 
 Android hands these strings to the FRP management agent, that is Google Play services. Google documents the
 `userId` of `people.get` with `people/me`, `people/<userId>`, "as an integer string". The app must

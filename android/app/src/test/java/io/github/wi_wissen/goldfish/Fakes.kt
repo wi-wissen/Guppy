@@ -4,6 +4,7 @@ import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.Wall
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.admin.OwnRight
+import io.github.wi_wissen.goldfish.apps.Opens
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.Wifi
 import io.github.wi_wissen.goldfish.store.AesGcmBox
@@ -172,6 +173,14 @@ class FakeDevice : DeviceControl {
         call("hidden $hidden")
         if (hidden) this.hidden += packages else this.hidden -= packages.toSet()
         browsers.filter { it !in this.hidden }.singleOrNull()?.let { browser = it }
+    }
+    val given = mutableMapOf<String, Map<String, Boolean?>>()
+    override fun setRights(packageName: String, rights: Map<String, Boolean?>) {
+        given[packageName] = rights
+    }
+    val openers = mutableMapOf<String, List<Opens>>()
+    override fun setOpener(packageName: String, opens: List<Opens>) {
+        if (opens.isEmpty()) openers -= packageName else openers[packageName] = opens
     }
     override fun setUsbDebugging(active: Boolean) = call("usb $active")
     override fun reboot() = call("reboot")
