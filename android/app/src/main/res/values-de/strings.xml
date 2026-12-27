@@ -278,6 +278,9 @@
     <string name="files_lost">Guppy wurde neu gestartet, bevor alles auf dem Laufwerk war. Bitte die letzte Datei prüfen.</string>
     <string name="files_again">Erneut versuchen</string>
     <string name="files_cut_off">Du bist nicht mehr angemeldet.</string>
+    <string name="files_cut_off_text">Melde dich wieder an, dann ist alles noch da. Bist du jemand anderes, wird das Tablet zuerst geleert.</string>
+    <string name="files_cut_off_again">Wieder anmelden</string>
+    <string name="files_cut_off_empty">Tablet leeren</string>
     <string name="files_lost_before">Dateien der letzten Sitzung konnten nicht gespeichert werden.</string>
     <string name="files_lost_ok">Verstanden</string>
     <string name="files_not_out_failed">Einige Dateien sind nicht auf dem Netzlaufwerk. „Trotzdem trennen“ verwirft sie.</string>

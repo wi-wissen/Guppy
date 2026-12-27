@@ -25,9 +25,11 @@ data class ScreenRule(
     val showing: Boolean = false,
     /** The reset is running behind its cover. */
     val covered: Boolean = false,
+    /** Somebody lost their sign-in: they sign in again, or the tablet is emptied. Their apps are for nobody else. */
+    val asking: Boolean = false,
 ) {
     /** Android's lock task mode must be on. */
-    val pinned: Boolean get() = kiosk != null || held || covered
+    val pinned: Boolean get() = kiosk != null || held || covered || asking
 
     /** The home screen shows a page that must not be left. */
     val held: Boolean get() = screenLocked || showing
@@ -84,6 +86,9 @@ class KioskController(
     @Synchronized
     fun setCovered(covered: Boolean) = update(rule.value.copy(covered = covered))
 
+    @Synchronized
+    fun setAsking(asking: Boolean) = update(rule.value.copy(asking = asking))
+
     /** Ends everything, before the app gives up managing the tablet. */
     @Synchronized
     fun stop() {
@@ -111,7 +116,7 @@ class KioskController(
     private fun update(next: ScreenRule) {
         // This app always stays on the list: Android closes the screens of an app it takes off.
         val packages = next.kiosk.orEmpty() + ownPackage
-        val features = if (next.held || next.covered) HELD_FEATURES else KIOSK_FEATURES
+        val features = if (next.held || next.covered || next.asking) HELD_FEATURES else KIOSK_FEATURES
         try {
             control.setLockTask(packages, features)
         } catch (e: RuntimeException) {

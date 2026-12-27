@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.config.DeviceRole
@@ -43,6 +44,7 @@ import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
+import io.github.wi_wissen.goldfish.ui.CutOffScreen
 import io.github.wi_wissen.goldfish.ui.DesktopScreen
 import io.github.wi_wissen.goldfish.ui.LockScreen
 import io.github.wi_wissen.goldfish.ui.SettingsSection
@@ -171,13 +173,17 @@ open class HomeActivity : ComponentActivity() {
             val lost by graph.files.uploads.lost.collectAsStateWithLifecycle()
             val cutOff by graph.files.cutOff.collectAsStateWithLifecycle()
             val covered = reset !is ResetState.Idle || rule.held
+            val blocks by graph.blocks.active.collectAsStateWithLifecycle()
+            // In a lesson with locked drives or chosen apps the person goes on, and the start screen says it.
+            val asks = cutOff && !covered && current is Page.Start && rule.kiosk == null && Block.DRIVES !in blocks
+            if (!onMonitor) LaunchedEffect(asks) { graph.kiosk.setAsking(asks) }
             LaunchedEffect(covered) { if (covered) hideSystemBars() else showSystemBars() }
             val pupil by graph.pupil.service.collectAsStateWithLifecycle()
             val teacher by (pupil?.shown ?: NOTHING).collectAsStateWithLifecycle()
             // The teacher's screen stands above the lock page.
             val picture = teacher?.takeIf { rule.showing && it.mode == ShowMode.FULLSCREEN }
             val shown = current
-            if (shown !is Page.Start || covered) {
+            if (shown !is Page.Start || covered || asks) {
                 SchoolTheme {
                     // These pages are always dark.
                     SideEffect { darkSystemIcons(false) }
@@ -186,6 +192,7 @@ open class HomeActivity : ComponentActivity() {
                         reset is ResetState.Stuck -> StuckScreen(graph.control::reboot, ::openAdmin)
                         picture != null -> ShownScreen(picture)
                         rule.held -> LockScreen()
+                        asks -> CutOffScreen(actions.files, actions.reset)
                         shown is Page.SetupNeeded -> SetupNeededScreen(BuildConfig.VERSION_NAME, shown.connected)
                         shown is Page.Switches -> SwitchesScreen(shown.name, shown.missing, ::openSwitch, ::openAdmin)
                         shown is Page.Broken -> BrokenScreen(::openAdmin)

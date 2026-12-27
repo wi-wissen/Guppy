@@ -116,6 +116,19 @@ fun BrokenScreen(onAdmin: () -> Unit) {
     }
 }
 
+/** The sign-in was lost. The same person goes on after signing in, for everybody else the tablet is emptied first. */
+@Composable
+fun CutOffScreen(onSignIn: () -> Unit, onEmpty: () -> Unit) {
+    FullScreen(R.drawable.mark_dark, stringResource(R.string.files_cut_off), stringResource(R.string.files_cut_off_text)) {
+        Button(onSignIn, ButtonDefaults.shapes()) {
+            Text(stringResource(R.string.files_cut_off_again))
+        }
+        TextButton(onEmpty, ButtonDefaults.shapes()) {
+            Text(stringResource(R.string.files_cut_off_empty))
+        }
+    }
+}
+
 /** The reset does not get to its end. The tablet stays closed; a restart tries again. */
 @Composable
 fun StuckScreen(onRestart: () -> Unit, onAdmin: () -> Unit) {

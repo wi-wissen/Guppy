@@ -120,6 +120,7 @@ open class FilesActivity : ComponentActivity() {
                 renewing = graph.files.isPasswordDue
                 busy = false
                 if (answer == SignInAnswer.Done && shared.isEmpty()) greet()
+                if (answer == SignInAnswer.Done && graph.kiosk.screen.value.asking) finish() // back to their apps
             }
             if (renewing) {
                 NewPasswordScreen(busy, problem, { renewing = false; problem = null; graph.files.end() }) { new ->
