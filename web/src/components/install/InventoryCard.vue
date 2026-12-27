@@ -48,7 +48,7 @@ export default defineComponent({
       </label>
       <button v-if="entries.length" type="button" class="btn-tonal" @click="download"><AppIcon name="download" />{{ $t.install.download }}</button>
     </div>
-    <div v-if="entries.length" class="overflow-x-auto">
+    <div v-if="entries.length" class="overflow-x-auto" tabindex="0" role="group" aria-labelledby="inventory-title">
       <table class="w-full text-left text-sm">
         <thead><tr class="border-b border-outline-variant"><th v-for="name in $t.install.inventoryColumns" :key="name" scope="col" class="py-2 pr-4">{{ name }}</th></tr></thead>
         <tbody>
