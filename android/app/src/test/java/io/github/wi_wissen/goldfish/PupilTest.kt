@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wi_wissen.goldfish.classroom.CaptureDemand
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
+import io.github.wi_wissen.goldfish.classroom.PupilService
 import io.github.wi_wissen.goldfish.classroom.PupilState
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -68,6 +69,24 @@ class PupilTest {
         graph.setScreenLocked(false)
         graph.kiosk.endTemporary()
         until("lifted") { graph.pupil.service.value!!.state.value.let { !it.locked && it.kiosk.isEmpty() } }
+    }
+
+    @Test
+    fun `the device setup is private, also for a new service and with two pages`() {
+        setUp(DEVICE_JSON)
+        graph.pupil.setPrivate(true)
+        graph.pupil.setPrivate(true)
+        graph.pupil.setPrivate(false)
+        graph.pupil.refresh()
+        until("the service starts") { graph.pupil.service.value != null }
+        assertTrue(isPrivate())
+        graph.pupil.setPrivate(false)
+        assertFalse(isPrivate())
+    }
+
+    private fun isPrivate(): Boolean = PupilService::class.java.getDeclaredField("secluded").run {
+        isAccessible = true
+        getBoolean(graph.pupil.service.value)
     }
 
     @Test

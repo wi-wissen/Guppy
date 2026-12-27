@@ -167,6 +167,7 @@
     <string name="device_unreachable">Not reachable</string>
     <string name="device_connecting">Connecting …</string>
     <string name="picture_off">Screen is off</string>
+    <string name="picture_private">Device setup is open: not shown and not controlled</string>
     <string name="picture_none">No picture: no session</string>
     <string name="picture_starting">Getting the picture …</string>
     <string name="mark_new">New</string>

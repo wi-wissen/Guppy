@@ -276,7 +276,23 @@ if check("the test page is open", until(lambda: on_top("E2eFieldActivity"))):
     view.key(0xFF1B)
     check("Esc is back", until(lambda: not on_top("E2eFieldActivity")))
 shell("input keyevent HOME")
+shell(f"am start -n {APP}/.AdminActivity")
+if check("the device setup is open", until(lambda: on_top("AdminActivity"))):
+    check("the teacher sees why there is no picture", control.becomes("picture", "private"), control.state)
+    before = inside("failed_logins")
+    for letter in "wrong":
+        view.key(ord(letter))
+    view.key(0xFF0D)
+    time.sleep(3)
+    check("and cannot type there", inside("failed_logins") == before, inside("failed_logins"))
+    shell("input keyevent HOME")
+    check("the picture is back afterwards", control.becomes("picture", "ok"), control.state)
 view.process.kill()
+
+# As a pupil could do in Android's settings.
+shell("settings put secure enabled_accessibility_services ''")
+check("the accessibility service comes back by itself", until(lambda: inside("accessibility"), 20))
+check("and the picture with it", control.becomes("picture", "ok"), control.state)
 
 control.send(cmd="show", mode="fullscreen")
 control.becomes("shown", "fullscreen")
