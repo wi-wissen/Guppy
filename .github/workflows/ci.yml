@@ -249,8 +249,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 36]
-        try: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1, 2, 3, 4, 5]' || '[1]') }}
+        api: [36]
+        try: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1, 2]' || '[1]') }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk

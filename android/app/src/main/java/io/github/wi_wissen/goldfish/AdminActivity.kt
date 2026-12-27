@@ -4,7 +4,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.os.UserManager
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -53,7 +52,6 @@ class AdminActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) // no recording shows it
         enableEdgeToEdge()
         followScreenRule()
         lifecycleScope.launch {
