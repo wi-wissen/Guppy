@@ -152,8 +152,15 @@ Plan as if there were no exemption. **Only the maintainer can do this, before th
    fingerprint from `android/signer.sha256` **[G]**
    ([steps](https://developer.android.com/developer-verification/guides/open-source-app-registration)). Google may ask for proof that the
    key is ours: an APK signed with it that contains a given text in the file `adi-registration.properties` **[G]**. The page then shows "Registered".
-3. Add the question to the request above: *does an open-source DPC that installs apps with `PackageInstaller` as device owner
-   count as exempt?*
+3. Send this question together with the request above:
+
+   > Guppy is an open-source device policy controller for school tablets in Germany. It becomes the device owner of a fully
+   > managed device, either over USB (`adb shell dpm set-device-owner`) or with Android's QR code provisioning. There is no EMM
+   > server and no Android Enterprise enrollment. Guppy installs and updates the school's apps, and itself, silently with
+   > `PackageInstaller`; some of these apps come from F-Droid or from the developer's own website. Your announcement says that
+   > "applications installed by EMM Device Policy Controllers (DPCs) will be exempt from requiring developer verification
+   > indefinitely". Does this include apps installed by a device owner like Guppy, and Guppy's own updates? If not, what
+   > would be required, and from which date does it apply in Germany?
 
 An open-source project may do this: Google's guide for apps in open-source repositories names the Play Console account expressly **[G]**.
 The app is then linked to the person or organisation behind the account. Whoever builds Guppy themselves with
@@ -170,6 +177,13 @@ Registering is up to the developer of each app; neither the school nor Guppy can
   procedure and calls on developers to resist it
   ([open letter](https://f-droid.org/en/2026/02/24/open-letter-opposing-developer-verification.html)). So part of the F-Droid apps will probably stay
   unregistered **[?]**.
+- **Fossify and LocalSend** are signed by their own developers on F-Droid, according to
+  [F-Droid's pages](https://f-droid.org/en/packages/org.fossify.gallery/). So one registration by the developer covers F-Droid and every other
+  source. No statement by either project on registering was found **[?]**.
+- **Who is registered already** can be looked up, but not without an account: Google's
+  [Status API](https://developer.android.com/developer-verification/guides/check-registration-status) answers for package name and fingerprint with
+  `REGISTERED`, `NOT_REGISTERED` or `REGISTERED_WITH_ANOTHER_CERTIFICATE_FINGERPRINT` **[G]**. It needs a Google Cloud project of the
+  maintainer. With that, the whole list of apps can be checked at once; it has not been done yet.
 - **If there is no exemption,** such apps can no longer be installed or updated by Guppy once the check covers all sources. What is
   installed stays **[?]**. A way out would be installing over USB, or managed Google Play, which Guppy does not support.
 
