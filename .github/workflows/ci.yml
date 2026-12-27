@@ -87,7 +87,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: 0b694f13d550a573e67ca058c287d3878b074d44 # draft goldfish-os#16
+          ref: 0b694f13d550a573e67ca058c287d3878b074d44 # draft goldfish-os#16, everything for tablets
           path: goldfish-os
           sparse-checkout: |
             server
@@ -776,7 +776,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: 0b694f13d550a573e67ca058c287d3878b074d44 # draft goldfish-os#16
+          ref: 0b694f13d550a573e67ca058c287d3878b074d44 # draft goldfish-os#16, everything for tablets
           path: goldfish-os
           sparse-checkout: |
             server

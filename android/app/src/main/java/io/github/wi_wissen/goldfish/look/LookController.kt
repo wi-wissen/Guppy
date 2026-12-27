@@ -38,7 +38,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * "Darstellung": light or dark, colour and wallpaper. The choice of a signed-in person lies on their own drive, that of a
- * guest on the tablet until the next reset.
+ * guest on the tablet until the next reset, that of a teacher tablet on the tablet for good.
  */
 class LookController(private val context: Context, private val graph: AppGraph) {
     val pictures = Pictures(context)
