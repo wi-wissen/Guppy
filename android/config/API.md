@@ -136,7 +136,8 @@ data class Kiosk(val enabled: Boolean, val packages: List<String>, val webApps: 
 data class WebApp(val url: String, val name: String?, val hosts: List<String>, val open: OpenIn?)
 enum class OpenIn { WINDOW, BROWSER }
 //   belongs to the bookmark with the same WebAddress.key(url)
-data class HomeLayout(val dock: List<String>, val grid: List<HomeEntry>, val allApps: Boolean)
+data class HomeLayout(val dock: List<String>, val pages: List<List<HomeEntry>>, val allApps: Boolean)
+//   entries: those of all pages as one list
 //   items: everything in it as one list, dock first, folders at their place
 sealed interface HomeEntry { data class Item(val item: String); data class Folder(val name: String, val items: List<String>) }
 data class AppSet(val name: String, val items: List<String>)

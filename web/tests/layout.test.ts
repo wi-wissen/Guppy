@@ -36,6 +36,13 @@ describe("the file", () => {
     expect(checkFile("android.json", writeLayout(null, start))).toEqual([]);
   });
 
+  it("loses no entry of a file with pages", () => {
+    const pages = [["a.b", { folder: "Mathe", items: [GEO] }], ["https://anton.app"]];
+    const layout = readLayout(file({ version: 1, home: { pages } }))!;
+    expect(layout.grid).toEqual(pages.flat());
+    expect(json(writeLayout(null, layout)).home).toEqual({ pages: [pages.flat()] });
+  });
+
   it("puts apps and websites of the kiosk where they belong", () => {
     const before = file({ version: 1, web_apps: [{ url: "https://meet.example.org", open: "browser" }, { url: "https://plan.example.org", name: "Plan" }] });
     const desktop = file({ version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }] });
@@ -58,13 +65,6 @@ describe("the file", () => {
     expect(checkFile("android.json", after)).toEqual([]);
     // A QR code without the start screen keeps them.
     expect(json(withoutLayout(writeLayout(after, { ...start, notifying: ["e.f"] })))).toEqual(json(after));
-  });
-
-  it("loses no entry of a file with pages", () => {
-    const pages = [["a.b", { folder: "Mathe", items: [GEO] }], ["https://anton.app"]];
-    const layout = readLayout(file({ version: 1, home: { pages } }))!;
-    expect(layout.grid).toEqual(pages.flat());
-    expect(json(writeLayout(null, layout)).home).toEqual({ pages: [pages.flat()] });
   });
 
   it("is refused with a problem", () => {
