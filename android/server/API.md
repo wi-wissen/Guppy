@@ -74,7 +74,8 @@ A fixed teacher tablet uses the school key and needs none of this.
   not valid stops the whole update; the tablet keeps its settings.
 - `apps` and `rooms` mean nothing on a tablet. `admin` holds only hashes, so it is not among `files`: the password's comes
   as `adminPasswordHash` when it has changed. Store it in place of the own hash and check it with `CryptHash.verify`, off
-  the main thread. A hash `CryptHash` does not support is left out; the tablet then keeps the password it has.
+  the main thread. A hash `CryptHash` does not support is left out; the tablet then keeps the password it has,
+  and `ServerState.keepsOldAdminPassword` is true, for a notice in "Geräte-Einrichtung".
 - An announced server change is followed only if the new server has the announced certificate and accepts the token.
 - Channels: a fixed Goldfish OS version as channel means nothing to a tablet (`null`).
 

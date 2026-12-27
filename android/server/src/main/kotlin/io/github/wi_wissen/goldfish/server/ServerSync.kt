@@ -40,7 +40,8 @@ public class SettingsUpdate internal constructor(
     public val wallpaper: ByteArray?,
     /**
      * The server's admin password has changed: its crypt(3) hash, for [CryptHash.verify]. Null: keep the password
-     * this tablet has, also when the server's hash is of a kind [CryptHash] does not support.
+     * this tablet has, also when the server's hash is of a kind [CryptHash] does not support
+     * ([ServerState.keepsOldAdminPassword]).
      */
     public val adminPasswordHash: String?,
     internal val fingerprint: String,
@@ -255,9 +256,9 @@ public class ServerSync(private val device: DeviceIdentity, private val finder: 
             val result = GoldfishConfig.parse(file, bytes)
             problems += result.problemsOrEmpty
             if (file == ConfigFile.ADMIN) {
-                val hash = (result.getOrNull() as? AdminConfig.Hashes)?.passwordHash?.takeIf(CryptHash::supports) ?: continue
-                hashes[file.fileName] = sha256(hash.toByteArray())
-                if (state.applied[file.fileName] != hashes[file.fileName]) adminHash = hash
+                val hash = (result.getOrNull() as? AdminConfig.Hashes)?.passwordHash?.takeIf(CryptHash::supports)
+                hashes[file.fileName] = if (hash == null) ServerState.NOT_TAKEN else sha256(hash.toByteArray())
+                if (hash != null && state.applied[file.fileName] != hashes[file.fileName]) adminHash = hash
                 continue
             }
             val named = (result.getOrNull() as? DesktopConfig)?.wallpaper

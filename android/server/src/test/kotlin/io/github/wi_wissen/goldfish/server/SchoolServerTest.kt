@@ -187,6 +187,14 @@ class SchoolServerTest {
             assertNull(unknown.problem)
             assertNull(unknown.settings!!.adminPasswordHash)
             assertEquals(setOf(ConfigFile.NETWORK), unknown.settings.files.keys)
+            val kept = ServerState.parse(unknown.state.applied(unknown.settings).toBytes())
+            assertTrue(kept.keepsOldAdminPassword)
+            assertFalse(state.applied(changed).keepsOldAdminPassword)
+
+            shadow(YESCRYPT)
+            val back = sync.run(kept, null, inventory)
+            assertEquals(YESCRYPT, back.settings?.adminPasswordHash)
+            assertFalse(back.state.applied(back.settings!!).keepsOldAdminPassword)
         }
     }
 
