@@ -43,6 +43,7 @@ class PolicyManager(
         failures.guarded("home") { control.setAsHome(true) }
         failures.guarded("factory_reset_accounts") { applyFactoryResetProtection(settings.android) }
         failures.guarded("accessibility") { control.enableAccessibility() }
+        failures.guarded("full_screen_notice") { control.hideFullScreenNotice() }
         if (settings.device.role == DeviceRole.PUPIL) {
             failures.guarded("screen_lock_required") { control.setScreenLockRequired(false) }
             failures.guarded("keyguard") { control.setKeyguardDisabled(true) }

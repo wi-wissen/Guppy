@@ -227,6 +227,11 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         return before
     }
 
+    override fun hideFullScreenNotice() {
+        // The name is not part of Android's public API; Android itself writes this once somebody has touched "Got it".
+        check(Settings.Secure.putString(context.contentResolver, "immersive_mode_confirmations", "confirmed"))
+    }
+
     private fun enabledServices(): List<String> = Settings.Secure
         .getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
         ?.split(':')?.filter(String::isNotEmpty).orEmpty()
