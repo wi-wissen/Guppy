@@ -63,6 +63,7 @@ import io.github.wi_wissen.goldfish.ui.WebAppState
 import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.showSystemBars
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.ByteArrayInputStream
 import java.io.IOException
@@ -106,6 +107,9 @@ class WebAppActivity : ComponentActivity() {
     private var files: ValueCallback<Array<Uri>>? = null
     private var full: Pair<View, WebChromeClient.CustomViewCallback>? = null
     private var slipped = 0L
+
+    /** So often a page was asked for again that only WebView's own copy of the web filter still refused. */
+    private var again = 0
 
     private val chooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
@@ -229,11 +233,28 @@ class WebAppActivity : ComponentActivity() {
     private fun load(view: WebView, address: String) {
         state = state.copy(problem = null)
         when (rules.page(address)) {
-            Verdict.OPEN -> view.loadUrl(address)
+            Verdict.OPEN -> {
+                view.loadUrl(address)
+                watch()
+            }
             Verdict.FILTERED -> show(PageProblem.FILTERED)
             else -> show(PageProblem.FOREIGN)
         }
     }
+
+    /**
+     * With the internet blocked, or behind a bad Wi-Fi, nothing answers for minutes. Then the window says so. If the page
+     * comes after all, it is shown.
+     */
+    private fun watch() {
+        waiting?.cancel()
+        waiting = lifecycleScope.launch {
+            delay(PATIENCE_MS)
+            show(PageProblem.OFFLINE)
+        }
+    }
+
+    private var waiting: Job? = null
 
     private fun add(view: WebView) {
         views += view
@@ -296,6 +317,7 @@ class WebAppActivity : ComponentActivity() {
         } else {
             state = state.copy(reloading = true)
             top.reload()
+            watch()
         }
     }
 
@@ -308,6 +330,7 @@ class WebAppActivity : ComponentActivity() {
     }
 
     private fun show(problem: PageProblem) {
+        waiting?.cancel()
         state = state.copy(problem = problem, splash = false, reloading = false)
     }
 
@@ -392,6 +415,7 @@ class WebAppActivity : ComponentActivity() {
             if (url == SiteRules.BLANK) return
             if (view.visibility != View.VISIBLE) {
                 view.visibility = View.VISIBLE
+                view.requestFocus()
                 readTopOnly()
             }
             state = state.copy(problem = null)
@@ -403,6 +427,8 @@ class WebAppActivity : ComponentActivity() {
 
         override fun onPageCommitVisible(view: WebView, url: String) {
             if (view !== top) return
+            waiting?.cancel()
+            again = 0
             state = state.copy(splash = false)
             view.evaluateJavascript(THEME_COLOR) { answer ->
                 val color = IconLinks.color(answer?.trim('"'))
@@ -415,7 +441,14 @@ class WebAppActivity : ComponentActivity() {
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (request.isForMainFrame && state.problem == null) show(PageProblem.OFFLINE)
+            if (!request.isForMainFrame || state.problem != null) return
+            if (error.description?.contains(BY_POLICY) != true) return show(PageProblem.OFFLINE)
+            show(PageProblem.FILTERED)
+            // A newer WebView also follows the web filter itself, but hears of a change a moment later than this window.
+            if (rules.page(request.url.toString()) == Verdict.OPEN && again < MAX_AGAIN) {
+                again++
+                view.postDelayed({ if (state.problem == PageProblem.FILTERED && view in views) load(view, request.url.toString()) }, AGAIN_MS / 5)
+            }
         }
 
         /** Never passed over: in a school network everybody could stand in between. */
@@ -587,6 +620,11 @@ class WebAppActivity : ComponentActivity() {
         private const val THEME_COLOR = "(function(){var m=document.querySelector('meta[name=theme-color]');return m?m.content:''})()"
         private const val MAX_VIEWS = 5
         private const val AGAIN_MS = 5_000L
+        private const val MAX_AGAIN = 5
+        private const val PATIENCE_MS = 20_000L
+
+        /** Chromium's name of the error (net::ERR_BLOCKED_BY_ADMINISTRATOR); Android has no number for it. */
+        private const val BY_POLICY = "BLOCKED_BY_ADMINISTRATOR"
         private val FRAMES = setOf("iframe", "frame", "object", "embed", "document")
     }
 }

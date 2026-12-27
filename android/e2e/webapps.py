@@ -72,9 +72,9 @@ START = f"""
 <form method=post action={FOREIGN}/post style=display:inline><button>Foreign form</button></form>
 <form method=post action=/post-on style=display:inline><button>Form redirect</button></form>
 <a href=/file>Download</a> <a href=/files>Files</a> <a href=/secret>Secret</a> <a href=/frames>Frames</a> <a href=/long>Long</a>
-<button onclick="let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['x']));a.download='x.txt';a.click()">Made here</button>
+<button onclick="let a=document.createElement('a');a.href=window.URL.createObjectURL(new Blob(['x']));a.download='x.txt';a.click()">Made here</button>
 <p id=out>not signed in</p>
-<script>onmessage=e=>{{if(e.origin=='{LISTED}')document.getElementById('out').textContent='signed in by '+e.data}}</script>"""
+<script>onmessage=e=>{{if(e.origin=='{LISTED}'){{document.getElementById('out').textContent='signed in by '+e.data;fetch('/told')}}}}</script>"""
 
 
 class Web(http.server.BaseHTTPRequestHandler):
@@ -310,8 +310,9 @@ shell("input keyevent KEYCODE_BACK")
 check("and back closes it", sees("Foreign link", seconds=10), said())
 tap("Popup")
 check("a window to sign in opens", arrives("/popup", "login.localhost") and sees("Finish", seconds=10), said())
+time.sleep(1)
 tap("Finish")
-check("and tells the page that opened it", sees("signed in by the popup", seconds=10), said())
+check("and tells the page that opened it", arrives("/told", seconds=10) and sees("signed in by the popup", seconds=10), said())
 fresh_start()
 forget()
 tap("Frames")
@@ -334,8 +335,9 @@ def upload(name):
     tap("Files")
     if not arrives("/files"):
         return check(name, False, asked)
-    sees("No file chosen")
-    tap("No file chosen")
+    # The button of the page; WebView names it by its label or by its content.
+    until(lambda: find("Choose", "No file chosen"), 15)
+    tap("Choose" if find("Choose") else "No file chosen")
     if not until(lambda: on_top("documentsui"), 15):
         return check(name, False, shell("dumpsys activity activities | grep ResumedActivity") + str(said()))
     if not sees("aufgabe.txt", seconds=8):

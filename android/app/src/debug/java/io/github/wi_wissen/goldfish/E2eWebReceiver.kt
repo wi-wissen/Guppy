@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
+import android.os.Build
 import android.util.Base64
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -63,6 +64,8 @@ class E2eWebReceiver : BroadcastReceiver() {
             for (at in 0 until node.childCount) add(node.getChild(at), depth + 1)
         }
         val service = GuppyAccessibilityService.instance.value ?: error("no service")
+        // The service asks for no events, so Android does not tell it when what it has read before is out of date.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) service.clearCache()
         val seen = JSONArray()
         for (window in service.windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }) {
             val before = found.length()
