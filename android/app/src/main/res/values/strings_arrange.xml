@@ -26,4 +26,7 @@
     <string name="arrange_folder_new">New folder</string>
     <string name="arrange_folder_name">Name of the folder</string>
     <string name="arrange_folder_bad">1 to 40 characters, and no other folder may have this name.</string>
+    <string name="arrange_save">Save for the whole school</string>
+    <string name="arrange_saved">Saved. Open the file on the website under “Start screen”.</string>
+    <string name="arrange_not_saved">The file could not be saved.</string>
 </resources>

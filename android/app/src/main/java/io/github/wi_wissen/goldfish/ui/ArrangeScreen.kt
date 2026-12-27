@@ -113,6 +113,9 @@ interface ArrangeActions {
     fun done(layout: HomeLayout) = Unit
     fun discard() = Unit
     fun backToSchool() = Unit
+
+    /** As a file for the editor of the website. */
+    fun save(layout: HomeLayout) = Unit
 }
 
 private class Drag(val piece: Piece, val tile: StartTile, val from: HomeList?, at: Offset) {
@@ -241,16 +244,23 @@ private fun Bar(state: ArrangeState, arranger: Arranger, actions: ArrangeActions
                 TextButton(discard) { Text(stringResource(R.string.arrange_discard)) }
                 Button({ actions.done(arranger.layout) }, enabled = arranger.layout.allApps || arranger.layout.items.isNotEmpty()) { Text(stringResource(R.string.arrange_done)) }
             }
-            if (!phone) Hint(state)
+            if (!phone) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Hint(state, Modifier.weight(1f))
+                Save(arranger, actions)
+            }
         }
     }
 }
 
 @Composable
-private fun Hint(state: ArrangeState) = Text(
+private fun Hint(state: ArrangeState, modifier: Modifier = Modifier) = Text(
     stringResource(if (state.isDraft) R.string.arrange_draft else R.string.arrange_hint),
-    Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+    modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
 )
+
+@Composable
+private fun Save(arranger: Arranger, actions: ArrangeActions) =
+    TextButton({ actions.save(arranger.layout) }, enabled = arranger.layout.items.isNotEmpty()) { Text(stringResource(R.string.arrange_save)) }
 
 @Composable
 private fun School(state: ArrangeState, actions: ArrangeActions) {
@@ -296,18 +306,19 @@ private fun Pages(state: ArrangeState, arranger: Arranger, actions: ArrangeActio
         val columns = ((maxWidth - margin * 2) / (if (isPhone()) 80.dp else 100.dp * scale)).toInt().coerceIn(2, 6)
         val pieces = arranger.here(HomeList.Grid)
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = margin, vertical = 24.dp)) {
-            // On a phone they would take the room of the icons.
-            if (isPhone()) Surface(Modifier.fillMaxWidth().padding(bottom = 24.dp), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainer) {
-                Column(Modifier.padding(16.dp)) {
-                    Hint(state)
-                    School(state, actions)
-                }
-            }
             if (pieces.isEmpty()) Text(stringResource(R.string.arrange_empty), Modifier.fillMaxWidth().softVeil(veil(state)), inkOf(state), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             pieces.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
                     row.forEach { piece -> key(piece.key) { PieceTile(piece, HomeList.Grid, state, arranger, Modifier.weight(1f), inkOf(state), veil(state)) } }
                     repeat(columns - row.size) { Box(Modifier.weight(1f)) }
+                }
+            }
+            // On a phone they would take the room of the icons at the top.
+            if (isPhone()) Surface(Modifier.fillMaxWidth().padding(top = 8.dp), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainer) {
+                Column(Modifier.padding(16.dp)) {
+                    Hint(state)
+                    School(state, actions)
+                    Save(arranger, actions)
                 }
             }
         }

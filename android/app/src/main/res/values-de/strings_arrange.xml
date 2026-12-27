@@ -26,4 +26,7 @@
     <string name="arrange_folder_new">Neuer Ordner</string>
     <string name="arrange_folder_name">Name des Ordners</string>
     <string name="arrange_folder_bad">1 bis 40 Zeichen, und kein anderer Ordner darf so heißen.</string>
+    <string name="arrange_save">Für die ganze Schule sichern</string>
+    <string name="arrange_saved">Gesichert. Die Datei auf der Website unter „Startbildschirm“ öffnen.</string>
+    <string name="arrange_not_saved">Die Datei ließ sich nicht sichern.</string>
 </resources>

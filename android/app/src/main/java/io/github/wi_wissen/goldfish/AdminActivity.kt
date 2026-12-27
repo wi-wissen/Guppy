@@ -1,15 +1,22 @@
 package io.github.wi_wissen.goldfish
 
+import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.config.Arrangement
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
@@ -31,6 +39,7 @@ import io.github.wi_wissen.goldfish.look.letterPicture
 import io.github.wi_wissen.goldfish.server.Peer
 import io.github.wi_wissen.goldfish.server.ServerException
 import io.github.wi_wissen.goldfish.server.text
+import io.github.wi_wissen.goldfish.setup.arrangement
 import io.github.wi_wissen.goldfish.store.AdminAuth
 import io.github.wi_wissen.goldfish.store.Arranged
 import io.github.wi_wissen.goldfish.ui.AdminActions
@@ -66,6 +75,36 @@ class AdminActivity : ComponentActivity() {
     private val reload = MutableStateFlow(0)
     private var testing = false
 
+    /** Android's file dialog is in front of this page, and what it will get. */
+    private var toSave: ByteArray? = null
+    private val saveFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val content = toSave
+        toSave = null
+        if (uri == null || content == null || !open.value) return@registerForActivityResult
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                try {
+                    contentResolver.openOutputStream(uri, "wt")?.use { it.write(content) } != null
+                } catch (e: Exception) { // the dialog may belong to any app
+                    Log.w("Guppy", "arrangement not saved: ${e.javaClass.simpleName}")
+                    false
+                }
+            }
+            Toast.makeText(this@AdminActivity, if (saved) R.string.arrange_saved else R.string.arrange_not_saved, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Whoever finds the file dialog later must not get behind the password with it. */
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = closeBehindDialog()
+    }
+
+    private fun closeBehindDialog() {
+        if (toSave == null) return
+        toSave = null
+        close()
+    }
+
     private val arranging = MutableStateFlow<ArrangeState?>(null)
 
     /** What is not finished when somebody else takes over the screen. */
@@ -75,6 +114,7 @@ class AdminActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
+        registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
         open.value = graph.repair.value == AppGraph.Repair.OPEN
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -110,18 +150,35 @@ class AdminActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (toSave != null && !isChangingConfigurations) lifecycleScope.launch {
+            delay(DIALOG_MS)
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) closeBehindDialog()
+        }
         graph.pupil.setPrivate(false)
         graph.adminInFront = false
         // The device test and the lock page put another window in front for a moment.
-        if (!testing && !isChangingConfigurations) {
-            open.value = false
-            // The classroom locks the tablet, or the screen goes off: kept for the next time, but not in force.
-            val layout = unfinished
-            unfinished = null
-            arranging.value = null
-            if (layout != null) graph.scope.launch(Dispatchers.IO) { graph.config.arrange(Arranged.DRAFT, layout) }
-            finish()
-        }
+        if (!testing && toSave == null && !isChangingConfigurations) close()
+    }
+
+    private fun close() {
+        open.value = false
+        // The classroom locks the tablet, or the screen goes off: kept for the next time, but not in force.
+        val layout = unfinished
+        unfinished = null
+        arranging.value = null
+        if (layout != null) graph.scope.launch(Dispatchers.IO) { graph.config.arrange(Arranged.DRAFT, layout) }
+        finish()
+    }
+
+    /** Opened again from outside while the file dialog was in front: then only with the password. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        closeBehindDialog()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        unregisterReceiver(screenOff)
     }
 
     @androidx.compose.runtime.Composable
@@ -152,6 +209,16 @@ class AdminActivity : ComponentActivity() {
                 }
 
                 override fun discard() = end { }
+
+                override fun save(layout: HomeLayout) = run {
+                    toSave = withContext(Dispatchers.IO) { graph.arrangement(layout).toBytes() }
+                    try {
+                        saveFile.launch(Arrangement.FILE_NAME)
+                    } catch (_: ActivityNotFoundException) {
+                        toSave = null
+                        Toast.makeText(this@AdminActivity, R.string.arrange_not_saved, Toast.LENGTH_LONG).show()
+                    }
+                }
 
                 override fun backToSchool() = end {
                     graph.config.arrange(Arranged.IN_FORCE, null)
@@ -417,6 +484,9 @@ class AdminActivity : ComponentActivity() {
 
     private companion object {
         const val LOCK_TEST_MS = 15_000L
+
+        /** Enough to find a folder and to type a name. */
+        const val DIALOG_MS = 3 * 60_000L
         val RULES = listOf(
             UserManager.DISALLOW_FACTORY_RESET to R.string.rule_factory_reset,
             UserManager.DISALLOW_SAFE_BOOT to R.string.rule_safe_boot,
