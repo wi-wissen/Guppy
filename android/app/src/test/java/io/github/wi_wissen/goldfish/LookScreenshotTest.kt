@@ -4,19 +4,27 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.classroom.Block
@@ -27,9 +35,13 @@ import io.github.wi_wissen.goldfish.look.Choice
 import io.github.wi_wissen.goldfish.look.Look
 import io.github.wi_wissen.goldfish.look.Pictures
 import io.github.wi_wissen.goldfish.ui.Aids
-import io.github.wi_wissen.goldfish.ui.AppearanceScreen
+import io.github.wi_wissen.goldfish.ui.AppearancePane
 import io.github.wi_wissen.goldfish.ui.AppearanceState
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
+import io.github.wi_wissen.goldfish.ui.SettingsActions
+import io.github.wi_wissen.goldfish.ui.SettingsScreen
+import io.github.wi_wissen.goldfish.ui.SettingsSection
+import io.github.wi_wissen.goldfish.ui.SettingsState
 import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
@@ -46,6 +58,10 @@ private const val LANDSCAPE = "de-w1280dp-h800dp-land-mdpi"
 private const val LANDSCAPE_DARK = "de-w1280dp-h800dp-land-night-mdpi"
 private const val PORTRAIT = "de-w600dp-h960dp-port-mdpi"
 private const val PORTRAIT_DARK = "de-w600dp-h960dp-port-night-mdpi"
+
+private val SETTINGS = SettingsState(
+    files = true, user = "mia.muster", desktop = true, deviceName = "r204-07", room = "r204", model = "samsung SM-X210", version = "0.1.0", androidVersion = "16",
+)
 
 /** The start screen and "Darstellung" as a person sees them after a choice. */
 @RunWith(RobolectricTestRunner::class)
@@ -65,7 +81,7 @@ class LookScreenshotTest {
     }
 
     private val start = StartState(
-        deviceName = "r204-07", time = "09:41", date = "Montag, 28. Dezember", files = true, desktop = true, appearance = true,
+        deviceName = "r204-07", time = "09:41", date = "Montag, 28. Dezember", files = true, desktop = true, settings = true,
         apps = listOf(
             tile("LocalSend", 0xFF009688.toInt()), tile("Chrome", 0xFF3B78E7.toInt()), tile("GeoGebra", 0xFF6557D2.toInt()),
             tile("Collabora Office", 0xFF5C2983.toInt()), tile("Kamera", 0xFF455A64.toInt()), tile("Rechner", 0xFF2E7D32.toInt()),
@@ -100,11 +116,13 @@ class LookScreenshotTest {
         compose.setContent {
             val look = looks(choice)
             Themed(look) { dark ->
-                AppearanceScreen(
-                    AppearanceState(choice, look, null, R.string.look_lasts_person, pictures.backdrop(look.picture, dark), aids), {},
-                    thumbnail = pictures::thumbnail,
-                    setAids = { aids = it },
-                ) { choice = it(choice) }
+                SettingsScreen(SETTINGS, SettingsActions(), start = SettingsSection.LOOK) {
+                    AppearancePane(
+                        AppearanceState(choice, look, null, R.string.look_lasts_person, pictures.backdrop(look.picture, dark), aids),
+                        thumbnail = pictures::thumbnail,
+                        setAids = { aids = it },
+                    ) { choice = it(choice) }
+                }
             }
         }
     }
@@ -151,11 +169,58 @@ class LookScreenshotTest {
         save("look-appearance-reading")
     }
 
+    private fun settings(name: String, section: SettingsSection?, dark: Boolean = false) {
+        compose.setContent { GuppyTheme(dark) { SettingsScreen(SETTINGS, SettingsActions(), start = section) { } } }
+        save(name)
+    }
+
+    @Test @Config(qualifiers = PORTRAIT)
+    fun settingsPortrait() = settings("settings-portrait", null)
+
+    @Test fun settingsAbout() = settings("settings-about", SettingsSection.ABOUT)
+
+    @Test fun settingsAccountDark() = settings("settings-account-dark", SettingsSection.ACCOUNT, dark = true)
+
+    @Test @Config(qualifiers = PORTRAIT, fontScale = 2f)
+    fun settingsLargeText() = settings("settings-large-text", null)
+
+    @Test @Config(qualifiers = PORTRAIT)
+    fun `the list leads to each page and back`() {
+        val opened = mutableListOf<String>()
+        val actions = SettingsActions({ opened += "close" }, { opened += "files" }, { opened += "sign out" }, { opened += "desktop" }, { opened += "reset" }, { opened += "admin" })
+        compose.setContent { GuppyTheme { SettingsScreen(SETTINGS, actions) { Text("look") } } }
+        compose.onNodeWithText("Darstellung").performClick()
+        compose.onNodeWithText("look").assertExists()
+        compose.onNodeWithContentDescription("Einstellungen").performClick()
+        compose.onNodeWithText("look").assertDoesNotExist()
+        compose.onNodeWithText("Zurücksetzen").performClick()
+        compose.onAllNodes(hasText("Zurücksetzen") and hasClickAction()).onLast().performClick()
+        assertEquals("it asks first", emptyList<String>(), opened)
+        compose.onNodeWithText("Tablet zurücksetzen?").assertExists()
+        compose.onAllNodes(hasText("Zurücksetzen") and hasClickAction()).onLast().performClick()
+        compose.onNodeWithContentDescription("Einstellungen").performClick()
+        compose.onNodeWithText("Konto").performClick()
+        compose.onNodeWithText("Abmelden").performClick()
+        compose.onNodeWithContentDescription("Einstellungen").performClick()
+        compose.onNodeWithText("Geräte-Einrichtung").performClick()
+        compose.onNodeWithContentDescription("Schließen").performClick()
+        assertEquals(listOf("reset", "sign out", "admin", "close"), opened)
+    }
+
+    /** More than fit on a page. */
     @Test
-    fun more() {
-        compose.setContent { Themed(Look()) { StartScreen(start.copy(backdrop = pictures.backdrop(Look().picture, false)), StartActions()) } }
-        compose.onNodeWithText("Mehr").performClick()
-        save("look-start-more")
+    fun pages() {
+        val many = (1..60).map { tile("App $it", android.graphics.Color.HSVToColor(floatArrayOf(it * 37f % 360, 0.6f, 0.75f))) }
+        var signIns = 0
+        compose.setContent { Themed(Look()) { StartScreen(start.copy(apps = many, backdrop = pictures.backdrop(Look().picture, false)), StartActions(files = { signIns++ })) } }
+        compose.onNodeWithText("App 1").assertIsDisplayed()
+        compose.onNodeWithText("Einstellungen").assertIsDisplayed()
+        save("look-start-pages")
+        compose.onNodeWithText("Meine Dateien").performTouchInput { swipeLeft(startX = 900f, endX = 0f) }
+        compose.waitForIdle()
+        compose.onNodeWithText("App 1").assertIsNotDisplayed()
+        compose.onNodeWithText("Gast").performClick()
+        assertEquals("the name leads to the sign-in", 1, signIns)
     }
 
     @Test

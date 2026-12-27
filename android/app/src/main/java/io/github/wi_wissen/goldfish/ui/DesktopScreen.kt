@@ -215,8 +215,11 @@ private fun StartMenu(state: StartState, actions: StartActions, modifier: Modifi
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 MenuButton(painterResource(R.drawable.ic_tablet), R.string.desktop_leave) { close(); actions.desktop(false) }
-                if (state.appearance) MenuButton(painterResource(R.drawable.ic_palette), R.string.look_title) { close(); actions.appearance() }
-                MenuButton(rememberVectorPainter(Icons.Filled.Settings), R.string.admin_title) { close(); actions.admin() }
+                if (state.settings) {
+                    MenuButton(painterResource(R.drawable.ic_settings), R.string.settings_title) { close(); actions.settings() }
+                } else {
+                    MenuButton(painterResource(R.drawable.ic_admin), R.string.admin_title) { close(); actions.admin() }
+                }
                 MenuButton(rememberVectorPainter(Icons.Filled.Refresh), R.string.start_reset) { close(); reset() }
             }
         }

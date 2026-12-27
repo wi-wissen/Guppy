@@ -13,6 +13,7 @@ import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.reset.ResetAttempts
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -55,6 +56,13 @@ class E2eReceiver : BroadcastReceiver() {
                 return "${graph.control.canSetAids} ${graph.control.fontScale} ${graph.control.isMagnificationOn}"
             }
             "admin" -> graph.settingsGuard.open() // the first thing after the sign-in of an admin
+            "memory" -> { // in MB, after a cleanup of its own
+                repeat(2) {
+                    Runtime.getRuntime().gc()
+                    delay(300)
+                }
+                return Runtime.getRuntime().run { "${(totalMemory() - freeMemory()) shr 20} of ${maxMemory() shr 20}" }
+            }
             "repair" -> graph.startRepair() // as if an admin had signed in
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
@@ -78,6 +86,7 @@ class E2eReceiver : BroadcastReceiver() {
             ).let { if (it is SignInAnswer.Refused) graph.context.resources.getResourceEntryName(it.text) else null }
             "sign_out" -> return if (graph.files.signOut()) null else "busy"
             "look" -> return graph.files.look.value?.let { "${it.account.style} ${it.wallpaper}" }
+            "settings" -> graph.context.startActivity(Intent(graph.context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             "wallpaper" -> graph.look.change { it.withWallpaper(intent.getStringExtra("id")!!) }
             // The picture behind the apps, and the colour Android takes from it for them (from Android 12 on).
             "theme" -> return "${graph.state.systemWallpaper} " +

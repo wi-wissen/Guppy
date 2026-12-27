@@ -15,26 +15,31 @@ import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.pow
 
-/** A picture for the start screen with the colour that can be read on its upper part. */
+/** A picture for the start screen with the colour of the text that stands on it. */
 @Stable
 class Backdrop(val image: ImageBitmap, val ink: Ink)
 
-/** Black or white text, and how strong a veil of the opposite colour it needs behind it for a contrast of 4.5. */
-data class Ink(val black: Boolean, val veil: Float) {
+/**
+ * Black or white text, and how strong a veil of the opposite colour it needs behind it for a contrast of 4.5: [head]
+ * under name and clock, [labels] under the names of the apps, which can stand everywhere.
+ */
+data class Ink(val black: Boolean, val head: Float, val labels: Float) {
     companion object {
-        /** For the brightest and the darkest place under the text (relative luminance, 0 to 1). */
-        fun of(places: List<Rgb>): Ink {
-            fun veil(black: Boolean) = (0..20).map { it / 20f }.first { alpha ->
-                places.all { place ->
-                    val light = place.under(if (black) 1f else 0f, alpha).luminance
-                    val text = if (black) 0f else 1f
-                    (maxOf(light, text) + 0.05f) / (minOf(light, text) + 0.05f) >= CONTRAST
-                }
-            }
-            val white = veil(black = false)
-            val black = veil(black = true)
+        fun of(top: List<Rgb>, all: List<Rgb>): Ink {
+            val white = veil(all, black = false)
+            val black = veil(all, black = true)
             // On a photo with both, white on a dark veil disturbs less.
-            return if (black + 0.15f < white) Ink(true, black) else Ink(false, white)
+            val useBlack = black + 0.15f < white
+            return Ink(useBlack, veil(top, useBlack), if (useBlack) black else white)
+        }
+
+        /** Enough for the brightest and for the darkest place. */
+        private fun veil(places: List<Rgb>, black: Boolean) = (0..20).map { it / 20f }.first { alpha ->
+            places.all { place ->
+                val behind = place.under(if (black) 1f else 0f, alpha).luminance
+                val text = if (black) 0f else 1f
+                (maxOf(behind, text) + 0.05f) / (minOf(behind, text) + 0.05f) >= CONTRAST
+            }
         }
 
         private const val CONTRAST = 4.6f
@@ -88,8 +93,8 @@ class Pictures(private val context: Context) {
 
     /** The upper third is where the clock and the name stand. */
     private fun ink(bitmap: Bitmap): Ink {
-        val top = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, maxOf(1, bitmap.height / 3)).scale(48, 12)
-        return Ink.of(top.pixels().map(::Rgb))
+        val all = bitmap.scale(48, 36).pixels().map(::Rgb)
+        return Ink.of(all.take(48 * 12), all)
     }
 
     private val seeds = ConcurrentHashMap<Picture, Int>()

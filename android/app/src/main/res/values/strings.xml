@@ -27,8 +27,6 @@
     <string name="start_guest">Guest</string>
     <string name="start_teacher">Teacher tablet</string>
     <string name="start_reset">Reset</string>
-    <string name="start_more">More</string>
-    <string name="start_bookmarks">Bookmarks</string>
     <string name="start_no_apps">No apps are installed yet. They are loaded as soon as the tablet is online.</string>
     <string name="start_kiosk">Kiosk</string>
     <string name="start_kiosk_until">Kiosk until %1$s</string>

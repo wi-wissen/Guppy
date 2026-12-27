@@ -453,10 +453,24 @@ if CRASH:
 state = control.state
 check("it says that it is Android", state.get("platform") == "android", state)
 check("room and seat", (state.get("room"), state.get("seat")) == ("e2e", "01"), state)
+# The recording begins with the connection. An app that opens in the same moment must not keep it from starting.
 control.send(cmd="pictures", on=True)
+shell(f"monkey -p {TEST_APP} -c android.intent.category.LAUNCHER 1")
 check("an overview picture arrives", until(lambda: control.picture[:4] == b"RIFF" and control.picture[8:12] == b"WEBP", 30), control.state)
 check("and the state says so", control.becomes("picture", "ok"), control.state)
-time.sleep(1)
+check("as a recording, not as single pictures", until(lambda: inside("recording"), 25))
+# Somebody works in an app when the teacher stops and starts to watch.
+control.send(cmd="pictures", on=False)
+quiet = until(lambda: not inside("recording"))
+shell(f"monkey -p {TEST_APP} -c android.intent.category.LAUNCHER 1")
+check("an app is open and nobody records", quiet and until(lambda: on_top(TEST_APP)), control.state)
+time.sleep(3)
+control.send(cmd="pictures", on=True)
+again = until(lambda: inside("recording"), 25)
+time.sleep(2)
+check("the app stays in front when the teacher starts to watch", again and on_top(TEST_APP), (again, shell("dumpsys activity activities | grep ResumedActivity")))
+shell("input keyevent HOME")
+until(lambda: on_top("HomeActivity"))
 windows = shell("dumpsys window windows")
 check("\"Fernansicht aktiv\" stands above everything", "ACCESSIBILITY_OVERLAY" in windows or "ty=2032" in windows, [l for l in windows.splitlines() if "ty=" in l][:12])
 
@@ -585,5 +599,22 @@ check("reset", until(lambda: inside("reset_time") != before and not inside("rese
 check("still connected", not control.ended)
 control.process.kill()
 time.sleep(8)
+
+
+def memory():
+    return int(re.search(r'data="(\d+) of', shell(f"am broadcast -n {APP}/.E2eReceiver --es do memory"))[1])
+
+
+# A tablet without the right to record, and every monitor, sends single pictures for hours. A picture has 16 MB and the
+# app may use 192 MB, so 30 that are kept are more than it can have.
+used = [memory()]
+before = shell(f"pidof {APP}").strip()
+single = []
+for _ in range(30):
+    single.append("data=" in shell(f"am broadcast -n {APP}/.E2eReceiver --es do display_pixel --ei display 0"))
+    time.sleep(1.2)
+used.append(memory())
+print(f"note  memory of the app before and after 30 single pictures: {used[0]} MB, {used[1]} MB")
+check("30 single pictures do not stay in memory", all(single) and shell(f"pidof {APP}").strip() == before and used[1] - used[0] < 48, (used, single, before, shell(f"pidof {APP}")))
 check("nobody watches: the recording has ended", "CaptureService" not in shell(f"dumpsys activity services {APP}"))
 os.unlink(known.name)

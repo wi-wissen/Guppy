@@ -21,8 +21,8 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "de-w1280dp-h800dp-land-mdpi", application = TestApp::class)
-class AppearanceActivityTest {
-    @get:Rule val compose = createAndroidComposeRule<AppearanceActivity>()
+class ReadingTest {
+    @get:Rule val compose = createAndroidComposeRule<SettingsActivity>()
     private val device get() = (compose.activity.application as TestApp).device
     private val magnify = "Vergrößern durch dreimaliges Tippen"
 
