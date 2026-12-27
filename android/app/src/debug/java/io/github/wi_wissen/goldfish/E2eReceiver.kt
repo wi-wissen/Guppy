@@ -86,6 +86,12 @@ class E2eReceiver : BroadcastReceiver() {
                 graph.kiosk.startTemporary(intent.getStringExtra("package")!!.split(','), intent.getIntExtra("minutes", 5))
                 graph.showHome()
             }
+            "kiosk_always" -> { // as an admin does; without packages it ends
+                val packages = intent.getStringExtra("package")?.split(',').orEmpty()
+                check(graph.editor.setKiosk(packages.isNotEmpty(), packages).isEmpty())
+                graph.applySettings()
+                graph.showHome()
+            }
             "kiosk_end" -> {
                 graph.kiosk.endTemporary()
                 graph.showHome()
