@@ -8,8 +8,11 @@ import io.github.wi_wissen.goldfish.config.ConfigModel
 import io.github.wi_wissen.goldfish.config.DesktopConfig
 import io.github.wi_wissen.goldfish.config.DeviceConfig
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
+import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.config.NetdrivesConfig
 import io.github.wi_wissen.goldfish.config.NetworkConfig
+import io.github.wi_wissen.goldfish.config.fingerprint
+import io.github.wi_wissen.goldfish.config.toJson
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -23,6 +26,14 @@ class DeviceSettings(
     val desktop: DesktopConfig?,
     val netdrives: NetdrivesConfig? = null,
 )
+
+/** A start screen that an admin has arranged on this tablet. */
+enum class Arranged(internal val fileName: String) {
+    IN_FORCE("home.arranged"),
+
+    /** Not finished: the classroom or a restart came in between. */
+    DRAFT("home.draft"),
+}
 
 /**
  * The configuration in force. Every file is encrypted, the wallpaper is a plain picture and the
@@ -54,6 +65,7 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
                 if (!temporary.renameTo(wallpaper)) throw IOException("wallpaper not replaced")
             }
             passwordFile.write(passwordHash.toByteArray())
+            Arranged.entries.forEach { AtomicFile(arrangedFile(it)).delete() }
         }
     }
 
@@ -146,13 +158,51 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
             val device = model(ConfigFile.DEVICE) as? DeviceConfig ?: return null
             DeviceSettings(
                 device = device,
-                android = model(ConfigFile.ANDROID) as? AndroidConfig ?: AndroidConfig(),
+                android = (model(ConfigFile.ANDROID) as? AndroidConfig ?: AndroidConfig()).let { it.copy(home = arranged(Arranged.IN_FORCE) ?: it.home) },
                 network = model(ConfigFile.NETWORK) as? NetworkConfig,
                 desktop = model(ConfigFile.DESKTOP) as? DesktopConfig,
                 netdrives = model(ConfigFile.NETDRIVES) as? NetdrivesConfig,
             ).also { cached = it }
         }
     }
+
+    /** The start screen as the school wants it, also where an admin has arranged this tablet by hand. */
+    fun schoolHome(): HomeLayout? = (model(ConfigFile.ANDROID) as? AndroidConfig)?.home
+
+    /** Null: not by hand, or the school has changed its own start screen since. A new date of the same file is no change. */
+    fun arranged(which: Arranged): HomeLayout? = synchronized(lock) {
+        if (sealedFile(ConfigFile.ANDROID).isFile && model(ConfigFile.ANDROID) == null) return null // damaged is not changed
+        val file = AtomicFile(arrangedFile(which))
+        val sealed = file.readOrNull() ?: return null
+        val (school, home) = try {
+            val text = box.open(sealed).decodeToString()
+            text.substringBefore('\n') to GoldfishConfig.parse(ConfigFile.ANDROID, text.substringAfter('\n').toByteArray()).getOrNull()
+        } catch (_: GeneralSecurityException) {
+            return null
+        }
+        if (school == schoolPrint()) return (home as? AndroidConfig)?.home
+        file.delete()
+        null
+    }
+
+    /** Null takes the hand-made one away. False: [home] is nothing a tablet may have, so nothing was changed. */
+    fun arrange(which: Arranged, home: HomeLayout?): Boolean = synchronized(lock) {
+        val file = AtomicFile(arrangedFile(which))
+        if (home == null) {
+            file.delete()
+        } else {
+            val json = "{ \"version\": 1, \"home\": ${home.toJson()} }".toByteArray()
+            if ((GoldfishConfig.parse(ConfigFile.ANDROID, json).getOrNull() as? AndroidConfig)?.home != home) return false
+            dir.mkdirs()
+            file.write(box.seal("${schoolPrint()}\n".toByteArray() + json))
+        }
+        cached = null
+        true
+    }
+
+    private fun schoolPrint() = schoolHome()?.fingerprint ?: "none"
+
+    private fun arrangedFile(which: Arranged) = File(dir, which.fileName)
 
     private fun sealedFile(file: ConfigFile) = File(dir, file.fileName + ".sealed")
 }
