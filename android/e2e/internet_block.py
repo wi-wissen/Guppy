@@ -190,11 +190,15 @@ check(f"{ROUNDS} times blocked", refused == 0, f"{refused} times not")
 check("nothing gets through once the tablet says \"blocked\"", not leaking, "; ".join(leaking))
 
 through = []
+# Nobody but the app may switch the Wi-Fi of a pupil tablet from Android 13 on, so this needs an admin.
+shell(f"am broadcast -n {APP}/.E2eReceiver --es do admin")
 for number in range(5):
     teacher.block(True)
     start = time.monotonic()
     shell("svc wifi disable")
     time.sleep(4)
+    if shell("settings get global wifi_on").strip() != "0":
+        through.append(f"round {number}: the Wi-Fi could not be switched off")
     shell("svc wifi enable")
     time.sleep(10)
     if since(start) or not teacher.internet:

@@ -2,6 +2,7 @@
 <resources>
     <string name="admin_title">Geräte-Einrichtung</string>
     <string name="admin_receiver_description">Verwaltet dieses Tablet für die Schule.</string>
+    <string name="settings_closed">Die Einstellungen sind nur für die Verwaltung offen</string>
     <string name="accessibility_label">Guppy: Fernsteuerung</string>
     <string name="accessibility_summary">Lehrkraft kann auf diesem Tablet helfen</string>
     <string name="accessibility_description">Guppy nutzt diesen Dienst für die Fernsteuerung durch die Lehrkraft und für Bildschirmbilder in der Klassenraum-Übersicht. Das Tablet zeigt immer an, wenn jemand zusieht.</string>
@@ -102,6 +103,8 @@
     <string name="rule_recovery">Zurücksetzen über das Recovery-Menü: Nur die Google-Konten der Schule schalten das Tablet wieder frei</string>
     <string name="rule_recovery_none">Keine Google-Konten in der android.json: Nach einem Zurücksetzen über das Recovery-Menü ist das Tablet frei</string>
     <string name="rule_recovery_unsupported">Dieses Tablet unterstützt den Schutz des Recovery-Menüs nicht</string>
+    <string name="rule_settings">Android-Einstellungen für Schüler geschlossen</string>
+    <string name="rule_settings_gaps">Schutz der Android-Einstellungen nicht vollständig</string>
     <string name="rule_safe_boot">Abgesicherter Modus gesperrt</string>
     <string name="rule_users">Neue Benutzer gesperrt</string>
     <string name="rule_accounts">Neue Konten gesperrt</string>
@@ -125,6 +128,7 @@
     <string name="test_device_owner">Guppy ist Gerätemanager (Device Owner)</string>
     <string name="test_capture">Bildschirmaufnahme startet ohne Abfrage</string>
     <string name="test_accessibility">Bedienungshilfen-Dienst läuft</string>
+    <string name="test_settings">Schüler kommen nicht in die Android-Einstellungen</string>
     <string name="test_network">Geräte des Klassenraums finden</string>
     <string name="test_clear_apps">Alle Apps der Liste wurden geleert</string>
     <string name="test_factory_reset">Zurücksetzen ist in den Einstellungen und im Recovery-Menü gesperrt</string>
@@ -133,6 +137,8 @@
     <string name="test_desktop">Desktop-Modus startet am Monitor oder mit Tastatur</string>
     <string name="management_reset">Tablet jetzt zurücksetzen</string>
     <string name="management_reset_hint">Leert Apps und Dateien. Die Konfiguration bleibt.</string>
+    <string name="management_settings">Android-Einstellungen</string>
+    <string name="management_settings_hint">Für Schüler gesperrt. Sie schließen sich wieder, sobald der Startbildschirm kommt, spätestens nach %1$d Minuten.</string>
     <string name="management_reboot">Neu starten</string>
     <string name="management_reboot_hint">Startet das Tablet jetzt neu.</string>
     <string name="management_remove">Aus der Verwaltung entfernen</string>
