@@ -28,6 +28,8 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: The same basic apps on every device whatever the maker, set as default. Candidates are the Fossify apps. Planned.
 - 2026-12-27: Blocks end with a restart on purpose, as in Goldfish OS: a device must always be usable and never depend on a server or a
   teacher's device that is missing. The teacher's device puts the switches of the room back as soon as it sees the device again.
+- 2026-12-27: Set-up by QR code without a computer (#50) is on `main`; one switch is left for a person. Google's approval is still missing, Play Protect
+  can warn until then.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
