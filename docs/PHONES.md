@@ -96,8 +96,9 @@ and gets them again from the teacher's device, so that it can always be used.
 | **Bluetooth, tethering** | settings are closed for pupils **[P]**. A headset or watch that is already paired stays connected **[?]**. *To do: a block "Bluetooth"* (device owner, `DISALLOW_BLUETOOTH`) |
 | **Camera** | not in the kiosk as an app. *To do if wanted:* `setCameraDisabled` closes it for all apps |
 | **Keyboard** | suggestions and the clipboard of the keyboard stay. GeoGebra brings a keyboard of its own; the text fields use Android's **[?]** |
-| **Screenshots** | possible **[M]**; they stay on the phone until the reset. Android can forbid them (`setScreenCaptureDisabled`), but whether the teacher's view then stays black has to be tried first **[?]** |
-| **SIM card** | the internet block covers mobile data too. **Calls and text messages are not covered [?]**: one more reason for phones without SIM |
+| **Screenshots** | possible **[M]**; they stay on the phone until the reset, which removes them **[M]**. Android can forbid them (`setScreenCaptureDisabled`), but whether the teacher's view then stays black has to be tried first **[?]** |
+| **SIM card** | the internet block covers mobile data too. **Calls and text messages** are to be forbidden on pupils' devices (#77, not merged); emergency calls stay, received messages too **[?]**: one more reason for phones without SIM |
+| **Number field of the phone app** | stays open, see below: digits can be noted there **[M]** |
 | **Recovery menu** | can empty a phone **[?]**. Guppy cannot prevent it; the phone disappears from the classroom |
 | **A second, private phone** | nothing helps but looking |
 
@@ -113,11 +114,16 @@ than a finger can do. Android 11 and 16 **[M]**; where nothing else is said, bot
 - **Setup and start screen fit:** nothing lay beside the screen.
 - **Closed:** home leads to Guppy's start screen; recent apps, keys for assistant, voice, search and camera, long press on home and power, power twice, notifications,
   quick settings, browser, Android's settings, web search, file dialog. Whether Android's sign for the assistant appears for a moment was not looked at.
-- **Open: the phone app.** The dialler opened inside the kiosk. Android allows that on purpose as soon as the lock screen is allowed in the kiosk, for emergency calls
-  **[P]**, and Guppy allows it for a reason of its own. A pupil needs something that opens it, for example a telephone link in an app. Emergency calls are to stay possible
-  (decision of 27 December 2026). A trial is running: what the phone app still offers a pupil when outgoing calls and text messages are forbidden, and whether the kiosk can do
-  without the lock screen once the phone is unlocked.
-- **Open: a screenshot** by the keys worked.
+- **Open: the phone app.** The dialler opened inside the kiosk. A pupil needs something that opens it, for example a telephone link in an app. Emergency calls are to stay
+  possible (decision of 27 December 2026). So pupils' devices are to forbid outgoing calls and text messages (pull request #77, not merged). With both rules set **[M]**:
+  - an ordinary number was not called, and 112 went through (to the emulator's simulated network, not to a real one);
+  - the number field still opens, and so does Android's page for emergency calls. On Android 11 the tabs for favourites, call list, contacts and voicemail are there too; the
+    contacts app itself did not open;
+  - **for an exam this is a small notepad:** digits can be typed there. Whether they are still there after closing was not tried. Text messages can still be received if there is a SIM card.
+  - Taking the lock screen out of the kiosk's permissions did not help: dialler and emergency page opened just the same on both versions. So Guppy keeps that permission,
+    which it needs for a reason of its own.
+- **Open: a screenshot** by the keys worked, three out of three. "Share" and "Edit" led to no other app **[M]**. The pictures lay in `Pictures/Screenshots`, and after the
+  reset they were gone **[M]**. Until then an app that can open pictures could show them **[?]**; GeoGebra was not tried.
 - **After a restart, Android 11:** the settings stayed closed ("disabled by your admin"), and the kiosk was there 34 seconds after the computer had begun to look.
 - **After a restart, Android 16:** a command could open the settings at 12 seconds; Guppy came to the front at 24 seconds.
 - **On Android 16 the kiosk of `android.json` did not come at all as long as another app was in front**, for more than a minute after the reset: Guppy starts it only when its own start screen is in
