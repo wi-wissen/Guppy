@@ -6,11 +6,12 @@
     <string name="settings_account_guest">Gast, nicht angemeldet</string>
     <string name="settings_account_text_guest">Melde dich an, um deine Dateien zu öffnen. Deine Darstellung kommt dann mit.</string>
     <string name="settings_look">Hell oder dunkel, Farbe, Hintergrund</string>
+    <string name="settings_look_light">Farbe und Hintergrund</string>
     <string name="settings_desktop">Taskleiste und Startmenü wie am Computer</string>
-    <string name="settings_desktop_text">Mit Tastatur, Maus oder Monitor arbeitet das Tablet wie ein kleiner Computer. Über das Startmenü geht es zurück zur Tablet-Ansicht.</string>
+    <string name="settings_desktop_text">Mit Tastatur, Maus oder Monitor arbeitet das Gerät wie ein kleiner Computer. Über das Startmenü geht es zurück zur normalen Ansicht.</string>
     <string name="settings_desktop_open">Desktop öffnen</string>
-    <string name="settings_reset">Alles auf diesem Tablet löschen</string>
-    <string name="settings_about">Über dieses Tablet</string>
+    <string name="settings_reset">Alles auf diesem Gerät löschen</string>
+    <string name="settings_about">Über dieses Gerät</string>
     <string name="settings_about_hint">Name, Raum, Versionen</string>
     <string name="settings_guppy">Guppy-Version</string>
     <string name="settings_admin">Nur mit Admin-Passwort</string>

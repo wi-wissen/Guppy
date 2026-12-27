@@ -25,6 +25,16 @@ class E2eWebReceiver : BroadcastReceiver() {
             graph.windows.close()
             return pending.finish()
         }
+        intent.getStringExtra("kiosk")?.let { address ->
+            val taken = runCatching { graph.kiosk.startTemporary(listOf(address), 5) }.isSuccess
+            pending.setResult(1, if (taken) "taken" else "refused", null)
+            return pending.finish()
+        }
+        intent.getStringExtra("suspend")?.let { app ->
+            val left = runCatching { graph.control.setSuspended(listOf(app), intent.getBooleanExtra("on", false)) }
+            pending.setResult(1, if (left.getOrNull()?.isEmpty() == true) "done" else "refused $left", null)
+            return pending.finish()
+        }
         if (intent.hasExtra("read")) {
             graph.scope.launch(Dispatchers.IO) {
                 val answer = try {
