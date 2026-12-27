@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import pathlib
+import re
 import subprocess
 import tempfile
 import unittest
@@ -50,6 +51,17 @@ class PartsTest(unittest.TestCase):
             self.assertEqual(self.parts(*files), {"app": "true", "e2e": "true", "apis": "[30, 36]"}, files)
         # Taken out of the app: a rename must not look like a new document.
         self.assertEqual(self.parts(moved="docs/Old.md")["e2e"], "true")
+
+    def test_the_app_is_built_from_nothing_in_web_or_docs(self):
+        """What both parts use lies in shared/. Otherwise a change there would have to run everything."""
+        root = SCRIPT.parent.parent
+        names = subprocess.run(["git", "ls-files", "android", "shared"], cwd=root, check=True, stdout=subprocess.PIPE, text=True).stdout.splitlines()
+        found = []
+        for name in names:
+            if name.endswith((".kt", ".kts", ".py", ".sh", ".json", ".toml", ".properties", ".xml")):
+                text = (root / name).read_text(errors="replace")
+                found += [f"{name}: {it[0]}" for it in re.finditer(r"""\.\./(web|docs|branding)\b.*|["'](web|docs|branding)/[^"']*["'].*""", text)]
+        self.assertEqual(found, [])
 
     def test_a_draft_runs_on_one_android(self):
         self.assertEqual(self.parts("android/app/A.kt", draft="true"), {"app": "true", "e2e": "true", "apis": "[36]"})
