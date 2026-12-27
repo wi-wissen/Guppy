@@ -410,7 +410,9 @@ other=$(tr ';' '\n' <<<"$offered" | cut -d= -f1 | grep -vxF "$VICTIM" | head -1)
 # The tablet itself searches the long list, see "camera".
 paused() { [ -n "$(sh_ "dumpsys package $1 | grep -m1 'suspended=true'")" ]; }
 runs() { ! paused "$1"; }
-do_ home --es package "$VICTIM" >/dev/null
+# New settings lock USB debugging for a moment; what is asked meanwhile gets lost.
+settled() { sleep 5; until_ 60 answers; }
+do_ home --es package "$VICTIM" >/dev/null; settled
 [ -z "$other" ] || check "what is not on it pauses ($other)" until_ 20 paused "$other"
 check "what is on it does not" runs "$VICTIM"
 do_ desktop --ez on false >/dev/null; sh_ input keyevent HOME
@@ -427,7 +429,7 @@ at=$(middle_of "$label")
 [ -z "$at" ] || sh_ input tap $at
 check "and the app in it" until_ 20 on_top "$VICTIM"
 sh_ input keyevent HOME; sleep 1; check "home leads back, the folder is closed" until_ 10 folder
-do_ home >/dev/null
+do_ home >/dev/null; settled
 [ -z "$other" ] || check "without a layout every app opens again" until_ 20 runs "$other"
 do_ desktop --ez on true >/dev/null; sleep 1
 
