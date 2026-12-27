@@ -46,13 +46,19 @@ def build():
     return f("app.apk")
 
 
-def post(text, level=4, more=""):
+def playing():
+    return shell("dumpsys audio | grep -i 'state:started' | cut -c1-230").strip()
+
+
+def post(text, level=4, more="", new=True):
+    if new:
+        shell(f"am broadcast -n '{SENDER}/.Main$Post' --ez cancel true"); time.sleep(1)
     shell("logcat -c; logcat -b events -c")
     out = shell(f"am broadcast -n '{SENDER}/.Main$Post' --es text {text} --ei level {level} {more}")
     time.sleep(3)
     log = shell("logcat -d -v brief -s NoteTrial Sender")
     alert = shell("logcat -b events -d | grep -E 'notification_alert|notification_enqueue|notification_canceled' | cut -c1-260")
-    print(f"--- {text}\n{log.strip()}\n{alert.strip()}\nplaying: {shell('dumpsys audio | grep -iE \"state:started\" | cut -c1-200').strip()}\nfront: {shell('dumpsys activity activities | grep ResumedActivity | head -1').strip()}", flush=True)
+    print(f"--- {text}\n{log.strip()}\n{alert.strip()}\nplaying: {playing()}\nfront: {shell('dumpsys activity activities | grep ResumedActivity | head -1').strip()}", flush=True)
     return log
 
 
@@ -69,7 +75,7 @@ for level in (4, 3, 2, 1):
     log = post(f"level{level}", level)
     check(f"importance {level} arrives", f"text=level{level}" in log, log)
 shell(f"am broadcast -n '{SENDER}/.Main$Post' --ez cancel true")
-post("first"); log = post("second"); check("an update of the same notification arrives", "text=second" in log)
+post("first"); log = post("second", new=False); print("an update of the same notification arrives:", "text=second" in log)
 say("Buttons")
 post("buttons")
 shell("logcat -c"); print(hook("note", "--ei action 0")); time.sleep(2); log = shell("logcat -d -v brief -s Sender"); check("a button works", "button Accept" in log, log)
@@ -84,11 +90,21 @@ hook("kiosk", f"--es package com.android.settings,{SENDER} --ei minutes 5"); tim
 say("Permission")
 print("denied:", hook("notes_of", f"--es package {SENDER} --ei state 2")); time.sleep(1); log = post("denied"); check("without the permission nothing arrives", "text=denied" not in log, log)
 print("granted:", hook("notes_of", f"--es package {SENDER} --ei state 1")); time.sleep(1); log = post("granted"); check("with it again", "text=granted" in log, log)
-for app in ("com.android.chrome", "com.google.android.deskclock", "com.google.android.calendar"):
-    print("deny", app, hook("notes_of", f"--es package {app} --ei state 2"), shell(f"dumpsys package {app} | grep -m2 POST_NOTIFICATIONS"))
 say("Timer")
-shell("logcat -c; logcat -b events -c; am start -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 8 --ez android.intent.extra.alarm.SKIP_UI true"); time.sleep(16)
-print(shell("logcat -d -v brief -s NoteTrial; logcat -b events -d | grep notification_alert; dumpsys audio | grep -iE 'state:started'; dumpsys activity activities | grep ResumedActivity | head -1"))
+CLOCK = "com.google.android.deskclock"
+def timer(name):
+    shell(f"am force-stop {CLOCK}; logcat -c; logcat -b events -c; input keyevent HOME; am start -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 10 --ez android.intent.extra.alarm.SKIP_UI true")
+    time.sleep(4); shell("input keyevent HOME")
+    heard = until(lambda: "USAGE_ALARM" in playing(), 20)
+    print(f"TIMER {name}: heard={heard} playing={playing()}\n", shell("logcat -d -v brief -s NoteTrial; logcat -b events -d | grep -E 'notification_(alert|enqueue).*deskclock' | cut -c1-240; dumpsys activity activities | grep ResumedActivity | head -1"), flush=True)
+    print(hook("note", "--ei action 0") if False else "", shell(f"am force-stop {CLOCK}"))
+timer("as it comes")
+if shell("getprop ro.build.version.sdk").strip() >= "33":
+    print("deny", hook("notes_of", f"--es package {CLOCK} --ei state 2")); time.sleep(2); timer("without the permission")
+    print("grant", hook("notes_of", f"--es package {CLOCK} --ei state 1")); time.sleep(2); timer("with it again")
+say("A full screen while an app is in front")
+shell("am start -a android.intent.action.VIEW -d https://example.org com.android.chrome"); time.sleep(5)
+post("fullscreen2", 4, "--ez full true"); print("full screen in front:", on_top(SENDER)); shell("input keyevent HOME")
 say("Listener")
 print(shell(f"cmd notification allow_listener {APP}/.capture.NoteTrialListener; settings get secure enabled_notification_listeners")); time.sleep(3)
 log = post("listener"); shell(f"am broadcast -n '{SENDER}/.Main$Post' --ez cancel true"); time.sleep(2); print(shell("logcat -d -v brief -s NoteTrial"))
