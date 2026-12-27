@@ -605,7 +605,7 @@ export default defineComponent({
         <div class="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
           <label v-for="it in listed" :key="it.id" class="flex min-h-12 min-w-0 cursor-pointer items-center gap-3">
             <input type="checkbox" class="size-5 shrink-0 accent-primary" :checked="layout.notifying.includes(it.id)" :disabled="still" @change="setNotifying(it.id, $event)">
-            <TilePicture :items="[{ item: it.id, label: it.label }]" class="size-9" />
+            <TilePicture :items="[{ item: it.id, label: it.label }]" small />
             <span class="min-w-0 truncate">{{ it.label }}</span>
           </label>
         </div>
