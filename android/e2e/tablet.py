@@ -160,6 +160,8 @@ def set_up(files, apk):
           f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS")
     for name, content in files.items():
         adb("shell", f"content write --uri content://{APP}.setup/{name}", data=json.dumps({"version": 1, **content}).encode())
+    shell(f"am start -n {APP}/.HomeActivity")  # as run.sh does
+    time.sleep(4)
     hook("keep_usb")
     boot = boot_count()
     answer = shell(f"am broadcast -n {APP}/.setup.FinishReceiver")
