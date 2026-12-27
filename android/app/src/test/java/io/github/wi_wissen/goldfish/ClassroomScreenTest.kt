@@ -162,6 +162,8 @@ class ClassroomScreenTest {
 
     private val view = LargeViewState("r204-02", "02", ViewMode.CONTROL, desktop(0xFF3B78E7.toInt(), 1280, 800))
 
+    @Test fun privateView() = shot("teacher-view-private") { LargeView(view.copy(secluded = true, frame = desktop(0xFF1B2B4B.toInt(), 1280, 800)), object : LargeViewActions {}) }
+
     @Test fun largeView() = shot("teacher-view-control") { LargeView(view, object : LargeViewActions {}) }
 
     @Test

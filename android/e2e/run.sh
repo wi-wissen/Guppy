@@ -152,12 +152,14 @@ sh_ am start -n $APP/.HomeActivity >/dev/null; sleep 4; shot 01-setup
 
 traces() {
     adb shell "echo secret > /sdcard/Download/e2e.txt; mkdir -p /sdcard/Pictures/e2e; echo x > /sdcard/Pictures/e2e/a.jpg; echo x > /sdcard/Documents/b.txt"
+    # As many as a pupil may leave, so that deleting takes a moment.
+    adb shell 'i=0; while [ $i -lt 400 ]; do d=/sdcard/DCIM/e2e$((i % 40)); [ -d $d ] || mkdir -p $d; echo x > $d/$i.jpg; i=$((i + 1)); done'
     adb shell "mkdir -p /data/data/$VICTIM/files; echo secret > /data/data/$VICTIM/files/e2e-marker"
     adb shell "settings put system screen_brightness 3"
     check "traces are there" adb shell "test -f /sdcard/Download/e2e.txt && test -f /data/data/$VICTIM/files/e2e-marker"
 }
 traces_gone() {
-    has "$1: files are gone" "$(sh_ "find /sdcard/Download /sdcard/Pictures /sdcard/Documents -type f 2>/dev/null | grep -v /.thumbnails/")" '^$' 
+    has "$1: files are gone" "$(sh_ "find /sdcard/Download /sdcard/Pictures /sdcard/Documents /sdcard/DCIM -type f 2>/dev/null | grep -v /.thumbnails/")" '^$' 
     check "$1: app data are gone" adb shell "! test -e /data/data/$VICTIM/files/e2e-marker"
     hasnot "$1: brightness is back" "$(sh_ settings get system screen_brightness)" '^3$'
     local s; s=$(state)

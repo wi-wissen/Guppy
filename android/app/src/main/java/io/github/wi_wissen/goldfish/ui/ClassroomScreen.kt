@@ -156,6 +156,7 @@ private fun ClassroomDevice.stateText(hasPicture: Boolean): Int? = when {
     connection == Connection.ASLEEP -> R.string.device_asleep
     connection == Connection.UNREACHABLE -> R.string.device_unreachable
     connection == Connection.CONNECTING -> R.string.device_connecting
+    picture == PictureState.PRIVATE -> R.string.picture_private
     picture == PictureState.OFF -> R.string.picture_off
     picture == PictureState.PAUSED && hasPicture -> null
     picture == PictureState.NONE -> R.string.picture_none
@@ -385,7 +386,7 @@ private fun DeviceMenu(device: ClassroomDevice, actions: ClassroomActions, ask: 
             )
             if (connected) {
                 item(R.string.view_watch) { actions.open(device.name, ViewMode.WATCH) }
-                if (Feature.CONTROL in device.features) item(R.string.view_control) { actions.open(device.name, ViewMode.CONTROL) }
+                if (Feature.CONTROL in device.features && device.picture != PictureState.PRIVATE) item(R.string.view_control) { actions.open(device.name, ViewMode.CONTROL) }
                 HorizontalDivider()
                 if (Feature.LOCK in device.features) {
                     item(if (device.locked) R.string.unlock else R.string.lock) { actions.setDevice(device.name, RoomSwitch.Lock, !device.locked) }

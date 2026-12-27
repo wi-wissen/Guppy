@@ -4,6 +4,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.os.UserManager
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -51,6 +52,7 @@ class AdminActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) // no recording shows it
         enableEdgeToEdge()
         followScreenRule()
         lifecycleScope.launch {
@@ -68,8 +70,14 @@ class AdminActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        graph.pupil.setPrivate(true) // before anything is drawn
+        super.onStart()
+    }
+
     override fun onStop() {
         super.onStop()
+        graph.pupil.setPrivate(false)
         // The device test and the lock page put another window in front for a moment.
         if (!testing && !isChangingConfigurations) {
             open.value = false
@@ -99,7 +107,11 @@ class AdminActivity : ComponentActivity() {
             message = null
             run {
                 when (withContext(Dispatchers.Default) { graph.auth.check(password) }) {
-                    AdminAuth.Result.Ok -> open.value = true
+                    AdminAuth.Result.Ok -> {
+                        // To repair a tablet that does not open, the admin may need Android's settings.
+                        graph.kiosk.setCovered(false)
+                        open.value = true
+                    }
                     AdminAuth.Result.Wrong -> message = LoginMessage.Wrong
                     is AdminAuth.Result.Wait -> message = LoginMessage.Wait("…")
                 }

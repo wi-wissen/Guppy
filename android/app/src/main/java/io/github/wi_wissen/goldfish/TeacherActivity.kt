@@ -21,6 +21,7 @@ import io.github.wi_wissen.goldfish.classroom.Classroom
 import io.github.wi_wissen.goldfish.classroom.ClassroomEvent
 import io.github.wi_wissen.goldfish.classroom.Connection
 import io.github.wi_wissen.goldfish.classroom.Feature
+import io.github.wi_wissen.goldfish.classroom.PictureState
 import io.github.wi_wissen.goldfish.classroom.RemoteView
 import io.github.wi_wissen.goldfish.classroom.RoomSwitch
 import io.github.wi_wissen.goldfish.classroom.ShowMode
@@ -103,7 +104,7 @@ class TeacherActivity : ComponentActivity() {
             DisposableEffect(view) { onDispose { sending.launch { view.close() } } }
             val frame by view.frame.collectAsStateWithLifecycle()
             LargeView(
-                LargeViewState(name, device.seat, mode, frame, device.locked, Feature.CONTROL in device.features),
+                LargeViewState(name, device.seat, mode, frame, device.locked, Feature.CONTROL in device.features, device.picture == PictureState.PRIVATE),
                 viewActions(classroom, view, close = { opened = null }, setMode = { mode = it }) { by ->
                     val others = state.devices.filter { it.connection == Connection.CONNECTED }.map { it.name }
                     if (others.isNotEmpty()) opened = others[Math.floorMod(others.indexOf(name) + by, others.size)]

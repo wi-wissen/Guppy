@@ -42,14 +42,18 @@ class TeacherController(private val context: Context, private val graph: AppGrap
         }
     }
 
-    /** False without a school key or on a pupil tablet. */
+    /**
+     * False without a school key, on a pupil tablet, and while the teacher tablet has no screen lock: whoever finds
+     * it would lead the room.
+     */
     val isAvailable: Boolean
-        get() = graph.config.settings()?.device?.role == DeviceRole.TEACHER && schoolKey() != null
+        get() = graph.config.settings()?.device?.role == DeviceRole.TEACHER && schoolKey() != null && graph.control.isScreenLockSet
 
     private fun schoolKey() = (graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.schoolKey
 
     @Synchronized
     fun open(): Classroom? {
+        if (!isAvailable) return null
         pageOpen = true
         current.value?.let { return it }
         val device = graph.config.settings()?.device ?: return null

@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetReport
@@ -35,6 +36,8 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.io.File
 import java.io.IOException
+import java.nio.file.AccessDeniedException
+import java.nio.file.FileSystemException
 import java.nio.file.Files
 
 @RunWith(AndroidJUnit4::class)
@@ -179,6 +182,43 @@ class ResetTest {
     }
 
     @Test
+    fun `files that stay keep the tablet closed, an app that stays does not`() = runTest {
+        state.finished = true
+        state.resetsAtBoot = true
+        var left = listOf("2 files")
+        val steps = listOf(ResetStep(ResetStepId.APPS, 1) { listOf("org.example.one") }, ResetStep(ResetStepId.STORAGE, 1) { left })
+        val controller = ResetController(this, state, ResetRunner(steps), { boot })
+        controller.ensureBootReset()
+        advanceUntilIdle()
+        assertEquals(ResetState.Stuck, controller.status.value)
+        assertTrue(controller.isBootResetDue())
+        assertEquals("the reason stays readable", left, state.resetReport!!.steps.last().failures)
+        left = emptyList()
+        boot++
+        val next = ResetController(this, state, ResetRunner(steps), { boot })
+        next.ensureBootReset()
+        advanceUntilIdle()
+        assertEquals(ResetState.Idle, next.status.value)
+        assertFalse("still told", state.resetReport!!.ok)
+    }
+
+    @Test
+    fun `an app that refuses at first is asked again`() = runTest {
+        val config = ConfigStore(folder.root.resolve("config"), testBox())
+        val asked = mutableListOf<String>()
+        val device = object : DeviceControl by device {
+            override fun isInstalled(packageName: String) = true
+            override suspend fun clearAppData(packageName: String): Boolean {
+                asked += packageName
+                return packageName == "good" || packageName == "later" && asked.count { it == "later" } == 2
+            }
+        }
+        val steps = ResetSteps(device, config::settings, { null }, { listOf("good", "later", "never") }, SharedStorage(folder.root) { true }, { true }, "own")
+        assertEquals(listOf("never"), steps.clearApps())
+        assertEquals(listOf("good", "later", "never", "later", "never", "never"), asked)
+    }
+
+    @Test
     fun `an error of the machine is a failed step`() = runTest {
         val report = ResetRunner(listOf(ResetStep(ResetStepId.STORAGE, 1000) { throw StackOverflowError() })).run()
         assertEquals(listOf("StackOverflowError"), report.steps.single().failures)
@@ -202,10 +242,46 @@ class ResetTest {
             SharedStorage(folder.newFolder("sdcard")) { true }, { true }, "own",
         )
         val report = ResetRunner(steps.all()).run()
-        assertEquals(listOf("org.example.one", "org.example.two", "org.example.browser"), device.cleared)
+        assertEquals(
+            "the one that refuses is asked twice more",
+            listOf("org.example.one", "org.example.two", "org.example.browser", "org.example.two", "org.example.two"), device.cleared,
+        )
         assertEquals(listOf("org.example.two"), report.steps.first().failures)
         assertEquals(ResetStepId.entries, report.steps.map { it.step })
         assertEquals(listOf("wallpaper null", "brightness 60", "volume 30", "wifi School"), device.calls)
+    }
+
+    private val short = List(8) { 1L }
+
+    private fun pupilsFiles() = folder.newFolder("sdcard").also { root ->
+        repeat(20) { File(root, "Pictures/$it").mkdirs(); File(root, "Pictures/$it/a.jpg").writeText("x") }
+    }
+
+    @Test
+    fun `storage that refuses at first is empty in the end`() = runBlocking {
+        val root = pupilsFiles()
+        var calls = 0
+        val storage = SharedStorage(root, short, remove = { if (++calls <= 70) throw FileSystemException("secret.jpg", null, "I/O error") else Files.delete(it) }) { true }
+        assertEquals(emptyList<String>(), storage.empty())
+        assertEquals(emptyList<File>(), root.walk().filter { it.isFile }.toList())
+    }
+
+    @Test
+    fun `storage that never gets empty is reported without names`() = runBlocking {
+        val root = pupilsFiles()
+        val storage = SharedStorage(root, short, remove = { if (it.endsWith("a.jpg")) throw AccessDeniedException("$it") else Files.delete(it) }) { true }
+        assertEquals(listOf("20 files {AccessDeniedException=20}"), storage.empty())
+        assertEquals(listOf("1 files {IOException=1}"), SharedStorage(File(root, "gone"), short) { true }.empty())
+        assertEquals("no access", listOf("no access"), SharedStorage(root, short, mountTimeoutMs = 10) { false }.empty())
+    }
+
+    @Test
+    fun `an app that writes its own file again does not close the tablet`() = runBlocking {
+        val root = pupilsFiles()
+        val log = File(root, "Android/media/org.example/log.txt").apply { parentFile!!.mkdirs(); writeText("x") }
+        val storage = SharedStorage(root, short, remove = { Files.delete(it); if (it == log.toPath()) log.writeText("new") }) { true }
+        assertEquals(emptyList<String>(), storage.empty())
+        assertTrue(log.isFile)
     }
 
     @Test

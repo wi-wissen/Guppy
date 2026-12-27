@@ -1,0 +1,112 @@
+package io.github.wi_wissen.goldfish
+
+import android.app.Application
+import android.content.pm.PackageInfo
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.wi_wissen.goldfish.classroom.CaptureDemand
+import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
+import io.github.wi_wissen.goldfish.classroom.PupilService
+import io.github.wi_wissen.goldfish.classroom.PupilState
+import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.reset.ResetState
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import java.io.File
+
+/** The classroom as the parts of the app work together, with the real service of :classroom. */
+@RunWith(AndroidJUnit4::class)
+class PupilTest {
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val device = FakeDevice()
+    private val graph = AppGraph(app, device, testBox())
+    private val key = File("../../shared/config-fixtures/valid/classroom-test-only-key.json").readText()
+
+    @After fun stop() = graph.pupil.stop()
+
+    private fun setUp(deviceFile: String) {
+        graph.state.finished = true
+        graph.config.fill(ConfigFile.DEVICE to deviceFile, ConfigFile.CLASSROOM to key)
+    }
+
+    private fun until(what: String, condition: () -> Boolean) {
+        val end = System.nanoTime() + 20_000_000_000
+        while (!condition()) {
+            assertTrue(what, System.nanoTime() < end)
+            Thread.sleep(20)
+        }
+    }
+
+    @Test
+    fun `a lock and a kiosk outlive a reset and a new service`() {
+        shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = "org.example.app" })
+        setUp(DEVICE_JSON)
+        graph.pupil.refresh()
+        until("the service starts") { graph.pupil.service.value != null }
+        val first = graph.pupil.service.value!!
+        graph.kiosk.startTemporary(listOf("org.example.app"), 5)
+        graph.setScreenLocked(true)
+        until("the teacher sees both") { first.state.value.locked && first.state.value.kiosk == listOf("org.example.app") }
+
+        graph.reset.start()
+        until("the reset has prepared the tablet") { (graph.reset.status.value as? ResetState.Running)?.step != null }
+        assertTrue(graph.kiosk.screen.value.screenLocked)
+        assertEquals(setOf("org.example.app"), graph.kiosk.screen.value.kiosk)
+
+        setUp(DEVICE_JSON.replace("07", "08"))
+        graph.pupil.refresh()
+        until("a new service") { graph.pupil.service.value.let { it != null && it !== first } }
+        val second = graph.pupil.service.value!!.state.value
+        assertTrue(second.locked)
+        assertEquals(listOf("org.example.app"), second.kiosk)
+
+        graph.setScreenLocked(false)
+        graph.kiosk.endTemporary()
+        until("lifted") { graph.pupil.service.value!!.state.value.let { !it.locked && it.kiosk.isEmpty() } }
+    }
+
+    @Test
+    fun `the device setup is private, also for a new service and with two pages`() {
+        setUp(DEVICE_JSON)
+        graph.pupil.setPrivate(true)
+        graph.pupil.setPrivate(true)
+        graph.pupil.setPrivate(false)
+        graph.pupil.refresh()
+        until("the service starts") { graph.pupil.service.value != null }
+        assertTrue(isPrivate())
+        graph.pupil.setPrivate(false)
+        assertFalse(isPrivate())
+    }
+
+    private fun isPrivate(): Boolean = PupilService::class.java.getDeclaredField("secluded").run {
+        isAccessible = true
+        getBoolean(graph.pupil.service.value)
+    }
+
+    @Test
+    fun `nobody is watched without the note`() {
+        fun state(connected: Boolean, viewed: Boolean) = PupilState(
+            connected = connected, viewed = viewed, controlled = false, locked = false, blocks = emptySet(), kiosk = emptyList(),
+            showing = null, sign = null, capture = CaptureDemand.NONE,
+        )
+        assertFalse(ClassroomOverlay.showsNote(null, recording = false))
+        assertFalse(ClassroomOverlay.showsNote(state(connected = true, viewed = false), recording = false))
+        assertTrue("a large view alone", ClassroomOverlay.showsNote(state(connected = false, viewed = true), recording = false))
+        assertTrue("until the recording has ended", ClassroomOverlay.showsNote(state(connected = false, viewed = false), recording = true))
+    }
+
+    @Test
+    fun `a teacher tablet without a screen lock leads no classroom`() {
+        setUp(TEACHER_JSON)
+        assertFalse(graph.teacher.isAvailable)
+        assertNull(graph.teacher.open())
+        device.isScreenLockSet = true
+        assertTrue(graph.teacher.isAvailable)
+    }
+}

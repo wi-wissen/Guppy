@@ -18,6 +18,7 @@ import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Runs the pupil side of the classroom on this tablet and connects it with the screen, the input and the switches. */
 class PupilController(private val context: Context, private val graph: AppGraph) {
@@ -73,6 +75,16 @@ class PupilController(private val context: Context, private val graph: AppGraph)
         job = graph.scope.launch { run(config) }
     }
 
+    /** The device setup is in front: no teacher sees or controls it. */
+    fun setPrivate(on: Boolean) {
+        // A second page may open before the first one is gone.
+        val private = privatePages.addAndGet(if (on) 1 else -1) > 0
+        current.value?.setPrivate(private)
+    }
+
+    private val privatePages = AtomicInteger()
+    private val secluded get() = privatePages.get() > 0
+
     @Synchronized
     fun stop() {
         job?.cancel()
@@ -84,6 +96,8 @@ class PupilController(private val context: Context, private val graph: AppGraph)
         val pupil = PupilService(config, Device(), AndroidJpeg)
         graph.files.session.value?.let { pupil.setUser(it.user) }
         graph.blocks.active.value.forEach { pupil.blockChanged(it, true) }
+        pupil.follow(graph.kiosk.screen.value)
+        pupil.setPrivate(secluded)
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         val networks = object : ConnectivityManager.NetworkCallback() {
             override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) = pupil.networkChanged()
@@ -103,6 +117,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             )
             context.registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF))
             current.value = pupil
+            pupil.setPrivate(secluded) // it may have changed in between
             coroutineScope {
                 launch {
                     pupil.state.map { it.capture }.distinctUntilChanged().collectLatest { demand ->
@@ -110,8 +125,8 @@ class PupilController(private val context: Context, private val graph: AppGraph)
                     }
                 }
                 launch {
-                    // The kiosk ran out or was ended on the tablet itself.
-                    graph.kiosk.screen.map { it.kioskUntil != null }.distinctUntilChanged().collect { if (!it) pupil.kioskEnded() }
+                    // Also what was changed on the tablet itself, and a kiosk that ran out.
+                    graph.kiosk.screen.collect { pupil.follow(it) }
                 }
                 launch {
                     pupil.state.map { it.controlled }.distinctUntilChanged().collect { controlled ->
@@ -130,6 +145,11 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             graph.capture.stop()
             pupil.close()
         }
+    }
+
+    private fun PupilService.follow(rule: ScreenRule) {
+        lockChanged(rule.screenLocked)
+        kioskChanged(if (rule.kioskUntil == null) emptyList() else rule.kiosk.orEmpty().toList())
     }
 
     private suspend fun start(pupil: PupilService) {

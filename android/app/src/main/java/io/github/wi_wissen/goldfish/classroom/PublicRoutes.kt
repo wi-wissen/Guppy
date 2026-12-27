@@ -14,8 +14,8 @@ object PublicRoutes {
 
     val IPV4: List<Route> = buildList { split(0, 0) }
 
-    /** All global addresses. Unique local, link-local and multicast addresses lie outside. */
-    val IPV6: List<Route> = listOf(Route("2000::", 3))
+    /** All global addresses, and the ones that lead to IPv4 (NAT64). Unique local, link-local and multicast addresses lie outside. */
+    val IPV6: List<Route> = listOf(Route("2000::", 3), Route("64:ff9b::", 96), Route("64:ff9b:1::", 48))
 
     private fun MutableList<Route>.split(start: Long, prefix: Int) {
         val size = 1L shl (32 - prefix)

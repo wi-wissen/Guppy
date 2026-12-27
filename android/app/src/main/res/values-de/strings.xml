@@ -166,6 +166,7 @@
     <string name="device_unreachable">Nicht erreichbar</string>
     <string name="device_connecting">Verbindung wird aufgebaut …</string>
     <string name="picture_off">Bildschirm ist aus</string>
+    <string name="picture_private">Geräte-Einrichtung ist offen: keine Ansicht, keine Steuerung</string>
     <string name="picture_none">Kein Bild: keine Sitzung</string>
     <string name="picture_starting">Bild wird geholt …</string>
     <string name="mark_new">Neu</string>

@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.os.Environment
 import android.os.SystemClock
 import android.os.UserManager
@@ -106,8 +107,7 @@ class AppGraph(
         bootCount = ::bootCount,
         prepare = {
             files.end()
-            kiosk.endTemporary()
-            kiosk.setScreenLocked(false)
+            // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome()
         },
         afterwards = { newSession.value = true },
@@ -145,12 +145,25 @@ class AppGraph(
         if (!state.finished) return
         reset.ensureBootReset()
         if (!started.compareAndSet(false, true)) return
+        keepAccessibility()
         scope.launch {
             blocks.restore()
             val afterSetup = state.policiesPending
             applySettings()
             state.policiesPending = false
             updater.runAtStart(immediately = afterSetup)
+        }
+    }
+
+    /** In the settings of Android everybody could switch the accessibility service off, and with it the note about the view. */
+    private fun keepAccessibility() {
+        val observer = object : ContentObserver(null) {
+            override fun onChange(selfChange: Boolean) {
+                scope.launch { policies.keepAccessibility() }
+            }
+        }
+        listOf(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, Settings.Secure.ACCESSIBILITY_ENABLED).forEach {
+            context.contentResolver.registerContentObserver(Settings.Secure.getUriFor(it), false, observer)
         }
     }
 
@@ -165,7 +178,7 @@ class AppGraph(
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */
     fun afterSetup() {
-        started.set(true)
+        if (!started.getAndSet(true)) keepAccessibility()
         setSetupOpen(false)
         scope.launch {
             val settings = config.settings() ?: return@launch

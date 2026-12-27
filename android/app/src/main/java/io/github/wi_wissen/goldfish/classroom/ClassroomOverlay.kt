@@ -58,7 +58,7 @@ class ClassroomOverlay(private val service: AccessibilityService, private val gr
     init {
         val state = graph.pupil.service.flatMapLatest { it?.state ?: flowOf(null) }
         scope.launch {
-            combine(state, graph.pupil.rebootNotice) { pupil, notice -> pupil?.connected == true && (pupil.viewed || pupil.sign != null) || notice != null }
+            combine(state, graph.pupil.rebootNotice, graph.capture.recording) { pupil, notice, recording -> showsNote(pupil, recording) || notice != null }
                 .distinctUntilChanged().collect { pill.show(it, pillPlace()) }
         }
         scope.launch {
@@ -106,9 +106,10 @@ class ClassroomOverlay(private val service: AccessibilityService, private val gr
             notice?.let { RebootNotice(it) }
             val current = pupil ?: return@Column
             val state by current.state.collectAsStateWithLifecycle()
-            if (!state.connected) return@Column
+            val recording by graph.capture.recording.collectAsStateWithLifecycle()
+            if (!showsNote(state, recording)) return@Column
             ViewedPill(state.controlled, state.sign) { open = !open }
-            if (open) {
+            if (open && state.connected) { // a sign needs somebody who sees it
                 SignMenu(state.sign, state.blocks) {
                     current.setSign(it)
                     open = false
@@ -160,6 +161,11 @@ class ClassroomOverlay(private val service: AccessibilityService, private val gr
             place.y = (place.y + dy.roundToInt()).coerceIn(0, maxOf(0, metrics.heightPixels - view.height))
             manager.updateViewLayout(view, place)
         }
+    }
+
+    companion object {
+        /** Whoever can be seen must know it: also in a large view without an overview, and until the recording has ended. */
+        fun showsNote(pupil: PupilState?, recording: Boolean): Boolean = recording || pupil?.viewed == true || pupil?.sign != null
     }
 
     private class Owner : LifecycleOwner, SavedStateRegistryOwner {
