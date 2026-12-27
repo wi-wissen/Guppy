@@ -1,6 +1,6 @@
 # The tablet on the projector: Miracast and AirPlay
 
-A finding of 27 December 2026. Nothing is built. The maintainer's projectors speak Miracast and AirPlay.
+A finding of 27 December 2026. Nothing is built yet. The maintainer's projectors speak Miracast and AirPlay.
 
 | Mark | Meaning |
 | --- | --- |
@@ -99,7 +99,7 @@ What this means:
 | **The projector's name and address** | Android remembers every projector once connected, in a file of the system **[C]**. Forgetting needs the system's right **[C]**, so Guppy cannot remove it | perhaps in the data of the Smart View app. Guppy could empty that app **[?]** |
 | **The pairing of Wi-Fi Direct** | kept by Android's Wi-Fi **[?]** | the same **[?]** |
 
-- **It says nothing about a person,** only which projectors this tablet has seen, for example "Beamer Raum 204". That is acceptable for a school's tablet. The one gap: a projector at home would be named there too.
+- **It says nothing about a person,** only which projectors this tablet has seen, for example "Beamer Raum 204". That is a known remainder, accepted for a school's tablet. The one gap: a projector at home would be named there too.
 - **It may save the next person the PIN [?].** So the next person could reach a projector that asked for a PIN the first time. A teacher may; for pupils it is one more reason for "off".
 - **The reset must cut the connection.** Any app may do that: Android asks for no right to disconnect **[C]**. Guppy selects the tablet's own screen again (`MediaRouter`, public), and if that does not work, starting a recording for a moment ends it as
   well **[C]**. The same goes for "Abmelden" and for the lock page of a teacher's tablet. Whether Samsung's Smart View follows either way: **[?]**
@@ -111,13 +111,17 @@ What this means:
 - "Alles auf diesem Bildschirm ist dann für die Klasse zu sehen, auch die Übersicht mit den Bildschirmen der Schüler und Benachrichtigungen."
 - "Weiter" opens the choice of the projector.
 
-As long as a wireless display is connected, "Bildschirm zeigen" asks first.
+As long as a wireless display is connected, "Bildschirm zeigen" asks first and names what ends.
+
+As long as any second display is connected, the pupils' screens in the overview are covered, with the reason, until the teacher asks for them (with track C, who owns that page).
+
+The reset, signing out, the lock page and the end of a class cut the connection.
 
 **Pupils' tablets: off, and really off.** Set `DISALLOW_WIFI_DIRECT` from Android 13 on. On Android 11 and 12 only the closed settings and quick settings (#52) help. Nothing of Guppy's needs Wi-Fi Direct **[G]**. Does Samsung's Smart View respect the rule? **[?]**
 
 **If a school wants it for pupils all the same,** a switch in `android.json` alone would be the wrong way: any pupil could then appear on the projector at any time. Better: the teacher allows it for one tablet and five minutes from the
 classroom. That is a new command, so it goes to Goldfish OS first. The projector can help too: with a PIN shown on its picture nobody connects from another room ([Epson](https://files.support.epson.com/docid/cpd5/cpd52569/source/network/tasks/connecting_screen_mirroring_miracast.html)) **[S]**.
-I would not build this before a school asks.
+Not planned for now.
 
 ## AirPlay
 
@@ -148,8 +152,8 @@ The emulator has no Wi-Fi Direct. With one Samsung tablet and one projector, abo
 6. After a reset: is the projector free, is it still in the list, and does it ask for the PIN again?
 7. The same with the tablet the school really wants to buy.
 
-## Next steps, if the maintainer agrees
+## Next steps
 
-1. Now, without a device: `DISALLOW_WIFI_DIRECT` for pupils, one line and a test that Android accepts it.
-2. The tile (with track D), the page before it, the question before "Bildschirm zeigen", and the end of the mirroring at the reset, as a draft, marked as not tried.
+1. `DISALLOW_WIFI_DIRECT` for pupils: one line and a test that Android accepts it.
+2. The tile (with track D), the page before it, the questions and the end of the mirroring, as a draft, marked as not tried on a real device.
 3. The hour with a real tablet. Before that nothing about it in the README or on the website.
