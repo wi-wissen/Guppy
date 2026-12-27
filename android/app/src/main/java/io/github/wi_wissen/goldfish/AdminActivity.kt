@@ -81,7 +81,12 @@ class AdminActivity : ComponentActivity() {
         // The device test and the lock page put another window in front for a moment.
         if (!testing && !isChangingConfigurations) {
             open.value = false
-            finish()
+            // Not at once: Android is still moving this page away. Ending it in the middle leaves the black picture
+            // that stands for a protected page on the screen (seen on Android 16).
+            lifecycleScope.launch {
+                delay(FINISH_MS)
+                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) finish()
+            }
         }
     }
 
@@ -264,6 +269,7 @@ class AdminActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val FINISH_MS = 2_000L
         const val LOCK_TEST_MS = 15_000L
         val RULES = listOf(
             UserManager.DISALLOW_FACTORY_RESET to R.string.rule_factory_reset,
