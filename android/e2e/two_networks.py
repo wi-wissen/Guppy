@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""A teacher tablet with two networks: the school's without internet, and one with internet, which Android prefers. A
-device of Goldfish OS is only in the network of the school.
+"""A tablet with two networks: the school's without internet, and one with internet, which Android prefers. First as a
+teacher tablet with a device of Goldfish OS, then as a pupil's with a network drive, also while the internet is blocked.
+Device and drive are only in the network of the school.
 
     GUPPY_APK      the test build
     GOLDFISH_OS    a checkout of goldfish-os
@@ -11,10 +12,11 @@ For a fresh emulator in the networks of two_networks.sh.
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import time
 
-from tablet import APP, OUT, Teacher, check, end, give_up, on_top, reset_done, said, say, school_key, sees, set_up, shell, shot, tap, until
+from tablet import APP, OUT, Teacher, adb, check, end, give_up, hook, on_top, reset_done, said, say, school_key, sees, set_up, shell, shot, tap, until
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCHOOL = "192.168.77."
@@ -77,6 +79,7 @@ print(networks())
 say("The classroom")
 shell("am start -a android.settings.SETTINGS")
 until(lambda: on_top("settings"))
+time.sleep(3)
 shell("input keyevent HOME")
 until(lambda: on_top("HomeActivity"))
 tap("Classroom")
@@ -85,8 +88,50 @@ tap("Screens")
 if not check("a command reaches it", device.becomes("locked", True, 40), (device.state, said())):
     print(networks())
 shot("two-networks")
-print(shell("for mark in 0 0x64 0x65 0x50064 0x50065; do ip route get 192.168.77.1 mark $mark; done 2>&1; toybox nc -w2 192.168.77.1 47100 </dev/null 2>&1 | head -c 60"))
-print(subprocess.run(f"sudo iptables -L OUTPUT -v -n; grep 'Connection from' {OUT}/goldfish-sshd.log", shell=True, stdout=subprocess.PIPE, text=True).stdout)
+log = subprocess.run(["grep", "Connection from", f"{OUT}/goldfish-sshd.log"], stdout=subprocess.PIPE, text=True).stdout
+check("through the network of the school", f"Connection from {SCHOOL}" in log, log)
+
+say("A pupil tablet with a network drive")
+hook("remove")
+time.sleep(3)
+print("      " + shell("locksettings clear --old 2580").strip()[:100])
+set_up({
+    "device.json": {"room": "r900", "number": "08"},
+    "admin.json": {"password": "e2e-password"},
+    "classroom.json": {"private_key": private},
+    "netdrives.json": {"services": [{"name": "E2E", "drives": [{"name": "E2E", "url": f"dav://{SCHOOL}1:8765/", "personal": True}]}]},
+}, os.environ["GUPPY_APK"])
+check("ready", until(reset_done, 180))
+join()
+
+
+def drive():
+    """files.py is a server and the checks of a drive in one."""
+    done = subprocess.run([sys.executable, f"{HERE}/files.py"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=300).stdout
+    bad = [line for line in done.splitlines() if line.startswith("FAIL") or "Error" in line]
+    return done.count("\nok  ") > 10 and not bad, done[-1500:]
+
+
+def reaches_internet():
+    """As an ordinary user: the block does not hold for root. 3003 is the group "inet"."""
+    return "HTTP" in shell("printf 'GET / HTTP/1.0\\r\\n\\r\\n' | timeout 8 su 2000,2000,3003 toybox nc -w 3 1.1.1.1 80 | head -c 4")
+
+
+check("the internet is there", until(reaches_internet, 20))
+good, said_there = drive()
+check("the drive works", good, said_there + networks())
+adb("forward", "tcp:47101", "tcp:47100")
+teacher = Teacher(key, "r900-08", port=47101)
+check("a teacher is there", until(lambda: teacher.state, 20))
+teacher.send(cmd="internet", on=True)
+if check("the internet is blocked", teacher.becomes("internet", True, 30), teacher.state):
+    check("really", not reaches_internet())
+    good, said_there = drive()
+    check("the drive works all the same", good, said_there + networks())
+    # Without the preferred network Android uses the other one. Nothing may slip through on the way.
+    shell("svc wifi disable")
+    check("still blocked with the other network alone", until(lambda: "wlan0" not in shell("ip -4 -o addr show"), 20)
+          and not reaches_internet() and teacher.state.get("internet"), teacher.state)
 crash = shell("logcat -d -b crash -v brief")
 check("the app has not crashed", "wi_wissen" not in crash, crash[-800:])
 end()

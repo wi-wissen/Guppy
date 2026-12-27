@@ -204,15 +204,15 @@ def tap(text, seconds=20):
 # --- A teacher with OpenSSH, as Goldfish OS connects
 
 class Teacher:
-    """The connection for commands to [device] at port 47100 of [address]: the newest state."""
+    """The connection for commands to [device] at [port] of [address]: the newest state."""
 
-    def __init__(self, key, device, address="127.0.0.1"):
+    def __init__(self, key, device, address="127.0.0.1", port=47100):
         with tempfile.NamedTemporaryFile("w", suffix=".known_hosts", delete=False) as known, open(key + ".pub", encoding="utf-8") as public:
             known.write("@cert-authority * " + public.read())
         self.state = {}
         self.pictures = 0
         self.process = subprocess.Popen(
-            ["ssh", "-T", "-p", "47100", "-i", key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+            ["ssh", "-T", "-p", str(port), "-i", key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
              "-o", f"HostKeyAlias={device}", "-o", f"UserKnownHostsFile={known.name}", "-o", "GlobalKnownHostsFile=/dev/null",
              "-o", "StrictHostKeyChecking=yes", "-o", "HostKeyAlgorithms=ssh-ed25519-cert-v01@openssh.com",
              f"goldfish-classroom@{address}"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sys.stderr)
