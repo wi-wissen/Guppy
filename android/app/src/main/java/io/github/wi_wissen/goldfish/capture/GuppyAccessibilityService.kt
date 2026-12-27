@@ -17,7 +17,6 @@ import io.github.wi_wissen.goldfish.graph
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * Remote control, single pictures of the screen, and the note "Fernansicht aktiv" above every app. It asks for
@@ -100,9 +99,11 @@ class GuppyAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    /** One picture of the screen, null if Android refuses. At most one a second. */
-    suspend fun takePicture(display: Int = Display.DEFAULT_DISPLAY): Frame? = suspendCancellableCoroutine { continuation ->
-        val waiting = Handover(continuation)
+    /**
+     * One picture of the screen, null if Android refuses. At most one a second. When a monitor is unplugged in this
+     * moment, Android may never answer; a teacher would then see the monitor's last picture for good.
+     */
+    suspend fun takePicture(display: Int = Display.DEFAULT_DISPLAY): Frame? = handedOver(ANSWER_MS) { waiting ->
         takeScreenshot(
             display,
             { it.run() },
@@ -138,6 +139,7 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val QUIET_MS = 400L
+        private const val ANSWER_MS = 3_000L // a picture takes some tenths of a second
         private val current = MutableStateFlow<GuppyAccessibilityService?>(null)
 
         /** Not null while Android has the service connected. */
