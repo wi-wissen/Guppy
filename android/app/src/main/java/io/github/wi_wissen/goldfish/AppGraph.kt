@@ -66,7 +66,7 @@ class AppGraph(
     val editor = ConfigEditor(config)
     val setupStore = SetupStore(File(context.filesDir, "setup"), box)
     val finisher = SetupFinisher(setupStore, config, state, ::rights)
-    val auth = AdminAuth(state, config::passwordHash)
+    val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
     val policies = PolicyManager(control, state, box, context.packageName, ::bootCount)
     val catalog = AppCatalog(context)
     val kiosk = KioskController(control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope) {
@@ -114,7 +114,7 @@ class AppGraph(
     fun onProcessStart() {
         // The cover and the lock page must not be left, so both change what Android allows.
         scope.launch {
-            reset.status.map { it is ResetState.Running }.distinctUntilChanged().collect(kiosk::setCovered)
+            reset.status.map { it !is ResetState.Idle }.distinctUntilChanged().collect(kiosk::setCovered)
         }
         onUnlocked()
     }
@@ -162,6 +162,7 @@ class AppGraph(
     /** "Aus der Verwaltung entfernen": the tablet becomes an ordinary one, the app forgets everything. */
     fun removeManagement() {
         kiosk.stop()
+        reset.forget()
         policies.removeManagement()
         config.clear()
         setupStore.clear()

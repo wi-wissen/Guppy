@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish.store
 import android.content.Context
 import androidx.core.content.edit
 import io.github.wi_wissen.goldfish.kiosk.TemporaryKiosk
+import io.github.wi_wissen.goldfish.reset.ResetAttempts
 import io.github.wi_wissen.goldfish.reset.ResetReport
 
 /**
@@ -33,10 +34,14 @@ class LocalState(context: Context) {
         get() = prefs.getInt("last_reset_boot", -1)
         set(value) = prefs.edit(commit = true) { putInt("last_reset_boot", value) }
 
-    /** Resets begun but not completed, so that a crash cannot keep the tablet behind the cover. */
-    var resetAttempts: Int
-        get() = prefs.getInt("reset_attempts", 0)
-        set(value) = prefs.edit(commit = true) { putInt("reset_attempts", value) }
+    /** So that an app that crashes in the reset does not crash for ever. */
+    var resetAttempts: ResetAttempts?
+        get() = prefs.getInt("reset_attempts", 0).takeIf { it > 0 }
+            ?.let { ResetAttempts(prefs.getInt("reset_attempts_boot", -1), it) }
+        set(value) = prefs.edit(commit = true) {
+            putInt("reset_attempts", value?.count ?: 0)
+            putInt("reset_attempts_boot", value?.bootCount ?: -1)
+        }
 
     /** The boot for which the admin lifted the USB debugging lock. The next restart ends it. */
     var usbOpenBoot: Int
@@ -63,9 +68,15 @@ class LocalState(context: Context) {
         get() = prefs.getInt("failed_logins", 0)
         set(value) = prefs.edit(commit = true) { putInt("failed_logins", value) }
 
-    var loginBlockedUntil: Long
-        get() = prefs.getLong("login_blocked_until", 0)
-        set(value) = prefs.edit(commit = true) { putLong("login_blocked_until", value) }
+    /** The wait after wrong passwords. */
+    var loginWait: LoginWait?
+        get() = prefs.getLong("login_wait_ms", 0).takeIf { it > 0 }
+            ?.let { LoginWait(prefs.getInt("login_wait_boot", -1), prefs.getLong("login_wait_since", 0), it) }
+        set(value) = prefs.edit(commit = true) {
+            putInt("login_wait_boot", value?.bootCount ?: -1)
+            putLong("login_wait_since", value?.since ?: 0)
+            putLong("login_wait_ms", value?.ms ?: 0)
+        }
 
     var deviceTest: String?
         get() = prefs.getString("device_test", null)

@@ -231,6 +231,19 @@ reset_again() { [ "$(field "$(state)" reset_time)" != "$before" ] && reset_done;
 check "ran" until_ 180 reset_again
 traces_gone "on demand"
 
+say "The app dies in every reset"
+do_ crashed_resets >/dev/null
+sh_ am force-stop $APP
+stuck() { local s; s=$(state); [ "$(field "$s" stuck)" = True ] && [ "$(field "$s" lock_task)" = 1 ] && on_top HomeActivity; }
+check "the tablet stays closed" until_ 60 stuck
+sleep 2; shot 05-stuck
+sh_ input keyevent HOME; sh_ input keyevent BACK
+sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 3
+check "still closed after home, back and settings" stuck
+do_ reset >/dev/null
+check "a reset that works opens it" until_ 180 kiosk_off
+check "and is complete" until_ 60 reset_done
+
 say "Restart"
 traces
 sleep 2

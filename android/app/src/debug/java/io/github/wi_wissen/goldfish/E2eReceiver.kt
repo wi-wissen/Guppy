@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.SharedPreferences
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.reset.ResetAttempts
+import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetState
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -37,6 +39,10 @@ class E2eReceiver : BroadcastReceiver() {
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()
+            "crashed_resets" -> { // as if the app had died in every reset since the start
+                graph.state.resetAttempts = ResetAttempts(graph.bootCount(), ResetController.MAX_ATTEMPTS)
+                graph.state.lastResetBoot = -1
+            }
             "kiosk" -> {
                 graph.kiosk.startTemporary(intent.getStringExtra("package")!!.split(','), intent.getIntExtra("minutes", 5))
                 graph.showHome()
@@ -69,6 +75,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("boot", graph.bootCount())
             .put("reset_boot", graph.state.lastResetBoot)
             .put("resetting", graph.reset.status.value is ResetState.Running)
+            .put("stuck", graph.reset.status.value is ResetState.Stuck)
             .put("reset_time", report?.time)
             .put("reset_failures", JSONArray(report?.steps?.filterNot { it.ok }?.map { "${it.step} ${it.failures}" }.orEmpty()))
             .put("policy_failures", JSONArray(graph.state.policyFailures))

@@ -107,7 +107,7 @@ class SetupFinisher(
         config.replace(files - ConfigFile.ADMIN, picture, hash(password.password))
         state.resetsAtBoot = accepted.device.role == DeviceRole.PUPIL
         state.lastResetBoot = -1
-        state.resetAttempts = 0
+        state.resetAttempts = null
         state.policiesPending = true
         state.finished = true
         staged.clear()
