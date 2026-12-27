@@ -32,6 +32,11 @@ Nothing has been tested on a real tablet yet.
   can warn until then.
 - 2026-12-27: The new look (#47) is on `main`: icons in one shape for apps and bookmarks, tinted if the school wants it, the chosen colour, a start
   page with a sheet for all apps. Five-fold run 45 of 45 jobs, full run after merging `main` 21 of 21.
+- 2026-12-27: The switches of the set-up are required (#67): without them the tablet shows "Almost done" instead of the start screen, after the
+  QR code and over USB. A switch lost later does not lock anybody out.
+- 2026-12-27: Android's own file app is to show the drives, Guppy's page is the way out where it is missing. Not Material Files: its FTP server
+  gave files away without a password, and an account of one's own got past the block.
+- 2026-12-27: The battery and deep sleep were never tested; the emulators are always awake. Being looked into now, together with faster tests.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
