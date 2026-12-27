@@ -130,7 +130,7 @@ class AppGraph(
         updateBase = BuildConfig.UPDATE_BASE,
         channel = { server.channel },
     )
-    val capture = ScreenCapture(context)
+    val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
     val desktop = DesktopController(context, this)
     val teacher = TeacherController(context, this)

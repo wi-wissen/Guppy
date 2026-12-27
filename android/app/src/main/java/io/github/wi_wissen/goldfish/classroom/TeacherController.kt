@@ -135,7 +135,7 @@ class TeacherController(private val context: Context, private val graph: AppGrap
     suspend fun show(mode: ShowMode, names: Collection<String>?): Boolean {
         val classroom = current.value ?: return false
         if (!classroom.show.state.value.active) graph.capture.use(classroom, SHOW_MS, null)
-        if (!graph.capture.start() || current.value !== classroom) {
+        if (!graph.capture.start(mayAsk = true) || current.value !== classroom) {
             graph.capture.release(classroom)
             return false
         }

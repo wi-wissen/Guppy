@@ -21,10 +21,10 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The recording of the screen with MediaProjection. The installer granted PROJECT_MEDIA, so
- * Android answers the permission intent at once and shows no question.
+ * Android answers the permission intent at once and shows no question. A setup with a QR code cannot give that right.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class ScreenCapture(private val context: Context) {
+class ScreenCapture(private val context: Context, private val isGranted: () -> Boolean) {
     private val mutex = Mutex()
     private val running = MutableStateFlow(false)
     private var starting: CompletableDeferred<Boolean>? = null
@@ -95,8 +95,14 @@ class ScreenCapture(private val context: Context) {
     val isRunning: Boolean get() = running.value
     val recording: StateFlow<Boolean> = running.asStateFlow()
 
-    suspend fun start(): Boolean = mutex.withLock {
+    /**
+     * [mayAsk]: without the right Android asks on the screen. That is fine for a teacher who wants to show it, but no
+     * pupil gets such a question because somebody watches.
+     */
+    suspend fun start(mayAsk: Boolean = false): Boolean = mutex.withLock {
         if (running.value) return true
+        val granted = isGranted()
+        if (!granted && !mayAsk) return false
         val answer = CompletableDeferred<Boolean>()
         starting = answer
         try {
@@ -104,7 +110,7 @@ class ScreenCapture(private val context: Context) {
                 Intent(context, CapturePermissionActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
             )
-            withTimeout(START_TIMEOUT_MS) { answer.await() }
+            withTimeout(if (granted) START_TIMEOUT_MS else ASK_TIMEOUT_MS) { answer.await() }
         } catch (_: TimeoutCancellationException) {
             Log.w("Guppy", "screen capture: Android did not answer, it may be asking the user")
             false
@@ -150,6 +156,7 @@ class ScreenCapture(private val context: Context) {
 
     private companion object {
         const val START_TIMEOUT_MS = 8_000L
+        const val ASK_TIMEOUT_MS = 60_000L // somebody has to read and touch
         const val FRAME_TIMEOUT_MS = 5_000L
     }
 }
