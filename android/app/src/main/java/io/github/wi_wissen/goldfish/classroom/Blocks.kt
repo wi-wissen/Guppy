@@ -153,6 +153,9 @@ class Blocks(
     private fun values(policy: ChromePolicy): Map<String, Any> = buildMap {
         put("URLBlocklist", policy.urlBlocklist)
         put("URLAllowlist", policy.urlAllowlist)
+        // The names before Chrome 86. Without a Google account nobody updates the Chrome a tablet came with.
+        put("URLBlacklist", policy.urlBlocklist)
+        put("URLWhitelist", policy.urlAllowlist)
         put("IncognitoModeAvailability", policy.incognitoModeAvailability)
         policy.searchUrl?.let {
             put("DefaultSearchProviderEnabled", true)

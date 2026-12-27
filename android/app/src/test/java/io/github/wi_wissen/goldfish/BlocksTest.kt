@@ -89,6 +89,8 @@ class BlocksTest {
         val policy = device.appPolicies.getValue(Blocks.CHROME)
         assertEquals(listOf("*"), policy["URLBlocklist"])
         assertTrue(policy["URLAllowlist"].toString().contains("example.org"))
+        assertEquals("a Chrome before 86 knows only the old names", policy["URLBlocklist"], policy["URLBlacklist"])
+        assertEquals(policy["URLAllowlist"], policy["URLWhitelist"])
     }
 
     @Test
