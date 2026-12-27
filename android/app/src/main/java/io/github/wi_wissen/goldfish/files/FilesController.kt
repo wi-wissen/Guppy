@@ -60,6 +60,7 @@ class FilesController(
 
     /** Signed in with a first password; waits for [setNewPassword]. */
     private var passwordDue: Pair<SchoolSession, String>? = null
+    val isPasswordDue: Boolean get() = passwordDue != null
     val isLocked: Boolean get() = Block.DRIVES in graph.blocks.active.value
 
     init {
@@ -104,9 +105,19 @@ class FilesController(
 
     private fun enter(session: SchoolSession, user: String, password: CharArray): SignInAnswer {
         graph.server.begin(session)
-        val answer = connect(session.drives(), user, password)
-        if (answer != SignInAnswer.Done) graph.server.endSession()
-        return answer
+        var stays = false
+        try {
+            val answer = connect(session.drives(), user, password)
+            stays = answer == SignInAnswer.Done
+            return answer
+        } catch (e: DriveException) {
+            // Without the drives a teacher can still lead the room.
+            stays = graph.server.teacherPass.value != null
+            if (stays) return SignInAnswer.Refused(R.string.signed_in_without_drives, context.getString(e.problem.text()))
+            throw e
+        } finally {
+            if (!stays) graph.server.endSession()
+        }
     }
 
     private fun connect(service: NetdriveService, user: String, password: CharArray): SignInAnswer {

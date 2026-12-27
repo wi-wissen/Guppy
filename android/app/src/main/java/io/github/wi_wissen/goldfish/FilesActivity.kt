@@ -97,7 +97,7 @@ open class FilesActivity : ComponentActivity() {
             }
             val answered = { answer: SignInAnswer ->
                 problem = (answer as? SignInAnswer.Refused)?.let { getString(it.text, it.detail) }
-                renewing = answer == SignInAnswer.PasswordDue || renewing && answer != SignInAnswer.Done
+                renewing = graph.files.isPasswordDue
                 busy = false
                 if (answer == SignInAnswer.Done && shared.isEmpty()) greet()
             }

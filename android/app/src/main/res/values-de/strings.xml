@@ -310,6 +310,7 @@
     <string name="server_bad_settings">Die Einstellungen des Schulservers sind ungültig. Das Tablet behält seine eigenen.</string>
     <string name="school_service">Schulserver</string>
     <string name="sign_in_locked">Zu viele Versuche. Bitte %1$s Sekunden warten.</string>
+    <string name="signed_in_without_drives">Angemeldet, der Klassenraum lässt sich öffnen. Die Laufwerke gehen nicht: %1$s</string>
     <string name="new_password_title">Neues Passwort</string>
     <string name="new_password_text">Das war dein erstes Passwort. Wähle jetzt ein eigenes.</string>
     <string name="new_password_repeat">Wiederholen</string>
