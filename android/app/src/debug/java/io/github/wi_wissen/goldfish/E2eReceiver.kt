@@ -73,6 +73,37 @@ class E2eReceiver : BroadcastReceiver() {
                 }
                 return Runtime.getRuntime().run { "${(totalMemory() - freeMemory()) shr 20} of ${maxMemory() shr 20}" }
             }
+            "race" -> { // the bare pattern: close a channel under the thread that listens
+                val stay = intent.getStringExtra("stay") == "yes"
+                val closed = java.util.concurrent.atomic.AtomicInteger()
+                repeat(8) { worker ->
+                    Thread {
+                        val end = System.nanoTime() + 100_000_000_000
+                        while (System.nanoTime() < end) {
+                            val channel = java.nio.channels.DatagramChannel.open(java.net.StandardProtocolFamily.INET)
+                            channel.bind(java.net.InetSocketAddress(java.net.InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), 0))
+                            val gate = java.util.concurrent.CountDownLatch(1)
+                            val begun = java.util.concurrent.CountDownLatch(1)
+                            Thread {
+                                try {
+                                    begun.countDown()
+                                    channel.receive(java.nio.ByteBuffer.allocate(16))
+                                } catch (_: java.io.IOException) {
+                                } finally {
+                                    if (stay) gate.await()
+                                }
+                            }.start()
+                            begun.await()
+                            val pause = System.nanoTime() + (closed.get() % 40) * 5_000L
+                            while (System.nanoTime() < pause) Unit
+                            channel.close()
+                            gate.countDown()
+                            if (closed.incrementAndGet() % 50_000 == 0) android.util.Log.i("Guppy", "race stay=$stay: ${closed.get()}")
+                        }
+                        android.util.Log.i("Guppy", "race stay=$stay worker $worker done: ${closed.get()}")
+                    }.start()
+                }
+            }
             "networks" -> { // as if the network had changed so many times
                 val pupil = graph.pupil.service.value ?: return "no classroom"
                 repeat(intent.getStringExtra("times")!!.toInt()) {

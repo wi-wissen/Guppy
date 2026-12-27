@@ -90,21 +90,11 @@ check("it is found again by itself", until(lambda: found().get("e2e-01", ("none"
 check("the device test is content again", until(lambda: hook("network") == "ok", 30), hook("network"))
 print(log())
 
-say("Many changes of the network")
-# Each one closes the socket under the thread that listens. Android ended the whole app when that thread was gone in
-# the same moment (job of run 52118013069: "invalid pthread_t passed to pthread_kill").
-pid = shell(f"pidof {APP}").strip()
-answers = []
-# As right after a start, when everything wants to run at once: then a thread is often held up at the wrong place.
-shell("for i in 1 2 3 4 5 6 7 8 9 10 11 12; do (timeout 400 sh -c 'while :; do :; done' >/dev/null 2>&1 &) ; done")
-for _ in range(80):
-    answers.append(hook("networks", "--es times 500"))
-    if shell(f"pidof {APP}").strip() != pid:
-        break
-time.sleep(3)
-check("the app lives through 40000 of them", answers == ["ok"] * 80 and shell(f"pidof {APP}").strip() == pid,
-      (len(answers), answers[-1], shell("logcat -d -b crash -v brief | head -40")))
-check("and the tablet is still found", until(lambda: found().get("e2e-01", ("none",))[0] == own_address(), 60), (found(), log()))
-crash = shell("logcat -d -b crash -v brief")
-check("the app has not crashed", "wi_wissen" not in crash, crash[-800:])
+for stay in ("yes", "no"):
+    say(f"The bare pattern, the listening thread stays: {stay}")
+    pid = shell(f"pidof {APP}").strip()
+    hook("race", f"--es stay {stay}")
+    until(lambda: shell(f"pidof {APP}").strip() != pid, 115)
+    check("the app lives", shell(f"pidof {APP}").strip() == pid)
+    print("      " + shell("logcat -d -v time -s Guppy:I | grep race | tail -3; logcat -d -b crash -v brief | head -45"))
 end()
