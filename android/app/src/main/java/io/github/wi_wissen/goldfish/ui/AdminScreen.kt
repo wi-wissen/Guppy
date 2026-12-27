@@ -196,7 +196,7 @@ fun LoginScreen(checking: Boolean, message: LoginMessage?, onCancel: () -> Unit,
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(Icons.Filled.Lock, null, Modifier.size(48.dp), tint = Brand.Orange)
+            Icon(Icons.Filled.Lock, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
             Text(stringResource(R.string.admin_title), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.headlineMedium)
             Text(
                 stringResource(R.string.login_text),

@@ -21,6 +21,7 @@ import shutil
 import socket
 import ssl
 import subprocess
+import struct
 import sys
 import tempfile
 import threading
@@ -28,6 +29,7 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 
 APP = "io.github.wi_wissen.goldfish"
 PORT = 8766
@@ -75,15 +77,34 @@ def sign(source, store):
     return target.read_bytes()
 
 
-def app(package, version, store, abi=None):
-    """An app without code; [abi]: as if it had code for this processor only."""
+def round_icon(size=192):
+    """A PNG as apps had it before Android 8: a circle, clear around it."""
+    lines = b"".join(b"\0" + b"".join(b"\x2e\x7d\x32\xff" if (x - size / 2) ** 2 + (y - size / 2) ** 2 < (size * 0.46) ** 2 else bytes(4)
+                                      for x in range(size)) for y in range(size))
+    def part(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return (b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
+            + part(b"IDAT", zlib.compress(lines)) + part(b"IEND", b""))
+
+
+def app(package, version, store, abi=None, icon=None):
+    """An app without code; [abi]: as if it had code for this processor only; [icon]: on the start screen, with this PNG."""
     folder = pathlib.Path(tempfile.mkdtemp(dir=work))
+    look, page, more = "", "", []
+    if icon:
+        (folder / "res/drawable").mkdir(parents=True)
+        (folder / "res/drawable/icon.png").write_bytes(icon)
+        run(newest("build-tools/*/aapt2"), "compile", "-o", folder / "res.zip", "--dir", folder / "res")
+        more = [folder / "res.zip"]
+        look = 'android:icon="@drawable/icon" '
+        page = ('<activity android:name="android.app.Activity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/>'
+                '<category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>')
     (folder / "AndroidManifest.xml").write_text(
         f'<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}">'
-        '<application android:label="E2E" android:hasCode="false" android:extractNativeLibs="true"/></manifest>')
+        f'<application {look}android:label="E2E" android:hasCode="false" android:extractNativeLibs="true">{page}</application></manifest>')
     run(newest("build-tools/*/aapt2"), "link", "-o", folder / "raw.apk", "-I", newest("platforms/android-*/android.jar"),
         "--manifest", folder / "AndroidManifest.xml", "--min-sdk-version", "30", "--target-sdk-version", "35",
-        "--version-code", version, "--version-name", f"{version}.0")
+        "--version-code", version, "--version-name", f"{version}.0", *more)
     with zipfile.ZipFile(folder / "raw.apk", "a") as apk:
         apk.writestr("assets/filler", os.urandom(200_000))
         if abi:
@@ -364,6 +385,11 @@ def tests():
     top = shell("dumpsys activity activities | grep -E 'ResumedActivity' | head -3")
     check("without a question on the screen", APP in top and "packageinstaller" not in top, top)
 
+    # One of them has a round icon from before Android 8, the others are those of the image.
+    shapes = asked("E2eAppsReceiver", "icons")
+    check("the app with a round icon is on the start screen", good in shapes, shapes)
+    check("every app has the same outline there", len(shapes) > 3 and all(count <= 150 for count in shapes.values()), shapes)
+
     print("\n== Nothing new", flush=True)
     search()
     results({good: ("CURRENT", 1, "fixed address: the same version stays"), free: ("CURRENT", 2, "F-Droid: the same version stays")})
@@ -424,7 +450,7 @@ try:
     authority("stranger")
     contexts.update({it: site(it, "trusted") for it in ("downloads.example.org", "f-droid.org", UPDATES[1])})
     contexts["untrusted.example.org"] = site("untrusted.example.org", "stranger")
-    files[f"{HOST}/{good}.apk"] = app(good, 1, maker)
+    files[f"{HOST}/{good}.apk"] = app(good, 1, maker, icon=round_icon())
     files[f"{HOST}/{forged}.apk"] = app(forged, 1, other)
     changed = bytearray(app(damaged, 1, maker))
     changed[len(changed) // 2] ^= 1

@@ -31,17 +31,16 @@ import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
-import io.github.wi_wissen.goldfish.config.AccountLook
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.desktop.DesktopController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.drives.DriveFactory
 import io.github.wi_wissen.goldfish.files.FilesController
-import io.github.wi_wissen.goldfish.files.Wallpapers
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.notices.NoticeSound
 import io.github.wi_wissen.goldfish.notices.Notices
+import io.github.wi_wissen.goldfish.look.LookController
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -74,6 +73,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
@@ -221,7 +221,7 @@ class AppGraph(
     private val resetSteps = ResetSteps(
         control = control,
         settings = config::settings,
-        wallpaper = ::schoolWallpaper,
+        wallpaper = { look.schoolWallpaper() },
         alsoEmptied = catalog::emptiedPackages,
         storage = SharedStorage(Environment.getExternalStorageDirectory()) {
             Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED && Environment.isExternalStorageManager()
@@ -241,6 +241,7 @@ class AppGraph(
             showHome() // covers everything, then there is time for the last files
             files.leave()
             forgetNotices()
+            look.forget()
             resetAids()
             desktop.choose(null)
         },
@@ -268,6 +269,7 @@ class AppGraph(
     val teacher = TeacherController(context, this)
     val server = ServerController(context, this)
     val files = drives?.let { FilesController(context, this, it) } ?: FilesController(context, this)
+    val look = LookController(context, this)
     val deviceTest = DeviceTest(context, this)
 
     private val started = AtomicBoolean(false)
@@ -301,6 +303,7 @@ class AppGraph(
     fun onUnlocked() {
         if (!context.getSystemService(UserManager::class.java).isUserUnlocked) return
         if (!state.finished) return
+        look.start()
         reset.ensureBootReset()
         if (!started.compareAndSet(false, true)) return
         keepAccessibility()
@@ -339,6 +342,8 @@ class AppGraph(
         applyNotifications()
         pupil.refresh()
         desktop.refresh()
+        look.start()
+        look.refresh()
     }
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */
@@ -423,6 +428,7 @@ class AppGraph(
         state.clear()
         switches.check()
         server.forget()
+        look.forgetAll()
         setSetupOpen(true)
         started.set(false)
     }
@@ -455,28 +461,6 @@ class AppGraph(
             secureSettings = context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) ==
                 PackageManager.PERMISSION_GRANTED,
         )
-    }
-
-    /** The picture behind the start screen: the person's choice, else the school's, else none. */
-    fun wallpaper(): File? {
-        val chosen = files.look.value?.wallpaper
-        return if (chosen == null || chosen == AccountLook.SCHOOL_WALLPAPER) schoolWallpaper() else picture(chosen)
-    }
-
-    private fun schoolWallpaper(): File? = config.wallpaper.takeIf(File::isFile)
-        ?: config.settings()?.desktop?.appearance?.wallpaper?.takeIf { it in Wallpapers.IDS }?.let(::picture)
-
-    /** Android's wallpaper wants a file, so a picture that comes with the app is unpacked once. */
-    private fun picture(id: String): File? {
-        val file = File(context.filesDir, "wallpaper-$id.webp")
-        if (file.isFile) return file
-        return try {
-            val temporary = File(context.filesDir, "wallpaper.part")
-            context.assets.open("wallpapers/$id.webp").use { input -> temporary.outputStream().use(input::copyTo) }
-            file.takeIf { temporary.renameTo(it) }
-        } catch (_: IOException) {
-            null
-        }
     }
 
     /** Counts the starts of the tablet since its last factory reset. */
@@ -524,7 +508,9 @@ class AppGraph(
     private var appBefore: String? = null
 
     private fun rememberApp() {
-        if (!kiosk.screen.value.held) appBefore = GuppyAccessibilityService.instance.value?.appInFront()
+        if (kiosk.screen.value.held) return
+        // Half a second at most, and never on the main thread: the teacher's commands have threads of their own.
+        appBefore = GuppyAccessibilityService.instance.value?.let { runBlocking { it.appInFront() } }
     }
 
     /** Called by the home screen as soon as nothing holds the pupil there any more. */

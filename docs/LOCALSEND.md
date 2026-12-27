@@ -1,7 +1,7 @@
 # LocalSend: receiving works only while it is open
 
-Measured on 2026-12-27 with LocalSend 1.19.1 from F-Droid on an emulator with Android 16. The sender was a computer
-that speaks LocalSend's protocol. Android 11 and a real tablet are still open.
+Measured on 2026-12-27 with LocalSend 1.19.1 from F-Droid on emulators with Android 16 and 11. The sender was a computer
+that speaks LocalSend's protocol. A real tablet is still open. On Android 16:
 
 | LocalSend is … | as Android comes | exempt from saving power¹ | exempt, and no app is frozen² |
 |---|---|---|---|
@@ -12,6 +12,10 @@ that speaks LocalSend's protocol. Android 11 and a real tablet are still open.
 
 ¹ `cmd deviceidle whitelist +org.localsend.localsend_app`, only by cable. ² also `cached_apps_freezer = disabled`, for all apps.
 What a device owner can do by itself (`setUserControlDisabledPackages`) changed nothing.
+
+On Android 11 nothing is frozen or cut off: LocalSend answered in every case, and the request waited, after 90 s behind
+the dark screen as well. Whether accepting works there is open: the tap of the test on "Accept" had no effect, not even
+with LocalSend in front.
 
 In no case does the person at the tablet learn of a request: LocalSend does not come to the front and posts no
 notification. A waiting request appears when somebody opens LocalSend. Guppy has no sign of it either, so it cannot
