@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.wi_wissen.goldfish.classroom
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.Timeout
+import java.net.InetAddress
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+/** The pupil side against a teacher made of bare messages. */
+class PupilServiceTest {
+    @get:Rule
+    val limit: Timeout = Timeout.seconds(30)
+
+    private val school = TestKeys.school()
+    private val device = FakeDevice()
+    private val service = PupilService(pupilConfig(school), device, Pictures, loopback = true)
+    private val ssh = TeacherSsh(TeacherPermission.WithSchoolKey(school))
+    private val open = ArrayList<AutoCloseable>()
+
+    @Before
+    fun start() = service.start()
+
+    @After
+    fun closeAll() {
+        open.forEach(AutoCloseable::close)
+        ssh.close()
+        service.close()
+    }
+
+    private fun connect(command: String? = null) =
+        ssh.connect("r204-07", InetAddress.getByName("127.0.0.1"), service.port, command).also(open::add)
+
+    private inner class Teacher : AutoCloseable {
+        val messages = LinkedBlockingQueue<Message>()
+        val connection = connect()
+        init {
+            thread(isDaemon = true) {
+                val reader = MessageReader(connection.input, MAX_PAYLOAD)
+                try { while (true) messages += reader.next() ?: break } catch (_: java.io.IOException) { }
+            }
+        }
+
+        fun say(line: String) {
+            connection.output.write("$line\n".toByteArray())
+            connection.output.flush()
+        }
+
+        fun message(what: String, fits: (Message) -> Boolean): Message {
+            val end = System.nanoTime() + 6_000_000_000
+            while (true) {
+                val message = messages.poll(end - System.nanoTime(), TimeUnit.NANOSECONDS) ?: throw AssertionError("not heard: $what")
+                if (fits(message)) return message
+            }
+        }
+
+        fun state(key: String, value: Any?) = message("$key = $value") { it.header["type"] == "state" && it.header[key] == value }.header
+        override fun close() = connection.close()
+    }
+
+    @Test
+    fun `the first state says what the tablet is`() {
+        val state = Teacher().state("type", "state")
+        assertEquals("android", state["platform"])
+        assertEquals("lock internet webfilter drives localsend storage media reboot reset kiosk sign show control", (state["features"] as List<*>).joinToString(" "))
+        assertEquals(listOf("r204", "07", false, "", "", emptyList<Any>()), listOf("room", "seat", "locked", "sign", "shown", "kiosk").map(state::get))
+        assertEquals(listOf(mapOf("package" to "org.example.maths", "name" to "Mathe"), mapOf("package" to "org.example.text", "name" to "Text")), state["kiosk_apps"])
+        eventually("connected") { service.state.value.takeIf { it.connected } }
+    }
+
+    @Test
+    fun `lock and blocks reach the device, and the state says what is in force`() {
+        device.broken += Block.LOCALSEND
+        val teacher = Teacher()
+        teacher.say("""{"cmd":"lock"}""")
+        teacher.state("locked", true)
+        assertEquals("locked true", device.next())
+        teacher.say("""{"cmd":"lock"}""")                      // again: nothing new for the device, but an answer
+        teacher.state("locked", true)
+        teacher.say("""{"cmd":"unlock"}""")
+        teacher.state("locked", false)
+        assertEquals("locked false", device.next())
+        for (block in Block.entries - Block.WEBFILTER - Block.LOCALSEND) {
+            teacher.say("""{"cmd":"${block.id}","on":true}""")
+            teacher.state(block.id, true)
+            assertEquals("${block.id} true", device.next())
+        }
+        teacher.say("""{"cmd":"localsend","on":true}""")
+        assertEquals("localsend true", device.next())
+        teacher.state("localsend", false)
+        teacher.say("""{"cmd":"webfilter","on":true,"settings":{"mode":"allow","allow":["HTTP://Example.org/x/"],"evil":1}}""")
+        teacher.state("webfilter", true)
+        assertEquals("""webfilter true {"mode":"allow","categories":[],"block":[],"allow":["example.org/x"]}""", device.next())
+        assertEquals(Block.entries.toSet() - Block.LOCALSEND, service.state.value.blocks)
+        teacher.say("""{"cmd":"internet","on":false}""")
+        teacher.state("internet", false)
+    }
+
+    @Test
+    fun `reset, kiosk and restart`() {
+        val teacher = Teacher()
+        teacher.say("""{"cmd":"reset"}""")
+        assertEquals("reset", device.next())
+        teacher.say("""{"cmd":"kiosk","packages":["org.example.maths","org.evil","../x",5],"minutes":100000}""")
+        assertEquals("kiosk [org.example.maths] 480", device.next())
+        teacher.state("kiosk", listOf("org.example.maths"))
+        teacher.say("""{"cmd":"kiosk","packages":["org.evil"]}""")          // nothing of it is offered: not the end of the kiosk
+        teacher.state("kiosk", listOf("org.example.maths"))
+        service.kioskEnded()
+        teacher.state("kiosk", emptyList<Any>())
+        teacher.say("""{"cmd":"kiosk","packages":[]}""")
+        assertEquals("kiosk [] 60", device.next())
+        teacher.say("""{"cmd":"power","action":"poweroff"}""")               // not on Android
+        teacher.say("""{"cmd":"power","action":"reboot"}""")
+        teacher.message("the goodbye") { it.header == mapOf("type" to "power", "action" to "reboot") }
+        assertEquals("reboot", device.next())
+        assertTrue(device.calls.isEmpty())
+    }
+
+    @Test
+    fun `signs only while a teacher is connected`() {
+        assertFalse(service.setSign(Sign.QUESTION))
+        val teacher = Teacher()
+        teacher.state("type", "state")
+        assertTrue(service.setSign(Sign.QUESTION))
+        teacher.state("sign", "question")
+        service.setUser("anna.k\n")
+        assertEquals("anna.k", teacher.state("user", "anna.k")["user"])
+        teacher.say("""{"cmd":"clear-sign"}""")
+        teacher.state("sign", "")
+        service.setSign(Sign.DONE)
+        teacher.close()
+        eventually("alone") { service.state.value.takeIf { !it.connected && it.sign == null } }
+    }
+
+    @Test
+    fun `overview pictures only when wanted and changed`() {
+        val teacher = Teacher()
+        teacher.say("""{"cmd":"pictures","on":false}""")
+        Thread.sleep(PupilService.PICTURES_GRACE_MILLIS + 200)
+        assertEquals(CaptureDemand.NONE, service.state.value.capture)
+        teacher.say("""{"cmd":"pictures","on":true}""")
+        eventually("capture") { service.state.value.takeIf { it.capture == CaptureDemand.OVERVIEW && it.viewed && !it.controlled } }
+        service.offerFrame(Pictures.screen(1200, 1920, 1))
+        val first = teacher.message("a picture") { it.header["type"] == "frame" }
+        ImageHeader.read(first.payload!!)!!.let { assertEquals(300 to 480, it.width to it.height) }
+        repeat(5) { service.offerFrame(Pictures.screen(1200, 1920, 1)) }
+        service.offerFrame(Pictures.screen(1200, 1920, 2))                    // comes, but not before its second
+        val start = System.nanoTime()
+        teacher.message("the next picture") { it.header["type"] == "frame" }
+        assertTrue(System.nanoTime() - start > 500_000_000)
+        assertNull(teacher.messages.poll(1300, TimeUnit.MILLISECONDS)?.header?.takeIf { it["type"] == "frame" })
+        val second = Teacher()                                                // gets the last one at once
+        second.message("the last picture") { it.header["type"] == "frame" }
+        teacher.say("""{"cmd":"pictures","on":false}""")
+        second.close()
+        teacher.state("picture", "paused")
+        eventually("no capture") { service.state.value.takeIf { it.capture == CaptureDemand.NONE } }
+    }
+
+    @Test
+    fun `large view with control, not while locked`() {
+        val teacher = Teacher()
+        val frames = LinkedBlockingQueue<Frame>()
+        val connection = connect("view control")
+        val client = RfbClient(connection.input, connection.output, Pictures, frames::add)
+        thread(isDaemon = true) { try { client.run() } catch (_: java.io.IOException) { } }
+        eventually("controlled") { service.state.value.takeIf { it.controlled && it.capture == CaptureDemand.FULL } }
+        val screen = Pictures.screen(1280, 800, 3)
+        service.offerFrame(screen)
+        assertTrue(Pictures.difference(frames.poll(5, TimeUnit.SECONDS)!!, screen) < 3)
+        client.pointer(1, 100, 200)
+        client.pointer(0, 101, 200)
+        assertEquals("Tap(x=100, y=200)", device.next())
+        client.key(true, 'ä'.code)
+        assertEquals("Text(text=ä)", device.next())
+        teacher.say("""{"cmd":"lock"}""")
+        teacher.state("locked", true)
+        assertEquals("locked true", device.next())
+        assertFalse(service.state.value.controlled)
+        client.pointer(1, 100, 200)
+        client.pointer(0, 100, 200)
+        Thread.sleep(300)                                                     // two connections: no order between them
+        teacher.say("""{"cmd":"unlock"}""")
+        assertEquals("locked false", device.next())
+        client.key(true, 'x'.code)
+        assertEquals("Text(text=x)", device.next())
+        connection.close()
+        eventually("no view") { service.state.value.takeIf { !it.controlled && it.capture != CaptureDemand.FULL } }
+    }
+
+    @Test
+    fun `watching brings no input`() {
+        val connection = connect("view watch")
+        val frames = LinkedBlockingQueue<Frame>()
+        val client = RfbClient(connection.input, connection.output, Pictures, frames::add)
+        thread(isDaemon = true) { try { client.run() } catch (_: java.io.IOException) { } }
+        eventually("viewed") { service.state.value.takeIf { it.viewed && !it.controlled } }
+        service.offerFrame(Pictures.screen(640, 400, 3))
+        assertNotNull(frames.poll(5, TimeUnit.SECONDS))
+        client.pointer(1, 1, 1)
+        client.pointer(0, 1, 1)
+        client.key(true, 'x'.code)
+        Thread.sleep(300)
+        assertTrue(device.calls.isEmpty())
+    }
+
+    @Test
+    fun `the teacher's screen in full screen and in a window`() {
+        val screen = Pictures.screen(1280, 800, 5)
+        fun send(): Outgoing {
+            val connection = connect("view show")
+            val broadcast = Broadcast(Pictures, "r204-lehrer").also { it.offer(screen) }
+            thread(isDaemon = true) { try { broadcast.Receiver(connection.input, connection.output).serve() } catch (_: java.io.IOException) { } }
+            thread(isDaemon = true) { repeat(400) { broadcast.pump(); Thread.sleep(20) } }
+            return connection
+        }
+        send()                                                                // without the command: refused
+        Thread.sleep(300)
+        assertNull(service.shown.value)
+        val teacher = Teacher()
+        teacher.say("""{"cmd":"show","mode":"fullscreen"}""")
+        teacher.state("shown", "fullscreen")
+        val connection = send()
+        val shown = eventually("the picture") { service.shown.value }
+        assertEquals("r204-lehrer" to ShowMode.FULLSCREEN, shown.teacher to shown.mode)
+        assertTrue(Pictures.difference(shown.frame, screen) < 3)
+        connection.close()                                                    // the cover stays
+        Thread.sleep(300)
+        assertEquals(ShowMode.FULLSCREEN, service.state.value.showing)
+        teacher.say("""{"cmd":"show","mode":"window"}""")
+        teacher.state("shown", "window")
+        send()
+        eventually("the window") { service.shown.value?.takeIf { it.mode == ShowMode.WINDOW } }
+        service.closeShownWindow()
+        teacher.state("shown", "")
+        assertNull(service.shown.value)
+        teacher.say("""{"cmd":"show","mode":"fullscreen"}""")
+        teacher.state("shown", "fullscreen")
+        teacher.close()                                                       // no teacher, no cover
+        eventually("the end") { service.state.value.takeIf { it.showing == null } }
+    }
+
+    @Test
+    fun `rubbish ends only its own connection`() {
+        val good = Teacher()
+        for (line in listOf("nonsense", "[1]", "{\"size\":-1}", "{\"size\":99999999999}", "[".repeat(5000), "x".repeat(70_000))) {
+            val bad = Teacher()
+            bad.say(line)
+            assertEquals(line.take(20), true, eventually("the end of the connection") { bad.connection.takeIf { it.closed }?.let { true } })
+        }
+        for (line in listOf("{}", "{\"cmd\":5}", "{\"cmd\":\"lock\",\"size\":4}\nabc", "{\"cmd\":\"kiosk\"}", "{\"cmd\":\"show\",\"mode\":[1]}", "{\"cmd\":\"nothing\"}")) good.say(line)
+        good.say("""{"cmd":"internet","on":true}""")
+        good.state("internet", true)
+        assertEquals(true, service.state.value.locked)
+    }
+}
