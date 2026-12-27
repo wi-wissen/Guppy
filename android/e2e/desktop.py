@@ -140,7 +140,7 @@ def mirrors(monitor):
 def tests():
     if not check("the teacher is connected", lambda: teacher.state):
         return
-    shell("input keyevent HOME")
+    shell("input -d 0 keyevent HOME")
     check("without a monitor there is no desktop", lambda: desktop().get("monitor") == -1 and not desktop().get("active"), desktop())
     # The recording of the screen is a display for Android, too.
     teacher.send(cmd="pictures", on=True)
@@ -206,4 +206,4 @@ finally:
     teacher.process.kill()
 crash = shell("logcat -d -b crash -v brief")
 check("the app has not crashed", "wi_wissen" not in crash, crash[-600:])
-shell("input keyevent HOME")
+shell("input -d 0 keyevent HOME")
