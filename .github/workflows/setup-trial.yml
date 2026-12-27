@@ -1,12 +1,12 @@
 # Throwaway: runs only on the trial branch.
-name: Phone trial
+name: Dialler trial
 on:
   push:
-    branches: ["claude/setup-trial-phone"]
+    branches: ["claude/setup-trial-dialler"]
 permissions:
   contents: read
 concurrency:
-  group: phone-trial
+  group: dialler-trial
   cancel-in-progress: true
 jobs:
   app:
@@ -102,25 +102,6 @@ jobs:
           disable-animations: true
           # Each line runs in a shell of its own; the second test also runs if the first one fails.
           script: python3 android/e2e/phone.py
-      - if: always()
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        with:
-          api-level: ${{ matrix.api }}
-          target: google_apis
-          arch: x86_64
-          profile: pixel_7
-          cores: 4
-          ram-size: 4096M
-          disk-size: 8G
-          force-avd-creation: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          # Once with animations, as on a real tablet: Android shows some of its windows only then.
-          disable-animations: true
-          # Each line runs in a shell of its own; the second test also runs if the first one fails.
-          script: |
-            ./android/e2e/run.sh || touch "$GUPPY_OUT/failed"
-            ./android/e2e/qr.sh || touch "$GUPPY_OUT/failed"
-            test ! -e "$GUPPY_OUT/failed"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

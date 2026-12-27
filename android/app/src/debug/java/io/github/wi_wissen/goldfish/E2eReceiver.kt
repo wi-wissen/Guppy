@@ -78,6 +78,8 @@ class E2eReceiver : BroadcastReceiver() {
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()
+            "rule" -> graph.control.setRestriction(intent.getStringExtra("key")!!, intent.getBooleanExtra("on", true))
+            "features" -> graph.control.setLockTask(intent.getStringExtra("package")!!.split(',').toSet() + graph.context.packageName, intent.getIntExtra("flags", 0))
             "crashed_resets" -> { // as if the app had died in every reset since the start
                 graph.state.resetAttempts = ResetAttempts(graph.bootCount(), ResetController.MAX_ATTEMPTS)
                 graph.state.lastResetBoot = -1
