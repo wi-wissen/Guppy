@@ -249,6 +249,7 @@ class UpdaterTest {
         assertEquals(AppResult.UPDATED, updater.result())
         assertEquals("nothing is released", AppResult.CURRENT, updater.result("own"))
         assertEquals(75_000L, testScheduler.currentTime)
+        assertTrue(updater.hasReached)
 
         web.broken = 1 // only the app
         val asked = web.asked
@@ -261,6 +262,7 @@ class UpdaterTest {
         web.broken = 100
         updater.runAtStart(immediately = true)
         assertEquals("not for ever", 90, web.broken)
+        assertFalse("nothing was reached", updater.hasReached)
     }
 
     @Test
