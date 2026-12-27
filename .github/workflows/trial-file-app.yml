@@ -42,6 +42,7 @@ jobs:
         include:
           - { api: 34, target: google_apis, trial: exam }
           - { api: 33, target: google_apis, trial: exam }
+          - { api: 30, target: google_apis, trial: exam }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
