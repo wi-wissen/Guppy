@@ -104,6 +104,8 @@ class E2eReceiver : BroadcastReceiver() {
             .put("lock_task", lockTask)
             .put("failed_logins", graph.state.failedLogins)
             .put("locked_page", graph.kiosk.screen.value.held)
+            .put("recording", graph.capture.isRunning)
+            .put("recorded", graph.capture.received)
             .put("sent", E2eFieldActivity.sent)
             .put("clicks", E2eFieldActivity.clicks)
             .put("shown_pixel", graph.pupil.service.value?.shown?.value?.frame?.let { "%08x".format(it.pixels[it.pixels.size / 2]) })
