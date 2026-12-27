@@ -42,7 +42,7 @@ jobs:
       matrix:
         include:
           - { api: 36, target: google_apis, role: pupil }
-          - { api: 36, target: google_apis, role: teacher }
+          - { api: 30, target: google_apis, role: pupil }
     env:
       ROLE: ${{ matrix.role }}
       GUPPY_API: ${{ matrix.api }}
@@ -77,7 +77,7 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back emulated
           disable-animations: true
-          script: timeout 1500 ./android/e2e/accent.sh
+          script: timeout 2000 ./android/e2e/accent.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

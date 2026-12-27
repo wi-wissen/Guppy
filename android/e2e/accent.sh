@@ -69,5 +69,32 @@ if [ "$ROLE" = pupil ]; then
     sh_ input keyevent HOME; sleep 1; m show >/dev/null; m hide; shot marks-gone
     say "after a crash of Guppy"; m show >/dev/null; sh_ "kill -9 \$(pidof $APP)"; sleep 15; m measure; shot marks-crash
 fi
+p() { sh_ am broadcast -n $APP/.E2eStripReceiver --es do "${1:-state}" | grep -oE 'data=.*' | cut -c1-420; }
+read -r W H <<<"$(sh_ dumpsys window displays | grep -oE 'cur=[0-9]+x[0-9]+' | head -1 | tr -c '0-9\n' ' ')"
+pull() { sh_ input swipe "$1" 3 "$1" $((H / 2)) 500; sleep 1; }
+typed() { sh_ uiautomator dump /sdcard/ui.xml >/dev/null; sh_ cat /sdcard/ui.xml | grep -oE 'text="[^"]*(Halb|GUPPY)[^"]*"' | sort -u | tr '\n' ' '; }
+over() { # <name>: from the left, back; from the right, beside; home; screen off
+    echo "  $1 at first: $(p)"
+    pull 300; echo "  left: $(p)"; shot "strip-$1-left"; sh_ input keyevent BACK; sleep 1; echo "  after back: $(p) | $(typed)"
+    pull $((W - 300)); echo "  right: $(p)"; shot "strip-$1-right"; sh_ input tap $((W / 2)) $((H * 3 / 4)); sleep 1; echo "  after a tap beside it: $(p) | $(typed)"
+}
+say "a strip above every app, $W x $H"; p on
+sh_ input keyevent HOME; sleep 2; over home
+say "over a foreign app with a half-typed name"
+sh_ am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact >/dev/null; sleep 8
+node() { sh_ uiautomator dump /sdcard/ui.xml >/dev/null; sh_ cat /sdcard/ui.xml | grep -oE '<node [^>]*>' | grep -iE "$1" | head -1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'; }
+at=$(node 'text="cancel"'); [ -z "$at" ] || { sh_ input tap $at; sleep 3; }
+at=$(node 'EditText'); [ -z "$at" ] || sh_ input tap $at; sleep 3; sh_ input text Halbfertig; sleep 2; echo "  typed: $(typed)"
+sh_ logcat -b events -c; over app
+echo "  life of the app meanwhile: $(sh_ 'logcat -b events -d' | grep -E 'wm_(on_paused|on_stop|relaunch|on_resume)' | grep -v goldfish | cut -c34-150 | head -6 | tr '\n' ';')"
+say "only certain apps, in lock task"
+do_ kiosk --es package com.android.chrome --ei minutes 5 >/dev/null; sleep 7; echo "  lock task: $(do_ state | grep -o '"lock_task":[0-9]*')"; over kiosk; do_ kiosk_end >/dev/null; sleep 4
+say "bars hidden: camera, then the lock page"
+sh_ am start -a android.media.action.STILL_IMAGE_CAMERA >/dev/null; sleep 9; echo "  camera: $(p)"; shot strip-camera; sh_ input keyevent HOME; sleep 2
+do_ lock >/dev/null; sleep 4; echo "  lock page: $(p)"; do_ unlock >/dev/null; sleep 4; echo "  after it: $(p)"
+say "a hand-made full screen: the bars of the app in front hidden by policy"
+sh_ settings put global policy_control "immersive.status=com.android.chrome" ; sh_ am start -n com.android.chrome/com.google.android.apps.chrome.Main >/dev/null; sleep 5; echo "  $(p)"; sh_ settings delete global policy_control
+say "with the screen keyboard, and Android's own shade stays closed"
+sh_ input keyevent HOME; sleep 1; p off; sh_ input swipe 300 3 300 900 400; sleep 2; shot strip-off; sh_ dumpsys window | grep mCurrentFocus | head -1
 sh_ dumpsys notification --noredact | grep -E 'guppy-[12]' | head -4
 exit 0

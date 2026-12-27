@@ -35,5 +35,6 @@
             android:permission="android.permission.DUMP" />
         <receiver android:name=".E2eAccentReceiver" android:exported="true" android:permission="android.permission.DUMP" />
         <receiver android:name=".E2eMarksReceiver" android:exported="true" android:permission="android.permission.DUMP" />
+        <receiver android:name=".E2eStripReceiver" android:exported="true" android:permission="android.permission.DUMP" />
     </application>
 </manifest>
