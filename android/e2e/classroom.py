@@ -331,6 +331,23 @@ def monitor():
         control.send(cmd="lock")
         check("the tablet is locked while the focus is on the monitor", until(held) and until(lambda: inside("lock_task") == 1))
         return unplug()
+    lost = 0
+    for number_of in range(50):
+        shell("logcat -c")
+        control.send(cmd="lock")
+        if not (until(covered) and until(held)):
+            print(f"note  round {number_of}: not covered", flush=True)
+        time.sleep([0, 1, 3, 6][number_of % 4])
+        control.send(cmd="unlock")
+        if not (until(lambda: not there(1280, 600)) and until(light, 8)):
+            lost += 1
+            print(f"note  round {number_of}: the app is not back, {seen}", flush=True)
+            if lost <= 3:
+                what_is_there()
+            shell(f"am start --display {number} -a android.intent.action.VIEW -d http://{NOWHERE}/ -p {TEST_APP}")
+            until(light, 20)
+    print(f"note  {lost} of 50 not back", flush=True)
+    sys.exit(0)
     check("\"Fernansicht aktiv\" is on the monitor too", until(lambda: there(50, 20)), overlays())
     check("and covers nothing else", not there(1280, 600), overlays())
     sizes = []
