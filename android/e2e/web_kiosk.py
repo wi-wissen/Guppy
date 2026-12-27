@@ -130,16 +130,19 @@ if check("the page for files opens", arrives("/files"), asked):
     shell("input keyevent KEYCODE_HOME")
     check("home leads to the start screen", until(lambda: on_top("HomeActivity"), 10), shell("dumpsys activity activities | grep ResumedActivity"))
     never_a_browser("file dialog")
-    # Guppy suspends the file app while files are closed. Here the shell does it.
+    # The file app is suspended while files are closed. Only the owner of the tablet may do that.
     begin()
     tap("Files")
     arrives("/files")
     until(lambda: tablet.find("Choose", "No file chosen"), 15)
     choose = "Choose" if tablet.find("Choose") else "No file chosen"
-    if check("the file app can be suspended", "true" in shell("pm suspend com.google.android.documentsui; pm suspend com.android.documentsui"), "not suspended"):
+    file_app = next(it for it in ("com.google.android.documentsui", "com.android.documentsui") if "package:" in shell(f"pm path {it}"))
+    suspend = f"am broadcast -n {APP}/.E2eWebReceiver --es suspend {file_app} --ez on "
+    answer = shell(suspend + "true")
+    if check("the file app can be suspended", "done" in answer, answer):
         tap(choose)
         check("then the page stays and a note says it", until(lambda: "Files are closed at the moment" in said(), 4) and on_top(WINDOW), said())
-        shell("pm unsuspend com.google.android.documentsui; pm unsuspend com.android.documentsui")
+        shell(suspend + "false")
         time.sleep(4)
         tap(choose)
         check("and the page can ask again", until(lambda: on_top("documentsui"), 15), said())
