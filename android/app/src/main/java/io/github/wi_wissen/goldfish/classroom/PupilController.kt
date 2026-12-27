@@ -114,6 +114,11 @@ class PupilController(private val context: Context, private val graph: AppGraph)
                     graph.kiosk.screen.map { it.kioskUntil != null }.distinctUntilChanged().collect { if (!it) pupil.kioskEnded() }
                 }
                 launch {
+                    pupil.state.map { it.controlled }.distinctUntilChanged().collect { controlled ->
+                        if (!controlled) GuppyAccessibilityService.instance.value?.injector?.forget()
+                    }
+                }
+                launch {
                     pupil.state.map { it.showing == ShowMode.FULLSCREEN }.distinctUntilChanged().collect(graph::setShowing)
                 }
             }

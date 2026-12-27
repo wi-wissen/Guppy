@@ -227,6 +227,8 @@ control.send(cmd="internet", on=True)
 if check("internet blocked", control.becomes("internet", True), control.state):
     if outside:
         check("no way out", not reaches("1.1.1.1", 443))
+    else:
+        print("note  NOT CHECKED: no way out, because this emulator has no internet")
     check("the school network stays", reaches(*NEIGHBOUR))
 control.send(cmd="internet", on=False)
 check("internet back", control.becomes("internet", False), control.state)

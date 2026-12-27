@@ -158,6 +158,11 @@ class InputInjector(private val service: AccessibilityService) {
     /** What the teacher typed into a password field, which hands out dots instead of its text. */
     private var typed: Pair<AccessibilityNodeInfo, String>? = null
 
+    /** The teacher has stopped controlling the tablet. */
+    fun forget() {
+        main.post { typed = null }
+    }
+
     /** The hint of an empty field is not its content. */
     private fun AccessibilityNodeInfo.content(): String = if (isShowingHintText) "" else text?.toString().orEmpty()
 
