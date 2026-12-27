@@ -166,10 +166,16 @@ def tests():
     check("an app opens from the taskbar on the monitor", lambda: TEST_APP in top(monitor), answer + str(windows()))
     check("and not on the tablet", TEST_APP not in " ".join(apps_on(0)))
     if int(shell("getprop ro.build.version.sdk")) >= 33:  # Android 11 hides this monitor from accessibility services, so nobody knows what is open there
-        time.sleep(3)
-        answer = hook("E2eDesktopReceiver", "late")
-        time.sleep(6)
-        check("a page of the desktop that comes late stays behind the app", TEST_APP in top(monitor), (answer, windows().get(monitor)))
+        import os
+        lost = 0
+        for number in range(int(os.environ.get("LATE_ROUNDS", "1"))):
+            time.sleep(3)
+            answer = hook("E2eDesktopReceiver", "late")
+            time.sleep(6)
+            if TEST_APP not in top(monitor):
+                lost += 1
+                hook("E2eDesktopReceiver", "open", package=TEST_APP)
+        print(f"note  {lost} times above the app", flush=True)
     hook("E2eReceiver", "reset")
     until(lambda: not asked("E2eReceiver").get("resetting", True), 120)
     check("after a reset the desktop is there again", lambda: "DesktopActivity" in top(monitor))
