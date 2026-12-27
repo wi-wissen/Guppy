@@ -9,17 +9,29 @@ from trial_lib import *  # noqa: F403
 MATERIAL = "me.zhanghai.android.files"
 
 
-def material(how="path", drive=0):
-    answer = hook("material", "--es", "how", how, "--ei", "drive", str(drive))
-    time.sleep(5)
-    for _ in range(3):      # what it asks at its first start
-        question = find("Allow|ALLOW|Not now|Don.t allow|Cancel|CANCEL", seconds=1)
+def dismiss():
+    """What it asks when it starts: notifications, access to all files."""
+    for _ in range(4):
+        question = find("Allow|ALLOW|Not now|Don.t allow|Cancel|CANCEL", seconds=2)
         if question is None:
             break
         say(f"asks: {shown(12)}")
         picture("asks")
-        tap("Don.t allow|Cancel|CANCEL|Not now")
+        press(*(n["text"] for n in nodes() if re.fullmatch("Don.t allow|Cancel|CANCEL|Not now", n["text"])))
+
+
+def material(how="path", drive=0):
+    answer = hook("material", "--es", "how", how, "--ei", "drive", str(drive))
+    time.sleep(5)
+    dismiss()
     return answer
+
+
+def alone():
+    shell(f"am force-stop {MATERIAL}")
+    shell(f"monkey -p {MATERIAL} -c android.intent.category.LAUNCHER 1")
+    time.sleep(5)
+    dismiss()
 
 
 # Before the setup is finished: afterwards nobody may install anything.
@@ -201,12 +213,7 @@ def _():
     hook("block_drives", "--es", "block", "INTERNET")
     time.sleep(6)
     say("our own sign-in now: " + sign_in())
-    shell(f"am force-stop {MATERIAL}")
-    shell(f"monkey -p {MATERIAL} -c android.intent.category.LAUNCHER 1")
-    time.sleep(4)
-    question = find("Cancel|CANCEL|Not now|Don.t allow", seconds=2)
-    if question:
-        tap("Cancel|CANCEL|Not now|Don.t allow")
+    alone()
     tap("Open navigation drawer|Navigate up|Open.*", "desc")
     tap("Add storage.*")
     tap("SMB server")
@@ -240,11 +247,7 @@ def _():
     hook("reset")
     until(lambda: '"resetting":false' in hook("state"), 90)
     time.sleep(3)
-    shell(f"monkey -p {MATERIAL} -c android.intent.category.LAUNCHER 1")
-    time.sleep(4)
-    question = find("Cancel|CANCEL|Not now|Don.t allow", seconds=2)
-    if question:
-        tap("Cancel|CANCEL|Not now|Don.t allow")
+    alone()
     tap("Open navigation drawer|Navigate up|Open.*", "desc")
     words = shown(40)
     result("the reset has removed the account", "10.0.2.2" not in words, words)
@@ -258,7 +261,7 @@ def _():
     say("FTP server: " + shown(30))
     picture("ftp-page")
     tap("Anonymous login")
-    tap("FTP server|Status|Off|OFF", "text")
+    press("Status")
     time.sleep(4)
     say("after the tap: " + shown(30))
     picture("ftp")

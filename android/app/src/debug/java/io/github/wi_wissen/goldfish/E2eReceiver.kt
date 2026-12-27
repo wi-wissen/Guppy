@@ -132,7 +132,7 @@ class E2eReceiver : BroadcastReceiver() {
                     "${graph.context.packageName}.files",
                     graph.files.documentId(drive.id, io.github.wi_wissen.goldfish.drives.DrivePath.ROOT),
                 )
-                val wanted = Intent(Intent.ACTION_VIEW).setPackage("me.zhanghai.android.files")
+                val wanted = Intent(Intent.ACTION_VIEW).setClassName("me.zhanghai.android.files", "me.zhanghai.android.files.filelist.FileListActivity")
                     .setDataAndType(tree, "vnd.android.document/directory")
                     .addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION or
