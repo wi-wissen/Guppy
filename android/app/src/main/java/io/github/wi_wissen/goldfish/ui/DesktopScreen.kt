@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -34,7 +35,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -82,7 +82,7 @@ fun DesktopScreen(state: StartState, actions: StartActions, menuOpen: Boolean = 
         if (state.backdrop != null) Image(state.backdrop.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.bookmarks.take(MAX_BOOKMARKS).forEach { DesktopIcon(it) { actions.openPage(it.id) } }
+                state.bookmarks.take(MAX_BOOKMARKS).forEach { DesktopIcon(it, state.themedIcons) { actions.openPage(it.id) } }
             }
             Taskbar(state, actions, { menu = !menu; panel = false }, { panel = !panel; menu = false })
         }
@@ -105,14 +105,8 @@ fun DesktopScreen(state: StartState, actions: StartActions, menuOpen: Boolean = 
 }
 
 @Composable
-private fun DesktopIcon(tile: StartTile, onClick: () -> Unit) {
-    Column(
-        Modifier.width(120.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.secondaryContainer, IconShape), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_web), null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-        }
+private fun DesktopIcon(tile: StartTile, themed: Boolean, onClick: () -> Unit) {
+    AppTile(tile, themed, 48.dp, onClick, Modifier.width(120.dp), PaddingValues(6.dp)) {
         Text(
             tile.label,
             Modifier.padding(top = 4.dp).background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp),
@@ -132,19 +126,11 @@ private fun Taskbar(state: StartState, actions: StartActions, onMenu: () -> Unit
             BarItem(stringResource(R.string.desktop_menu), onMenu) {
                 Icon(painterResource(R.drawable.ic_apps), null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
             }
-            if (state.files) {
-                BarItem(stringResource(R.string.files_title), actions.files) {
-                    Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.secondary)
-                }
-            }
-            if (state.classroom) {
-                BarItem(stringResource(R.string.classroom), actions.classroom) {
-                    Icon(painterResource(R.drawable.ic_tablet), null, Modifier.size(28.dp))
-                }
-            }
-            state.apps.take(state.pinned).forEach { app ->
-                BarItem(app.label, { actions.openApp(app.id) }) { AppIconView(app, state.themedIcons, Modifier.size(32.dp)) }
-            }
+            @Composable
+            fun pinned(tile: StartTile, open: () -> Unit) = AppTile(tile, state.themedIcons, 32.dp, open, Modifier.padding(horizontal = 2.dp), PaddingValues(8.dp))
+            if (state.files) pinned(StartTile(stringResource(R.string.files_title), R.drawable.ic_folder), actions.files)
+            if (state.classroom) pinned(StartTile(stringResource(R.string.classroom), R.drawable.ic_tablet), actions.classroom)
+            state.apps.take(state.pinned).forEach { app -> pinned(app) { actions.openApp(app.id) } }
             Spacer(Modifier.weight(1f))
             state.blocks.sorted().forEach {
                 Icon(painterResource(it.icon()), stringResource(it.text()), Modifier.padding(horizontal = 5.dp).size(18.dp))
@@ -201,11 +187,11 @@ private fun BarItem(label: String, onClick: () -> Unit, content: @Composable () 
 private fun StartMenu(state: StartState, actions: StartActions, modifier: Modifier, reset: () -> Unit, close: () -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
-    val found = state.apps.filter { it.label.contains(search.trim(), ignoreCase = true) }
+    val found = state.inOrder().filter { it.first.label.contains(search.trim(), ignoreCase = true) }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    fun open(id: String) {
+    fun open(entry: Pair<StartTile, Boolean>) {
         close()
-        actions.openApp(id)
+        if (entry.second) actions.openPage(entry.first.id) else actions.openApp(entry.first.id)
     }
     val inside = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Surface(
@@ -224,16 +210,12 @@ private fun StartMenu(state: StartState, actions: StartActions, modifier: Modifi
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { found.firstOrNull()?.let { open(it.id) } }),
+                keyboardActions = KeyboardActions(onGo = { found.firstOrNull()?.let(::open) }),
             )
             LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.fillMaxWidth().heightIn(max = 380.dp).padding(horizontal = 12.dp)) {
-                items(found, key = { it.id }) { app ->
-                    Column(
-                        Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { open(app.id) }.padding(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        AppIconView(app, state.themedIcons, Modifier.size(44.dp))
-                        Text(app.label, Modifier.padding(top = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                items(found, key = { (tile, page) -> "$page ${tile.id} ${tile.label}" }) { entry ->
+                    AppTile(entry.first, state.themedIcons, 44.dp, { open(entry) }, around = PaddingValues(8.dp)) {
+                        Text(entry.first.label, Modifier.padding(top = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }

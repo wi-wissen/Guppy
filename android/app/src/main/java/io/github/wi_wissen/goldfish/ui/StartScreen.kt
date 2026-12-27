@@ -3,15 +3,10 @@ package io.github.wi_wissen.goldfish.ui
 import android.content.res.Configuration
 import android.graphics.BlurMaskFilter
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -79,7 +74,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -98,17 +93,27 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.controls.ControlsState
+import io.github.wi_wissen.goldfish.look.AppIcon
 import io.github.wi_wissen.goldfish.look.Backdrop
 import io.github.wi_wissen.goldfish.look.Ink
 import java.text.Collator
 import kotlin.math.abs
 
-/** [mark]: the drawing of the icon in one colour. */
-class StartTile(val id: String, val label: String, val icon: ImageBitmap?, val mark: ImageBitmap? = null)
+/** With an [icon] in the common shape, see AppIcons, and its drawing in one colour, or with a [symbol] of Guppy. */
+class StartTile private constructor(val id: String, val label: String, val icon: ImageBitmap?, val mark: ImageBitmap?, val symbol: Int?) {
+    constructor(id: String, label: String, icon: AppIcon) : this(id, label, icon.icon.asImageBitmap(), icon.mark?.asImageBitmap(), null)
+    constructor(label: String, symbol: Int) : this("", label, null, null, symbol)
+}
+
+/** First the school's apps in its order, then apps and pages together by name. True: a page, which looks no different. */
+fun StartState.inOrder(): List<Pair<StartTile, Boolean>> {
+    val collator = Collator.getInstance()
+    val others = apps.drop(first).map { it to false } + bookmarks.map { it to true }
+    return apps.take(first).map { it to false } + others.sortedWith { a, b -> collator.compare(a.first.label, b.first.label) }
+}
 
 data class StartState(
     val deviceName: String,
@@ -240,8 +245,8 @@ private fun arrange(state: StartState, actions: StartActions, columns: Int): Arr
     val files = Place(stringResource(R.string.files_title), R.drawable.ic_folder, actions.files).takeIf { state.files }
     val classroom = Place(stringResource(R.string.classroom), R.drawable.ic_tablet, actions.classroom).takeIf { state.classroom }
     val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
-    val apps = state.apps.map { app -> Place(app, R.drawable.ic_apps) { actions.openApp(app.id) } }
-    val pages = state.bookmarks.map { page -> Place(page, R.drawable.ic_web) { actions.openPage(page.id) } }
+    val apps = state.apps.map { app -> Place(app) { actions.openApp(app.id) } }
+    val pages = state.bookmarks.map { page -> Place(page) { actions.openPage(page.id) } }
     val collator = Collator.getInstance()
     val byName = Comparator<Place> { a, b -> collator.compare(a.tile.label, b.tile.label) }
     // The school's order, otherwise the browser and then the first ones. A kiosk has few apps, they keep their names.
@@ -274,7 +279,9 @@ private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, 
                         val beside = (columns - arranged.dock.size) / 2f / columns
                         if (beside > 0) Spacer(Modifier.weight(beside))
                         arranged.dock.forEach { place ->
-                            Box(Modifier.weight(1f / columns), contentAlignment = Alignment.Center) { DockIcon(place, state.themedIcons) }
+                            Box(Modifier.weight(1f / columns), contentAlignment = Alignment.Center) {
+                                AppTile(place.tile, state.themedIcons, ICON_SIZE, place.open)
+                            }
                         }
                         if (beside > 0) Spacer(Modifier.weight(beside))
                     }
@@ -366,15 +373,15 @@ private fun LockMissing(onSet: () -> Unit, modifier: Modifier) {
 }
 
 /** One icon: an app, a page of the school, or "Meine Dateien". */
-private class Place(val tile: StartTile, val symbol: Int, val open: () -> Unit) {
-    constructor(label: String, symbol: Int, open: () -> Unit) : this(StartTile("", label, null), symbol, open)
+private class Place(val tile: StartTile, val open: () -> Unit) {
+    constructor(label: String, symbol: Int, open: () -> Unit) : this(StartTile(label, symbol), open)
 }
 
 @Composable
 private fun Grid(places: List<Place>, settings: Place?, state: StartState, actions: StartActions, columns: Int, gap: Dp, showAll: () -> Unit, modifier: Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val lines = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() } * 2
-        val rows = ((maxHeight - HANDLE - if (state.lockMissing) NOTICE else 0.dp) / (ICON + 8.dp + lines + gap)).toInt().coerceAtLeast(1)
+        val rows = ((maxHeight - HANDLE - if (state.lockMissing) NOTICE else 0.dp) / (ICON_SIZE + 8.dp + lines + gap)).toInt().coerceAtLeast(1)
         val pages = withSettings(places, settings, columns * rows)
         val pager = rememberPagerState { pages.size }
         // A few stand at the bottom, within reach. Full pages all begin at the same height.
@@ -433,7 +440,7 @@ private fun AllApps(state: StartState, actions: StartActions, close: () -> Unit)
     val focus = remember { FocusRequester() }
     val keyboard = LocalConfiguration.current.keyboard == Configuration.KEYBOARD_QWERTY
     LaunchedEffect(Unit) { if (keyboard) focus.requestFocus() }
-    fun opening(place: Place) = Place(place.tile, place.symbol) {
+    fun opening(place: Place) = Place(place.tile) {
         close()
         place.open()
     }
@@ -483,7 +490,7 @@ private fun withSettings(places: List<Place>, settings: Place?, perPage: Int): L
     return listOf(places.take(perPage - 1) + settings) + places.drop(perPage - 1).chunked(perPage)
 }
 
-private val ICON = 60.dp
+private val ICON_SIZE = 60.dp
 private val HANDLE = 48.dp
 private val SWIPE = 48.dp
 private val NOTICE = 88.dp
@@ -516,51 +523,16 @@ private fun Modifier.softVeil(color: Color): Modifier = if (color.alpha == 0f) t
 }
 
 @Composable
-private fun Tile(place: Place, themed: Boolean, ink: Color, veil: Color, modifier: Modifier) {
-    val touch = remember { MutableInteractionSource() }
-    Column(
-        modifier.clip(RoundedCornerShape(24.dp)).clickable(touch, null, role = Role.Button, onClick = place.open).padding(horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // Above the veil of its name.
-        PlaceIcon(place, themed, touch, Modifier.zIndex(1f))
-        Text(
-            place.tile.label,
-            Modifier.padding(top = 8.dp).softVeil(veil),
-            color = ink,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-/** Without its name, as in every dock. TalkBack reads it. */
-@Composable
-private fun DockIcon(place: Place, themed: Boolean) {
-    val touch = remember { MutableInteractionSource() }
-    PlaceIcon(place, themed, touch, Modifier.clickable(touch, null, role = Role.Button, onClick = place.open).semantics { contentDescription = place.tile.label })
-}
-
-@Composable
-private fun PlaceIcon(place: Place, themed: Boolean, touch: MutableInteractionSource, modifier: Modifier) {
-    val pressed by touch.collectIsPressedAsState()
-    val focused by touch.collectIsFocusedAsState()
-    // The icon gives way under the finger and springs back.
-    val size by animateFloatAsState(if (pressed) 0.88f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "tile")
-    val ring = if (focused) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, IconShape) else Modifier
-    val icon = modifier.size(ICON).graphicsLayer {
-        scaleX = size
-        scaleY = size
-    }.then(ring)
-    if (place.tile.icon != null) {
-        AppIconView(place.tile, themed, icon)
-    } else {
-        Box(icon.background(MaterialTheme.colorScheme.primary, IconShape), contentAlignment = Alignment.Center) {
-            Icon(painterResource(place.symbol), null, Modifier.size(30.dp), tint = MaterialTheme.colorScheme.onPrimary)
-        }
-    }
+private fun Tile(place: Place, themed: Boolean, ink: Color, veil: Color, modifier: Modifier) = AppTile(place.tile, themed, ICON_SIZE, place.open, modifier, PaddingValues(horizontal = 4.dp)) {
+    Text(
+        place.tile.label,
+        Modifier.padding(top = 8.dp).softVeil(veil),
+        color = ink,
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+    )
 }
 
 @Composable
