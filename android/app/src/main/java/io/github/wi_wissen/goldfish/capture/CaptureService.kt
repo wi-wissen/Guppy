@@ -30,6 +30,8 @@ class CaptureService : Service() {
     private val capture by lazy { graph.capture }
     private lateinit var thread: HandlerThread
     private lateinit var handler: Handler
+
+    @Volatile
     private var projection: MediaProjection? = null
     private var output: VirtualDisplay? = null
     private var reader: ImageReader? = null
@@ -94,6 +96,7 @@ class CaptureService : Service() {
         ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3).apply {
             setOnImageAvailableListener({ source ->
                 try {
+                    if (ended) return@setOnImageAvailableListener
                     val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
                     pending?.close()
                     pending = image
@@ -111,6 +114,7 @@ class CaptureService : Service() {
     // Only touched on the capture thread.
     private var pending: Image? = null
     private var waiting = false
+    private var ended = false
     private var next = 0L
 
     private fun deliver() {
@@ -126,7 +130,7 @@ class CaptureService : Service() {
         } catch (_: IllegalStateException) {
             return // the reader was closed after turning the tablet
         }
-        capture.deliver(frame)
+        if (projection != null) capture.deliver(frame)
     }
 
     /** After turning the tablet the picture needs the new size. The projection itself goes on. */
@@ -162,8 +166,15 @@ class CaptureService : Service() {
         getSystemService(DisplayManager::class.java).unregisterDisplayListener(screenChanges)
         output?.release()
         projection?.stop()
-        reader?.close()
         projection = null
+        // On its own thread: that one may just be copying a picture, and closing takes the memory away beneath it.
+        handler.post {
+            ended = true
+            pending?.close()
+            pending = null
+            reader?.close()
+            reader = null
+        }
         thread.quitSafely()
         capture.onStopped()
         super.onDestroy()
