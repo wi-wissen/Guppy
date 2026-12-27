@@ -120,11 +120,16 @@ enum class Accent { BLUE, TEAL, GREEN, YELLOW, ORANGE, RED, PINK, PURPLE, SLATE 
 class ServerConfig(val pairingKey: String, val server: String?)   // server: "r12-01", lower case
 
 data class AndroidConfig(apps: List<AndroidApp> = emptyList(), kiosk: Kiosk = Kiosk(false, emptyList()),
-                         factoryResetAccounts: List<String> = emptyList(), desktopMode: Boolean = true)
+                         factoryResetAccounts: List<String> = emptyList(), desktopMode: Boolean = true,
+                         home: HomeLayout? = null, appSets: List<AppSet> = emptyList())
 data class AndroidApp(val packageName: String, val source: AppSource, val signer: String?)
 //   signer: 64 lower-case hex digits without colons; null only for FDroid
 sealed interface AppSource { data object FDroid; data object SchoolServer; data class Https(val url: String) }
 data class Kiosk(val enabled: Boolean, val packages: List<String>)
+data class HomeLayout(val dock: List<String>, val grid: List<HomeEntry>, val allApps: Boolean)
+sealed interface HomeEntry { data class Item(val item: String); data class Folder(val name: String, val items: List<String>) }
+data class AppSet(val name: String, val items: List<String>)
+//   an item is a package name or, with "://", the address of a bookmark: compare with WebAddress.key(url)
 
 class ConfigPackage(
     val device: DeviceConfig, val admin: AdminConfig, val network: NetworkConfig?, val classroom: ClassroomConfig?,
@@ -152,6 +157,30 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `kiosk.packages` | application IDs, not twice; they need not be in `apps` (preinstalled apps are fine) |
 | `factory_reset_accounts` | Google account IDs (digits only), **not** e-mail addresses, not twice |
 | `desktop_mode` | `true` or `false` |
+| `home.dock` | at most 4 items. "Klassenraum" and "Meine Dateien" stand in front of them by themselves |
+| `home.grid` | at most 200 items or folders, in the order of the screen; pages fill by themselves |
+| `home.grid[].folder`, `.items` | name of the folder, and 1 to 60 items; no folder in a folder |
+| `home.all_apps` | `true` (default) or `false`: nothing but `dock` and `grid` can be opened, so they must not both be empty |
+| `app_sets` | at most 20 sets for a teacher to choose from |
+| `app_sets[].name`, `.items` | name of the set, and 1 to 60 items |
+
+An item is an application ID as in `kiosk.packages`, or the address of a bookmark: `http://` or `https://`, without a user
+name; `https://Anton.app` and `https://anton.app/` are the same. In `home` an item stands once, in the dock, the grid
+or one folder; in a set once, but in as many sets as the school likes. Names have at most 40 characters in one line and
+occur once, whatever their capitals. What is not installed, not allowed or no bookmark is no error: the tablet leaves it
+out, and "Geräte-Einrichtung" names it. Without `home` Guppy arranges the start screen itself.
+
+```json
+{
+  "version": 1,
+  "home": {
+    "dock": ["com.brave.browser", "https://anton.app"],
+    "grid": ["org.localsend.localsend_app", { "folder": "Mathe", "items": ["org.geogebra.android", "de.rwth_aachen.phyphox"] }],
+    "all_apps": true
+  },
+  "app_sets": [{ "name": "Klassenarbeit", "items": ["org.geogebra.android"] }]
+}
+```
 
 Android hands these strings to the FRP management agent, that is Google Play services. Google documents the
 `userId` of `people.get` with `people/me`, `people/<userId>`, "as an integer string". The app must
