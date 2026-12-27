@@ -1,0 +1,617 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.wi_wissen.goldfish.classroom
+
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.slf4j.LoggerFactory
+import java.io.IOException
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.NetworkInterface
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
+
+/**
+ * The teacher side: the devices of a room with their pictures and signs, the switches for one device or the room,
+ * the large view and the own screen on the devices. The rules are those of the app Klassenraum
+ * (goldfish-classroom, goldfish_classroom_room.py, goldfish_classroom_show_app.py).
+ */
+public class Classroom(private val settings: ClassroomSettings, private val jpeg: JpegCodec) : AutoCloseable {
+    internal constructor(settings: ClassroomSettings, jpeg: JpegCodec, loopback: Boolean, settleMillis: Long) : this(settings, jpeg) {
+        this.loopback = loopback
+        this.settleMillis = settleMillis
+    }
+
+    private val log = LoggerFactory.getLogger(Classroom::class.java)
+    private var loopback = false
+    private var settleMillis = 4000L
+    private val ssh = TeacherSsh(settings.permission)
+
+    /** Everything about the room happens on this one thread. */
+    private val loop = ScheduledThreadPoolExecutor(1) { Thread(it, "classroom").apply { isDaemon = true } }
+        .apply { removeOnCancelPolicy = true; executeExistingDelayedTasksAfterShutdownPolicy = false }
+    private val connecting = Semaphore(8)
+    private lateinit var finder: Finder
+
+    private val mutableState = MutableStateFlow(
+        ClassroomState(settings.room, rooms(settings.rooms + settings.room), webfilter = settings.webfilter, known = settings.known),
+    )
+    private val mutableEvents = MutableSharedFlow<ClassroomEvent>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    public val state: StateFlow<ClassroomState> = mutableState.asStateFlow()
+    public val events: SharedFlow<ClassroomEvent> = mutableEvents.asSharedFlow()
+
+    /** Shows this tablet's screen on the devices. */
+    public val show: ScreenShow = ScreenShow(this, jpeg, settings.ownName)
+
+    // Only on the loop.
+    private var room = settings.room
+    private var rooms = rooms(settings.rooms + settings.room)
+    private val seen = LinkedHashMap<String, Announced>()
+    internal val devices = LinkedHashMap<String, Device>()
+    private val flags = HashMap<String, HashMap<RoomSwitch, Boolean>>()
+    private val touched = HashSet<String>()
+    private var webfilter = settings.webfilter
+    private val known = LinkedHashMap<String, KnownDevice>()
+    private val views = LinkedHashSet<RemoteView>()
+    private var settled = false
+    private var overview = true
+    private var ended = false
+    private var publishDue = false
+
+    public fun start() {
+        post {
+            settings.known.filter(::usable).forEach { known[it.name] = it }
+            addAbsent()
+            finder = Finder({ device -> post { found(device) } }, { name -> post { lost(name) } }, loopback)
+            finder.start()
+            after(settleMillis) { settled = true; adopt(room) }
+            (settings.permission as? TeacherPermission.WithCertificate)?.let {
+                after(Duration.between(Instant.now(), it.validUntil).toMillis().coerceAtLeast(0), ::end)
+            }
+        }
+    }
+
+    override fun close() {
+        post { end(); if (::finder.isInitialized) finder.close() }
+        loop.shutdown()
+        loop.awaitTermination(3, TimeUnit.SECONDS)
+        loop.shutdownNow()
+        ssh.close()
+        show.shutdown()
+    }
+
+    /** The permission is over: every connection ends. */
+    private fun end() {
+        if (ended) return
+        ended = true
+        show.end()
+        views.toList().forEach(RemoteView::close)
+        for (device in devices.values) {
+            device.link?.close()
+            device.retry?.cancel(false)
+            device.data = device.data.copy(connection = Connection.UNREACHABLE, thumbnail = null)
+        }
+        publish()
+    }
+
+    /** The tablet has another network or address. */
+    public fun networkChanged(): Unit = post { if (::finder.isInitialized) finder.networkChanged() }
+
+    // --- The thread
+
+    internal fun post(block: () -> Unit) { after(0, block) }
+
+    internal fun after(millis: Long, block: () -> Unit): ScheduledFuture<*>? = try {
+        loop.schedule({ try { block() } catch (error: Exception) { log.warn("classroom", error) } }, millis, TimeUnit.MILLISECONDS)
+    } catch (_: RejectedExecutionException) {
+        null                                     // closed
+    }
+
+    private fun <T> ask(otherwise: T, block: () -> T): T = try {
+        loop.submit<T> { block() }.get(5, TimeUnit.SECONDS)
+    } catch (_: RejectedExecutionException) {
+        otherwise
+    }
+
+    /** One device of the selected room. */
+    internal inner class Device(var data: ClassroomDevice) {
+        var address: InetAddress? = null
+        var port = 0
+        var boot = ""
+        var link: Link? = null
+        var retry: ScheduledFuture<*>? = null
+        var failures = 0
+
+        /** What this tablet wants of the device alone; without an entry the switch of the room counts. */
+        val want = HashMap<RoomSwitch, Boolean>()
+
+        /** No state has come since it connected. */
+        var fresh = false
+        var signAt = 0L
+        var evaded = 0L
+
+        val name: String get() = data.name
+        val connected: Boolean get() = data.connection == Connection.CONNECTED
+
+        fun has(switch: RoomSwitch): Boolean = when (switch) {
+            RoomSwitch.Lock -> data.locked
+            is RoomSwitch.Blocked -> switch.block in data.blocks
+        }
+
+        fun tell(vararg message: Pair<String, Any?>): Boolean {
+            if (!connected) return false
+            link?.send(Message(linkedMapOf(*message)))
+            return true
+        }
+    }
+
+    // --- Finding
+
+    private fun found(device: Announced) {
+        if (ended || device.name == settings.ownName) return
+        seen[device.name] = device
+        addRoom(device.room)
+        if (device.room != room) {
+            // It moved to another room.
+            devices.remove(device.name)?.let(::drop)
+            return publish()
+        }
+        place(device, isNew = settled)
+    }
+
+    private fun addRoom(name: String) {
+        if (name !in rooms && rooms.size < MAX_ROOMS) rooms = rooms(rooms + name)
+    }
+
+    private fun place(found: Announced, isNew: Boolean) {
+        var device = devices[found.name]
+        if (device == null) {
+            if (devices.size >= MAX_DEVICES) return
+            device = Device(ClassroomDevice(found.name, found.room, found.seat))
+            devices[found.name] = device
+            if (isNew) {
+                device.data = device.data.copy(mark = Mark.NEW)
+                mutableEvents.tryEmit(ClassroomEvent.DeviceAdded(found.name))
+            }
+        } else if (device.boot.isNotEmpty() && found.boot.isNotEmpty() && device.boot != found.boot) {
+            device.data = device.data.copy(mark = Mark.RESTARTED)
+            mutableEvents.tryEmit(ClassroomEvent.DeviceRestarted(found.name))
+            // The old connection belongs to the previous start.
+            device.link?.close()
+            device.link = null
+            device.data = device.data.copy(connection = Connection.UNREACHABLE)
+        }
+        device.data = device.data.copy(seat = found.seat)
+        if (found.boot.isNotEmpty()) device.boot = found.boot
+        device.address = found.address
+        device.port = found.port
+        if (device.link == null) connect(device)
+        publish()
+    }
+
+    private fun lost(name: String) {
+        seen.remove(name)
+        val device = devices[name] ?: return
+        if (device.data.connection != Connection.ASLEEP) device.data = device.data.copy(connection = Connection.GONE)
+        device.data = device.data.copy(thumbnail = null)
+        publish()
+    }
+
+    private fun drop(device: Device) {
+        device.retry?.cancel(false)
+        device.link?.close()
+        device.link = null
+        show.removed(device)
+    }
+
+    public fun selectRoom(room: String): Unit = post {
+        if (room == this.room || !SHORT_NAME.matches(room) || ended) return@post
+        views.toList().forEach(RemoteView::close)
+        show.end()
+        devices.values.forEach(::drop)
+        devices.clear()
+        this.room = room
+        addRoom(room)
+        seen.values.filter { it.room == room }.forEach { place(it, isNew = false) }
+        addAbsent()
+        after(settleMillis) { adopt(room) }
+        publish()
+    }
+
+    // --- Connections
+
+    /** The control channel of a device: one thread reads, one writes what waits in [queue]. */
+    internal inner class Link(private val device: Device) {
+        private val queue = LinkedBlockingQueue<Message>(200)
+        @Volatile private var connection: Outgoing? = null
+        @Volatile private var closed = false
+        private val name = device.name
+        private val address = device.address!!
+        private val port = device.port
+        private val reader = Thread(::run, "classroom-$name").apply { isDaemon = true; start() }
+
+        fun send(message: Message) { if (!queue.offer(message)) close() }
+
+        fun close() {
+            closed = true
+            connection?.close()
+            reader.interrupt()
+        }
+
+        private fun run() {
+            var writer: Thread? = null
+            try {
+                connecting.acquire()
+                val opened = try { ssh.connect(name, address, port, null) } finally { connecting.release() }
+                connection = opened
+                if (closed) return
+                writer = Thread({ write(opened) }, "classroom-$name-out").apply { isDaemon = true; start() }
+                val messages = MessageReader(opened.input, MAX_THUMBNAIL)
+                var first = true
+                while (true) {
+                    val message = messages.next() ?: break
+                    if (first) post { if (device.link === this) connected(device) }
+                    first = false
+                    // A device that sends faster than the room can follow waits.
+                    while (loop.queue.size > 2000 && !closed) Thread.sleep(20)
+                    post { if (device.link === this) received(device, message) }
+                }
+            } catch (error: IOException) {
+                log.info("{}: {}", name, error.message ?: error.javaClass.simpleName)
+            } catch (_: InterruptedException) {
+            } finally {
+                writer?.interrupt()
+                connection?.close()
+                post { if (device.link === this) closed(device) }
+            }
+        }
+
+        private fun write(connection: Outgoing) {
+            try {
+                while (true) {
+                    connection.output.write(queue.take().encode())
+                    connection.output.flush()
+                }
+            } catch (_: IOException) {
+                connection.close()
+            } catch (_: InterruptedException) {
+            }
+        }
+    }
+
+    private fun connect(device: Device) {
+        if (ended || device.address == null) return
+        device.retry?.cancel(false)
+        device.retry = null
+        device.data = device.data.copy(connection = Connection.CONNECTING)
+        // The first message: whether it should take pictures at all.
+        device.link = Link(device).also { it.send(pictures()) }
+    }
+
+    private fun pictures() = Message(linkedMapOf("cmd" to "pictures", "on" to overview))
+
+    private fun connected(device: Device) {
+        device.failures = 0
+        device.fresh = true
+        device.data = device.data.copy(connection = Connection.CONNECTED)
+        publish()
+    }
+
+    private fun closed(device: Device) {
+        device.link = null
+        val data = device.data
+        val now = if (data.connection == Connection.GONE || data.connection == Connection.ASLEEP) data.connection else Connection.UNREACHABLE
+        device.data = data.copy(connection = now, thumbnail = null, sign = null, shown = null)
+        show.disconnected(device)
+        if (now != Connection.GONE) retryLater(device)
+        publish()
+    }
+
+    /**
+     * Again and again: a device that lost its power says no goodbye, and mDNS reports nothing new when it comes
+     * back, so only asking again finds it.
+     */
+    private fun retryLater(device: Device) {
+        if (ended) return
+        device.retry?.cancel(false)
+        device.failures++
+        device.retry = after(minOf(RETRY_MILLIS * device.failures, MAX_RETRY_MILLIS)) {
+            if (devices[device.name] !== device || device.link != null || device.data.connection == Connection.GONE) return@after
+            finder.resolve(device.name)
+            // Without an answer (Wi-Fi loses multicast) the last address.
+            device.retry = after(ANSWER_MILLIS) {
+                if (devices[device.name] === device && device.link == null && device.data.connection != Connection.GONE) connect(device)
+            }
+        }
+    }
+
+    /** Whether the tiles are on the screen; otherwise the devices take no pictures for them. */
+    public fun setOverviewVisible(visible: Boolean): Unit = post {
+        if (visible == overview) return@post
+        overview = visible
+        devices.values.forEach { it.link?.send(pictures()) }
+    }
+
+    // --- What the devices say
+
+    private fun received(device: Device, message: Message) {
+        val header = message.header
+        when (header["type"]) {
+            "state" -> state(device, header)
+            "frame" -> message.payload?.let(Thumbnail::read)?.let { device.data = device.data.copy(thumbnail = it) }
+            "sleep" -> device.data = device.data.copy(connection = Connection.ASLEEP, thumbnail = null)
+        }
+        publish()
+    }
+
+    private fun state(device: Device, header: Map<String, Any?>) {
+        val before = device.data
+        val first = device.fresh
+        val sign = Sign.of(header["sign"])
+        if (sign != null && before.sign == null) {
+            val age = (header["sign_age"] as? Number)?.toDouble()?.takeIf { it in 0.0..86_400.0 } ?: 0.0
+            device.signAt = now() - (age * 1000).toLong()
+        }
+        device.data = before.copy(
+            platform = if (header["platform"] == "android") "android" else "goldfish",
+            features = Feature.read(header["features"]),
+            locked = header["locked"] == true,
+            blocks = Block.entries.filterTo(linkedSetOf()) { header[it.id] == true },
+            kiosk = cleanPackages(header["kiosk"]),
+            kioskApps = (header["kiosk_apps"] as? List<*>).orEmpty().take(MAX_KIOSK_APPS).mapNotNull { entry ->
+                val app = entry as? Map<*, *>
+                cleanPackages(listOf(app?.get("package"))).firstOrNull()?.let { KioskApp(it, cleanText(app?.get("name"), 40).ifEmpty { it }) }
+            }.distinctBy { it.packageName },
+            sign = sign,
+            user = cleanText(header["user"], 64),
+            picture = PictureState.of(header["picture"]) ?: PictureState.NONE,
+            shown = ShowMode.of(header["shown"]),
+        )
+        remember(device, header["macs"])
+        val evaded = header["webfilter_closed"] as? Long ?: 0
+        if (evaded > device.evaded && !first) mutableEvents.tryEmit(ClassroomEvent.WebfilterEvaded(device.name))
+        device.evaded = evaded
+        if (sign != null && sign != before.sign && !first) mutableEvents.tryEmit(ClassroomEvent.SignRaised(device.name, device.data.seat, sign))
+        if (first) {
+            device.fresh = false
+            restore(device)
+            show.connected(device)
+        }
+        show.stateChanged(device, before.shown)
+    }
+
+    /**
+     * Puts back what the device has not but should have: it was restarted, or joined the room. A restart must not
+     * be a way out of the lock.
+     */
+    private fun restore(device: Device) {
+        val again = ArrayList<RoomSwitch>()
+        for (switch in RoomSwitch.ALL) {
+            if (switch.feature !in device.data.features) continue
+            val has = device.has(switch)
+            if (!has && (device.want[switch] ?: roomFlags()[switch] ?: false)) {
+                command(device, switch, true)
+                again += switch
+            } else if (has && device.want[switch] == null && roomFlags()[switch] != true) {
+                // Switched on before this tablet saw it: it stays so after a restart, too.
+                device.want[switch] = true
+            }
+        }
+        if (again.isNotEmpty()) mutableEvents.tryEmit(ClassroomEvent.Reapplied(device.name, again))
+    }
+
+    /** After the start the switches show what the devices have, until one is used. */
+    private fun adopt(room: String) {
+        if (room != this.room || room in touched) return
+        val connected = devices.values.filter { it.connected && !it.fresh }
+        for (switch in RoomSwitch.ALL) {
+            val able = connected.filter { switch.feature in it.data.features }
+            roomFlags()[switch] = able.isNotEmpty() && able.all { it.has(switch) }
+        }
+        publish()
+    }
+
+    private fun roomFlags() = flags.getOrPut(room) { HashMap() }
+
+    // --- The switches
+
+    /** The switch of the room: every device, also one that comes (back) later. */
+    public fun setRoom(switch: RoomSwitch, on: Boolean): Unit = post {
+        touched += room
+        roomFlags()[switch] = on
+        for (device in devices.values) {
+            device.want.remove(switch)
+            command(device, switch, on)
+        }
+        publish()
+    }
+
+    /** One device; it keeps this after a restart. */
+    public fun setDevice(name: String, switch: RoomSwitch, on: Boolean): Unit = post {
+        val device = devices[name] ?: return@post
+        device.want[switch] = on
+        command(device, switch, on)
+    }
+
+    private fun command(device: Device, switch: RoomSwitch, on: Boolean) {
+        if (switch.feature !in device.data.features) return
+        when (switch) {
+            RoomSwitch.Lock -> device.tell("cmd" to if (on) "lock" else "unlock")
+            is RoomSwitch.Blocked ->
+                if (switch.block == Block.WEBFILTER && on) {
+                    device.tell("cmd" to "webfilter", "on" to true, "settings" to webfilter.toMap())
+                } else {
+                    device.tell("cmd" to switch.block.id, "on" to on)
+                }
+        }
+    }
+
+    /** New settings, also for the devices where the filter is on. Keep them for the next start. */
+    public fun setWebfilter(settings: WebfilterSettings): Unit = post {
+        webfilter = settings
+        devices.values.filter { Block.WEBFILTER in it.data.blocks }.forEach { command(it, RoomSwitch.Blocked(Block.WEBFILTER), true) }
+        publish()
+    }
+
+    // --- Commands. names = null: every device of the room that offers it. They return whom they were sent to.
+
+    private fun tell(names: Collection<String>?, feature: Feature, vararg message: Pair<String, Any?>): List<String> = ask(emptyList()) {
+        devices.values.filter { (names == null || it.name in names) && it.connected && feature in it.data.features }
+            .filter { it.tell(*message) }.map { it.name }
+    }
+
+    public fun reboot(names: Collection<String>? = null): List<String> = tell(names, Feature.REBOOT, "cmd" to "power", "action" to "reboot")
+
+    /** Goldfish OS only. */
+    public fun powerOff(names: Collection<String>? = null): List<String> = tell(names, Feature.POWEROFF, "cmd" to "power", "action" to "poweroff")
+
+    /** Android only: the same as at the start, without a restart. */
+    public fun reset(names: Collection<String>? = null): List<String> = tell(names, Feature.RESET, "cmd" to "reset")
+
+    /** Android only: nothing but [packages] for [minutes]; none ends it. */
+    public fun kiosk(names: Collection<String>?, packages: List<String>, minutes: Int): List<String> =
+        tell(names, Feature.KIOSK, "cmd" to "kiosk", "packages" to cleanPackages(packages), "minutes" to minutes.coerceIn(KIOSK_MINUTES))
+
+    public fun clearSigns(names: Collection<String>? = null) {
+        val raised = state.value.devices.filter { it.sign != null && (names == null || it.name in names) }.map { it.name }
+        tell(raised, Feature.SIGN, "cmd" to "clear-sign")
+    }
+
+    /** Takes the mark "new" or "restarted" away. */
+    public fun clearMark(name: String): Unit = post {
+        devices[name]?.let { it.data = it.data.copy(mark = null) }
+        publish()
+    }
+
+    /** Switches devices on that are off (Wake-on-LAN); Goldfish OS only. */
+    public fun wake(names: Collection<String>? = null): List<String> {
+        val (woken, macs) = ask(emptyList<String>() to emptyList<String>()) {
+            val off = known.values.filter { it.room == room && (names == null || it.name in names) && devices[it.name]?.connected != true }
+            off.map { it.name } to off.flatMap { it.macs }
+        }
+        if (macs.isNotEmpty()) Thread({ sendMagic(macs) }, "classroom-wake").apply { isDaemon = true; start() }
+        return woken
+    }
+
+    private fun sendMagic(macs: List<String>) {
+        val targets = try {
+            NetworkInterface.getNetworkInterfaces().asSequence().filter { it.isUp && !it.isLoopback }
+                .flatMap { it.interfaceAddresses }.mapNotNull { it.broadcast }.toList()
+        } catch (_: IOException) {
+            emptyList()
+        } + InetAddress.getByAddress(ByteArray(4) { -1 })
+        try {
+            DatagramSocket().use { socket ->
+                socket.broadcast = true
+                for (mac in macs) {
+                    val packet = magicPacket(mac)
+                    for (target in targets.distinct()) {
+                        try { socket.send(DatagramPacket(packet, packet.size, target, 9)) } catch (_: IOException) { }
+                    }
+                }
+            }
+        } catch (error: IOException) {
+            log.info("Wake-on-LAN: {}", error.message)
+        }
+    }
+
+    private fun remember(device: Device, macs: Any?) {
+        val valid = (macs as? List<*>).orEmpty().filterIsInstance<String>().filter(::validMac).distinct().take(4)
+        if (valid.isEmpty() || known.size >= MAX_KNOWN && device.name !in known) return
+        known[device.name] = KnownDevice(device.name, device.data.room, device.data.seat, valid)
+    }
+
+    private fun usable(device: KnownDevice) = DEVICE_NAME.matches(device.name) && SHORT_NAME.matches(device.room) &&
+        SHORT_NAME.matches(device.seat) && device.macs.isNotEmpty() && device.macs.all(::validMac)
+
+    /** Tiles for devices that are off but can be switched on. */
+    private fun addAbsent() {
+        for (device in known.values) {
+            if (device.room != room || device.name in devices || device.name == settings.ownName) continue
+            devices[device.name] = Device(ClassroomDevice(device.name, device.room, device.seat, Connection.GONE))
+        }
+        publish()
+    }
+
+    // --- The large view
+
+    /** Opens the large view; [Classroom.setOverviewVisible] is the app's to call. */
+    public fun openView(name: String, mode: ViewMode): RemoteView {
+        clearMark(name)
+        val view = RemoteView(name, mode, jpeg, { open(name, "view ${mode.id}") }) { closed -> post { views -= closed } }
+        post { if (ended) view.close() else views += view }
+        view.start()
+        return view
+    }
+
+    /** One more connection to a device that is connected, or null. Not on the loop: it waits. */
+    internal fun open(name: String, command: String): Outgoing? {
+        val (address, port) = ask(null) {
+            devices[name]?.takeIf { it.connected && !ended }?.let { it.address!! to it.port }
+        } ?: return null
+        return ssh.connect(name, address, port, command)
+    }
+
+    // --- The state
+
+    internal fun publish() {
+        if (publishDue) return
+        publishDue = true
+        after(PUBLISH_MILLIS) { publishDue = false; publishNow() }
+        if (loop.isShutdown) publishNow()
+    }
+
+    private fun publishNow() {
+        val raised = devices.values.filter { it.connected && it.data.sign != null }.sortedWith(compareBy({ it.signAt }, { it.name }))
+        val connected = devices.values.filter { it.connected && !it.fresh }
+        mutableState.value = ClassroomState(
+            room, rooms,
+            devices.values.map { device ->
+                val order = raised.indexOf(device)
+                device.data.copy(signOrder = if (order < 0) null else order + 1, canWake = !device.connected && device.name in known)
+            }.sortedWith(SEAT_ORDER),
+            RoomSwitch.ALL.associateWith { switch ->
+                val on = roomFlags()[switch] ?: false
+                val able = connected.filter { switch.feature in it.data.features }
+                val have = able.count { it.has(switch) }
+                SwitchState(on, if (able.isEmpty() || have == (if (on) able.size else 0)) null else SwitchState.Count(have, able.size))
+            },
+            webfilter, ended, known.values.toList(),
+        )
+    }
+
+    private fun now() = System.nanoTime() / 1_000_000
+
+    internal companion object {
+        const val RETRY_MILLIS = 5000L
+        const val MAX_RETRY_MILLIS = 30_000L
+        const val ANSWER_MILLIS = 1500L
+        const val PUBLISH_MILLIS = 30L
+        const val MAX_DEVICES = 200
+        const val MAX_ROOMS = 500
+        const val MAX_KNOWN = 2000
+        private val MAC = Regex("[0-9a-f]{2}(:[0-9a-f]{2}){5}")
+
+        fun validMac(text: String) = MAC.matches(text) && text != "00:00:00:00:00:00" && text != "ff:ff:ff:ff:ff:ff"
+
+        fun magicPacket(mac: String): ByteArray {
+            val address = mac.split(":").map { it.toInt(16).toByte() }
+            return ByteArray(6) { -1 } + ByteArray(16 * 6) { address[it % 6] }
+        }
+
+        private fun rooms(names: List<String>) = names.filter(SHORT_NAME::matches).distinct().sorted()
+    }
+}
