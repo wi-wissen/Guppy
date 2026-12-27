@@ -2,6 +2,7 @@ package io.github.wi_wissen.goldfish
 
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
+import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.Wifi
 import io.github.wi_wissen.goldfish.store.AesGcmBox
@@ -32,6 +33,15 @@ class FakeDevice : DeviceControl {
         if (active) restrictions += key else restrictions -= key
     }
     override fun isRestricted(key: String) = key in restrictions
+    val rights = OwnRight.entries.toMutableSet()
+
+    /** Android takes the call and does nothing. */
+    var ignoresRights = false
+    override fun holds(right: OwnRight) = right in rights
+    override fun grantOwn(right: OwnRight) {
+        call("grant ${right.op}")
+        if (!ignoresRights) rights += right
+    }
     override fun setUserControlDisabled(packages: List<String>) = call("user_control $packages")
     override fun setFactoryResetAccounts(accounts: List<String>): FactoryResetProtection {
         call("factory_reset_accounts")

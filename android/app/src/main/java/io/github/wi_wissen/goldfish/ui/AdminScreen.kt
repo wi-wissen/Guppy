@@ -135,6 +135,8 @@ data class AdminState(
     val test: Map<TestItem, TestResult> = emptyMap(),
     val testRunning: Boolean = false,
     val server: ServerView = ServerView(),
+    /** Files that are not on a drive yet. */
+    val unsaved: Int = 0,
     /** Rights only a setup over USB or the admin can give. */
     val missing: List<MissingRight> = emptyList(),
 )
@@ -352,6 +354,7 @@ private fun DevicePage(state: AdminState, actions: AdminActions, messages: Snack
     var room by rememberSaveable(state.room) { mutableStateOf(state.room) }
     var number by rememberSaveable(state.number) { mutableStateOf(state.number) }
     var teacher by rememberSaveable(state.teacher) { mutableStateOf(state.teacher) }
+    if (!state.teacher) MissingRights(state.missing.filter { it == MissingRight.INPUT }, actions)
     Group {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             OutlinedTextField(room, { room = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.device_room)) }, singleLine = true)
@@ -574,19 +577,23 @@ private fun ServerPage(server: ServerView, actions: AdminActions) {
 }
 
 @Composable
-private fun ProtectionPage(state: AdminState, actions: AdminActions) {
-    if (state.missing.isNotEmpty()) {
-        Group {
-            state.missing.forEach { right ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { StatusRow(stringResource(right.title), stringResource(right.hint), false) }
-                    if (right.canAsk) {
-                        OutlinedButton({ actions.askRight(right) }, Modifier.padding(end = 16.dp)) { Text(stringResource(R.string.right_allow)) }
-                    }
+private fun MissingRights(rights: List<MissingRight>, actions: AdminActions) {
+    if (rights.isEmpty()) return
+    Group {
+        rights.forEach { right ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { StatusRow(stringResource(right.title), stringResource(right.hint), false) }
+                if (right.canAsk) {
+                    OutlinedButton({ actions.askRight(right) }, Modifier.padding(end = 16.dp)) { Text(stringResource(R.string.right_allow)) }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ProtectionPage(state: AdminState, actions: AdminActions) {
+    MissingRights(state.missing, actions)
     Group {
         state.rules.forEach { (text, active) -> StatusRow(stringResource(text), null, active) }
         state.settingsGaps?.let { gaps ->
@@ -669,6 +676,7 @@ private fun TestPage(state: AdminState, actions: AdminActions) {
 private fun TestItem.text(): Int = when (this) {
     TestItem.DEVICE_OWNER -> R.string.test_device_owner
     TestItem.CAPTURE -> R.string.test_capture
+    TestItem.FILES -> R.string.test_files
     TestItem.ACCESSIBILITY -> R.string.test_accessibility
     TestItem.SETTINGS -> R.string.test_settings
     TestItem.NETWORK -> R.string.test_network
@@ -703,7 +711,7 @@ private fun ManagementPage(state: AdminState, actions: AdminActions, messages: S
         }
     }
     if (resetting) {
-        ResetDialog({ resetting = false }) {
+        ResetDialog(state.unsaved, { resetting = false }) {
             resetting = false
             actions.reset()
         }
