@@ -108,7 +108,11 @@ class AdminActivity : ComponentActivity() {
             message = null
             run {
                 when (withContext(Dispatchers.Default) { graph.auth.check(password) }) {
-                    AdminAuth.Result.Ok -> open.value = true
+                    AdminAuth.Result.Ok -> {
+                        // To repair a tablet that does not open, the admin may need Android's settings.
+                        graph.kiosk.setCovered(false)
+                        open.value = true
+                    }
                     AdminAuth.Result.Wrong -> message = LoginMessage.Wrong
                     is AdminAuth.Result.Wait -> message = LoginMessage.Wait("…")
                 }
