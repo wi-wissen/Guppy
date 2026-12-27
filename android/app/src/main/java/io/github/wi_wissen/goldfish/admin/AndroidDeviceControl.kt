@@ -160,12 +160,8 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     override fun setOnlyWifi(wifi: Wifi) {
         val manager = context.getSystemService(WifiManager::class.java)
         if (!manager.isWifiEnabled) manager.isWifiEnabled = true
-        val name = "\"${wifi.ssid}\""
-        // Android 11 refuses a second entry for a network that the setup wizard has stored, because it
-        // would change the wizard's choice of the hardware address. So its own entry is changed.
-        val known = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) manager.configuredNetworks?.find { it.SSID == name } else null
-        val config = (known ?: WifiConfiguration()).apply {
-            SSID = name
+        val config = WifiConfiguration().apply {
+            SSID = "\"${wifi.ssid}\""
             hiddenSSID = wifi.hidden
             val password = wifi.password
             if (password == null) {
@@ -177,18 +173,23 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         }
         // First add, then remove: a failure must not leave the tablet without any network.
         val id = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            manager.addNetworkPrivileged(config).networkId
+            manager.addNetworkPrivileged(config).networkId.also {
+                manager.removeNonCallerConfiguredNetworks()
+                manager.callerConfiguredNetworks.filter { old -> old.networkId != it }.forEach { old -> manager.removeNetwork(old.networkId) }
+            }
         } else {
-            manager.addNetwork(config)
+            // Android 11 shows the list of networks only with access to the location, but a device owner may
+            // remove any of them. Their numbers begin at 0 with every start. It also refuses to change a
+            // network that the setup wizard stored with other settings, so that one has to go first.
+            fun removeAllBut(keep: Int) = (0 until MAX_NETWORKS).filter { it != keep }.forEach(manager::removeNetwork)
+            var added = manager.addNetwork(config)
+            if (added < 0) {
+                removeAllBut(-1)
+                added = manager.addNetwork(config)
+            }
+            added.also { if (it >= 0) removeAllBut(it) }
         }
         check(id >= 0) { "network refused" }
-        val saved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            manager.removeNonCallerConfiguredNetworks()
-            manager.callerConfiguredNetworks
-        } else {
-            manager.configuredNetworks
-        }
-        saved.filter { it.networkId != id }.forEach { manager.removeNetwork(it.networkId) }
         manager.enableNetwork(id, false)
     }
 
@@ -232,6 +233,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     override fun giveUpOwnership() = dpm.clearDeviceOwnerApp(context.packageName)
 
     private companion object {
+        const val MAX_NETWORKS = 64
         val HEX_KEY = Regex("[0-9A-Fa-f]{64}")
         val SERVICE: String =
             ComponentName(io.github.wi_wissen.goldfish.BuildConfig.APPLICATION_ID, GuppyAccessibilityService::class.java.name)
