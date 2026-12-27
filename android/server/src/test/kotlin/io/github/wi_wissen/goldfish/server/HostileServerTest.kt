@@ -85,6 +85,7 @@ class HostileServerTest {
             "{\"files\":{\"network\":{\"version\":1},\"classroom\":{\"version\":1,\"private_key\":\"x\"}}}" to ServerProblem.BAD_SETTINGS,
             "{\"files\":{\"desktop\":{\"version\":1,\"wallpaper\":\"../../x\"}}}" to ServerProblem.BAD_SETTINGS,
             "{\"files\":{\"network\":{\"version\":1,\"wifi\":{\"ssid\":x}}}}" to ServerProblem.BAD_SETTINGS,
+            "{\"files\":{\"network\":{\"version\":1},\"admin\":{\"version\":1,\"password_hash\":\"x:y\"}}}" to ServerProblem.BAD_SETTINGS,
             " ".repeat(1024 * 1024 + 1) to ServerProblem.BAD_ANSWER,
         )
         for ((body, expected) in bodies) {
@@ -95,7 +96,9 @@ class HostileServerTest {
             assertNull(result.settings)
         }
         answers(report, "settings" to "{\"files\":{\"admin\":{\"version\":1,\"password\":\"example\"},\"server\":{},\"device\":{},\"../x\":{},\"android\":{\"version\":1}}}")
-        assertEquals(setOf("android.json"), sync.run(state(), null, inventory).settings!!.files.keys.map { it.fileName }.toSet())
+        val taken = sync.run(state(), null, inventory).settings!!
+        assertEquals(setOf("android.json"), taken.files.keys.map { it.fileName }.toSet())
+        assertNull("a plain password is no hash", taken.adminPasswordHash)
     }
 
     @Test
