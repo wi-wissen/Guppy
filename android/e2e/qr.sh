@@ -25,12 +25,15 @@ except ValueError: print("?")' "$(state)" "$1"; }
 top() { sh_ dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity:' | head -1; }
 on_top() { top | grep -q "$1"; }
 # The app locks USB debugging after the setup and at every start; the hook in the debug build opens it again.
+answers() { [ -n "$(state)" ]; }
+# After a start an answer may come before the lock, and then the connection still breaks: ask whether it is over.
+locked_since_start() { [[ "$(field usb)" == "boot=$(field boot) "* ]]; }
+# reconnect [condition] [seconds]
 reconnect() {
-    answers() { [ -n "$(state)" ]; }
     sleep 12
     local try
     for try in 1 2 3; do
-        if until_ 25 answers; then
+        if until_ "${2:-25}" "${1:-answers}"; then
             timeout 30 adb root >/dev/null 2>&1; sleep 2; timeout 60 adb wait-for-device
             return
         fi
@@ -86,21 +89,26 @@ sh_ pm path $APP | grep -q package: || timeout 180 adb install -r "$GUPPY_APK_NE
 sh_ cmd appops set $APP PROJECT_MEDIA default
 sh_ cmd appops set $APP MANAGE_EXTERNAL_STORAGE default
 sh_ pm revoke $APP android.permission.WRITE_SECURE_SETTINGS
+sh_ cmd appops set $APP WRITE_SETTINGS default
+sh_ settings delete secure enabled_accessibility_services
 sh_ rm -f /sdcard/Download/qr.txt
 owner() { sh_ dpm set-device-owner "$APP/.admin.AdminReceiver" | grep -q Success; }
 if until_ 40 owner; then ok "device owner"; else bad "device owner"; exit 1; fi
 sh_ am broadcast -n $APP/.E2eReceiver --es "do" keep_usb >/dev/null
 
+KEYS=$(mktemp -d)
+ssh-keygen -q -t ed25519 -N '' -C goldfish-classroom -f "$KEYS/school"
 # What the website would put into the QR code, see docs/SETUP-PROTOCOL.md.
 sealed=$(node -e '
 const c = require("node:crypto"), z = require("node:zlib");
 const salt = c.randomBytes(16), iv = c.randomBytes(12), key = c.pbkdf2Sync("ABCDE12345", salt, 600000, 32, "sha256");
-const files = { "admin.json": JSON.stringify({ version: 1, password: "e2e-password" }) };
+const files = { "admin.json": JSON.stringify({ version: 1, password: "e2e-password" }),
+    "classroom.json": JSON.stringify({ version: 1, private_key: require("node:fs").readFileSync(process.argv[1], "utf8") }) };
 const cipher = c.createCipheriv("aes-256-gcm", key, iv).setAAD(Buffer.from("guppy-qr-1"));
 const text = z.deflateRawSync(JSON.stringify({ room: "qr", role: "pupil", files }));
 const data = Buffer.concat([cipher.update(text), cipher.final(), cipher.getAuthTag()]);
-console.log(["1", ...[salt, iv, data].map((it) => it.toString("base64url"))].join("."));')
-sh_ am broadcast -n $APP/.E2eQrReceiver --es sealed "$sealed" >/dev/null
+console.log(["1", ...[salt, iv, data].map((it) => it.toString("base64url"))].join("."));' "$KEYS/school")
+sh_ am broadcast -n $APP/.E2eQrReceiver --es sealed "$sealed" --ez knox true >/dev/null
 if until_ 30 shows "Setup code"; then ok "asks for the setup code"; else bad "asks for the setup code" "$(top)"; shot qr-0; exit 1; fi
 sh_ input keyevent BACK; sleep 1
 if on_top PolicyComplianceActivity; then ok "the back key does not leave it"; else bad "the back key does not leave it" "$(top)"; fi
@@ -109,21 +117,28 @@ type_into "Number" 03
 shot qr-1-code
 sh_ input keyevent ENTER
 if until_ 40 shows "This tablet is called qr-03"; then ok "shows the name before it is taken"; else bad "shows the name before it is taken" "$(top)"; on_screen; shot qr-1-name; exit 1; fi
+has "takes no rights before that" "$(field missing_rights)" 'project_media.*manage_external_storage'
 tap "Correct"
-if until_ 40 shows "Open setting"; then ok "asks for the access to all files"; else bad "asks for the access to all files" "$(top)"; on_screen; shot qr-2; exit 1; fi
-has "not finished without it" "$(field finished)" False
-shot qr-2-files
-tap "Open setting"
-until_ 20 shows "Allow access to manage all files"
-shot qr-3-android
+if until_ 40 shows "Turn on remote control"; then ok "asks for the switch of the remote control"; else bad "asks for the switch of the remote control" "$(top)"; on_screen; shot qr-2; exit 1; fi
+has "Guppy gave itself its three rights" "$(field missing_rights)" '^\[\]$'
+has "but not the one that needs USB" "$(field secure_settings)" '^False$'
+has "not finished before the answer" "$(field finished)" False
+shot qr-2-help
 # Before the finish: the first reset begins as soon as the page has closed.
 adb shell "echo secret > /sdcard/Download/qr.txt"
 has "a download is there" "$(sh_ "ls /sdcard/Download/qr.txt")" '^/sdcard/Download/qr.txt$'
-tap "Allow access to manage all files"
-sh_ input keyevent BACK
+tap "Open"
+until_ 20 shows "Guppy: remote control"
+shot qr-3-list
+tap "Guppy: remote control"
+until_ 20 shows "Use Guppy: remote control"
+tap "Use Guppy: remote control"
+until_ 20 shows "Allow"
+shot qr-4-question
+tap "Allow"
 finished() { [ "$(field finished)" = True ]; }
 reconnect # the finish locks USB debugging at once
-if until_ 60 finished; then ok "finishes by itself on the way back"; else bad "finishes by itself on the way back" "$(top)"; shot qr-4; exit 1; fi
+if until_ 60 finished; then ok "comes back and finishes by itself"; else bad "comes back and finishes by itself" "$(top)"; shot qr-4; exit 1; fi
 reconnect
 has "name of the tablet" "$(field name)" '^qr-03$'
 gone() { ! on_top PolicyComplianceActivity; }
@@ -139,4 +154,28 @@ has "and deleted a download" "$(sh_ "ls /sdcard/Download/qr.txt")" 'No such file
 if until_ 30 on_top HomeActivity; then ok "start screen in front"; else bad "start screen in front" "$(top)"; fi
 echo "      $(state)"
 sleep 2; shot qr-5-start
+
+# Lines of a Python test count as checks of this one.
+helped() {
+    adb forward tcp:47100 tcp:47100 >/dev/null
+    local out; out=$(timeout 300 python3 "$(dirname "$0")/classroom.py" "$KEYS/school" qr-03 "$APP" help 2>&1) || true
+    printf '%s\n' "$out"
+    passed=$((passed + $(grep -c '^ok ' <<<"$out"))); failed=$((failed + $(grep -c '^FAIL ' <<<"$out")))
+    grep -q '^ok .*it is back' <<<"$out" || bad "the test of the remote control got to its end" "${out: -400}"
+}
+say "Watching and remote control after the QR setup"
+helped
+
+say "The same after a restart, with a right that got lost"
+sh_ cmd appops set $APP PROJECT_MEDIA default
+timeout 60 adb reboot
+sleep 15; timeout 300 adb wait-for-device
+booted() { [ "$(sh_ getprop sys.boot_completed)" = 1 ]; }
+until_ 240 booted
+reconnect locked_since_start 60
+if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
+has "Guppy repaired its rights" "$(field missing_rights)" '^\[\]$'
+helped
+crash=$(sh_ logcat -d -b crash -v brief)
+if grep -q wi_wissen <<<"$crash"; then bad "the app has not crashed"; grep -m1 -B8 -A25 wi_wissen <<<"$crash" | cut -c1-200; else ok "the app has not crashed"; fi
 complete=yes
