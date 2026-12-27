@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.graph
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,7 +51,7 @@ class NoticeListener : NotificationListenerService(), NoticeSource {
     }
 
     override fun onNotificationPosted(posted: StatusBarNotification) {
-        if (!notices.isAllowed(posted.packageName)) return
+        if (!notices.isAllowed(posted.packageName)) return holdBack(posted)
         val importance = importance(posted)
         val notice = if (importance >= NotificationManager.IMPORTANCE_LOW) read(posted) else null
         if (notice == null) return notices.remove(posted.key)
@@ -58,6 +59,18 @@ class NoticeListener : NotificationListenerService(), NoticeSource {
         val again = flags and Notification.FLAG_ONLY_ALERT_ONCE != 0 && notices.list.value.any { it.key == notice.key }
         val quiet = flags and Notification.FLAG_ONGOING_EVENT != 0 || again
         notices.post(notice, alert = importance >= NotificationManager.IMPORTANCE_DEFAULT && !quiet)
+    }
+
+    /**
+     * Before Android 13 nobody can take the notifications from an app. Those nobody sees do no harm, but with the
+     * status bar closed Android opens the page of a full-screen one at once, above everything. So that is closed again.
+     */
+    private fun holdBack(posted: StatusBarNotification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU || posted.notification.fullScreenIntent == null) return
+        val app = posted.packageName
+        if (notices.mayComeForward(app, posted.notification.category) || graph.catalog.isPartOfAndroid(app) || app in graph.catalog.clocks()) return
+        GuppyAccessibilityService.instance.value?.sendBack(app)
+        remove(posted.key)
     }
 
     override fun onNotificationRemoved(removed: StatusBarNotification) = notices.remove(removed.key)
@@ -101,7 +114,7 @@ class NoticeListener : NotificationListenerService(), NoticeSource {
             .map { (at, action) -> Notice.Action(at, action.title.toString().take(MOST_LETTERS)) }
         return Notice(
             posted.key, posted.packageName, title.take(MOST_LETTERS), text.take(MOST_LETTERS), posted.postTime, actions.take(MOST_ACTIONS),
-            opens = notification.contentIntent != null,
+            opens = notification.contentIntent != null, stays = !posted.isClearable,
         )
     }
 

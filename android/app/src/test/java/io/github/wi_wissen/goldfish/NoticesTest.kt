@@ -42,6 +42,14 @@ class NoticesTest {
         Notice(key, app, "Anna", text, at, listOf(Notice.Action(1, "Answer")), opens = true)
 
     @Test
+    fun `only allowed apps, calls and alarms may open a page of their own`() = runTest {
+        val notices = notices()
+        assertEquals(listOf(true, false, true, true), listOf("org.chat" to null, "org.game" to "msg", "org.game" to "call", "org.game" to "alarm").map { (app, kind) -> notices.mayComeForward(app, kind) })
+        notices.follow(settings("teacher"))
+        assertTrue("a teacher's tablet is as Android has it", notices.mayComeForward("org.game", null))
+    }
+
+    @Test
     fun `only apps the school allows get a card, a sound and a place in the list`() = runTest {
         val notices = notices()
         notices.post(notice("a", "org.game"), alert = true)
@@ -139,6 +147,28 @@ class NoticesTest {
         runCurrent()
         assertEquals(listOf("press a 1", "open a", "remove a"), calls)
         assertEquals(emptyList<Notice>(), notices.list.value)
+    }
+
+    @Test
+    fun `all at once goes what the list shows, but nothing that is going on`() = runTest {
+        val notices = notices()
+        val removed = mutableListOf<String>()
+        notices.source = object : NoticeSource {
+            override fun open(key: String) = Unit
+            override fun press(key: String, action: Int) = Unit
+            override fun remove(key: String) { removed += key }
+        }
+        listOf(notice("a"), notice("b"), notice("going on").copy(stays = true)).forEach { notices.post(it, alert = false) }
+        screen.value = ScreenRule(kiosk = setOf("org.game"))
+        runCurrent()
+        notices.dismissAll()
+        assertEquals("the kiosk hides them", emptyList<String>(), removed)
+        screen.value = ScreenRule()
+        runCurrent()
+        notices.dismissAll()
+        runCurrent()
+        assertEquals(setOf("a", "b"), removed.toSet())
+        assertEquals(listOf("going on"), notices.list.value.map { it.key })
     }
 
     @Test

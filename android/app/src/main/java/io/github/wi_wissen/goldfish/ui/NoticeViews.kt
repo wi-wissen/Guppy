@@ -57,7 +57,8 @@ fun NoticeList(notices: List<Notice>, app: (String) -> NoticeApp, actions: Notic
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         notices.forEach { notice ->
             key(notice.key) {
-                Away(notice, actions, stringResource(R.string.notice_remove), Modifier) { Content(notice, app(notice.app), actions, raised = false) }
+                val content = @Composable { Content(notice, app(notice.app), actions, raised = false) }
+                if (notice.stays) content() else Away(notice, actions, stringResource(R.string.notice_remove), Modifier, content)
             }
         }
     }

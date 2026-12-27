@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish.apps
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.net.Uri
@@ -100,6 +101,13 @@ class AppCatalog(private val context: Context) {
 
     /** Whoever can set an alarm or a timer: without the right to notify they would stay silent. */
     fun clocks(): Set<String> = listOf(AlarmClock.ACTION_SET_ALARM, AlarmClock.ACTION_SET_TIMER).flatMap { query(Intent(it)) }.toSet()
+
+    /** The telephone, a clock of the maker. */
+    fun isPartOfAndroid(packageName: String): Boolean = try {
+        packages.getApplicationInfo(packageName, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
 
     /** Every app that has a start page, also those that are not offered. */
     fun allApps(): List<String> = query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it != context.packageName }

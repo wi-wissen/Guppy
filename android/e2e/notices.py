@@ -33,7 +33,9 @@ public class Main extends Activity {
       PendingIntent open = PendingIntent.getActivity(c, 1, new Intent(c, Main.class).putExtra("from", "note"), flags);
       Notification.Builder b = new Notification.Builder(c, "c" + level).setSmallIcon(android.R.drawable.stat_sys_download)
         .setContentTitle("Class 7b").setContentText(i.getStringExtra("text")).setContentIntent(open).setAutoCancel(true)
-        .setOnlyAlertOnce(i.getBooleanExtra("quiet", false));
+        .setOnlyAlertOnce(i.getBooleanExtra("quiet", false)).setCategory(i.getStringExtra("kind"));
+      if (i.getBooleanExtra("full", false))
+        b.setFullScreenIntent(PendingIntent.getActivity(c, 2, new Intent(c, Main.class).putExtra("from", "full"), flags), true);
       for (String which : new String[]{"Accept", "Decline"})
         b.addAction(new Notification.Action.Builder(null, which, PendingIntent.getBroadcast(c, which.hashCode(), new Intent(c, Pressed.class).putExtra("which", which), flags)).build());
       m.notify(i.getIntExtra("id", 1), b.build());
@@ -58,6 +60,7 @@ def app(package, label):
     with open(f"{at}/AndroidManifest.xml", "w", encoding="utf-8") as f:
         f.write(f"""<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}">
             <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34" /><uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+            <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
             <application android:label="{label}"><activity android:name="org.example.notes.Main" android:exported="true" android:launchMode="singleTop">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>
             <receiver android:name="org.example.notes.Main$Post" android:exported="true" /><receiver android:name="org.example.notes.Main$Pressed" android:exported="false" />
@@ -173,6 +176,22 @@ post("above")
 check("a card comes in another app too", until(lambda: card("above"), 10), there())
 check("and lies above it", until(lambda: lies_on_top(before), 8), "nothing has changed")
 shot("notices-card-above-app")
+shell("input keyevent KEYCODE_HOME")
+
+say("A page nobody asked for")
+shell(f"monkey -p {CHAT} -c android.intent.category.LAUNCHER 1")
+until(lambda: on_top(CHAT), 15)
+shell("logcat -c")
+post("full", GAME, "--ez full true --ei id 8")
+time.sleep(6)
+opened = "opened from full" in log()
+print("      Android opened the page of the other app:", opened)
+if API >= 33:
+    check("an app that is not allowed cannot open a page", not opened, log())
+check("the app from before is in front", on_top(CHAT))
+if API < 33:
+    post("call", GAME, "--ez full true --es kind call --ei id 9")
+    check("a call may", until(lambda: on_top(GAME), 10) and not time.sleep(3) and on_top(GAME))
 shell("input keyevent KEYCODE_HOME")
 
 say("Where nothing may lie above")
