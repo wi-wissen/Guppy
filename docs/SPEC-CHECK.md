@@ -17,8 +17,9 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `qr.sh`, `
 
 1. ✗ **Signierte Version.** Der dauerhafte Schlüssel, `android/signer.sha256` und jede Veröffentlichung fehlen. Ohne sie gibt es
    keine Abnahme von Etappe 0, keine Updates der App, keinen QR-Code und keinen Antrag bei Google. Nur der Maintainer kann das.
-2. ○ **Lehrertablet auf Android.** Die Logik ist gegen Goldfish OS getestet, die Oberfläche nur als Bild. Kein Test öffnet die
-   Klassenraum-Seite auf einem Android oder zeigt von dort den eigenen Bildschirm.
+2. ○ **Lehrertablet auf Android.** `teacher.py` bedient die Klassenraum-Seite im Emulator mit einem Gerät von Goldfish OS: finden,
+   sperren, ansehen, steuern, Bildschirm zeigen. Fehler: Schnell getippte Buchstaben kommen doppelt an, an Strang A gemeldet.
+   Nicht auf Android geprüft sind Webfilter, Kiosk, Zurücksetzen und Zeichen von der Lehrerseite aus.
 3. ✗ **Hinweis „Fernansicht aktiv“ am Monitor.** Er steht nur auf dem Tablet, auch wenn der Monitor beobachtet wird. An Strang A gemeldet.
 4. ○ **Desktop-Modus.** Kein Test auf Android, auch nicht für Sperre und Abdeckung am Monitor. Mit `desktop_mode: false` fehlt
    dort die Sperre. An Strang A gemeldet.
@@ -38,7 +39,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `qr.sh`, `
 | --- | --- | --- |
 | Vergisst alles bei jedem Start | ✓ | `run.sh` „Restart“, `ResetTest` |
 | Läuft ohne Server | ✓ | `run.sh`, ganz ohne Server; `school.py` „keeps its settings“ bei ausgeschaltetem Server |
-| Eine App, zwei Rollen | ✓ | `SetupTest`, `PolicyTest`; Lehrerrolle nicht im Emulator |
+| Eine App, zwei Rollen | ✓ | `SetupTest`, `PolicyTest`; `run.sh` als Schüler, `teacher.py` als Lehrer |
 | Dasselbe Protokoll, derselbe Schulschlüssel | ✓ | `LinkInteropTest`, `RfbInteropTest` gegen den Python-Code von Goldfish OS |
 | „Fernansicht aktiv“, „Fernsteuerung aktiv“ | ✓ | `classroom.py` (Hinweis liegt über allem), `PupilTest`; am Monitor ✗ |
 | Eingaben vollständig prüfen | ✓ | `UntrustedBytesTest`, `shared/config-fixtures`, `scripts/crosscheck-config.py` |
@@ -113,9 +114,9 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `qr.sh`, `
 | Bildschirm der Lehrkraft: Fenster | ○ | `PupilServiceTest`, Bild der Ansicht |
 | Neu starten aus dem Klassenraum | ○ | `PupilServiceTest` |
 | Sperren enden beim Neustart | ○ | `BlocksTest`; im Emulator nicht über einen Neustart geprüft |
-| Lehrertablet: Übersicht, große Ansicht, alle Schalter, Bild zeigen | ○ | `ClassroomTest`, `GoldfishDeviceTest`; siehe oben, Nr. 2 |
+| Lehrertablet: Übersicht, große Ansicht, alle Schalter, Bild zeigen | ○ | `teacher.py`, `ClassroomTest`, `GoldfishDeviceTest`; siehe oben, Nr. 2 |
 | Zertifikat bis Mitternacht für andere Tablets | ✓ | `school.py`, `ClassroomTest`; die Klassenraum-Seite bleibt danach offen, an Strang A gemeldet |
-| Lehrertablet verlangt Bildschirmsperre, wird nicht geleert | ✓ | `PupilTest`, `SetupTest`, `ResetTest` |
+| Lehrertablet verlangt Bildschirmsperre, wird nicht geleert | ✓ | `teacher.py` „the screen lock cannot be taken away“, `PupilTest`, `SetupTest`, `ResetTest` |
 
 ## Meine Dateien
 
