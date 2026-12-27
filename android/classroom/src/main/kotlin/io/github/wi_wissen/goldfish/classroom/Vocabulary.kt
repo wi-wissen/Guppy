@@ -166,3 +166,17 @@ internal const val MAX_PACKAGE_NAME = 223
 /** One line for people out of a text from the network. */
 internal fun cleanText(value: Any?, max: Int): String =
     if (value !is String) "" else value.filterNot { it.isISOControl() || it.category == CharCategory.FORMAT || it.category == CharCategory.LINE_SEPARATOR || it.category == CharCategory.PARAGRAPH_SEPARATOR }.trim().take(max)
+
+/** Why a block in force does not hold completely: "incomplete" in the state of a tablet. */
+public enum class Gap(public val id: String) {
+    /** The app for files of Android could not be stopped. */
+    FILES("files"),
+
+    /** Something a newer tablet knows. */
+    OTHER("other");
+
+    internal companion object {
+        fun read(value: Any?): Set<Gap> = (value as? List<*>).orEmpty().take(8).filterIsInstance<String>()
+            .mapTo(linkedSetOf()) { id -> entries.firstOrNull { it.id == id } ?: OTHER }
+    }
+}

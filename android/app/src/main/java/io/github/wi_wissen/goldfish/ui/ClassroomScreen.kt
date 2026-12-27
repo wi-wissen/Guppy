@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish.ui
 
+import android.content.res.Resources
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -98,6 +100,7 @@ import io.github.wi_wissen.goldfish.classroom.ClassroomDevice
 import io.github.wi_wissen.goldfish.classroom.ClassroomState
 import io.github.wi_wissen.goldfish.classroom.Connection
 import io.github.wi_wissen.goldfish.classroom.Feature
+import io.github.wi_wissen.goldfish.classroom.Gap
 import io.github.wi_wissen.goldfish.classroom.Mark
 import io.github.wi_wissen.goldfish.classroom.PictureState
 import io.github.wi_wissen.goldfish.classroom.Restriction
@@ -132,6 +135,17 @@ private enum class Question(val title: Int, val text: Int, val button: Int, val 
     RESET(R.string.ask_reset, R.string.ask_reset_text, R.string.start_reset, Feature.RESET),
     POWER_OFF(R.string.ask_poweroff, R.string.ask_unsaved, R.string.poweroff, Feature.POWEROFF),
 }
+
+private val Gap.text: Int get() = when (this) {
+    Gap.FILES -> R.string.gap_files
+    Gap.OTHER -> R.string.gap_other
+}
+
+@Composable
+private fun Set<Gap>.text(): String = map { stringResource(it.text) }.joinToString()
+
+/** For a message outside of Compose. */
+fun Set<Gap>.text(resources: Resources): String = joinToString { resources.getString(it.text) }
 
 /** What a dialog is about: one device, or null for the whole room. */
 private class Asked(val question: Question, val device: String?)
@@ -376,6 +390,9 @@ private fun DeviceTile(
                             }
                         }
                     }
+                }
+                if (device.gaps.isNotEmpty()) {
+                    Icon(Icons.Filled.Warning, device.gaps.text(), Modifier.padding(end = 4.dp).size(20.dp), tint = MaterialTheme.colorScheme.error)
                 }
                 if (device.locked) Icon(Icons.Filled.Lock, stringResource(R.string.device_locked), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
                 DeviceMenu(device, actions, ask, kiosk)
