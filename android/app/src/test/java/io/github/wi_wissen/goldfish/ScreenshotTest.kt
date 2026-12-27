@@ -3,13 +3,24 @@ package io.github.wi_wissen.goldfish
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import io.github.wi_wissen.goldfish.ui.PageProblem
+import io.github.wi_wissen.goldfish.ui.WebAppActions
+import io.github.wi_wissen.goldfish.ui.WebAppScreen
+import io.github.wi_wissen.goldfish.ui.WebAppState
+import io.github.wi_wissen.goldfish.webapp.IconPicture
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.classroom.ShowMode
@@ -100,6 +111,8 @@ class ScreenshotTest {
         return StartTile("org.example.${label.lowercase()}", label, bitmap.asImageBitmap())
     }
 
+    private fun website(name: String, url: String) = StartTile(url, name, IconPicture.letter(name, url).asImageBitmap())
+
     private val start = StartState(
         deviceName = "r204-07",
         time = "09:41",
@@ -108,7 +121,7 @@ class ScreenshotTest {
             tile("LocalSend", 0xFF009688.toInt()), tile("Chrome", 0xFF3B78E7.toInt()), tile("GeoGebra", 0xFF6557D2.toInt()),
             tile("Collabora Office", 0xFF5C2983.toInt()), tile("Kamera", 0xFF455A64.toInt()), tile("Rechner", 0xFF2E7D32.toInt()),
         ),
-        bookmarks = listOf(StartTile("https://a", "Schulwebsite", null), StartTile("https://b", "LernSax", null)),
+        bookmarks = listOf(website("Schulwebsite", "https://a"), website("LernSax", "https://b"), website("ANTON", "https://anton.app/")),
     )
 
     private val admin = AdminState(
@@ -301,4 +314,21 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = PORTRAIT)
     fun adminPortrait() = page(AdminSection.DEVICE, "admin-device-portrait")
+
+    private val website = WebAppState("ANTON", IconPicture.letter("ANTON", "https://anton.app/").asImageBitmap())
+
+    private fun website(name: String, state: WebAppState) = shot(name) {
+        WebAppScreen(state, WebAppActions()) { modifier -> Box(modifier.background(Color.White)) }
+    }
+
+    @Test fun webApp() = website("web-app", website.copy(progress = 0.4f))
+    @Test @Config(qualifiers = TABLET_DARK) fun webAppFiltered() = website("web-app-filtered-dark", website.copy(problem = PageProblem.FILTERED))
+    @Test @Config(qualifiers = PORTRAIT) fun webAppOffline() = website("web-app-offline-portrait", website.copy(problem = PageProblem.OFFLINE))
+    @Test fun webAppSignIn() = website("web-app-sign-in", website.copy(asking = "plan.schule.example"))
+
+    @Test fun webAppNote() = shot("web-app-note") {
+        val messages = remember { SnackbarHostState() }
+        LaunchedEffect(Unit) { messages.showSnackbar("video.example.org gehört nicht zu ANTON.", duration = SnackbarDuration.Indefinite) }
+        WebAppScreen(website, WebAppActions(), messages) { modifier -> Box(modifier.background(Color.White)) }
+    }
 }

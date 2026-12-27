@@ -4,6 +4,7 @@ import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.ConfigResult
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.config.Problem
+import io.github.wi_wissen.goldfish.webapp.StartPages
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -33,8 +34,12 @@ class ConfigEditor(private val store: ConfigStore) {
         put("wifi", wifi)
     }
 
-    fun setKiosk(enabled: Boolean, packages: List<String>): List<Problem> = change(ConfigFile.ANDROID) {
-        put("kiosk", JSONObject().put("enabled", enabled).put("packages", JSONArray(packages)))
+    /** [entries]: packages of apps and addresses of websites. */
+    fun setKiosk(enabled: Boolean, entries: List<String>): List<Problem> = change(ConfigFile.ANDROID) {
+        val (addresses, packages) = entries.partition(StartPages::isAddress)
+        val kiosk = JSONObject().put("enabled", enabled).put("packages", JSONArray(packages))
+        if (addresses.isNotEmpty()) kiosk.put("web_apps", JSONArray(addresses))
+        put("kiosk", kiosk)
     }
 
     private fun change(file: ConfigFile, edit: JSONObject.() -> Unit): List<Problem> {

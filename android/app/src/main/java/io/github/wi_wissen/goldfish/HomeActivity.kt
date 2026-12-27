@@ -30,6 +30,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.config.Style
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.kiosk.isPinned
@@ -98,7 +99,7 @@ open class HomeActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.files.look, graph.server.teacherPass), changes()) { reset, _, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.files.look, graph.server.teacherPass, graph.icons.version), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest {
                         if (graph.state.finished && !isHome && !onMonitor) {
                             graph.showHome()
@@ -184,7 +185,7 @@ open class HomeActivity : ComponentActivity() {
 
     private val actions = StartActions(
         openApp = { if (!graph.catalog.open(it, options())) failed() },
-        openPage = { if (!graph.catalog.openPage(it, options())) failed() },
+        openPage = { if (!openPage(it)) failed() },
         reset = { graph.reset.start() },
         admin = ::openAdmin,
         desktop = { graph.desktop.choose(it) },
@@ -192,6 +193,13 @@ open class HomeActivity : ComponentActivity() {
         files = { startActivity(Intent(this, FilesActivity::class.java)) },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
     )
+
+    private fun openPage(url: String): Boolean {
+        val page = graph.startPages().find { it.url == url } ?: return false
+        if (page.inBrowser) return graph.catalog.openPage(url, options())
+        startActivity(graph.windows.intent(page, dark = schoolStyle()?.let { it == Style.DARK }), options())
+        return true
+    }
 
     /** A window of its own in the desktop mode, otherwise as always. */
     private fun options(): Bundle? {
@@ -261,7 +269,9 @@ open class HomeActivity : ComponentActivity() {
                 time = clockTime(this@HomeActivity),
                 date = longDate(),
                 apps = apps.map { app -> StartTile(app.packageName, app.label, icon(app.packageName) { app.icon.toBitmap(ICON, ICON) }) },
-                bookmarks = if (kiosk != null) emptyList() else settings.desktop?.bookmarks.orEmpty().map { StartTile(it.url, it.title, null) },
+                bookmarks = graph.startPages().map { page ->
+                    StartTile(page.url, page.name, icon("${page.url} ${page.name} ${graph.icons.version.value}") { graph.icons.bitmap(page) })
+                },
                 kiosk = kiosk != null,
                 kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
                 lockMissing = teacher && !graph.control.isScreenLockSet,

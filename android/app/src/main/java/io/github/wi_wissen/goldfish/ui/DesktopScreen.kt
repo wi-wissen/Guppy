@@ -105,8 +105,12 @@ private fun DesktopIcon(tile: StartTile, onClick: () -> Unit) {
         Modifier.width(120.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(48.dp).background(Brand.DeepNavy.copy(alpha = 0.6f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_web), null, tint = Brand.Amber)
+        if (tile.icon != null) {
+            Image(tile.icon, null, Modifier.size(48.dp))
+        } else {
+            Box(Modifier.size(48.dp).background(Brand.DeepNavy.copy(alpha = 0.6f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_web), null, tint = Brand.Amber)
+            }
         }
         Text(
             tile.label,

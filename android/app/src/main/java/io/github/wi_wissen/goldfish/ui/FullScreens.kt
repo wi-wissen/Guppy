@@ -72,7 +72,7 @@ private fun FullScreen(@DrawableRes picture: Int, title: String, text: String, b
 @Composable
 fun CoverScreen(state: ResetState.Running) {
     val text = when (state.step) {
-        ResetStepId.APPS, null -> R.string.cover_apps
+        ResetStepId.APPS, ResetStepId.WEB_APPS, null -> R.string.cover_apps
         ResetStepId.STORAGE -> R.string.cover_storage
         else -> R.string.cover_settings
     }

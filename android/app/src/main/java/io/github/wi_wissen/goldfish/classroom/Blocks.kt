@@ -143,6 +143,8 @@ class Blocks(
     private fun webfilter(on: Boolean, settings: WebfilterSettings?): Boolean {
         val policy = if (on) ChromePolicy.of(settings ?: WebfilterSettings.DEFAULT) else null
         control.setAppPolicy(CHROME, policy?.let(::values).orEmpty())
+        // The windows of websites read the lists here, and a newer WebView obeys them by itself as well.
+        control.setAppPolicy(ownPackage, policy?.let { mapOf(WEBVIEW + "URLBlocklist" to it.urlBlocklist, WEBVIEW + "URLAllowlist" to it.urlAllowlist) }.orEmpty())
         val others = browsers().filter { it != CHROME && it != ownPackage }
         val refused = control.setSuspended(others, on)
         check(refused.isEmpty() || !on) { "a browser without filter" }
@@ -167,6 +169,8 @@ class Blocks(
         private const val LOOK_MS = 10_000L
         private const val AGAIN_MS = 500L
         const val CHROME = "com.android.chrome"
+        /** In front of the names of Chrome's policies when they are for WebView inside another app. */
+        const val WEBVIEW = "com.android.browser:"
         const val LOCALSEND = "org.localsend.localsend_app"
     }
 }
