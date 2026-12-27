@@ -260,6 +260,32 @@ class ClassroomTest {
     }
 
     @Test
+    fun `lifted by one teacher and locked by another while a tablet is away, it is locked`() {
+        for ((round, liftsFirst) in listOf(true, false).withIndex()) {
+            val seat = "1$round"
+            val pupil = Pupil(seat, locked = true)
+            val lifts = teacher(settle = 700)
+            val locks = teacher(settle = 700)
+            for (it in listOf(lifts, locks)) it.device(pupil.name, "seen") { data -> data.connection == Connection.CONNECTED && data.locked }
+            Thread.sleep(800) // both have settled
+            pupil.close()
+            listOf(lifts, locks).forEach { it.waitUntilAway(pupil.name) }
+            lifts.setRoom(RoomSwitch.Lock, false)
+            locks.setRoom(RoomSwitch.Lock, true)
+            val (early, late) = if (liftsFirst) lifts to locks else locks to lifts
+            late.selectRoom("other") // it finds the tablet a moment later
+            val back = Pupil(seat, locked = true)
+            early.device(pupil.name, "back") { it.connection == Connection.CONNECTED && it.platform == "android" }
+            Thread.sleep(500)
+            late.selectRoom(room)
+            late.device(pupil.name, "back") { it.connection == Connection.CONNECTED && it.platform == "android" }
+            Thread.sleep(1500)
+            assertTrue("lifting app first: $liftsFirst, ${back.device.calls}", back.service.state.value.locked)
+            listOf(lifts, locks).forEach { it.device(pupil.name, "locked") { data -> data.locked } }
+        }
+    }
+
+    @Test
     fun `switched on again while a tablet is away stays on`() {
         val pupil = Pupil("01")
         val teacher = teacher(settle = 700)
