@@ -250,6 +250,21 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         return before
     }
 
+    override val canSetAids: Boolean
+        get() = context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+
+    override val fontScale: Float get() = Settings.System.getFloat(context.contentResolver, Settings.System.FONT_SCALE, 1f)
+
+    override fun setFontScale(scale: Float) {
+        check(Settings.System.putFloat(context.contentResolver, Settings.System.FONT_SCALE, scale)) { "not stored" }
+    }
+
+    override val isMagnificationOn: Boolean get() = Settings.Secure.getInt(context.contentResolver, MAGNIFICATION, 0) == 1
+
+    override fun setMagnification(on: Boolean) {
+        check(Settings.Secure.putInt(context.contentResolver, MAGNIFICATION, if (on) 1 else 0)) { "not stored" }
+    }
+
     override fun hideFullScreenNotice() {
         // The name is not part of Android's public API; Android itself writes this once somebody has touched "Got it".
         check(Settings.Secure.putString(context.contentResolver, "immersive_mode_confirmations", "confirmed"))
@@ -346,6 +361,9 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     private companion object {
         const val VPN_TIMEOUT_MS = 15_000L
         const val HOLDS_MS = 1_500L
+
+        /** The name is not part of the public API. */
+        const val MAGNIFICATION = "accessibility_display_magnification_enabled"
         const val MAX_NETWORKS = 64
         val HEX_KEY = Regex("[0-9A-Fa-f]{64}")
         val SERVICE: String =

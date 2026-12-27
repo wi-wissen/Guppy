@@ -3,6 +3,7 @@
     <string name="app_name" translatable="false">Guppy</string>
     <string name="admin_title">Device setup</string>
     <string name="admin_receiver_description">Manages this tablet for the school.</string>
+    <string name="settings_closed">The settings are only open for admins</string>
     <string name="accessibility_label">Guppy: remote control</string>
     <string name="accessibility_summary">Lets the teacher help on this tablet</string>
     <string name="accessibility_description">Guppy uses this service for the remote control by the teacher and for pictures of the screen in the classroom overview. The tablet always shows when someone is watching.</string>

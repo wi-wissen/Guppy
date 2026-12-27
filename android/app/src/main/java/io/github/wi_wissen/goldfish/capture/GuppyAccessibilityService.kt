@@ -6,6 +6,8 @@ import android.hardware.display.DisplayManager
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
+import android.widget.Toast
+import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.desktop.monitors
@@ -18,7 +20,7 @@ import kotlin.coroutines.resume
 
 /**
  * Remote control, single pictures of the screen, and the note "Fernansicht aktiv" above every app. It asks for
- * no events.
+ * no events but the opening of Android's settings, which are closed for pupils.
  */
 class GuppyAccessibilityService : AccessibilityService() {
     val injector = InputInjector(this)
@@ -26,10 +28,21 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         overlay = overlay ?: ClassroomOverlay(this, graph)
+        serviceInfo = serviceInfo.apply {
+            packageNames = arrayOf(graph.catalog.settingsPackage(), "com.google.android.permissioncontroller", "com.android.permissioncontroller")
+        }
         current.value = this
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    /** Only the settings of Android are reported here, see `res/xml/accessibility_service.xml`. */
+    override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        if (!graph.settingsGuard.leadsAway || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val name = event.className?.toString().orEmpty()
+        // The app for permissions is needed by other apps; only its overview of the security belongs to the settings.
+        if (event.packageName?.endsWith("permissioncontroller") == true && "safetycenter" !in name) return
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        Toast.makeText(this, R.string.settings_closed, Toast.LENGTH_LONG).show()
+    }
 
     override fun onInterrupt() = Unit
 

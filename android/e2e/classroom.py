@@ -22,6 +22,7 @@ KEY, DEVICE, TEST_APP = sys.argv[1:4]
 CRASH = sys.argv[4:] == ["crash"]
 MONITOR = sys.argv[4:] == ["monitor"]
 APP = "io.github.wi_wissen.goldfish"
+NOWHERE = "10.0.2.2:9"  # a light page that says that nobody answers
 
 
 def check(name, good, detail=""):
@@ -158,6 +159,33 @@ class View:
             self.write(struct.pack(">BBHI", 4, down, 0, keysym))
 
 
+class Follower(View):
+    """A view that is told when the picture gets another size, as the pages of the teachers are."""
+
+    def __init__(self):
+        super().__init__()
+        self.sizes = [(self.width, self.height)]
+        self.write(struct.pack(">BBHii", 2, 0, 2, 0, -223))
+        self.ended = ""
+        threading.Thread(target=self.follow, daemon=True).start()
+
+    def follow(self):
+        try:
+            while True:
+                self.write(struct.pack(">BBHHHH", 3, 0, 0, 0, self.width, self.height))
+                _, count = struct.unpack(">xBH", self.exact(4))
+                for _ in range(count):
+                    _, _, w, h, encoding = struct.unpack(">HHHHi", self.exact(12))
+                    if encoding == -223:
+                        self.width, self.height = w, h
+                    else:
+                        self.exact(w * h * 4)
+                        if self.sizes[-1] != (self.width, self.height):
+                            self.sizes.append((self.width, self.height))  # with a picture in it
+        except (ValueError, OSError) as e:
+            self.ended = str(e)
+
+
 def show(seconds):
     """The teacher's screen, all orange, as an RFB server over the SSH connection."""
     process = ssh("view show")
@@ -262,17 +290,21 @@ def monitor():
         shell("settings delete global overlay_display_devices")
         check("the monitor is unplugged", until(lambda: not displays()) and until(lambda: {o[0] for o in overlays()} <= {"0"}), overlays())
         check("the tablet is still locked", until(held))
+        check("an open view is back on the tablet", until(lambda: follower.sizes[-1] == tablet, 15) and not follower.ended, (follower.sizes, follower.ended))
+        follower.process.kill()
         control.send(cmd="unlock")
         check("and opens", until(lambda: not inside("locked_page")))
 
     control.send(cmd="pictures", on=True)
     check("without a monitor the note is on the tablet", until(lambda: [o for o in overlays() if o[0] == "0"]), overlays())
+    follower = Follower()
+    tablet = follower.sizes[0]
     shell("cmd uimode night no; settings put global overlay_display_devices 1280x720/160")
     if not check("a monitor is there", until(displays), shell("dumpsys display | grep DisplayInfo")):
         return
     number = max(displays(), key=int)
     time.sleep(3)
-    shell(f"am start --display {number} -a android.settings.SETTINGS")
+    shell(f"am start --display {number} -a android.intent.action.VIEW -d http://{NOWHERE}/ -p {TEST_APP}")
     check("an app is open on it", until(light, 30), seen)
     if not until(lambda: re.search(rf"\b{number}: ", shell(f"am broadcast -n {APP}/.E2eReceiver --es do windows"))):
         # Seen on Android 11 with the simulated monitor.
@@ -291,6 +323,7 @@ def monitor():
         sizes.append((view.width, view.height))
         return sizes[-1] == (1280, 720)
 
+    check("an open view changes to the monitor by itself", until(lambda: follower.sizes[-1] == (1280, 720), 15), (follower.sizes, follower.ended))
     check("the teacher sees the monitor", until(sees_monitor, 10), (sizes, shell(f"am broadcast -n {APP}/.E2eReceiver --es do windows")))
 
     control.send(cmd="lock")
@@ -321,7 +354,7 @@ def monitor():
     check("the cover of a reset is on the monitor", until(lambda: there(1280, 600), 15), overlays())
     check("until the reset has ended", until(lambda: not inside("resetting") and not there(1280, 600), 120), overlays())
 
-    shell(f"am start --display {number} -a android.settings.SETTINGS")
+    shell(f"am start --display {number} -a android.intent.action.VIEW -d http://{NOWHERE}/ -p {TEST_APP}")
     control.send(cmd="lock")
     check("locked once more", until(lambda: there(1280, 600)) and until(lambda: inside("lock_task") == 1), overlays())
     unplug()
@@ -468,8 +501,8 @@ size = shell("wm size").split()[-1]
 check(f"large view in full size ({view.width}x{view.height}, screen {size})",
       sorted((view.width, view.height)) == sorted(int(part) for part in size.split("x")))
 check("with a picture", until(lambda: view.frame() > 5, 15))
-shell("am start -a android.settings.SETTINGS")
-check("settings are open", until(lambda: not on_top(APP)))
+shell(f"monkey -p {TEST_APP} -c android.intent.category.LAUNCHER 1")
+check("an app is open", until(lambda: not on_top(APP)))
 view.key(0xFFEB)
 check("the Windows key leads home", until(lambda: on_top("HomeActivity")))
 time.sleep(1)
