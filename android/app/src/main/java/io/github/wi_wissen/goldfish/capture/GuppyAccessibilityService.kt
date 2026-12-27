@@ -34,15 +34,6 @@ class GuppyAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         overlay = overlay ?: ClassroomOverlay(this, graph)
         current.value = this
-        for (name in listOf("com.google.android.permissioncontroller", "com.android.permissioncontroller")) try {
-            val info = packageManager.getPackageInfo(name, android.content.pm.PackageManager.GET_ACTIVITIES)
-            info.activities?.forEach { android.util.Log.w("GuppyTrial", "label ${it.name} = ${it.loadLabel(packageManager)}") }
-            val r = packageManager.getResourcesForApplication(name)
-            for (key in listOf("safety_center_dashboard_page_title", "default_apps", "app_permission_manager", "app_permissions", "app_name", "privacy_dashboard_title", "permission_history_title", "unused_apps", "special_app_access")) {
-                val id = r.getIdentifier(key, "string", "com.android.permissioncontroller").takeIf { it != 0 } ?: r.getIdentifier(key, "string", name)
-                android.util.Log.w("GuppyTrial", "string $key = ${if (id == 0) null else r.getString(id)}")
-            }
-        } catch (e: Exception) { android.util.Log.w("GuppyTrial", "$name: $e") }
     }
 
     /**

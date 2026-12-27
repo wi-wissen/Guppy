@@ -39,10 +39,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [35, 36]
+        api: [30, 33, 35, 36]
     env:
       GUPPY_API: ${{ matrix.api }}
-      GUPPY_TRIAL: settings
+      GUPPY_TRIAL: german
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
       GUPPY_APK_NEXT: ${{ github.workspace }}/apk/guppy-next.apk
       GUPPY_OUT: ${{ github.workspace }}/e2e-out

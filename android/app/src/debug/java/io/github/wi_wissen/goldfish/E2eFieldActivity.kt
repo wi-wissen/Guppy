@@ -26,7 +26,6 @@ class E2eFieldActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         sent = ""
-        if (intent.hasExtra("ask")) requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 1)
         clicks = 0
         if (intent.hasExtra("ask")) requestPermissions(arrayOf(Manifest.permission.CAMERA), 1)
         setContent {
