@@ -1,22 +1,35 @@
-name: GitHub Releases as a source
+name: Android 17, does it stay up
 on:
   push:
     branches: [claude/web-tmp-starts]
 permissions:
   contents: read
 jobs:
-  look:
+  boot:
+    name: ${{ matrix.image }} ${{ matrix.ram }} ${{ matrix.gpu }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "android-37.0;google_apis", ram: 4096, gpu: swiftshader_indirect }
+          - { image: "android-37.0;google_apis", ram: 8192, gpu: swiftshader_indirect }
+          - { image: "android-37.0;google_apis", ram: 6144, gpu: swangle }
+          - { image: "android-37.2;google_apis", ram: 8192, gpu: swiftshader_indirect }
+          - { image: "android-37.0;default", ram: 4096, gpu: swiftshader_indirect }
+          - { image: "android-37.0;google_atd", ram: 4096, gpu: swiftshader_indirect }
+          - { image: "android-37.1;google_apis_ps16k", ram: 6144, gpu: swiftshader_indirect }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: |
-          java tmp/Releases.java https://github.com/brave/brave-browser/releases/latest/download/Bravearm64Universal.apk
-          git clone -q https://github.com/Slion/Fulguris /tmp/f && cd /tmp/f
-          git log -5 --format='%h %ad %s' --date=short; git log --since=2025-12-27 --oneline | wc -l; du -sh --exclude=.git .
-          find . -name '*.kt' -o -name '*.java' | xargs cat | wc -l
-          grep -rlE "RestrictionsManager|APP_RESTRICTIONS" --include=*.kt --include=*.java --include=*.xml . | head
-          grep -rlE "shouldInterceptRequest|AdBlock|HostsFile|incognito" --include=*.kt --include=*.java . | head -40
-          cat LICENSE* | head -5; git submodule status; ls
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: ./tmp/a17_boot.sh "system-images;$IMAGE;x86_64" "$RAM" "$GPU"
+        env:
+          IMAGE: ${{ matrix.image }}
+          RAM: ${{ matrix.ram }}
+          GPU: ${{ matrix.gpu }}
