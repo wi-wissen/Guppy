@@ -161,7 +161,8 @@ hasnot "without its content" "$answer" 'e2e room"|e2e-password'
 has "finish refuses it" "$(finish)" 'result=2.*invalid_file'
 echo '{"version": 1, "room": "e2e", "number": "01"}' | send device.json
 echo '{"version": 1, "wifi": {"ssid": "AndroidWifi", "password": ""}}' | send network.json
-printf '{"version": 1, "kiosk": {"enabled": false, "packages": ["%s"]}}' "$VICTIM" | send android.json
+# Without "apps" the ten apps of the standard list would come from the internet in the middle of the test.
+printf '{"version": 1, "apps": [], "kiosk": {"enabled": false, "packages": ["%s"]}}' "$VICTIM" | send android.json
 ssh-keygen -q -t ed25519 -N '' -C goldfish-classroom -f "$KEYS/school"
 python3 -c 'import json,sys; print(json.dumps({"version": 1, "private_key": open(sys.argv[1]).read()}))' "$KEYS/school" | send classroom.json
 echo '{"version": 1, "services": [{"name": "E2E", "drives": [{"name": "E2E", "url": "dav://10.0.2.2:8765/", "personal": true}]}]}' | send netdrives.json

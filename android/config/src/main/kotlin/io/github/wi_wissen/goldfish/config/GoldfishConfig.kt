@@ -171,7 +171,7 @@ public object GoldfishConfig {
 
     /** Apps from the school server without server.json. */
     private fun checkServerSources(root: Node.Obj): List<Problem> =
-        (root.entries["apps"] as? Node.Arr)?.items.orEmpty()
+        listOf("apps", "add").flatMap { (root.entries[it] as? Node.Arr)?.items.orEmpty() }
             .mapNotNull { (it as? Node.Obj)?.entries?.get("source") }
             .filter { it is Node.Str && it.value == "server" }
             .take(MAX_PROBLEMS)

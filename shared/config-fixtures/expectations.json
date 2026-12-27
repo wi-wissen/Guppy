@@ -1532,8 +1532,8 @@
         {
           "line": 9,
           "code": "value",
-          "en": "Guppy updates itself; leave it out of \"apps\".",
-          "de": "Guppy aktualisiert sich selbst und gehört nicht in \"apps\"."
+          "en": "Guppy updates itself; leave it out of the list.",
+          "de": "Guppy aktualisiert sich selbst und gehört nicht in die Liste."
         },
         {
           "line": 14,
@@ -2347,6 +2347,78 @@
           "code": "value",
           "en": "\"\" is too long: at most 200 characters for the name, 10000 for a text and 1000 entries in a list.",
           "de": "\"\" ist zu lang: höchstens 200 Zeichen für den Namen, 10000 für einen Text und 1000 Einträge in einer Liste."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "valid/android-add.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "valid/android-remove.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-add-and-apps.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 4,
+          "code": "value",
+          "en": "\"add\" changes the standard list, \"apps\" replaces it: use one or the other.",
+          "de": "\"add\" ändert die Standardliste, \"apps\" ersetzt sie: Nur eines von beiden geht."
+        },
+        {
+          "line": 5,
+          "code": "value",
+          "en": "\"remove\" changes the standard list, \"apps\" replaces it: use one or the other.",
+          "de": "\"remove\" ändert die Standardliste, \"apps\" ersetzt sie: Nur eines von beiden geht."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-add-remove.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 5,
+          "code": "duplicate",
+          "en": "the app \"org.example.app\" is listed twice.",
+          "de": "die App \"org.example.app\" steht doppelt in der Liste."
+        },
+        {
+          "line": 6,
+          "code": "value",
+          "en": "Guppy updates itself; leave it out of the list.",
+          "de": "Guppy aktualisiert sich selbst und gehört nicht in die Liste."
+        },
+        {
+          "line": 9,
+          "code": "value",
+          "en": "\"recorder\" is not in the standard list (there are: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend).",
+          "de": "\"recorder\" steht nicht in der Standardliste (es gibt: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend)."
+        },
+        {
+          "line": 11,
+          "code": "duplicate",
+          "en": "\"music\" is listed twice.",
+          "de": "\"music\" steht doppelt in der Liste."
+        },
+        {
+          "line": 12,
+          "code": "type",
+          "en": "\"3\" must be a text in quotation marks.",
+          "de": "\"3\" muss ein Text in Anführungszeichen sein."
         }
       ],
       "goldfish": "none"
