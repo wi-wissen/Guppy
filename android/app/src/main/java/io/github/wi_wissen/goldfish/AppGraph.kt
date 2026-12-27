@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish
 
 import android.Manifest
+import android.app.ActivityOptions
 import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
@@ -12,6 +13,7 @@ import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
 import android.util.Log
+import android.view.Display
 import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.PolicyManager
@@ -314,9 +316,17 @@ class AppGraph(
         if (covers && GuppyAccessibilityService.instance.value == null) desktop.showOnMonitor()
     }
 
-    fun focusHome() = context.startActivity(
-        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-    )
+    /** On the tablet itself: while somebody works at a monitor, Android would try it there and refuse. */
+    fun focusHome() {
+        try {
+            context.startActivity(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle(),
+            )
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "start screen refused: ${e.javaClass.simpleName}")
+        }
+    }
 
     /**
      * The lock page is a page of the home screen, so the home key leads to it and not past it. When it

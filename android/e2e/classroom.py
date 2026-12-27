@@ -258,6 +258,13 @@ def monitor():
     def covered():
         return bool(there(1280, 600)) and max(pixel()) < 110
 
+    def unplug():
+        shell("settings delete global overlay_display_devices")
+        check("the monitor is unplugged", until(lambda: not displays()) and until(lambda: {o[0] for o in overlays()} <= {"0"}), overlays())
+        check("the tablet is still locked", until(held))
+        control.send(cmd="unlock")
+        check("and opens", until(lambda: not inside("locked_page")))
+
     control.send(cmd="pictures", on=True)
     check("without a monitor the note is on the tablet", until(lambda: [o for o in overlays() if o[0] == "0"]), overlays())
     shell("cmd uimode night no; settings put global overlay_display_devices 1280x720/160")
@@ -267,6 +274,12 @@ def monitor():
     time.sleep(3)
     shell(f"am start --display {number} -a android.settings.SETTINGS")
     check("an app is open on it", until(light, 30), seen)
+    if not until(lambda: re.search(rf"\b{number}: ", shell(f"am broadcast -n {APP}/.E2eReceiver --es do windows"))):
+        # Seen on Android 11 with the simulated monitor.
+        print("note  Android hides this monitor from accessibility services: no note, cover or picture of it tested")
+        control.send(cmd="lock")
+        check("the tablet is locked while the focus is on the monitor", until(held) and until(lambda: inside("lock_task") == 1))
+        return unplug()
     check("\"Fernansicht aktiv\" is on the monitor too", until(lambda: there(50, 20)), overlays())
     check("and covers nothing else", not there(1280, 600), overlays())
     view = View()
@@ -275,7 +288,7 @@ def monitor():
     view.process.kill()
 
     control.send(cmd="lock")
-    check("the lock covers the monitor", until(covered) and until(held), overlays())
+    check("the lock covers the monitor", until(covered) and until(held) and until(lambda: inside("lock_task") == 1), overlays())
     looks = []
     for _ in range(6):
         looks.append([size for display, *size in overlays() if display == number])
@@ -304,12 +317,8 @@ def monitor():
 
     shell(f"am start --display {number} -a android.settings.SETTINGS")
     control.send(cmd="lock")
-    check("locked once more", until(lambda: there(1280, 600)), overlays())
-    shell("settings delete global overlay_display_devices")
-    check("the monitor is unplugged", until(lambda: not displays()) and until(lambda: {o[0] for o in overlays()} <= {"0"}), overlays())
-    check("the tablet is still locked", until(held))
-    control.send(cmd="unlock")
-    check("and opens", until(lambda: not inside("locked_page")))
+    check("locked once more", until(lambda: there(1280, 600)) and until(lambda: inside("lock_task") == 1), overlays())
+    unplug()
 
 
 if MONITOR:
