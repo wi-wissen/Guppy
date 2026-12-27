@@ -63,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -74,6 +75,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -168,7 +170,15 @@ private fun Found(open: Boolean, there: Boolean, state: StartState, all: List<Pl
     val focus = remember { FocusRequester() }
     // With a keyboard one types at once. The one on the screen would cover half of the apps, it comes with a touch.
     val keyboard = LocalConfiguration.current.keyboard == Configuration.KEYBOARD_QWERTY
-    LaunchedEffect(open) { if (open && keyboard) focus.requestFocus() }
+    val manager = LocalFocusManager.current
+    var typing by remember { mutableStateOf(false) }
+    LaunchedEffect(open) {
+        when {
+            open && keyboard -> focus.requestFocus()
+            // The page stays there unseen. Its search must not keep the keyboard on the screen.
+            !open && typing -> manager.clearFocus()
+        }
+    }
     val grid = rememberLazyGridState()
     LaunchedEffect(there) {
         if (there) return@LaunchedEffect
@@ -184,7 +194,7 @@ private fun Found(open: Boolean, there: Boolean, state: StartState, all: List<Pl
         TextField(
             search,
             { search = it },
-            Modifier.padding(horizontal = 24.dp).widthIn(max = 480.dp).fillMaxWidth().focusRequester(focus),
+            Modifier.padding(horizontal = 24.dp).widthIn(max = 480.dp).fillMaxWidth().focusRequester(focus).onFocusChanged { typing = it.isFocused },
             placeholder = { Text(stringResource(R.string.desktop_search)) },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
             singleLine = true,
