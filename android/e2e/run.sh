@@ -361,6 +361,8 @@ sh_ input keyevent HOME; check "it is back" until_ 10 strip 1
 sh_ input keyevent --longpress POWER; sleep 2
 check "none under Android's power menu" until_ 5 strip 0
 sh_ input keyevent BACK; sleep 1; sh_ input keyevent HOME
+# On some images it is Google's assistant. After the lock page Guppy would lead back to it.
+check "it is back when that has gone" until_ 20 strip 1
 do_ lock >/dev/null; until_ 20 on_top HomeActivity; check "none over the lock page" until_ 10 strip 0
 do_ unlock >/dev/null; check "it is back after the lock page" until_ 15 strip 1
 do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null; check "none in the kiosk" until_ 15 strip 0
