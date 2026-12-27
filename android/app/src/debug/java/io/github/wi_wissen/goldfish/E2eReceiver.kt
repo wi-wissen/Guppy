@@ -38,6 +38,11 @@ class E2eReceiver : BroadcastReceiver() {
             "keep_usb" -> prefs(graph.context).edit().putBoolean("keep_usb", true).commit()
             "state" -> return state(graph)
             "open_usb" -> return graph.policies.openUsb().toString() // stays open when the app starts again
+            "recorded" -> return graph.capture.last?.let { frame -> // in eighths, as screen.py writes down what arrives
+                listOf(1, 4, 7).flatMap { x -> listOf(1, 4, 7).map { y -> x to y } }.joinToString { (x, y) ->
+                    "$x,$y=%06x".format(frame.pixels[frame.height * y / 8 * frame.width + frame.width * x / 8] and 0xffffff)
+                }
+            } ?: "nothing"
             "network" -> return NetworkCheck.run()
             "capture" -> return graph.capture.probe().toString()
             "windows" -> return GuppyAccessibilityService.instance.value?.run {

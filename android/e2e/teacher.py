@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 import time
 
-from tablet import (APP, OUT, Picture, Teacher, check, close, end, find, give_up, nodes, on_top, own_address, reset_done, said, say, school_key,
+from tablet import (APP, OUT, Picture, Teacher, check, close, end, find, give_up, hook, nodes, on_top, own_address, reset_done, said, say, school_key,
                     sees, set_up, shell, shot, tap, until)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -214,7 +214,17 @@ if check("the picture arrives", until(lambda: shown().get("pictures", 0) > 0, 30
     check("and it is the tablet's screen", until(same, 15), shown())
     pictures = shown()["pictures"]
     shell("input keyevent HOME")
-    if not check("also outside the app", until(lambda: shown()["pictures"] > pictures and same(), 15), shown()):
+    if not check("also outside the app", until(lambda: shown()["pictures"] > pictures and same(), 15), (pictures, shown())):
+        # Where does the newest picture stay: at Android, at the recording, or on the way?
+        now = Picture()
+        print("on the screen: " + ", ".join(f"{x},{y}=" + "%02x%02x%02x" % now.at(now.width * x // 8, now.height * y // 8)
+                                            for x in (1, 4, 7) for y in (1, 4, 7)))
+        print("recorded:      " + hook("recorded"))
+        shot("teacher-5-stands-still")
+        shell("cmd statusbar expand-notifications")
+        time.sleep(4)
+        print("after another change:", shown(), hook("recorded"))
+        shell("cmd statusbar collapse")
         print(shell("dumpsys activity activities | grep ResumedActivity; dumpsys media_projection; "
                     f"logcat -d -v time --pid=$(pidof {APP}) | tail -30"), log_of_device())
     shot("teacher-5-showing")
