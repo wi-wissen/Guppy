@@ -35,7 +35,7 @@ def join():
 def networks():
     return shell("ip -4 -o addr show; dumpsys connectivity | grep -m1 'Active default network'; "
                  "dumpsys connectivity | grep -oE 'NetworkAgentInfo.*|InterfaceName: [a-z0-9]*' | cut -c1-260 | head -12; ip rule | head -40; "
-                 f"logcat -d -v time --pid=$(pidof {APP}) | grep -iE 'mdns|classroom|r900' | tail -30")
+                 f"logcat -d -v time --pid=$(pidof {APP}) | grep -iE 'mdns|classroom|r900|Guppy' | tail -30")
 
 
 folder = tempfile.mkdtemp()

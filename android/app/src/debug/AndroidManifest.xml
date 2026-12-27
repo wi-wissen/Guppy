@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- For two_networks.py: in the emulator the network of the school is the mobile one, and Android gives a mobile
+         network that it does not prefer only to apps with this right. A Wi-Fi is free for all. -->
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+
     <application android:networkSecurityConfig="@xml/e2e_network">
         <!-- For android/e2e/run.sh. Not part of any release. -->
         <receiver
