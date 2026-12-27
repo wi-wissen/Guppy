@@ -168,7 +168,8 @@ ways_in()
 
 def drive():
     """files.py is a server and the checks of a drive in one."""
-    done = subprocess.run([sys.executable, f"{HERE}/files.py"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900).stdout
+    done = subprocess.run([sys.executable, f"{HERE}/files.py"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900,
+                          env={**os.environ, "GUPPY_AFTER_START": "school_is_mobile"}).stdout
     bad = [line for line in done.splitlines() if line.startswith("FAIL") or "Error" in line]
     return done.count("\nok  ") > 10 and not bad, done[-1500:]
 

@@ -6,6 +6,7 @@
 Prints "ok" and "FAIL" lines as run.sh does. Only the standard library is needed.
 """
 import hashlib
+import os
 import re
 import shutil
 import subprocess
@@ -156,6 +157,8 @@ if check("sign-in", answer == "ok", answer):
         tablet.adb("kill-server")
         until(lambda: tablet.state().get("finished"), 60)
     tablet.root()
+    if "GUPPY_AFTER_START" in os.environ:
+        hook(os.environ["GUPPY_AFTER_START"])  # what two_networks.py has set is lost with the app
     check("the app dies in the middle, and the tablet is emptied all the same", fresh() and is_clean(), tablet.state())
     answer = hook("sign_in", f"--es user {USER} --es password {PASSWORD}")
     check("the next one signs in", answer == "ok", answer)
@@ -251,6 +254,8 @@ if check("sign-in", answer == "ok", answer):
         back = until(lambda: tablet.state().get("lock_task") is not None, 60)
     check("it starts again by itself", back)
     tablet.root()
+    if "GUPPY_AFTER_START" in os.environ:
+        hook(os.environ["GUPPY_AFTER_START"])  # what two_networks.py has set is lost with the app
     for at in range(1, 13):
         with open(f"{tablet.OUT}/06-died-{at:02}.png", "wb") as f:
             f.write(tablet.adb("exec-out", f"cat /data/local/tmp/died/{at}.png", raw=True))
