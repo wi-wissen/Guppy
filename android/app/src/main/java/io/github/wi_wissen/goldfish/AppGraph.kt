@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.database.ContentObserver
+import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
 import android.os.SystemClock
@@ -279,10 +280,19 @@ class AppGraph(
     private fun isNewDay() = state.finished && state.resetsAtBoot && !state.policiesPending &&
         state.lastResetBoot == bootCount() && reset.status.value is ResetState.Idle && newDay.isDue()
 
-    /** An extra: without it the tablet is emptied when the screen goes on. So Android may take its time. */
+    /**
+     * An extra: without it the tablet is emptied when the screen goes on. From Android 12 on an exact alarm needs a
+     * right of its own, but an inexact one comes within the hour, later only while Android saves power. Before, Android
+     * promises nothing for inexact ones, and exact ones need no right.
+     */
     private fun waitForMidnight() {
         val alarm = PendingIntent.getBroadcast(context, 0, Intent(context, NewDayReceiver::class.java), PendingIntent.FLAG_IMMUTABLE)
-        context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, newDay.next(), alarm)
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, newDay.next(), alarm)
+        } else {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, newDay.next(), alarm)
+        }
     }
 
     /** Once per process, as soon as the configuration is readable. Called from every entry point. */

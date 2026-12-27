@@ -55,7 +55,7 @@ Die App ist Device Owner und Startbildschirm des Tablets. Diese Teile entstehen 
 4. Hintergrundbild, Helligkeit, Lautstärke und WLAN gehen auf die Vorgabe der Schule zurück.
 5. Die Abdeckung verschwindet, der Startbildschirm erscheint.
 
-Derselbe Ablauf startet auch ohne Neustart: über „Zurücksetzen“ auf dem Startbildschirm und aus dem Klassenraum. Die App selbst und ihre Konfiguration bleiben erhalten.
+Derselbe Ablauf startet auch ohne Neustart: über „Zurücksetzen“ auf dem Startbildschirm und aus dem Klassenraum. Auf Schülertablets beginnt außerdem mit jedem neuen Tag eine neue Sitzung: Ein benutztes Tablet wird nachts bei ausgeschaltetem Bildschirm geleert, spätestens hinter der Abdeckung, wenn es am nächsten Tag jemand einschaltet. Solange jemand daran arbeitet, passiert nichts. Die App selbst und ihre Konfiguration bleiben erhalten.
 
 ### Schutz
 
