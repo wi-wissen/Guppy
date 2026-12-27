@@ -169,6 +169,10 @@ class Follower(View):
         self.ended = ""
         threading.Thread(target=self.follow, daemon=True).start()
 
+    def shows(self, size):
+        """In full or in half: over a slow connection the tablet halves the picture."""
+        return self.sizes[-1] in (size, (size[0] // 2, size[1] // 2))
+
     def follow(self):
         try:
             while True:
@@ -290,7 +294,7 @@ def monitor():
         shell("settings delete global overlay_display_devices")
         check("the monitor is unplugged", until(lambda: not displays()) and until(lambda: {o[0] for o in overlays()} <= {"0"}), overlays())
         check("the tablet is still locked", until(held))
-        check("an open view is back on the tablet", until(lambda: follower.sizes[-1] == tablet, 15) and not follower.ended, (follower.sizes, follower.ended))
+        check("an open view is back on the tablet", until(lambda: follower.shows(tablet), 15) and not follower.ended, (follower.sizes, follower.ended))
         follower.process.kill()
         control.send(cmd="unlock")
         check("and opens", until(lambda: not inside("locked_page")))
@@ -305,7 +309,10 @@ def monitor():
     number = max(displays(), key=int)
     time.sleep(3)
     shell(f"am start --display {number} -a android.intent.action.VIEW -d http://{NOWHERE}/ -p {TEST_APP}")
-    check("an app is open on it", until(light, 30), seen)
+    if not check("an app is open on it", until(light, 30), seen):
+        for line in shell("dumpsys activity activities | grep -E 'Display #|ResumedActivity|mFocusedApp'; dumpsys window windows | grep -E 'Window #|mDisplayId|mDimAmount|dimAmount|mHasSurface=true';"
+                          "cmd uimode night; settings get system font_scale").splitlines()[:80]:
+            print("      | " + line.strip()[:200])
     if not until(lambda: re.search(rf"\b{number}: ", shell(f"am broadcast -n {APP}/.E2eReceiver --es do windows"))):
         # Seen on Android 11 with the simulated monitor.
         print("note  Android hides this monitor from accessibility services: no note, cover or picture of it tested")
@@ -323,7 +330,7 @@ def monitor():
         sizes.append((view.width, view.height))
         return sizes[-1] == (1280, 720)
 
-    check("an open view changes to the monitor by itself", until(lambda: follower.sizes[-1] == (1280, 720), 15), (follower.sizes, follower.ended))
+    check("an open view changes to the monitor by itself", until(lambda: follower.shows((1280, 720)), 15), (follower.sizes, follower.ended))
     check("the teacher sees the monitor", until(sees_monitor, 10), (sizes, shell(f"am broadcast -n {APP}/.E2eReceiver --es do windows")))
 
     control.send(cmd="lock")
