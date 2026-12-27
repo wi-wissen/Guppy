@@ -53,6 +53,9 @@ private fun InetAddress.isIn(other: InetAddress, prefix: Int): Boolean {
 class SchoolSockets(context: Context) : SocketFactory() {
     private val connectivity = context.applicationContext.getSystemService(ConnectivityManager::class.java)
 
+    /** What the network of a school can be. Only a test changes it: in the emulator that one is mobile. */
+    internal var transports = listOf(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.TRANSPORT_ETHERNET)
+
     @Suppress("DEPRECATION") // the alternative is a callback that lives as long as the app
     private fun ways(): List<Way<Network>> {
         val preferred = connectivity.activeNetwork
@@ -65,7 +68,7 @@ class SchoolSockets(context: Context) : SocketFactory() {
             } catch (_: SocketException) {
                 emptyList()
             }
-            val local = can.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || can.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+            val local = transports.any(can::hasTransport)
             Way(network, addresses, local, network == preferred)
         }
     }
@@ -79,14 +82,13 @@ class SchoolSockets(context: Context) : SocketFactory() {
         }
     }
 
-    /** Names of the school are often known in its own network only. */
-    fun lookup(host: String): List<InetAddress> = try {
-        InetAddress.getAllByName(host).toList()
-    } catch (e: UnknownHostException) {
-        ways().filter { it.local && !it.preferred }.firstNotNullOfOrNull { way ->
-            try { way.network.getAllByName(host).toList() } catch (_: UnknownHostException) { null }
-        } ?: throw e
-    }
+    /**
+     * The addresses of a server from the school's configuration. Its name is often known in the network of the school
+     * only, so that one is asked first when Android would ask another.
+     */
+    fun lookup(host: String): List<InetAddress> = ways().filter { it.local && !it.preferred }.firstNotNullOfOrNull { way ->
+        try { way.network.getAllByName(host).toList() } catch (_: UnknownHostException) { null }
+    } ?: InetAddress.getAllByName(host).toList()
 
     private inner class Choosing : Socket(Proxy.NO_PROXY) {
         override fun connect(endpoint: SocketAddress, timeout: Int) {

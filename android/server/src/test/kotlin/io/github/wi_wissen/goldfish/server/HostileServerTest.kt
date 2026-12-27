@@ -90,15 +90,26 @@ class HostileServerTest {
             override fun createSocket(host: InetAddress, port: Int): Socket = createSocket()
             override fun createSocket(host: InetAddress, port: Int, from: InetAddress?, fromPort: Int): Socket = createSocket()
         }
-        val sync = ServerSync(DeviceIdentity("abc", "r1-1"), none) { listOf(FoundServer("x-1", listOf(ADDRESS), setOf("server"))) }
+        val sync = ServerSync(DeviceIdentity("abc", "r1-1"), Connections(none)) { listOf(FoundServer("x-1", listOf(ADDRESS), setOf("server"))) }
         assertEquals(ServerProblem.UNREACHABLE, problem { sync.inspect(ADDRESS) })
         assertEquals(1, asked)
         assertEquals(ServerProblem.UNREACHABLE, sync.run(state(), null, inventory).problem?.problem)
         assertTrue(asked > 1)
         val before = asked
-        assertEquals(ServerProblem.UNREACHABLE, problem { SchoolAccount(state().pairing!!, none).signIn("a", "b".toCharArray()) })
+        assertEquals(ServerProblem.UNREACHABLE, problem { SchoolAccount(state().pairing!!, Connections(none)).signIn("a", "b".toCharArray()) })
         assertTrue(asked > before)
         assertEquals(emptyList<String>(), requests)
+    }
+
+    @Test
+    fun namesAreLookedUpWhereTheAppSays() {
+        val names = ArrayList<String>()
+        val school = Connections(lookup = { names += it; listOf(InetAddress.getByName(ADDRESS)) })
+        assertEquals(fingerprint, ServerSync(DeviceIdentity("abc", "r1-1"), school) { emptyList() }.inspect("server.schule.test").fingerprint)
+        val pairing = Pairing("server.schule.test", fingerprint, "x-1", "t".repeat(43))
+        problem { SchoolAccount(pairing, school).signIn("a", "b".toCharArray()) }
+        assertEquals(listOf("server.schule.test", "server.schule.test"), names)
+        assertEquals(1, requests.size)
     }
 
     @Test

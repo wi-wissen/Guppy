@@ -9,17 +9,22 @@ Device and drive are only in the network of the school.
 
 For a fresh emulator in the networks of two_networks.sh.
 """
+import http.server
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
-from tablet import APP, OUT, Teacher, adb, check, end, give_up, hook, on_top, reset_done, said, say, school_key, sees, set_up, shell, shot, tap, until
+from tablet import APP, OUT, Teacher, adb, build_app, check, end, give_up, hook, on_top, reset_done, said, say, school_key, sees, set_up, shell, shot, tap, until
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCHOOL = "192.168.77."
+OUTSIDE = "198.51.100.7"  # reserved for documentation
+AROUND = "io.github.wi_wissen.e2e.around"
+website = None
 
 
 def in_school():
@@ -33,6 +38,34 @@ def join():
     index = shell("cat /sys/class/net/eth0/ifindex").strip()
     print("      " + shell(f"ip address add {SCHOOL}60/24 broadcast + dev eth0; "
                            f"ip route add {SCHOOL}0/24 dev eth0 src {SCHOOL}60 table {1000 + int(index)}; ip route show table all | grep {SCHOOL}"))
+
+
+def ways_in():
+    """Things a restart of the app or a change of the networks takes away."""
+    join()
+    index = shell("cat /sys/class/net/eth0/ifindex").strip()
+    shell(f"ip route replace {OUTSIDE}/32 via {SCHOOL}1 dev eth0 table {1000 + int(index)}")
+    hook("school_is_mobile")
+
+
+class Outside(http.server.BaseHTTPRequestHandler):
+    """A public website. Writes down who asked."""
+    asked = []
+
+    def do_GET(self):
+        Outside.asked.append(self.client_address[0])
+        self.send_response(200)
+        self.end_headers()
+
+    def log_message(self, *_):
+        pass
+
+
+def around():
+    """What an app of a pupil gets that ties itself to each network, in every way Android has for that."""
+    text = shell(f"am broadcast -f 32 -n {AROUND}/.Around --es host {OUTSIDE} --ei port {website.server_port}")
+    found = re.search(r'result=1, data="(.*)"', text, re.S)
+    return dict(part.split("=") for part in found.group(1).split()) if found else {"failed": text}
 
 
 def networks():
@@ -58,6 +91,16 @@ for _ in range(20):
     device.close()
 if not check("it is there", device.state):
     give_up("the device", open(f"{OUT}/device.log", encoding="utf-8").read()[-1500:])
+
+website = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Outside)
+threading.Thread(target=website.serve_forever, daemon=True).start()
+app = build_app(tempfile.mkdtemp(), AROUND, "".join(f'<uses-permission android:name="android.permission.{name}" />' for name in
+                                                    ("INTERNET", "ACCESS_NETWORK_STATE", "CHANGE_NETWORK_STATE"))
+                + '<application><receiver android:name=".Around" android:exported="true" /></application>', f"{HERE}/around")
+adb("wait-for-device")
+until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
+installed = adb("install", "-r", app)
+check("an app that will try to get around the block", "Success" in installed, installed)
 
 say("Setup as a teacher tablet")
 with open(key, encoding="utf-8") as f:
@@ -99,10 +142,10 @@ set_up({
     "device.json": {"room": "r900", "number": "08"},
     "admin.json": {"password": "e2e-password"},
     "classroom.json": {"private_key": private},
-    "netdrives.json": {"services": [{"name": "E2E", "drives": [{"name": "E2E", "url": f"dav://{SCHOOL}1:8765/", "personal": True}]}]},
+    "netdrives.json": {"services": [{"name": "E2E", "drives": [{"name": "E2E", "url": "dav://drive.schule.test:8765/", "personal": True}]}]},
 }, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180))
-join()
+ways_in()
 
 
 def drive():
@@ -118,20 +161,35 @@ def reaches_internet():
 
 
 check("the internet is there", until(reaches_internet, 20))
+free = around()
+check("an app may choose between the networks", free.get("wifi.process") == free.get("mobile.process") == "THROUGH", free)
+print(f"      {free}, asked by {sorted(set(Outside.asked))}")
+check("only the school knows the name of the drive", "192.168.77.1" not in shell("ping -c1 -W2 drive.schule.test 2>&1"))
 good, said_there = drive()
-check("the drive works", good, said_there + networks())
+check("the drive works, also by its name", good, said_there + networks())
 adb("forward", "tcp:47101", "tcp:47100")
 teacher = Teacher(key, "r900-08", port=47101)
 check("a teacher is there", until(lambda: teacher.state, 20))
 teacher.send(cmd="internet", on=True)
 if check("the internet is blocked", teacher.becomes("internet", True, 30), teacher.state):
     check("really", not reaches_internet())
+
+    def nobody_gets_around():
+        Outside.asked.clear()
+        tried = around()
+        print(f"      {tried}")
+        return len(tried) > 3 and "THROUGH" not in tried.values() and not Outside.asked, (tried, Outside.asked)
+    good, tried = nobody_gets_around()
+    check("no app gets around it", good, tried)
     good, said_there = drive()
     check("the drive works all the same", good, said_there + networks())
     # Without the preferred network Android uses the other one. Nothing may slip through on the way.
     shell("svc wifi disable")
     check("still blocked with the other network alone", until(lambda: "wlan0" not in shell("ip -4 -o addr show"), 20)
           and not reaches_internet() and teacher.state.get("internet"), teacher.state)
+    ways_in()
+    good, tried = nobody_gets_around()
+    check("and no app gets around it there", good, tried)
 crash = shell("logcat -d -b crash -v brief")
 check("the app has not crashed", "wi_wissen" not in crash, crash[-800:])
 end()

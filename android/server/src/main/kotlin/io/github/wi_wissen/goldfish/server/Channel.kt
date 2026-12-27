@@ -17,7 +17,6 @@ import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.time.Duration
-import javax.net.SocketFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLSocket
@@ -36,13 +35,14 @@ internal class Answer(val status: Int, val etag: String?, val body: ByteArray) {
  * shows any other certificate; it proves with the handshake that it holds the key of this one.
  */
 internal class Channel(
-    private val address: String, private val fingerprint: String, private val token: String? = null, private val sockets: SocketFactory,
+    private val address: String, private val fingerprint: String, private val token: String? = null, private val connections: Connections,
 ) {
     private val client: OkHttpClient by lazy {
         val trust = Pinned(fingerprint)
         val context = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), SecureRandom()) }
         OkHttpClient.Builder()
-            .socketFactory(sockets)
+            .socketFactory(connections.sockets)
+            .dns { connections.lookup(it) }
             .sslSocketFactory(context.socketFactory, trust)
             // The server is known by its certificate, not by the name or address it is reached at.
             .hostnameVerifier { _, session -> (session.peerCertificates.firstOrNull() as? X509Certificate)?.let(::fingerprintOf) == fingerprint }
@@ -103,12 +103,13 @@ internal class Channel(
         }
 
         /** The certificate shown at [address]. The handshake is broken off, nothing is sent. */
-        fun fingerprintAt(address: String, sockets: SocketFactory, timeoutMillis: Int = 5_000): String {
+        fun fingerprintAt(address: String, connections: Connections, timeoutMillis: Int = 5_000): String {
             val seen = Recording()
             val context = SSLContext.getInstance("TLS").apply { init(null, arrayOf(seen), SecureRandom()) }
             try {
-                sockets.createSocket().use { plain ->
-                    plain.connect(InetSocketAddress(address.removeSurrounding("[", "]"), PORT), timeoutMillis)
+                val to = connections.lookup(address.removeSurrounding("[", "]")).firstOrNull() ?: throw IOException("no address")
+                connections.sockets.createSocket().use { plain ->
+                    plain.connect(InetSocketAddress(to, PORT), timeoutMillis)
                     plain.soTimeout = timeoutMillis
                     (context.socketFactory.createSocket(plain, address, PORT, true) as SSLSocket).use { it.startHandshake() }
                 }

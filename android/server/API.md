@@ -10,7 +10,7 @@ cannot be reached, the tablet goes on with what it has.
 ## Pairing, report and settings
 
 ```kotlin
-val sync = ServerSync(DeviceIdentity(deviceId, "r204-07"), sockets, finder) // sockets: into the network of the school
+val sync = ServerSync(DeviceIdentity(deviceId, "r204-07"), connections, finder) // into the network of the school
 
 // After the start with a random delay, and before looking for updates.
 val result = sync.run(state, serverConfig /* server.json or null */, inventory)
@@ -42,7 +42,7 @@ save(sync.pair(state, peer, adminPasswordOfTheServer))
 ## Sign-in
 
 ```kotlin
-val account = SchoolAccount(state.pairing!!, sockets)
+val account = SchoolAccount(state.pairing!!, connections)
 when (val result = account.signIn(name, password /* CharArray, overwritten */)) {
     is SignIn.Active -> result.session
     is SignIn.PasswordDue -> result.session   // first password: ask for an own one, session.setPassword(new)
