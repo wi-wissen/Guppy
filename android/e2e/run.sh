@@ -238,8 +238,7 @@ has "not removable" "$(sh_ pm uninstall "$APP")" 'Failure|rror'
 pid() { sh_ pidof $APP; }
 crash() { before=$(pid); sh_ "kill -9 $before"; }
 again() { local now; now=$(pid); [ -n "$now" ] && [ "$now" != "$before" ] && on_top HomeActivity; }
-crash
-check "comes back after a crash" until_ 60 again
+for _ in 1 2 3; do crash; check "comes back after a crash" until_ 60 again; done
 
 say "Start screen"
 do_ desktop --ez on false >/dev/null; sleep 2; shot 03-home
@@ -333,7 +332,17 @@ sh_ am start -a android.settings.SETTINGS >/dev/null
 sleep 3
 check "still in front after home, back, overview and settings" locked
 has "lock task mode" "$(field "$(state)" lock_task)" '^1$'
-do_ unlock >/dev/null
+bars=$(sh_ cmd overlay list | grep -oE '\[x\] com.android.internal.systemui.navbar.[a-z]+' | cut -d' ' -f2 | head -1)
+for bar in threebutton gestural; do
+    sh_ cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.$bar 2>/dev/null; sleep 4
+    for _ in 1 2 3; do
+        sh_ "input keyevent APP_SWITCH; input keyevent HOME; input keyevent BACK; input swipe 1280 1598 1280 700 900; input keyevent APP_SWITCH"
+        sleep 1; check "nobody gets past it ($bar)" until_ 8 locked
+    done
+    sleep 3; check "and it stays ($bar)" locked
+done
+[ -z "$bars" ] || sh_ cmd overlay enable-exclusive --category "$bars"
+sleep 3; do_ unlock >/dev/null
 unlocked() { [ "$(field "$(state)" locked_page)" = False ] && [ "$(field "$(state)" lock_task)" = 0 ]; }
 check "lifted" until_ 20 unlocked
 has "lock task mode ended" "$(field "$(state)" lock_task)" '^0$'
@@ -360,6 +369,20 @@ done
 sleep 2
 check "start screen in front" on_top HomeActivity
 
+say "The page that holds somebody gets lost"
+# Android ends its lock task mode only for the page that began it. Another start screen that tries is closed itself.
+home_starts() { sh_ "logcat -d -s ActivityTaskManager:I | grep 'START u0' | grep -c 'category.HOME'"; }
+do_ lock >/dev/null; check "lock page in front" until_ 20 locked
+sleep 2; sh_ am start -n $APP/.FilesActivity >/dev/null; sleep 2
+echo "note  start screens closed: $(do_ lose_home)"; sleep 3
+sh_ "dumpsys activity activities | grep -A3 mLockTaskModeTasks; dumpsys activity activities | grep -E 'Hist|Task\{'" | cut -c1-160 | head -20
+starts=$(home_starts); do_ unlock >/dev/null
+check "lifted" until_ 20 unlocked
+sh_ input keyevent HOME; check "start screen in front" until_ 20 on_top HomeActivity
+sleep 6; starts=$(($(home_starts) - starts)); echo "note  $starts starts of the start screen"
+check "it opens a few times and not in a circle" test "$starts" -le 6
+check "and stays" on_top HomeActivity
+
 say "Kiosk"
 do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null
 kiosk_on() { [ "$(field "$(state)" lock_task)" = 1 ]; }
@@ -385,6 +408,7 @@ traces_gone "on demand"
 has "the font size is back" "$(sh_ settings get system font_scale)" '^1(\.0)?$'
 has "and the magnification off" "$(sh_ settings get secure accessibility_display_magnification_enabled)" '^0$'
 to_start_screen
+for _ in 1 2 3; do crash; check "comes back after a crash that follows a reset" until_ 60 again; done
 
 say "Reset while the class is locked"
 do_ lock >/dev/null
