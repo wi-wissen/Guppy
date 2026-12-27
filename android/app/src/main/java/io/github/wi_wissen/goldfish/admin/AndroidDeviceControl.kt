@@ -239,6 +239,11 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         return before
     }
 
+    override fun hideFullScreenNotice() {
+        // The name is not part of Android's public API; Android itself writes this once somebody has touched "Got it".
+        check(Settings.Secure.putString(context.contentResolver, "immersive_mode_confirmations", "confirmed"))
+    }
+
     private fun enabledServices(): List<String> = Settings.Secure
         .getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
         ?.split(':')?.filter(String::isNotEmpty).orEmpty()
@@ -309,7 +314,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     override fun giveUpOwnership() = dpm.clearDeviceOwnerApp(context.packageName)
 
     private companion object {
-        const val VPN_TIMEOUT_MS = 8_000L
+        const val VPN_TIMEOUT_MS = 15_000L
         const val HOLDS_MS = 1_500L
         const val MAX_NETWORKS = 64
         val HEX_KEY = Regex("[0-9A-Fa-f]{64}")

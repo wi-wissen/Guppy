@@ -298,7 +298,8 @@ jobs:
           disk-size: 8G
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
+          # Once with animations, as on a real tablet: Android shows some of its windows only then.
+          disable-animations: ${{ matrix.try != 5 }}
           # Each line runs in a shell of its own; the second test also runs if the first one fails.
           script: |
             ./android/e2e/run.sh || touch "$GUPPY_OUT/failed"
