@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 
 /**
  * A kiosk without files, for example an exam with one app. That Android's file app is not on the list of the kiosk is
@@ -29,8 +30,9 @@ class FileGuard(
     val gap: StateFlow<Boolean> = gapNow.asStateFlow()
 
     /**
-     * In a kiosk without files: apps that are not on its list and must not come up in the window of one that is.
-     * Android itself lets them, because it looks at the window and not at the app.
+     * In every kiosk: apps that offer their files, are not on its list and must not come up in the window of one that
+     * is. Android itself lets them, because it looks at the window and not at the app. With "Meine Dateien" on the list
+     * only Android's own dialogs are none, also when somebody opens such an app from their menu.
      */
     @Volatile
     var strangers: Set<String> = emptySet()
@@ -40,9 +42,9 @@ class FileGuard(
      * The first rule counts as a change too: a suspension stays in Android over a restart, while a kiosk for an hour
      * does not.
      */
-    suspend fun follow(rules: Flow<ScreenRule>) = rules.map { rule -> rule.kiosk.takeIf { closes(rule) } }.distinctUntilChanged().collect { list ->
-        val closed = list != null
-        strangers = if (list == null) emptySet() else givers() - list - ownPackage
+    suspend fun follow(rules: Flow<ScreenRule>) = rules.map { it.kiosk to closes(it) }.distinctUntilChanged().onEach { (list, closed) ->
+        strangers = if (list == null) emptySet() else givers() - list - ownPackage - (if (closed) emptySet() else doors().toSet())
+    }.map { (_, closed) -> closed }.distinctUntilChanged().collect { closed ->
         val doors = doors()
         // Suspending keeps new windows from opening, clearing ends the ones that are open.
         val stopped = suspend(doors, closed)

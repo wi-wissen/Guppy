@@ -44,6 +44,8 @@ public class Main extends Activity {
             case "pick": wanted = new Intent("android.provider.action.PICK_IMAGES"); break;
             case "gallery": wanted = new Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI); break;
             case "photo": wanted = new Intent("android.media.action.IMAGE_CAPTURE"); break;
+            case "browse": wanted = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                .setPackage(asked.getStringExtra("from")); break;
             case "drive": wanted = new Intent(Intent.ACTION_VIEW).setDataAndType(
                 Uri.parse("content://com.android.externalstorage.documents/root/primary"), "vnd.android.document/root"); break;
             default: wanted = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "exam"); break;
@@ -90,23 +92,23 @@ def front():
     return shell("dumpsys activity activities | grep ResumedActivity | head -1").strip()
 
 
-def ask(how):
+def ask(how, more=""):
     """Afresh: a dialog that is still open would answer for the next one."""
     shell(f"am force-stop {EXAM}")
-    shell(f"am start -n {EXAM}/.Main --es how {how}")
+    shell(f"am start -n {EXAM}/.Main --es how {how} {more}")
 
 
 def files_open(seconds=6):
     return until(lambda: on_top("documentsui"), seconds)
 
 
-def elsewhere(seconds=8):
+def elsewhere(seconds=8, allowed=()):
     """Something else than the app of the exam, Guppy and the note of Android that refuses it, and it stays. The choice
     of pictures up to Android 14 can only be closed again."""
     since, end_of_wait = None, time.monotonic() + seconds
     while since or time.monotonic() < end_of_wait:
         now = front()
-        if not now or any(it in now for it in (EXAM, f"{APP}/", " android/")):
+        if not now or any(it in now for it in (EXAM, f"{APP}/", " android/", *allowed)):
             since = None
         elif since and time.monotonic() - since > 3:
             return True
@@ -114,6 +116,16 @@ def elsewhere(seconds=8):
             since = since or time.monotonic()
         time.sleep(0.3)
     return False
+
+
+def closings():
+    """How often Guppy has closed the choice of files of another app."""
+    return shell("logcat -d -s Guppy:I").count("closed the choice of pictures")
+
+
+def file_app():
+    name = re.search(r"^package:(\S*documentsui)$", shell("pm list packages documentsui"), re.M)
+    return name.group(1) if name else ""
 
 
 def stopped():
@@ -207,6 +219,19 @@ ask("open")
 check("and the app of the exam opens files as always", files_open(20), front())
 time.sleep(5)
 check("nobody closes them", files_open(1), front())
+shell("input keyevent HOME")
+ask("gallery")
+check("but not those of an app that is not on the list", not elsewhere(), front())
+ask("browse", f"--es from {file_app()}")
+if check("the dialog that also names other apps", files_open(20), front()):
+    time.sleep(2)
+    shot("exam-other-apps")
+    others = [it for it in ("Photos", "Fotos", "Drive", "Google Drive") if find(it)]
+    if check("it offers one", others, said()):
+        before = closings()
+        tap(others[0])
+        check(f"{others[0]} is closed at once", until(lambda: closings() > before, 10), front())
+        check("and leads back", not elsewhere(allowed=("documentsui",)), front())
 shell("input keyevent HOME")
 hook("kiosk_end")
 time.sleep(3)

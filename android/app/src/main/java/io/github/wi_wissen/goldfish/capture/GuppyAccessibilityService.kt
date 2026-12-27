@@ -74,11 +74,12 @@ class GuppyAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** In a kiosk without files: Android's choice of pictures, where no suspension can stop it, or that of another app. */
+    /** In a kiosk: another app that offers its files, and without files Android's choice of pictures, where no suspension can stop it. */
     private fun choosesPictures(event: AccessibilityEvent): Boolean =
-        event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            (event.packageName?.toString() in graph.fileGuard.strangers || FileApp.isPictureChooser(event.className?.toString())) &&
-            graph.fileGuard.closes(graph.kiosk.screen.value)
+        event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && (
+            event.packageName?.toString() in graph.fileGuard.strangers ||
+                FileApp.isPictureChooser(event.className?.toString()) && graph.fileGuard.closes(graph.kiosk.screen.value)
+            )
 
     private var closing: Job? = null
 
@@ -87,7 +88,8 @@ class GuppyAccessibilityService : AccessibilityService() {
         if (closing?.isActive == true) return
         closing = scope.launch {
             Log.i("Guppy", "closed the choice of pictures")
-            Toast.makeText(this@GuppyAccessibilityService, R.string.kiosk_no_files, Toast.LENGTH_LONG).show()
+            val text = if (graph.kiosk.filesAllowed) R.string.kiosk_not_listed else R.string.kiosk_no_files
+            Toast.makeText(this@GuppyAccessibilityService, text, Toast.LENGTH_LONG).show()
             performGlobalAction(GLOBAL_ACTION_BACK)
             repeat(TRIES) {
                 delay(QUIET_MS)
