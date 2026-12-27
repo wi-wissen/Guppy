@@ -1,0 +1,80 @@
+# Which further rights would help Guppy?
+
+An audit of 27 December 2026. It changes nothing in the app. Two things are accepted by the maintainer: one more guided switch in the QR setup and
+one more command over USB. Rule: a right has to **replace a detour or close a gap that has a name**, and none may let
+Guppy read more of pupils than today.
+
+| Mark | Meaning |
+| --- | --- |
+| **[M]** | measured on an emulator with a small app that is only the device owner (`trial/rights` on the branch `claude/setup-trial-rights`) |
+| **[C]** | read in Android's code: Android 11 (SDK sources 30) and Android 16 (AOSP as of March 2025) |
+| **[?]** | a guess |
+
+## Result
+
+1. **Most of what was asked for needs no further right.** As device owner Guppy may already turn on "do not disturb", mute the tablet and pause music.
+2. **Worth having: the access to notifications**, already decided. The installer can switch it on over USB with one command; with a QR code a person does it.
+3. **Worth changing: magnification by way of the accessibility service.** It needs no right beyond the switch that is required anyway, and it would then also
+   work after a QR setup.
+4. **Keep `WRITE_SECURE_SETTINGS` for USB,** but build nothing new on it: a QR tablet can never have it.
+5. **Everything else: no.**
+
+## The rights one by one
+
+"Owner" = Guppy takes it itself as device owner. "Hand" = a switch a person turns on.
+
+| Right | How | What it would give | Risk | Recommendation |
+| --- | --- | --- | --- | --- |
+| Do not disturb | **nothing to do**: the device owner has it **[C]** **[M]**; only the permission `ACCESS_NOTIFICATION_POLICY` in the manifest | silence for notifications and calls, for example during a test | an alarm or a timer of a pupil may stay silent, depending on the level | only when the classroom gets such a command |
+| Mute the tablet | **nothing to do**: `setMasterVolumeMuted`, a public call for device owners **[C]** **[M]** | "silence" from the classroom that holds: Android also sets a rule against unmuting | also silences TalkBack; has to be lifted at the end of the lesson, with a restart and in the reset | **yes, as the way to a "silence" command** |
+| Pause running media | **nothing to do**: the media key "pause", which any app may send **[M]**. It reaches the app that played last | "pause" from the classroom | works only for apps with a media session. A web page or a game may go on; muting is the safe way | **yes**, together with muting |
+| Access to notifications | USB: `cmd notification allow_listener` **[M]**. QR: hand. The owner cannot do it itself, and writing the setting has no effect **[M]** | what #52 lost: downloads, LocalSend, a finished timer. Also the *list* of running media with a pause button for each | **Guppy could read every notification.** So: show them, never store, log or send them | **yes, decided.** The media list comes with it |
+| `WRITE_SECURE_SETTINGS` | USB only: `pm grant`. The owner cannot give it to itself (measured for #50) | switching the accessibility service on again; magnification; hiding Android's full-screen notice | can change nearly every setting | **keep for USB**, nothing new on it |
+| Dark theme for all apps | open, track D is measuring it | Android's own dark theme | – | wait for D |
+| Text size | owner: `WRITE_SETTINGS` (#50) | done | – | done |
+| Display size | `WRITE_SECURE_SETTINGS` and an interface that is not public **[C]** | everything larger, not only text | layouts break; USB only | **no**; text size and magnification cover it |
+| Magnification | today `WRITE_SECURE_SETTINGS`. **Other way: the accessibility service** with `canControlMagnification` **[C]** | the same aid on QR tablets | one more ability of the service. Whether Android asks again after an update is open **[?]** | **yes**, try it on one emulator first |
+| Draw above other apps (`SYSTEM_ALERT_WINDOW`) | owner, app-op **[M]** | notes and lock page without the accessibility service | Android hides such windows above its own pages; the lock page would be weaker | **no.** The switch is required now, so there is no gap |
+| Usage access (`PACKAGE_USAGE_STATS`) | owner, app-op **[M]** | which app was used when | **a record of what pupils do** | **no, never** |
+| Exact alarms | in the manifest: `USE_EXACT_ALARM` from Android 13 on **[M]**, `SCHEDULE_EXACT_ALARM` before | the new day at midnight | Google Play allows it only to some kinds of apps; Guppy is not there | **done** in `claude/app-new-day` |
+| Exemption from battery saving | USB: `dumpsys deviceidle whitelist +…`; otherwise one question. The owner is not exempt by itself **[M]** | a connection to the classroom while the tablet lies still with the screen off for a long time | battery | **not now.** Nobody has named the gap. Measure it on a real tablet first |
+| `MANAGE_MEDIA` | owner, app-op (Android 12 and later) | deleting photos without a question | – | **no**: the access to all files already covers it |
+| `READ_PHONE_STATE` | owner grants it | the serial number, so that a tablet finds its number (#55) | on Android 11 and 12 it stays after its use | **only in #55**, if Google agrees |
+| Wake the screen (`TURN_SCREEN_ON`) | app-op (Android 13 and later) | wake tablets from the classroom | – | **no**: nobody has asked for it |
+| `READ_LOGS`, `DUMP` | USB | – | reads what other apps write | **no**, excluded |
+
+## What the detours of today would gain
+
+| Detour | A right that replaces it? |
+| --- | --- |
+| **#49** leads pupils away from Android's settings with the accessibility service (Android 15 and later) | **None.** Android refuses there to suspend the settings, also for a device owner |
+| **#49** recognises the pages of the app for permissions by their titles | **None.** Android hides the content from accessibility services since Android 14 |
+| **#49** switches the Wi-Fi on again after every reset and whenever the screen goes on | **None needed.** From Android 13 on a rule keeps pupils away; the detour remains for Android 11 and 12 |
+| **#49** resets text size and magnification | Text size: `WRITE_SETTINGS`, done. Magnification: the accessibility service, see above |
+| **#52** closes Android's quick settings *and with them the notifications* | **Access to notifications**: Guppy shows them itself |
+| **#52** on Android 16 the quick settings stay closed for an admin until the screen has been off | **None.** The permission for the status bar is only for apps of the system **[C]** |
+| **#55** needs a permission for the serial number and gives it back after use | **None better.** `Build.getSerial()` asks for it also from a device owner |
+
+## Where USB and QR tablets differ
+
+| | USB | QR |
+| --- | --- | --- |
+| Accessibility service, access to notifications | the installer or the app switches them on | a person does, required by the setup |
+| Accessibility service lost later | Guppy switches it on again | start screen and teacher see it, an admin turns it on |
+| Access to notifications lost later | needs a person as well: the command works only over USB | needs a person |
+| Magnification | works | **not today**; it would by way of the accessibility service |
+| Android's notice at the first full screen | hidden | appears once, until somebody taps it **[?]** |
+| Everything in the table above under "nothing to do" or "owner" | works | works |
+
+A service can hardly get lost on a pupil tablet: the settings are closed for pupils, and nobody can stop Guppy from there.
+
+## Next steps, if the maintainer agrees
+
+1. **Classroom:** "silence" (mute) and "pause" as commands. The protocol comes first, in `goldfish-os`; the tablet needs no new right.
+2. **Magnification** by way of the accessibility service, instead of the setting. One trial on an emulator before that.
+3. **Installer:** `cmd notification allow_listener` as soon as the service exists.
+
+## Limits of the measurement
+
+So far only Android 16; the same measurement on Android 11 is still running. Emulators with Google's images, no real tablet. Manufacturers may refuse single app-ops. That the mute rule cannot be lifted with the volume keys follows
+from Android's code; the measurement only shows that Android reports the tablet as muted.
