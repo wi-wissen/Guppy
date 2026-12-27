@@ -74,6 +74,8 @@ export default defineComponent({
     <p v-if="name && !tooLong" class="mt-4 flex items-center gap-2">
       <AppIcon name="badge" class="text-on-surface-variant" />{{ $t.install.deviceName }}: <strong data-testid="device-name">{{ name }}</strong>
     </p>
-    <p v-if="used" class="mt-2 flex items-start gap-2 text-sm text-error"><AppIcon name="warning" class="size-5" />{{ $t.install.nameUsed(name) }}</p>
+    <div role="status">
+      <p v-if="used" class="mt-2 flex items-start gap-2 text-sm text-error"><AppIcon name="warning" class="size-5" />{{ $t.install.nameUsed(name) }}</p>
+    </div>
   </section>
 </template>

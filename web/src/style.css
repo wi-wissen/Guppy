@@ -119,7 +119,7 @@
 }
 /* An outlined text field. */
 @utility field {
-  @apply min-h-14 w-full rounded-lg border border-outline bg-transparent px-4 text-base text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary aria-invalid:border-error aria-invalid:focus:ring-error placeholder:text-on-surface-variant/60 disabled:border-outline-variant disabled:bg-surface;
+  @apply min-h-14 w-full rounded-lg border border-outline bg-transparent px-4 text-base text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary aria-invalid:border-error aria-invalid:focus:ring-error placeholder:text-on-surface-variant/85 disabled:border-outline-variant disabled:bg-surface;
 }
 
 @media (prefers-reduced-motion: reduce) {
