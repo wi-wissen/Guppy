@@ -32,7 +32,7 @@ jobs:
           path: ${{ runner.temp }}/apk
           retention-days: 3
   accent:
-    name: Accent (API ${{ matrix.api }}, ${{ matrix.target }})
+    name: Accent (API ${{ matrix.api }}, ${{ matrix.role }})
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -41,9 +41,10 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - { api: 36, target: google_apis }
-          - { api: 31, target: google_apis }
+          - { api: 36, target: google_apis, role: pupil }
+          - { api: 36, target: google_apis, role: teacher }
     env:
+      ROLE: ${{ matrix.role }}
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
       GUPPY_APK_NEXT: ${{ github.workspace }}/apk/guppy-next.apk
@@ -80,6 +81,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: accent-${{ matrix.api }}-${{ matrix.target }}
+          name: accent-${{ matrix.api }}-${{ matrix.role }}
           path: e2e-out
           retention-days: 3

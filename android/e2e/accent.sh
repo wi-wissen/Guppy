@@ -21,7 +21,7 @@ for _ in 1 2 3 4 5 6; do sh_ dpm set-device-owner "$APP/.admin.AdminReceiver" | 
 sh_ cmd appops set $APP PROJECT_MEDIA allow; sh_ cmd appops set $APP MANAGE_EXTERNAL_STORAGE allow; sh_ pm grant $APP android.permission.WRITE_SECURE_SETTINGS
 send() { timeout 60 adb shell "content write --uri content://$APP.setup/$1"; }
 VICTIM=com.android.chrome
-echo '{"version": 1, "room": "e2e", "number": "01"}' | send device.json
+echo "{\"version\": 1, \"room\": \"e2e\", \"number\": \"01\", \"role\": \"$ROLE\"}" | send device.json
 echo '{"version": 1, "password": "e2e-password"}' | send admin.json
 echo '{"version": 1, "wifi": {"ssid": "AndroidWifi", "password": ""}}' | send network.json
 printf '{"version": 1, "kiosk": {"enabled": false, "packages": ["%s"]}}' "$VICTIM" | send android.json
@@ -39,37 +39,16 @@ setting() { sh_ settings get secure theme_customization_overlay_packages; }
 colors() { local want=$1; sleep "${2:-10}"; echo "     $(a read --es color "$want")"; echo "     setting: $(setting)"; }
 SEEDS="3584e4 f5821f 1b2b4b e62d42 9141ac 3a944a"
 FILES="am start -a android.intent.action.OPEN_DOCUMENT -c android.intent.category.OPENABLE -t '*/*'"
-say "at first: $(setting)"
-say "A: what Guppy does today, the drawn picture"
-for c in $SEEDS; do echo "  $c: $(a look --es color $c --es picture tones)"; colors $c; done
-say "A: what Guppy does today, a photo and a chosen colour"
-echo "  $(a look --es color e62d42 --es picture beach)"; colors e62d42
-say "B: a picture of one colour, home and lock"
-for c in $SEEDS; do echo "  $c: $(a plain --es color $c)"; colors $c; done
-shot b-home; sh_ "$FILES" >/dev/null; sleep 5; shot b-files; sh_ input keyevent HOME; sleep 2
-say "B: while an app is in front"
-sh_ "$FILES" >/dev/null; sleep 4; a plain --es color 3a944a; colors 3a944a; shot b-files-green
-sh_ input keyevent HOME; sleep 2
-say "B: the photo first for the lock screen, then one colour for the home screen"
-a photo --ei which 2; sleep 4; a plain --es color 9141ac --ei which 1; colors 9141ac
-say "B: does the colour show anywhere"
-a plain --es color e62d42; sleep 8
-for it in window_animation_scale transition_animation_scale animator_duration_scale; do sh_ settings put global $it 10; done
-sh_ "$FILES" >/dev/null & for n in 1 2 3 4; do shot b-open-$n; done; wait; sleep 5
-sh_ input keyevent HOME; for n in 1 2 3 4; do shot b-close-$n; done; sleep 4
-sh_ input keyevent APP_SWITCH; sleep 6; shot b-recents; sh_ input keyevent HOME; sleep 5
-for it in window_animation_scale transition_animation_scale animator_duration_scale; do sh_ settings put global $it 0; done
-a photo --ei which 2; sleep 3; a plain --es color e62d42 --ei which 1; sleep 5
-sh_ locksettings set-disabled false; sh_ locksettings set-pin 1234; sh_ cmd statusbar collapse; sh_ input keyevent SLEEP; sleep 3; sh_ input keyevent WAKEUP; sleep 4; shot b-lock
-sh_ input keyevent MENU; sleep 2; sh_ input text 1234; sh_ input keyevent ENTER; sleep 3; sh_ locksettings clear --old 1234; sleep 2; sh_ input keyevent HOME; sleep 3; shot b-after-lock
-echo "  after the screen was off:"; colors e62d42 2
-say "B: after a restart"
-sh_ "sync"; adb reboot; sleep 25; timeout 200 adb wait-for-device; until_ 200 booted; sleep 40; timeout 30 adb root >/dev/null 2>&1; sleep 3; colors e62d42 5
-say "C: the setting, with the right"
-for c in $SEEDS; do echo "  $c: $(a secure --es color $c)"; colors $c 6; done
-say "C: a new wallpaper of Guppy leaves it alone"
-a look --es color 3584e4 --es picture beach; colors 3a944a 12
-say "C: and back"
-a clear; colors 3584e4
+round() {
+    for c in $SEEDS; do
+        do_ choose_color --es color $c >/dev/null
+        for t in 2 4 6 9; do sleep 2; said=$(a read --es color $c); w=$(grep -oE 'seed [0-9a-f]+ hue [0-9]+' <<<"$said" | grep -oE '[0-9]+$'); g=$(grep -oE 'Android [0-9a-f]+ hue [0-9]+' <<<"$said" | grep -oE '[0-9]+$'); d=$(( (g - w + 540) % 360 - 180 )); [ ${d#-} -lt 15 ] && break; d="$d MISSED"; done
+        echo "  $c wanted $w got $g off $d after about $t s, set $(sh_ logcat -d -s ThemeOverlayController:I | grep -c 'allowing color events') times"; sleep 3
+    done
+}
+say "role $ROLE"; do_ choose_picture --es id beach >/dev/null; sleep 6
+round; round
+say "dark"; do_ dark >/dev/null; sh_ input keyevent HOME; sleep 2; shot home
 say crashes; sh_ "logcat -d -b crash -v brief" | grep -A6 wi_wissen | head -20
+sh_ "logcat -d -v time -s ThemeOverlayController:I" | grep -E 'olor events|colors received' | cut -c1-140 | tail -60
 exit 0
