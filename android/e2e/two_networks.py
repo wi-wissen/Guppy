@@ -84,6 +84,8 @@ tap("Screens")
 if not check("a command reaches it", device.becomes("locked", True, 40), (device.state, said())):
     print(networks())
 shot("two-networks")
+print(shell("for mark in 0 0x64 0x65; do ip route get 192.168.77.1 mark $mark; done 2>&1; toybox nc -w2 192.168.77.1 47100 </dev/null 2>&1 | head -c 60"))
+print(subprocess.run(f"sudo iptables -L OUTPUT -v -n; grep 'Connection from' {OUT}/goldfish-sshd.log", shell=True, stdout=subprocess.PIPE, text=True).stdout)
 crash = shell("logcat -d -b crash -v brief")
 check("the app has not crashed", "wi_wissen" not in crash, crash[-800:])
 end()

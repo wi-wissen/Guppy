@@ -10,5 +10,5 @@ sudo ip link set guppy0 up multicast on
 sudo dnsmasq --conf-file=/dev/null --interface=guppy0 --bind-interfaces --port=0 --dhcp-range=192.168.77.70,192.168.77.99,1h
 sudo iptables -I FORWARD -i guppy0 -j DROP
 # The emulator would carry connections out of its Wi-Fi to every address of this computer.
-sudo iptables -I INPUT -i lo -d 192.168.77.1 -p tcp -j REJECT --reject-with tcp-reset
+sudo iptables -I OUTPUT -d 192.168.77.1 -m owner --uid-owner "$USER" -j REJECT
 sudo systemctl restart avahi-daemon
