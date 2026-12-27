@@ -99,23 +99,6 @@ class QrScreenshotTest {
 
     @Test fun name() = shot("qr-name", QrState.Name("r204-03"))
 
-    @Test fun help() = shot("qr-help", QrState.Help("r204-07"))
-
-    @Test
-    @Config(qualifiers = "de-w600dp-h960dp-port-night-mdpi")
-    fun helpPortraitDark() = shot("qr-help-portrait-dark", QrState.Help("r204-07"))
-
-    @Test
-    @Config(qualifiers = "en-w1280dp-h800dp-land-mdpi")
-    fun helpEnglish() {
-        val done = mutableListOf<String>()
-        compose.setContent { GuppyTheme { QrSetupScreen(QrState.Help("r204-07"), QrActions(openHelpPage = { done += "open" }, skipHelp = { done += "skip" })) } }
-        compose.onNodeWithText("Open").performClick()
-        compose.onNodeWithText("Skip").performClick()
-        assertEquals(listOf("open", "skip"), done)
-        save("qr-help-english")
-    }
-
     @Test fun files() = shot("qr-files", QrState.Files("r204-07"))
 
     @Test

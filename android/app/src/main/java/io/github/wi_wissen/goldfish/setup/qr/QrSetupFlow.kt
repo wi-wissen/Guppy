@@ -3,7 +3,6 @@ package io.github.wi_wissen.goldfish.setup.qr
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.ConfigResult
 import io.github.wi_wissen.goldfish.config.DeviceConfig
-import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.config.QrSetup
 import io.github.wi_wissen.goldfish.setup.FinishOutcome
@@ -30,8 +29,6 @@ sealed interface QrState {
     /** Only a person can give the app the access to all files, on a page of Android. */
     data class Files(val name: String) : QrState
 
-    /** Only a person can switch the accessibility service on: remote control, and the note that somebody watches. */
-    data class Help(val name: String) : QrState
     data object Done : QrState
 
     enum class Message { WRONG_CODE, WRONG_NUMBER, UNREADABLE, BAD_FILES }
@@ -51,13 +48,9 @@ class QrSetupFlow(
     interface Tablet {
         fun grantOwnRights()
         val hasAllFiles: Boolean
-
-        /** The accessibility service runs. */
-        val helps: Boolean
     }
 
     private val current = MutableStateFlow<QrState>(QrState.Code())
-    private var needsHelp = false
     val state: StateFlow<QrState> = current.asStateFlow()
     private val lock = Mutex()
 
@@ -80,7 +73,6 @@ class QrSetupFlow(
         if (checked is ConfigResult.Invalid) return badFiles(checked.problems.map { QrProblem("${it.file}: ${it.en}", "${it.file}: ${it.de}") })
         staged.clear()
         files.forEach { (file, content) -> staged.write(file.fileName, content.inputStream()) }
-        needsHelp = own.role == DeviceRole.PUPIL
         return QrState.Name(own.name)
     }
 
@@ -99,24 +91,11 @@ class QrSetupFlow(
         current.value = QrState.Code()
     }
 
-    private fun next(name: String): QrState = when {
-        !tablet.hasAllFiles -> QrState.Files(name)
-        needsHelp && !tablet.helps -> QrState.Help(name)
-        else -> finish()
-    }
+    private fun next(name: String): QrState = if (tablet.hasAllFiles) finish() else QrState.Files(name)
 
     /** Back from a page of Android: goes on as soon as what was asked for is there. */
     suspend fun returned() = step {
-        when (val state = current.value) {
-            is QrState.Files -> current.value = next(state.name)
-            is QrState.Help -> current.value = next(state.name)
-            else -> Unit
-        }
-    }
-
-    /** Without remote control. An admin can catch up on it in the device setup. */
-    suspend fun skipHelp() = step {
-        if (current.value is QrState.Help) current.value = finish()
+        (current.value as? QrState.Files)?.let { current.value = next(it.name) }
     }
 
     /** The other way: nothing of the QR code stays, the installer does the rest. */

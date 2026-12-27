@@ -34,8 +34,8 @@
     <string name="start_teacher">Lehrergerät</string>
     <string name="start_reset">Zurücksetzen</string>
     <string name="start_no_apps">Noch sind keine Apps installiert. Sie werden geladen, sobald das Gerät online ist.</string>
-    <string name="start_kiosk">Kiosk</string>
-    <string name="start_kiosk_until">Kiosk bis %1$s</string>
+    <string name="start_kiosk">Nur bestimmte Apps</string>
+    <string name="start_kiosk_until">Nur bestimmte Apps bis %1$s</string>
     <string name="start_app_failed">Diese App lässt sich nicht öffnen.</string>
     <string name="start_lock_required">Ein Lehrergerät braucht eine Bildschirmsperre.</string>
     <string name="start_lock_set">Einrichten</string>
@@ -55,7 +55,7 @@
     <string name="section_device">Gerät</string>
     <string name="section_wifi">WLAN</string>
     <string name="section_apps">Apps</string>
-    <string name="section_kiosk">Kiosk</string>
+    <string name="section_kiosk">Nur bestimmte Apps</string>
     <string name="section_protection">Schutz</string>
     <string name="section_test">Gerätetest</string>
     <string name="section_management">Verwaltung</string>
@@ -100,7 +100,7 @@
     <string name="app_no_server">Nicht mit einem Schulserver verbunden</string>
     <string name="app_installed">Installiert</string>
     <string name="app_missing">Nicht installiert</string>
-    <string name="kiosk_on">Kiosk</string>
+    <string name="kiosk_on">Nur bestimmte Apps</string>
     <string name="kiosk_hint">Schüler:innen können nur die gewählten Apps öffnen. Diese Seite bleibt mit dem Admin-Passwort erreichbar.</string>
     <string name="kiosk_choose">Mindestens eine App auswählen.</string>
     <string name="kiosk_temporary">Für eine Stunde</string>

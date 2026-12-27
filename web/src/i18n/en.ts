@@ -108,7 +108,7 @@ const en = {
     demoText: "Nothing here is real. No tablet is needed and none is changed.",
     demoEnd: "End the demo",
     demoScenario: "What happens",
-    scenarios: { ok: "Everything works", account: "A Google account is left", cable: "The cable is pulled out" },
+    scenarios: { ok: "Everything works", account: "A Google account is left", cable: "The cable is pulled out", switch: "A switch is left for a person" },
     prepare: "Prepare the tablet",
     prepareSteps: [
       "Reset the tablet: Settings → System → Reset options. The setup erases everything on it anyway.",
@@ -130,6 +130,7 @@ const en = {
     fileProblems: (count: number) => (count === 1 ? "1 problem" : `${count} problems`),
     line: (line: number) => `Line ${line}: `,
     openDrives: (names: string[]) => `Without encryption: ${names.join(", ")}. With dav:// anyone in the network can read the passwords. Use davs:// if the server offers it.`,
+    noSigner: (names: string[]) => `Without "signer" in android.json: ${names.join(", ")}. The first installation needs the internet, even if the school server has the app already.`,
     adminMissing: "admin.json with the admin password is still missing.",
     fileNames: {
       "device.json": "Room, number and role", "admin.json": "Admin password", "network.json": "Wi-Fi",
@@ -181,6 +182,10 @@ const en = {
     missing: { files: "a complete configuration", device: "room and number", tablet: "a connected tablet", app: "the app" },
     stepStates: { waiting: "waiting", running: "running", done: "done", failed: "failed" },
     done: (name: string) => `${name} is set up.`,
+    almostDone: (name: string) => `${name}: go on at the tablet.`,
+    almostDoneText: (switches: string[]) => `Not finished yet: the tablet resets itself and then shows the page “Almost done”. Turn on there: ${switches.join(", ")}. Until then the tablet cannot be used. You can unplug the cable.`,
+    switches: { remote_control: "remote control" },
+    someSwitch: "a switch",
     doneText: "The tablet resets itself now and then shows the start screen. You can unplug the cable.",
     next: (name: string) => `Next tablet: ${name}`,
     report: "Answer of the tablet",
@@ -288,7 +293,7 @@ const en = {
   qr: {
     title: "Set up with a QR code",
     lead: "One QR code sets up all tablets of a room without a cable. The configuration stays in this browser tab.",
-    limits: "For screen pictures and remote control in the classroom, someone turns on one switch on every tablet, once. Guppy leads there.",
+    limits: "For screen pictures and remote control in the classroom, someone turns on one switch on every tablet, once. Guppy leads there, and the tablet cannot be used before.",
     playProtect: "Google may block the installation until Guppy is on its list of approved device managers.",
     noRelease: "The QR code needs a released version of Guppy. There is none yet.",
     room: "Room and role",
@@ -310,7 +315,7 @@ const en = {
       "Tap the same place on the first screen six times until the camera opens.",
       "Scan the QR code. The tablet connects to the Wi-Fi and loads Guppy.",
       "Enter setup code and number.",
-      "Tap “Open”, then choose “Guppy: remote control”, turn on the switch and tap “Allow”.",
+      "The page “Almost done” appears. Tap “Open setting”, choose “Guppy: remote control”, turn on the switch and tap “Allow”. Then the start screen appears.",
     ],
   },
 };

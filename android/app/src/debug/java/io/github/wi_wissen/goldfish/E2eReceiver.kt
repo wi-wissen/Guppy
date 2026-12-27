@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.SystemClock
 import android.os.Build
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
@@ -100,11 +101,18 @@ class E2eReceiver : BroadcastReceiver() {
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()
+            "day_before" -> graph.state.sessionBegan = graph.bootCount() to SystemClock.elapsedRealtime() - 86_400_000L
             "crashed_resets" -> { // as if the app had died in every reset since the start
                 graph.state.resetAttempts = ResetAttempts(graph.bootCount(), ResetController.MAX_ATTEMPTS)
                 graph.state.lastResetBoot = -1
             }
             "kiosk" -> graph.startKiosk(intent.getStringExtra("package")!!.split(','), intent.getIntExtra("minutes", 5))
+            "kiosk_always" -> { // as an admin does; without packages it ends
+                val packages = intent.getStringExtra("package")?.split(',').orEmpty()
+                check(graph.editor.setKiosk(packages.isNotEmpty(), packages).isEmpty())
+                graph.applySettings()
+                graph.showHome()
+            }
             "kiosk_end" -> {
                 graph.kiosk.endTemporary()
                 graph.showHome()
@@ -143,6 +151,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("version", BuildConfig.VERSION_CODE)
             .put("owner", graph.control.isDeviceOwner)
             .put("finished", graph.state.finished)
+            .put("missing_switches", JSONArray(graph.switches.check().map { it.id }))
             .put("name", graph.config.settings()?.device?.name)
             .put("boot", graph.bootCount())
             .put("reset_boot", graph.state.lastResetBoot)

@@ -19,10 +19,4 @@
     <string name="qr_files_open">Einstellung öffnen</string>
     <string name="qr_use_usb">Stattdessen über USB einrichten</string>
     <string name="qr_ending">Einen Moment …</string>
-    <string name="qr_help_title">Fernsteuerung einschalten</string>
-    <string name="qr_help_text">%1$s ist fast fertig. Mit diesem Schalter kann die Lehrkraft auf dem Gerät zusehen und helfen. Das Gerät zeigt dabei immer an, dass jemand zusieht.</string>
-    <string name="qr_help_how">Auf der nächsten Seite „Guppy: Fernsteuerung“ antippen, den Schalter einschalten und „Zulassen“ wählen. Danach geht es hier von selbst weiter.</string>
-    <string name="qr_help_open">Öffnen</string>
-    <string name="qr_help_skip">Überspringen</string>
-    <string name="qr_help_without">Ohne diesen Schalter kann die Lehrkraft den Bildschirm weder sehen noch steuern, und auf neueren Geräten kommen Schüler in die Android-Einstellungen. In der Geräte-Einrichtung lässt sich das nachholen.</string>
 </resources>

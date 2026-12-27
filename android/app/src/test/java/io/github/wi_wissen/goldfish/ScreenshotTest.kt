@@ -39,6 +39,7 @@ import io.github.wi_wissen.goldfish.look.Picture
 import io.github.wi_wissen.goldfish.look.Pictures
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.reset.ResetStepId
+import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.ui.AdminActions
 import io.github.wi_wissen.goldfish.ui.AdminScreen
 import io.github.wi_wissen.goldfish.ui.AdminSection
@@ -65,6 +66,7 @@ import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StuckScreen
+import io.github.wi_wissen.goldfish.ui.SwitchesScreen
 import io.github.wi_wissen.goldfish.ui.ViewedPill
 import io.github.wi_wissen.goldfish.ui.WithoutDrivesScreen
 import org.junit.Assert.assertEquals
@@ -198,7 +200,7 @@ class ScreenshotTest {
         // In the kiosk there are no settings, but an admin finds the way.
         compose.setContent { GuppyTheme { StartScreen(start.copy(kiosk = true, settings = false), StartActions(reset = { resets++ })) } }
         compose.onNodeWithText("Einstellungen").assertDoesNotExist()
-        compose.onNodeWithText("Kiosk").performClick()
+        compose.onNodeWithText("Nur bestimmte Apps").performClick()
         compose.onNodeWithText("Geräte-Einrichtung").assertExists()
         compose.onNodeWithText("Zurücksetzen").performClick()
         compose.onNodeWithText("Tablet zurücksetzen?").assertExists()
@@ -236,6 +238,23 @@ class ScreenshotTest {
     @Test fun cover() = shot("cover") { CoverScreen(ResetState.Running(ResetStepId.STORAGE, 1, 7)) }
 
     @Test fun lock() = shot("lock") { LockScreen("09:41" to "Montag, 28. Dezember") }
+
+    @androidx.compose.runtime.Composable
+    private fun switches() = SwitchesScreen("r204-07", GuidedSwitch.entries, {}, {})
+
+    @Test fun switchesMissing() = shot("switches") { switches() }
+
+    @Test
+    @Config(qualifiers = "de-w600dp-h960dp-port-mdpi")
+    fun switchesPortrait() = shot("switches-portrait") { switches() }
+
+    @Test
+    @Config(qualifiers = "en-w1280dp-h800dp-land-mdpi")
+    fun switchesEnglish() = shot("switches-english") { switches() }
+
+    @Test fun desktopHelpMissing() = shot("desktop-help-missing") { DesktopScreen(start.copy(helpMissing = true).here(), StartActions()) }
+
+    @Test fun startHelpMissing() = shot("start-help-missing") { StartScreen(start.copy(helpMissing = true).here(), StartActions()) }
 
     @Test fun setupNeeded() = shot("setup-needed") { SetupNeededScreen("0.1.0", false) }
 
