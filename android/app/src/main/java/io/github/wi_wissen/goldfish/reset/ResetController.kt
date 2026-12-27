@@ -57,8 +57,7 @@ class ResetController(
         state.resetAttempts += 1
         state.lastResetBoot = -1 // if the app dies now, the next one to ask starts over
         scope.launch {
-            var report: ResetReport? = null
-            try {
+            val report = try {
                 val shown = launch { delay(minimumMs) } // no flicker on a fast tablet
                 try {
                     prepare()
@@ -66,14 +65,15 @@ class ResetController(
                     Log.w("Guppy", "preparing the reset failed: ${e.javaClass.simpleName}")
                 }
                 var done = 0
-                report = runner.run { step -> progress.value = ResetState.Running(step, done++, runner.stepIds.size) }
+                val report = runner.run { step -> progress.value = ResetState.Running(step, done++, runner.stepIds.size) }
                 state.resetReport = report
                 shown.join()
                 complete()
+                report
             } finally {
                 progress.value = ResetState.Idle
             }
-            report?.let { afterwards(it) }
+            afterwards(report)
         }
         return true
     }

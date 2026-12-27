@@ -13,7 +13,9 @@ if (signingMissing.isNotEmpty() && signingMissing.size < signingNames.size) {
 
 android {
     namespace = "io.github.wi_wissen.goldfish"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "io.github.wi_wissen.goldfish"
@@ -21,6 +23,11 @@ android {
         targetSdk = 36
         versionCode = providers.gradleProperty("guppyVersionCode").get().toInt()
         versionName = providers.gradleProperty("guppyVersionName").get()
+
+
+        // <base>/stable.json and <base>/testing.json name the newest APK of each channel.
+        val updateBase = providers.gradleProperty("guppyUpdateBase").get()
+        buildConfigField("String", "UPDATE_BASE", "\"$updateBase\"")
     }
 
     androidResources {

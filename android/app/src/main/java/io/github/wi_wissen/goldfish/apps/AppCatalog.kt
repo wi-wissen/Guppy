@@ -1,0 +1,97 @@
+package io.github.wi_wissen.goldfish.apps
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.provider.Settings
+import android.util.Log
+import android.view.inputmethod.InputMethodManager
+import java.text.Collator
+
+/** One app on the start screen. */
+class LaunchableApp(val packageName: String, val label: String, val icon: Drawable)
+
+/** The installed apps as pupils see them. */
+class AppCatalog(private val context: Context) {
+    private val packages = context.packageManager
+
+    fun isInstalled(packageName: String): Boolean = try {
+        packages.getApplicationInfo(packageName, 0).enabled
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    /**
+     * The apps for the start screen, by name. [first] stand in front in their own order; with
+     * [only] there is nothing else.
+     */
+    fun startApps(first: List<String>, only: Boolean): List<LaunchableApp> {
+        val names = if (only) first else (first + offered())
+        val apps = names.distinct().mapNotNull(::load)
+        val (leading, others) = apps.partition { it.packageName in first }
+        val collator = Collator.getInstance()
+        return leading + others.sortedWith { a, b -> collator.compare(a.label, b.label) }
+    }
+
+    /**
+     * What the start screen offers is what a pupil can leave something in, so the reset empties
+     * the same list, and every browser.
+     */
+    fun emptiedPackages(): List<String> = (browsers() + offered()).distinct()
+
+    fun browsers(): List<String> = query(
+        Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")).addCategory(Intent.CATEGORY_BROWSABLE),
+    ).filter { it !in notOffered }
+
+    private fun offered(): List<String> =
+        query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it !in hidden() }
+
+    /** The settings, the app store and the keyboard are not for pupils and must not be emptied. */
+    private fun hidden(): Set<String> = buildSet {
+        addAll(notOffered)
+        packages.resolveActivity(Intent(Settings.ACTION_SETTINGS), 0)?.let { add(it.activityInfo.packageName) }
+        context.getSystemService(InputMethodManager::class.java)?.enabledInputMethodList?.forEach { add(it.packageName) }
+        addAll(query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)))
+    }
+
+    private val notOffered = setOf(
+        context.packageName,
+        "com.android.settings",
+        "com.android.vending",
+        "com.google.android.gms",
+        "com.google.android.setupwizard",
+        "com.android.stk",
+    )
+
+    private fun query(intent: Intent): List<String> =
+        packages.queryIntentActivities(intent, PackageManager.MATCH_ALL).map { it.activityInfo.packageName }.distinct()
+
+    private fun load(packageName: String): LaunchableApp? = try {
+        if (packages.getLaunchIntentForPackage(packageName) == null) {
+            null
+        } else {
+            val info = packages.getApplicationInfo(packageName, 0)
+            LaunchableApp(packageName, info.loadLabel(packages).toString(), info.loadIcon(packages))
+        }
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    }
+
+    fun open(packageName: String): Boolean =
+        packages.getLaunchIntentForPackage(packageName)?.let(::start) ?: false
+
+    fun openPage(url: String): Boolean = start(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+
+    private fun start(intent: Intent): Boolean = try {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (e: SecurityException) {
+        Log.w("Guppy", "app not opened: ${e.javaClass.simpleName}")
+        false
+    }
+}

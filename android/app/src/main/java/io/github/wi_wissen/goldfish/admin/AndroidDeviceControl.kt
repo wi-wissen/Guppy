@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish.admin
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.app.WallpaperManager
 import android.app.admin.DevicePolicyManager
 import android.app.admin.FactoryResetProtectionPolicy
@@ -76,8 +77,32 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         dpm.setKeyguardDisabled(admin, disabled)
     }
 
+    @Suppress("DEPRECATION") // the replacement exists from Android 12 on
+    override fun setScreenLockRequired(required: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            dpm.requiredPasswordComplexity = if (required) {
+                DevicePolicyManager.PASSWORD_COMPLEXITY_LOW
+            } else {
+                DevicePolicyManager.PASSWORD_COMPLEXITY_NONE
+            }
+        } else {
+            dpm.setPasswordQuality(
+                admin,
+                if (required) {
+                    DevicePolicyManager.PASSWORD_QUALITY_SOMETHING
+                } else {
+                    DevicePolicyManager.PASSWORD_QUALITY_UNSPECIFIED
+                },
+            )
+        }
+    }
+
+    override val isScreenLockSet: Boolean
+        get() = context.getSystemService(KeyguardManager::class.java).isDeviceSecure
+
     override fun setLockTask(packages: Set<String>, features: Int) {
-        if (packages.isNotEmpty()) dpm.setLockTaskFeatures(admin, features)
+        if (packages.isNotEmpty() && dpm.getLockTaskFeatures(admin) != features) dpm.setLockTaskFeatures(admin, features)
+        if (dpm.getLockTaskPackages(admin).toSet() == packages) return
         dpm.setLockTaskPackages(admin, packages.toTypedArray())
     }
 
@@ -148,18 +173,23 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         }
         // First add, then remove: a failure must not leave the tablet without any network.
         val id = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            manager.addNetworkPrivileged(config).networkId
+            manager.addNetworkPrivileged(config).networkId.also {
+                manager.removeNonCallerConfiguredNetworks()
+                manager.callerConfiguredNetworks.filter { old -> old.networkId != it }.forEach { old -> manager.removeNetwork(old.networkId) }
+            }
         } else {
-            manager.addNetwork(config)
+            // Android 11 shows the list of networks only with access to the location, but a device owner may
+            // remove any of them. Their numbers begin at 0 with every start. It also refuses to change a
+            // network that the setup wizard stored with other settings, so that one has to go first.
+            fun removeAllBut(keep: Int) = (0 until MAX_NETWORKS).filter { it != keep }.forEach(manager::removeNetwork)
+            var added = manager.addNetwork(config)
+            if (added < 0) {
+                removeAllBut(-1)
+                added = manager.addNetwork(config)
+            }
+            added.also { if (it >= 0) removeAllBut(it) }
         }
         check(id >= 0) { "network refused" }
-        val saved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            manager.removeNonCallerConfiguredNetworks()
-            manager.callerConfiguredNetworks
-        } else {
-            manager.configuredNetworks
-        }
-        saved.filter { it.networkId != id }.forEach { manager.removeNetwork(it.networkId) }
         manager.enableNetwork(id, false)
     }
 
@@ -203,6 +233,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     override fun giveUpOwnership() = dpm.clearDeviceOwnerApp(context.packageName)
 
     private companion object {
+        const val MAX_NETWORKS = 64
         val HEX_KEY = Regex("[0-9A-Fa-f]{64}")
         val SERVICE: String =
             ComponentName(io.github.wi_wissen.goldfish.BuildConfig.APPLICATION_ID, GuppyAccessibilityService::class.java.name)

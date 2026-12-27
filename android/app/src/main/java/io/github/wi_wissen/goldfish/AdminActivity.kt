@@ -1,0 +1,267 @@
+package io.github.wi_wissen.goldfish
+
+import android.os.Build
+import android.os.Bundle
+import android.os.SystemClock
+import android.os.UserManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import io.github.wi_wissen.goldfish.config.ClassroomConfig
+import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.config.Problem
+import io.github.wi_wissen.goldfish.devicetest.TestItem
+import io.github.wi_wissen.goldfish.kiosk.followScreenRule
+import io.github.wi_wissen.goldfish.store.AdminAuth
+import io.github.wi_wissen.goldfish.ui.AdminActions
+import io.github.wi_wissen.goldfish.ui.AdminScreen
+import io.github.wi_wissen.goldfish.ui.AdminState
+import io.github.wi_wissen.goldfish.ui.AppRow
+import io.github.wi_wissen.goldfish.ui.GuppyTheme
+import io.github.wi_wissen.goldfish.ui.KioskChoice
+import io.github.wi_wissen.goldfish.ui.LoginMessage
+import io.github.wi_wissen.goldfish.ui.LoginScreen
+import io.github.wi_wissen.goldfish.ui.clockTime
+import io.github.wi_wissen.goldfish.ui.dateAndTime
+import io.github.wi_wissen.goldfish.ui.rememberAction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** "Geräte-Einrichtung" behind the admin password. Leaving the page closes it again. */
+class AdminActivity : ComponentActivity() {
+    private val open = MutableStateFlow(false)
+    private val state = MutableStateFlow(AdminState())
+    private val reload = MutableStateFlow(0)
+    private var testing = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        followScreenRule()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(graph.updater.status, graph.kiosk.screen, open, reload) { _, _, isOpen, _ -> isOpen }
+                    .collectLatest { isOpen -> if (isOpen) state.value = load() }
+            }
+        }
+        setContent {
+            GuppyTheme {
+                val isOpen by open.collectAsStateWithLifecycle()
+                val current by state.collectAsStateWithLifecycle()
+                if (isOpen) AdminScreen(current, actions) else Login()
+            }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // The device test and the lock page put another window in front for a moment.
+        if (!testing && !isChangingConfigurations) {
+            open.value = false
+            finish()
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun Login() {
+        var checking by remember { mutableStateOf(false) }
+        var message by remember { mutableStateOf<LoginMessage?>(null) }
+        val run = rememberAction()
+        LaunchedEffect(message) {
+            // Counts the waiting time down, also when the page was closed in between.
+            while (true) {
+                val left = graph.auth.remainingWait()
+                if (left == 0L) {
+                    if (message is LoginMessage.Wait) message = null
+                    break
+                }
+                message = LoginMessage.Wait("%d:%02d".format(left / 60, left % 60))
+                delay(1_000)
+            }
+        }
+        LoginScreen(checking, message, ::finish) { password ->
+            checking = true
+            message = null
+            run {
+                when (withContext(Dispatchers.Default) { graph.auth.check(password) }) {
+                    AdminAuth.Result.Ok -> open.value = true
+                    AdminAuth.Result.Wrong -> message = LoginMessage.Wrong
+                    is AdminAuth.Result.Wait -> message = LoginMessage.Wait("…")
+                }
+                checking = false
+            }
+        }
+    }
+
+    private suspend fun load(): AdminState = withContext(Dispatchers.IO) {
+        val settings = graph.config.settings()
+        val updates = graph.updater.status.value
+        val rule = graph.kiosk.screen.value
+        val report = graph.state.resetReport
+        val kiosk = settings?.android?.kiosk
+        val listed = settings?.android?.apps.orEmpty()
+        val installed = graph.catalog.startApps(listed.map { it.packageName } + kiosk?.packages.orEmpty(), only = false)
+        val labels = installed.associate { it.packageName to it.label }
+        AdminState(
+            name = settings?.device?.name.orEmpty(),
+            room = settings?.device?.room.orEmpty(),
+            number = settings?.device?.number.orEmpty(),
+            teacher = settings?.device?.role == DeviceRole.TEACHER,
+            schoolKey = (graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.schoolKey?.fingerprint(),
+            model = "${Build.MANUFACTURER} ${Build.MODEL}",
+            version = BuildConfig.VERSION_NAME,
+            androidVersion = Build.VERSION.RELEASE,
+            testingChannel = settings?.device?.updates == "testing",
+            ssid = settings?.network?.wifi?.ssid.orEmpty(),
+            wifiOpen = settings?.network?.wifi?.let { it.password == null } ?: false,
+            wifiHidden = settings?.network?.wifi?.hidden ?: false,
+            apps = listed.map { app ->
+                AppRow(
+                    app.packageName,
+                    labels[app.packageName] ?: app.packageName,
+                    graph.packages.installed(app.packageName)?.versionName,
+                    updates.results[app.packageName],
+                )
+            },
+            updating = updates.running,
+            selfUpdate = updates.results[packageName],
+            kioskEnabled = kiosk?.enabled ?: false,
+            kioskPackages = kiosk?.packages.orEmpty().toSet(),
+            kioskChoices = installed.map { KioskChoice(it.packageName, it.label) } +
+                kiosk?.packages.orEmpty().filter { it !in labels }.map { KioskChoice(it, it) },
+            kioskUntil = rule.kioskUntil?.let { clockTime(this@AdminActivity, inMs = it - SystemClock.elapsedRealtime()) },
+            rules = RULES.map { (key, text) -> text to graph.policies.isActive(key) },
+            recovery = graph.policies.factoryResetProtection,
+            usbOpen = graph.policies.usbOpen,
+            lastReset = report?.let { done ->
+                val failures = done.steps.filterNot { it.ok }.joinToString { "${it.step.name} (${it.failures.joinToString()})" }
+                dateAndTime(this@AdminActivity, done.time) to failures.ifEmpty { null }
+            },
+            test = graph.deviceTest.results(),
+            testRunning = testing,
+        )
+    }
+
+    private val actions = object : AdminActions {
+        override fun close() = finish()
+
+        override suspend fun saveDevice(room: String, number: String, teacher: Boolean) = save {
+            val problems = graph.editor.setDevice(room, number, teacher)
+            if (problems.isEmpty()) graph.state.resetsAtBoot = !teacher
+            problems
+        }
+
+        override suspend fun saveWifi(ssid: String, password: String?, hidden: Boolean) = save {
+            val problems = graph.editor.setWifi(ssid, password, hidden)
+            if (problems.isEmpty()) graph.config.settings()?.network?.wifi?.let(graph.control::setOnlyWifi)
+            problems
+        }
+
+        override suspend fun saveKiosk(enabled: Boolean, packages: Set<String>) =
+            save { graph.editor.setKiosk(enabled, packages.toList()) }
+
+        private suspend fun save(change: () -> List<Problem>): String? = withContext(Dispatchers.IO) {
+            val problem = try {
+                change().firstOrNull()?.text(german = resources.configuration.locales[0].language == "de")
+            } catch (e: Exception) {
+                e.javaClass.simpleName
+            }
+            if (problem == null) graph.applySettings()
+            reload.update { it + 1 }
+            problem?.let { getString(R.string.file_error, it) }
+        }
+
+        override fun checkUpdates() {
+            graph.scope.launch { graph.updater.run() }
+        }
+
+        override fun startKiosk(packages: Set<String>) {
+            runCatching { graph.kiosk.startTemporary(packages.toList(), minutes = 60) }
+            graph.showHome()
+        }
+
+        override fun stopKiosk() = graph.kiosk.endTemporary()
+
+        override fun setUsbOpen(open: Boolean) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                if (open) graph.policies.openUsb() else graph.policies.lockUsb()
+                reload.update { it + 1 }
+            }
+        }
+
+        override fun runTest() = whileTesting { graph.deviceTest.run() }
+
+        override fun noteTest(item: TestItem, ok: Boolean) {
+            graph.deviceTest.note(item, ok)
+            reload.update { it + 1 }
+        }
+
+        override fun showLockPage() = whileTesting {
+            graph.setScreenLocked(true)
+            delay(LOCK_TEST_MS)
+            graph.setScreenLocked(false)
+        }
+
+        private fun whileTesting(action: suspend () -> Unit) {
+            testing = true
+            reload.update { it + 1 }
+            // In the scope of the app: the lock page must end even if this page is gone.
+            graph.scope.launch {
+                try {
+                    action()
+                } finally {
+                    delay(1_000) // until this page is in front again
+                    testing = false
+                    reload.update { it + 1 }
+                }
+            }
+        }
+
+        override fun reset() {
+            graph.reset.start()
+            finish()
+        }
+
+        override fun reboot() = graph.control.reboot()
+
+        override suspend fun removeManagement(): Boolean = withContext(Dispatchers.IO) {
+            try {
+                graph.removeManagement()
+                graph.showHome()
+                withContext(Dispatchers.Main) { finish() }
+                true
+            } catch (_: RuntimeException) {
+                false
+            }
+        }
+    }
+
+    private companion object {
+        const val LOCK_TEST_MS = 15_000L
+        val RULES = listOf(
+            UserManager.DISALLOW_FACTORY_RESET to R.string.rule_factory_reset,
+            UserManager.DISALLOW_SAFE_BOOT to R.string.rule_safe_boot,
+            UserManager.DISALLOW_ADD_USER to R.string.rule_users,
+            UserManager.DISALLOW_MODIFY_ACCOUNTS to R.string.rule_accounts,
+            UserManager.DISALLOW_DEBUGGING_FEATURES to R.string.rule_usb,
+            UserManager.DISALLOW_INSTALL_APPS to R.string.rule_install,
+            UserManager.DISALLOW_UNINSTALL_APPS to R.string.rule_uninstall,
+        )
+    }
+}
