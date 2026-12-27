@@ -17,7 +17,8 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Every platform feels native. Goldfish OS follows GNOME, Guppy follows Android and Material 3: gestures,
   spacing, motion and wording of Android go before our own forms. Shared are name, colours, wallpapers and functions.
 - 2026-12-27: No session of an earlier day goes on. Pupil tablets sign out and reset after a night, at the latest before the screen shows
-  anything. No setting. The laptops get the same rule as a draft in `goldfish-os`. Teacher tablets are never emptied. Planned.
+  anything. No setting. The laptops get the same rule as a draft in `goldfish-os`. Teacher tablets are never emptied. Built: a
+  used tablet is emptied at midnight with the screen off. If Android has not woken it by then, the app of the day before can be seen for a moment after switching on.
 - 2026-12-27: Teachers restrict a class to chosen apps: the start screen, a set prepared by the school, or their own choice. Planned.
 - 2026-12-27: Pupils get notifications only from apps the school allows. Planned.
 - 2026-12-27: Pupils never make real settings. Android's settings and quick settings stay closed on pupil tablets, without a choice.
@@ -40,7 +41,27 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Tablets fetch their apps from the school server or its caches (#46). The server side is a
   draft in goldfish-os (8). A Windows server and Nextcloud are untested.
 - 2026-12-27: A website can be the only allowed app; it opens in Guppy's own window and never lets the browser in (#48, #91, #93).
+- 2026-12-27: Before a merge the tests a change concerns run three times on both versions, all others once; at night everything runs five times
+  (#87). On `main` only the run under way and the newest one are kept (#88).
 - 2026-12-27: Android 17 cannot be tested yet: with software graphics Google's emulator lacks a function every image of it needs.
+  Setup, reset and update passed there, the lock is open: [ANDROID-17.md](ANDROID-17.md). Again with a new emulator from Google.
+- 2026-12-27: Files that wait are sent again by themselves (#73), a tablet starts every day empty (#74), a restriction to certain apps also begins
+  while another app is in front after a restart (#82). Merged with one red check on Android 11, "internet back again": after the block ended the
+  way out took more than 20 s once. The cause is most likely the test: it sets
+  a wrong web proxy just before, after which Android may take up to 64 s to try the way out again. #53 corrects the check, #58 will measure the way out
+  after an ordinary block.
+- 2026-12-27: The second app for the emulators is made out of the first in 2 s instead of being built again in 102 s; at night both are built (#89).
+- 2026-12-27: "Always" in Android's dialog for choosing an app outlives the reset on Android 11 and 16; two ways around it are being tried.
+- 2026-12-27, wishes of the maintainer: the reset after signing out is no longer a choice on pupils' tablets (A); Miracast to the projector, on
+  teachers' tablets first (G, finding); an admin arranges the start page on a tablet and the school's configuration takes it over (D and B); active
+  blocks in the status bar, swiping down on the left opens notifications, on the right quick settings (D, pictures first). No local users beside
+  Guppy's: every right, block and the classroom would have to be set up again for each of them.
+- 2026-12-27, battery (track I, measured in the emulator only): locks and blocks survive deep idle. Decided: on battery a pupils' tablet disconnects
+  when its screen goes off and the teacher sees "asleep"; on the charger it stays connected; the recording ends with the screen in both cases. Found
+  on the way: a lock lifted while a tablet was away stays on it (to be cured first), and new settings are looked for only when the app starts.
+- 2026-12-27, corrections of the maintainer: teachers' tablets of a school are shared devices too, so signing out, a restart and a new day empty them
+  like a pupils' tablet (A). Guppy's own shade comes down over every app: allowed notifications on the left, our quick settings on the right, active
+  blocks beside the clock; Android's own stays closed (D, with F's filter).
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet

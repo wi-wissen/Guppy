@@ -2,6 +2,8 @@ package io.github.wi_wissen.goldfish
 
 import android.Manifest
 import android.app.ActivityOptions
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -9,7 +11,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.database.ContentObserver
+import android.os.Build
 import android.os.Environment
+import android.os.PowerManager
 import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
@@ -43,6 +47,9 @@ import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.drives.DriveFactory
 import io.github.wi_wissen.goldfish.files.FilesController
 import io.github.wi_wissen.goldfish.kiosk.KioskController
+import io.github.wi_wissen.goldfish.kiosk.keepPupilHeld
+import io.github.wi_wissen.goldfish.reset.NewDay
+import io.github.wi_wissen.goldfish.reset.NewDayReceiver
 import io.github.wi_wissen.goldfish.look.LookController
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
@@ -218,6 +225,8 @@ class AppGraph(
     )
     /** The tablet was emptied. The start screen begins the new session, even if it opens only after the reset. */
     val newSession = MutableStateFlow(false)
+    private val power = context.getSystemService(PowerManager::class.java)
+    private val newDay = NewDay(state, ::bootCount, System::currentTimeMillis, SystemClock::elapsedRealtime)
     val reset: ResetController = ResetController(
         scope = scope,
         state = state,
@@ -235,6 +244,7 @@ class AppGraph(
         },
         afterwards = {
             newSession.value = true
+            newDay.begin(power.isInteractive)
             settingsGuard.close()
             keepWifiOn()
         },
@@ -254,7 +264,7 @@ class AppGraph(
         cache = File(context.cacheDir, "apk"),
         settings = config::settings,
         ownPackage = context.packageName,
-        ownVersion = BuildConfig.VERSION_CODE.toLong(),
+        ownVersion = checkNotNull(packages.installed(context.packageName)).versionCode,
         updateBase = BuildConfig.UPDATE_BASE,
         channel = { server.channel },
         onInstalled = {
@@ -280,6 +290,7 @@ class AppGraph(
         scope.launch {
             reset.status.map { it !is ResetState.Idle }.distinctUntilChanged().collect(kiosk::setCovered)
         }
+        scope.launch { keepPupilHeld() }
         context.registerReceiver(
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) = settingsGuard.open()
@@ -289,14 +300,63 @@ class AppGraph(
         context.registerReceiver(
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
+                    if (intent.action != Intent.ACTION_SCREEN_ON) return onDayMayHaveChanged()
+                    onTaken()
                     scope.launch { keepWifiOn() }
                 }
             },
-            IntentFilter(Intent.ACTION_SCREEN_ON),
+            IntentFilter(Intent.ACTION_SCREEN_ON).apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            },
         )
+        waitForMidnight()
         scope.launch { GuppyAccessibilityService.instance.collect { switches.check() } }
         onUnlocked()
         desktop.start()
+    }
+
+    /** Somebody takes the tablet, and it was not emptied at midnight. The cover comes as fast as it can. */
+    private fun onTaken() {
+        if (isNewDay()) reset.start()
+        newDay.touched()
+    }
+
+    /** Never under somebody's hands: only while the screen is off. */
+    fun onDayMayHaveChanged() {
+        waitForMidnight()
+        if (power.isInteractive || !isNewDay()) return
+        // Otherwise the tablet falls asleep in the middle of it.
+        val awake = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "guppy:new-day").apply { acquire(NEW_DAY_MS) }
+        scope.launch {
+            try {
+                withTimeoutOrNull(NEW_DAY_MS) {
+                    updater.status.first { !it.running } // an app half installed cannot be emptied
+                    if (!power.isInteractive && isNewDay() && reset.start()) reset.status.first { it !is ResetState.Running }
+                }
+            } finally {
+                if (awake.isHeld) awake.release()
+            }
+        }
+    }
+
+    /** Teacher tablets keep what is on them, as at a restart. */
+    private fun isNewDay() = state.finished && state.resetsAtBoot && !state.policiesPending &&
+        state.lastResetBoot == bootCount() && reset.status.value is ResetState.Idle && newDay.isDue()
+
+    /**
+     * Exact, because whoever takes the tablet before it was emptied sees the app of the day before for a moment: the
+     * screen is on before anybody can cover it.
+     */
+    private fun waitForMidnight() {
+        val alarm = PendingIntent.getBroadcast(context, 0, Intent(context, NewDayReceiver::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, newDay.next(), alarm)
+        } else {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, newDay.next(), alarm)
+        }
     }
 
     /** Once per process, as soon as the configuration is readable. Called from every entry point. */
@@ -561,5 +621,6 @@ class AppGraph(
         private const val SERVER_WAIT_MS = 60_000L
         private const val JUST_STARTED_MS = 10 * 60_000L
         private const val USB_LOCK_DELAY_MS = 3_000L
+        private const val NEW_DAY_MS = 600_000L
     }
 }
