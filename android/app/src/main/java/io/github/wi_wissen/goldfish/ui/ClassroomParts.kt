@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -90,6 +91,7 @@ fun ViewedPill(controlled: Boolean, sign: Sign?, onClick: () -> Unit) {
         color = if (controlled) Brand.Orange else Brand.Navy,
         contentColor = if (controlled) Brand.DeepNavy else Color.White,
         shape = CircleShape,
+        border = BorderStroke(1.dp, if (controlled) Brand.DeepNavy else Color.White.copy(alpha = 0.55f)),
         shadowElevation = 3.dp,
     ) {
         Row(

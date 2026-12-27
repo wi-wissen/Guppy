@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""A teacher for the emulator test: signs in with OpenSSH as Goldfish OS does and tries every command.
+
+    classroom.py KEY DEVICE TEST-APP     (called by run.sh; "adb forward tcp:47100 tcp:47100" must be set)
+
+Prints "ok" and "FAIL" lines as run.sh does. Only the standard library is needed.
+"""
+import json
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+KEY, DEVICE, TEST_APP = sys.argv[1:4]
+APP = "io.github.wi_wissen.goldfish"
+
+
+def check(name, good, detail=""):
+    print(f"ok    {name}" if good else f"FAIL  {name}" + (f"\n      {str(detail)[:600]}" if detail else ""), flush=True)
+    return good
+
+
+def adb(*args, raw=False):
+    done = subprocess.run(["adb", *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+    return done.stdout if raw else done.stdout.decode(errors="replace").replace("\r", "")
+
+
+def shell(command):
+    return adb("shell", command)
+
+
+def inside(key=None):
+    text = shell(f"am broadcast -n {APP}/.E2eReceiver --es do state")
+    data = json.loads(text[text.index('data="') + 6:text.rindex('"')])
+    return data[key] if key else data
+
+
+def on_top(name):
+    lines = [line for line in shell("dumpsys activity activities").splitlines() if "ResumedActivity" in line]
+    return any(name in line for line in lines[:1])
+
+
+def until(condition, seconds=20):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        try:
+            if condition():
+                return True
+        except (ValueError, KeyError, struct.error, subprocess.TimeoutExpired):
+            pass
+        time.sleep(0.5)
+    return False
+
+
+# The tablet must prove with a certificate of the school key that it is DEVICE.
+known = tempfile.NamedTemporaryFile("w", suffix=".known_hosts", delete=False)
+known.write("@cert-authority * " + open(KEY + ".pub").read())
+known.close()
+
+
+def ssh(*command):
+    return subprocess.Popen(
+        ["ssh", "-T", "-p", "47100", "-i", KEY, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+         "-o", f"HostKeyAlias={DEVICE}", "-o", f"UserKnownHostsFile={known.name}", "-o", "GlobalKnownHostsFile=/dev/null",
+         "-o", "StrictHostKeyChecking=yes", "-o", "HostKeyAlgorithms=ssh-ed25519-cert-v01@openssh.com",
+         "goldfish-classroom@127.0.0.1", *command],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
+class Control:
+    """The connection for commands: the newest state and the newest picture."""
+
+    def __init__(self):
+        self.process = ssh()
+        self.state, self.picture, self.pictures, self.ended = {}, b"", 0, False
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        while line := self.process.stdout.readline():
+            header = json.loads(line)
+            payload = self.process.stdout.read(header["size"]) if "size" in header else b""
+            if header.get("type") == "state":
+                self.state = header
+            elif payload:
+                self.picture, self.pictures = payload, self.pictures + 1
+        self.ended = True
+
+    def send(self, **message):
+        self.process.stdin.write(json.dumps(message).encode() + b"\n")
+        self.process.stdin.flush()
+
+    def becomes(self, key, value, seconds=20):
+        return until(lambda: self.state.get(key) == value, seconds)
+
+
+class View:
+    """"view control": RFB 3.8 with raw pictures."""
+
+    def __init__(self):
+        self.process = ssh("view control")
+        self.exact(12)
+        self.write(b"RFB 003.008\n")
+        self.exact(self.exact(1)[0])
+        self.write(b"\x01")
+        self.exact(4)
+        self.write(b"\x01")
+        self.width, self.height = struct.unpack(">HH", self.exact(4))
+        self.exact(16)
+        self.exact(struct.unpack(">I", self.exact(4))[0])
+        self.write(struct.pack(">BBHi", 2, 0, 1, 0))
+
+    def exact(self, count):
+        data = self.process.stdout.read(count)
+        if len(data) != count:
+            raise ValueError("the view ended: " + self.process.stderr.read(400).decode(errors="replace"))
+        return data
+
+    def write(self, data):
+        self.process.stdin.write(data)
+        self.process.stdin.flush()
+
+    def frame(self):
+        """Asks for everything and returns the number of colours in it."""
+        self.write(struct.pack(">BBHHHH", 3, 0, 0, 0, self.width, self.height))
+        colours = set()
+        assert self.exact(1) == b"\x00"
+        _, count = struct.unpack(">BH", self.exact(3))
+        for _ in range(count):
+            _, _, w, h, encoding = struct.unpack(">HHHHi", self.exact(12))
+            assert encoding == 0, encoding
+            data = self.exact(w * h * 4)
+            colours.update(data[i:i + 3] for i in range(0, len(data), 4 * 97))
+        return len(colours)
+
+    def pointer(self, mask, x, y):
+        self.write(struct.pack(">BBHH", 5, mask, x, y))
+
+    def tap(self, x, y):
+        self.pointer(1, x, y)
+        time.sleep(0.05)
+        self.pointer(0, x, y)
+
+    def key(self, keysym):
+        for down in (1, 0):
+            self.write(struct.pack(">BBHI", 4, down, 0, keysym))
+
+
+def show(seconds):
+    """The teacher's screen, all orange, as an RFB server over the SSH connection."""
+    process = ssh("view show")
+    process.stdin.write(b"RFB 003.008\n")
+    process.stdin.flush()
+    process.stdout.read(12)
+    process.stdin.write(b"\x01\x01")
+    process.stdin.flush()
+    process.stdout.read(1)
+    process.stdin.write(b"\0\0\0\0")
+    process.stdin.flush()
+    process.stdout.read(1)
+    width, height = 320, 200
+    pixel_format = bytes([32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 16, 8, 0, 0, 0, 0])
+    process.stdin.write(struct.pack(">HH", width, height) + pixel_format + struct.pack(">I", 3) + b"e2e")
+    process.stdin.flush()
+    frame = struct.pack(">BBHHHHHi", 0, 0, 1, 0, 0, width, height, 0) + bytes([0x1F, 0x82, 0xF5, 0]) * (width * height)
+
+    def send():
+        try:
+            for _ in range(int(seconds * 2)):
+                process.stdin.write(frame)
+                process.stdin.flush()
+                time.sleep(0.5)
+        except (BrokenPipeError, ValueError):
+            pass
+
+    threading.Thread(target=send, daemon=True).start()
+    return process
+
+
+def middle_pixel():
+    data = adb("exec-out", "screencap", raw=True)
+    width, height, _, _ = struct.unpack("<IIII", data[:16])
+    at = 16 + (height // 2 * width + width // 2) * 4
+    return tuple(data[at:at + 3])
+
+
+def reaches(address, port):
+    # As an ordinary user: the VPN of Android does not apply to root.
+    return "yes" in shell(f"su 2000 sh -c 'nc -w 4 -z {address} {port} && echo yes' 2>&1")
+
+
+control = Control()
+if not check("the tablet lets the school key in and proves its name", until(lambda: control.state, 30)):
+    control.process.kill()
+    print("      " + control.process.stderr.read(2000).decode(errors="replace"))
+    sys.exit(1)
+state = control.state
+check("it says that it is Android", state.get("platform") == "android", state)
+check("room and seat", (state.get("room"), state.get("seat")) == ("e2e", "01"), state)
+control.send(cmd="pictures", on=True)
+check("an overview picture arrives", until(lambda: control.picture[:4] == b"RIFF" and control.picture[8:12] == b"WEBP", 30), control.state)
+check("and the state says so", control.becomes("picture", "ok"), control.state)
+time.sleep(1)
+windows = shell("dumpsys window windows")
+check("\"Fernansicht aktiv\" stands above everything", "ACCESSIBILITY_OVERLAY" in windows, [l for l in windows.splitlines() if "ty=" in l][:12])
+
+control.send(cmd="lock")
+check("lock", until(lambda: on_top("LockActivity")) and control.becomes("locked", True), control.state)
+control.send(cmd="unlock")
+check("unlock", until(lambda: not on_top("LockActivity")) and control.becomes("locked", False), control.state)
+
+outside = until(lambda: reaches("1.1.1.1", 443), 10)
+print(f"note  the emulator reaches the internet: {outside}")
+control.send(cmd="internet", on=True)
+if check("internet blocked", control.becomes("internet", True), control.state):
+    if outside:
+        check("no way out", not reaches("1.1.1.1", 443))
+    check("the school network stays", reaches("10.0.2.2", 5037) or reaches("10.0.2.3", 53))
+control.send(cmd="internet", on=False)
+check("internet back", control.becomes("internet", False), control.state)
+if outside:
+    check("reaches the internet again", until(lambda: reaches("1.1.1.1", 443), 20))
+for block in ("webfilter", "localsend", "storage", "media"):
+    control.send(cmd=block, on=True)
+    good = control.becomes(block, True)
+    control.send(cmd=block, on=False)
+    check(f"{block} on and off", good and control.becomes(block, False), control.state)
+
+view = View()
+size = shell("wm size").split()[-1]
+check(f"large view in full size ({view.width}x{view.height}, screen {size})",
+      sorted((view.width, view.height)) == sorted(int(part) for part in size.split("x")))
+check("with a picture", until(lambda: view.frame() > 5, 15))
+shell("am start -a android.settings.SETTINGS")
+check("settings are open", until(lambda: not on_top(APP)))
+view.key(0xFFEB)
+check("the Windows key leads home", until(lambda: on_top("HomeActivity")))
+time.sleep(1)
+density = int(shell("wm density").split()[-1]) / 160
+
+
+def tap_button():
+    for above in (45, 70, 95, 120):
+        view.tap(int(view.width - 110 * density), int(view.height - above * density))
+        time.sleep(1.5)
+        if on_top("AdminActivity"):
+            return True
+    return False
+
+
+if check("a click opens the device setup", tap_button()):
+    time.sleep(2)
+    before = inside("failed_logins")
+    for letter in "wrong":
+        view.key(ord(letter))
+    view.key(0xFF0D)
+    check("keys arrive in the password field", until(lambda: inside("failed_logins") == before + 1), inside("failed_logins"))
+    view.key(0xFF1B)
+    view.key(0xFF1B)
+    check("Esc is back", until(lambda: on_top("HomeActivity")))
+view.process.kill()
+
+control.send(cmd="show", mode="fullscreen")
+control.becomes("shown", "fullscreen")
+shown = show(25)
+if check("the teacher's screen covers this one", until(lambda: on_top("LockActivity"), 20), control.state):
+    check("with the right picture", until(lambda: max(abs(a - b) for a, b in zip(middle_pixel(), (0xF5, 0x82, 0x1F))) < 12, 15), middle_pixel())
+shown.kill()
+control.send(cmd="show", mode="")
+check("and goes away", until(lambda: not on_top("LockActivity"), 30), control.state)
+
+control.send(cmd="kiosk", packages=[TEST_APP], minutes=5)
+check("kiosk", control.becomes("kiosk", [TEST_APP]) and until(lambda: inside("lock_task") == 1), control.state)
+control.send(cmd="kiosk", packages=[], minutes=5)
+check("kiosk ended", control.becomes("kiosk", []) and until(lambda: inside("lock_task") == 0), control.state)
+
+before = inside("reset_time")
+control.send(cmd="reset")
+check("reset", until(lambda: inside("reset_time") != before and not inside("resetting"), 120))
+check("still connected", not control.ended)
+control.process.kill()
+time.sleep(8)
+check("nobody watches: the recording has ended", "CaptureService" not in shell(f"dumpsys activity services {APP}"))
+os.unlink(known.name)

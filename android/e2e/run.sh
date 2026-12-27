@@ -13,6 +13,7 @@ APP=io.github.wi_wissen.goldfish
 : "${GUPPY_APK:?}" "${GUPPY_APK_NEXT:?}"
 OUT=${GUPPY_OUT:-e2e-out}
 mkdir -p "$OUT"
+KEYS=$(mktemp -d) # the school key of this run, thrown away afterwards
 passed=0 failed=0
 
 say() { printf '\n== %s\n' "$*"; }
@@ -71,6 +72,7 @@ wait_after_lock() {
 }
 
 finish_logs() {
+    rm -rf "$KEYS"
     timeout 60 adb logcat -d > "$OUT/logcat-end.txt" 2>/dev/null
     timeout 60 adb shell dumpsys device_policy > "$OUT/device_policy.txt" 2>/dev/null
     printf '\n%d checks passed, %d failed (API %s)\n' "$passed" "$failed" "${API:-?}" | tee "$OUT/summary.txt"
@@ -124,9 +126,11 @@ has "finish refuses it" "$(finish)" 'result=2.*invalid_file'
 echo '{"version": 1, "room": "e2e", "number": "01"}' | send device.json
 echo '{"version": 1, "wifi": {"ssid": "AndroidWifi", "password": ""}}' | send network.json
 printf '{"version": 1, "kiosk": {"enabled": false, "packages": ["%s"]}}' "$VICTIM" | send android.json
+ssh-keygen -q -t ed25519 -N '' -C goldfish-classroom -f "$KEYS/school"
+python3 -c 'import json,sys; print(json.dumps({"version": 1, "private_key": open(sys.argv[1]).read()}))' "$KEYS/school" | send classroom.json
 has "an unknown name is refused" "$(echo x | send other.json 2>&1)" 'Exception|rror'
 answer=$(status)
-for file in device admin network android; do has "$file.json is accepted" "$answer" "\"$file.json\":\{\"ok\":true"; done
+for file in device admin network android classroom; do has "$file.json is accepted" "$answer" "\"$file.json\":\{\"ok\":true"; done
 sh_ am start -n $APP/.HomeActivity >/dev/null; sleep 4; shot 01-setup
 
 traces() {
@@ -229,6 +233,18 @@ sleep 2; shot 06-after-restart
 has "a picture of the screen without a question" "$(do_ capture)" '^true$'
 sleep 2
 check "start screen in front again" until_ 20 on_top HomeActivity
+
+say "Classroom, after the restart"
+adb forward tcp:47100 tcp:47100 >/dev/null
+answer=$(timeout 600 python3 "$(dirname "$0")/classroom.py" "$KEYS/school" e2e-01 "$VICTIM" 2>&1)
+printf '%s\n' "$answer"
+passed=$((passed + $(grep -c '^ok ' <<<"$answer")))
+wrong=$(grep -c '^FAIL ' <<<"$answer")
+if grep -q '^Traceback' <<<"$answer"; then wrong=$((wrong + 1)); fi
+failed=$((failed + wrong))
+[ "$wrong" -eq 0 ] || explain
+shot 07-after-classroom
+until_ 60 reset_done
 
 say "Update without data loss"
 timeout 60 adb push "$GUPPY_APK_NEXT" /sdcard/Download/next.apk >/dev/null 2>&1
