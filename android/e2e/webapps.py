@@ -173,6 +173,7 @@ class Web(http.server.BaseHTTPRequestHandler):
         if path == "/long":
             return self.answer(200, page("Long page", "".join(f"<p>Line {i}</p>" for i in range(1, 80))))
         if path == "/secret":
+            print("SECRET", self.headers.get("Authorization"), flush=True)
             if self.headers.get("Authorization") == "Basic bWlhOmdlaGVpbQ==":  # mia:geheim
                 return self.answer(200, page("Secret page", "open"))
             return self.answer(401, page("Refused", ""), WWW_Authenticate='Basic realm="e2e"')
@@ -308,19 +309,21 @@ check("in a process of its own", pid(":web") not in ("", main), pid(":web"))
 tasks = shell("dumpsys activity | grep -i description")
 check("with its name among the recent apps", "Schule" in tasks, tasks[:1500])
 
-for wait in (0, 0.5, 1, 2, 2, 2, 2, 4):
+def go(kind):
+    shell(f"kill -9 {pid(':web')}"); time.sleep(3)
     fresh_start(); forget(); tap("Secret")
     sees("10.0.2.2 asks for a username and a password.", seconds=15); time.sleep(1)
     def fields(at):
-        print("FIELDS", wait, at, said(), len(seen("/secret")), flush=True)
-    fields("dialog")
-    shell("input text mia"); fields("mia")
-    shell("input keyevent KEYCODE_ENTER"); time.sleep(wait); fields("enter")
-    shell("input text geheim"); fields("geheim")
-    if wait == 2: look("before enter")
+        print("FIELDS", kind, at, said(), flush=True)
+    if kind == "one":
+        shell("input text mia; input keyevent KEYCODE_ENTER")
+    else:
+        shell("input text mia"); time.sleep(1); shell("input keyevent KEYCODE_ENTER")
+    time.sleep(2); fields("enter"); look("after enter " + kind)
+    print(shell("dumpsys input_method | grep -E 'mInputShown|mServedView|inputType|fieldId|mCurMethodId' | head -8"), flush=True)
+    shell("input text geheim"); time.sleep(1); fields("geheim"); look("after geheim " + kind)
     shell("input keyevent KEYCODE_ENTER")
-    good = sees("Secret page", seconds=8)
-    print("ATTEMPT", wait, good, len(seen("/secret")), flush=True)
-    if not good:
-        fields("after"); look("failed"); print(shell("dumpsys input_method | grep -E 'mInputShown|mServedView|mCurFocus' | head"), flush=True)
+    print("ATTEMPT", kind, sees("Secret page", seconds=6), flush=True); fields("end")
+for kind in ("one", "two", "one", "two", "one", "two", "one"):
+    go(kind)
 end()
