@@ -305,7 +305,7 @@ check "a swipe from the edge opens Guppy's quick settings" until_ 10 own_panel
 shot 03-quick; sh_ input keyevent HOME; check "home closes them" until_ 10 no_panel
 sh_ input tap 1900 10; check "a touch on the status bar opens them too" until_ 10 own_panel
 sh_ input keyevent BACK; check "back closes them" until_ 10 no_panel
-sh_ input swipe 1280 700 1280 200 300; check "a swipe up shows all apps" until_ 10 all_apps
+sh_ input swipe 1280 1000 1280 200 300; check "a swipe up shows all apps" until_ 10 all_apps
 shot 03-all-apps; sh_ input keyevent HOME; check "home closes them" until_ 10 no_all_apps
 # The finger may turn back half way.
 finger() { sh_ input motionevent "$@"; }
@@ -314,7 +314,7 @@ for y in 900 1000 1100 1200 1290; do finger MOVE 1280 $y; done; finger UP 1280 1
 check "turned back, they stay closed" until_ 10 no_all_apps
 # The way of the gesture "back" shows where it leads (Android 13 and later).
 if [ "$API" -ge 33 ]; then
-    sh_ input swipe 1280 700 1280 200 300; until_ 10 all_apps
+    sh_ input swipe 1280 1000 1280 200 300; until_ 10 all_apps
     finger DOWN 2 800; for x in 40 120 240 400 560; do finger MOVE $x 800; done; shot 03-motion-2-back
     finger UP 560 800; check "the gesture back closes them" until_ 10 no_all_apps
     sh_ input keyevent HOME
@@ -334,6 +334,7 @@ press_shortcuts() {
     done < <(tr ';' '\n' <<<"$offered")
     return 1
 }
+echo "note  offered: $(head -c 400 <<<"$offered")"
 check "a long press on an app shows them" press_shortcuts
 sh_ input keyevent HOME; sleep 1
 sh_ input swipe 1500 600 1500 600 1200; sleep 1; shot 03-style

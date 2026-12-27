@@ -71,6 +71,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -86,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -94,7 +96,13 @@ import kotlinx.coroutines.launch
  */
 @Composable
 internal fun AllApps(drawer: Drawer, state: StartState, all: List<Place>, actions: StartActions, height: Float) {
-    if (!drawer.isThere) return
+    // Made in a quiet moment, or the first swipe would wait for it.
+    var ready by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(QUIET_MS)
+        ready = true
+    }
+    if (!drawer.isThere && !ready) return
     val back = remember { Animatable(0f) }
     PredictiveBackHandler(drawer.isOpen) { events ->
         try {
@@ -108,7 +116,11 @@ internal fun AllApps(drawer: Drawer, state: StartState, all: List<Place>, action
     LaunchedEffect(drawer.isOpen) { if (drawer.isOpen) back.snapTo(0f) }
     val title = stringResource(R.string.start_all_apps)
     val scrim = MaterialTheme.colorScheme.scrim
-    Box(Modifier.fillMaxSize()) {
+    val hidden = if (drawer.isThere) Modifier else Modifier.clearAndSetSemantics { }.layout { measurable, constraints ->
+        measurable.measure(constraints)
+        layout(constraints.maxWidth, constraints.maxHeight) { }
+    }
+    Box(Modifier.fillMaxSize().then(hidden)) {
         Box(Modifier.fillMaxSize().drawBehind { drawRect(scrim, alpha = SCRIM * drawer.part) }.pointerInput(Unit) { detectTapGestures { drawer.close() } })
         Surface(
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 16.dp).widthIn(max = 936.dp).fillMaxSize()
@@ -125,7 +137,7 @@ internal fun AllApps(drawer: Drawer, state: StartState, all: List<Place>, action
                 },
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
-        ) { Found(state, all, actions) }
+        ) { Found(drawer.isOpen, drawer.isThere, state, all, actions) }
     }
 }
 
@@ -151,12 +163,18 @@ private class Follow(private val drawer: Drawer, private val height: Float) : Ne
 }
 
 @Composable
-private fun Found(state: StartState, all: List<Place>, actions: StartActions) {
+private fun Found(open: Boolean, there: Boolean, state: StartState, all: List<Place>, actions: StartActions) {
     var search by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     // With a keyboard one types at once. The one on the screen would cover half of the apps, it comes with a touch.
     val keyboard = LocalConfiguration.current.keyboard == Configuration.KEYBOARD_QWERTY
-    LaunchedEffect(Unit) { if (keyboard) focus.requestFocus() }
+    LaunchedEffect(open) { if (open && keyboard) focus.requestFocus() }
+    val grid = rememberLazyGridState()
+    LaunchedEffect(there) {
+        if (there) return@LaunchedEffect
+        search = ""
+        grid.scrollToItem(0)
+    }
     val pages = SettingsSection.entries.filter { it.isThere(state.files, state.desktop) }
         .map { section -> Place(stringResource(section.title), section.icon) { actions.openSettings(section) } }
     val wanted = search.trim()
@@ -182,7 +200,6 @@ private fun Found(state: StartState, all: List<Place>, actions: StartActions) {
         )
         Spacer(Modifier.height(8.dp))
         if (found.isEmpty()) Text(stringResource(R.string.start_nothing_found), Modifier.padding(32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val grid = rememberLazyGridState()
         val long by remember { derivedStateOf { grid.canScrollForward || grid.canScrollBackward } }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val scale = LocalDensity.current.fontScale
@@ -257,6 +274,7 @@ private fun Letters(names: List<String>, modifier: Modifier, show: suspend (Int)
 
 private val SIDE = 40.dp
 private const val SCRIM = 0.32f
+private const val QUIET_MS = 1_000L
 
 /** ScrollableLayoutManager.PREDICTIVE_BACK_MIN_SCALE is 0.9. */
 private const val SHRINK = 0.1f
