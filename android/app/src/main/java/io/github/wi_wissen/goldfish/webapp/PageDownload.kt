@@ -31,8 +31,8 @@ class PageDownload(
 ) {
     class Done(val name: String, val uri: Uri?)
 
-    /** Throws [IOException]. */
-    suspend fun load(url: String, userAgent: String?, disposition: String?, type: String?): Done = withContext(Dispatchers.IO) {
+    /** Throws [IOException]. [named]: how the page itself calls the file. */
+    suspend fun load(url: String, userAgent: String?, disposition: String?, type: String?, named: String? = null): Done = withContext(Dispatchers.IO) {
         if (url.startsWith("data:")) {
             val comma = url.indexOf(',')
             if (comma < 0) throw IOException("no data")
@@ -43,15 +43,29 @@ class PageDownload(
             } catch (_: IllegalArgumentException) {
                 throw IOException("damaged data")
             }
-            return@withContext store(URLUtil.guessFileName("https://file/", disposition, head.substringBefore(';')), bytes.inputStream(), bytes.size.toLong())
+            return@withContext store(named ?: URLUtil.guessFileName("https://file/", disposition, head.substringBefore(';')), bytes.size.toLong()) { copy(bytes.inputStream(), it) }
         }
         val connection = open(url, userAgent)
         try {
             // The server may say more here than WebView has passed on.
             val name = URLUtil.guessFileName(url, connection.getHeaderField("Content-Disposition") ?: disposition, connection.contentType ?: type)
-            store(name, connection.inputStream, connection.contentLengthLong)
+            store(name, connection.contentLengthLong) { copy(connection.inputStream, it) }
         } finally {
             connection.disconnect()
+        }
+    }
+
+    /** A file of [size] that [read] gives piece by piece, each from the place it is asked for. Throws [IOException]. */
+    suspend fun keep(named: String?, type: String?, size: Long, read: suspend (Long) -> ByteArray): Done = withContext(Dispatchers.IO) {
+        store(named ?: URLUtil.guessFileName("https://file/", null, type?.ifEmpty { null }), size) { output ->
+            var written = 0L
+            while (written < size) {
+                val piece = read(written)
+                if (piece.isEmpty()) throw IOException("file incomplete")
+                output.write(piece)
+                written += piece.size
+            }
+            written
         }
     }
 
@@ -78,12 +92,12 @@ class PageDownload(
         throw IOException("too many redirects")
     }
 
-    private suspend fun store(name: String, input: InputStream, announced: Long): Done {
+    private suspend fun store(name: String, announced: Long, write: suspend (OutputStream) -> Long): Done {
         if (announced > MAX_BYTES) throw IOException("file too large")
         folder.mkdirs()
         val part = File.createTempFile(".guppy", ".part", folder)
         try {
-            val written = part.outputStream().use { copy(input, it) }
+            val written = part.outputStream().use { write(it) }
             if (announced >= 0 && written != announced) throw IOException("file incomplete")
             val target = free(name)
             if (!part.renameTo(target)) throw IOException("not stored")

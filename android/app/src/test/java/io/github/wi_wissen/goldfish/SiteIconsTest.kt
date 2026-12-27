@@ -132,4 +132,21 @@ class SiteIconsTest {
         assertTrue("$failed", failed is IOException)
         assertEquals(1, target.list()!!.size)
     }
+
+    @Test
+    fun `a file a page has made is put together from its pieces, or not kept at all`() = runBlocking {
+        val target = folder.newFolder("Download")
+        val download = PageDownload(ApplicationProvider.getApplicationContext(), target) { null }
+        val content = ByteArray(1_000) { it.toByte() }
+        suspend fun keep(name: String?, type: String?, piece: (Int) -> ByteArray) =
+            kotlinx.coroutines.withTimeoutOrNull(1_000) { download.keep(name, type, 1_000) { piece(it.toInt()) } }
+        keep("../Dreieck.ggb", "") { content.copyOfRange(it, minOf(it + 300, 1_000)) }
+        assertEquals(listOf("Dreieck.ggb"), target.list()!!.toList())
+        assertTrue(content.contentEquals(target.resolve("Dreieck.ggb").readBytes()))
+        val failed = runCatching { keep("half", null) { if (it == 0) content.copyOf(300) else ByteArray(0) } }.exceptionOrNull()
+        assertTrue("$failed", failed is IOException)
+        val longer = runCatching { keep("longer", null) { ByteArray(700) } }.exceptionOrNull()
+        assertTrue("$longer", longer is IOException)
+        assertEquals("nothing half is left", 1, target.list()!!.size)
+    }
 }

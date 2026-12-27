@@ -64,9 +64,13 @@ import io.github.wi_wissen.goldfish.ui.WebAppScreen
 import io.github.wi_wissen.goldfish.ui.WebAppState
 import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.showSystemBars
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.IOException
 
@@ -431,6 +435,7 @@ class WebAppActivity : ComponentActivity() {
             val verdict = rules.page(url)
             if (verdict != Verdict.OPEN) return slippedThrough(view, url, verdict)
             if (url == SiteRules.BLANK) return
+            PageFiles.prepare(view)
             if (empty.remove(view)) {
                 view.bringToFront()
                 view.requestFocus()
@@ -444,6 +449,7 @@ class WebAppActivity : ComponentActivity() {
         }
 
         override fun onPageCommitVisible(view: WebView, url: String) {
+            PageFiles.prepare(view)
             if (view !== top) return
             waiting?.cancel()
             again = 0
@@ -587,13 +593,27 @@ class WebAppActivity : ComponentActivity() {
 
     // --- Files
 
+    private val making = Mutex()
+
     private fun download(address: String, agent: String?, disposition: String?, type: String?) {
         empty.lastOrNull()?.let(::closeIfEmpty) // the window that was only opened for the file
-        if (!address.startsWith("data:") && SiteRules.hostOf(address) == null) return tellMissing(R.string.web_download_impossible)
+        if (isOutOfUse(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"))) return tell(getString(R.string.web_no_files))
+        val made = address.startsWith("blob:")
+        val inAddress = address.startsWith("data:")
+        if (!made && !inAddress && SiteRules.hostOf(address) == null) return tellMissing(R.string.web_download_impossible)
         tell(getString(R.string.web_downloading))
         lifecycleScope.launch {
             val done = try {
-                PageDownload(applicationContext).load(address, agent, disposition, type)
+                val loader = PageDownload(applicationContext)
+                if (made) {
+                    // One after the other: a page holds one file ready at a time.
+                    making.withLock {
+                        val file = PageFiles.find(views.toList(), address) ?: return@launch tellMissing(R.string.web_download_impossible)
+                        loader.keep(file.named, file.type, file.size) { at -> withContext(Dispatchers.Main) { file.read(at) } }
+                    }
+                } else {
+                    loader.load(address, agent, disposition, type, if (inAddress) making.withLock { PageFiles.nameOf(views.toList(), address) } else null)
+                }
             } catch (_: IOException) {
                 return@launch tell(getString(R.string.web_download_failed))
             }

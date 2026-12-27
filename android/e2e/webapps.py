@@ -178,7 +178,12 @@ def write(text, shown=None):
 
 
 tap("Made here")
-check("a file the page makes itself gets a note", sees("This file cannot be saved here.", seconds=10), said())
+check("a file the page makes itself is saved under its name", until(lambda: shell("cat /sdcard/Download/x.txt").strip() == "x", 15), shell("ls -la /sdcard/Download"))
+tap("Made large")
+check("also a large one whose address is gone at once", until(lambda: shell("stat -c %s /sdcard/Download/big.ggb").strip() == "1500000", 20), shell("ls -la /sdcard/Download"))
+check("complete", shell("tr -d A < /sdcard/Download/big.ggb | wc -c").strip() == "0")
+tap("In the address")
+check("and one that is its own address", until(lambda: "in the address" in shell("cat /sdcard/Download/address.txt"), 15), shell("ls -la /sdcard/Download"))
 upload("a file can be chosen and sent")
 fresh_start()
 tap("Secret")
