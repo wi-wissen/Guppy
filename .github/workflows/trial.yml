@@ -32,15 +32,16 @@ jobs:
           path: ${{ runner.temp }}/apk
           retention-days: 3
   settings:
-    name: Home (API ${{ matrix.api }})
+    name: Circle (${{ matrix.part }})
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 70
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 2
       matrix:
         api: [36]
+        part: [1, 2]
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_TRIAL: home
@@ -68,10 +69,10 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_tablet
-          cores: 4
+          cores: 2
           ram-size: 4096M
           disk-size: 8G
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: ./android/e2e/run.sh
+          script: python3 android/e2e/circle.py
