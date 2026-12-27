@@ -211,8 +211,8 @@ do_ keep_usb >/dev/null
 answer=$(finish)
 has "finish is accepted" "$answer" 'result=1, data="\{"ok":true\}"'
 sleep 1; shot 02-cover
-sleep 4
-timeout 5 adb get-state >/dev/null 2>&1 && echo "note  adb still answers (some images keep it)" || echo "note  adb is gone, as wanted"
+gone() { ! timeout 5 adb get-state >/dev/null 2>&1; }
+if until_ 6 gone; then echo "note  adb is gone, as wanted"; else echo "note  adb still answers (some images keep it)"; fi
 wait_after_lock "finish"
 until_ 180 reset_done
 traces_gone "finish"
@@ -678,7 +678,8 @@ timeout 60 adb push "$GUPPY_APK_NEXT" /sdcard/Download/next.apk >/dev/null 2>&1
 do_ install --es file /sdcard/Download/next.apk >/dev/null
 updated() { [ "$(field "$(state)" version)" = 2 ]; }
 check "the app updated itself without a question" until_ 120 updated
-sleep 5; until_ 60 answers # the new version may just be starting
+opened() { [ "$(field "$(state)" usb_opened)" -ge 1 ] 2>/dev/null; }
+until_ 60 opened # the new version locks USB debugging when it starts
 s=$(state)
 echo "      $s"
 has "still device owner" "$(field "$s" owner)" True
