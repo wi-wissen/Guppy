@@ -5,7 +5,7 @@ import FilesCard, { type LoadedRow } from "../components/install/FilesCard.vue";
 import StartScreenEditor from "../components/layout/StartScreenEditor.vue";
 import SiteFooter from "../components/SiteFooter.vue";
 import SiteHeader from "../components/SiteHeader.vue";
-import { checkFile, type InputFile, sortFiles } from "../config/package";
+import { checkFile, checkPackage, type InputFile, sortFiles } from "../config/package";
 
 type Used = "android.json" | "desktop.json";
 const USED: readonly string[] = ["android.json", "desktop.json"] satisfies Used[];
@@ -21,8 +21,11 @@ export default defineComponent({
   }),
   computed: {
     rows(): LoadedRow[] {
+      const files = new Map(Object.entries(this.loaded).map(([key, file]) => [key as Used, file.bytes]));
+      // Only what both files say together: the others are not here, nor is the picture.
+      const together = checkPackage(files, null).filter((it) => it.file === "android.json" && it.code !== "needs_server");
       return Object.entries(this.loaded).map(([key, file]) => ({
-        key, name: file.name, target: key as Used, problems: checkFile(key as Used, file.bytes),
+        key, name: file.name, target: key as Used, problems: key === "android.json" ? together : checkFile(key as Used, file.bytes),
       }));
     },
     ready(): boolean {

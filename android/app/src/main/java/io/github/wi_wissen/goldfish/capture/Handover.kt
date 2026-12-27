@@ -2,9 +2,8 @@ package io.github.wi_wissen.goldfish.capture
 
 import android.util.Log
 import kotlinx.coroutines.CancellableContinuation
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 
@@ -28,10 +27,12 @@ internal class Handover<T>(continuation: CancellableContinuation<T>) {
 }
 
 /** What [ask] gets handed over, or null if nothing comes within [millis]: then nobody waits any more. */
-internal suspend fun <T : Any> handedOver(millis: Long, ask: (Handover<T?>) -> Unit): T? =
-    try {
-        withTimeout(millis) { suspendCancellableCoroutine { ask(Handover(it)) } }
-    } catch (_: TimeoutCancellationException) {
-        Log.w("Guppy", "Android gave no answer within $millis ms")
-        null
+internal suspend fun <T : Any> handedOver(millis: Long, ask: (Handover<T?>) -> Unit): T? {
+    var answered = false
+    // Only the end of this time gives null: a timeout around it goes on to whoever set it.
+    val value = withTimeoutOrNull(millis) {
+        suspendCancellableCoroutine<T?> { ask(Handover(it)) }.also { answered = true }
     }
+    if (!answered) Log.w("Guppy", "Android gave no answer within $millis ms")
+    return value
+}
