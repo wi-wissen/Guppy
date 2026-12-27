@@ -13,7 +13,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: classroom-${{ github.event.pull_request.number || github.ref }}
+  # Only a pull request replaces its older run. Every commit on main has a group of its own: within a group GitHub
+  # keeps one waiting run and cancels the others, so a commit could stay untested.
+  group: classroom-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:

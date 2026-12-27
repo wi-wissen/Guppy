@@ -15,6 +15,7 @@ import com.hierynomus.smbj.SmbConfig
 import com.hierynomus.smbj.auth.AuthenticationContext
 import com.hierynomus.smbj.common.SMBRuntimeException
 import com.hierynomus.smbj.session.SMB2GuestSigningRequiredException
+import com.hierynomus.smbj.share.DiskEntry
 import com.hierynomus.smbj.share.DiskShare
 import java.io.File
 import java.io.IOException
@@ -207,18 +208,36 @@ internal class SmbDrive(private val address: DriveAddress, credentials: Credenti
     override fun delete(path: DrivePath) {
         if (path.isRoot) throw DriveException(DriveProblem.DENIED)
         run(repeated = false) { share ->
-            val name = remote(path)
-            if (share.getFileInformation(name).standardInformation.isDirectory) share.rmdir(name, true) else share.rm(name)
+            FolderRemoval(object : FolderRemoval.Share {
+                override fun list(folder: String) = share.list(folder).map { item(it.fileName, it.fileAttributes, it.fileId) }
+
+                override fun look(name: String) = openItself(share, name).use {
+                    val info = it.fileInformation
+                    item(name.substringAfterLast('\\'), info.basicInformation.fileAttributes, info.internalInformation.indexNumber)
+                }
+
+                override fun delete(name: String) = openItself(share, name).use(DiskEntry::deleteOnClose)
+            }).remove(remote(path))
         }
     }
+
+    private fun item(name: String, attributes: Long, id: Long) = FolderRemoval.Item(
+        name,
+        isFolder = attributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value != 0L,
+        isLink = attributes and FileAttributes.FILE_ATTRIBUTE_REPARSE_POINT.value != 0L,
+        id,
+    )
+
+    /** Opens a link itself, not what it points to. */
+    private fun openItself(share: DiskShare, name: String): DiskEntry = share.open(
+        name, EnumSet.of(AccessMask.DELETE, AccessMask.FILE_READ_ATTRIBUTES), null, SMB2ShareAccess.ALL,
+        SMB2CreateDisposition.FILE_OPEN, EnumSet.of(SMB2CreateOptions.FILE_OPEN_REPARSE_POINT),
+    )
 
     override fun move(from: DrivePath, to: DrivePath) {
         if (from.isRoot || to.isRoot) throw DriveException(DriveProblem.DENIED)
         run(repeated = false) { share ->
-            share.open(
-                remote(from), EnumSet.of(AccessMask.DELETE, AccessMask.FILE_READ_ATTRIBUTES), null, SMB2ShareAccess.ALL,
-                SMB2CreateDisposition.FILE_OPEN, null,
-            ).use { it.rename(remote(to), false) }
+            openItself(share, remote(from)).use { it.rename(remote(to), false) }
         }
     }
 
@@ -245,7 +264,9 @@ internal class SmbDrive(private val address: DriveAddress, credentials: Credenti
                 NtStatus.STATUS_OBJECT_NAME_NOT_FOUND, NtStatus.STATUS_OBJECT_PATH_NOT_FOUND, NtStatus.STATUS_NO_SUCH_FILE,
                 NtStatus.STATUS_BAD_NETWORK_NAME, NtStatus.STATUS_NOT_A_DIRECTORY, NtStatus.STATUS_DELETE_PENDING,
             ),
-            DriveProblem.DENIED to setOf(NtStatus.STATUS_ACCESS_DENIED, NtStatus.STATUS_FILE_IS_A_DIRECTORY),
+            DriveProblem.DENIED to setOf(
+                NtStatus.STATUS_ACCESS_DENIED, NtStatus.STATUS_FILE_IS_A_DIRECTORY, NtStatus.STATUS_DIRECTORY_NOT_EMPTY,
+            ),
             DriveProblem.EXISTS to setOf(NtStatus.STATUS_OBJECT_NAME_COLLISION),
             DriveProblem.FULL to setOf(NtStatus.STATUS_DISK_FULL),
             DriveProblem.BUSY to setOf(NtStatus.STATUS_SHARING_VIOLATION),
