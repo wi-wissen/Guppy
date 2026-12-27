@@ -190,10 +190,17 @@ export function parseStatus(output: string): SetupStatus | null {
   };
 }
 
-/** The result code and problems of `am broadcast`; code null: no result in the output. */
-export function parseBroadcast(output: string): { code: number | null; problems: AppProblem[] } {
+/**
+ * The answer of the app to `am broadcast`; code null: no result in the output. [missingSwitches]: what a person still has
+ * to switch on, on the tablet. An older app never names any.
+ */
+export function parseBroadcast(output: string): { code: number | null; problems: AppProblem[]; missingSwitches: string[] } {
   const match = /Broadcast completed: result=(-?\d+)/.exec(output);
-  if (!match) return { code: null, problems: [] };
+  if (!match) return { code: null, problems: [], missingSwitches: [] };
   const data = findJsonObject(output.slice(match.index));
-  return { code: Number(match[1]), problems: problemsOf(data?.problems) };
+  const missing = data?.missing_switches;
+  return {
+    code: Number(match[1]), problems: problemsOf(data?.problems),
+    missingSwitches: Array.isArray(missing) ? missing.filter((it) => typeof it === "string") : [],
+  };
 }

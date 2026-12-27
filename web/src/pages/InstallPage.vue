@@ -13,7 +13,7 @@ import type { ConfigFileName } from "../config/checks";
 import type { Problem } from "../config/json";
 import {
   checkPackage, type DeviceIdentity, deviceFile, deviceName, identityFrom, type InputFile,
-  isDeviceNameShort, isNamePart, openDrives, sortFiles, templateProblems, wallpaperName,
+  isDeviceNameShort, isNamePart, appsWithoutSigner, openDrives, sortFiles, templateProblems, wallpaperName,
 } from "../config/package";
 import { demoApk, demoConnector, demoFiles, type Scenario, SCENARIOS } from "../installer/demo";
 import { addEntry, type InventoryEntry, nextNumber } from "../installer/inventory";
@@ -68,6 +68,8 @@ export default defineComponent({
     running: false,
     failure: null as StepFailure | null,
     doneAs: "",
+    /** The tablet that was just set up still waits for these. */
+    missingSwitches: [] as string[],
     inventory: [] as InventoryEntry[],
     unsaved: false,
   }),
@@ -95,6 +97,10 @@ export default defineComponent({
       if (this.picture) rows.push({ key: "picture", name: this.picture.name, target: null, problems: [] });
       return rows;
     },
+    appsWithoutSigner(): string[] {
+      const file = this.loaded["android.json"];
+      return file ? appsWithoutSigner(file.bytes) : [];
+    },
     openDrives(): string[] {
       const file = this.loaded["netdrives.json"];
       return file ? openDrives(file.bytes) : [];
@@ -105,6 +111,7 @@ export default defineComponent({
         ...(this.rows.length && !this.loaded["admin.json"] ? [t.adminMissing] : []),
         ...(this.picture && this.loaded["desktop.json"] && !this.pictureName ? [t.pictureUnused] : []),
         ...(this.picture && !this.loaded["desktop.json"] ? [t.pictureUnused] : []),
+        ...(this.appsWithoutSigner.length ? [this.$t.install.noSigner(this.appsWithoutSigner)] : []),
         ...(this.openDrives.length ? [this.$t.install.openDrives(this.openDrives)] : []),
         ...this.notes,
       ];
@@ -143,8 +150,18 @@ export default defineComponent({
       const t = this.$t.install;
       if (this.connecting) return this.phase ? t.phases[this.phase] : "";
       if (this.running) return "";
-      if (this.doneAs) return `${t.done(this.doneAs)} ${t.doneText}`;
+      if (this.doneAs) return `${this.doneTitle} ${this.doneText}`;
       return this.tablet && !this.failure ? `${t.connected}: ${this.tablet.info.model}` : "";
+    },
+    doneTitle(): string {
+      const t = this.$t.install;
+      return this.missingSwitches.length ? t.almostDone(this.doneAs) : t.done(this.doneAs);
+    },
+    doneText(): string {
+      const t = this.$t.install;
+      // A newer app may name a switch that this page does not know.
+      const names = this.missingSwitches.map((it) => (Object.hasOwn(t.switches, it) ? t.switches[it as keyof typeof t.switches] : t.someSwitch));
+      return names.length ? t.almostDoneText([...new Set(names)]) : t.doneText;
     },
     /** A lost cable needs a new connection before the next try. */
     lostTablet(): boolean {
@@ -301,7 +318,7 @@ export default defineComponent({
           this.steps = allWaiting();
           this.run = markRaw(new SetupRun(tablet, input, (event) => this.onStep(event)));
         }
-        if (await this.run.run()) this.finished(tablet, this.run.version);
+        if (await this.run.run()) this.finished(tablet, this.run);
       } catch {
         this.releaseFailed = true;
       } finally {
@@ -313,10 +330,11 @@ export default defineComponent({
       this.failure = event.failure ? markRaw(event.failure) : null;
       if (event.failure?.code === "disconnected") this.tablet = null;
     },
-    finished(tablet: Tablet, version: string): void {
+    finished(tablet: Tablet, { version, missingSwitches }: Pick<SetupRun, "version" | "missingSwitches">): void {
       const { serial, model } = tablet.info;
       this.inventory = addEntry(this.inventory, { name: this.name, model, serial, version, date: new Date() });
       this.unsaved = true;
+      this.missingSwitches = missingSwitches;
       this.doneAs = this.name;
       this.tablet = null;
       void tablet.close();
@@ -414,9 +432,12 @@ export default defineComponent({
             </p>
           </div>
 
-          <div v-if="doneAs" class="mb-4 rounded-2xl bg-success-container p-4 text-on-success-container" data-testid="done">
-            <p class="flex items-center gap-2 text-lg font-semibold"><AppIcon name="check_circle" />{{ $t.install.done(doneAs) }}</p>
-            <p>{{ $t.install.doneText }}</p>
+          <div
+            v-if="doneAs" class="mb-4 rounded-2xl p-4" data-testid="done"
+            :class="missingSwitches.length ? 'bg-primary-container text-on-primary-container' : 'bg-success-container text-on-success-container'"
+          >
+            <p class="flex items-center gap-2 text-lg font-semibold"><AppIcon :name="missingSwitches.length ? 'touch_app' : 'check_circle'" />{{ doneTitle }}</p>
+            <p>{{ doneText }}</p>
           </div>
           <div v-else-if="tablet" class="mb-4 flex items-center gap-3 rounded-2xl bg-surface p-3" data-testid="tablet">
             <AppIcon name="tablet_android" class="text-primary" />

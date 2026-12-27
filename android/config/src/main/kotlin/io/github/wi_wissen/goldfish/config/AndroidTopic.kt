@@ -44,6 +44,7 @@ internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
         webApps = webApps,
         home = home,
         appSets = appSets,
+        namesApps = "apps" in root.entries,
     )
 }
 
