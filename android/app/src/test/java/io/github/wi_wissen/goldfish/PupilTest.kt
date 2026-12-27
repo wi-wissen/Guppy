@@ -1,7 +1,11 @@
 package io.github.wi_wissen.goldfish
 
 import android.app.Application
+import android.content.Intent
 import android.content.pm.PackageInfo
+import android.os.BatteryManager
+import android.os.Looper
+import android.os.PowerManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wi_wissen.goldfish.classroom.Restriction
@@ -23,6 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowLog
+import org.robolectric.shadows.ShadowPowerManager
 import java.io.File
 
 /** The classroom as the parts of the app work together, with the real service of :classroom. */
@@ -80,6 +85,47 @@ class PupilTest {
         graph.setScreenLocked(false)
         graph.kiosk.endTemporary()
         until("lifted") { graph.pupil.service.value!!.state.value.let { !it.locked && it.kiosk.isEmpty } }
+    }
+
+    @Suppress("DEPRECATION") // the way Android itself leaves the state of the battery behind
+    private fun power(screenOn: Boolean, plugged: Boolean, action: String) {
+        shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(screenOn)
+        app.sendStickyBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_PLUGGED, if (plugged) BatteryManager.BATTERY_PLUGGED_USB else 0))
+        app.sendBroadcast(Intent(action))
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun isResting(): Boolean = PupilService::class.java.getDeclaredField("resting").run {
+        isAccessible = true
+        getBoolean(graph.pupil.service.value)
+    }
+
+    @Test
+    fun `sleeps with a dark screen off the charger only, and what a teacher has set stays`() {
+        power(screenOn = true, plugged = true, Intent.ACTION_SCREEN_ON)
+        setUp(DEVICE_JSON)
+        graph.pupil.refresh()
+        until("the service starts") { graph.pupil.service.value != null }
+        val service = graph.pupil.service.value
+        graph.setScreenLocked(true)
+        assertTrue(graph.blocks.set(Block.STORAGE, true, null))
+        power(screenOn = false, plugged = true, Intent.ACTION_SCREEN_OFF)
+        Thread.sleep(500)
+        assertFalse("on the charger it stays", isResting())
+        power(screenOn = false, plugged = false, Intent.ACTION_POWER_DISCONNECTED)
+        until("asleep") { isResting() }
+        until("the goodbye is over") { ShadowPowerManager.getLatestWakeLock()?.isHeld == false }
+        assertTrue(graph.kiosk.screen.value.screenLocked)
+        assertEquals(setOf(Block.STORAGE), graph.blocks.active.value)
+        power(screenOn = true, plugged = false, Intent.ACTION_SCREEN_ON)
+        until("awake") { !isResting() }
+        assertTrue("the same service", graph.pupil.service.value === service)
+        assertTrue(service!!.state.value.locked)
+        assertEquals(setOf(Block.STORAGE), service.state.value.blocks)
+        power(screenOn = false, plugged = false, Intent.ACTION_SCREEN_OFF)
+        until("asleep again") { isResting() }
+        power(screenOn = false, plugged = true, Intent.ACTION_POWER_CONNECTED)
+        until("the charger wakes it") { !isResting() }
     }
 
     @Test

@@ -344,6 +344,43 @@ class PupilServiceTest {
     }
 
     @Test
+    fun `sleeping says goodbye, refuses everybody and changes nothing in force`() {
+        val teacher = Teacher()
+        teacher.say("""{"cmd": "lock"}""")
+        teacher.state("locked", true)
+        service.rest()
+        teacher.message("the goodbye") { it.header["type"] == "sleep" }
+        eventually("the end of the connection") { teacher.connection.input.read().takeIf { it < 0 } }
+        assertTrue(runCatching { connect() }.isFailure)
+        assertTrue(service.state.value.locked)
+        service.wake()
+        val back = Teacher()
+        back.state("locked", true)
+        assertEquals("locked true", device.next())
+        assertTrue(device.calls.isEmpty())
+    }
+
+    @Test
+    fun `a dark screen has no picture, whatever still arrives`() {
+        val teacher = Teacher()
+        teacher.say("""{"cmd": "pictures", "on": true}""")
+        teacher.state("picture", "starting")
+        val frame = Frame(IntArray(64 * 40) { 0xff336699.toInt() }, 64, 40)
+        service.offerFrame(frame)
+        teacher.state("picture", "ok")
+        service.setScreenOn(false)
+        teacher.state("picture", "off")
+        service.offerFrame(frame) // the last one, on its way when the screen went off
+        service.setPicture(PictureState.OK)
+        service.setUser("anna")
+        assertEquals("off", teacher.state("user", "anna")["picture"])
+        service.setScreenOn(true)
+        teacher.state("picture", "starting")
+        service.offerFrame(frame)
+        teacher.state("picture", "ok")
+    }
+
+    @Test
     fun `watching brings no input`() {
         val connection = connect("view watch")
         val frames = LinkedBlockingQueue<Frame>()

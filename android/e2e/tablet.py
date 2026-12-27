@@ -212,6 +212,7 @@ class Teacher:
         self.state = {}
         self.icons = {}  # package or address: pixels
         self.pictures = 0
+        self.asleep = False
         self.process = subprocess.Popen(
             ["ssh", "-T", "-p", "47100", "-i", key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
              "-o", f"HostKeyAlias={device}", "-o", f"UserKnownHostsFile={known.name}", "-o", "GlobalKnownHostsFile=/dev/null",
@@ -226,6 +227,8 @@ class Teacher:
             data = self.process.stdout.read(header.get("size", 0))
             if header.get("type") == "frame":
                 self.pictures += 1
+            if header.get("type") == "sleep":
+                self.asleep = True
             if header.get("type") == "state":
                 self.state = header
             if header.get("type") == "icon":

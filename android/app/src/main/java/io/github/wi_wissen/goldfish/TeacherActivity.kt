@@ -175,8 +175,8 @@ class TeacherActivity : ComponentActivity() {
 
             override fun stopShow() = classroom.show.stop()
             override fun clearSigns(names: Collection<String>?) = classroom.clearSigns(names)
-            override fun reboot(names: Collection<String>?) = background { classroom.reboot(names) }
-            override fun reset(names: Collection<String>?) = background { classroom.reset(names) }
+            override fun reboot(names: Collection<String>?) = ask(names, Feature.REBOOT) { classroom.reboot(names) }
+            override fun reset(names: Collection<String>?) = ask(names, Feature.RESET) { classroom.reset(names) }
             override fun powerOff(names: Collection<String>?) = background { classroom.powerOff(names) }
             override fun wake(names: Collection<String>?) = background { classroom.wake(names) }
             override fun askKioskIcons(names: Collection<String>?) = classroom.askKioskIcons(names)
@@ -193,6 +193,14 @@ class TeacherActivity : ComponentActivity() {
                     val free = classroom.state.value.devices.filter { it.name in asked && it.connection == Connection.CONNECTED && it.kiosk.isEmpty }
                     if (free.isNotEmpty()) messages.showSnackbar(getString(R.string.kiosk_not, free.joinToString { it.name }))
                 }
+            }
+
+            /** Nobody may believe that a sleeping tablet was restarted or emptied. */
+            private fun ask(names: Collection<String>?, feature: Feature, action: () -> Unit) {
+                val asleep = classroom.asleep(names, feature)
+                background(action)
+                if (asleep.isEmpty()) return
+                lifecycleScope.launch { messages.showSnackbar(getString(R.string.not_reached_asleep, asleep.joinToString())) }
             }
 
             private fun background(action: () -> Unit) {

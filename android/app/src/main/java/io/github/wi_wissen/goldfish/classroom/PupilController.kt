@@ -12,6 +12,8 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiManager
+import android.os.BatteryManager
+import android.os.PowerManager
 import android.util.Log
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
@@ -22,6 +24,7 @@ import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.look.AppIcons
 import io.github.wi_wissen.goldfish.webapp.StartPages
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -29,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -51,6 +55,24 @@ class PupilController(private val context: Context, private val graph: AppGraph)
     private val multicast by lazy {
         context.applicationContext.getSystemService(WifiManager::class.java).createMulticastLock("guppy-classroom")
             .apply { setReferenceCounted(false) }
+    }
+
+    private val power by lazy { context.getSystemService(PowerManager::class.java) }
+    private val goodbye by lazy {
+        power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "guppy:goodbye").apply { setReferenceCounted(false) }
+    }
+
+    /**
+     * Off the charger, a tablet with a dark screen lets go of the classroom: teachers see that it sleeps, and nothing
+     * wakes it. On the charger there is nothing to save, and it can still be reset or updated.
+     */
+    private data class Use(val screenOn: Boolean, val charging: Boolean) {
+        val awake get() = screenOn || charging
+    }
+
+    private fun inUse(): Use {
+        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        return Use(power.isInteractive, battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0)
     }
 
     /** Starts, stops or restarts the service so that it fits the configuration. */
@@ -144,24 +166,57 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) = pupil.networkChanged()
             override fun onLost(network: Network) = pupil.networkChanged()
         }
+        val use = MutableStateFlow(inUse())
         val screen = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == Intent.ACTION_SCREEN_OFF) pupil.setPicture(PictureState.OFF)
+                val now = when (intent.action) {
+                    // The state of the battery follows a little later.
+                    Intent.ACTION_POWER_CONNECTED -> inUse().copy(charging = true)
+                    Intent.ACTION_POWER_DISCONNECTED -> inUse().copy(charging = false)
+                    else -> inUse()
+                }
+                // Android may stop everything as soon as the screen is off; the goodbye needs a moment.
+                if (use.value.awake && !now.awake) goodbye.acquire(GOODBYE_MS)
+                use.value = now
             }
         }
+        pupil.setScreenOn(use.value.screenOn)
         try {
             start(pupil)
-            multicast.acquire()
             connectivity.registerNetworkCallback(
                 NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(),
                 networks,
             )
-            context.registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF))
+            context.registerReceiver(
+                screen,
+                IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
+                    addAction(Intent.ACTION_SCREEN_ON)
+                    addAction(Intent.ACTION_POWER_CONNECTED)
+                    addAction(Intent.ACTION_POWER_DISCONNECTED)
+                },
+            )
+            use.value = inUse() // it may have changed in between
             current.value = pupil
             pupil.setPrivate(secluded) // it may have changed in between
             coroutineScope {
                 launch {
-                    pupil.state.map { it.capture }.distinctUntilChanged().collectLatest { demand ->
+                    use.map { it.screenOn }.distinctUntilChanged().collect(pupil::setScreenOn)
+                }
+                launch(Dispatchers.IO) {
+                    use.map { it.awake }.distinctUntilChanged().collect { awake ->
+                        if (awake) {
+                            multicast.acquire()
+                            pupil.wake()
+                        } else {
+                            pupil.rest()
+                            multicast.release()
+                            if (goodbye.isHeld) goodbye.release()
+                        }
+                    }
+                }
+                launch {
+                    combine(pupil.state.map { it.capture }, use.map { it.screenOn }, ::Pair).distinctUntilChanged().collectLatest { (demand, screenOn) ->
+                        if (!screenOn) return@collectLatest graph.capture.release(pupil)
                         // Trouble with a picture must not end the connection, and with it the lock and the blocks.
                         while (true) {
                             try {
@@ -205,6 +260,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             runCatching { connectivity.unregisterNetworkCallback(networks) }
             runCatching { context.unregisterReceiver(screen) }
             if (multicast.isHeld) multicast.release()
+            if (goodbye.isHeld) goodbye.release()
             graph.capture.release(pupil)
             graph.setShowing(false) // the picture of the teacher ends with the connection
             pupil.close()
@@ -234,6 +290,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
 
     private companion object {
         const val RETRY_MS = 3_000L
+        const val GOODBYE_MS = 3_000L
     }
 
     private inner class Device : PupilDevice {

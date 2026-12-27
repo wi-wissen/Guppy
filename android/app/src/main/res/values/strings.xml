@@ -169,7 +169,8 @@
     <string name="devices">Devices</string>
     <string name="more">More</string>
     <string name="device_gone">Switched off or not in the network</string>
-    <string name="device_asleep">Standby</string>
+    <string name="device_asleep">Asleep</string>
+    <string name="not_reached_asleep">These devices are asleep and did not get this: %1$s</string>
     <string name="device_unreachable">Not reachable</string>
     <string name="device_connecting">Connecting …</string>
     <string name="picture_off">Screen is off</string>

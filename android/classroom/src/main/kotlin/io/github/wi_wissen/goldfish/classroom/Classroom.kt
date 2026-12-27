@@ -338,7 +338,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
 
     /**
      * Again and again: a device that lost its power says no goodbye, and mDNS reports nothing new when it comes
-     * back, so only asking again finds it.
+     * back, so only asking again finds it. One that sleeps is only asked for: an attempt to connect would wake it.
      */
     private fun retryLater(device: Device) {
         if (ended) return
@@ -347,6 +347,8 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
         device.retry = after(minOf(RETRY_MILLIS * device.failures, MAX_RETRY_MILLIS)) {
             if (devices[device.name] !== device || device.link != null || device.data.connection == Connection.GONE) return@after
             finder.resolve(device.name)
+            // It takes no connection now, and announces itself when it wakes up.
+            if (device.data.connection == Connection.ASLEEP) return@after retryLater(device)
             // Without an answer (Wi-Fi loses multicast) the last address.
             device.retry = after(ANSWER_MILLIS) {
                 if (devices[device.name] === device && device.link == null && device.data.connection != Connection.GONE) connect(device)
@@ -585,6 +587,10 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
 
     /** Goldfish OS only. */
     public fun powerOff(names: Collection<String>? = null): List<String> = tell(names, Feature.POWEROFF, "cmd" to "power", "action" to "poweroff")
+
+    /** Those of [names] (null: of the room) that sleep and would otherwise do what [feature] stands for: a command does not reach them. */
+    public fun asleep(names: Collection<String>?, feature: Feature): List<String> = state.value.devices
+        .filter { it.connection == Connection.ASLEEP && feature in it.features && (names == null || it.name in names) }.map { it.name }
 
     /** Android only: the same as at the start, without a restart. */
     public fun reset(names: Collection<String>? = null): List<String> = tell(names, Feature.RESET, "cmd" to "reset")

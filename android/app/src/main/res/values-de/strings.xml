@@ -168,7 +168,8 @@
     <string name="devices">Geräte</string>
     <string name="more">Mehr</string>
     <string name="device_gone">Ausgeschaltet oder nicht im Netz</string>
-    <string name="device_asleep">Bereitschaft</string>
+    <string name="device_asleep">Schläft</string>
+    <string name="not_reached_asleep">Diese Geräte schlafen und haben das nicht bekommen: %1$s</string>
     <string name="device_unreachable">Nicht erreichbar</string>
     <string name="device_connecting">Verbindung wird aufgebaut …</string>
     <string name="picture_off">Bildschirm ist aus</string>

@@ -183,6 +183,10 @@ public class PupilService(
     private var secludedEnd: ScheduledFuture<*>? = null
     private var held: Frame? = null
 
+    /** The screen is off: there is no picture, whatever still arrives. */
+    private var dark = false
+    private var resting = false
+
     /** The port in use. */
     public val port: Int get() = ssh.port
 
@@ -207,12 +211,59 @@ public class PupilService(
         announcer?.networkChanged()
     }
 
+    /**
+     * The tablet goes to sleep: teachers are told and see "asleep", and nobody can connect until [wake]. Returns when
+     * the goodbye is out. Lock, blocks and restriction stay as they are, and so do a sign and a teacher's screen in
+     * full: sleeping is no way out, and a question is not taken back by a dark screen.
+     */
+    public fun rest() {
+        val told = synchronized(lock) {
+            if (resting) return
+            resting = true
+            viewers.toList()
+        }
+        log.info("asleep")
+        releaseKeys()
+        told.forEach { it.tell(Message(mapOf("type" to "sleep"))) }
+        announcer?.pause()
+        Thread.sleep(if (told.isEmpty()) QUIET_MILLIS else GOODBYE_MILLIS)
+        ssh.resting = true
+    }
+
+    /** Announces the tablet again at once. */
+    public fun wake() {
+        synchronized(lock) {
+            if (!resting) return
+            resting = false
+        }
+        log.info("awake")
+        ssh.resting = false
+        announcer?.resume()
+        timer.run(RETURN_MILLIS) {
+            if (synchronized(lock) { viewers.isEmpty() && !resting }) forgetTeacher()
+        }
+    }
+
+    /** What only the last teacher could see or end. */
+    private fun forgetTeacher() {
+        change { putSign(null); false }
+        show(null)
+    }
+
     // --- From the app
+
+    /** Whether the screen is on. Without it teachers see that it is off, and no pictures are taken. */
+    public fun setScreenOn(on: Boolean): Unit = change {
+        if (dark == !on) return@change false
+        dark = !on
+        if (demand != CaptureDemand.NONE) picture = if (dark) PictureState.OFF else PictureState.STARTING
+        false
+    }
 
     /** Pictures of the screen, in any number while [PupilState.capture] asks for them; the module limits. */
     public fun offerFrame(frame: Frame) {
         val open = synchronized(lock) {
-            if (demand == CaptureDemand.NONE) return
+            if (demand == CaptureDemand.NONE || dark) return
             if (secluded || secludedEnd != null) {
                 held = frame
                 if (newest.let { it != null && it.width == frame.width && it.height == frame.height }) return
@@ -267,9 +318,9 @@ public class PupilService(
         thumbLater()
     }
 
-    /** [PictureState.OFF]: the screen is off, [PictureState.NONE]: no capture is possible. */
+    /** [PictureState.NONE]: no capture is possible. */
     public fun setPicture(state: PictureState): Unit = change {
-        if (picture != state && demand != CaptureDemand.NONE) { picture = state; true } else false
+        if (picture != state && !dark && demand != CaptureDemand.NONE) { picture = state; true } else false
     }
 
     /** Raises a sign or takes it back; false if no teacher is connected. */
@@ -344,7 +395,7 @@ public class PupilService(
             else -> CaptureDemand.NONE
         }
         if (wanted != demand) {
-            if (demand == CaptureDemand.NONE) picture = PictureState.STARTING
+            if (demand == CaptureDemand.NONE) picture = if (dark) PictureState.OFF else PictureState.STARTING
             if (wanted == CaptureDemand.NONE) {
                 // The teachers keep the last picture.
                 picture = if (viewers.isEmpty()) PictureState.NONE else PictureState.PAUSED
@@ -545,13 +596,12 @@ public class PupilService(
                 var last = false
                 change {
                     viewers -= this
-                    last = viewers.isEmpty()
-                    // Nobody sees the sign any more, and the pupil could not take it back.
-                    if (last) putSign(null)
+                    last = viewers.isEmpty() && !resting
                     false
                 }
                 log.info("teacher disconnected")
-                if (last) show(null)
+                // Nobody sees the sign any more, and the pupil could not take it back.
+                if (last) forgetTeacher()
             }
         }
 
@@ -689,6 +739,12 @@ public class PupilService(
     internal companion object {
         const val PICTURES_GRACE_MILLIS = 700L
         const val GOODBYE_MILLIS = 700L
+
+        /** For the goodbye over mDNS alone. */
+        const val QUIET_MILLIS = 100L
+
+        /** After waking: so long a teacher has time to come back before a sign and the teacher's screen are taken away. */
+        const val RETURN_MILLIS = 15_000L
         const val NOTICE_SECONDS = 60
         const val THUMB_MILLIS = 1000L
         const val SECLUDED_MILLIS = 1000L

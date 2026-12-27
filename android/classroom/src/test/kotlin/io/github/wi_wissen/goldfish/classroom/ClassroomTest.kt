@@ -286,6 +286,36 @@ class ClassroomTest {
     }
 
     @Test
+    fun `a tablet that sleeps is shown so, and right again soon after it wakes`() {
+        val pupil = Pupil("01")
+        val teacher = teacher(settle = 700)
+        teacher.device(pupil.name)
+        assertTrue(pupil.service.setSign(Sign.QUESTION))
+        teacher.device(pupil.name, "question") { it.sign == Sign.QUESTION }
+        pupil.service.rest()
+        teacher.device(pupil.name, "asleep") { it.connection == Connection.ASLEEP }
+        eventually("disconnected") { pupil.service.state.value.takeIf { !it.connected } }
+        assertEquals(listOf(pupil.name), teacher.asleep(null, Feature.RESET))
+        assertEquals(emptyList<String>(), teacher.reset())
+        teacher.setRoom(RoomSwitch.Lock, true)
+        // Longer than the first retry: it stays asleep, and nobody gets in.
+        val end = System.nanoTime() + 9_000_000_000
+        while (System.nanoTime() < end) {
+            assertEquals(Connection.ASLEEP, teacher.state.value.devices.single { it.name == pupil.name }.connection)
+            Thread.sleep(50)
+        }
+        assertTrue(pupil.device.calls.isEmpty())
+        val begin = System.nanoTime()
+        pupil.service.wake()
+        assertEquals("locked true", pupil.device.next())
+        val took = (System.nanoTime() - begin) / 1_000_000
+        println("locked $took ms after waking")
+        assertTrue("$took ms", took < 3_000)
+        teacher.device(pupil.name, "the question is still there") { it.connection == Connection.CONNECTED && it.locked && it.sign == Sign.QUESTION }
+        assertEquals(emptyList<String>(), teacher.asleep(null, Feature.RESET))
+    }
+
+    @Test
     fun `switched on again while a tablet is away stays on`() {
         val pupil = Pupil("01")
         val teacher = teacher(settle = 700)

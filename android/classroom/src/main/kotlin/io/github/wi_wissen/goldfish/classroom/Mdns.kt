@@ -82,6 +82,23 @@ internal abstract class Mdns(name: String, private val loopback: Boolean, privat
     /** After a change of the network. */
     fun networkChanged() = later(200) { open() }
 
+    /** Says goodbye and neither hears nor sends anything until [resume]. */
+    fun pause() = later(0) {
+        paused = true
+        try {
+            goodbye()
+        } finally {
+            closeChannel()
+        }
+    }
+
+    fun resume() = later(0) {
+        paused = false
+        open()
+    }
+
+    private var paused = false
+
     protected fun later(millis: Long, block: () -> Unit) {
         try {
             timer.schedule({
@@ -98,6 +115,7 @@ internal abstract class Mdns(name: String, private val loopback: Boolean, privat
 
     private fun open() {
         closeChannel()
+        if (paused) return
         val found = privateNetworks()
         if (found.isEmpty()) return failed("no network")
         val new = DatagramChannel.open(StandardProtocolFamily.INET)
