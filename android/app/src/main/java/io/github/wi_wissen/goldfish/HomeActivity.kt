@@ -30,6 +30,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
@@ -108,8 +109,12 @@ open class HomeActivity : ComponentActivity() {
                     if (!isNew) return@collect
                     runCatching { getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
                     // A new session begins as in Goldfish OS: with the sign-in, which can be skipped.
-                    val rule = graph.kiosk.screen.first { !it.covered }
-                    delay(300) // lock task mode ends first
+                    // A class that was locked meanwhile gets it after the lock.
+                    var rule: ScreenRule
+                    do {
+                        rule = graph.kiosk.screen.first { !it.covered && !it.held }
+                        delay(300) // lock task mode ends first
+                    } while (graph.kiosk.screen.value != rule)
                     if (graph.files.services.isEmpty() || rule.pinned) {
                         graph.newSession.value = false
                     } else {

@@ -35,7 +35,7 @@ data class ScreenRule(
 
 /**
  * Kiosk, lock page and cover all use Android's lock task mode. This class keeps the wishes, tells
- * Android which apps and which buttons are allowed, and the visible activity enters or leaves the
+ * Android which apps and which buttons are allowed, and the home screen enters or leaves the
  * mode, because only an activity can (see [followScreenRule]).
  */
 class KioskController(
