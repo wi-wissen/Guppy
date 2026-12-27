@@ -111,14 +111,8 @@ class KioskController(
     private fun update(next: ScreenRule) {
         // This app always stays on the list: Android closes the screens of an app it takes off.
         val packages = next.kiosk.orEmpty() + ownPackage
-        val features = when {
-            // Right after the start Android's lock screen may still be up. Suppressed by the lock task mode, it would
-            // come back when the cover goes, although it is switched off (measured on Android 16). First of all, because
-            // a teacher may lock the class while a tablet is still starting.
-            next.covered -> DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD
-            next.held -> DevicePolicyManager.LOCK_TASK_FEATURE_NONE
-            else -> KIOSK_FEATURES
-        }
+        val features = DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD or
+            (if (next.held || next.covered) DevicePolicyManager.LOCK_TASK_FEATURE_NONE else KIOSK_FEATURES)
         try {
             control.setLockTask(packages, features)
         } catch (e: RuntimeException) {
