@@ -125,6 +125,25 @@ class E2eReceiver : BroadcastReceiver() {
                 if (intent.getBooleanExtra("start", true)) graph.context.startActivity(wanted)
                 return "${target?.packageName}/${target?.name} permission=${target?.permission}"
             }
+            // Trial: the same in Material Files. Its own form of an address: storage of the kind "document tree".
+            "material" -> {
+                val drive = graph.files.session.value!!.drives[intent.getIntExtra("drive", 0)]
+                val tree = android.provider.DocumentsContract.buildTreeDocumentUri(
+                    "${graph.context.packageName}.files",
+                    graph.files.documentId(drive.id, io.github.wi_wissen.goldfish.drives.DrivePath.ROOT),
+                )
+                val wanted = Intent(Intent.ACTION_VIEW).setPackage("me.zhanghai.android.files")
+                    .setDataAndType(tree, "vnd.android.document/directory")
+                    .addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
+                    )
+                if (intent.getStringExtra("how") != "data") {
+                    wanted.putExtra("me.zhanghai.android.files.extra.PATH_URI", "document:///" + android.net.Uri.encode(tree.toString(), "/") + "?/")
+                }
+                graph.context.startActivity(wanted)
+                return "started"
+            }
             "block_drives" -> graph.blocks.set(io.github.wi_wissen.goldfish.classroom.Block.DRIVES, intent.getBooleanExtra("on", true), null).let {}
             "start_apps" -> return graph.catalog.startApps(emptyList(), false).joinToString { it.packageName }
             "sign_out" -> return if (graph.files.signOut()) null else "busy"

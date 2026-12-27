@@ -31,7 +31,7 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 3
   trial:
-    name: Trial (API ${{ matrix.api }}, ${{ matrix.target }})
+    name: ${{ matrix.trial }} (API ${{ matrix.api }}, ${{ matrix.target }})
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -40,8 +40,10 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - { api: 36, target: google_apis }
-          - { api: 30, target: google_apis }
+          - { api: 36, target: google_apis, trial: material }
+          - { api: 30, target: google_apis, trial: material }
+          - { api: 36, target: google_apis, trial: documentsui }
+          - { api: 30, target: google_apis, trial: documentsui }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,6 +52,10 @@ jobs:
         with:
           name: trial-apk
           path: apk
+      - name: Material Files, the unmodified release
+        run: |
+          curl -sSfL -o apk/material.apk https://github.com/zhanghai/MaterialFiles/releases/download/v1.7.5/app-release-universal.apk
+          echo "f2e7f028fbddf51d7ee90ace27a1ae4b247511e12514d1def6c9e52435feac40  apk/material.apk" | sha256sum -c
       - run: |
           sudo apt-get update -q
           sudo apt-get install -qy samba webp
@@ -60,6 +66,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           GUPPY_APK: ${{ github.workspace }}/apk/app-debug.apk
+          MATERIAL_APK: ${{ github.workspace }}/apk/material.apk
         with:
           api-level: ${{ matrix.api }}
           target: ${{ matrix.target }}
@@ -71,4 +78,4 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: python3 ./android/e2e/trial_file_app.py
+          script: python3 ./android/e2e/trial_${{ matrix.trial }}.py
