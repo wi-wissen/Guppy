@@ -296,6 +296,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
      * Android keeps `setNightMode` for its own apps (config_lockDayNightMode). It reads the setting itself when it
      * starts and when its car mode ends (UiModeManagerService.setCarModeLocked), so that begins and ends at once here.
      */
+    @SuppressLint("WrongConstant") // 0 is allowed: do not go to the home screen
     override fun setNight(on: Boolean): Boolean {
         val mode = if (on) UiModeManager.MODE_NIGHT_YES else UiModeManager.MODE_NIGHT_NO
         if (modes.nightMode == mode) return true
