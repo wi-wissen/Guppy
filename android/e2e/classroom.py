@@ -453,10 +453,17 @@ if CRASH:
 state = control.state
 check("it says that it is Android", state.get("platform") == "android", state)
 check("room and seat", (state.get("room"), state.get("seat")) == ("e2e", "01"), state)
+# Somebody works in an app when the teacher starts to watch.
+shell(f"monkey -p {TEST_APP} -c android.intent.category.LAUNCHER 1")
+working = until(lambda: on_top(TEST_APP)) and not inside("recording")
+check("an app is open and nobody records", working, control.state)
 control.send(cmd="pictures", on=True)
 check("an overview picture arrives", until(lambda: control.picture[:4] == b"RIFF" and control.picture[8:12] == b"WEBP", 30), control.state)
 check("and the state says so", control.becomes("picture", "ok"), control.state)
-time.sleep(1)
+time.sleep(2)
+check("the app stays in front when the teacher starts to watch", on_top(TEST_APP), shell("dumpsys activity activities | grep ResumedActivity"))
+shell("input keyevent HOME")
+until(lambda: on_top("HomeActivity"))
 windows = shell("dumpsys window windows")
 check("\"Fernansicht aktiv\" stands above everything", "ACCESSIBILITY_OVERLAY" in windows or "ty=2032" in windows, [l for l in windows.splitlines() if "ty=" in l][:12])
 
