@@ -10,6 +10,7 @@ import android.util.Log;
 public class Player extends Activity {
     private MediaSession session;
     private AudioTrack track;
+    private AudioFocusRequest focus;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -32,7 +33,8 @@ public class Player extends Activity {
 
     private void play() {
         AudioManager audio = getSystemService(AudioManager.class);
-        audio.requestAudioFocus(new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+        if (focus != null) audio.abandonAudioFocusRequest(focus);
+        audio.requestAudioFocus(focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
             .setOnAudioFocusChangeListener(change -> { if (change < 0) pause("focus " + change); }).build());
         track.play();

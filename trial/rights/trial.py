@@ -26,6 +26,10 @@ def do(what, more=""):
 def player(): return (sh("logcat -d -s TrialPlayer:I | tail -1").split("TrialPlayer: ") + ["nothing"])[1]
 
 
+def muted():
+    return " / ".join(l.strip()[:90] for l in sh("dumpsys audio | grep -i 'master.*mute\\|mute.*master'; dumpsys media.audio_flinger | grep -i 'master mute'").splitlines()[:5]) or "nothing"
+
+
 def play():
     sh("input keyevent HOME"); sh("logcat -c"); time.sleep(1)
     sh("am start -W -n trial.player/trial.Player"); time.sleep(3)
@@ -55,9 +59,9 @@ say("pause key", do("key")); time.sleep(2); say("  player", player())
 say("player", play())
 say("focus", do("focus")); time.sleep(2); say("  player", player()); do("focus_back")
 say("player", play())
-say("mute", do("mute"), "| Android:", sh("dumpsys audio | grep -i -m3 'master mute\\|mMasterMute\\|MasterMute'"))
+say("mute", do("mute"), "| Android:", muted())
 sh("input keyevent VOLUME_UP"); time.sleep(1)
-say("  after the volume key", sh("dumpsys audio | grep -i -m3 'master mute\\|mMasterMute\\|MasterMute'"), "| player", player())
+say("  after the volume key", muted(), "| player", player())
 say("unmute", do("mute", "--ez on false"))
 
 say("sessions without the listener", do("sessions"))
