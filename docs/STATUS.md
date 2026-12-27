@@ -17,7 +17,8 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Every platform feels native. Goldfish OS follows GNOME, Guppy follows Android and Material 3: gestures,
   spacing, motion and wording of Android go before our own forms. Shared are name, colours, wallpapers and functions.
 - 2026-12-27: No session of an earlier day goes on. Pupil tablets sign out and reset after a night, at the latest before the screen shows
-  anything. No setting. The laptops get the same rule as a draft in `goldfish-os`. Teacher tablets are never emptied. Planned.
+  anything. No setting. The laptops get the same rule as a draft in `goldfish-os`. Teacher tablets are never emptied. Built: a
+  used tablet is emptied at midnight with the screen off. If Android has not woken it by then, the app of the day before can be seen for a moment after switching on.
 - 2026-12-27: Teachers restrict a class to chosen apps: the start screen, a set prepared by the school, or their own choice. Planned.
 - 2026-12-27: Pupils get notifications only from apps the school allows. Planned.
 - 2026-12-27: Pupils never make real settings. Android's settings and quick settings stay closed on pupil tablets, without a choice.
