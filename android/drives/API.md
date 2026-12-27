@@ -25,8 +25,8 @@ session.abort()                   // at once: drives locked by the teacher, or t
 `DrivePath` checks every name; `DrivePath.parse(path.toString())` is the form for document IDs:
 `"<drive id>:<path>"`.
 
-`AccountLook` in `:config` reads and writes `.goldfish.json` ("Darstellung") of the drive with `personal`:
-`AccountLook.parse(bytes, wallpaperIds)`. Read at most `AccountLook.MAX_BYTES + 1` bytes of it.
+`AccountLook` and `GuppyLook` in `:config` read and write `.goldfish.json` and `.guppy.json` ("Darstellung") of the
+drive with `personal`: `AccountLook.parse(bytes, wallpaperIds)`. Read at most `MAX_BYTES + 1` bytes of each.
 
 ## Decisions
 
