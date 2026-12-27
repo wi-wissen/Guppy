@@ -115,8 +115,8 @@ public sealed interface ClassroomEvent {
     public data class DeviceRestarted(val name: String) : ClassroomEvent
     public data class SignRaised(val name: String, val seat: String, val sign: Sign) : ClassroomEvent
 
-    /** The device came back and got these again: "wieder gesperrt". */
-    public data class Reapplied(val name: String, val switches: List<RoomSwitch>) : ClassroomEvent
+    /** The device came back and got these again: "wieder gesperrt". [kiosk]: also its restriction. */
+    public data class Reapplied(val name: String, val switches: List<RoomSwitch>, val kiosk: Boolean = false) : ClassroomEvent
 
     /** Firefox ran without the web filter and was closed. */
     public data class WebfilterEvaded(val name: String) : ClassroomEvent

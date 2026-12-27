@@ -103,6 +103,49 @@ class ClassroomTest {
     }
 
     @Test
+    fun `a restriction comes back after a restart for the time that is left`() {
+        fun Pupil.restarted(boot: String): Pupil {
+            close()
+            Thread.sleep(300)
+            return Pupil(name.substringAfter('-'), boot = boot)
+        }
+        val first = Pupil("01")
+        val teacher = teacher()
+        teacher.device(first.name)
+        teacher.kiosk(null, Restriction(set = "Klassenarbeit"), 30)
+        assertEquals("kiosk [] Klassenarbeit 30", first.device.next())
+        teacher.device(first.name, "in force") { it.kiosk.set == "Klassenarbeit" }
+        val second = first.restarted("2")
+        assertEquals("kiosk [] Klassenarbeit 29", second.device.next())
+        teacher.device(first.name, "again") { it.kiosk.set == "Klassenarbeit" && it.mark == Mark.RESTARTED }
+        eventually("the message") { events.firstOrNull { it is ClassroomEvent.Reapplied && it.kiosk && it.switches.isEmpty() } }
+        val late = Pupil("02")
+        assertEquals("kiosk [] Klassenarbeit 29", late.device.next())
+
+        // Lifted at the tablet or by a colleague: this teacher does not put it back.
+        second.service.kioskEnded()
+        teacher.device(first.name, "lifted") { it.kiosk.isEmpty }
+        val third = second.restarted("3")
+        teacher.device(first.name, "back") { it.connection == Connection.CONNECTED && it.mark == Mark.RESTARTED && it.kioskApps.isNotEmpty() }
+        Thread.sleep(500)
+        assertTrue(third.device.calls.isEmpty())
+
+        // Ended, and at once another one: the end does not take the new one away.
+        teacher.kiosk(null, Restriction.NONE, 30)
+        teacher.kiosk(null, Restriction(listOf("org.example.maths")), 45)
+        assertEquals("kiosk [] 30", third.device.next())
+        assertEquals("kiosk [org.example.maths] 45", third.device.next())
+        teacher.device(first.name, "the new one") { it.kiosk.packages == listOf("org.example.maths") }
+        assertEquals("kiosk [org.example.maths] 44", third.restarted("4").device.next())
+        teacher.kiosk(null, Restriction.NONE, 30)
+        teacher.device(late.name, "the end") { it.kiosk.isEmpty }
+        val last = late.restarted("2")
+        teacher.device(late.name, "back") { it.connection == Connection.CONNECTED && it.mark == Mark.RESTARTED && it.kioskApps.isNotEmpty() }
+        Thread.sleep(500)
+        assertTrue(last.device.calls.isEmpty())
+    }
+
+    @Test
     fun `a restart is no way out, and new devices are marked`() {
         val first = Pupil("01")
         val teacher = teacher(settle = 700)

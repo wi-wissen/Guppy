@@ -62,6 +62,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     private val seen = LinkedHashMap<String, Announced>()
     internal val devices = LinkedHashMap<String, Device>()
     private val flags = HashMap<String, HashMap<RoomSwitch, Boolean>>()
+    private val roomKiosk = HashMap<String, KioskWish>()
     private val touched = HashSet<String>()
     private var webfilter = settings.webfilter
     private val known = LinkedHashMap<String, KnownDevice>()
@@ -137,6 +138,9 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
 
         /** What this tablet wants of the device alone; without an entry the switch of the room counts. */
         val want = HashMap<RoomSwitch, Boolean>()
+
+        /** The same for the restriction to apps. */
+        var wantKiosk: KioskWish? = null
 
         /** No state has come since it connected. */
         var fresh = false
@@ -381,6 +385,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
             picture = PictureState.of(header["picture"]) ?: PictureState.NONE,
             shown = ShowMode.of(header["shown"]),
         )
+        noteKiosk(device, before.kiosk, first)
         remember(device, header["macs"])
         val evaded = header["webfilter_closed"] as? Long ?: 0
         if (evaded > device.evaded && !first) mutableEvents.tryEmit(ClassroomEvent.WebfilterEvaded(device.name))
@@ -411,7 +416,44 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
                 device.want[switch] = true
             }
         }
-        if (again.isNotEmpty()) mutableEvents.tryEmit(ClassroomEvent.Reapplied(device.name, again))
+        val kiosk = restoreKiosk(device)
+        if (again.isNotEmpty() || kiosk) mutableEvents.tryEmit(ClassroomEvent.Reapplied(device.name, again, kiosk))
+    }
+
+    /** A restriction this tablet has asked for; [until]: on the clock of [now]. */
+    internal class KioskWish(val what: Restriction, val until: Long) {
+        /** A device has said that it is in force. */
+        var confirmed = false
+    }
+
+    /** Lifted on the device, or by a colleague: then nobody here may put it back. */
+    private fun noteKiosk(device: Device, before: Restriction, first: Boolean) {
+        val now = device.data.kiosk
+        if (!now.isEmpty) {
+            if (device.wantKiosk == null && roomKiosk[room] == null) {
+                // From before this tablet saw it. How long it still lasts, the device does not say.
+                val what = if (now.home || now.set.isNotEmpty()) Restriction(home = now.home, set = now.set) else now
+                device.wantKiosk = KioskWish(what, now() + ADOPTED_MINUTES * 60_000L)
+            } else if (device.wantKiosk == null) {
+                device.wantKiosk = roomKiosk[room]?.let { KioskWish(it.what, it.until) }
+            }
+            device.wantKiosk?.confirmed = true
+        } else if (!first && !before.isEmpty && device.wantKiosk?.confirmed == true) {
+            device.wantKiosk = KioskWish(Restriction.NONE, Long.MAX_VALUE)
+        }
+    }
+
+    private fun restoreKiosk(device: Device): Boolean {
+        val wish = device.wantKiosk ?: roomKiosk[room] ?: return false
+        val minutes = (wish.until - now()) / 60_000
+        if (wish.what.isEmpty || minutes < 1 || !device.data.kiosk.isEmpty) return false
+        return tellKiosk(device, wish.what, minutes.coerceAtMost(KIOSK_MINUTES.last.toLong()).toInt())
+    }
+
+    private fun tellKiosk(device: Device, wanted: Restriction, minutes: Int): Boolean {
+        if (Feature.KIOSK !in device.data.features) return false
+        val own = wanted.within(device.data.kioskApps, device.data.kioskOffers) ?: return false
+        return device.tell("cmd" to "kiosk", *own.toWish().toTypedArray(), "minutes" to minutes)
     }
 
     /** After the start the switches show what the devices have, until one is used. */
@@ -486,11 +528,17 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
      * Android only: nothing but [wanted] for [minutes]; [Restriction.NONE] ends it. A tablet gets only what it offers, and
      * nothing if it offers none of it: one without [ClassroomDevice.kioskOffers] would take a set for the end. It may
      * still find nothing of a set installed, then [ClassroomDevice.kiosk] stays empty.
+     *
+     * As with the switches, a device that restarts, or comes later when [names] is null, gets it (again) for the time
+     * that is left.
      */
     public fun kiosk(names: Collection<String>?, wanted: Restriction, minutes: Int): List<String> = ask(emptyList()) {
-        devices.values.filter { (names == null || it.name in names) && it.connected && Feature.KIOSK in it.data.features }.filter { device ->
-            val own = wanted.within(device.data.kioskApps, device.data.kioskOffers) ?: return@filter false
-            device.tell("cmd" to "kiosk", *own.toWish().toTypedArray(), "minutes" to minutes.coerceIn(KIOSK_MINUTES))
+        val length = minutes.coerceIn(KIOSK_MINUTES)
+        val until = if (wanted.isEmpty) Long.MAX_VALUE else now() + length * 60_000L
+        if (names == null) roomKiosk[room] = KioskWish(wanted, until)
+        devices.values.filter { names == null || it.name in names }.filter { device ->
+            device.wantKiosk = KioskWish(wanted, until)
+            device.connected && tellKiosk(device, wanted, length)
         }.map { it.name }
     }
 
@@ -605,6 +653,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     private fun now() = System.nanoTime() / 1_000_000
 
     internal companion object {
+        const val ADOPTED_MINUTES = 60
         const val RETRY_MILLIS = 5000L
         const val MAX_RETRY_MILLIS = 30_000L
         const val ANSWER_MILLIS = 1500L

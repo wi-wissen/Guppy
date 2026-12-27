@@ -284,7 +284,7 @@ class Thumbnail(val bytes: ByteArray, val width: Int, val height: Int)
 sealed interface ClassroomEvent {
     data class DeviceAdded(val name: String); data class DeviceRestarted(val name: String)
     data class SignRaised(val name: String, val seat: String, val sign: Sign)
-    data class Reapplied(val name: String, val switches: List<RoomSwitch>)     // "wieder gesperrt"
+    data class Reapplied(val name: String, val switches: List<RoomSwitch>, val kiosk: Boolean)     // "wieder gesperrt"
     data class WebfilterEvaded(val name: String)     // Firefox ran without the web filter and was closed
 }
 
@@ -340,6 +340,8 @@ Both directions stay compatible: an unknown key or command is ignored, a missing
 Only the tablet knows what is in a list of the school; the teacher's device names it. A tablet without `kiosk_offers`
 would take `home` or `set` for the end of the kiosk, so it is not sent one. A name or an address that a tablet does not
 offer changes nothing. The restriction stays when the teacher's connection ends, until its time is over or the tablet restarts.
+After a restart the teacher's device puts it back for the time that is left, as it does with the lock and the blocks
+(`ClassroomEvent.Reapplied.kiosk`), unless somebody has lifted it before.
 
 `kiosk` and `kiosk_apps` in the state go beyond the two fields of the specification: without them a teacher would
 have to type package names and could not see that a kiosk is on.

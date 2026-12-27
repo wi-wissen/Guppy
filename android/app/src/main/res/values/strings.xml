@@ -225,6 +225,7 @@
     <string name="event_restarted">Device %1$s was restarted</string>
     <string name="event_sign">Seat %1$s: %2$s</string>
     <string name="event_reapplied">%1$s: locked again</string>
+    <string name="event_restricted">%1$s: apps restricted again</string>
     <string name="event_evaded">%1$s: Firefox ran without the web filter and was closed</string>
     <string name="webfilter_set">Set up the web filter</string>
     <string name="webfilter_block">Block pages</string>

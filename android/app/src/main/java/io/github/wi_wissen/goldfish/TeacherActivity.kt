@@ -94,7 +94,8 @@ class TeacherActivity : ComponentActivity() {
                         is ClassroomEvent.DeviceRestarted -> resources.getString(R.string.event_restarted, event.name)
                         is ClassroomEvent.SignRaised ->
                             resources.getString(R.string.event_sign, event.seat, if (german) event.sign.de else event.sign.en)
-                        is ClassroomEvent.Reapplied -> resources.getString(R.string.event_reapplied, event.name)
+                        is ClassroomEvent.Reapplied ->
+                            resources.getString(if (event.switches.isEmpty()) R.string.event_restricted else R.string.event_reapplied, event.name)
                         is ClassroomEvent.WebfilterEvaded -> resources.getString(R.string.event_evaded, event.name)
                     },
                 )
