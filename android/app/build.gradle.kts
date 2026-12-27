@@ -59,6 +59,18 @@ android {
             // device installs. A debug signature would be a trap: it can never be updated.
             signingConfig = signingConfigs.findByName("release")
         }
+        // For android/e2e/run.sh: shrunk like the release, with the receiver of the debug build.
+        create("e2e") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    sourceSets {
+        getByName("e2e") {
+            kotlin.directories += "src/debug/java"
+            manifest.srcFile("src/debug/AndroidManifest.xml")
+        }
     }
 
     packaging {

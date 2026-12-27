@@ -24,7 +24,9 @@ import org.bouncycastle.jce.provider.BouncyCastleProvider
 public object ClassroomCrypto {
     /**
      * Call once, before the first [PupilService] or [Classroom]. Android's own provider "BC" is a cut-down
-     * one without Ed25519; this puts the complete Bouncy Castle in its place, in this process.
+     * one without Ed25519; this puts the complete Bouncy Castle in its place, in this process. On Android from
+     * Application.attachBaseContext: the content providers start before onCreate, and one that uses TLS during the
+     * exchange fails with "BKS not found".
      */
     @Synchronized
     public fun install() {
@@ -34,8 +36,10 @@ public object ClassroomCrypto {
         val present = Security.getProvider(BouncyCastleProvider.PROVIDER_NAME)
         if (present is BouncyCastleProvider) return
         val position = Security.getProviders().indexOf(present) + 1
+        // Made first: between the next two calls the process has no "BC" at all, and Java cannot swap two providers.
+        val complete = BouncyCastleProvider()
         if (present != null) Security.removeProvider(BouncyCastleProvider.PROVIDER_NAME)
-        if (position > 0) Security.insertProviderAt(BouncyCastleProvider(), position) else Security.addProvider(BouncyCastleProvider())
+        if (position > 0) Security.insertProviderAt(complete, position) else Security.addProvider(complete)
     }
 
     private val NO_HOME = Paths.get("/nonexistent")
