@@ -4,12 +4,19 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wi_wissen.goldfish.capture.CapturePermissionActivity
+import io.github.wi_wissen.goldfish.capture.Handover
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -94,6 +101,39 @@ class TeacherTest {
         val asking = launch(start = CoroutineStart.UNDISPATCHED) { capture.start(mayAsk = true) }
         assertEquals("a teacher who shows the screen is", CapturePermissionActivity::class.java.name, shadowOf(app).nextStartedActivity?.component?.className)
         asking.cancel()
+    }
+
+    @Test
+    fun `an app that opens in the same moment does not keep the recording from starting`() = runBlocking {
+        val capture = ScreenCapture(app) { true }
+        val started = async(Dispatchers.Default) { capture.start() }
+        val pages = mutableListOf<String?>()
+        withTimeout(20_000) {
+            while (pages.size < 2) { // nobody answers the first one
+                shadowOf(app).nextStartedActivity?.let { pages += it.component?.className }
+                delay(20)
+            }
+        }
+        assertEquals(List(2) { CapturePermissionActivity::class.java.name }, pages)
+        assertTrue(capture.isAsking)
+        capture.onStarted()
+        assertTrue(started.await())
+        assertFalse("a page that comes to life later asks nobody", capture.isAsking)
+    }
+
+    @Test
+    fun `a picture is handed over once and then forgotten`() = runBlocking {
+        var handover: Handover<String>? = null
+        val got = async(start = CoroutineStart.UNDISPATCHED) { suspendCancellableCoroutine { handover = Handover(it) } }
+        val kept = checkNotNull(handover)
+        kept.give("picture")
+        kept.give("late")
+        assertEquals("picture", got.await())
+        assertTrue("Android may keep the callback for long", kept.isEmpty)
+
+        val left = async(start = CoroutineStart.UNDISPATCHED) { suspendCancellableCoroutine { handover = Handover(it) } }
+        left.cancelAndJoin()
+        assertTrue(checkNotNull(handover).isEmpty)
     }
 
     @Test
