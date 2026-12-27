@@ -1,12 +1,19 @@
 package io.github.wi_wissen.goldfish
 
+import android.Manifest
+import android.app.ActivityManager
+import android.content.ComponentName
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.os.Looper
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.Kiosk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -47,6 +54,69 @@ class FilesActivityTest {
         graph.kiosk.setScreenLocked(false)
         looper.idleFor(Duration.ofSeconds(2))
         assertEquals(FilesActivity::class.java.name, shadowOf(app).nextStartedActivity?.component?.className)
+    }
+
+    /** An app that can show a drive. Only the one of Android has the permission. */
+    private fun install(name: String, permission: Boolean) {
+        val packages = shadowOf(app.packageManager)
+        packages.installPackage(
+            PackageInfo().apply {
+                packageName = name
+                applicationInfo = ApplicationInfo().apply { packageName = name; flags = ApplicationInfo.FLAG_INSTALLED }
+                if (permission) {
+                    requestedPermissions = arrayOf(Manifest.permission.MANAGE_DOCUMENTS)
+                    requestedPermissionsFlags = intArrayOf(PackageInfo.REQUESTED_PERMISSION_GRANTED)
+                }
+            },
+        )
+        val component = ComponentName(name, "$name.Files")
+        packages.addActivityIfNotPresent(component).exported = true
+        packages.addIntentFilterForActivity(
+            component,
+            IntentFilter(Intent.ACTION_VIEW).apply { addCategory(Intent.CATEGORY_DEFAULT); addDataType("vnd.android.document/root") },
+        )
+    }
+
+    @Test
+    fun `a drive opens in the file app of Android and nowhere else`() {
+        graph.config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.NETDRIVES to DRIVES)
+        install("org.example.files", permission = false)
+        assertNull("installed by somebody", graph.fileApp.packageName)
+        assertFalse(graph.fileApp.openDrive("0"))
+        assertNull(shadowOf(app).nextStartedActivity)
+
+        install("com.android.documentsui", permission = true)
+        assertEquals("com.android.documentsui", graph.fileApp.packageName)
+        assertTrue(graph.fileApp.openDrive("1"))
+        val started = shadowOf(app).nextStartedActivity
+        assertEquals("com.android.documentsui", started.component!!.packageName)
+        assertEquals("content://io.github.wi_wissen.goldfish.files/root/1", started.dataString)
+        assertTrue("a window of the person before must not come back", started.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK != 0)
+        assertTrue(graph.fileApp.openTablet())
+        assertEquals("content://com.android.externalstorage.documents/root/primary", shadowOf(app).nextStartedActivity.dataString)
+
+        shadowOf(app.getSystemService(ActivityManager::class.java)).setLockTaskModeState(ActivityManager.LOCK_TASK_MODE_LOCKED)
+        assertFalse("a kiosk without it", graph.fileApp.openDrive("0"))
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    fun `a kiosk without files closes the page and opens none`() {
+        install("org.example.geo", permission = false) // a kiosk of nothing is none
+        graph.config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.NETDRIVES to DRIVES)
+        val open = Robolectric.buildActivity(FilesActivity::class.java).setup()
+        assertFalse(open.get().isFinishing)
+        graph.kiosk.setPermanent(Kiosk(true, listOf(app.packageName, "org.example.geo")))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(open.get().isFinishing)
+        graph.kiosk.setAsking(true)
+        graph.kiosk.setPermanent(Kiosk(true, listOf("org.example.geo")))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse("somebody has to sign in again", open.get().isFinishing)
+        graph.kiosk.setAsking(false)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(open.get().isFinishing)
+        assertTrue("from the share menu of the allowed app", Robolectric.buildActivity(SaveActivity::class.java, Intent(Intent.ACTION_SEND)).setup().get().isFinishing)
     }
 
     @Test

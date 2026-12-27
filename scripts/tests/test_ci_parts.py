@@ -53,7 +53,7 @@ class PartsTest(unittest.TestCase):
         out = subprocess.run([SCRIPT, *args], check=True, stdout=subprocess.PIPE, text=True).stdout
         found = {name: json.loads(value) for name, value in (line.split("=", 1) for line in out.splitlines()) if "_" in name}
         times = {name: len(found[f"try_{name}"]) for name in ("finding", "school_apps", "teacher", "websites")}
-        for job, names in (("emulator", ("rules", "lessons", "setups")), ("pupil", ("blocks", "pupil", "notices", "tap", "arrange", "web_kiosk"))):
+        for job, names in (("emulator", ("rules", "lessons", "setups")), ("pupil", ("blocks", "pupil", "exam", "notices", "tap", "arrange", "web_kiosk"))):
             for name in names:
                 times[name] = len([it for it in found[f"try_{job}"] if {"test": name, "try": it} not in found[f"{job}_leaves_out"]])
         return times
@@ -107,14 +107,14 @@ class PartsTest(unittest.TestCase):
         self.assertNotIn("pull_request.draft", (SCRIPT.parent.parent / ".github/workflows/ci.yml").read_text())
 
     def test_the_night_repeats_every_emulator_test_and_leaves_nothing_out(self):
-        night = {"rules": 5, "lessons": 5, "setups": 5, "finding": 3, "school_apps": 5, "teacher": 3, "blocks": 3, "pupil": 3, "notices": 3, "tap": 3, "arrange": 3, "websites": 3, "web_kiosk": 3}
+        night = {"rules": 5, "lessons": 5, "setups": 5, "finding": 3, "school_apps": 5, "teacher": 3, "blocks": 3, "pupil": 3, "exam": 3, "notices": 3, "tap": 3, "arrange": 3, "websites": 3, "web_kiosk": 3}
         self.assertEqual(self.tries("schedule", ""), night)
         self.assertEqual(self.tries("workflow_dispatch", "", "true", ""), night)
         out = subprocess.run([SCRIPT, "schedule", ""], check=True, stdout=subprocess.PIPE, text=True).stdout
         self.assertTrue(out.startswith("draft=false\napp=true\ne2e=true\napis=[30, 36]\n"), out)
 
     def test_by_hand_only_the_named_tests_repeat(self):
-        once = {"rules": 1, "lessons": 1, "setups": 1, "finding": 1, "school_apps": 1, "teacher": 1, "blocks": 1, "pupil": 1, "notices": 1, "tap": 1, "arrange": 1, "websites": 1, "web_kiosk": 1}
+        once = {"rules": 1, "lessons": 1, "setups": 1, "finding": 1, "school_apps": 1, "teacher": 1, "blocks": 1, "pupil": 1, "exam": 1, "notices": 1, "tap": 1, "arrange": 1, "websites": 1, "web_kiosk": 1}
         self.assertEqual(self.tries("workflow_dispatch", "", "false", ""), once)
         self.assertEqual(self.tries("workflow_dispatch", "", "false", "emulator pupil blocks"), {**once, "rules": 3, "lessons": 3, "setups": 3, "pupil": 3, "blocks": 3})
         self.assertEqual(self.tries("workflow_dispatch", "", "false", "pupil, teacher", "5"), {**once, "pupil": 5, "teacher": 5})
@@ -130,13 +130,13 @@ class PartsTest(unittest.TestCase):
     def test_an_unknown_name_is_refused(self):
         said = subprocess.run([SCRIPT, "workflow_dispatch", "", "false", "emulator pupill"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.assertEqual((said.returncode, said.stdout), (1, ""))
-        self.assertIn('no test "pupill"; there are: arrange blocks finding lessons notices pupil rules school_apps setups tap teacher web_kiosk websites', said.stderr)
+        self.assertIn('no test "pupill"; there are: arrange blocks exam finding lessons notices pupil rules school_apps setups tap teacher web_kiosk websites', said.stderr)
 
     def test_the_workflow_has_no_repeated_test_the_script_does_not_know(self):
         workflow = (SCRIPT.parent.parent / ".github/workflows/ci.yml").read_text()
         self.assertEqual(re.findall(r"^        try: (.*)$", workflow, re.M),
                          [f"${{{{ fromJSON(needs.parts.outputs.try_{name}) }}}}" for name in ("emulator", "finding", "teacher", "pupil", "websites", "school_apps")])
-        self.assertEqual(re.findall(r"^        test: (.*)$", workflow, re.M), ["[rules, lessons, setups]", "[teacher, two_networks]", "[blocks, pupil, notices, tap, arrange, web_kiosk]"])
+        self.assertEqual(re.findall(r"^        test: (.*)$", workflow, re.M), ["[rules, lessons, setups]", "[teacher, two_networks]", "[blocks, pupil, exam, notices, tap, arrange, web_kiosk]"])
 
     def test_every_emulator_waits_for_its_whole_system_image(self):
         for path in (SCRIPT.parent.parent / ".github/workflows").glob("*.yml"):

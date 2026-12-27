@@ -288,7 +288,7 @@ class ScreenshotTest {
 
     @Test fun broken() = shot("broken") { BrokenScreen {} }
 
-    @Test fun withoutDrives() = shot("files-without-drives") { WithoutDrivesScreen("Frau Beyer", null, {}, {}) }
+    @Test fun withoutDrives() = shot("files-without-drives") { WithoutDrivesScreen("Frau Beyer", null, {}, {}, {}) }
 
     @Test fun stuck() = shot("stuck") { StuckScreen({}, {}) }
 

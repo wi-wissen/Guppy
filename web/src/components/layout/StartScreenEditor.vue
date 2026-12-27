@@ -775,7 +775,7 @@ export default defineComponent({
 
       <fieldset v-if="all.length" class="mt-6 border-t border-outline-variant pt-5" data-testid="kiosk">
         <legend class="float-left w-full text-lg font-semibold">{{ $t.layout.kiosk }}</legend>
-        <p class="clear-both mb-2 text-sm text-on-surface-variant">{{ $t.layout.kioskHint }}</p>
+        <p class="clear-both mb-2 text-sm text-on-surface-variant">{{ $t.layout.kioskHint }} {{ $t.layout.kioskFiles }}</p>
         <ChoiceList :choices="pickable" :model-value="kioskKeys" :note="(it) => (it.inBrowser ? $t.layout.kioskInBrowser : '')" :refusal="kioskRefusal" :disabled="still" @update:model-value="setKioskItems" />
         <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.websiteHint }}</p>
         <label class="mt-3 flex min-h-12 items-center gap-3 font-semibold">

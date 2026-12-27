@@ -20,6 +20,7 @@ import android.provider.UserDictionary
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.graphics.asImageBitmap
+import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.look.AppIcons
 import io.github.wi_wissen.goldfish.ui.NoticeApp
 import java.text.Collator
@@ -28,7 +29,11 @@ import java.text.Collator
 class LaunchableApp(val packageName: String, val label: String, val icon: Drawable)
 
 /** The installed apps as pupils see them. */
-class AppCatalog(private val context: Context) {
+class AppCatalog(
+    private val context: Context,
+    /** Android's file app where "Meine Dateien" opens it: one sign for files is enough. */
+    private val behindOurs: () -> String? = { null },
+) {
     private val packages = context.packageManager
 
     fun isInstalled(packageName: String): Boolean = try {
@@ -43,10 +48,16 @@ class AppCatalog(private val context: Context) {
      */
     fun startApps(first: List<String>, only: Boolean): List<LaunchableApp> {
         val names = if (only) first else (first + offered())
-        val apps = names.distinct().mapNotNull(::load)
+        val apps = (names.distinct() - setOf(behindOurs().orEmpty(), context.packageName)).mapNotNull(::load)
         val (leading, others) = apps.partition { it.packageName in first }
         val collator = Collator.getInstance()
         return leading + others.sortedWith { a, b -> collator.compare(a.label, b.label) }
+    }
+
+    /** What a kiosk can be limited to. "Meine Dateien" stands under the name of this app, where there are drives. */
+    fun kioskApps(first: List<String>, files: Boolean): List<LaunchableApp> {
+        val own = LaunchableApp(context.packageName, context.getString(R.string.files_title), context.applicationInfo.loadIcon(packages))
+        return listOfNotNull(own.takeIf { files }) + startApps(first, only = false)
     }
 
     /**
