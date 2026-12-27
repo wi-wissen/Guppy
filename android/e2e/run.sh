@@ -315,9 +315,8 @@ sh_ input keyevent HOME; sleep 1
 
 if [ "${GUPPY_TRIAL:-}" = record ]; then
     adb forward tcp:47100 tcp:47100 >/dev/null
-    for old in on off; do
-        sh_ setprop debug.guppy.old $old
-        say "Trial, as before: $old"
+    for old in 1 2; do
+        say "Trial, as before: no, $old"
         timeout 1500 python3 "$(dirname "$0")/classroom.py" "$KEYS/school" e2e-01 "$VICTIM" race
     done
     complete=yes

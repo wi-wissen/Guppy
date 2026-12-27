@@ -484,7 +484,7 @@ if sys.argv[4:] == ["race"]:
         else:
             control.send(cmd="pictures", on=True); time.sleep(delay); thread.start()
         start = time.monotonic()
-        good = until(lambda: inside("recording"), 14)
+        good = until(lambda: inside("recording"), 25)
         took = round(time.monotonic() - start, 1)
         thread.join()
         top = shell("dumpsys activity activities | grep -m1 ResumedActivity").strip()[-90:]

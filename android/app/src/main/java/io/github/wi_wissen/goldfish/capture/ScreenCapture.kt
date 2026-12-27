@@ -140,14 +140,14 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
         return try {
             context.startActivity(
                 Intent(context, CapturePermissionActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or (if (old()) 0 else Intent.FLAG_ACTIVITY_MULTIPLE_TASK) or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
             )
             withTimeout(if (granted) START_TIMEOUT_MS else ASK_TIMEOUT_MS) { answer.await() }
         } catch (_: TimeoutCancellationException) {
             null
         } finally {
             starting = null
-            if (!old()) closePages()
+            closePages()
         }
     }
 
@@ -155,8 +155,6 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
      * Nothing of the asking stays on the screen or behind it, whatever came of it. A page that is left over would also
      * be brought to the front by the next try, instead of a new one.
      */
-    private fun old() = Runtime.getRuntime().exec(arrayOf("getprop", "debug.guppy.old")).inputStream.bufferedReader().readText().trim() == "on"
-
     private fun closePages() {
         val page = CapturePermissionActivity::class.java.name
         context.getSystemService(ActivityManager::class.java).appTasks
@@ -174,6 +172,7 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
     }
 
     internal fun onRefused() {
+        Log.w("Guppy", "trial: refused")
         starting?.complete(false)
     }
 
