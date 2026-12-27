@@ -63,6 +63,13 @@ class AppCatalog(private val context: Context) {
     private fun offered(): List<String> =
         query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it !in hidden() }
 
+    /** Its name in the language of the tablet, else the package. */
+    fun label(packageName: String): String = try {
+        packages.getApplicationLabel(packages.getApplicationInfo(packageName, 0)).toString()
+    } catch (_: PackageManager.NameNotFoundException) {
+        packageName
+    }
+
     /** The settings, the app store and the keyboard are not for pupils and must not be emptied. */
     fun settingsPackage(): String =
         packages.resolveActivity(Intent(Settings.ACTION_SETTINGS), 0)?.activityInfo?.packageName ?: "com.android.settings"

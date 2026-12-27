@@ -127,6 +127,8 @@ data class AdminState(
     val recovery: FactoryResetProtection? = null,
     /** Null on a teacher tablet, where Android's settings are open. */
     val settingsGaps: List<String>? = null,
+    /** Apps chosen with "Always" for a link or a file. */
+    val choices: List<String> = emptyList(),
     val usbOpen: Boolean = false,
     /** Time of the last reset and what it could not do. */
     val lastReset: Pair<String, String?>? = null,
@@ -588,6 +590,9 @@ private fun MissingRights(rights: List<MissingRight>, actions: AdminActions) {
 @Composable
 private fun ProtectionPage(state: AdminState, actions: AdminActions) {
     MissingRights(state.missing, actions)
+    if (state.choices.isNotEmpty()) {
+        Group { StatusRow(stringResource(R.string.rule_choices, state.choices.joinToString()), stringResource(R.string.rule_choices_hint), false) }
+    }
     Group {
         state.rules.forEach { (text, active) -> StatusRow(stringResource(text), null, active) }
         state.settingsGaps?.let { gaps ->
@@ -675,6 +680,7 @@ private fun TestItem.text(): Int = when (this) {
     TestItem.SETTINGS -> R.string.test_settings
     TestItem.NETWORK -> R.string.test_network
     TestItem.CLEAR_APPS -> R.string.test_clear_apps
+    TestItem.CHOICES -> R.string.test_choices
     TestItem.FACTORY_RESET -> R.string.test_factory_reset
     TestItem.LOCK_PAGE -> R.string.test_lock_page
     TestItem.DESKTOP -> R.string.test_desktop

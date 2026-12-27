@@ -24,6 +24,7 @@ enum class TestItem(val manual: Boolean) {
     SETTINGS(false),
     NETWORK(false),
     CLEAR_APPS(false),
+    CHOICES(false),
     FACTORY_RESET(true),
     LOCK_PAGE(true),
     DESKTOP(true),
@@ -63,6 +64,8 @@ class DeviceTest(private val context: Context, private val graph: AppGraph) {
         found[TestItem.CLEAR_APPS] = graph.state.resetReport?.steps?.find { it.step == ResetStepId.APPS }
             ?.let { TestResult(if (it.ok) TestVerdict.OK else TestVerdict.FAILED, it.failures.joinToString()) }
             ?: TestResult(TestVerdict.OPEN)
+        found[TestItem.CHOICES] = graph.choicesThatStay()
+            .let { TestResult(if (it.isEmpty()) TestVerdict.OK else TestVerdict.FAILED, it.joinToString()) }
         TestItem.entries.filter { it.manual }.forEach { item ->
             found[item] = (found[item] ?: TestResult(TestVerdict.OPEN)).copy(detail = hint(item))
         }

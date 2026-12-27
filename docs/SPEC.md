@@ -72,7 +72,7 @@ Derselbe Ablauf startet auch ohne Neustart: über „Zurücksetzen“ auf dem St
 Zwei Wege bleiben offen:
 
 - Die kleine Seite „Sicherheit und Datenschutz“ aus den Schnelleinstellungen von Android 16 lässt sich nicht erkennen, Android verbirgt sie vor Bedienungshilfen.
-- Wählt jemand für einen Link oder eine Datei eine App mit „Immer“, übersteht diese Wahl das Zurücksetzen. Android gibt einem Geräteverwalter keinen Weg, sie zu löschen. Rückgängig macht sie ein Admin in den Android-Einstellungen der gewählten App unter „Standardmäßig öffnen“.
+- Wählt jemand für einen Link oder eine Datei eine App mit „Immer“, übersteht diese Wahl das Zurücksetzen. Android gibt einem Geräteverwalter keinen Weg, sie zu löschen. Die Geräte-Einrichtung zeigt unter „Schutz“, welche Apps so gewählt wurden. Rückgängig macht sie ein Admin in den Android-Einstellungen der gewählten App unter „Standardmäßig öffnen“.
 
 ### Kiosk
 

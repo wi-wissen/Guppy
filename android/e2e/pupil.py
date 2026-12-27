@@ -15,8 +15,8 @@ import tempfile
 import threading
 import time
 
-from tablet import (APP, Picture, Teacher, adb, boot_count, check, close, end, hook, on_top, reconnect, reset_done, say, school_key, set_up,
-                    shell, shot, state, until)
+from tablet import (APP, Picture, Teacher, adb, boot_count, check, close, end, find, hook, nodes, on_top, reconnect, reset_done, said, say,
+                    school_key, set_up, shell, shot, state, until)
 
 CHROME = "com.android.chrome"
 SECRET = "geheime-seite"
@@ -103,10 +103,35 @@ check("a network of their own", "Hotspot" in networks(), networks())
 hook("admin")
 shell("svc wifi disable")
 check("the Wi-Fi is off", until(lambda: "Wifi is disabled" in shell("cmd wifi status"), 15), shell("cmd wifi status")[:300])
+
+
+def open_text(answer):
+    """Android asks which app opens a text file. The answer is "Just once" or "Always"."""
+    shell("input keyevent HOME; am start -a android.intent.action.VIEW -t text/plain -d content://media/external/file/1")
+    if not until(lambda: on_top("ResolverActivity"), 10):
+        return False
+    viewer = next((node for node in nodes() if any("HTML" in word for word in node.words)), None)
+    if viewer:
+        shell(f"input tap {viewer.x} {viewer.y}")
+        time.sleep(2)
+    button = on_top("ResolverActivity") and find(answer, answer.upper())
+    if button:
+        shell(f"input tap {button.x} {button.y}")
+        time.sleep(3)
+    shell("input keyevent HOME")
+    return bool(button)
+
+
+check("nobody has chosen an app for good", hook("choices") == "[]", hook("choices"))
+check("a text file opens just once", open_text("Just once"), said())
+check("that is not for good", hook("choices") == "[]", hook("choices"))
+check("a text file opens always with one app", open_text("Always"), said())
+check("the admin is told", "HTML" in hook("choices"), hook("choices"))
 last = state().get("reset_time")
 hook("reset")
 check("the reset ran", until(lambda: state().get("reset_time") != last and reset_done(), 180), state())
 check("the history of the browser is gone", in_browser() == 0, shell(f"grep -rl {SECRET} /data/data/{CHROME}"))
+check("the choice stays, and the admin still sees it", "HTML" in hook("choices"), hook("choices"))
 check("the wallpaper is the one from before", wallpaper() == before[0], (wallpaper(), before))
 check("the volume too", volume() == before[1], (volume(), before))
 check("only the Wi-Fi of the school is left", networks() == ["AndroidWifi"], networks())

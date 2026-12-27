@@ -315,7 +315,7 @@ class ScreenshotTest {
     @Test fun adminServer() = page(AdminSection.SERVER)
 
     @Test fun adminMissingRights() = shot("admin-missing-rights") {
-        AdminScreen(admin.copy(missing = MissingRight.entries, settingsGaps = listOf("accessibility service"), recovery = FactoryResetProtection.ACTIVE), object : AdminActions {}, AdminSection.PROTECTION)
+        AdminScreen(admin.copy(missing = MissingRight.entries, settingsGaps = listOf("accessibility service"), choices = listOf("HTML Viewer"), recovery = FactoryResetProtection.ACTIVE), object : AdminActions {}, AdminSection.PROTECTION)
     }
 
     @Test

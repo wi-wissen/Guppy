@@ -84,6 +84,11 @@ class LocalState(context: Context) {
         get() = prefs.getString("webfilter", null)
         set(value) = prefs.edit(commit = true) { putString("webfilter", value) }
 
+    /** What was chosen for links and files right after the setup, see AppChoices. */
+    var firstChoices: Set<String>?
+        get() = prefs.getStringSet("first_choices", null)?.toSet()
+        set(value) = prefs.edit(commit = true) { putStringSet("first_choices", value) }
+
     /** The browsers that SchoolBrowser has hidden. */
     var hiddenApps: Set<String>
         get() = prefs.getStringSet("hidden_apps", null)?.toSet().orEmpty()

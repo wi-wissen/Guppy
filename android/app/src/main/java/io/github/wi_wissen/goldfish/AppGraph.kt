@@ -19,6 +19,7 @@ import android.os.UserManager
 import android.provider.Settings
 import android.util.Log
 import android.view.Display
+import io.github.wi_wissen.goldfish.admin.AppChoices
 import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
 import io.github.wi_wissen.goldfish.admin.AppSettings
 import io.github.wi_wissen.goldfish.admin.DeviceControl
@@ -160,6 +161,11 @@ class AppGraph(
         if (GuppyAccessibilityService.instance.value == null) add("accessibility service")
         addAll(permissionPages.missing())
     }
+
+    private val choices = AppChoices({ AppChoices.stored(context) }, { state.firstChoices }) { state.firstChoices = it }
+
+    /** The apps somebody has chosen with "Always" for a link or a file. The reset cannot take that back. */
+    fun choicesThatStay(): List<String> = choices.since().map(catalog::label)
 
     /** On a pupil tablet nobody can switch the Wi-Fi on, so it must not stay off. */
     private fun keepWifiOn() {
@@ -401,6 +407,7 @@ class AppGraph(
     fun applySettings() {
         val settings = config.settings() ?: return
         policies.apply(settings)
+        choices.remember()
         BuildHooks.onUsbLocked(this)
         appSettings.apply()
         settingsGuard.close() // or open them, for example after the change to a teacher tablet
@@ -433,6 +440,7 @@ class AppGraph(
         scope.launch {
             val settings = config.settings() ?: return@launch
             policies.apply(settings, lockUsb = false) // from here on this app is the home screen
+            choices.remember()
             showHome()
             appSettings.apply()
             applyKiosk()

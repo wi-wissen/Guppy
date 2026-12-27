@@ -106,6 +106,8 @@
     <string name="rule_recovery_unsupported">This tablet does not support the protection of the recovery menu</string>
     <string name="rule_settings">Android\'s settings closed for pupils</string>
     <string name="rule_settings_gaps">Android\'s settings are not closed completely</string>
+    <string name="rule_choices">Somebody has chosen with “Always” what opens links or files: %1$s</string>
+    <string name="rule_choices_hint">The reset cannot undo this. To clear it, choose the app under Apps in Android\'s settings, then “Open by default”.</string>
     <string name="rule_safe_boot">Safe mode blocked</string>
     <string name="rule_users">New users blocked</string>
     <string name="rule_accounts">New accounts blocked</string>
@@ -132,6 +134,7 @@
     <string name="test_settings">Pupils do not get into Android\'s settings</string>
     <string name="test_network">Find the devices of the classroom</string>
     <string name="test_clear_apps">All listed apps were emptied</string>
+    <string name="test_choices">Nobody has chosen an app for links or files for good</string>
     <string name="test_factory_reset">Reset is blocked in the settings and the recovery menu</string>
     <string name="test_lock_page">The lock page cannot be left</string>
     <string name="test_lock_page_show">Show for 15 seconds</string>

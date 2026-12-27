@@ -105,6 +105,8 @@
     <string name="rule_recovery_unsupported">Dieses Tablet unterstützt den Schutz des Recovery-Menüs nicht</string>
     <string name="rule_settings">Android-Einstellungen für Schüler geschlossen</string>
     <string name="rule_settings_gaps">Schutz der Android-Einstellungen nicht vollständig</string>
+    <string name="rule_choices">Jemand hat mit „Immer“ festgelegt, womit sich Links oder Dateien öffnen: %1$s</string>
+    <string name="rule_choices_hint">Das Zurücksetzen kann das nicht rückgängig machen. Zum Löschen in den Android-Einstellungen unter Apps die App wählen, dann „Standardmäßig öffnen“.</string>
     <string name="rule_safe_boot">Abgesicherter Modus gesperrt</string>
     <string name="rule_users">Neue Benutzer gesperrt</string>
     <string name="rule_accounts">Neue Konten gesperrt</string>
@@ -131,6 +133,7 @@
     <string name="test_settings">Schüler kommen nicht in die Android-Einstellungen</string>
     <string name="test_network">Geräte des Klassenraums finden</string>
     <string name="test_clear_apps">Alle Apps der Liste wurden geleert</string>
+    <string name="test_choices">Niemand hat eine App für Links oder Dateien fest gewählt</string>
     <string name="test_factory_reset">Zurücksetzen ist in den Einstellungen und im Recovery-Menü gesperrt</string>
     <string name="test_lock_page">Die Sperrseite lässt sich nicht verlassen</string>
     <string name="test_lock_page_show">15 Sekunden zeigen</string>
