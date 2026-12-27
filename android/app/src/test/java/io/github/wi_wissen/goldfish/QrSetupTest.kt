@@ -78,6 +78,9 @@ class QrSetupTest {
     fun `takes over what the website has sealed`() = runBlocking {
         val flow = flow(website.getString("sealed"))
         flow.enter(website.getString("code").lowercase().replace("-", " "), " 07 ")
+        assertEquals("nothing is accepted before somebody has seen the name", QrState.Name("r204-07"), flow.state.value)
+        assertEquals(0, accepted)
+        flow.confirm()
         assertEquals(QrState.Done, flow.state.value)
         assertEquals(1, accepted)
         assertTrue(state.finished && state.policiesPending)
@@ -92,6 +95,9 @@ class QrSetupTest {
         allFiles = false
         val flow = flow(seal(mapOf("admin.json" to ADMIN_JSON)))
         flow.enter(CODE, "07")
+        flow.returned()
+        assertEquals(QrState.Name("r204-07"), flow.state.value)
+        flow.confirm()
         assertEquals(QrState.Files("r204-07"), flow.state.value)
         flow.returned()
         assertEquals("still without it", QrState.Files("r204-07"), flow.state.value)
@@ -111,6 +117,8 @@ class QrSetupTest {
         val flow = flow(seal(mapOf("admin.json" to ADMIN_JSON)))
         assertEquals("nothing before the setup code", emptyList<String>(), asked)
         flow.enter(CODE, "07")
+        assertEquals("nor before somebody has looked at the name", emptyList<String>(), asked)
+        flow.confirm()
         assertEquals(listOf("rights"), asked)
         allFiles = true
         flow.returned()
@@ -130,10 +138,12 @@ class QrSetupTest {
         teacher.skipHelp()
         assertTrue("nothing to skip yet", teacher.state.value is QrState.Code)
         teacher.enter(CODE, "00")
+        teacher.confirm()
         assertEquals(QrState.Done, teacher.state.value)
         state.finished = false
         val pupil = flow(seal(mapOf("admin.json" to ADMIN_JSON)))
         pupil.enter(CODE, "07")
+        pupil.confirm()
         pupil.skipHelp()
         assertEquals(QrState.Done, pupil.state.value)
         assertTrue(state.finished)
@@ -149,8 +159,15 @@ class QrSetupTest {
             assertEquals(number, QrState.Message.WRONG_NUMBER, flow.message())
         }
         assertFalse(state.finished || staged.hasFiles())
+        flow.enter(CODE, "007")
+        assertEquals("a typing error is seen", QrState.Name("r204-007"), flow.state.value)
+        flow.change()
+        assertEquals(QrState.Code(), flow.state.value)
+        assertFalse(staged.hasFiles())
         flow.enter(CODE, "07")
+        flow.confirm()
         assertEquals(QrState.Done, flow.state.value)
+        assertEquals("r204-07", config.settings()!!.device.name)
     }
 
     @Test
@@ -167,6 +184,7 @@ class QrSetupTest {
         owner = false
         val notOwner = flow(seal(mapOf("admin.json" to ADMIN_JSON)))
         notOwner.enter(CODE, "07")
+        notOwner.confirm()
         assertEquals(QrState.Message.BAD_FILES, notOwner.message())
         assertEquals(0, accepted)
         assertFalse(state.finished)

@@ -55,6 +55,8 @@ import io.github.wi_wissen.goldfish.R
 
 class QrActions(
     val enter: (code: String, number: String) -> Unit = { _, _ -> },
+    val confirm: () -> Unit = {},
+    val change: () -> Unit = {},
     val openFilesPage: () -> Unit = {},
     val openHelpPage: () -> Unit = {},
     val skipHelp: () -> Unit = {},
@@ -83,6 +85,7 @@ fun QrSetupScreen(state: QrState, actions: QrActions, input: QrInput = remember 
                 Image(painterResource(if (isSystemInDarkTheme()) R.drawable.mark_dark else R.drawable.mark), null, Modifier.size(96.dp))
                 when (state) {
                     is QrState.Code -> CodePage(state, input.code, { input.code = it }, input.number, { input.number = it }) { actions.enter(input.code, input.number) }
+                    is QrState.Name -> NamePage(state, actions)
                     is QrState.Files -> FilesPage(state, actions.openFilesPage)
                     is QrState.Help -> HelpPage(state, actions)
                     QrState.Done -> Texts(stringResource(R.string.qr_title), stringResource(R.string.qr_ending))
@@ -206,6 +209,17 @@ private fun SwitchPicture() {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.accessibility_label), Modifier.weight(1f))
             Switch(true, null)
+        }
+    }
+}
+
+@Composable
+private fun NamePage(state: QrState.Name, actions: QrActions) {
+    Texts(stringResource(R.string.qr_name_title, state.name), stringResource(R.string.qr_name_text))
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        TextButton(actions.change, enabled = !state.busy) { Text(stringResource(R.string.qr_name_change)) }
+        Button(actions.confirm, enabled = !state.busy) {
+            if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.qr_name_right))
         }
     }
 }

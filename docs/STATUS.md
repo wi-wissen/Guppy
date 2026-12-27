@@ -39,7 +39,8 @@ Requirement by requirement: [SPEC-CHECK.md](SPEC-CHECK.md).
 
 Known problems:
 
-- Once on API 36 (a203549) the recording did not start for a minute: Android's own page for it stood in front and did not
-  answer, and the class got single pictures. Cause unknown; `classroom.py` now writes down what Android says then.
-- QR setup on API 36 with animations: when the emulator injects keys, the first letter of a field sometimes arrives twice
-  (about one run in six). A doubled code is refused, a doubled number would be taken. Cause unknown, not seen by hand.
+- Android 16 with Google's keyboard: whoever types on an attached keyboard in the first second after touching a field
+  can lose the first letter, in the QR setup it was sometimes doubled. The on-screen keyboard writes those keys into the
+  field itself, also while it is still being connected. Measured with injected keys on slow emulators: 7 of 50 times in
+  a plain Android text field, 15 to 24 of 50 in ours, never on API 30, once in 160 times after 1.6 s or more. Not seen on a real tablet
+  yet. The QR setup therefore shows the name of the tablet before it is taken; passwords can be made visible.

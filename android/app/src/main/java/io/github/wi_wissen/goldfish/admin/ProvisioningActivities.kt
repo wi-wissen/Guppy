@@ -72,6 +72,8 @@ class PolicyComplianceActivity : ComponentActivity() {
         val flow = model.flow ?: graph.qrSetup(sealed).also { model.flow = it }
         val actions = QrActions(
             enter = { code, number -> model.viewModelScope.launch { flow.enter(code, number) } },
+            confirm = { model.viewModelScope.launch { flow.confirm() } },
+            change = { model.viewModelScope.launch { flow.change() } },
             openFilesPage = ::openFilesPage,
             openHelpPage = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
             skipHelp = { model.viewModelScope.launch { flow.skipHelp() } },

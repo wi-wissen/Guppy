@@ -24,6 +24,9 @@ sealed interface QrState {
     /** Setup code and number are asked for. */
     data class Code(val busy: Boolean = false, val message: Message? = null, val problems: List<QrProblem> = emptyList()) : QrState
 
+    /** The code was right. The name stays for good, so a person looks at it once more: a typing error would not be noticed. */
+    data class Name(val name: String, val busy: Boolean = false) : QrState
+
     /** Only a person can give the app the access to all files, on a page of Android. */
     data class Files(val name: String) : QrState
 
@@ -78,8 +81,22 @@ class QrSetupFlow(
         staged.clear()
         files.forEach { (file, content) -> staged.write(file.fileName, content.inputStream()) }
         needsHelp = own.role == DeviceRole.PUPIL
-        tablet.grantOwnRights()
-        return next(own.name)
+        return QrState.Name(own.name)
+    }
+
+    /** The name is right. */
+    suspend fun confirm() = step {
+        val name = (current.value as? QrState.Name)?.name ?: return@step
+        current.value = QrState.Name(name, busy = true)
+        tablet.grantOwnRights() // not before somebody has agreed to the setup
+        current.value = next(name)
+    }
+
+    /** Back to code and number. */
+    suspend fun change() = step {
+        if (current.value !is QrState.Name) return@step
+        staged.clear()
+        current.value = QrState.Code()
     }
 
     private fun next(name: String): QrState = when {
