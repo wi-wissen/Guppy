@@ -51,6 +51,10 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     private val mutableEvents = MutableSharedFlow<ClassroomEvent>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     public val state: StateFlow<ClassroomState> = mutableState.asStateFlow()
+    private val mutableIcons = MutableStateFlow<Map<String, IntArray>>(emptyMap())
+
+    /** Icons by package or address, [KIOSK_ICON_SIZE] squared pixels (ARGB): see [askKioskIcons]. */
+    public val kioskIcons: StateFlow<Map<String, IntArray>> = mutableIcons.asStateFlow()
     public val events: SharedFlow<ClassroomEvent> = mutableEvents.asSharedFlow()
 
     /** Shows this tablet's screen on the devices. */
@@ -358,9 +362,33 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
         when (header["type"]) {
             "state" -> state(device, header)
             "frame" -> message.payload?.let(Thumbnail::read)?.let { device.data = device.data.copy(thumbnail = it) }
+            "icon" -> return icon(header, message.payload)
             "sleep" -> device.data = device.data.copy(connection = Connection.ASLEEP, thumbnail = null)
         }
         publish()
+    }
+
+    private fun icon(header: Map<String, Any?>, payload: ByteArray?) {
+        val item = cleanPackages(listOf(header["package"])).firstOrNull() ?: cleanAddresses(listOf(header["address"])).firstOrNull() ?: return
+        val pixels = iconPixels(payload) ?: return
+        // Only what the devices offer, so that a device cannot fill the memory.
+        if (mutableIcons.value.size >= MAX_ICONS || devices.values.none { it.data.offersItem(item) }) return
+        mutableIcons.value += item to pixels
+    }
+
+    private fun ClassroomDevice.offersItem(item: String) = kioskApps.any { it.packageName == item } || kioskOffers.pages.any { it.address == item }
+
+    /** Asks for the icons of what these devices can be restricted to, each at one device. They arrive in [kioskIcons]. */
+    public fun askKioskIcons(names: Collection<String>? = null): Unit = post {
+        val asked = HashSet(mutableIcons.value.keys)
+        for (device in devices.values) {
+            if (names != null && device.name !in names || Feature.KIOSK !in device.data.features || !device.data.kioskOffers.icons) continue
+            val packages = device.data.kioskApps.map { it.packageName }.filter { it !in asked }
+            val addresses = device.data.kioskOffers.pages.map { it.address }.filter { it !in asked }
+            if ((packages + addresses).isNotEmpty() && device.tell("cmd" to "kiosk-icons", "packages" to packages, "addresses" to addresses)) {
+                asked += packages + addresses
+            }
+        }
     }
 
     private fun state(device: Device, header: Map<String, Any?>) {
@@ -677,6 +705,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     private fun now() = System.nanoTime() / 1_000_000
 
     internal companion object {
+        private const val MAX_ICONS = 500 // 16 KiB each
         const val ADOPTED_MINUTES = 60
         const val RETRY_MILLIS = 5000L
         const val MAX_RETRY_MILLIS = 30_000L

@@ -57,7 +57,9 @@ enum class PictureState { OK, OFF, STARTING, NONE, PAUSED }          // of the o
 
 data class KioskApp(val packageName: String, val label: String)
 data class KioskPage(val address: String, val label: String)                    // a website
-data class KioskOffers(val home: Boolean = false, val sets: List<String> = emptyList(), val pages: List<KioskPage> = emptyList())
+/** pages: the bookmarks of the school; one alone may be all that stays. icons: the tablet has PupilDevice.kioskIcon. */
+data class KioskOffers(val home: Boolean = false, val sets: List<String> = emptyList(), val pages: List<KioskPage> = emptyList(), val icons: Boolean = false)
+const val KIOSK_ICON_SIZE = 64
 /** A wish has home, or set, or packages and addresses. In force, packages and addresses say what home or set stands for. */
 data class Restriction(val packages: List<String> = emptyList(), val addresses: List<String> = emptyList(),
                        val set: String = "", val home: Boolean = false) { val isEmpty: Boolean }
@@ -132,6 +134,8 @@ interface PupilDevice {
     fun reset()                                // same as "Zurücksetzen" on the start screen
     /** Checked: only what kioskApps and kioskOffers have, 1..480 minutes. Empty: end it. Returns what is in force afterwards. */
     fun setKiosk(wanted: Restriction, minutes: Int): Restriction
+    /** Icon of a package or address of kioskApps and kioskOffers: 64 x 64 pixels (ARGB), null: none. Only with KioskOffers.icons, on a thread of its own. */
+    fun kioskIcon(item: String): IntArray? = null
     /** Show a notice "Neustart in 60 Sekunden" (command of the school server); reboot() follows by itself. */
     fun notifyReboot(seconds: Int)
     fun checkForUpdates()
@@ -243,6 +247,8 @@ class Classroom(settings: ClassroomSettings, jpeg: JpegCodec) : AutoCloseable {
     fun powerOff(names: Collection<String>? = null): List<String>
     fun reset(names: Collection<String>? = null): List<String>
     fun kiosk(names: Collection<String>?, wanted: Restriction, minutes: Int): List<String>   // Restriction.NONE: end it
+    val kioskIcons: StateFlow<Map<String, IntArray>>            // by package or address, 64 x 64 pixels (ARGB)
+    fun askKioskIcons(names: Collection<String>? = null)       // when the choice opens; what is known is not asked again
     fun clearSigns(names: Collection<String>? = null)
 
     fun openView(name: String, mode: ViewMode): RemoteView
@@ -334,6 +340,9 @@ Both directions stay compatible: an unknown key or command is ignored, a missing
 | command | `{"cmd": "reset"}` |
 | command | `{"cmd": "kiosk", "packages": ["…"], "minutes": 60}`; empty `packages` ends it |
 | `state` | `"kiosk_offers": {"home": true, "sets": ["Klassenarbeit"], "pages": [{"address": "https://…", "name": "…"}]}`: what else can be chosen: the start page, at most 100 lists of the school by name, at most 40 websites |
+| `state` | `"icons": true` in `kiosk_offers`: the tablet answers the question for icons |
+| command | `{"cmd": "kiosk-icons", "packages": ["…"], "addresses": ["…"]}`: a new question replaces the one before |
+| message | `{"type": "icon", "package": "…"}` or `"address"`, with 64 x 64 pixels of 4 bytes (red, green, blue, opacity); nothing for an item without an icon |
 | `state` | `"kiosk_addresses": […]`, `"kiosk_set": "Klassenarbeit"`, `"kiosk_home": true`: in force, beside `kiosk` |
 | command | `{"cmd": "kiosk", "home": true}`, `{"cmd": "kiosk", "set": "Klassenarbeit"}`, or `"addresses": […]` beside `packages` |
 

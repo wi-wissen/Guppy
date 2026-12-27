@@ -32,13 +32,21 @@ public data class KioskPage(val address: String, val label: String)
  * What a tablet can be restricted to, beside its apps. The lists of the school stay on the tablet and are only named:
  * so they are never outdated on the teacher's device, and they need no room in a message.
  */
-public data class KioskOffers(val home: Boolean = false, val sets: List<String> = emptyList(), val pages: List<KioskPage> = emptyList()) {
+public data class KioskOffers(
+    val home: Boolean = false,
+    val sets: List<String> = emptyList(),
+    /** The bookmarks of the school. Each may be all that stays, also one that opens in the browser otherwise. */
+    val pages: List<KioskPage> = emptyList(),
+    /** The tablet answers questions for the icons of its apps and websites ([PupilDevice.kioskIcon]). */
+    val icons: Boolean = false,
+) {
     /** The same with valid entries only, as it goes over the network. */
     internal fun clean() = KioskOffers(
         home,
         sets.map(::visibleName).filter { it.isNotEmpty() }.distinct().take(MAX_KIOSK_SETS),
         pages.filter { isAddress(it.address) }.distinctBy { it.address }.take(MAX_KIOSK_PAGES)
             .map { KioskPage(it.address, visibleName(it.label).ifEmpty { it.address }) },
+        icons,
     )
 
     /** Without its last websites and sets, if it would not fit into a message beside [apps]: umlauts take six bytes there. */
@@ -52,7 +60,7 @@ public data class KioskOffers(val home: Boolean = false, val sets: List<String> 
         return fitting
     }
 
-    internal fun toMap() = linkedMapOf("home" to home, "sets" to sets, "pages" to pages.map { linkedMapOf("address" to it.address, "name" to it.label) })
+    internal fun toMap() = linkedMapOf("home" to home, "sets" to sets, "pages" to pages.map { linkedMapOf("address" to it.address, "name" to it.label) }, "icons" to icons)
 
     internal companion object {
         fun read(value: Any?): KioskOffers {
@@ -64,10 +72,29 @@ public data class KioskOffers(val home: Boolean = false, val sets: List<String> 
                     val page = entry as? Map<*, *>
                     (page?.get("address") as? String)?.let { KioskPage(it, page["name"] as? String ?: "") }
                 },
+                map["icons"] == true,
             ).clean()
         }
     }
 }
+
+/**
+ * The icon of an app or a website, [KIOSK_ICON_SIZE] pixels wide and high. It goes over the network as plain red, green,
+ * blue and opacity: the file of an image could attack the decoder of the teacher's device.
+ */
+internal fun iconBytes(pixels: IntArray): ByteArray? {
+    if (pixels.size != KIOSK_ICON_SIZE * KIOSK_ICON_SIZE) return null
+    val bytes = ByteArray(pixels.size * 4)
+    pixels.forEachIndexed { at, argb -> for (part in 0..3) bytes[at * 4 + part] = (argb ushr ICON_SHIFTS[part]).toByte() }
+    return bytes
+}
+
+internal fun iconPixels(bytes: ByteArray?): IntArray? {
+    if (bytes?.size != KIOSK_ICON_SIZE * KIOSK_ICON_SIZE * 4) return null
+    return IntArray(bytes.size / 4) { at -> (0..3).fold(0) { argb, part -> argb or ((bytes[at * 4 + part].toInt() and 0xff) shl ICON_SHIFTS[part]) } }
+}
+
+private val ICON_SHIFTS = intArrayOf(16, 8, 0, 24)
 
 /** What of this wish a tablet offers; null: nothing. The end of it ([Restriction.isEmpty]) is always offered. */
 internal fun Restriction.within(apps: List<KioskApp>, offers: KioskOffers): Restriction? = when {
@@ -96,6 +123,7 @@ internal fun Restriction.toWish(): List<Pair<String, Any?>> = when {
     else -> listOf("packages" to packages) + if (addresses.isEmpty()) emptyList() else listOf("addresses" to addresses)
 }
 
+public const val KIOSK_ICON_SIZE: Int = 64
 internal const val MAX_KIOSK_APPS = 60
 internal const val MAX_KIOSK_SETS = 100
 

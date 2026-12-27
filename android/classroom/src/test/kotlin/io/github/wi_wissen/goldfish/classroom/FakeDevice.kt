@@ -27,6 +27,11 @@ internal class FakeDevice : PupilDevice {
             else -> wanted
         }
     }
+    override fun kioskIcon(item: String): IntArray? = when (item) {
+        "org.example.maths" -> null
+        "org.example.text" -> error("the app has just been removed")
+        else -> ICON
+    }
     override fun notifyReboot(seconds: Int) { calls += "notice $seconds" }
     override fun checkForUpdates() { calls += "update" }
     /** When overview pictures were made, in ns: the service's own pace, however slow the computer is. */
@@ -38,8 +43,9 @@ internal class FakeDevice : PupilDevice {
     fun next(): String = calls.poll(5, TimeUnit.SECONDS) ?: throw AssertionError("the device was asked for nothing")
 }
 
+internal val ICON = IntArray(KIOSK_ICON_SIZE * KIOSK_ICON_SIZE) { it * 0x01030507 }
 internal val KIOSK_APPS = listOf(KioskApp("org.example.maths", "Mathe"), KioskApp("org.example.text", "Text"))
-internal val KIOSK_OFFERS = KioskOffers(true, listOf("Klassenarbeit", "Leer"), listOf(KioskPage("https://anton.example/a?b=1", "ANTON")))
+internal val KIOSK_OFFERS = KioskOffers(true, listOf("Klassenarbeit", "Leer"), listOf(KioskPage("https://anton.example/a?b=1", "ANTON")), icons = true)
 
 internal fun pupilConfig(school: io.github.wi_wissen.goldfish.config.SchoolKey, name: String = "r204-07", boot: String = "1", port: Int = 0, features: Set<Feature> = Feature.ANDROID) =
     PupilConfig(name, name.substringBefore('-'), name.substringAfter('-'), school, DeviceKey.generate(), boot, features, KIOSK_APPS, KIOSK_OFFERS, port)

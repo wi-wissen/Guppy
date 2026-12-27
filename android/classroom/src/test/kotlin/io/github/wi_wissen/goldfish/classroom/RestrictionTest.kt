@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.wi_wissen.goldfish.classroom
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -35,6 +36,15 @@ class RestrictionTest {
         val much = KioskOffers.read(mapOf("sets" to List(999) { "s$it" } + "s1", "pages" to List(999) { mapOf("address" to "https://a.example/$it") }))
         assertEquals(100 to 40, much.sets.size to much.pages.size)
         assertEquals(KioskPage("https://a.example/0", "https://a.example/0"), much.pages.first())
+    }
+
+    @Test
+    fun `icons are plain pixels of one size`() {
+        val bytes = iconBytes(ICON)!!
+        assertEquals(listOf<Byte>(3, 5, 7, 1), bytes.slice(4..7)) // red, green, blue, opacity of 0x01030507
+        assertArrayEquals(ICON, iconPixels(bytes))
+        for (bad in listOf(null, ByteArray(0), bytes.copyOf(bytes.size - 1), bytes + 0)) assertNull(iconPixels(bad))
+        assertNull(iconBytes(IntArray(5)))
     }
 
     @Test

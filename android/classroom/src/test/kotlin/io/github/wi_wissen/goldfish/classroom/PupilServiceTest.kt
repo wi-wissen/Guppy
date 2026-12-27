@@ -2,6 +2,7 @@
 package io.github.wi_wissen.goldfish.classroom
 
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -75,7 +76,7 @@ class PupilServiceTest {
         assertEquals(listOf("r204", "07", false, "", "", emptyList<Any>()), listOf("room", "seat", "locked", "sign", "shown", "kiosk").map(state::get))
         assertEquals(listOf(emptyList<Any>(), "", false), listOf("kiosk_addresses", "kiosk_set", "kiosk_home").map(state::get))
         assertEquals(
-            mapOf("home" to true, "sets" to listOf("Klassenarbeit", "Leer"), "pages" to listOf(mapOf("address" to "https://anton.example/a?b=1", "name" to "ANTON"))),
+            mapOf("home" to true, "sets" to listOf("Klassenarbeit", "Leer"), "pages" to listOf(mapOf("address" to "https://anton.example/a?b=1", "name" to "ANTON")), "icons" to true),
             state["kiosk_offers"],
         )
         assertEquals(listOf(mapOf("package" to "org.example.maths", "name" to "Mathe"), mapOf("package" to "org.example.text", "name" to "Text")), state["kiosk_apps"])
@@ -151,6 +152,22 @@ class PupilServiceTest {
         teacher.say("""{"cmd":"kiosk","set":"Leer"}""")
         assertEquals("kiosk [] Leer 60", device.next())
         assertEquals("", teacher.state("kiosk", emptyList<Any>())["kiosk_set"])
+    }
+
+    @Test
+    fun `a website alone, and icons`() {
+        val teacher = Teacher()
+        teacher.say("""{"cmd":"kiosk","addresses":["https://anton.example/a?b=1"],"minutes":5}""")
+        assertEquals("kiosk [] [https://anton.example/a?b=1] 5", device.next())
+        assertEquals(emptyList<Any>(), teacher.state("kiosk_addresses", listOf("https://anton.example/a?b=1"))["kiosk"])
+        // One has none, one breaks, one is not offered: the last one still comes, and so does what follows.
+        teacher.say("""{"cmd":"kiosk-icons","packages":["org.example.maths","org.example.text","org.evil"],"addresses":["https://evil.example","https://anton.example/a?b=1"]}""")
+        val icon = teacher.message("the icon") { it.header["type"] == "icon" }
+        assertEquals("https://anton.example/a?b=1", icon.header["address"])
+        assertArrayEquals(ICON, iconPixels(icon.payload))
+        teacher.say("""{"cmd":"lock"}""")
+        teacher.state("locked", true)
+        assertTrue(teacher.messages.none { it.header["type"] == "icon" })
     }
 
     @Test

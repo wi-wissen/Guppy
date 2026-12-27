@@ -74,6 +74,13 @@ public interface PupilDevice {
      */
     public fun setKiosk(wanted: Restriction, minutes: Int): Restriction
 
+    /**
+     * The icon of an app or a website of [PupilConfig.kioskApps] and [PupilConfig.kioskOffers], [item] being its package or
+     * address: [KIOSK_ICON_SIZE] squared pixels (ARGB), or null if there is none. Called on a thread of its own, only with
+     * [KioskOffers.icons].
+     */
+    public fun kioskIcon(item: String): IntArray? = null
+
     /** Show a notice "Neustart in 60 Sekunden" (command of the school server); [reboot] follows by itself. */
     public fun notifyReboot(seconds: Int)
 
@@ -402,6 +409,7 @@ public class PupilService(
                 change { putSign(null); true }
             }
             "kiosk" -> offered(Feature.KIOSK) { kiosk(header) }
+            "kiosk-icons" -> offered(Feature.KIOSK) { if (config.kioskOffers.icons) viewer.askIcons(header) }
             "show" -> offered(Feature.SHOW) { show(ShowMode.of(header["mode"])) }
             else -> Block.of(name)?.let { block -> offered(Feature.of(block)) { block(block, on, header["settings"]) } }
         }
@@ -510,6 +518,9 @@ public class PupilService(
         private var state = true
         private var thumb: ByteArray? = null
         private val messages = ArrayDeque<Message>()
+
+        /** Items whose icon the teacher has asked for: "package" or "address", and which. */
+        private var icons = ArrayDeque<Pair<String, String>>()
         private var ended = false
 
         fun serve() {
@@ -548,6 +559,22 @@ public class PupilService(
             last?.let(::tellThumb)
         }
 
+        /** A new question replaces the one before, so that they do not pile up. */
+        fun askIcons(header: Map<String, Any?>) {
+            val wanted = Restriction(cleanPackages(header["packages"]), cleanAddresses(header["addresses"])).within(config.kioskApps, config.kioskOffers) ?: return
+            put { icons = ArrayDeque(wanted.packages.map { "package" to it } + wanted.addresses.map { "address" to it }) }
+        }
+
+        private fun icon(kind: String, item: String): Message? {
+            val pixels = try {
+                device.kioskIcon(item)
+            } catch (error: RuntimeException) {
+                log.warn("no icon: {}", error.javaClass.simpleName)
+                null
+            }
+            return pixels?.let(::iconBytes)?.let { Message(mapOf("type" to "icon", kind to item), it) }
+        }
+
         fun tellState() = put { state = true }
         fun tellThumb(data: ByteArray) = put { thumb = data }
         fun tell(message: Message) = put { if (messages.size < 16) messages += message }
@@ -557,16 +584,19 @@ public class PupilService(
         private fun write() {
             try {
                 while (true) {
+                    var icon: Pair<String, String>? = null
                     val next = synchronized(waiting) {
-                        while (!ended && !state && thumb == null && messages.isEmpty()) waiting.wait()
+                        while (!ended && !state && thumb == null && messages.isEmpty() && icons.isEmpty()) waiting.wait()
                         when {
                             ended -> return
                             state -> { state = false; null }
                             messages.isNotEmpty() -> messages.removeFirst()
-                            else -> Message(mapOf("type" to "frame", "kind" to "thumb"), thumb).also { thumb = null }
+                            thumb != null -> Message(mapOf("type" to "frame", "kind" to "thumb"), thumb).also { thumb = null }
+                            else -> { icon = icons.removeFirst(); null }
                         }
                     }
-                    connection.output.write((next ?: stateMessage()).encode())
+                    val message = next ?: icon.let { if (it == null) stateMessage() else icon(it.first, it.second) } ?: continue
+                    connection.output.write(message.encode())
                     connection.output.flush()
                 }
             } catch (_: IOException) {

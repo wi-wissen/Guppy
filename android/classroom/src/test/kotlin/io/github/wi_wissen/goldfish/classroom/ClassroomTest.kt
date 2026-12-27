@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -88,6 +89,9 @@ class ClassroomTest {
         teacher.device("$room-3", "kiosk") { it.kiosk == Restriction(listOf("org.example.maths")) }
         assertEquals("kiosk [org.example.maths] 30", pupils[2].device.next())
         assertEquals(KIOSK_OFFERS, teacher.device("$room-3").kioskOffers)
+        teacher.askKioskIcons()
+        assertArrayEquals(ICON, eventually("the icon") { teacher.kioskIcons.value["https://anton.example/a?b=1"] })
+        assertEquals(1, teacher.kioskIcons.value.size)
         assertEquals(listOf("$room-3"), teacher.kiosk(listOf("$room-3"), Restriction(set = "Klassenarbeit"), 30))
         assertEquals("kiosk [] Klassenarbeit 30", pupils[2].device.next())
         teacher.device("$room-3", "the set") { it.kiosk == Restriction(listOf("org.example.text"), set = "Klassenarbeit") }
