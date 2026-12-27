@@ -16,13 +16,14 @@ env:
 
 jobs:
   measure:
-    name: Classroom (API ${{ matrix.api }})
+    name: ${{ matrix.test }} (API ${{ matrix.api }})
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         api: [30, 36]
+        test: [teacher, blocks]
     env:
       GOLDFISH_OS: ${{ github.workspace }}/goldfish-os
       GUPPY_API: ${{ matrix.api }}
@@ -71,11 +72,11 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: ./android/e2e/teacher.py
+          script: ./android/e2e/${{ matrix.test }}.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: classroom-${{ matrix.api }}
+          name: ${{ matrix.test }}-${{ matrix.api }}
           path: e2e-out
           if-no-files-found: ignore
           retention-days: 14
