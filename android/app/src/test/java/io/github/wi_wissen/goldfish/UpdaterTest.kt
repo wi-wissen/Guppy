@@ -83,8 +83,20 @@ class UpdaterTest {
 
     private class FakeDownloads(val files: MutableMap<String, String> = mutableMapOf()) : Downloads {
         val loaded = mutableListOf<String>()
-        override suspend fun text(url: String) = files[url] ?: throw HttpStatusException(404)
+        /** So many requests from now on find no network. */
+        var broken = 0
+        private fun connect() {
+            if (broken > 0) {
+                broken--
+                throw IOException()
+            }
+        }
+        override suspend fun text(url: String): String {
+            connect()
+            return files[url] ?: throw HttpStatusException(404)
+        }
         override suspend fun file(url: String, target: File, etag: String?): String? {
+            connect()
             val content = files[url] ?: throw HttpStatusException(404)
             if (etag == "mark $content") return null
             loaded += url
@@ -208,6 +220,25 @@ class UpdaterTest {
         updater.runAtStart(immediately = true) // starts although the internet never comes
         assertEquals(AppResult.WRONG_SIGNER, updater.result())
         assertTrue(packages.installs.isEmpty())
+    }
+
+    @Test
+    fun `a start that reaches nothing at all is tried again`() = runTest {
+        web.files[url] = "org.example.app 1 $SIGNER"
+        web.broken = 4 // the app and Guppy itself, twice
+        val updater = updater(listed)
+        updater.runAtStart(immediately = true)
+        assertEquals(AppResult.UPDATED, updater.result())
+        assertEquals(6 * 60_000L, testScheduler.currentTime)
+
+        web.broken = 1 // only one app: its address is wrong, or its server is down
+        updater.runAtStart(immediately = true)
+        assertEquals(AppResult.NO_CONNECTION, updater.result())
+        assertEquals("not again", 6 * 60_000L, testScheduler.currentTime)
+
+        web.broken = 100
+        updater.runAtStart(immediately = true)
+        assertEquals("not for ever", 92, web.broken)
     }
 
     @Test

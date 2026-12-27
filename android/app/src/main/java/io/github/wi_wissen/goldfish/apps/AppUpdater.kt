@@ -61,7 +61,18 @@ class AppUpdater(
         if (!immediately) delay(random.nextLong(MAX_WAIT_MS))
         awaitNetwork()
         run()
+        // Right after the setup or a start the way to the internet, for example a proxy, is sometimes not ready yet.
+        for (pause in AGAIN_MS) {
+            if (!nothingReached) return
+            delay(pause)
+            if (!nothingReached) return // somebody has searched meanwhile
+            awaitNetwork()
+            run()
+        }
     }
+
+    private val nothingReached: Boolean
+        get() = progress.value.results.values.let { found -> found.isNotEmpty() && found.all { it == AppResult.NO_CONNECTION } }
 
     /** The internet, or a cache or server in the school: with one of them the apps come without the internet too. */
     private suspend fun awaitNetwork() {
@@ -111,7 +122,8 @@ class AppUpdater(
         AppResult.REFUSED
     } catch (e: HttpStatusException) {
         if (e.status == 404 || e.status == 410) AppResult.NOT_FOUND else AppResult.NO_CONNECTION
-    } catch (_: IOException) {
+    } catch (e: IOException) {
+        Log.w("Guppy", "no connection: ${e.javaClass.simpleName}") // not the message, it may name the address
         AppResult.NO_CONNECTION
     } catch (e: RuntimeException) {
         Log.w("Guppy", "update failed: ${e.javaClass.simpleName}")
@@ -264,5 +276,8 @@ class AppUpdater(
 
         /** Without internet for this long: is there a cache? */
         const val SCHOOL_AFTER_MS = 60_000L
+
+        /** The pauses after a start at which nothing at all could be reached. */
+        private val AGAIN_MS = listOf(60_000L, 5 * 60_000L, 15 * 60_000L)
     }
 }
