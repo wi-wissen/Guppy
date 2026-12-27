@@ -197,7 +197,11 @@ jobs:
     name: What is needed
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
+      draft: ${{ steps.look.outputs.draft }}
       app: ${{ steps.look.outputs.app }}
       e2e: ${{ steps.look.outputs.e2e }}
       apis: ${{ steps.look.outputs.apis }}
@@ -214,11 +218,19 @@ jobs:
       - id: look
         env:
           EVENT: ${{ github.event_name }}
-          DRAFT: ${{ github.event.pull_request.draft }}
+          PULL: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
           OFTEN: ${{ inputs.often }}
           TESTS: ${{ inputs.tests }}
           TIMES: ${{ inputs.times }}
-        run: scripts/ci-parts.sh "$EVENT" "$DRAFT" "$OFTEN" "$TESTS" "$TIMES" | tee -a "$GITHUB_OUTPUT"
+        # Is it a draft now? The event only knows what was true when it happened: a push seconds before "ready for review"
+        # may start the later run, which would replace the full one. Without an answer it counts as ready.
+        run: |
+          draft=false
+          if [ -n "$PULL" ]; then
+            draft=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL" --jq .draft) || { draft=false; echo "::warning::GitHub did not say whether this is a draft, so everything runs"; }
+          fi
+          scripts/ci-parts.sh "$EVENT" "$draft" "$OFTEN" "$TESTS" "$TIMES" | tee -a "$GITHUB_OUTPUT"
 
   # The emulators wait for this job only, not for the tests of the next one.
   app:
@@ -281,7 +293,7 @@ jobs:
         working-directory: android
       # R8 removes what looks unused; a release that does not build is found here. The app for the emulators is shrunk
       # the same way, so a draft can do without.
-      - if: github.event.pull_request.draft != true
+      - if: needs.parts.outputs.draft != 'true'
         run: ./gradlew :app:assembleRelease
         working-directory: android
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -8,6 +9,7 @@ import unittest
 
 SCRIPT = pathlib.Path(__file__).resolve().parent.parent / "ci-parts.sh"
 ONCE = {"try_emulator": "[1]", "try_finding": "[1]", "try_teacher": "[1]", "try_pupil": "[1]", "pupil_leaves_out": "[]"}
+os.environ.pop("GITHUB_STEP_SUMMARY", None)  # the tests of the script have nothing to say in the summary of a run
 
 
 class PartsTest(unittest.TestCase):
@@ -37,8 +39,12 @@ class PartsTest(unittest.TestCase):
             write("android/server/Other.kt")       # somebody else's, not part of this pull request
             git("commit", "-qm", "main goes on")
             git("merge", "-q", "--no-ff", "-m", "merge", "change")
-            out = subprocess.run([SCRIPT, event, draft], cwd=folder, check=True, stdout=subprocess.PIPE, text=True).stdout
+            summary = pathlib.Path(folder, ".git", "summary")
+            out = subprocess.run([SCRIPT, event, draft], cwd=folder, check=True, stdout=subprocess.PIPE, text=True,
+                                 env={**os.environ, "GITHUB_STEP_SUMMARY": str(summary)}).stdout
+            self.summary = summary.read_text()
         found = dict(line.split("=", 1) for line in out.splitlines())
+        self.draft = found.pop("draft")
         self.assertEqual({name: found.pop(name) for name in list(found) if name not in ("app", "e2e", "apis")}, ONCE)
         return found
 
@@ -83,12 +89,28 @@ class PartsTest(unittest.TestCase):
         for event in ("push", "workflow_dispatch"):
             self.assertEqual(self.parts("docs/a.md", event=event, draft=""), {"app": "true", "e2e": "true", "apis": "[30, 36]"}, event)
 
+    def test_the_summary_says_how_much_ran(self):
+        for draft, files, said in (
+                ("false", ["android/app/A.kt"], "**Full: both versions, Android 11 and 16**\n"),
+                ("true", ["android/app/A.kt"], "**Draft: Android 16 only**\n"),
+                ("true", ["web/a.ts"], "**Website only, without the tests of the app; the installer on Android 16 only**\n"),
+                ("false", ["web/a.ts"], "**Website only, without the tests of the app; the installer on both versions, Android 11 and 16**\n"),
+                ("true", ["docs/a.md"], "**Documentation only: no app, no emulator**\n")):
+            self.parts(*files, draft=draft)
+            self.assertEqual((self.summary, self.draft), (said, draft))
+        self.parts("docs/a.md", event="push", draft="")
+        self.assertEqual((self.summary, self.draft), ("**Full: both versions, Android 11 and 16**\n", "false"))
+
+    def test_the_workflow_asks_whether_it_is_a_draft_now(self):
+        """The event says what was true when it happened."""
+        self.assertNotIn("pull_request.draft", (SCRIPT.parent.parent / ".github/workflows/ci.yml").read_text())
+
     def test_the_night_repeats_every_emulator_test_and_leaves_nothing_out(self):
         night = {"emulator": 5, "finding": 3, "teacher": 3, "blocks": 3, "pupil": 3}
         self.assertEqual(self.tries("schedule", ""), night)
         self.assertEqual(self.tries("workflow_dispatch", "", "true", ""), night)
         out = subprocess.run([SCRIPT, "schedule", ""], check=True, stdout=subprocess.PIPE, text=True).stdout
-        self.assertTrue(out.startswith("app=true\ne2e=true\napis=[30, 36]\n"), out)
+        self.assertTrue(out.startswith("draft=false\napp=true\ne2e=true\napis=[30, 36]\n"), out)
 
     def test_by_hand_only_the_named_tests_repeat(self):
         once = {"emulator": 1, "finding": 1, "teacher": 1, "blocks": 1, "pupil": 1}
