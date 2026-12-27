@@ -19,6 +19,7 @@ enum class TestItem(val manual: Boolean) {
     DEVICE_OWNER(false),
     CAPTURE(false),
     ACCESSIBILITY(false),
+    SETTINGS(false),
     NETWORK(false),
     CLEAR_APPS(false),
     FACTORY_RESET(true),
@@ -47,6 +48,8 @@ class DeviceTest(private val context: Context, private val graph: AppGraph) {
         found[TestItem.CAPTURE] = verdict(graph.capture.probe())
         found[TestItem.NETWORK] = withContext(Dispatchers.IO) { NetworkCheck.run() }
             .let { TestResult(if (it == null) TestVerdict.OK else TestVerdict.FAILED, it.orEmpty()) }
+        found[TestItem.SETTINGS] = graph.settingsGaps()
+            .let { TestResult(if (it.isEmpty()) TestVerdict.OK else TestVerdict.FAILED, it.joinToString()) }
         found[TestItem.CLEAR_APPS] = graph.state.resetReport?.steps?.find { it.step == ResetStepId.APPS }
             ?.let { TestResult(if (it.ok) TestVerdict.OK else TestVerdict.FAILED, it.failures.joinToString()) }
             ?: TestResult(TestVerdict.OPEN)
