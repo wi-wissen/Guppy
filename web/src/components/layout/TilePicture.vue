@@ -10,6 +10,8 @@ export default defineComponent({
     /** One item, or those of a folder. */
     items: { type: Array as PropType<{ item: string; label: string }[]>, default: () => [] },
     folder: Boolean,
+    /** In a list, beside its name. */
+    small: Boolean,
     /** One of Guppy's own tiles. */
     icon: { type: String as PropType<IconName | null>, default: null },
   },
@@ -29,7 +31,7 @@ export default defineComponent({
 </script>
 
 <template>
-  <svg viewBox="0 0 100 100" class="size-12 shrink-0 overflow-visible" aria-hidden="true">
+  <svg viewBox="0 0 100 100" :class="small ? 'size-9' : 'size-12'" class="shrink-0 overflow-visible" aria-hidden="true">
     <path v-if="folder || symbol" :d="OUTLINE" :class="folder ? 'fill-[#d5ddec]' : 'fill-navy'" />
     <path v-if="symbol" :d="symbol" transform="translate(25 75) scale(.052083)" fill="#fff" />
     <g v-for="it in parts" :key="it.key" :transform="it.place">

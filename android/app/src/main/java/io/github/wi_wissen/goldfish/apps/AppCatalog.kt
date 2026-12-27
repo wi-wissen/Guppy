@@ -3,11 +3,13 @@ package io.github.wi_wissen.goldfish.apps
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
+import android.provider.AlarmClock
 import android.provider.BlockedNumberContract
 import android.provider.CalendarContract
 import android.provider.CallLog
@@ -16,6 +18,9 @@ import android.provider.Settings
 import android.provider.UserDictionary
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.ui.graphics.asImageBitmap
+import io.github.wi_wissen.goldfish.look.AppIcons
+import io.github.wi_wissen.goldfish.ui.NoticeApp
 import java.text.Collator
 
 /** One app on the start screen. */
@@ -117,10 +122,40 @@ class AppCatalog(private val context: Context) {
         null
     }
 
+    /** The app a notification comes from. */
+    fun noticeApp(packageName: String): NoticeApp = load(packageName)
+        ?.let { NoticeApp(it.label, AppIcons(context, NOTICE_ICON).of(it.packageName, it.icon).icon.asImageBitmap()) } ?: NoticeApp(packageName, null)
+
+    /** Whoever can set an alarm or a timer: without the right to notify they would stay silent. */
+    fun clocks(): Set<String> = listOf(AlarmClock.ACTION_SET_ALARM, AlarmClock.ACTION_SET_TIMER).flatMap { query(Intent(it)) }.toSet()
+
+    /** The telephone, a clock of the maker. */
+    fun isPartOfAndroid(packageName: String): Boolean = try {
+        packages.getApplicationInfo(packageName, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    /** Every app that has a start page, also those that are not offered. */
+    fun allApps(): List<String> = query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it != context.packageName }
+
     fun open(packageName: String, options: Bundle? = null): Boolean =
         packages.getLaunchIntentForPackage(packageName)?.let { start(it, options) } ?: false
 
     fun openPage(url: String, options: Bundle? = null): Boolean = start(Intent(Intent.ACTION_VIEW, Uri.parse(url)), options)
+
+    private companion object {
+        const val NOTICE_ICON = 96
+
+        /**
+         * What several apps share, by the name of the content provider. Not the store of pictures and files: the reset
+         * takes its entries out one by one (MediaList). Not the one for text messages: it also holds the way into the mobile network.
+         */
+        val STORES = listOf(
+            ContactsContract.AUTHORITY, CallLog.AUTHORITY, CalendarContract.AUTHORITY, UserDictionary.AUTHORITY,
+            BlockedNumberContract.AUTHORITY, "downloads",
+        )
+    }
 
     private fun start(intent: Intent, options: Bundle?): Boolean = try {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options)
@@ -130,16 +165,5 @@ class AppCatalog(private val context: Context) {
     } catch (e: SecurityException) {
         Log.w("Guppy", "app not opened: ${e.javaClass.simpleName}")
         false
-    }
-
-    private companion object {
-        /**
-         * What several apps share, by the name of the content provider. Not the store of pictures and files: its entries
-         * go with the files. Not the one for text messages: it also holds the way into the mobile network.
-         */
-        val STORES = listOf(
-            ContactsContract.AUTHORITY, CallLog.AUTHORITY, CalendarContract.AUTHORITY, UserDictionary.AUTHORITY,
-            BlockedNumberContract.AUTHORITY, "downloads",
-        )
     }
 }

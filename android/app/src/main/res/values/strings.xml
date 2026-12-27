@@ -27,6 +27,7 @@
     <string name="start_guest">Guest</string>
     <string name="start_teacher">Teacher tablet</string>
     <string name="start_reset">Reset</string>
+    <string name="browser_bookmarks">School</string>
     <string name="start_no_apps">No apps are installed yet. They are loaded as soon as the tablet is online.</string>
     <string name="start_kiosk">Kiosk</string>
     <string name="start_kiosk_until">Kiosk until %1$s</string>
@@ -82,6 +83,7 @@
     <string name="app_installing">Installing</string>
     <string name="app_wrong_signer">Refused: another signature</string>
     <string name="app_wrong_package">Refused: the file is another app</string>
+    <string name="app_wrong_processor">Refused: the file is for other processors</string>
     <string name="app_damaged">Refused: the file is damaged</string>
     <string name="app_older">The source has an older version</string>
     <string name="app_not_found">Not found at the source</string>
@@ -355,4 +357,31 @@
     <string name="file_error">The change was not saved: %1$s</string>
     <string name="test_files">Access to all files</string>
     <string name="control_off">Remote control off</string>
+
+    <!-- Websites in windows of their own -->
+    <string name="web_again">Try again</string>
+    <string name="web_not_part">%1$s does not belong to %2$s.</string>
+    <string name="web_no_page">This link leads to another app and does not open here.</string>
+    <string name="web_offline">The page cannot be reached</string>
+    <string name="web_offline_text">Is the tablet online? Then the website may be down at the moment.</string>
+    <string name="web_certificate">The connection is not secure</string>
+    <string name="web_certificate_text">The website cannot prove who it is, so it does not open. Please tell the person who looks after the tablets.</string>
+    <string name="web_filtered">Blocked by the web filter</string>
+    <string name="web_filtered_text">Your teacher has blocked this page for the moment.</string>
+    <string name="web_foreign">This page does not belong here</string>
+    <string name="web_foreign_text">The website leads to an address that is not allowed in this window.</string>
+    <string name="web_dangerous">Android warns about this page, so it does not open.</string>
+    <string name="web_no_camera">Camera and microphone do not work here.</string>
+    <string name="web_sign_in">Sign in</string>
+    <string name="web_sign_in_text">%1$s asks for a username and a password.</string>
+    <string name="web_downloading">Loading the file …</string>
+    <string name="web_downloaded">%1$s is in Downloads.</string>
+    <string name="web_download_failed">The file could not be loaded.</string>
+    <string name="web_download_impossible">This file cannot be saved here.</string>
+    <string name="web_open">Open</string>
+    <string name="web_none">Websites cannot be shown right now</string>
+    <string name="web_none_text">Android is updating the part that shows websites, or it is missing. Try again in a few minutes.</string>
+    <string name="web_no_google">Signing in with Google does not work here.</string>
+    <string name="web_in_browser">To the browser</string>
+    <string name="test_web_view">Websites: Android System WebView is up to date</string>
 </resources>

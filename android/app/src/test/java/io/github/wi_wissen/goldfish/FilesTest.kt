@@ -462,6 +462,29 @@ class FilesTest {
         assertEquals("drei", app.server.files["$own/Aufsatz.txt"]!!.decodeToString())
         until("nobody watches any more") { connectivity.networkCallbacks.isEmpty() }
 
+        val chances = mapOf<String, () -> Unit>(
+            "Android gives the network back after a rest" to {
+                connectivity.networkCallbacks.forEach { it.onBlockedStatusChanged(network, true); it.onBlockedStatusChanged(network, false) }
+            },
+            "somebody asks for it" to uploads::retry,
+            "the screen goes on" to {
+                app.sendBroadcast(android.content.Intent(android.content.Intent.ACTION_SCREEN_ON))
+                shadowOf(android.os.Looper.getMainLooper()).idle()
+            },
+        )
+        for ((what, happens) in chances) {
+            tries.set(0)
+            save(what)
+            closeArrives()
+            until("refused") { unsaved.failed.isNotEmpty() }
+            until("the tablet watches the network") { connectivity.networkCallbacks.isNotEmpty() }
+            Thread.sleep(200)
+            assertEquals("it waits", 1, tries.get())
+            happens()
+            until("sent as soon as $what") { unsaved == Unsaved() }
+            until("nobody watches any more") { connectivity.networkCallbacks.isEmpty() }
+        }
+
         tries.set(0)
         uploads.firstPauseMs = 20
         app.server.beforeWrite = { tries.incrementAndGet(); throw DriveException(DriveProblem.SIGN_IN) }

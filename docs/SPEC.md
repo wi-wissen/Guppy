@@ -70,7 +70,11 @@ Derselbe Ablauf startet auch ohne Neustart: über „Zurücksetzen“ auf dem St
 
 ### Kiosk
 
-Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzelne App oder eine Auswahl lässt sich dauerhaft in `android.json` oder für eine Stunde aus dem Klassenraum festlegen.
+Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzelne App oder eine Auswahl lässt sich dauerhaft in `android.json` oder für eine Stunde aus dem Klassenraum festlegen. Auch Websites können dazugehören, eine davon auch als einzige.
+
+### Websites als Apps
+
+Ergänzung des Maintainers vom 27. Dezember 2026: Ein Lesezeichen öffnet sich wie eine App in einem eigenen Fenster ohne Adresszeile. Es zeigt nur Seiten dieser Website und der in `android.json` unter `web_apps` genannten; andere Links zeigen einen Hinweis. Webfilter, Internetsperre und Zurücksetzen gelten wie im Browser. Was Androids Web-Ansicht nicht kann, öffnet auf Wunsch der Browser. Einzelheiten: `android/app/API.md`.
 
 ### Startbildschirm der Schule
 
@@ -83,6 +87,11 @@ Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzel
 - `android.json` nennt jede App mit Paketname, Quelle und Signatur (SHA-256 des Zertifikats).
 - Quellen sind F-Droid, eine feste Adresse des Herstellers oder der Schulserver.
 - Installation und Updates laufen still. Eine APK mit anderer Signatur wird abgelehnt.
+- Eine APK für andere Prozessoren wird abgelehnt.
+- `settings` gibt einer App die Einstellungen vor, die sie sich zentral vorgeben lässt.
+- Die Lesezeichen aus `desktop.json` stehen auch in Brave und Chrome, im Ordner „Schule“, und überstehen das Zurücksetzen. `ManagedBookmarks` in den `settings` hat Vorrang.
+- Empfohlener Browser ist Brave: Er folgt denselben Richtlinien wie Chrome, blockt Werbung und kommt ohne Google-Konto von einer festen Adresse. Nach jedem Zurücksetzen zeigt er ein bis zwei Begrüßungsseiten zum Wegtippen; eine Einstellung dagegen gibt es nicht.
+- Der erste unterstützte Browser der App-Liste (Brave oder Chrome) öffnet alle Links. Sobald er installiert ist, sind auf Schülertablets alle Browser ausgeblendet, die weder in der App-Liste noch im Kiosk stehen. Lehrertablets behalten alle.
 - Updates starten nach dem Hochfahren mit zufälliger Wartezeit, damit nicht alle Tablets zugleich laden.
 
 ### Verwaltung am Gerät
@@ -102,7 +111,7 @@ Die App liest die vorhandenen Dateien von Goldfish OS. Neu ist nur `android.json
 | `netdrives.json` | Dienste für „Meine Dateien“ |
 | `desktop.json` | Lesezeichen und Hintergrundbild |
 | `server.json` | Kopplung mit dem Schulserver |
-| `android.json` | Apps, Kiosk, Startbildschirm, App-Auswahlen, Konten für den Geräteschutz, Desktop-Modus |
+| `android.json` | Apps, Kiosk, Websites in eigenen Fenstern, Startbildschirm, App-Auswahlen, Konten für den Geräteschutz, Desktop-Modus |
 
 ```json
 {
@@ -112,7 +121,8 @@ Die App liest die vorhandenen Dateien von Goldfish OS. Neu ist nur `android.json
     {
       "package": "org.example.app",
       "source": "https://downloads.example.org/app.apk",
-      "signer": "SHA-256 des Zertifikats"
+      "signer": "SHA-256 des Zertifikats",
+      "settings": { "IncognitoModeAvailability": 1 }
     }
   ],
   "kiosk": { "enabled": false, "packages": [] },
@@ -219,7 +229,7 @@ Neu sind zwei Befehle: `{"cmd": "reset"}` und `{"cmd": "kiosk", "packages": ["�
 | Kachel, Ansehen, Steuern | ja | ja | siehe oben |
 | Bildschirm sperren | ja | ja | Sperrseite im Lock Task Mode |
 | Internet sperren | ja | ja | lokaler VPN-Dienst, Schulnetz bleibt erreichbar |
-| Webfilter | ja | ja | Chrome-Richtlinien `URLBlocklist` und `URLAllowlist`, kein Inkognito |
+| Webfilter | ja | ja | Richtlinien `URLBlocklist` und `URLAllowlist` in Chrome und Brave, kein Inkognito; andere Browser pausieren. Danach gelten wieder genau die `settings` der Schule |
 | Netzlaufwerke sperren | ja | ja | „Meine Dateien“ trennt und verweigert die Anmeldung |
 | LocalSend sperren | ja | ja | App wird ausgesetzt |
 | USB-Speicher und Mediengeräte sperren | ja | ja | `DISALLOW_MOUNT_PHYSICAL_MEDIA`, `DISALLOW_USB_FILE_TRANSFER` |

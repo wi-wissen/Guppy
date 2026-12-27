@@ -45,7 +45,8 @@ class FilesController(
     private val context: Context,
     private val graph: AppGraph,
     private val factory: DriveFactory = DriveFactory.network(
-        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build(),
+        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
+            .socketFactory(graph.schoolSockets).dns(graph.schoolSockets::lookup).build(),
     ),
 ) {
     private val current = MutableStateFlow<DriveSession?>(null)
@@ -105,7 +106,7 @@ class FilesController(
         if (drives != null) {
             connect(drives, user, password, ticket)
         } else {
-            when (val answer = SchoolAccount(checkNotNull(graph.server.pairing)).signIn(user, password.copyOf())) {
+            when (val answer = SchoolAccount(checkNotNull(graph.server.pairing), graph.schoolConnections).signIn(user, password.copyOf())) {
                 is SignIn.Active -> enter(answer.session, user, password, ticket)
                 is SignIn.PasswordDue -> synchronized(lock) {
                     if (ticket == endings) {
@@ -209,13 +210,14 @@ class FilesController(
     suspend fun signOut(): Boolean {
         val open = current.value
         if (open == null) {
+            graph.windows.forget()
             end() // a teacher can be signed in without drives
             return true
         }
         val work = graph.scope.async(Dispatchers.IO) {
             graph.look.flush(waitMs)
             uploads.retry()
-            (uploads.awaitAll(waitMs) && uploads.unsaved.value.count == 0 && open.signOut(waitMs)).also { if (it) end(open) }
+            (uploads.awaitAll(waitMs) && uploads.unsaved.value.count == 0 && open.signOut(waitMs)).also { if (it && end(open)) graph.windows.forget() }
         }
         try {
             return work.await()
@@ -262,7 +264,10 @@ class FilesController(
             current.value?.also { change(null) }
         }
         graph.server.endSession()
-        if (open != null) graph.resetAids()
+        if (open != null) {
+            graph.resetAids()
+            graph.forgetNotices()
+        }
         open?.abort()
         uploads.forgetAll()
         if (open != null) context.revokeUriPermission(DriveDocumentsProvider.ALL, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
