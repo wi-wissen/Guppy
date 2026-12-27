@@ -639,7 +639,7 @@ public class PupilService(
     private fun ScheduledThreadPoolExecutor.run(block: () -> Unit) { run(0, block) }
 
     private fun ScheduledThreadPoolExecutor.run(millis: Long, block: () -> Unit): ScheduledFuture<*>? = try {
-        schedule({ try { block() } catch (error: Exception) { log.warn("classroom", error) } }, millis, TimeUnit.MILLISECONDS)
+        schedule({ try { block() } catch (error: Throwable) { log.error("classroom", error) } }, millis, TimeUnit.MILLISECONDS)
     } catch (_: RejectedExecutionException) {
         null                                     // closed meanwhile
     }

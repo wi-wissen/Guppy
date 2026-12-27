@@ -125,6 +125,7 @@
     <string name="test_device_owner">Guppy is the device owner</string>
     <string name="test_capture">Screen capture starts without a question</string>
     <string name="test_accessibility">The accessibility service is running</string>
+    <string name="test_network">Find the devices of the classroom</string>
     <string name="test_clear_apps">All listed apps were emptied</string>
     <string name="test_factory_reset">Reset is blocked in the settings and the recovery menu</string>
     <string name="test_lock_page">The lock page cannot be left</string>
