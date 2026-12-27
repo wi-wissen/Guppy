@@ -156,6 +156,30 @@ test("switches all apps off and makes sets for lessons", async ({ page }) => {
   });
 });
 
+test("a single website can be the kiosk, but only one of the school", async ({ page }) => {
+  const kiosk = page.getByTestId("kiosk");
+  const on = page.getByTestId("kiosk-on");
+  await expect(on).toBeDisabled();
+  await expect(kiosk).toContainText("The normal browser stays closed");
+  await kiosk.getByLabel("Moodle").check();
+  await on.check();
+  // Without it nothing could be opened.
+  await expect(kiosk.getByLabel("Moodle")).toBeDisabled();
+  expect(await save(page)).toEqual({ ...APPS, kiosk: { enabled: true, packages: [], web_apps: ["https://moodle.example.org"] } });
+
+  // Another website, which is no bookmark.
+  await page.getByLabel("Another app or website").fill("https://other.example.org");
+  await page.getByLabel("Another app or website").press("Enter");
+  await expect(kiosk.getByLabel("other.example.org")).toBeDisabled();
+  await expect(kiosk).toContainText("No bookmark of the school");
+
+  // Without the bookmarks the same file is refused.
+  await page.getByRole("button", { name: "Remove desktop.json" }).click();
+  await expect(kiosk.getByRole("alert")).toContainText("None of these is a bookmark");
+  await expect(page.getByTestId("file-android.json")).toContainText("none of them is a bookmark of the school");
+  await expect(page.getByTestId("save")).toBeDisabled();
+});
+
 test("takes another app by its ID, and refuses what is none", async ({ page }) => {
   const field = page.getByLabel("Another app or website");
   await field.fill("no app");

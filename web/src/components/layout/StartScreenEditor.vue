@@ -1,13 +1,14 @@
 <script lang="ts">
 import { defineComponent, markRaw, type PropType } from "vue";
 import AppIcon from "../AppIcon.vue";
+import ChoiceList from "./ChoiceList.vue";
 import ItemTile from "./ItemTile.vue";
 import SetEditor from "./SetEditor.vue";
 import TilePicture from "./TilePicture.vue";
 import { MAX_DOCK, MAX_NAME } from "../../config/home";
 import type { Problem } from "../../config/json";
 import {
-  type AppSet, choices, type Choice, combine, dissolve, emptyLayout, type Entry, type Folder, folderAt, isAddress, isFolder,
+  type AppSet, choices, type Choice, combine, dissolve, emptyLayout, type Entry, type Folder, folderAt, inKiosk, isAddress, isFolder,
   itemKey, itemProblems, keyOf, type Layout, type ListKey, listOf, newFolder, place, placedKeys, positionOf,
   readLayout, remove, renameFolder, shift, suggestFolders, writeLayout,
 } from "../../layout/model";
@@ -39,7 +40,7 @@ interface Grip {
  */
 export default defineComponent({
   name: "StartScreenEditor",
-  components: { AppIcon, ItemTile, SetEditor, TilePicture },
+  components: { AppIcon, ChoiceList, ItemTile, SetEditor, TilePicture },
   props: {
     android: { type: Object as PropType<Uint8Array | null>, default: null },
     desktop: { type: Object as PropType<Uint8Array | null>, default: null },
@@ -85,6 +86,13 @@ export default defineComponent({
       const known = choices(this.android, this.desktop, this.layout);
       const keys = new Set(known.map((it) => itemKey(it.item)));
       return [...known, ...choices(null, null, { ...emptyLayout(), grid: this.typed }).filter((it) => !keys.has(itemKey(it.item)))];
+    },
+    kioskKeys(): string[] {
+      return this.layout.kiosk.items.map(itemKey);
+    },
+    /** What the tablets would really show. */
+    kioskCount(): number {
+      return this.all.filter((it) => this.kioskKeys.includes(itemKey(it.item)) && inKiosk(it)).length;
     },
     labels(): ReadonlyMap<string, string> {
       return new Map(this.all.map((it) => [itemKey(it.item), it.label]));
@@ -273,6 +281,20 @@ export default defineComponent({
     setAllApps(event: Event): void {
       const box = event.target as HTMLInputElement;
       if (!this.apply({ ...this.layout, allApps: box.checked })) box.checked = this.layout.allApps;
+    },
+    setKiosk(event: Event): void {
+      this.apply({ ...this.layout, kiosk: { ...this.layout.kiosk, enabled: (event.target as HTMLInputElement).checked } });
+    },
+    setKioskItems(keys: string[]): void {
+      const items = this.all.filter((it) => keys.includes(itemKey(it.item))).map((it) => it.item);
+      this.apply({ ...this.layout, kiosk: { ...this.layout.kiosk, items } });
+    },
+    kioskRefusal(choice: Choice): string {
+      const t = this.$t.layout;
+      const ticked = this.kioskKeys.includes(itemKey(choice.item));
+      // What does not belong there can always be taken out.
+      if (!inKiosk(choice)) return ticked ? "" : choice.inBrowser ? t.kioskInBrowser : t.kioskNoBookmark;
+      return ticked && this.layout.kiosk.enabled && this.kioskCount === 1 ? t.kioskLast : "";
     },
     setSets(sets: AppSet[]): void {
       this.apply({ ...this.layout, sets });
@@ -590,6 +612,20 @@ export default defineComponent({
         >
         <span><strong>{{ $t.layout.allApps }}</strong><br><span class="text-sm text-on-surface-variant">{{ placed ? (layout.allApps ? $t.layout.allAppsOn : $t.layout.allAppsOff) : $t.layout.allAppsNeeds }}</span></span>
       </label>
+
+      <fieldset v-if="all.length" class="mt-6 border-t border-outline-variant pt-5" data-testid="kiosk">
+        <legend class="float-left w-full text-lg font-semibold">{{ $t.layout.kiosk }}</legend>
+        <p class="clear-both mb-2 text-sm text-on-surface-variant">{{ $t.layout.kioskHint }}</p>
+        <ChoiceList :choices="all" :model-value="kioskKeys" :refusal="kioskRefusal" :disabled="still" @update:model-value="setKioskItems" />
+        <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.websiteHint }}</p>
+        <label class="mt-3 flex min-h-12 items-center gap-3 font-semibold">
+          <input
+            type="checkbox" role="switch" class="size-6 shrink-0 accent-primary" :checked="layout.kiosk.enabled" :disabled="still || (!kioskCount && !layout.kiosk.enabled)"
+            data-testid="kiosk-on" @change="setKiosk"
+          >{{ $t.layout.kioskOn }}
+        </label>
+        <p v-if="layout.kiosk.enabled && !kioskCount" class="flex items-start gap-2 text-sm text-error" role="alert"><AppIcon name="warning" class="size-5" />{{ $t.layout.kioskEmpty }}</p>
+      </fieldset>
 
       <SetEditor :sets="layout.sets" :choices="all" :disabled="still" @change="setSets" />
     </template>
