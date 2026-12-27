@@ -14,7 +14,7 @@ import time
 import tablet
 import webpages
 from tablet import APP, Picture, adb, check, close, end, find, hook, on_top, reset_done, said, say, set_up, shell, shot, state, until
-from webpages import COLOR, MARK, OWN, WINDOW, arrives, asked, block, bridge, forget, fresh_start, left_over, open_start, pid, pull, refused, seen, sees, tap
+from webpages import COLOR, MARK, OWN, WINDOW, arrives, asked, block, bridge, forget, fresh_start, left_over, open_start, pid, pull, refused, seen, sees, signed_in, tap
 
 API = int(os.environ["GUPPY_API"])
 
@@ -192,7 +192,7 @@ write("mia")
 shell("input keyevent KEYCODE_ENTER")  # leads to the password
 write("geheim", "•" * 6)
 shell("input keyevent KEYCODE_ENTER")
-check("and opens it", sees("Secret page", seconds=15), said())
+check("and opens it", sees("Secret page", seconds=15), f"{said()}, the server got {signed_in}")
 
 say("With the classroom")
 fresh_start()

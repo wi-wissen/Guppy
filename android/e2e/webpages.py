@@ -23,6 +23,7 @@ COLOR = (0x20, 0x40, 0x60)
 more = {}        # path: a page of the test itself
 layouts = {}     # title of a page: what it has said about its parts
 asked = []       # (host, method, path, cookie, body)
+signed_in = []   # what came with each request for the page with a password
 lock = threading.Lock()
 
 
@@ -168,6 +169,7 @@ class Web(http.server.BaseHTTPRequestHandler):
         if path == "/long":
             return self.answer(200, page("Long page", "".join(f"<p>Line {i}</p>" for i in range(1, 80))))
         if path == "/secret":
+            signed_in.append(self.headers.get("Authorization"))
             if self.headers.get("Authorization") == "Basic bWlhOmdlaGVpbQ==":  # mia:geheim
                 return self.answer(200, page("Secret page", "open"))
             return self.answer(401, page("Refused", ""), WWW_Authenticate='Basic realm="e2e"')

@@ -34,7 +34,7 @@ class PageFiles(private val view: WebView, private val name: String, val type: S
         private const val LOOK_MS = 20L
         private const val KEY = 200
 
-        /** For every new page: keeps what it makes for a minute, because many withdraw the address right after the click. */
+        /** For every new page: keeps what it makes for a minute, because many (GeoGebra too) withdraw the address right after the click. */
         fun prepare(view: WebView) = view.evaluateJavascript(SCRIPT, null)
 
         /** The file behind [address] in one of the [views]: a page can save in a window that it has opened. */
@@ -76,8 +76,14 @@ class PageFiles(private val view: WebView, private val name: String, val type: S
     return address;
   };
   URL.revokeObjectURL = function (address) {
-    setTimeout(function () { made.delete(address); names.delete(key(address)); }, 60000);
-    return revoke.apply(URL, arguments);
+    // The web view reports a file only if its address still leads somewhere a moment after the click.
+    var saving = names.has(key(address));
+    if (!saving) revoke.call(URL, address);
+    setTimeout(function () {
+      made.delete(address);
+      names.delete(key(address));
+      if (saving) revoke.call(URL, address);
+    }, 60000);
   };
   var remember = function (link) { if (link.download && /^(blob|data):/.test(link.href)) names.set(key(link.href), link.download); };
   addEventListener('click', function (event) {
