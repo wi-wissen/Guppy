@@ -90,6 +90,7 @@ class SettingsGuardTest {
             "default_apps" to "Default apps",
             "unused_apps" to "Permission controller",
         )
+        assertEquals(setOf("Security & privacy", "Default apps", "Quick"), PermissionPages(texts::get) { setOf("Quick", "Permission controller") }.titles())
         val pages = PermissionPages(texts::get)
         assertEquals(setOf("Security & privacy", "Default apps"), pages.titles())
         assertTrue("Android hides its content", pages.isPage("Security & privacy") { null })
