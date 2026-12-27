@@ -24,6 +24,7 @@ import io.github.wi_wissen.goldfish.look.Rgb
 import io.github.wi_wissen.goldfish.look.Wallpapers
 import io.github.wi_wissen.goldfish.look.rgb
 import io.github.wi_wissen.goldfish.ui.Schemes
+import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -206,7 +207,7 @@ class LookTest {
 
     private fun night(on: Boolean) {
         val end = System.currentTimeMillis() + 10_000
-        while (graph.state.night != on || graph.control.isNight != on) {
+        while (graph.state.night != on || graph.control.isNight != on || app.device.calls.lastOrNull { it.startsWith("night") } != "night $on") {
             check(System.currentTimeMillis() < end) { "night is ${graph.control.isNight}" }
             Thread.sleep(20)
         }
@@ -267,6 +268,24 @@ class LookTest {
         assertEquals(Style.DARK, graph.look.current.value.style)
         graph.look.onAndroidChanged()
         night(true)
+    }
+
+    @Test
+    fun `a change that Android reports while Guppy switches is nobody's choice`() {
+        graph.state.finished = true
+        graph.config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r204", "number": "00", "role": "teacher"}""")
+        graph.look.start()
+        night(false)
+        val reports = mutableListOf<Thread>()
+        app.device.whileSwitching = {
+            reports += thread { graph.look.onAndroidChanged() }
+            Thread.sleep(300)
+        }
+        graph.look.change { it.with(Style.DARK) }
+        night(true)
+        reports.forEach(Thread::join)
+        assertEquals(1, reports.size)
+        assertEquals(Style.DARK, graph.look.current.value.style)
     }
 
     @Test
