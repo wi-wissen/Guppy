@@ -1,0 +1,46 @@
+name: Trial notice
+on:
+  push:
+    branches: [claude/app-trial-notice]
+permissions:
+  contents: read
+jobs:
+  settings:
+    name: Notice (API ${{ matrix.api }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        api: [36, 30]
+    env:
+      GUPPY_API: ${{ matrix.api }}
+      GUPPY_TRIAL: camera
+      GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
+      GUPPY_APK_NEXT: ${{ github.workspace }}/apk/guppy-next.apk
+      GUPPY_OUT: ${{ github.workspace }}/e2e-out
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p "$GUPPY_OUT"
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          cores: 4
+          ram-size: 4096M
+          disk-size: 8G
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: ./android/e2e/notice.sh
