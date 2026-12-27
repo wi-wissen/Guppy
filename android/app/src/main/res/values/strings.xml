@@ -346,6 +346,8 @@
     <string name="right_input_hint">Without it there is no remote control and no note “Remote view active”.</string>
     <string name="right_capture">Screen capture without a question</string>
     <string name="right_capture_hint">Only the setup over USB can grant this. Until then the classroom gets one picture a second at most.</string>
+    <string name="right_dark">Dark design</string>
+    <string name="right_dark_hint">Not available. It can be added over USB with the web installer.</string>
     <string name="right_allow">Allow</string>
     <string name="file_error">The change was not saved: %1$s</string>
 </resources>

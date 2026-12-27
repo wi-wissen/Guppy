@@ -268,6 +268,8 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     override val canSetAids: Boolean
         get() = context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
+    override val canSetNight: Boolean get() = canSetAids // the same right
+
     private val modes get() = context.getSystemService(UiModeManager::class.java)
 
     override val isNight: Boolean get() = modes.nightMode == UiModeManager.MODE_NIGHT_YES
@@ -276,17 +278,16 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
      * Android keeps `setNightMode` for its own apps (config_lockDayNightMode). It reads the setting itself when it
      * starts and when its car mode ends (UiModeManagerService.setCarModeLocked), so that begins and ends at once here.
      */
-    override fun setNight(on: Boolean): Night {
+    override fun setNight(on: Boolean): Boolean {
         val mode = if (on) UiModeManager.MODE_NIGHT_YES else UiModeManager.MODE_NIGHT_NO
-        if (modes.nightMode == mode) return Night.NOW
-        if (context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) return Night.NEVER
+        if (modes.nightMode == mode) return true
         check(Settings.Secure.putInt(context.contentResolver, "ui_night_mode", mode)) { "not stored" }
         // The car mode of somebody else would end with ours.
         if (modes.currentModeType != Configuration.UI_MODE_TYPE_CAR) {
             modes.enableCarMode(0)
             modes.disableCarMode(0)
         }
-        return if (modes.nightMode == mode) Night.NOW else Night.LATER
+        return modes.nightMode == mode
     }
 
     override val fontScale: Float get() = Settings.System.getFloat(context.contentResolver, Settings.System.FONT_SCALE, 1f)

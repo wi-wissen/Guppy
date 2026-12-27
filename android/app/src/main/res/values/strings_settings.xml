@@ -6,6 +6,7 @@
     <string name="settings_account_guest">Guest, not signed in</string>
     <string name="settings_account_text_guest">Sign in to open your files. Your appearance then comes with you.</string>
     <string name="settings_look">Light or dark, colour, background</string>
+    <string name="settings_look_light">Colour and wallpaper</string>
     <string name="settings_desktop">Taskbar and start menu, as on a computer</string>
     <string name="settings_desktop_text">With a keyboard, a mouse or a monitor the tablet works like a small computer. The start menu leads back to the tablet view.</string>
     <string name="settings_desktop_open">Open the desktop</string>

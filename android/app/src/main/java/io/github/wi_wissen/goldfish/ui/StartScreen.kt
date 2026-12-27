@@ -161,6 +161,8 @@ data class StartState(
     val controls: ControlsState = ControlsState(),
     /** Android's quick settings are closed, so Guppy's own come from the top. */
     val ownQuickSettings: Boolean = false,
+    /** See [AppearanceState.canBeDark]. */
+    val canBeDark: Boolean = true,
     /** What the school has put where. Null: Guppy arranges it. */
     val home: HomeLayout? = null,
     /** False: there is nothing but the start screen. */

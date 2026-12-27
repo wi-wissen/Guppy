@@ -87,6 +87,8 @@ data class SettingsState(
     val version: String = "",
     val androidVersion: String = "",
     val controls: ControlsState = ControlsState(),
+    /** See [AppearanceState.canBeDark]. */
+    val canBeDark: Boolean = true,
 )
 
 class SettingsActions(
@@ -194,7 +196,7 @@ private fun Entries(state: SettingsState, open: SettingsSection?, modifier: Modi
 private fun hint(section: SettingsSection, state: SettingsState): String = when (section) {
     SettingsSection.ACCOUNT -> state.user ?: stringResource(R.string.settings_account_guest)
     SettingsSection.CONTROLS -> stringResource(R.string.controls_hint)
-    SettingsSection.LOOK -> stringResource(R.string.settings_look)
+    SettingsSection.LOOK -> stringResource(if (state.canBeDark) R.string.settings_look else R.string.settings_look_light)
     SettingsSection.DESKTOP -> stringResource(R.string.settings_desktop)
     SettingsSection.RESET -> stringResource(R.string.settings_reset)
     SettingsSection.ABOUT -> stringResource(R.string.settings_about_hint)

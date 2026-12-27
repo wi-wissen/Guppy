@@ -6,8 +6,6 @@
     <string name="look_style">Stil</string>
     <string name="look_light">Hell</string>
     <string name="look_dark">Dunkel</string>
-    <string name="look_others_later">Andere Apps folgen nach dem nächsten Neustart.</string>
-    <string name="look_others_never">Das gilt für Guppy. Andere Apps bleiben, wie sie sind.</string>
     <string name="look_color">Farbe</string>
     <string name="look_color_default">Vorgabe</string>
     <string name="look_color_picture">Aus dem Bild</string>

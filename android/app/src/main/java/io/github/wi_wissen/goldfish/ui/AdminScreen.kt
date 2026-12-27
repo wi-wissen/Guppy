@@ -143,6 +143,7 @@ enum class MissingRight(val title: Int, val hint: Int, val canAsk: Boolean) {
     FILES(R.string.right_files, R.string.right_files_hint, true),
     INPUT(R.string.right_input, R.string.right_input_hint, true),
     CAPTURE(R.string.right_capture, R.string.right_capture_hint, false),
+    DARK(R.string.right_dark, R.string.right_dark_hint, false),
 }
 
 data class ServerView(val name: String? = null, val code: String = "", val problem: String? = null, val keepsOldPassword: Boolean = false)

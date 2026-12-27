@@ -3,7 +3,6 @@ package io.github.wi_wissen.goldfish.look
 import android.content.Context
 import android.util.Log
 import io.github.wi_wissen.goldfish.AppGraph
-import io.github.wi_wissen.goldfish.admin.Night
 import io.github.wi_wissen.goldfish.config.AccountLook
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.GuppyLook
@@ -52,11 +51,6 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     /** The last choice could not be stored on the drive. */
     val problem: StateFlow<DriveProblem?> = trouble.asStateFlow()
 
-    private val others = MutableStateFlow(Night.NOW)
-
-    /** Whether light and dark reach the other apps. */
-    val otherApps: StateFlow<Night> = others.asStateFlow()
-
     /** Picture and theme for Android itself. */
     private val system = MutableStateFlow<Shown?>(null)
     private val started = AtomicBoolean(false)
@@ -88,7 +82,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         val personal = graph.files.look.value
         if (personal == null) trouble.value = null
         val now = personal ?: kept
-        var look = Look.of(now, graph.config.settings()?.desktop?.appearance, schoolPicture())
+        var look = Look.of(now, graph.config.settings()?.desktop?.appearance, schoolPicture()).asAndroid()
         if (look.color == LookColor.Picture) {
             val seed = pictures.knownSeed(look.picture)
             if (seed == null) graph.scope.launch { if (pictures.seed(look.picture) != null) refresh() }
@@ -110,27 +104,47 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     /** For the reset. */
     fun schoolWallpaper(): File? {
         val appearance = graph.config.settings()?.desktop?.appearance
-        val look = Look.of(Choice(), appearance, schoolPicture())
+        val look = Look.of(Choice(), appearance, schoolPicture()).asAndroid()
         val shown = Shown(look, look.style == Style.DARK)
         graph.state.systemWallpaper = shown.stamp
         return pictures.file(shown.picture, shown.dark, shown.seed)
     }
 
-    /** On a teacher tablet Android's own switch is a choice too. */
+    /** Android's dark theme was switched outside of Guppy, or came with a restart. */
     fun onAndroidChanged() {
-        val before = graph.state.night ?: return
+        val before = graph.state.night
         val now = graph.control.isNight
-        if (now == before || graph.config.settings()?.device?.role != DeviceRole.TEACHER) return
-        graph.state.night = now
-        change { it.with(if (now) Style.DARK else Style.LIGHT) }
+        val isTeacher = graph.config.settings()?.device?.role == DeviceRole.TEACHER
+        if (graph.control.canSetNight && isTeacher && before != null && now != before) {
+            graph.state.night = now // on a teacher tablet that is a choice too
+            change { it.with(if (now) Style.DARK else Style.LIGHT) }
+        } else {
+            refresh() // the right may have come by cable
+        }
     }
 
-    private fun followNight(dark: Boolean) = try {
-        graph.state.night = dark // first, so that [onAndroidChanged] knows where it comes from
-        others.value = graph.control.setNight(dark)
-    } catch (e: RuntimeException) {
-        Log.w("Guppy", "dark theme refused: ${e.javaClass.simpleName}")
-        others.value = Night.NEVER
+    private fun followNight(dark: Boolean) {
+        if (!graph.control.canSetNight || refused) return
+        val holds = try {
+            graph.state.night = dark // first, so that [onAndroidChanged] knows where it comes from
+            graph.control.setNight(dark)
+        } catch (e: RuntimeException) {
+            Log.w("Guppy", "dark theme refused: ${e.javaClass.simpleName}")
+            false
+        }
+        if (holds) return
+        refused = true
+        refresh()
+    }
+
+    /** Until the app starts again, or light and dark would take turns. */
+    @Volatile
+    private var refused = false
+
+    /** All or nothing: where Android's own dark theme cannot be set, Guppy looks as Android and all other apps do. */
+    private fun Look.asAndroid() = when {
+        graph.control.canSetNight && !refused -> this
+        else -> copy(style = if (graph.control.isNight) Style.DARK else Style.LIGHT)
     }
 
     /** From Android 12 on other apps take their colours from Android's own wallpaper, so they follow. */

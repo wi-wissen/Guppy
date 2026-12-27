@@ -29,7 +29,6 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
-import io.github.wi_wissen.goldfish.admin.Night
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.config.Accent
 import io.github.wi_wissen.goldfish.config.LookColor
@@ -106,7 +105,7 @@ class LookScreenshotTest {
 
     private var choice by mutableStateOf(Choice())
     private var aids by mutableStateOf<Aids?>(null)
-    private var others by mutableStateOf(Night.NOW)
+    private var canBeDark by mutableStateOf(true)
 
     private fun page(first: Choice = Choice()) {
         choice = first
@@ -115,7 +114,7 @@ class LookScreenshotTest {
             Themed(look) { dark ->
                 SettingsScreen(SETTINGS, SettingsActions(), start = SettingsSection.LOOK) {
                     AppearancePane(
-                        AppearanceState(choice, look, null, R.string.look_lasts_person, pictures.backdrop(look.picture, dark, look.seed), aids, others),
+                        AppearanceState(choice, look, null, R.string.look_lasts_person, pictures.backdrop(look.picture, dark, look.seed), aids, canBeDark),
                         thumbnail = { picture, dark -> pictures.thumbnail(picture, dark, look.seed) },
                         setAids = { aids = it },
                     ) { choice = it(choice) }
@@ -335,13 +334,22 @@ class LookScreenshotTest {
     }
 
     @Test
-    fun `the page says what other apps do`() {
+    fun `without dark design nothing speaks of it`() {
+        canBeDark = false
         page()
-        compose.onNodeWithText("Andere Apps", substring = true).assertDoesNotExist()
-        others = Night.LATER
-        compose.onNodeWithText("Andere Apps folgen nach dem nächsten Neustart.").assertExists()
-        others = Night.NEVER
-        compose.onNodeWithText("Andere Apps bleiben, wie sie sind.", substring = true).assertExists()
+        compose.onNodeWithText("Stil").assertDoesNotExist()
+        compose.onNodeWithText("Dunkel").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Lila").assertExists()
+        canBeDark = true // the right has come by cable
+        compose.onNodeWithText("Dunkel").assertExists()
+    }
+
+    @Test
+    fun `nor do the quick settings`() {
+        live(start.copy(ownQuickSettings = true, canBeDark = false))
+        swipe(up = false)
+        compose.onNodeWithContentDescription("Helligkeit").assertExists()
+        compose.onNodeWithText("Dunkles Design").assertDoesNotExist()
     }
 
     @Test

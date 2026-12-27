@@ -4,7 +4,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.test.core.app.ApplicationProvider
-import io.github.wi_wissen.goldfish.admin.Night
 import io.github.wi_wissen.goldfish.config.Accent
 import io.github.wi_wissen.goldfish.config.AccountLook
 import io.github.wi_wissen.goldfish.config.Appearance
@@ -220,10 +219,41 @@ class LookTest {
         night(false)
         signIn()
         night(true)
-        assertEquals(Night.NOW, graph.look.otherApps.value)
         assertTrue(runBlocking { graph.files.signOut() })
         graph.look.refresh()
         night(false)
+    }
+
+    @Test
+    fun `all or nothing - without the right Guppy looks as the other apps do`() {
+        graph.state.finished = true
+        app.device.canSetNight = false
+        setUp("""{"style": "dark"}""")
+        signIn()
+        assertEquals("the person wants dark", Style.LIGHT, graph.look.current.value.style)
+        Thread.sleep(1_000)
+        assertTrue(app.device.calls.none { it.startsWith("night") })
+        app.device.isNight = true // by hand, before Guppy came
+        graph.look.onAndroidChanged()
+        assertEquals(Style.DARK, graph.look.current.value.style)
+        app.device.isNight = false
+        app.device.canSetNight = true // by cable, without a new setup
+        graph.look.onAndroidChanged()
+        assertEquals(Style.DARK, graph.look.current.value.style)
+        night(true)
+    }
+
+    @Test
+    fun `if Android refuses, nothing is half dark`() {
+        graph.state.finished = true
+        app.device.nightWorks = false
+        setUp("""{"style": "dark"}""")
+        signIn()
+        val end = System.currentTimeMillis() + 10_000
+        while (graph.look.current.value.style != Style.LIGHT && System.currentTimeMillis() < end) Thread.sleep(20)
+        Thread.sleep(1_500)
+        assertEquals("asked once", 1, app.device.calls.count { it == "night true" })
+        assertEquals(Style.LIGHT, graph.look.current.value.style)
     }
 
     @Test
