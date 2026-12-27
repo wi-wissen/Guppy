@@ -2,6 +2,7 @@
 package io.github.wi_wissen.goldfish.classroom
 
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -19,7 +20,7 @@ import kotlin.concurrent.thread
 /** The pupil side against a teacher made of bare messages. */
 class PupilServiceTest {
     @get:Rule
-    val limit: Timeout = Timeout.seconds(30)
+    val limit: Timeout = Timeout.seconds(45)
 
     private val school = TestKeys.school()
     private val device = FakeDevice()
@@ -84,6 +85,11 @@ class PupilServiceTest {
         assertEquals("android", state["platform"])
         assertEquals("lock internet webfilter drives localsend storage media reboot reset kiosk sign show control", (state["features"] as List<*>).joinToString(" "))
         assertEquals(listOf("r204", "07", false, "", "", emptyList<Any>()), listOf("room", "seat", "locked", "sign", "shown", "kiosk").map(state::get))
+        assertEquals(listOf(emptyList<Any>(), "", false), listOf("kiosk_addresses", "kiosk_set", "kiosk_home").map(state::get))
+        assertEquals(
+            mapOf("home" to true, "sets" to listOf("Klassenarbeit", "Leer"), "pages" to listOf(mapOf("address" to "https://anton.example/a?b=1", "name" to "ANTON")), "icons" to true),
+            state["kiosk_offers"],
+        )
         assertEquals(listOf(mapOf("package" to "org.example.maths", "name" to "Mathe"), mapOf("package" to "org.example.text", "name" to "Text")), state["kiosk_apps"])
         eventually("connected") { service.state.value.takeIf { it.connected } }
     }
@@ -120,7 +126,7 @@ class PupilServiceTest {
     fun `lock and kiosk that the app changed itself`() {
         // The app started its service anew while the lock page and a kiosk were there.
         service.lockChanged(true)
-        service.kioskChanged(listOf("org.example.maths"))
+        service.kioskChanged(Restriction(listOf("org.example.maths")))
         val teacher = Teacher()
         val state = teacher.state("locked", true)
         assertEquals(listOf("org.example.maths"), state["kiosk"])
@@ -136,6 +142,61 @@ class PupilServiceTest {
         teacher.say("""{"cmd":"lock"}""")
         assertEquals("locked true", device.next())
         teacher.state("locked", true)
+    }
+
+    @Test
+    fun `start page, a list of the school and websites`() {
+        val teacher = Teacher()
+        teacher.say("""{"cmd":"kiosk","home":true,"packages":["org.example.maths"],"minutes":45}""")
+        assertEquals("kiosk [] home 45", device.next())
+        teacher.state("kiosk_home", true)
+        teacher.say("""{"cmd":"kiosk","set":"Klassen\u202earbeit "}""")
+        assertEquals("kiosk [] Klassenarbeit 60", device.next())
+        assertEquals(listOf("org.example.text"), teacher.state("kiosk_set", "Klassenarbeit")["kiosk"])
+        // None of these is the end of it.
+        for (other in listOf("\"set\":\"Abitur\"", "\"set\":\"\"", "\"set\":5", "\"addresses\":[\"https://evil.example\"]", "\"addresses\":[\"file:///x\"]")) {
+            teacher.say("""{"cmd":"kiosk",$other}""")
+        }
+        teacher.say("""{"cmd":"kiosk","packages":["org.example.maths"],"addresses":["https://anton.example/a?b=1","https://evil.example"],"minutes":5}""")
+        assertEquals("kiosk [org.example.maths] [https://anton.example/a?b=1] 5", device.next())
+        assertEquals("", teacher.state("kiosk_addresses", listOf("https://anton.example/a?b=1"))["kiosk_set"])
+        teacher.say("""{"cmd":"kiosk","set":"Leer"}""")
+        assertEquals("kiosk [] Leer 60", device.next())
+        assertEquals("", teacher.state("kiosk", emptyList<Any>())["kiosk_set"])
+    }
+
+    @Test
+    fun `a teacher's device that knows only apps`() {
+        val teacher = Teacher()
+        val state = teacher.state("type", "state")
+        // What such a device reads has not changed its shape.
+        assertEquals(listOf("org.example.maths", "org.example.text"), (state["kiosk_apps"] as List<*>).map { (it as Map<*, *>)["package"] })
+        teacher.say("""{"cmd":"kiosk","packages":["org.example.maths"],"minutes":60}""")
+        assertEquals("kiosk [org.example.maths] 60", device.next())
+        teacher.state("kiosk", listOf("org.example.maths"))
+        // Somebody else restricts the tablet to a website: here it looks like no app at all, and the end works all the same.
+        service.kioskChanged(Restriction(addresses = listOf("https://anton.example/a?b=1")))
+        teacher.state("kiosk", emptyList<Any>())
+        teacher.say("""{"cmd":"kiosk","packages":[]}""")
+        assertEquals("kiosk [] 60", device.next())
+        teacher.state("kiosk_addresses", emptyList<Any>())
+        assertTrue(teacher.messages.none { it.header["type"] == "icon" })
+    }
+
+    @Test
+    fun `a website alone, and icons`() {
+        val teacher = Teacher()
+        teacher.say("""{"cmd":"kiosk","addresses":["https://anton.example/a?b=1"],"minutes":5}""")
+        assertEquals("kiosk [] [https://anton.example/a?b=1] 5", device.next())
+        assertEquals(emptyList<Any>(), teacher.state("kiosk_addresses", listOf("https://anton.example/a?b=1"))["kiosk"])
+        // One has none, one breaks, one is not offered: the last one still comes, and so does what follows.
+        teacher.say("""{"cmd":"kiosk-icons","packages":["org.example.maths","org.example.text","org.evil"],"addresses":["https://evil.example","https://anton.example/a?b=1"]}""")
+        val icon = teacher.message("the icon") { it.header["type"] == "icon" }
+        assertEquals("https://anton.example/a?b=1", icon.header["address"])
+        assertArrayEquals(ICON, iconPixels(icon.payload))
+        teacher.say("""{"cmd":"lock"}""")
+        teacher.state("locked", true)
+        assertTrue(teacher.messages.none { it.header["type"] == "icon" })
     }
 
     @Test
@@ -281,6 +342,59 @@ class PupilServiceTest {
         client.key(true, 'z'.code)
         assertEquals("Text(text=z)", device.next())
         connection.close()
+    }
+
+    @Test
+    fun `sleeping says goodbye, refuses everybody and changes nothing in force`() {
+        val teacher = Teacher()
+        teacher.say("""{"cmd": "lock"}""")
+        teacher.state("locked", true)
+        service.rest()
+        teacher.message("the goodbye") { it.header["type"] == "sleep" }
+        eventually("the end of the connection") { teacher.connection.input.read().takeIf { it < 0 } }
+        assertTrue(runCatching { connect() }.isFailure)
+        assertTrue(service.state.value.locked)
+        service.wake()
+        val back = Teacher()
+        back.state("locked", true)
+        assertEquals("locked true", device.next())
+        assertTrue(device.calls.isEmpty())
+    }
+
+    @Test
+    fun `a sign outlives a short sleep, and goes if no teacher comes back`() {
+        val teacher = Teacher()
+        teacher.state("locked", false)
+        assertTrue(service.setSign(Sign.QUESTION))
+        service.rest()
+        eventually("alone") { service.state.value.takeIf { !it.connected } }
+        service.wake()
+        Thread.sleep(8_000)
+        service.rest() // the time begins anew with the last waking
+        service.wake()
+        Thread.sleep(PupilService.RETURN_MILLIS - 5_000)
+        assertEquals(Sign.QUESTION, service.state.value.sign)
+        eventually("nobody came", 10) { service.state.value.takeIf { it.sign == null } }
+    }
+
+    @Test
+    fun `a dark screen has no picture, whatever still arrives`() {
+        val teacher = Teacher()
+        teacher.say("""{"cmd": "pictures", "on": true}""")
+        teacher.state("picture", "starting")
+        val frame = Frame(IntArray(64 * 40) { 0xff336699.toInt() }, 64, 40)
+        service.offerFrame(frame)
+        teacher.state("picture", "ok")
+        service.setScreenOn(false)
+        teacher.state("picture", "off")
+        service.offerFrame(frame) // the last one, on its way when the screen went off
+        service.setPicture(PictureState.OK)
+        service.setUser("anna")
+        assertEquals("off", teacher.state("user", "anna")["picture"])
+        service.setScreenOn(true)
+        teacher.state("picture", "starting")
+        service.offerFrame(frame)
+        teacher.state("picture", "ok")
     }
 
     @Test

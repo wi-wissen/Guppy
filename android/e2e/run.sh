@@ -325,7 +325,8 @@ no_shade "and in an app"
 sh_ input keyevent HOME; sleep 1
 # On the start screen Guppy's own come instead, also from the very edge, where Android's status bar lies.
 words() { sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml"; }
-own_panel() { words | grep -q 'Dark theme'; }
+# Seen by its window: uiautomator would end Guppy's service, and the sheet with it.
+own_panel() { [ "$(sh_ "dumpsys window windows | grep -cE 'Window #[0-9]+ .*Guppy sheet'")" -gt 0 ] 2>/dev/null; }
 # As slow as a finger. The tool waits for the app after every step, so a short swipe on a slow emulator has only few.
 swipe_up() { sh_ input swipe 1280 1000 1280 200 900; }
 all_apps() { words | grep -q 'Search apps'; }
@@ -337,6 +338,8 @@ check "a swipe from the edge opens Guppy's quick settings" until_ 10 own_panel
 shot 03-quick; sh_ input keyevent HOME; check "home closes them" until_ 10 no_panel
 sh_ input tap 1900 10; check "a touch on the status bar opens them too" until_ 10 own_panel
 sh_ input keyevent BACK; check "back closes them" until_ 10 no_panel
+sh_ input swipe 400 3 400 900 300; check "the left half opens the notifications" until_ 10 own_panel
+shot 03-notices; sh_ input tap 1900 1400; check "a touch beside them closes them" until_ 10 no_panel
 swipe_up; check "a swipe up shows all apps" until_ 10 all_apps
 shot 03-all-apps; sh_ input keyevent HOME; check "home closes them" until_ 10 no_all_apps
 no_keyboard() { [ -z "$(sh_ "dumpsys input_method | grep -m1 mInputShown=true")" ]; }
@@ -389,11 +392,20 @@ if [ -n "$at" ]; then
     sh_ input keyevent HOME; for n in 1 2 3; do shot 03-motion-4-close-$n; done; sleep 5
 fi
 speed "${speeds:-0}"; sh_ input keyevent HOME; sleep 1
-# The strip that catches these touches lies nowhere but over the start screen.
+# The strip that catches these touches lies over every app, as long as Android's bar is visible.
 strip() { [ "$(sh_ dumpsys window windows | grep -cE 'Window #[0-9]+ .*Guppy top')" = "$1" ]; }
 check "one strip lies over the start screen" until_ 10 strip 1
-sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null; until_ 20 on_top "$VICTIM"
-check "none over another app" until_ 5 strip 0
+sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null; until_ 20 on_top "$VICTIM"; sleep 2
+check "and over another app" until_ 10 strip 1
+sh_ logcat -b events -c
+sh_ input swipe 1900 3 1900 900 300; check "there Guppy's quick settings come too" until_ 10 own_panel
+shot 03-panel-over-app; sh_ input keyevent BACK; check "back closes them, not the app" until_ 10 no_panel
+check "the app is still in front" on_top "$VICTIM"
+hasnot "and was not paused meanwhile" "$(sh_ logcat -b events -d | grep -E 'wm_on_paused_called' | grep -v goldfish)" 'paused'
+sh_ input swipe 1900 3 1900 900 300; until_ 10 own_panel; sh_ input keyevent HOME; check "home closes both" until_ 10 no_panel
+check "and leads to the start screen" until_ 10 on_top HomeActivity
+sh_ am start -a android.media.action.STILL_IMAGE_CAMERA >/dev/null; sleep 6
+check "none over an app in full screen" until_ 10 strip 0
 sh_ input keyevent HOME; check "it is back" until_ 10 strip 1
 sh_ input keyevent --longpress POWER; sleep 2
 check "none under Android's power menu" until_ 5 strip 0
@@ -402,8 +414,9 @@ sh_ input keyevent BACK; sleep 1; sh_ input keyevent HOME
 check "it is back when that has gone" until_ 20 strip 1
 do_ lock >/dev/null; until_ 20 on_top HomeActivity; check "none over the lock page" until_ 10 strip 0
 do_ unlock >/dev/null; check "it is back after the lock page" until_ 15 strip 1
-do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null; check "none in the kiosk" until_ 15 strip 0
-do_ kiosk_end >/dev/null; check "it is back after the kiosk" until_ 15 strip 1
+do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null; until_ 20 on_top "$VICTIM"; check "also with only certain apps" until_ 15 strip 1
+sh_ input swipe 1900 3 1900 900 300; check "and the quick settings" until_ 10 own_panel; shot 03-panel-kiosk; sh_ input keyevent BACK
+do_ kiosk_end >/dev/null; check "and after that" until_ 15 strip 1
 crash; check "the start screen comes back after a crash" until_ 60 again
 do_ desktop --ez on false >/dev/null; check "and one strip with it" until_ 15 strip 1
 do_ admin >/dev/null

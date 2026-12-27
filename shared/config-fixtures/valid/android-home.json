@@ -2,7 +2,7 @@
   "version": 1,
   "home": {
     "dock": ["com.android.chrome", "https://anton.app/"],
-    "grid": [
+    "pages": [[
       "org.localsend.localsend_app",
       "https://lernsax.example.org/start?school=1",
       {
@@ -13,11 +13,12 @@
         "folder": "Bücher & mehr 📚",
         "items": ["org.kiwix.kiwixmobile"]
       }
-    ],
+    ]],
     "all_apps": true
   },
   "app_sets": [
     { "name": "Klassenarbeit", "items": ["org.geogebra.android", "https://mathe.example.org"] },
-    { "name": "Lesezeit", "items": ["org.kiwix.kiwixmobile", "https://mathe.example.org/"] }
+    { "name": "Lesezeit", "items": ["org.kiwix.kiwixmobile", "https://mathe.example.org/"] },
+    { "name": "Nur Übungsseiten", "items": ["https://anton.app/", "https://mathe.example.org"] }
   ]
 }

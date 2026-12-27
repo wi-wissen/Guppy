@@ -272,12 +272,12 @@ class LauncherTest {
 
     private val layout = HomeLayout(
         dock = listOf(app("Kiwix"), "https://LernSax.example.org/"),
-        grid = listOf(
+        pages = listOf(listOf(
             HomeEntry.Folder("Physik und Medien", listOf(app("phyphox"), app("VLC"), "org.example.not.here", app("Wikipedia"), "https://schulwebsite.example.org", app("LocalSend"))),
             HomeEntry.Item(app("AnkiDroid")),
             HomeEntry.Folder("Nichts davon ist hier", listOf("org.example.not.here")),
             HomeEntry.Item("https://nowhere.example.org"),
-        ),
+        )),
     )
     private val school = start.copy(home = layout)
 
@@ -346,7 +346,7 @@ class LauncherTest {
     @Test
     fun `a full folder has pages`() {
         val all = many.apps.map { it.id }
-        live(many.copy(home = HomeLayout(grid = listOf(HomeEntry.Folder("Alles", all)))))
+        live(many.copy(home = HomeLayout(pages = listOf(listOf(HomeEntry.Folder("Alles", all))))))
         compose.onNodeWithText("Alles").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Anton").assertIsDisplayed()

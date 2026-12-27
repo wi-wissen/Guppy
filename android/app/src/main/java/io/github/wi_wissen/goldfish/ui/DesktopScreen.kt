@@ -196,7 +196,7 @@ private fun StartMenu(state: StartState, actions: StartActions, modifier: Modifi
     var inside by remember { mutableStateOf<HomeEntry.Folder?>(null) }
     val all = state.inOrder()
     val home = state.home
-    val folders = home?.grid.orEmpty().filterIsInstance<HomeEntry.Folder>()
+    val folders = home?.entries.orEmpty().filterIsInstance<HomeEntry.Folder>()
     fun List<Pair<StartTile, Boolean>>.of(items: List<String>) = items.mapNotNull { item -> find { WebAddress.key(it.first.id) == WebAddress.key(item) } }
     val folder = inside
     val inFolders = folders.flatMap { it.items }.mapTo(HashSet(), WebAddress::key)
