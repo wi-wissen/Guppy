@@ -15,10 +15,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          gh run download 52124548541 --repo wi-wissen/goldfish-os --name vm-secrets-test-fast --dir out
-          ls -l out
-          echo "== device"; tr -d '\r' < out/serial-device.log | tail -60 | cut -c1-220
-          echo "== server"; tr -d '\r' < out/serial-server.log | tail -5 | cut -c1-200
-          cat out/*swtpm* 2>/dev/null | tail -20
+          gh run download 52124992126 --repo "$GITHUB_REPOSITORY" --name emulator-36-1 --dir out
+          ls out | tr '\n' ' '
+          echo; echo "== anr"; cat out/logcat-*.txt | sort -u -k2,6 | grep -aE "ANR in|Load:|CPU usage|TOTAL|% [0-9]+/|Reason:|Skipped [0-9]+ frames|Slow (dispatch|delivery)|Long monitor|Davey|classroom|mdns|libsigchain|Wrote stack" | awk '$2>="15:17:30" && $2<"15:19:10"' | cut -c1-260 | tail -120
+          for f in $(find out -iname "*anr*" -o -iname "*trace*" | head -5); do echo "== $f"; grep -n '"main"' -A45 "$f" | head -80; done
         env:
           GH_TOKEN: ${{ github.token }}
