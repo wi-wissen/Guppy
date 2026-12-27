@@ -41,7 +41,7 @@ class E2eReceiver : BroadcastReceiver() {
             "keep_usb" -> prefs(graph.context).edit().putBoolean("keep_usb", true).commit()
             "state" -> return state(graph)
             "open_usb" -> return graph.policies.openUsb().toString() // stays open when the app starts again
-            "recorded" -> return graph.capture.last?.let { frame -> // in eighths, as screen.py writes down what arrives
+            "last_picture" -> return graph.capture.last?.let { frame -> // in eighths, as screen.py writes down what arrives
                 listOf(1, 4, 7).flatMap { x -> listOf(1, 4, 7).map { y -> x to y } }.joinToString { (x, y) ->
                     "$x,$y=%06x".format(frame.pixels[frame.height * y / 8 * frame.width + frame.width * x / 8] and 0xffffff)
                 }
@@ -114,6 +114,9 @@ class E2eReceiver : BroadcastReceiver() {
             .put("lock_task", lockTask)
             .put("failed_logins", graph.state.failedLogins)
             .put("locked_page", graph.kiosk.screen.value.held)
+            .put("new_session", graph.newSession.value)
+            .put("recording", graph.capture.isRunning)
+            .put("recorded", graph.capture.received)
             .put("sent", E2eFieldActivity.sent)
             .put("clicks", E2eFieldActivity.clicks)
             .put("holds", E2eFieldActivity.holds)

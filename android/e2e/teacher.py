@@ -212,21 +212,16 @@ if check("the picture arrives", until(lambda: shown().get("pictures", 0) > 0, 30
         return all(close(own_screen.at(own_screen.width * int(x) // 8, own_screen.height * int(y) // 8), there["at"][f"{x},{y}"], 24)
                    for x in (1, 4, 7) for y in (1, 4, 7))
     check("and it is the tablet's screen", until(same, 15), shown())
+    check("the page stays in front", on_top("TeacherActivity"), shell("dumpsys activity activities | grep ResumedActivity"))
     pictures = shown()["pictures"]
-    shell("input keyevent HOME")
+    shell("am start -a android.settings.SETTINGS")
+    check("another app opens", until(lambda: on_top("settings")))
+    # "How many" as well: the newest picture must be one from after the change.
     if not check("also outside the app", until(lambda: shown()["pictures"] > pictures and same(), 15), (pictures, shown())):
-        # Where does the newest picture stay: at Android, at the recording, or on the way?
         now = Picture()
         print("on the screen: " + ", ".join(f"{x},{y}=" + "%02x%02x%02x" % now.at(now.width * x // 8, now.height * y // 8)
                                             for x in (1, 4, 7) for y in (1, 4, 7)))
-        print("recorded:      " + hook("recorded"))
-        shot("teacher-5-stands-still")
-        shell("cmd statusbar expand-notifications")
-        time.sleep(4)
-        print("after another change:", shown(), hook("recorded"))
-        shell("cmd statusbar collapse")
-        print(shell("dumpsys activity activities | grep ResumedActivity; dumpsys media_projection; "
-                    f"logcat -d -v time --pid=$(pidof {APP}) | tail -30"), log_of_device())
+        print("recorded:      " + hook("last_picture"))
     shot("teacher-5-showing")
     shell("input keyevent HOME")
     tap("Classroom")
