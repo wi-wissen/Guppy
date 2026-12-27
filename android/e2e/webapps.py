@@ -372,8 +372,12 @@ def upload(name):
     if not sees("aufgabe.txt", seconds=8):
         tap("Show roots")
         tap("Downloads")
+    # As a finger, through the app's own remote control: "input tap" of Android 11 names no tool, and this dialog
+    # listens to fingers only.
     for _ in range(4):  # the list may still be moving
-        tap("aufgabe.txt")
+        row = tablet.find("aufgabe.txt")
+        if row:
+            shell(f"am broadcast -n {APP}/.E2eWebReceiver --ei x {row.x} --ei y {row.y}")
         if until(lambda: on_top(WINDOW), 6):
             break
     forget()
