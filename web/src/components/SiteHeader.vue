@@ -3,10 +3,12 @@ import { defineComponent, type PropType } from "vue";
 import mark from "../assets/mark-dark.svg";
 import { type Language, rememberLanguage } from "../i18n";
 
+export type PageName = "home" | "install" | "qr";
+
 /** The app bar, always on navy as on the site of Goldfish OS. */
 export default defineComponent({
   name: "SiteHeader",
-  props: { page: { type: String as PropType<"home" | "install">, required: true } },
+  props: { page: { type: String as PropType<PageName>, required: true } },
   data: () => ({ mark }),
   computed: {
     /** The way from this page to the start page of its language. */
@@ -15,7 +17,7 @@ export default defineComponent({
     },
     languages(): { code: Language; name: string; href: string }[] {
       const root = `${this.home}${this.$lang === "de" ? "../" : ""}`;
-      const page = this.page === "home" ? "" : "install/";
+      const page = this.page === "home" ? "" : `${this.page}/`;
       return [
         { code: "en", name: "English", href: `${root}${page}` || "./" },
         { code: "de", name: "Deutsch", href: `${root}de/${page}` },
