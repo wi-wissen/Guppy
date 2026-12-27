@@ -165,16 +165,20 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `quick_settings` | `"closed"` (default) or `"open"`: Android's notifications and quick settings on pupil tablets. Teacher tablets always have them |
 | `home.dock` | at most 4 items. "Klassenraum" and "Meine Dateien" stand in front of them by themselves |
 | `home.grid` | at most 200 items or folders, in the order of the screen; pages fill by themselves |
-| `home.grid[].folder`, `.items` | name of the folder, and 1 to 60 items; no folder in a folder |
+| `home.grid[].folder`, `.items` | name of the folder, and 1 to 200 items; no folder in a folder |
 | `home.all_apps` | `true` (default) or `false`: on pupil tablets nothing but `dock` and `grid` can be opened, so they must not both be empty. A bookmark in them keeps the browser open |
-| `app_sets` | at most 20 sets for a teacher to choose from |
-| `app_sets[].name`, `.items` | name of the set, and 1 to 60 items |
+| `app_sets` | at most 100 sets for a teacher to choose from |
+| `app_sets[].name`, `.items` | name of the set, and 1 to 200 items |
 
 An item is an application ID as in `kiosk.packages`, or the address of a bookmark: `http://` or `https://`, without a user
 name; `https://Anton.app` and `https://anton.app/` are the same. In `home` an item stands once, in the dock, the grid
 or one folder; in a set once, but in as many sets as the school likes. Names have at most 40 characters in one line and
 occur once, whatever their capitals. What is not installed, not allowed or no bookmark is no error: the tablet leaves it
 out, and "Geräte-Einrichtung" names it. Without `home` Guppy arranges the start screen itself.
+
+The dock has room for 4 on the screen. The other numbers have no technical reason, they only guard against broken files.
+What counts in the end is the size of the file, 256 KiB: enough for 100 sets of 60 apps and 200 apps on the start
+screen.
 
 ```json
 {

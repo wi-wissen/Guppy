@@ -1932,8 +1932,8 @@
         {
           "line": 6,
           "code": "value",
-          "en": "\"items\" can have at most 60 entries.",
-          "de": "\"items\" kann höchstens 60 Einträge haben."
+          "en": "\"items\" can have at most 200 entries.",
+          "de": "\"items\" kann höchstens 200 Einträge haben."
         },
         {
           "line": 5,
@@ -1944,14 +1944,14 @@
         {
           "line": 10,
           "code": "value",
-          "en": "\"app_sets\" can have at most 20 entries.",
-          "de": "\"app_sets\" kann höchstens 20 Einträge haben."
+          "en": "\"app_sets\" can have at most 100 entries.",
+          "de": "\"app_sets\" kann höchstens 100 Einträge haben."
         },
         {
           "line": 11,
           "code": "value",
-          "en": "\"items\" can have at most 60 entries.",
-          "de": "\"items\" kann höchstens 60 Einträge haben."
+          "en": "\"items\" can have at most 200 entries.",
+          "de": "\"items\" kann höchstens 200 Einträge haben."
         }
       ],
       "goldfish": "none"
