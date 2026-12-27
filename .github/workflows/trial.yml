@@ -15,8 +15,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          gh run download 52105313045 --repo "$GITHUB_REPOSITORY" --name emulator-30-5 --dir out
-          echo "=== live"; cat out/logcat-live.txt | cut -c1-250
-          echo "=== window"; awk '$2>="12:11:20" && $2<"12:12:26"' out/logcat-end.txt | grep -E "wifi|Wifi|WIFI|Guppy|goldfish|ConnectivityService|NetworkMonitor|IpClient|Dhcp|netd|DnsResolver|wpa|IpReach|Validat" | grep -v KeyStore | cut -c1-330 | head -400
+          for n in 5 1 2 3 4; do
+            gh run download 52105313045 --repo "$GITHUB_REPOSITORY" --name emulator-30-$n --dir out$n || continue
+            echo "=== run $n"
+            grep -hE "NetworkMonitor/[0-9]+: (isCaptive|PROBE_DNS .*FAIL|PROBE_HTTP )|Switching to new default|(WIFI|CELLULAR)\] validation|internet block has|\] (dis)?connected|EVENT_NETWORK_INFO|CTRL-EVENT|Lingering" out$n/logcat-end.txt | cut -c1-190 | tail -90
+          done
         env:
           GH_TOKEN: ${{ github.token }}
