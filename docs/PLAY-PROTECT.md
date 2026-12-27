@@ -65,3 +65,97 @@ devices and the server of their own school.
 We are glad to answer questions and to change what does not meet your requirements.
 
 `[name]`
+
+---
+
+# Android developer verification
+
+A second gate of Google, independent of the request above: Android checks at every installation whether a verified
+person or organisation has registered the app, that is its package name and signing key. It concerns Guppy itself **and
+every app that Guppy installs from F-Droid or a fixed address**. As of 27 December 2026.
+
+| Mark | Meaning |
+| --- | --- |
+| **[G]** | read on Google's pages |
+| **[S]** | read only through a search engine; the page is not reachable from the development environment |
+| **[C]** | read in the program code of Android 17 (`services.jar` of the emulator image 37.0, revision 8) |
+| **[?]** | open or a guess |
+
+## What is certain
+
+- **When:** since 30 September 2026 for seven app stores in Brazil, Indonesia, Singapore and Thailand. The worldwide start
+  is **January 2027**, first with the same seven stores, then "to all countries to cover all installation sources … over
+  several months" **[G]** ([Google's blog, 19 November 2026](https://developer.android.com/blog/posts/android-developer-verification-2027)).
+  No date for Germany or for apps outside the stores is named.
+- **Without registration** an app can then be installed *and updated* only over ADB or after the "advanced flow", which
+  a person starts in the developer options and which takes a restart and 24 hours **[G]**
+  ([questions and answers](https://developer.android.com/developer-verification/guides/faq)). Neither suits a room of tablets.
+- **ADB is exempt [G].** So the first installation of Guppy over USB stays possible.
+- **Managed devices:** "Apps distributed through your organization store, on managed devices, won't need to complete the
+  verification requirements since your IT admin has vetted them." Google recommends registering them all the same **[G]**.
+- A device counts as managed if it is "enrolled in Android Enterprise management, including fully managed" through an EMM
+  or MDM; private apps there are "currently exempt" **[S]** ([help page](https://support.google.com/googleplay/work/answer/17266330)).
+- Google's community announcement distinguishes: apps installed by the DPC of an EMM are exempt "indefinitely", other
+  apps on fully managed devices until September 2027 **[S]**
+  ([announcement](https://www.androidenterprise.community/product-updates/google-play-update-new-layer-of-security-coming-in-2026-19)).
+
+## What is open: does Guppy count as such a DPC?
+
+**Android itself makes no exception for a device owner [C].** When an app is installed, `PackageInstallerSession` asks the
+verifier if one is set up. The verifier is told package name, signature, the policy and whether the installation comes over
+ADB, but not that the installer is the device owner. The same class does know device owners in another place, where it
+decides whether an installation needs a question. The only exceptions in this part of the code are for updates of the
+verifier itself.
+
+So the decision lies with Google's app `com.google.android.verifier`. It could find out by itself whether the
+tablet is managed. Whether it does, and whether it then accepts any device owner or only approved ones, is not known **[?]**.
+
+| Way | State |
+| --- | --- |
+| Guppy over USB | exempt as an ADB installation **[G]** |
+| Guppy's APK loaded by Android's assistant from the QR code or Knox | open **[?]**; besides, Google's list of approved DPCs applies there, see above |
+| Guppy updates itself with `PackageInstaller` | open **[?]** |
+| Guppy installs apps from F-Droid or a fixed address | open **[?]** |
+
+In Google's community somebody asked exactly this, for a device owner set over ADB that updates itself. The only answer
+found is from another member, not from Google: do not count on the exemption, register the app **[S]**
+([thread](https://www.androidenterprise.community/android-enterprise-general-discussions-3/clarification-on-android-developer-verification-exemption-for-adb-provisioned-device-owner-devices-and-self-updates-via-packageinstaller-3221)).
+
+## What Guppy needs
+
+Plan as if there were no exemption. **Only the maintainer can do this, before the first stable release:**
+
+1. Create an account in the [Android Developer Console](https://developer.android.com/developer-verification/guides) for
+   *full distribution*. It costs 25 US dollars and the identity is verified, for an organisation also with a D-U-N-S number, which
+   can take up to 28 days **[G]**.
+   The free account for students and hobbyists reaches 50 devices, each of which has to be authorised: too few
+   for schools **[G]**.
+2. Register the package name `io.github.wi_wissen.goldfish` with the fingerprint from `android/signer.sha256`, the
+   file that is made together with the key. The key must be the
+   final one ([RELEASING.md](RELEASING.md)).
+3. Add the question to the request above: *does an open-source DPC that installs apps with `PackageInstaller` as device owner
+   count as exempt?*
+
+## What the apps of the schools need
+
+Registering is up to the developer of each app; neither the school nor Guppy can do it.
+
+- **From a fixed address (GitHub and others):** the developer registers package name and key.
+- **From F-Droid:** if F-Droid distributes the app with the developer's key, the same. If F-Droid signs it with its own key,
+  the developer has to add that key as well **[G]**
+  ([guide](https://developer.android.com/developer-verification/guides/open-source-app-registration)). F-Droid rejects the
+  procedure and advises developers against registering **[S]**
+  ([open letter](https://f-droid.org/en/2026/02/24/open-letter-opposing-developer-verification.html)). So part of the F-Droid apps will probably stay
+  unregistered **[?]**.
+- **If there is no exemption,** such apps can no longer be installed or updated by Guppy once the check covers all sources. What is
+  installed stays **[?]**. A way out would be installing over USB, or managed Google Play, which Guppy does not support.
+
+## How to test it
+
+1. **What Guppy does when Android refuses** (emulator, Android 16 QPR2 or later, possible now). Android has a command for it:
+   `adb shell pm set-developer-verification-result <package> 1 2` makes the next check of this package fail. Then let
+   Guppy install the app from `android.json`. Expected: "Android refused the installation" at this app, and the
+   other apps go on. Guppy does not name the cause yet; that would be a small addition. The emulator tests run on Android 11 and 16, which do not have the command yet.
+2. **Whether Google exempts Guppy** (real, certified tablet only, once the check applies to all sources in its country). Install the same
+   unregistered app three times: by hand without Guppy, by Guppy after the USB setup, by Guppy after the QR setup. If the first
+   is refused and the others are not, the exemption holds. Repeat it with an update of an installed app.
