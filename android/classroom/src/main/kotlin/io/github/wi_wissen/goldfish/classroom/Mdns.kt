@@ -293,9 +293,23 @@ internal class Announcer(
     }
 }
 
+/** A service as it is announced: its name, TXT record, address and port. */
+internal data class Found(val name: String, val text: Map<String, String>, val address: InetAddress, val port: Int)
+
 /** Finds the pupil devices. The callbacks come on one background thread. */
-internal class Finder(
-    private val found: (Announced) -> Unit, private val lost: (String) -> Unit, loopback: Boolean = false,
+internal fun Finder(found: (Announced) -> Unit, lost: (String) -> Unit, loopback: Boolean = false): ServiceFinder =
+    ServiceFinder(Mdns.SERVICE, DEVICE_NAME::matches, { service ->
+        val room = service.text["room"].orEmpty().lowercase()
+        val seat = service.text["seat"].orEmpty().lowercase()
+        if (SHORT_NAME.matches(room) && SHORT_NAME.matches(seat)) {
+            found(Announced(service.name, room, seat, cleanText(service.text["boot"], 32), service.address, service.port))
+        }
+    }, lost, loopback)
+
+/** Finds the services of the type [type] whose names [accept] takes. */
+internal class ServiceFinder(
+    private val type: List<String>, private val accept: (String) -> Boolean, private val found: (Found) -> Unit,
+    private val lost: (String) -> Unit, loopback: Boolean = false,
 ) : Mdns("classroom-finder", loopback) {
     private class Entry {
         var seen = false
@@ -303,7 +317,7 @@ internal class Finder(
         var service: Service? = null
         var text: Text? = null
         var asked = 0
-        var reported: Announced? = null
+        var reported: Found? = null
         /** The next complete description is reported, also without a change. */
         var wanted = false
     }
@@ -324,8 +338,8 @@ internal class Finder(
         expire()
         val now = now()
         val known = entries.filterValues { it.seen && it.expires - now > LONG / 2 }.keys.take(MAX_KNOWN)
-            .map { Record(SERVICE, DnsMessage.PTR, Pointer(listOf(it) + SERVICE), (entries.getValue(it).expires - now).toInt()) }
-        send { DnsMessage(questions = listOf(Question(SERVICE, DnsMessage.PTR)), answers = known) }
+            .map { Record(type, DnsMessage.PTR, Pointer(listOf(it) + type), (entries.getValue(it).expires - now).toInt()) }
+        send { DnsMessage(questions = listOf(Question(type, DnsMessage.PTR)), answers = known) }
         later(next) { ask(round, minOf(next * 3, MAX_INTERVAL)) }
     }
 
@@ -350,7 +364,7 @@ internal class Finder(
 
     private fun details(name: String, entry: Entry) {
         if (entry.asked++ >= 3) return
-        val questions = arrayListOf(Question(listOf(name) + SERVICE, DnsMessage.SRV), Question(listOf(name) + SERVICE, DnsMessage.TXT))
+        val questions = arrayListOf(Question(listOf(name) + type, DnsMessage.SRV), Question(listOf(name) + type, DnsMessage.TXT))
         entry.service?.let { questions += Question(it.host, DnsMessage.A) }
         send { DnsMessage(questions = questions) }
         later(1000) { if (entries[name] === entry && (entry.wanted || entry.reported == null)) details(name, entry) }
@@ -361,7 +375,7 @@ internal class Finder(
         val records = message.answers + message.additionals
         val touched = LinkedHashSet<String>()
         for (record in records) when (val data = record.data) {
-            is Pointer -> if (same(record.name, SERVICE)) {
+            is Pointer -> if (same(record.name, type)) {
                 val name = deviceName(data.target) ?: continue
                 if (record.ttl == 0) {
                     remove(name)
@@ -404,19 +418,17 @@ internal class Finder(
             if (entry.asked == 0) details(name, entry)
             return
         }
-        val room = text["room"].orEmpty().lowercase()
-        val seat = text["seat"].orEmpty().lowercase()
-        if (service.port !in 1..65535 || !SHORT_NAME.matches(room) || !SHORT_NAME.matches(seat)) return
-        val device = Announced(name, room, seat, cleanText(text["boot"], 32), address, service.port)
+        if (service.port !in 1..65535) return
+        val device = Found(name, text, address, service.port)
         if (device == entry.reported && !entry.wanted) return
         entry.reported = device
         entry.wanted = false
         found(device)
     }
 
-    /** The device's name if [instance] is one of our service type; other names could not be in a host certificate. */
+    /** The name if [instance] is one of this service type that counts. */
     private fun deviceName(instance: List<String>): String? =
-        instance.firstOrNull()?.takeIf { instance.size == 4 && same(instance.drop(1), SERVICE) && DEVICE_NAME.matches(it) }
+        instance.firstOrNull()?.takeIf { instance.size == type.size + 1 && same(instance.drop(1), type) && accept(it) }
 
     private fun now() = System.nanoTime() / 1_000_000_000L
 
