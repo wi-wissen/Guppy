@@ -164,6 +164,10 @@ test("allows notifications per app, off for every app at first", async ({ page }
   expect(await save(page)).toEqual({ ...APPS, apps: APPS.apps.map((it) => (it.package === "org.krita" ? { ...it, notifications: true } : it)) });
   await page.getByTestId("undo").click();
   await expect(page.getByTestId("notifications").getByLabel("Krita")).not.toBeChecked();
+  await expect(page.getByTestId("notifications")).not.toContainText("only while it is open");
+  await page.getByTestId("files").setInputFiles([json("android.json", { version: 1, apps: [{ package: "org.localsend.localsend_app", source: "fdroid" }] })]);
+  await expect(page.getByTestId("notifications").getByLabel(/LocalSend/)).toHaveCount(1);
+  await expect(page.getByTestId("notifications")).toContainText("Receives only while it is open.");
 });
 
 test("takes another app by its ID, and refuses what is none", async ({ page }) => {

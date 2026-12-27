@@ -606,7 +606,7 @@ export default defineComponent({
           <label v-for="it in listed" :key="it.id" class="flex min-h-12 min-w-0 cursor-pointer items-center gap-3">
             <input type="checkbox" class="size-5 shrink-0 accent-primary" :checked="layout.notifying.includes(it.id)" :disabled="still" @change="setNotifying(it.id, $event)">
             <TilePicture :items="[{ item: it.id, label: it.label }]" small />
-            <span class="min-w-0 truncate">{{ it.label }}</span>
+            <span class="min-w-0"><span class="block truncate">{{ it.label }}</span><span v-if="it.id === 'org.localsend.localsend_app'" class="block text-xs text-on-surface-variant">{{ $t.layout.localSendHint }}</span></span>
           </label>
         </div>
       </fieldset>
