@@ -79,6 +79,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.github.wi_wissen.goldfish.R
@@ -138,7 +139,6 @@ fun StartScreen(state: StartState, actions: StartActions) {
         Column(Modifier.fillMaxSize()) {
             Head(state, actions) { asking = true }
             if (state.lockMissing) LockMissing(actions.setLock, Modifier.windowInsetsPadding(sides))
-            if (state.classroom) ClassroomButton(actions.classroom, Modifier.windowInsetsPadding(sides))
             Places(state, actions, Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)))
         }
     }
@@ -165,9 +165,10 @@ private fun veil(state: StartState, strength: (Ink) -> Float): Color {
 @Composable
 private fun Head(state: StartState, actions: StartActions, reset: () -> Unit) {
     val color = inkColor(state)
-    val veil = veil(state, Ink::head)
     // Large text on a narrow screen: the clock goes below the name.
     val stacked = LocalDensity.current.fontScale > 1.3f && LocalWindowInfo.current.containerDpSize.width < 840.dp
+    // It then reaches down to where the picture has its subject, which steps back.
+    val veil = veil(state) { if (stacked) maxOf(it.head, 0.6f) else it.head }
     val clock: @Composable () -> Unit = {
         Text(state.time, color = color, style = MaterialTheme.typography.displayMediumEmphasized)
         Text(state.date, color = color, style = MaterialTheme.typography.titleMedium)
@@ -215,7 +216,8 @@ private fun More(state: StartState, actions: StartActions, color: Color, reset: 
         IconButton({ open = true }, IconButtonDefaults.shapes(), Modifier.size(56.dp).semantics { contentDescription = label }) {
             Icon(Icons.Filled.Settings, null, Modifier.size(28.dp), tint = color)
         }
-        DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) {
+        // Below the head, so that clock and date stay visible.
+        DropdownMenu(open, { open = false }, offset = DpOffset(0.dp, 24.dp), shape = MaterialTheme.shapes.large) {
             @Composable
             fun entry(icon: Painter, text: Int, onClick: () -> Unit) = DropdownMenuItem(
                 text = { Text(stringResource(text), style = MaterialTheme.typography.bodyLarge) },
@@ -260,27 +262,15 @@ private fun LockMissing(onSet: () -> Unit, modifier: Modifier) {
     }
 }
 
-/** The most important thing on a teacher tablet. */
-@Composable
-private fun ClassroomButton(onClick: () -> Unit, modifier: Modifier) {
-    Button(
-        onClick,
-        ButtonDefaults.shapesFor(ButtonDefaults.MediumContainerHeight),
-        modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp).heightIn(min = 72.dp),
-        contentPadding = PaddingValues(horizontal = 32.dp, vertical = 12.dp),
-    ) {
-        Icon(painterResource(R.drawable.ic_apps), null, Modifier.size(32.dp))
-        Text(stringResource(R.string.classroom), Modifier.padding(start = 16.dp), style = MaterialTheme.typography.titleLargeEmphasized)
-    }
-}
-
 /** One icon: an app, a page of the school, or "Meine Dateien". */
 private class Place(val label: String, val picture: ImageBitmap?, val symbol: Int, val open: () -> Unit)
 
 @Composable
 private fun Places(state: StartState, actions: StartActions, modifier: Modifier) {
     val files = stringResource(R.string.files_title)
+    val classroom = stringResource(R.string.classroom)
     val places = buildList {
+        if (state.classroom) add(Place(classroom, null, R.drawable.ic_tablet, actions.classroom))
         if (state.files) add(Place(files, null, R.drawable.ic_folder, actions.files))
         state.apps.forEach { add(Place(it.label, it.icon, R.drawable.ic_apps) { actions.openApp(it.id) }) }
         state.bookmarks.forEach { add(Place(it.label, it.icon, R.drawable.ic_web) { actions.openPage(it.id) }) }
@@ -288,7 +278,10 @@ private fun Places(state: StartState, actions: StartActions, modifier: Modifier)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val lines = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() } * 2
-            val columns = (maxWidth / 136.dp).toInt().coerceIn(2, 8)
+            val most = (maxWidth / 136.dp).toInt().coerceIn(2, 8)
+            // Rows of the same length: nine icons stand as 5 and 4, not as 8 and a lonely one.
+            val needed = (places.size + most - 1) / most
+            val columns = if (needed < 2) most else (places.size + needed - 1) / needed
             val rows = ((maxHeight - DOTS) / (ICON + lines + 32.dp)).toInt().coerceAtLeast(1)
             val pages = places.chunked(columns * rows)
             val pager = rememberPagerState { pages.size }
