@@ -9,8 +9,11 @@ const isHome = document.body.dataset.page === "home";
 if (language === "en" && isHome && prefersGerman()) {
   location.replace(`de/${location.hash}`);
 } else {
-  // The installer brings the whole ADB library: loaded only where it is needed.
-  const app = createApp(isHome ? HomePage : defineAsyncComponent(() => import("./pages/InstallPage.vue")));
+  // The installer brings the whole ADB library: each page loads only what it needs.
+  const app = createApp(
+    isHome ? HomePage
+      : document.body.dataset.page === "qr" ? defineAsyncComponent(() => import("./pages/QrPage.vue"))
+        : defineAsyncComponent(() => import("./pages/InstallPage.vue")));
   installTexts(app, language);
   app.mount("#app");
 }

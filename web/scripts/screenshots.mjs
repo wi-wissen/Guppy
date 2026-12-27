@@ -33,15 +33,29 @@ const shots = [
     await start(page);
     await page.getByTestId("failure").waitFor();
   } },
+  { name: "qr", path: "de/qr/", release: true, async act(page) {
+    await page.locator("#room").fill("r204");
+    await page.getByTestId("files").setInputFiles([
+      ["admin.json", { version: 1, password: "demo-password" }],
+      ["network.json", { version: 1, wifi: { ssid: "Schule", password: "demo-password" } }],
+      ["android.json", { version: 1, apps: [{ package: "org.localsend.localsend_app", source: "fdroid" }] }],
+    ].map(([name, data]) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) })));
+    await page.getByTestId("make").click();
+    await page.getByTestId("qr").waitFor();
+  } },
 ];
 
 const server = await preview({ root, preview: { host: "127.0.0.1", port: 4174, strictPort: true }, logLevel: "error" });
 const browser = await chromium.launch({ channel: process.env.GITHUB_ACTIONS ? "chrome" : undefined });
 try {
   await mkdir(target, { recursive: true });
-  await Promise.all(shots.map(async ({ name, path, options = {}, act, visible }) => {
+  await Promise.all(shots.map(async ({ name, path, options = {}, act, visible, release }) => {
     const context = await browser.newContext({ locale: "de-DE", viewport: { width: 1280, height: 860 }, ...options });
     const page = await context.newPage();
+    if (release) {
+      const app = { version: "1.0.0", file: "guppy-1.0.0.apk", size: 1, sha256: "0".repeat(64) };
+      await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { stable: app, signer: "ab".repeat(32) } }));
+    }
     await page.goto(base + path);
     await page.getByRole("heading", { level: 1 }).waitFor();
     await page.evaluate(() => document.fonts.ready);

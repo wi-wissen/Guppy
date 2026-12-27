@@ -56,6 +56,22 @@ every other problem is `invalid_file`; `file`, `line`, `en`, `de` are copied as 
 
 An unknown file name gives `Invalid` with `UNKNOWN_FILE`.
 
+## QR setup
+
+```kotlin
+when (val result = QrSetup.open(extras.getString("guppy"), typedCode)) {   // about a second: not on the main thread
+    is QrSetup.Result.Opened -> {
+        val setup = result.setup                       // room, role, files (admin.json, network.json, …)
+        val files = setup.files + (ConfigFile.DEVICE to setup.deviceFile(typedNumber))
+        GoldfishConfig.parsePackage(files)             // checks it like a finish over USB
+    }
+    QrSetup.Result.WrongCode -> …                      // let the person type it again
+    QrSetup.Result.Unreadable -> …                     // the app is older than the QR code
+}
+```
+
+The format is in `docs/SETUP-PROTOCOL.md`. `AccountLook` reads `.goldfish.json`, see `android/drives/API.md`.
+
 ## Models
 
 ```kotlin

@@ -1,0 +1,14 @@
+{
+  "room": "r204",
+  "role": "teacher",
+  "files": {
+    "admin.json": "{\n  \"version\": 1,\n  \"password\": \"example-secret\"\n}\n",
+    "network.json": "{\n  \"version\": 1,\n  \"wifi\": {\n    \"ssid\": \"Schule\",\n    \"password\": \"example-wifi\"\n  }\n}\n",
+    "classroom.json": "{\n  \"version\": 1,\n  \"private_key\": \"-----BEGIN OPENSSH PRIVATE KEY-----\\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\\nQyNTUxOQAAACD27MIj3cju8BAgShMtU3gL5EWbtRrrAFlx4pCA4e4snwAAAJip7nn6qe55\\n+gAAAAtzc2gtZWQyNTUxOQAAACD27MIj3cju8BAgShMtU3gL5EWbtRrrAFlx4pCA4e4snw\\nAAAEB9oda/QD3wVp9x0JAQKxsBxJc3xAOaMbDbXZrf87dXoPbswiPdyO7wECBKEy1TeAvk\\nRZu1GusAWXHikIDh7iyfAAAAE2d1cHB5LXRlc3Qtb25seS1rZXkBAg==\\n-----END OPENSSH PRIVATE KEY-----\\n\"\n}\n",
+    "netdrives.json": "[\n  {\n    \"name\": \"a\",\n    \"drives\": [\n      {\n        \"name\": \"b\",\n        \"url\": \"smb://c/\"\n      }\n    ]\n  }\n]\n",
+    "server.json": "{\n  \"version\": 1,\n  \"key\": \"ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=\"\n}\n",
+    "android.json": "{\n  \"version\": 1,\n  \"apps\": [\n    {\n      \"package\": \"org.example.a\",\n      \"source\": \"server\",\n      \"signer\": \"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\n    }\n  ]\n}\n"
+  },
+  "code": "TDYNH-YA79X",
+  "sealed": "1.op6fEyPrSXCefUSWF0_mtQ.iS9kjYTeMBe1zFmN.FJmxFnxY7KREAnGs_U_etXBo-wU3qRuBnztXXLk5ORpB1q3A9eQxWsszzEzWlncbENCTCS3A-fIRm0z9d1qXkY-TFeVGF5MmxNAGr0qYOlItw3Sqgy8VciZv-Z-DgPXHOEZt83potfiM6cC-YS2YUxNckXkVPAdQdCMrdVc2-EVfi6ZjGlOLzoH4Yrk2RNhiP3fVjs4JIKOBb8R1xijtdep_iYNCZ7b75NexrDvLDZFTnwwa7Zt1xszkhObRbQ0OI-nA2oojWeYT1WpCENGFPBtCWbgBL-EUkg3J8aqKdBUSuIRLjkidEUX9Q9PB21pJ05qtnQJm54I_FyDQZMaJQjPDeSyAFyjwhjfrdwAPOPopAs3uJML-Mo8VwSMfVcSC0iq0oQcK4a7SUkaAAdbwvdkwp7Vb7mzaq8DerFxMnHmYNCyPmJ2a9CAdvxU1vK4kJojKP7WkcdBjiPvOO7Bi9VVCcuMLToGnzkqOE9490d2PhJxoRmkEahQkcQCpBg69lk_lMBIBNOcuXEdOqW9vJd8j3SoTE6IvIz5mtCDV-pQDyBgC93Jh-NVLE0i8CI3paeRfYJEMkgHbXPoElaXAWfbFZ5P9CymTtRMe2KVSsai4cqGLzJwxDRIjt2BbsfxJts6Rrdsy2_-IYV0uOiEvvvUmAf_awP1cXCEAAaWT4rZjvUXTens4XQrtxtpIbJTD1S9wgywkUloTguU97f6dw0VfCFQd_utuWB_AoQl6ldUfe3FXfdw4P_RZo7RqDGuGSNgw3Q4kfeTY-LD-lx9gLKvwEXG44bAyR_JMgrg9N2JmSBEO0s5WN8DBlekJjyMR"
+}
