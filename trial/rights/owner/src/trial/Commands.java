@@ -81,6 +81,15 @@ public class Commands extends BroadcastReceiver {
                 return "granted " + notes.isNotificationListenerAccessGranted(new ComponentName(c, Notices.class)) + ", runs " + (Notices.instance != null);
             }
             case "alarm": return "exact " + (Build.VERSION.SDK_INT < 31 || c.getSystemService(AlarmManager.class).canScheduleExactAlarms());
+            case "zoom": {
+                if (Zoom.instance == null) return "no service";
+                android.accessibilityservice.AccessibilityService.MagnificationController m = Zoom.instance.getMagnificationController();
+                String said = "";
+                if (i.hasExtra("scale")) said += "scale " + m.setScale(i.getFloatExtra("scale", 1f), false) + " ";
+                if (i.hasExtra("x")) said += "centre " + m.setCenter(i.getFloatExtra("x", 0), i.getFloatExtra("y", 0), false) + " ";
+                Thread.sleep(800);
+                return said + "-> " + m.getScale() + " at " + (int) m.getCenterX() + "," + (int) m.getCenterY();
+            }
             case "battery": return "exempt " + c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName());
         }
         return "?";
