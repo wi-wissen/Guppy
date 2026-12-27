@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish.admin
 
+import android.os.Build
 import android.os.UserManager
 import android.util.Log
 import io.github.wi_wissen.goldfish.config.AndroidConfig
@@ -174,7 +175,10 @@ class PolicyManager(
          * On a phone. Android opens the phone app also in a kiosk, for emergency calls, and those stay possible with these
          * rules (measured on Android 11 and 16). Everything else does not leave the device. Teachers may call.
          */
-        val PUPIL = listOf(UserManager.DISALLOW_OUTGOING_CALLS, UserManager.DISALLOW_SMS)
+        private val NO_CALLS = listOf(UserManager.DISALLOW_OUTGOING_CALLS, UserManager.DISALLOW_SMS)
+
+        /** And no pupil appears on a projector uninvited: Miracast needs Wi-Fi Direct (docs/MIRACAST.md). */
+        val PUPIL = NO_CALLS + if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) listOf(UserManager.DISALLOW_WIFI_DIRECT) else emptyList()
 
         /** Set last, because the installer still talks to the tablet until then. */
         val USB_LOCK = listOf(

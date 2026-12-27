@@ -49,6 +49,7 @@ import io.github.wi_wissen.goldfish.kiosk.keepPupilHeld
 import io.github.wi_wissen.goldfish.reset.NewDay
 import io.github.wi_wissen.goldfish.reset.NewDayReceiver
 import io.github.wi_wissen.goldfish.look.LookController
+import io.github.wi_wissen.goldfish.projector.Projector
 import io.github.wi_wissen.goldfish.reset.MediaList
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
@@ -240,6 +241,7 @@ class AppGraph(
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome() // covers everything, then there is time for the last files
             files.leave()
+            projector.disconnect() // or the next person is on it
             look.forget()
             resetAids()
             desktop.choose(null)
@@ -275,6 +277,7 @@ class AppGraph(
     val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
     val desktop = DesktopController(context, this)
+    val projector = Projector(context, scope, desktop.state)
     val teacher = TeacherController(context, this)
     val server = ServerController(context, this)
     val files = drives?.let { FilesController(context, this, it) } ?: FilesController(context, this)
