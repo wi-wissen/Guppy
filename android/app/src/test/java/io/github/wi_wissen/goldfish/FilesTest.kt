@@ -460,6 +460,7 @@ class FilesTest {
         app.server.beforeWrite = {}
         uploads.retry()
         until("by hand it goes on at once") { unsaved == Unsaved() }
+        until("the round of tries has ended") { connectivity.networkCallbacks.isEmpty() }
 
         tries.set(0)
         uploads.firstPauseMs = 60_000
