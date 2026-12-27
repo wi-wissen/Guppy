@@ -116,11 +116,13 @@ class ScreenshotTest {
             R.string.rule_usb, R.string.rule_install, R.string.rule_uninstall,
         ).map { it to true },
         recovery = FactoryResetProtection.NO_ACCOUNTS,
+        settingsGaps = emptyList(),
         server = ServerView("r12-01", "ABCD EFGH IJKL MNOP"),
         lastReset = "28.12.2026, 07:52" to null,
         test = mapOf(
             TestItem.DEVICE_OWNER to TestResult(TestVerdict.OK), TestItem.CAPTURE to TestResult(TestVerdict.OK),
-            TestItem.ACCESSIBILITY to TestResult(TestVerdict.OK), TestItem.CLEAR_APPS to TestResult(TestVerdict.FAILED, "com.example.notes"),
+            TestItem.ACCESSIBILITY to TestResult(TestVerdict.OK), TestItem.SETTINGS to TestResult(TestVerdict.OK),
+            TestItem.CLEAR_APPS to TestResult(TestVerdict.FAILED, "com.example.notes"),
             TestItem.DESKTOP to TestResult(TestVerdict.OPEN, "Android 16, freeform: yes"),
         ),
     )
@@ -265,7 +267,7 @@ class ScreenshotTest {
     @Test fun adminServer() = page(AdminSection.SERVER)
 
     @Test fun adminMissingRights() = shot("admin-missing-rights") {
-        AdminScreen(admin.copy(missing = MissingRight.entries, recovery = FactoryResetProtection.ACTIVE), object : AdminActions {}, AdminSection.PROTECTION)
+        AdminScreen(admin.copy(missing = MissingRight.entries, settingsGaps = listOf("accessibility service"), recovery = FactoryResetProtection.ACTIVE), object : AdminActions {}, AdminSection.PROTECTION)
     }
 
     @Test
