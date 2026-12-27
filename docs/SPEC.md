@@ -73,7 +73,11 @@ Schüler nehmen nie echte Einstellungen vor: Sie ändern nur, was ihnen gehört 
 
 ### Kiosk
 
-Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzelne App oder eine Auswahl lässt sich dauerhaft in `android.json` oder für eine Stunde aus dem Klassenraum festlegen.
+Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzelne App oder eine Auswahl lässt sich dauerhaft in `android.json` oder für eine Stunde aus dem Klassenraum festlegen. Auch Websites können dazugehören, eine davon auch als einzige.
+
+### Websites als Apps
+
+Ergänzung des Maintainers vom 27. Dezember 2026: Ein Lesezeichen öffnet sich wie eine App in einem eigenen Fenster ohne Adresszeile. Es zeigt nur Seiten dieser Website und der in `android.json` unter `web_apps` genannten; andere Links zeigen einen Hinweis. Webfilter, Internetsperre und Zurücksetzen gelten wie im Browser. Was Androids Web-Ansicht nicht kann, öffnet auf Wunsch der Browser. Einzelheiten: `android/app/API.md`.
 
 Ist nur eine App erlaubt, öffnet sie sich beim Beginn des Kiosks und für jede neue Sitzung einmal von selbst. „Home“ führt zum Startbildschirm mit Uhrzeit, Ende des Kiosks und diesem einen Icon. Stürzt die App ab oder schickt die Lehrkraft dieselbe Einschränkung noch einmal, öffnet sich nichts von selbst; wer in der App arbeitet, bleibt dort.
 
@@ -112,7 +116,7 @@ Die App liest die vorhandenen Dateien von Goldfish OS. Neu ist nur `android.json
 | `netdrives.json` | Dienste für „Meine Dateien“ |
 | `desktop.json` | Lesezeichen und Hintergrundbild |
 | `server.json` | Kopplung mit dem Schulserver |
-| `android.json` | Apps, Kiosk, Startbildschirm, App-Auswahlen, Konten für den Geräteschutz, Desktop-Modus |
+| `android.json` | Apps, Kiosk, Websites in eigenen Fenstern, Startbildschirm, App-Auswahlen, Konten für den Geräteschutz, Desktop-Modus |
 
 ```json
 {
