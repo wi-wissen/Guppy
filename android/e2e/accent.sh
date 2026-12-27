@@ -72,11 +72,11 @@ fi
 p() { sh_ am broadcast -n $APP/.E2eStripReceiver --es do "${1:-state}" | grep -oE 'data=.*' | cut -c1-420; }
 read -r W H <<<"$(sh_ dumpsys window displays | grep -oE 'cur=[0-9]+x[0-9]+' | head -1 | tr -c '0-9\n' ' ')"
 pull() { sh_ input swipe "$1" 3 "$1" $((H / 2)) 500; sleep 1; }
-typed() { sh_ uiautomator dump /sdcard/ui.xml >/dev/null; sh_ cat /sdcard/ui.xml | grep -oE 'text="[^"]*(Halb|GUPPY)[^"]*"' | sort -u | tr '\n' ' '; }
+typed() { echo "see the picture"; } # uiautomator would end our service and the strip with it
 over() { # <name>: from the left, back; from the right, beside; home; screen off
     echo "  $1 at first: $(p)"
-    pull 300; echo "  left: $(p)"; shot "strip-$1-left"; sh_ input keyevent BACK; sleep 1; echo "  after back: $(p) | $(typed)"
-    pull $((W - 300)); echo "  right: $(p)"; shot "strip-$1-right"; sh_ input tap $((W / 2)) $((H * 3 / 4)); sleep 1; echo "  after a tap beside it: $(p) | $(typed)"
+    pull 300; echo "  left: $(p)"; shot "strip-$1-left"; sh_ input keyevent BACK; sleep 1; echo "  after back: $(p)"; shot "strip-$1-back"
+    pull $((W - 300)); echo "  right: $(p)"; shot "strip-$1-right"; sh_ input tap $((W / 2)) $((H * 3 / 4)); sleep 1; echo "  after a tap beside it: $(p)"
 }
 say "a strip above every app, $W x $H"; p on
 sh_ input keyevent HOME; sleep 2; over home
@@ -84,7 +84,7 @@ say "over a foreign app with a half-typed name"
 sh_ am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact >/dev/null; sleep 8
 node() { sh_ uiautomator dump /sdcard/ui.xml >/dev/null; sh_ cat /sdcard/ui.xml | grep -oE '<node [^>]*>' | grep -iE "$1" | head -1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'; }
 at=$(node 'text="cancel"'); [ -z "$at" ] || { sh_ input tap $at; sleep 3; }
-at=$(node 'EditText'); [ -z "$at" ] || sh_ input tap $at; sleep 3; sh_ input text Halbfertig; sleep 2; echo "  typed: $(typed)"
+at=$(node 'EditText'); [ -z "$at" ] || sh_ input tap $at; sleep 3; sh_ input text Halbfertig; sleep 6; p off; p on; sleep 1
 sh_ logcat -b events -c; over app
 echo "  life of the app meanwhile: $(sh_ 'logcat -b events -d' | grep -E 'wm_(on_paused|on_stop|relaunch|on_resume)' | grep -v goldfish | cut -c34-150 | head -6 | tr '\n' ';')"
 say "only certain apps, in lock task"

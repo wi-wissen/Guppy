@@ -32,7 +32,7 @@ class E2eStripReceiver : BroadcastReceiver() {
         setResult(1, "problem=$problem strip=${strip?.isShown} sheet=${sheet?.tag} insets_visible=$visible bar_window=$bar height=${strip?.height} touches=$touches in_front=${service.rootInActiveWindow?.packageName}", null)
     }
 
-    private fun remove(view: View) = view.context.getSystemService(WindowManager::class.java).removeView(view)
+    private fun remove(view: View) { runCatching { view.context.getSystemService(WindowManager::class.java).removeView(view) } }
 
     @SuppressLint("ClickableViewAccessibility", "SetTextI18n")
     private fun on(service: AccessibilityService) {
