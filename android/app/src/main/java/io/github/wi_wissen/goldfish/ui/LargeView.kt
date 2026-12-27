@@ -43,10 +43,10 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
-import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -62,6 +62,7 @@ import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.classroom.RemoteView.Button
 import io.github.wi_wissen.goldfish.classroom.ViewMode
+import kotlinx.coroutines.delay
 import kotlin.math.min
 
 data class LargeViewState(
@@ -220,9 +221,14 @@ private fun Picture(frame: Frame, control: Boolean, actions: LargeViewActions) {
 private fun Typing(actions: LargeViewActions) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    // One character stays in front of the cursor, otherwise the keyboard sends no backspace.
-    val rest = TextFieldValue(" ", TextRange(1))
-    var value by remember { mutableStateOf(rest) }
+    val typed = remember { TypedText() }
+    var value by remember { mutableStateOf(TypedText.REST.atEnd()) }
+    LaunchedEffect(value) {
+        if (value.text == TypedText.REST) return@LaunchedEffect
+        delay(STILL_MS)
+        typed.startOver()
+        value = TypedText.REST.atEnd()
+    }
     LaunchedEffect(Unit) {
         focus.requestFocus()
         keyboard?.show()
@@ -230,19 +236,63 @@ private fun Typing(actions: LargeViewActions) {
     BasicTextField(
         value,
         { next ->
-            when {
-                next.text.isEmpty() -> actions.press(Keys.BACKSPACE)
-                next.text.length > 1 -> next.text.removePrefix(" ").split('\n').forEachIndexed { index, line ->
-                    if (index > 0) actions.press(Keys.ENTER)
-                    if (line.isNotEmpty()) actions.text(line)
+            typed.changedTo(next.text).forEach { part ->
+                when (part) {
+                    "\b" -> actions.press(Keys.BACKSPACE)
+                    "\n" -> actions.press(Keys.ENTER)
+                    else -> actions.text(part)
                 }
             }
-            value = rest
+            value = next
         },
         Modifier.size(1.dp).alpha(0f).focusRequester(focus),
         // No suggestions: a word that is still being composed could not be sent letter by letter.
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
     )
+}
+
+private const val STILL_MS = 1_000L
+
+private fun String.atEnd() = TextFieldValue(this, TextRange(length))
+
+/**
+ * Tells what is new in a text field that is only there to catch the letters of a keyboard. Fast letters come before the
+ * field shows an emptied text, so it compares with what it has seen instead of emptying the field after each one.
+ */
+internal class TypedText {
+    private var seen = REST
+
+    /** The text before [startOver]: the keyboard may still work on it. */
+    private var before: String? = null
+
+    /** Letters to send, "\b" for a backspace and "\n" for enter. */
+    fun changedTo(text: String): List<String> {
+        val old = before?.takeIf {
+            // One more letter or one less. After a single letter it is a new one: somebody types the same word again.
+            text.length > it.length && text.startsWith(it) || text == it.dropLast(1) && text.length > REST.length + 1
+        } ?: seen
+        before = null
+        seen = text
+        val same = old.commonPrefixWith(text).length
+        return buildList {
+            repeat(old.length - same) { add("\b") }
+            text.substring(same).split('\n').forEachIndexed { index, line ->
+                if (index > 0) add("\n")
+                if (line.isNotEmpty()) add(line)
+            }
+        }
+    }
+
+    /** The field gets [REST] again. */
+    fun startOver() {
+        before = seen
+        seen = REST
+    }
+
+    companion object {
+        /** Something has to stand in front of the cursor, otherwise the keyboard sends no backspace. */
+        const val REST = "        "
+    }
 }
 
 /** X11 keysyms for the keys of Android. */

@@ -34,6 +34,7 @@ import io.github.wi_wissen.goldfish.ui.LargeViewActions
 import io.github.wi_wissen.goldfish.ui.LargeViewState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** "Klassenraum" on a teacher tablet. */
@@ -41,13 +42,21 @@ class TeacherActivity : ComponentActivity() {
     // Input goes out in order, and never on the main thread.
     private val sending = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
 
+    private var opened: Classroom? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val classroom = graph.teacher.open()
         if (classroom == null) {
-            finish()
+            finishAndRemoveTask()
             return
+        }
+        opened = classroom
+        lifecycleScope.launch {
+            // Signed out, reset or midnight: nobody may find the room and its pictures in the recent apps.
+            graph.teacher.classroom.first { it !== classroom }
+            finishAndRemoveTask()
         }
         setContent { SchoolTheme { Content(classroom) } }
     }
@@ -64,7 +73,7 @@ class TeacherActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isFinishing) graph.teacher.close()
+        if (isFinishing) opened?.let(graph.teacher::close)
     }
 
     @Composable

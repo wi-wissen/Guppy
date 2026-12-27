@@ -23,14 +23,6 @@ class E2eAppsReceiver : BroadcastReceiver() {
                 return setResult(1, if (done) "ok" else "refused", null)
             }
             "check" -> context.graph.scope.launch { updater.run() }
-            "restrict" -> {
-                val json = JSONObject(String(Base64.getDecoder().decode(intent.getStringExtra("values"))))
-                val values = json.keys().asSequence().associateWith { key ->
-                    json.get(key).let { v -> if (v is org.json.JSONArray) (0 until v.length()).map(v::getString) else v }
-                }
-                context.graph.control.setAppPolicy(intent.getStringExtra("package")!!, values)
-                return setResult(1, "ok " + values.size, null)
-            }
         }
         val state = updater.status.value
         val results = JSONObject(state.results.mapValues { it.value.name })

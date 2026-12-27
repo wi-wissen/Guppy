@@ -17,13 +17,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The recording of the screen with MediaProjection. The installer granted PROJECT_MEDIA, so
- * Android answers the permission intent at once and shows no question.
+ * Android answers the permission intent at once and shows no question. A setup with a QR code cannot give that right.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class ScreenCapture(private val context: Context) {
+class ScreenCapture(private val context: Context, private val isGranted: () -> Boolean) {
     private val mutex = Mutex()
     private val running = MutableStateFlow(false)
     private var starting: CompletableDeferred<Boolean>? = null
@@ -31,12 +32,33 @@ class ScreenCapture(private val context: Context) {
     /** One entry for every changed picture. */
     private val changes = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1)
 
-    /** Called on the capture thread, at most every [minimumMs] and only when the screen changed. */
-    @Volatile
-    var consumer: ((Frame) -> Unit)? = null
+    private class Use(val everyMs: Long, val consumer: ((Frame) -> Unit)?) {
+        @Volatile
+        var next = 0L
 
-    @Volatile
-    var minimumMs: Long = 200
+        /** The newest picture came too early for this user. */
+        @Volatile
+        var behind = false
+    }
+
+    /** A colleague may watch this tablet while its teacher shows the screen to the class: both need the recording. */
+    private val uses = ConcurrentHashMap<Any, Use>()
+
+    /**
+     * [user] needs the recording from now on. [consumer] is called on the capture thread, at most every [everyMs] and
+     * only when the screen changed.
+     */
+    fun use(user: Any, everyMs: Long, consumer: ((Frame) -> Unit)?) {
+        uses[user] = Use(everyMs, consumer)
+    }
+
+    /** The recording ends with its last user. */
+    fun release(user: Any) {
+        uses.remove(user)
+        if (uses.isEmpty()) stop()
+    }
+
+    internal val minimumMs: Long get() = uses.values.minOfOrNull { it.everyMs } ?: 200
 
     @Volatile
     private var last: Frame? = null
@@ -44,12 +66,25 @@ class ScreenCapture(private val context: Context) {
     internal fun deliver(frame: Frame) {
         last = frame
         changes.tryEmit(Unit)
-        consumer?.invoke(frame)
+        val now = System.nanoTime() / 1_000_000
+        uses.values.forEach { use ->
+            use.behind = now < use.next
+            if (use.behind) return@forEach
+            use.next = now + use.everyMs * 9 / 10 // the recording keeps the pace, this only thins it out
+            use.consumer?.invoke(frame)
+        }
     }
 
-    /** Hands the newest picture to the [consumer] once more: a still screen sends no new one. */
-    fun repeat() {
-        last?.let { consumer?.invoke(it) }
+    /** For a user slower than the recording: the last change before the screen came to rest. */
+    fun catchUp(user: Any) {
+        val use = uses[user]?.takeIf { it.behind } ?: return
+        use.behind = false
+        last?.let { use.consumer?.invoke(it) }
+    }
+
+    /** Hands the newest picture to [user] once more: a still screen sends no new one. */
+    fun repeat(user: Any) {
+        last?.let { uses[user]?.consumer?.invoke(it) }
     }
 
     /** Returns when Android or the app ended the recording. */
@@ -60,8 +95,14 @@ class ScreenCapture(private val context: Context) {
     val isRunning: Boolean get() = running.value
     val recording: StateFlow<Boolean> = running.asStateFlow()
 
-    suspend fun start(): Boolean = mutex.withLock {
+    /**
+     * [mayAsk]: without the right Android asks on the screen. That is fine for a teacher who wants to show it, but no
+     * pupil gets such a question because somebody watches.
+     */
+    suspend fun start(mayAsk: Boolean = false): Boolean = mutex.withLock {
         if (running.value) return true
+        val granted = isGranted()
+        if (!granted && !mayAsk) return false
         val answer = CompletableDeferred<Boolean>()
         starting = answer
         try {
@@ -69,7 +110,7 @@ class ScreenCapture(private val context: Context) {
                 Intent(context, CapturePermissionActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
             )
-            withTimeout(START_TIMEOUT_MS) { answer.await() }
+            withTimeout(if (granted) START_TIMEOUT_MS else ASK_TIMEOUT_MS) { answer.await() }
         } catch (_: TimeoutCancellationException) {
             Log.w("Guppy", "screen capture: Android did not answer, it may be asking the user")
             false
@@ -78,7 +119,7 @@ class ScreenCapture(private val context: Context) {
         }
     }
 
-    fun stop() {
+    private fun stop() {
         context.stopService(Intent(context, CaptureService::class.java))
     }
 
@@ -109,12 +150,13 @@ class ScreenCapture(private val context: Context) {
         } catch (_: TimeoutCancellationException) {
             false
         } finally {
-            if (!wasRunning) stop()
+            if (!wasRunning && uses.isEmpty()) stop()
         }
     }
 
     private companion object {
         const val START_TIMEOUT_MS = 8_000L
+        const val ASK_TIMEOUT_MS = 60_000L // somebody has to read and touch
         const val FRAME_TIMEOUT_MS = 5_000L
     }
 }
