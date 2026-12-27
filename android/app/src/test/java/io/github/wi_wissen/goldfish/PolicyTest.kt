@@ -134,7 +134,7 @@ class PolicyTest {
         assertEquals(DevicePolicyManager.LOCK_TASK_FEATURE_NONE, device.lockTask.second)
         kiosk.setCovered(true)
         kiosk.setScreenLocked(false)
-        assertEquals("still covered", DevicePolicyManager.LOCK_TASK_FEATURE_NONE, device.lockTask.second)
+        assertEquals("still covered", DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD, device.lockTask.second)
         kiosk.setCovered(false)
         assertEquals(KioskController.KIOSK_FEATURES, device.lockTask.second)
 

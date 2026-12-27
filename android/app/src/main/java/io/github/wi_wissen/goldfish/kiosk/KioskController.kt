@@ -112,7 +112,10 @@ class KioskController(
         // This app always stays on the list: Android closes the screens of an app it takes off.
         val packages = next.kiosk.orEmpty() + ownPackage
         val features = when {
-            next.held || next.covered -> DevicePolicyManager.LOCK_TASK_FEATURE_NONE
+            next.held -> DevicePolicyManager.LOCK_TASK_FEATURE_NONE
+            // Right after the start Android's lock screen may still be up. Suppressed by the lock task mode, it would
+            // come back when the cover goes, although it is switched off (measured on Android 16).
+            next.covered -> DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD
             else -> KIOSK_FEATURES
         }
         try {
