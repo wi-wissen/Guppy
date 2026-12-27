@@ -383,6 +383,8 @@ sleep 6; starts=$(($(home_starts) - starts)); echo "note  $starts starts of the 
 check "it opens a few times and not in a circle" test "$starts" -le 6
 check "and stays" on_top HomeActivity
 
+if [ "${GUPPY_TRIAL:-}" = home ]; then complete=yes; exit; fi
+
 say "Kiosk"
 do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null
 kiosk_on() { [ "$(field "$(state)" lock_task)" = 1 ]; }
