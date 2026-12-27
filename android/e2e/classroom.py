@@ -467,10 +467,15 @@ if check("without it the block works", control.becomes("internet", True, 25), co
     check("a proxy that comes later is noticed", control.becomes("internet", False, 30), control.state)
     shell("settings put global http_proxy :0")
     check("and the block comes back without it", control.becomes("internet", True, 30), control.state)
+    check("as a VPN", until(lambda: "tun0" in shell("ip -o link show")), shell("ip -o link show"))
 control.send(cmd="internet", on=False)
-check("internet back again", control.becomes("internet", False) and until(lambda: reaches(*OUTSIDE), 20), control.state)
+check("internet back again", control.becomes("internet", False), control.state)
+check("without a VPN", until(lambda: "tun0" not in shell("ip -o link show")), shell("ip -o link show"))
 if outside:
-    check("reaches the internet again", until(lambda: reaches(*OUTSIDE), 20))
+    # Because of the wrong proxy Android has judged mobile data to be without internet. Now and then the Wi-Fi of
+    # the emulator has no way out from the start; Android then stays in it until it looks at mobile data again, which
+    # it does after 1, 2, 4 … 64 seconds.
+    check("reaches the internet again", until(lambda: reaches(*OUTSIDE), 90), last_answer + shell("ip route"))
 for block in ("webfilter", "localsend", "storage", "media"):
     control.send(cmd=block, on=True)
     good = control.becomes(block, True)
