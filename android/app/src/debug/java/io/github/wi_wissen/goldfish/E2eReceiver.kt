@@ -82,7 +82,11 @@ class E2eReceiver : BroadcastReceiver() {
             .put("missing_rules", JSONArray(PolicyManager.ALL.filterNot(graph.policies::isActive)))
             .put("accessibility", GuppyAccessibilityService.instance.value != null)
             .put("lock_task", lockTask)
+            .put("failed_logins", graph.state.failedLogins)
             .put("locked_page", graph.kiosk.screen.value.held)
+            .put("sent", E2eFieldActivity.sent)
+            .put("clicks", E2eFieldActivity.clicks)
+            .put("shown_pixel", graph.pupil.service.value?.shown?.value?.frame?.let { "%08x".format(it.pixels[it.pixels.size / 2]) })
             .put("usb", prefs(graph.context).getString("usb_evidence", ""))
             .toString()
     }

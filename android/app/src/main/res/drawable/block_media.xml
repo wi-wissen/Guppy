@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From Goldfish OS: classroom/icons/blocks/io.github.wi_wissen.GoldfishOS.Classroom-media-locked-symbolic.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <group>
+        <clip-path android:pathData="M1.5,-1L17,14.5L17,-1z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M5.5 0.5h5a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1 -1.5 1.5h-5a1.5 1.5 0 0 1 -1.5 -1.5v-12a1.5 1.5 0 0 1 1.5 -1.5z M5.5 2.5v9h5v-9z M8 12.5a0.9 0.9 0 1 0 0 1.8a0.9 0.9 0 1 0 0 -1.8z" />
+    </group>
+    <group>
+        <clip-path android:pathData="M-1,1.5L14.5,17L-1,17z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M5.5 0.5h5a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1 -1.5 1.5h-5a1.5 1.5 0 0 1 -1.5 -1.5v-12a1.5 1.5 0 0 1 1.5 -1.5z M5.5 2.5v9h5v-9z M8 12.5a0.9 0.9 0 1 0 0 1.8a0.9 0.9 0 1 0 0 -1.8z" />
+    </group>
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M0.47 1.53L1.53 0.47L15.53 14.47L14.47 15.53z" />
+</vector>

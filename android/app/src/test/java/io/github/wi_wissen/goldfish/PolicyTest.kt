@@ -38,6 +38,17 @@ class PolicyTest {
     private val policies = PolicyManager(device, state, testBox(), "own", { boot })
 
     @Test
+    fun `the accessibility service comes back when somebody switches it off`() {
+        policies.keepAccessibility()
+        state.finished = true
+        policies.keepAccessibility()
+        assertEquals("before the setup, and while it is on", emptyList<String>(), device.calls)
+        device.accessibilityOn = false
+        policies.keepAccessibility()
+        assertEquals(listOf("accessibility"), device.calls)
+    }
+
+    @Test
     fun `pupil tablet gets every protection of the specification`() {
         config.fill(
             ConfigFile.DEVICE to DEVICE_JSON,
@@ -52,7 +63,7 @@ class PolicyTest {
         assertEquals(listOf("1234567890123"), device.factoryAccounts)
         assertEquals(FactoryResetProtection.ACTIVE, policies.factoryResetProtection)
         assertTrue("user_control [own]" in device.calls && "home true" in device.calls && "accessibility" in device.calls)
-        assertTrue("keyguard_disabled true" in device.calls)
+        assertTrue("keyguard_disabled true" in device.calls && "full_screen_notice" in device.calls)
         assertTrue(policies.removeScreenLock())
         policies.apply(config.settings()!!)
         assertEquals("registering again would disarm it", 1, device.calls.count { it == "token_registered" })

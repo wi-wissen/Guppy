@@ -24,6 +24,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.wi_wissen.goldfish.classroom.ShowMode
+import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -32,6 +34,7 @@ import io.github.wi_wissen.goldfish.ui.CoverScreen
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.LockScreen
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
+import io.github.wi_wissen.goldfish.ui.ShownScreen
 import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
@@ -80,7 +83,7 @@ class HomeActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, changes()) { reset, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, graph.blocks.active, changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest {
                         if (graph.state.finished && !isHome) {
                             graph.showHome()
@@ -118,12 +121,17 @@ class HomeActivity : ComponentActivity() {
             val rule by graph.kiosk.screen.collectAsStateWithLifecycle()
             val covered = reset !is ResetState.Idle || rule.held
             LaunchedEffect(covered) { if (covered) hideSystemBars() else showSystemBars() }
+            val pupil by graph.pupil.service.collectAsStateWithLifecycle()
+            val teacher by (pupil?.shown ?: NOTHING).collectAsStateWithLifecycle()
+            // The teacher's screen stands above the lock page.
+            val picture = teacher?.takeIf { rule.showing && it.mode == ShowMode.FULLSCREEN }
             GuppyTheme {
                 val shown = current
                 when {
                     reset is ResetState.Running -> CoverScreen(reset as ResetState.Running)
                     reset is ResetState.Stuck -> StuckScreen(graph.control::reboot, ::openAdmin)
-                    rule.screenLocked -> LockScreen()
+                    picture != null -> ShownScreen(picture)
+                    rule.held -> LockScreen()
                     shown is Page.SetupNeeded -> SetupNeededScreen(BuildConfig.VERSION_NAME, shown.connected)
                     shown is Page.Broken -> BrokenScreen(::openAdmin)
                     shown is Page.Start -> StartScreen(shown.state, actions)
@@ -145,6 +153,7 @@ class HomeActivity : ComponentActivity() {
         openPage = { if (!graph.catalog.openPage(it)) failed() },
         reset = { graph.reset.start() },
         admin = ::openAdmin,
+        classroom = { startActivity(Intent(this, TeacherActivity::class.java)) },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
     )
 
@@ -199,6 +208,8 @@ class HomeActivity : ComponentActivity() {
                 kiosk = kiosk != null,
                 kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
                 lockMissing = teacher && !graph.control.isScreenLockSet,
+                classroom = graph.teacher.isAvailable,
+                blocks = graph.blocks.active.value,
                 wallpaper = wallpaper(graph.config.wallpaper),
             ),
         )
@@ -228,5 +239,6 @@ class HomeActivity : ComponentActivity() {
 
     private companion object {
         const val ICON = 192
+        val NOTHING = MutableStateFlow<ShownPicture?>(null)
     }
 }

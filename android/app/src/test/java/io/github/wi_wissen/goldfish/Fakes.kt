@@ -41,7 +41,7 @@ class FakeDevice : DeviceControl {
     override fun setAsHome(active: Boolean) = call("home $active")
     override fun setKeyguardDisabled(disabled: Boolean) = call("keyguard_disabled $disabled")
     override fun setScreenLockRequired(required: Boolean) = call("screen_lock_required $required")
-    override val isScreenLockSet = false
+    override var isScreenLockSet = false
     override fun setLockTask(packages: Set<String>, features: Int) {
         call("lock_task")
         lockTask = packages to features
@@ -69,7 +69,34 @@ class FakeDevice : DeviceControl {
         call("accessibility")
         return true
     }
-    override fun isAccessibilityEnabled() = true
+    override fun hideFullScreenNotice() = call("full_screen_notice")
+    var accessibilityOn = true
+    override fun isAccessibilityEnabled() = accessibilityOn
+    var internetBlocked = false
+    val suspended = mutableSetOf<String>()
+    val notSuspendable = mutableSetOf<String>()
+    val appPolicies = mutableMapOf<String, Map<String, Any>>()
+    /** Android sets the block up, but it does not take effect. */
+    var blockFails = false
+    private var onLost: () -> Unit = {}
+    override fun setInternetBlocked(blocked: Boolean): Boolean {
+        call("internet_blocked")
+        internetBlocked = blocked && !blockFails
+        return internetBlocked
+    }
+    override fun internetBlockHolds() = internetBlocked
+    override fun onInternetBlockLost(action: () -> Unit) { onLost = action }
+    fun loseInternetBlock() {
+        internetBlocked = false
+        onLost()
+    }
+    override fun setSuspended(packages: List<String>, suspended: Boolean): List<String> {
+        if (suspended) this.suspended += packages - notSuspendable else this.suspended -= packages.toSet()
+        return packages.filter { it in notSuspendable }
+    }
+    override fun setAppPolicy(packageName: String, values: Map<String, Any>) {
+        appPolicies[packageName] = values
+    }
     override fun setUsbDebugging(active: Boolean) = call("usb $active")
     override fun reboot() = call("reboot")
     override fun giveUpOwnership() {

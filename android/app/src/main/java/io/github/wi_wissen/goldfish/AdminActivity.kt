@@ -52,6 +52,7 @@ class AdminActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
         followScreenRule()
         lifecycleScope.launch {
@@ -69,8 +70,15 @@ class AdminActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        // Before anything is drawn. FLAG_SECURE is no way: on Android 16 every later recording stays black.
+        graph.pupil.setPrivate(true)
+        super.onStart()
+    }
+
     override fun onStop() {
         super.onStop()
+        graph.pupil.setPrivate(false)
         // The device test and the lock page put another window in front for a moment.
         if (!testing && !isChangingConfigurations) {
             open.value = false

@@ -3,7 +3,23 @@ package io.github.wi_wissen.goldfish
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.wi_wissen.goldfish.classroom.Block
+import io.github.wi_wissen.goldfish.classroom.Frame
+import io.github.wi_wissen.goldfish.classroom.ShowMode
+import io.github.wi_wissen.goldfish.classroom.ShownPicture
+import io.github.wi_wissen.goldfish.classroom.Sign
+import io.github.wi_wissen.goldfish.ui.RebootNotice
+import io.github.wi_wissen.goldfish.ui.ShownScreen
+import io.github.wi_wissen.goldfish.ui.ShownWindow
+import io.github.wi_wissen.goldfish.ui.SignMenu
+import io.github.wi_wissen.goldfish.ui.ViewedPill
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -119,7 +135,7 @@ class ScreenshotTest {
         StartScreen(start.copy(kiosk = true, kioskUntil = "10:30", apps = start.apps.take(2), bookmarks = emptyList()), StartActions())
     }
 
-    @Test fun startTeacher() = shot("start-teacher") { StartScreen(start.copy(teacher = true, lockMissing = true), StartActions()) }
+    @Test fun startTeacher() = shot("start-teacher") { StartScreen(start.copy(teacher = true, lockMissing = true, classroom = true), StartActions()) }
 
     @Test fun startEmpty() = shot("start-empty") { StartScreen(start.copy(apps = emptyList(), bookmarks = emptyList()), StartActions()) }
 
@@ -158,6 +174,57 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = TABLET_DARK)
     fun loginDark() = shot("login-wait-dark") { LoginScreen(false, LoginMessage.Wait("0:27"), {}, {}) }
+
+    private fun picture(): Frame {
+        val width = 1280
+        val height = 800
+        val pixels = IntArray(width * height) { i ->
+            val x = i % width
+            val y = i / width
+            if (y < 90) 0xFFF5821F.toInt() else if ((x / 80 + y / 80) % 2 == 0) 0xFFF2F4F8.toInt() else 0xFFDDE3EE.toInt()
+        }
+        return Frame(pixels, width, height)
+    }
+
+    private fun above(content: @Composable () -> Unit): @Composable () -> Unit = {
+        Box {
+            StartScreen(start.copy(blocks = setOf(Block.INTERNET, Block.WEBFILTER, Block.LOCALSEND)), StartActions())
+            Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) { content() }
+        }
+    }
+
+    @Test fun viewed() = shot("classroom-viewed", above {
+        ViewedPill(false, Sign.QUESTION) {}
+        SignMenu(Sign.QUESTION, setOf(Block.INTERNET, Block.WEBFILTER, Block.DRIVES, Block.LOCALSEND, Block.STORAGE, Block.MEDIA)) {}
+    })
+
+    @Test
+    @Config(qualifiers = TABLET_DARK)
+    fun controlled() = shot("classroom-controlled-dark", above {
+        RebootNotice(42)
+        ViewedPill(true, null) {}
+        SignMenu(null, emptySet()) {}
+    })
+
+    @Test fun shownFull() = shot("classroom-shown") { ShownScreen(ShownPicture(picture(), ShowMode.FULLSCREEN, "r204-00")) }
+
+    @Test fun shownWindow() = shot("classroom-shown-window") {
+        Box {
+            StartScreen(start, StartActions())
+            Box(Modifier.align(Alignment.CenterEnd).size(560.dp, 398.dp)) {
+                ShownWindow(ShownPicture(picture(), ShowMode.WINDOW, "r204-00"), Modifier) {}
+            }
+        }
+    }
+
+    @Test
+    fun signs() {
+        val raised = mutableListOf<Sign?>()
+        compose.setContent { GuppyTheme { SignMenu(Sign.DONE, emptySet(), raised::add) } }
+        compose.onNodeWithText("Bitte langsamer").performClick()
+        compose.onNodeWithText("Fertig").performClick()
+        assertEquals("the second takes the raised one back", listOf(Sign.SLOWER, null), raised)
+    }
 
     private fun page(section: AdminSection, name: String = "admin-${section.name.lowercase()}") =
         shot(name) { AdminScreen(admin, object : AdminActions {}, section) }

@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.os.Environment
 import android.os.SystemClock
 import android.os.UserManager
@@ -21,6 +22,9 @@ import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.NetworkWait
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
+import io.github.wi_wissen.goldfish.classroom.Blocks
+import io.github.wi_wissen.goldfish.classroom.PupilController
+import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.reset.ResetController
@@ -59,6 +63,7 @@ class AppGraph(
     val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
             Log.e(TAG, "background work failed: ${e.javaClass.simpleName}")
+            BuildHooks.onFailure(e)
         },
     )
     val state = LocalState(context)
@@ -72,6 +77,8 @@ class AppGraph(
     val kiosk = KioskController(control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope) {
         catalog.isInstalled(it)
     }
+
+    val blocks = Blocks(control, state, ::bootCount, catalog::browsers, context.packageName, scope)
 
     private val resetSteps = ResetSteps(
         control = control,
@@ -90,8 +97,7 @@ class AppGraph(
         runner = ResetRunner(resetSteps.all()),
         bootCount = ::bootCount,
         prepare = {
-            kiosk.endTemporary()
-            kiosk.setScreenLocked(false)
+            // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome()
         },
     )
@@ -107,6 +113,8 @@ class AppGraph(
         updateBase = BuildConfig.UPDATE_BASE,
     )
     val capture = ScreenCapture(context)
+    val pupil = PupilController(context, this)
+    val teacher = TeacherController(context, this)
     val deviceTest = DeviceTest(context, this)
 
     private val started = AtomicBoolean(false)
@@ -125,11 +133,25 @@ class AppGraph(
         if (!state.finished) return
         reset.ensureBootReset()
         if (!started.compareAndSet(false, true)) return
+        keepAccessibility()
         scope.launch {
+            blocks.restore()
             val afterSetup = state.policiesPending
             applySettings()
             state.policiesPending = false
             updater.runAtStart(immediately = afterSetup)
+        }
+    }
+
+    /** In the settings of Android everybody could switch the accessibility service off, and with it the note about the view. */
+    private fun keepAccessibility() {
+        val observer = object : ContentObserver(null) {
+            override fun onChange(selfChange: Boolean) {
+                scope.launch { policies.keepAccessibility() }
+            }
+        }
+        listOf(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, Settings.Secure.ACCESSIBILITY_ENABLED).forEach {
+            context.contentResolver.registerContentObserver(Settings.Secure.getUriFor(it), false, observer)
         }
     }
 
@@ -139,11 +161,12 @@ class AppGraph(
         policies.apply(settings)
         BuildHooks.onUsbLocked(this)
         kiosk.setPermanent(settings.android.kiosk)
+        pupil.refresh()
     }
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */
     fun afterSetup() {
-        started.set(true)
+        if (!started.getAndSet(true)) keepAccessibility()
         setSetupOpen(false)
         scope.launch {
             val settings = config.settings() ?: return@launch
@@ -155,12 +178,16 @@ class AppGraph(
             policies.lockUsb()
             BuildHooks.onUsbLocked(this@AppGraph)
             state.policiesPending = false
+            pupil.refresh()
             updater.runAtStart(immediately = true)
         }
     }
 
     /** "Aus der Verwaltung entfernen": the tablet becomes an ordinary one, the app forgets everything. */
     fun removeManagement() {
+        pupil.stop()
+        teacher.end()
+        blocks.liftAll()
         kiosk.stop()
         reset.forget()
         policies.removeManagement()
@@ -219,19 +246,30 @@ class AppGraph(
      * goes, the app from before comes back.
      */
     fun setScreenLocked(locked: Boolean) {
-        val before = kiosk.screen.value.held
-        if (locked && !before) appBefore = GuppyAccessibilityService.instance.value?.appInFront()
+        if (locked) rememberApp()
         kiosk.setScreenLocked(locked)
         if (locked) showHome()
     }
 
     private var appBefore: String? = null
 
+    private fun rememberApp() {
+        if (!kiosk.screen.value.held) appBefore = GuppyAccessibilityService.instance.value?.appInFront()
+    }
+
     /** Called by the home screen as soon as nothing holds the pupil there any more. */
     fun returnToApp() {
         val app = appBefore ?: return
         appBefore = null
         if (app != context.packageName) catalog.open(app)
+    }
+
+    /** The teacher's screen covers this one, or no longer. */
+    fun setShowing(showing: Boolean) {
+        if (kiosk.screen.value.showing == showing) return
+        if (showing) rememberApp()
+        kiosk.setShowing(showing)
+        if (showing) showHome()
     }
 
     companion object {

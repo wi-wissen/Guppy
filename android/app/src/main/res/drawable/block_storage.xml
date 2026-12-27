@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From Goldfish OS: classroom/icons/blocks/io.github.wi_wissen.GoldfishOS.Classroom-storage-locked-symbolic.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <group>
+        <clip-path android:pathData="M1.5,-1L17,14.5L17,-1z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M5.5 0.5h5v4h-5z M6.75 1.75v1.25h1v-1.25z M8.25 1.75v1.25h1v-1.25z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M4.5 5.5h7v8.5a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5z" />
+    </group>
+    <group>
+        <clip-path android:pathData="M-1,1.5L14.5,17L-1,17z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M5.5 0.5h5v4h-5z M6.75 1.75v1.25h1v-1.25z M8.25 1.75v1.25h1v-1.25z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M4.5 5.5h7v8.5a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5z" />
+    </group>
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M0.47 1.53L1.53 0.47L15.53 14.47L14.47 15.53z" />
+</vector>

@@ -50,7 +50,25 @@ interface DeviceControl {
 
     /** Turns the accessibility service on. Returns whether it already was. */
     fun enableAccessibility(): Boolean
+
+    /** Android's notice "Viewing full screen" would lie over the lock page and over the teacher's picture. */
+    fun hideFullScreenNotice()
     fun isAccessibilityEnabled(): Boolean
+
+    /** Leads everything outside the school network into nothing. Waits until that is in force. */
+    fun setInternetBlocked(blocked: Boolean): Boolean
+
+    /** Asks the block itself. */
+    fun internetBlockHolds(): Boolean
+
+    /** [action] runs whenever the block falls away, also when it was lifted. */
+    fun onInternetBlockLost(action: () -> Unit)
+
+    /** Pauses apps or lets them go on. Returns the installed ones for which Android refused. */
+    fun setSuspended(packages: List<String>, suspended: Boolean): List<String>
+
+    /** The managed configuration of an app: Boolean, Int, String or a list of String. */
+    fun setAppPolicy(packageName: String, values: Map<String, Any>)
 
     fun setUsbDebugging(active: Boolean)
     fun reboot()

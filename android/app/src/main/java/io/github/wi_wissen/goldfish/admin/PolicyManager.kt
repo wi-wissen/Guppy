@@ -43,6 +43,7 @@ class PolicyManager(
         failures.guarded("home") { control.setAsHome(true) }
         failures.guarded("factory_reset_accounts") { applyFactoryResetProtection(settings.android) }
         failures.guarded("accessibility") { control.enableAccessibility() }
+        failures.guarded("full_screen_notice") { control.hideFullScreenNotice() }
         if (settings.device.role == DeviceRole.PUPIL) {
             failures.guarded("screen_lock_required") { control.setScreenLockRequired(false) }
             failures.guarded("keyguard") { control.setKeyguardDisabled(true) }
@@ -53,6 +54,13 @@ class PolicyManager(
         }
         state.policyFailures = failures
         return failures
+    }
+
+    /** Somebody changed the accessibility settings. */
+    fun keepAccessibility() {
+        if (!state.finished || !control.isDeviceOwner || control.isAccessibilityEnabled()) return
+        Log.w("Guppy", "the accessibility service was switched off")
+        mutableListOf<String>().guarded("accessibility") { control.enableAccessibility() }
     }
 
     /** The last step of the setup: from here on nobody gets in over USB. */

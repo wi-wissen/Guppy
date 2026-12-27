@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From Goldfish OS: classroom/icons/signs/io.github.wi_wissen.GoldfishOS.Classroom-sign-done-symbolic.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M13.3 2.9c.5.4.6 1.1.2 1.6l-6.6 8.4c-.2.3-.5.4-.8.4-.3 0-.6-.1-.8-.3L2.4 10c-.4-.4-.4-1.1 0-1.6.4-.4 1.1-.4 1.6 0l2.1 2.1 5.7-7.3c.4-.5 1.1-.6 1.5-.3z" />
+</vector>

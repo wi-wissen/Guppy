@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From Goldfish OS: classroom/icons/signs/io.github.wi_wissen.GoldfishOS.Classroom-sign-question-symbolic.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5,2.5h0a1,1 0 0 1 1,1v5a1,1 0 0 1 -1,1h-0a1,1 0 0 1 -1,-1v-5a1,1 0 0 1 1,-1z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7.5,1h0a1,1 0 0 1 1,1v6a1,1 0 0 1 -1,1h-0a1,1 0 0 1 -1,-1v-6a1,1 0 0 1 1,-1z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10,1.5h0a1,1 0 0 1 1,1v6a1,1 0 0 1 -1,1h-0a1,1 0 0 1 -1,-1v-6a1,1 0 0 1 1,-1z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12.5,3.5h0a1,1 0 0 1 1,1v5a1,1 0 0 1 -1,1h-0a1,1 0 0 1 -1,-1v-5a1,1 0 0 1 1,-1z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4 8h9.5v2.5c0 2.8-2 4.5-4.5 4.5h-1c-1.6 0-2.7-.7-3.6-1.8L1.6 9.9c-.5-.6-.4-1.4.2-1.9.6-.4 1.4-.3 1.9.2L4 8.6z" />
+</vector>

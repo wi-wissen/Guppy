@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish.store
 
 import android.util.AtomicFile
+import io.github.wi_wissen.goldfish.classroom.DeviceKey
 import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.ConfigModel
@@ -51,6 +52,16 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
                 if (!temporary.renameTo(wallpaper)) throw IOException("wallpaper not replaced")
             }
             passwordFile.write(passwordHash.toByteArray())
+        }
+    }
+
+    /** The SSH key with which this tablet proves who it is. Made once. */
+    fun deviceKey(): DeviceKey = synchronized(lock) {
+        val file = AtomicFile(File(dir, "device-key.sealed"))
+        val stored = file.readOrNull()?.let { runCatching { DeviceKey(box.open(it)) }.getOrNull() }
+        stored ?: DeviceKey.generate().also {
+            dir.mkdirs()
+            file.write(box.seal(it.seed))
         }
     }
 

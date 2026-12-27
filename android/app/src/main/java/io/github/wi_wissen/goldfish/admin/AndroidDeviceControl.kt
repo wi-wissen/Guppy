@@ -11,14 +11,24 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Bundle
+import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
+import android.util.Log
 import io.github.wi_wissen.goldfish.HomeActivity
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.classroom.InternetBlockService
+import io.github.wi_wissen.goldfish.classroom.InternetProbe
 import io.github.wi_wissen.goldfish.config.Wifi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.util.concurrent.Executor
@@ -199,7 +209,8 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
 
     override fun removeScreenLock(token: ByteArray): Boolean = dpm.resetPasswordWithToken(admin, "", token, 0)
 
-    override fun isAccessibilityEnabled(): Boolean = SERVICE in enabledServices()
+    override fun isAccessibilityEnabled(): Boolean = SERVICE in enabledServices() &&
+        Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
 
     override fun enableAccessibility(): Boolean {
         val services = enabledServices()
@@ -216,10 +227,64 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         return before
     }
 
+    override fun hideFullScreenNotice() {
+        // The name is not part of Android's public API; Android itself writes this once somebody has touched "Got it".
+        check(Settings.Secure.putString(context.contentResolver, "immersive_mode_confirmations", "confirmed"))
+    }
+
     private fun enabledServices(): List<String> = Settings.Secure
         .getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
         ?.split(':')?.filter(String::isNotEmpty).orEmpty()
         .map { ComponentName.unflattenFromString(it)?.flattenToString() ?: it }
+
+    override fun setInternetBlocked(blocked: Boolean): Boolean {
+        // As always-on VPN Android starts the service itself, without a question. No lockdown: with
+        // it the school network would be cut off as well.
+        dpm.setAlwaysOnVpnPackage(admin, if (blocked) context.packageName else null, false)
+        if (blocked) return InternetProbe.await(VPN_TIMEOUT_MS).also { if (!it) Log.w("Guppy", "the internet block does not take effect") }
+        context.stopService(Intent(context, InternetBlockService::class.java))
+        val end = SystemClock.elapsedRealtime() + VPN_TIMEOUT_MS
+        while (leadsThroughVpn() && SystemClock.elapsedRealtime() < end) Thread.sleep(50)
+        return leadsThroughVpn()
+    }
+
+    override fun internetBlockHolds(): Boolean = InternetProbe.await(HOLDS_MS)
+
+    override fun onInternetBlockLost(action: () -> Unit) {
+        val vpn = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build()
+        context.getSystemService(ConnectivityManager::class.java).registerNetworkCallback(
+            vpn,
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onLost(network: Network) = action()
+            },
+        )
+    }
+
+    private fun leadsThroughVpn(): Boolean {
+        val networks = context.getSystemService(ConnectivityManager::class.java)
+        return networks.getNetworkCapabilities(networks.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+    }
+
+    override fun setSuspended(packages: List<String>, suspended: Boolean): List<String> {
+        val installed = packages.filter(::isInstalled)
+        if (installed.isEmpty()) return emptyList()
+        return dpm.setPackagesSuspended(admin, installed.toTypedArray(), suspended).toList()
+    }
+
+    override fun setAppPolicy(packageName: String, values: Map<String, Any>) {
+        val bundle = Bundle()
+        values.forEach { (key, value) ->
+            when (value) {
+                is Boolean -> bundle.putBoolean(key, value)
+                is Int -> bundle.putInt(key, value)
+                is String -> bundle.putString(key, value)
+                is List<*> -> bundle.putStringArray(key, value.map { it.toString() }.toTypedArray())
+                else -> throw IllegalArgumentException(key)
+            }
+        }
+        dpm.setApplicationRestrictions(admin, packageName, bundle)
+    }
 
     override fun setUsbDebugging(active: Boolean) {
         val value = if (active) "1" else "0"
@@ -233,6 +298,8 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     override fun giveUpOwnership() = dpm.clearDeviceOwnerApp(context.packageName)
 
     private companion object {
+        const val VPN_TIMEOUT_MS = 15_000L
+        const val HOLDS_MS = 1_500L
         const val MAX_NETWORKS = 64
         val HEX_KEY = Regex("[0-9A-Fa-f]{64}")
         val SERVICE: String =
