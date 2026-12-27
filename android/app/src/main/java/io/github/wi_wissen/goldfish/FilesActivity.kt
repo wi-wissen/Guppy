@@ -2,6 +2,7 @@ package io.github.wi_wissen.goldfish
 
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -73,6 +74,9 @@ open class FilesActivity : ComponentActivity() {
     /** What "In Meine Dateien speichern" got from another app. */
     protected open val shared: List<Uri> get() = emptyList()
 
+    /** The sign-in was asked for by the page "Klassenraum", which follows it for a teacher. */
+    private var leadsToClassroom = false
+
     private val chooser = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { copyHere(it, finish = false) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -83,6 +87,7 @@ open class FilesActivity : ComponentActivity() {
             finish()
             return
         }
+        leadsToClassroom = savedInstanceState == null && intent.getBooleanExtra(FOR_CLASSROOM, false)
         setContent { SchoolTheme { Content() } }
         // Also when another app comes here through the share menu. Who has lost the sign-in comes here for it in every kiosk.
         lifecycleScope.launch { graph.kiosk.screen.collect { if (!graph.kiosk.filesAllowed && !it.asking) finish() } }
@@ -92,6 +97,11 @@ open class FilesActivity : ComponentActivity() {
                 graph.newSession.value = false
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        leadsToClassroom = intent.getBooleanExtra(FOR_CLASSROOM, false)
     }
 
     // Not onUserInteraction: Android calls it as well when another page takes over without a touch.
@@ -124,7 +134,12 @@ open class FilesActivity : ComponentActivity() {
                 problem = (answer as? SignInAnswer.Refused)?.let { getString(it.text, it.detail) }
                 renewing = graph.files.isPasswordDue
                 busy = false
-                if (answer == SignInAnswer.Done && shared.isEmpty()) greet()
+                if (leadsToClassroom && !renewing && graph.teacher.isAvailable) {
+                    leadsToClassroom = false
+                    startActivity(Intent(this, TeacherActivity::class.java))
+                } else if (answer == SignInAnswer.Done && shared.isEmpty()) {
+                    greet()
+                }
                 if (answer == SignInAnswer.Done && graph.kiosk.screen.value.asking) finish() // back to their apps
             }
             if (renewing) {
@@ -330,13 +345,18 @@ open class FilesActivity : ComponentActivity() {
         }
     }
 
-    private companion object {
-        const val TABLET = "tablet"
-        const val SEEN_MS = 3_000L
+    companion object {
+        private const val FOR_CLASSROOM = "classroom"
+
+        /** The sign-in; a teacher gets to the classroom afterwards. */
+        fun forClassroom(context: Context): Intent = Intent(context, FilesActivity::class.java).putExtra(FOR_CLASSROOM, true)
+
+        private const val TABLET = "tablet"
+        private const val SEEN_MS = 3_000L
 
         // While the tablet is still starting, Android's own launcher puts the start screen in front once more, up to
         // half a minute later. Until then only a touch counts.
-        const val STARTING_MS = 120_000L
+        private const val STARTING_MS = 120_000L
     }
 }
 

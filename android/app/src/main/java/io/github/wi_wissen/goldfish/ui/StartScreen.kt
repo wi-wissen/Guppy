@@ -145,6 +145,8 @@ data class StartState(
     /** Apps may notify, but Guppy does not hear of it. */
     val noticesMissing: Boolean = false,
     val classroom: Boolean = false,
+    /** "Klassenraum" is among all apps only and leads to the sign-in for teachers. */
+    val classroomSignIn: Boolean = false,
     /** "Meine Dateien" is set up. */
     val files: Boolean = false,
     /** Who is signed in there, null: the guest. */
@@ -331,13 +333,15 @@ internal class Arranged(
 @Composable
 internal fun arrange(state: StartState, actions: StartActions, columns: Int, openFolder: (Place) -> Unit): Arranged {
     val files = Place(stringResource(R.string.files_title), R.drawable.ic_folder, actions.files).takeIf { state.files }
-    val classroom = Place(stringResource(R.string.classroom), R.drawable.ic_tablet, actions.classroom).takeIf { state.classroom }
+    val room = Place(stringResource(R.string.classroom), R.drawable.ic_tablet, actions.classroom)
+    val classroom = room.takeIf { state.classroom }
+    val signIn = room.takeIf { state.classroomSignIn && !state.classroom }
     val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
     val apps = state.apps.map { app -> Place(app, piece = Piece(app.id)) { actions.openApp(app.id) } }
     val pages = state.bookmarks.map { page -> Place(page, piece = Piece(page.id)) { actions.openPage(page.id) } }
     val collator = Collator.getInstance()
     val byName = Comparator<Place> { a, b -> collator.compare(a.tile.label, b.tile.label) }
-    val all = (listOfNotNull(classroom, files, settings) + apps + pages).sortedWith(byName)
+    val all = (listOfNotNull(classroom, signIn, files, settings) + apps + pages).sortedWith(byName)
     state.home?.let { home ->
         val known = apps.associateBy { it.tile.id } + pages.associateBy { WebAddress.key(it.tile.id) }
         fun find(item: String) = known[WebAddress.key(item)]
