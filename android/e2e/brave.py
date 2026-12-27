@@ -20,7 +20,7 @@ import tempfile
 import threading
 import time
 
-from tablet import APP, Teacher, adb, boot_count, check, end, find, on_top, reconnect, reset_done, said, say, school_key, set_up, shell, shot, state, until
+from tablet import APP, Teacher, adb, boot_count, check, end, find, nodes, on_top, reconnect, reset_done, said, say, school_key, set_up, shell, shot, state, until
 
 BRAVE, CHROME = "com.brave.browser", "com.android.chrome"
 FREE, BLOCKED = "free.guppy-e2e.example.org", "blocked.guppy-e2e.example.org"
@@ -172,11 +172,33 @@ def bookmark(browser, title, site):
     Web.asked[:] = [it for it in Web.asked if it != site + page]
     visit(FREE, "/", browser)
     time.sleep(3)
-    for step in (r'resource-id="[^"]*:id/menu_button"', r'text="Bookmarks[^"]*"', r'text="School"', f'text="{title}"'):
+    if find("Chrome notifications make things easier"):
+        press(r'text="No thanks"')
+    for step in (r'resource-id="[^"]*:id/menu_button"', r'text="Bookmarks[^"]*"'):
         if not press(step):
             print(f"note  {browser}: not found: {step}; there is {said()}")
             return None
-    return until(lambda: site + page in Web.asked, 15)
+    # The browser shows the folder that was open last, for a start "Mobile bookmarks". From there one goes up. Brave
+    # writes the number of bookmarks behind the name.
+    way = []
+    for _ in range(6):
+        seen = nodes()
+        for words in (rf"{title}", r"School( \(\d+\))?"):
+            target = next((it for it in seen if any(re.fullmatch(words, word) for word in it.words)), None)
+            if target:
+                break
+        else:
+            # The lower one of two: the upper one belongs to the page, not to the list.
+            target = max((it for it in seen if "Go back" in it.words), key=lambda it: it.y, default=None)
+        if not target:
+            break
+        way.append((sorted(target.words), target.x, target.y))
+        shell(f"input tap {target.x} {target.y}")
+        if title in target.words:
+            return until(lambda: site + page in Web.asked, 15)
+        time.sleep(3)
+    print(f"note  {browser}: \"{title}\" not found; the way: {way}; there is {[(sorted(it.words), it.x, it.y) for it in nodes() if it.words]}")
+    return None
 
 
 def bookmarks(browser):
