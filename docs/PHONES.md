@@ -108,19 +108,21 @@ For a class test that means: whoever restarts is noticed, and the pupil's screen
 ### Measured on a phone profile
 
 One run each on an emulator (1080 × 2400, 411 × 914 dp), with a stand-in for GeoGebra and the kiosk of `android.json`. Commands over adb tried to open other things, which is more
-than a finger can do. **Android 16 [M]**; Android 11 is still running.
+than a finger can do. Android 11 and 16 **[M]**; where nothing else is said, both behaved the same.
 
 - **Setup and start screen fit:** nothing lay beside the screen.
 - **Closed:** home leads to Guppy's start screen; recent apps, keys for assistant, voice, search and camera, long press on home and power, power twice, notifications,
   quick settings, browser, Android's settings, web search, file dialog. Whether Android's sign for the assistant appears for a moment was not looked at.
 - **Open: the phone app.** The dialler opened inside the kiosk. Android allows that on purpose as soon as the lock screen is allowed in the kiosk, for emergency calls
-  **[P]**, and Guppy allows it for a reason of its own. A pupil needs something that opens it, for example a telephone link in an app. *To do for phones:* pause the
-  phone app on pupils' devices while the kiosk is on, and decide about emergency calls.
+  **[P]**, and Guppy allows it for a reason of its own. A pupil needs something that opens it, for example a telephone link in an app. Emergency calls are to stay possible
+  (decision of 27 December 2026). A trial is running: what the phone app still offers a pupil when outgoing calls and text messages are forbidden, and whether the kiosk can do
+  without the lock screen once the phone is unlocked.
 - **Open: a screenshot** by the keys worked.
-- **After a restart:** a command could open Android's settings 12 seconds after the restart was visible to the computer; Guppy came to the front at 24 seconds.
-- **Then the kiosk of `android.json` did not come at all as long as another app was in front**, for more than a minute after the reset: Guppy starts it only when its own start screen is in
-  front **[P]**. A pupil would first have to get another app open in those seconds. *To do:* Guppy should bring itself to the front when a kiosk begins. That concerns tablets as well.
-- **The emulator test for tablets** (`run.sh`) passed 290 of 291 checks at this size. The one failure is in the test: it looks for the gear of Android's quick settings, which it did not find on a phone.
+- **After a restart, Android 11:** the settings stayed closed ("disabled by your admin"), and the kiosk was there 34 seconds after the computer had begun to look.
+- **After a restart, Android 16:** a command could open the settings at 12 seconds; Guppy came to the front at 24 seconds.
+- **On Android 16 the kiosk of `android.json` did not come at all as long as another app was in front**, for more than a minute after the reset: Guppy starts it only when its own start screen is in
+  front **[P]**. A pupil would first have to get another app open in those seconds. *To do:* Guppy should bring itself to the front when a kiosk begins (track A). That concerns tablets as well.
+- **The emulator test for tablets** (`run.sh`) passed 274 of 274 checks on Android 11 and 290 of 291 on Android 16 at this size. The one failure is in the test: it looks for the gear of Android's quick settings, which it did not find on a phone.
 
 ## Setting up 30 phones
 
