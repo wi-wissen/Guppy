@@ -10,6 +10,7 @@ at the server: a page that was refused is never asked for.
 """
 import base64
 import http.server
+import json
 import os
 import re
 import struct
@@ -18,7 +19,8 @@ import time
 import urllib.parse
 import zlib
 
-from tablet import APP, Picture, adb, check, close, end, find, hook, nodes, on_top, reset_done, said, say, sees, set_up, shell, shot, state, tap, until
+import tablet
+from tablet import APP, Node, Picture, adb, check, close, end, find, hook, on_top, reset_done, said, say, sees, set_up, shell, shot, state, tap, until
 
 PORT = 8767
 OWN = f"http://10.0.2.2:{PORT}"
@@ -29,6 +31,16 @@ WINDOW = "webapp.WebAppActivity"
 MARK = "guppy-e2e-sign-in"
 asked = []       # (host, method, path, cookie, body)
 lock = threading.Lock()
+
+
+def nodes():
+    """The screen as an accessibility service reads it, such as TalkBack: this also proves that WebView tells it."""
+    text = shell(f"am broadcast -n {APP}/.E2eWebReceiver --ez read true")
+    found = re.search(r'data="([^"]*)"', text)
+    return [Node(it) for it in json.loads(base64.b64decode(found.group(1)))] if found else []
+
+
+tablet.nodes = nodes
 
 
 def png():
@@ -230,8 +242,9 @@ say("A window of its own")
 main = pid()
 check("a tap opens it", open_start(), shell("dumpsys activity activities | grep ResumedActivity"))
 check("the page is loaded", arrives("/start"), asked)
-check("and shown", sees("Inside", seconds=30), said())
-look("webapps-window")
+if not check("and shown", sees("Inside", seconds=30), said()):
+    end()  # nothing below could work
+shot("webapps-window")
 check("the status bar has the colour of the website", close(Picture().at(5, 5), (0x20, 0x40, 0x60), 12), Picture().at(5, 5))
 check("in a process of its own", pid(":web") not in ("", main), pid(":web"))
 tasks = shell("dumpsys activity | grep -i description")
