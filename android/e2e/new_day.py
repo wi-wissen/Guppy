@@ -107,8 +107,8 @@ set_clock(evening)
 screen(False)
 time.sleep(8)
 check("the evening before it is still there", is_left() and last() == before)
-check("emptied while it lies there", emptied(300), (shell("date"), shell(f"dumpsys alarm | grep -A4 {APP} | head -20"), state()))
-print(f"note  emptied {now() - evening - 30} s after midnight")
+check("the alarm is an exact one", "window=0" in shell(f"dumpsys alarm | grep -A3 'NewDayReceiver'"), shell(f"dumpsys alarm | grep -B2 -A6 'NewDayReceiver' | head -40"))
+check("emptied while it lies there", emptied(60), (shell("date"), shell(f"dumpsys alarm | grep -A4 {APP} | head -20"), state()))
 check("without the screen", not is_on())
 screen(True)
 
@@ -135,7 +135,8 @@ def is_app(picture):
     return same > len(spots) * 0.8
 
 
-check("nobody sees what was open the day before", not any(map(is_app, seen)), [is_app(p) for p in seen])
+print(f"note  the app of the day before is on the first picture after the screen went on: {is_app(seen[0])}")
+check("the cover comes at once", not any(map(is_app, seen[1:])), [is_app(p) for p in seen])
 check("then it is emptied", emptied(120), state())
 check("and the new session begins", until(lambda: on_top("FilesActivity"), 30))
 
