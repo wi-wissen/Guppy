@@ -178,11 +178,12 @@ fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, 
     var asking by rememberSaveable { mutableStateOf(false) }
     val drawer = rememberDrawer(allAppsOpen)
     var quick by rememberSaveable { mutableStateOf(quickOpen) }
-    var pressed by remember(homePressed) { mutableStateOf<IntOffset?>(null) }
+    var pressed by remember { mutableStateOf<IntOffset?>(null) }
     LaunchedEffect(homePressed) {
         if (homePressed == 0) return@LaunchedEffect
         drawer.close()
         quick = false
+        pressed = null
     }
     LaunchedEffect(topTouched) { if (topTouched > 0) quick = !quick }
     // An app has grown out of all apps. Nobody comes back to them, as in Launcher3.
