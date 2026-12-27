@@ -123,6 +123,8 @@ data class AdminState(
     /** Text of the rule and whether it is in force. */
     val rules: List<Pair<Int, Boolean>> = emptyList(),
     val recovery: FactoryResetProtection? = null,
+    /** Null on a teacher tablet, where Android's settings are open. */
+    val settingsGaps: List<String>? = null,
     val usbOpen: Boolean = false,
     /** Time of the last reset and what it could not do. */
     val lastReset: Pair<String, String?>? = null,
@@ -578,6 +580,13 @@ private fun ProtectionPage(state: AdminState, actions: AdminActions) {
     }
     Group {
         state.rules.forEach { (text, active) -> StatusRow(stringResource(text), null, active) }
+        state.settingsGaps?.let { gaps ->
+            StatusRow(
+                stringResource(if (gaps.isEmpty()) R.string.rule_settings else R.string.rule_settings_gaps),
+                gaps.joinToString().ifEmpty { null },
+                gaps.isEmpty(),
+            )
+        }
         StatusRow(
             stringResource(
                 when (state.recovery) {
@@ -652,6 +661,7 @@ private fun TestItem.text(): Int = when (this) {
     TestItem.DEVICE_OWNER -> R.string.test_device_owner
     TestItem.CAPTURE -> R.string.test_capture
     TestItem.ACCESSIBILITY -> R.string.test_accessibility
+    TestItem.SETTINGS -> R.string.test_settings
     TestItem.NETWORK -> R.string.test_network
     TestItem.CLEAR_APPS -> R.string.test_clear_apps
     TestItem.FACTORY_RESET -> R.string.test_factory_reset

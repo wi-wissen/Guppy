@@ -2,6 +2,7 @@ package io.github.wi_wissen.goldfish.admin
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import java.util.Locale
 
 /**
@@ -22,6 +23,16 @@ class PermissionPages(
         known?.takeIf { it.first == language }?.let { return it.second }
         return (KEYS.mapNotNull(text).toSet() - setOfNotNull(text("app_name"))).also { known = language to it }
     }
+
+    /**
+     * Pages whose title this version of the app for permissions does not name. They stay open for pupils, so the admin
+     * has to know. Android before 13 has no "Security & privacy".
+     */
+    fun missing(version: Int = Build.VERSION.SDK_INT): List<String> = buildList {
+        add("default_apps")
+        add("app_permissions")
+        if (version >= Build.VERSION_CODES.TIRAMISU) add("safety_center_dashboard_page_title")
+    }.filter { text(it).isNullOrBlank() }
 
     /** [content] is the app whose content Android shows of the window, null if it hides it. */
     fun isPage(title: String?, content: () -> String?): Boolean =

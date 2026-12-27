@@ -186,7 +186,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     @SuppressLint("MissingPermission")
     override fun setOnlyWifi(wifi: Wifi) {
         val manager = context.getSystemService(WifiManager::class.java)
-        if (!manager.isWifiEnabled) manager.isWifiEnabled = true
+        turnOnWifi()
         val config = WifiConfiguration().apply {
             SSID = "\"${wifi.ssid}\""
             hiddenSSID = wifi.hidden
@@ -224,6 +224,12 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         }
         check(id >= 0) { "network refused" }
         manager.enableNetwork(id, false)
+    }
+
+    @Suppress("DEPRECATION") // still open to a device owner
+    override fun turnOnWifi() {
+        val manager = context.getSystemService(WifiManager::class.java)
+        if (!manager.isWifiEnabled) manager.isWifiEnabled = true
     }
 
     override fun isScreenLockTokenActive(): Boolean = dpm.isResetPasswordTokenActive(admin)
