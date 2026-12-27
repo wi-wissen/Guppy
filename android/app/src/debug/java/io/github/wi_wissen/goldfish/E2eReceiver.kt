@@ -39,6 +39,7 @@ class E2eReceiver : BroadcastReceiver() {
             "capture" -> return graph.capture.probe().toString()
             "display_pixel" -> return GuppyAccessibilityService.instance.value?.takePicture(intent.getIntExtra("display", 0))
                 ?.let { "%08x".format(it.pixels[it.height / 2 * it.width + it.width / 8]) }
+            "repair" -> graph.startRepair() // as if an admin had signed in
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()

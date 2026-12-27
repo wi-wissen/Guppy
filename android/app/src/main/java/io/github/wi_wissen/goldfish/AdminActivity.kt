@@ -61,6 +61,7 @@ class AdminActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
+        open.value = graph.repair.value == AppGraph.Repair.OPEN
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(graph.updater.status, graph.kiosk.screen, open, reload, graph.server.state) { _, _, isOpen, _, _ -> isOpen }
@@ -115,9 +116,8 @@ class AdminActivity : ComponentActivity() {
             run {
                 when (withContext(Dispatchers.Default) { graph.auth.check(password) }) {
                     AdminAuth.Result.Ok -> {
-                        // To repair a tablet that does not open, the admin may need Android's settings.
-                        graph.kiosk.setCovered(false)
                         open.value = true
+                        graph.startRepair()
                     }
                     AdminAuth.Result.Wrong -> message = LoginMessage.Wrong
                     is AdminAuth.Result.Wait -> message = LoginMessage.Wait("…")
