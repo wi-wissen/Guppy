@@ -64,3 +64,7 @@ Known problems:
   field itself, also while it is still being connected. Measured with injected keys on slow emulators: 7 of 50 times in
   a plain Android text field, 15 to 24 of 50 in ours, never on API 30, once in 160 times after 1.6 s or more. Not seen on a real tablet
   yet. The QR setup therefore shows the name of the tablet before it is taken; passwords can be made visible.
+- Android 16 with Google's keyboard: on a tablet with a pen its page "Try out your stylus" can lie over a text field and
+  swallow what is typed until somebody closes it; after a reset it may come again. Measured on an emulator, whose
+  touchscreen also calls itself a stylus: 6 of 6 times, and 0 of 4 with Android's setting for handwriting switched off.
+  Guppy does not switch it off, because pens in school are for handwriting; only the emulator test of the websites does.

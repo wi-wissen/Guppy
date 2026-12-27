@@ -28,7 +28,7 @@ Google-Konto beginnen, dessen Passwort bekannt ist.
 | 7 | Desktop-Modus | Tastatur und Maus anstecken, dann einen Monitor | Fenster oder DeX starten |
 | 8 | Update | einen Release Candidate, dann den nächsten installieren | Raum, Nummer und Einstellungen bleiben |
 | 9 | Android-Einstellungen | als Schüler: Zahnrad in der Leiste oben, langer Druck auf WLAN und Bluetooth, Einstellungs-Links aus den Apps; dreimal neu starten und wiederholen; danach „Geräte-Einrichtung“ → Android-Einstellungen | Schüler keine Seite der Einstellungen bedienen können, das Tablet jedes Mal normal startet und der Admin hineinkommt |
-| 10 | Websites | Gerätetest: Zeile „Android System WebView“; ein Lesezeichen öffnen, anmelden, eine Datei hochladen und eine laden | die Version mindestens 120 ist und alles klappt |
+| 10 | Websites | Gerätetest: Zeile „Android System WebView“; ein Lesezeichen öffnen, anmelden (mit dem Finger und, falls vorhanden, mit dem Stift ins Feld tippen), eine Datei hochladen und eine laden | die Version mindestens 120 ist und alles klappt |
 
 Schritt 5 zuletzt machen: Danach muss das Tablet neu eingerichtet werden.
 
@@ -51,6 +51,7 @@ Auffälligkeiten:
 - Fehlt 7, entfällt nur der Desktop-Modus.
 - Fehlt 10, ist meist WebView veraltet. Der Play Store aktualisiert es, ohne Google-Konto vielleicht niemand. Die Regeln
   der Schule gelten auch mit einer alten Version, aber neuere Websites können streiken und Sicherheitslücken bleiben offen.
+- Legt Googles Tastatur beim Tippen eine Seite zum Ausprobieren des Stifts über das Feld: schließen, notieren, ob sie nach dem Zurücksetzen wiederkommt.
 
 Schlägt das Einrichten fehl, nennt die Seite Ursache und Abhilfe. Unter „Antwort des Tablets“ steht der Text
 für einen Bericht; er enthält keine Kontonamen und keine Konfiguration.
