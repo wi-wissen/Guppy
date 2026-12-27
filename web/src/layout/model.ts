@@ -23,6 +23,8 @@ export interface Layout {
   grid: Entry[];
   allApps: boolean;
   sets: AppSet[];
+  /** The apps of the list whose notifications pupils see and hear. */
+  notifying: string[];
 }
 /** "dock", "grid" or the key of a folder. */
 export type ListKey = string;
@@ -33,7 +35,7 @@ export interface Target {
 }
 
 
-export const emptyLayout = (): Layout => ({ dock: [], grid: [], allApps: true, sets: [] });
+export const emptyLayout = (): Layout => ({ dock: [], grid: [], allApps: true, sets: [], notifying: [] });
 
 export const isFolder = (entry: Entry): entry is Folder => typeof entry !== "string";
 export const isAddress = (item: string): boolean => item.includes("://");
@@ -46,7 +48,7 @@ const copyFolder = (it: Folder): Folder => ({ folder: it.folder, items: [...it.i
 /** By hand: structuredClone refuses what Vue watches. */
 const copy = (layout: Layout): Layout => ({
   dock: [...layout.dock], grid: layout.grid.map((it) => (isFolder(it) ? copyFolder(it) : it)), allApps: layout.allApps,
-  sets: layout.sets.map((it) => ({ name: it.name, items: [...it.items] })),
+  sets: layout.sets.map((it) => ({ name: it.name, items: [...it.items] })), notifying: [...layout.notifying],
 });
 
 const itemsOf = (layout: Layout): string[] =>
@@ -210,8 +212,13 @@ export function readLayout(android: Uint8Array | null): Layout | null {
       it instanceof Map ? { folder: strip(String(it.get("folder"))), items: texts(it.get("items")) } : String(it)),
     allApps: home.get("all_apps") !== false,
     sets: listIn(data.get("app_sets")).map((it) => ({ name: strip(String(mapOf(it).get("name"))), items: texts(mapOf(it).get("items")) })),
+    notifying: listIn(data.get("apps")).map(mapOf).filter((it) => it.get("notifications") === true).map((it) => String(it.get("package"))),
   };
 }
+
+/** The apps Guppy installs: only they have settings of their own. */
+export const listedApps = (android: Uint8Array | null): string[] =>
+  listIn(read("android.json", android)?.get("apps")).map((it) => String(mapOf(it).get("package")));
 
 /** The apps and bookmarks of the configuration, then what only the layout names. */
 export function choices(android: Uint8Array | null, desktop: Uint8Array | null, layout: Layout): Choice[] {
@@ -283,8 +290,14 @@ export function writeLayout(android: Uint8Array | null, layout: Layout): Uint8Ar
     ...(layout.grid.length ? { grid: layout.grid } : {}),
     ...(layout.allApps ? {} : { all_apps: false }),
   };
+  const apps = Array.isArray(rest.apps) ? (rest.apps as Record<string, unknown>[]).map((app) => {
+    const wanted = layout.notifying.includes(String(app.package));
+    if (wanted === (app.notifications === true)) return app;
+    const { notifications: _notifications, ...others } = app;
+    return wanted ? { ...others, notifications: true } : others;
+  }) : null;
   const result = {
-    version: 1, ...rest,
+    version: 1, ...rest, ...(apps ? { apps } : {}),
     ...(Object.keys(home).length ? { home } : {}),
     ...(layout.sets.length ? { app_sets: layout.sets } : {}),
   };
@@ -301,5 +314,5 @@ export function itemProblems(item: string): Problem[] {
 
 /** For a QR code that would get too dense. */
 export function withoutLayout(android: Uint8Array): Uint8Array {
-  return writeLayout(android, emptyLayout());
+  return writeLayout(android, { ...emptyLayout(), notifying: readLayout(android)?.notifying ?? [] });
 }
