@@ -13,7 +13,13 @@ import io.github.wi_wissen.goldfish.admin.PolicyComplianceActivity
  */
 class E2eQrReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val extras = PersistableBundle().apply { putString("guppy", intent.getStringExtra("sealed")) }
+        val extras = PersistableBundle().apply {
+            putString("guppy", intent.getStringExtra("sealed"))
+            // Knox Mobile Enrollment adds fields of its own to the same bundle (docs/KNOX.md). They must not disturb.
+            if (intent.getBooleanExtra("knox", false)) {
+                mapOf("kmeUri" to "", "username" to "example", "password" to "example", "enrollment_id" to "1").forEach(::putString)
+            }
+        }
         context.startActivity(
             Intent(context, PolicyComplianceActivity::class.java)
                 .putExtra(DevicePolicyManager.EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE, extras)

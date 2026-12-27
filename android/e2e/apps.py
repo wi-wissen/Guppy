@@ -43,7 +43,7 @@ def check(name, good, detail=""):
     global passed, failed
     passed += bool(good)
     failed += not good
-    print(f"ok    {name}" if good else f"FAIL  {name}\n      {str(detail)[:900]}", flush=True)
+    print(f"ok    {name}" if good else f"FAIL  {name}\n      {str(detail)[:2500]}", flush=True)
     return good
 
 
@@ -413,7 +413,7 @@ def tests():
     answer = adb("install", work / "by-hand.apk")
     check("not even over USB", "Success" not in answer and installed(forged) is None, answer)
     crash = shell("logcat -d -b crash -v brief")
-    check("the app has not crashed", "wi_wissen" not in crash, crash[-600:])
+    check("the app has not crashed", "wi_wissen" not in crash, crash[max(0, crash.find("wi_wissen") - 600):])
 
 
 print("\n== Installing apps", flush=True)
