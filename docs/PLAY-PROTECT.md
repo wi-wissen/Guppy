@@ -76,8 +76,7 @@ every app that Guppy installs from F-Droid or a fixed address**. As of 27 Decemb
 
 | Mark | Meaning |
 | --- | --- |
-| **[G]** | read on Google's pages |
-| **[S]** | read only through a search engine; the page is not reachable from the development environment |
+| **[G]** | read on Google's pages, including its community; who wrote it is said where it matters |
 | **[C]** | read in the program code of Android 17 (`services.jar` of the emulator image 37.0, revision 8) |
 | **[?]** | open or a guess |
 
@@ -97,13 +96,23 @@ every app that Guppy installs from F-Droid or a fixed address**. As of 27 Decemb
 - **ADB is exempt [G].** So the first installation of Guppy over USB stays possible.
 - **Managed devices:** "Apps distributed through your organization store, on managed devices, won't need to complete the
   verification requirements since your IT admin has vetted them." Google recommends registering them all the same **[G]**.
-- A device counts as managed if it is "enrolled in Android Enterprise management, including fully managed" through an EMM
-  or MDM; private apps there are "currently exempt" **[S]** ([help page](https://support.google.com/googleplay/work/answer/17266330)).
-- Google's community announcement distinguishes: apps installed by the DPC of an EMM are exempt "indefinitely", other
-  apps on fully managed devices until September 2027 **[S]**
-  ([announcement](https://www.androidenterprise.community/product-updates/google-play-update-new-layer-of-security-coming-in-2026-19)).
+- **What counts as managed:** a device "enrolled in Android Enterprise management. This includes fully managed or Work Profile
+  modes through an EMM or MDM solution". Private apps "distributed to managed Android Enterprise devices are currently exempt"
+  **[G]** ([help page](https://support.google.com/work/android/answer/17266330)).
+- **September 2027:** Google's community team distinguished in August 2025: "Applications installed by EMM Device Policy
+  Controllers (DPCs)" are exempt "indefinitely"; other applications on fully managed devices only "until September 2027"
+  **[G]** ([announcement](https://www.androidenterprise.community/product-updates/google-play-update-new-layer-of-security-coming-in-2026-19)). The
+  help page and the [overview of October 2026](https://www.androidenterprise.community/product-updates/android-developer-verification-for-private-android-apps-3115)
+  no longer name that date, but do not withdraw it either.
+- **It matters who installs:** asked about developers who install APKs by hand on managed devices, the community team answered in
+  November 2026: "I believe you would need to register for developer verification or alternatively distribute via your
+  EMM/MDM" **[G]** (below the same overview).
 
 ## What is open: does Guppy count as such a DPC?
+
+**No page of Google answers this.** In favour: Guppy is the device policy controller of a fully managed tablet and installs the apps
+itself. Against: all of Google's examples are products of EMM providers (Intune, Workspace ONE, SOTI), and a tablet with Guppy is
+enrolled with nobody. Nor does a page say how the check recognises an exempt DPC.
 
 **Android itself makes no exception for a device owner [C].** When an app is installed, `PackageInstallerSession` asks the
 verifier if one is set up. The verifier is told package name, signature, the policy and whether the installation comes over
@@ -124,9 +133,11 @@ tablet is managed. Whether it does, and whether it then accepts any device owner
 | Guppy updates itself with `PackageInstaller` | open **[?]** |
 | Guppy installs apps from F-Droid or a fixed address | open **[?]** |
 
-In Google's community somebody asked exactly this, for a device owner set over ADB that updates itself. The only answer
-found is from another member, not from Google: do not count on the exemption, register the app **[S]**
-([thread](https://www.androidenterprise.community/android-enterprise-general-discussions-3/clarification-on-android-developer-verification-exemption-for-adb-provisioned-device-owner-devices-and-self-updates-via-packageinstaller-3221)).
+In Google's community the maker of a hospital app asked exactly this in November 2026, for a device owner set over ADB that updates
+itself. **Google has not answered.** Another member replied that such a tablet "should not be assumed to qualify" and that the
+app should be registered **[G]**
+([first thread](https://www.androidenterprise.community/android-enterprise-general-discussions-3/clarification-on-android-developer-verification-exemption-for-adb-provisioned-device-owner-devices-and-self-updates-via-packageinstaller-3221),
+[second, without an answer](https://www.androidenterprise.community/android-enterprise-general-discussions-3/technical-clarification-android-developer-verification-2027-for-adb-configured-device-owner-and-private-apk-distribution-3235)).
 
 ## What Guppy needs
 
@@ -156,7 +167,7 @@ Registering is up to the developer of each app; neither the school nor Guppy can
 - **From F-Droid:** if F-Droid distributes the app with the developer's key, the same. If F-Droid signs it with its own key,
   the developer has to add that key as well **[G]**
   ([guide](https://developer.android.com/developer-verification/guides/open-source-app-registration)). F-Droid rejects the
-  procedure and advises developers against registering **[S]**
+  procedure and calls on developers to resist it
   ([open letter](https://f-droid.org/en/2026/02/24/open-letter-opposing-developer-verification.html)). So part of the F-Droid apps will probably stay
   unregistered **[?]**.
 - **If there is no exemption,** such apps can no longer be installed or updated by Guppy once the check covers all sources. What is
