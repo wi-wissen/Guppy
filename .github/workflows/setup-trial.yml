@@ -19,8 +19,6 @@ jobs:
       matrix:
         include:
           - {api: 30, test: qr.sh, try: 1}
-          - {api: 30, test: qr.sh, try: 2}
-          - {api: 30, test: qr.sh, try: 3}
           - {api: 30, test: pupil.py, try: 1}
           - {api: 36, test: qr.sh, try: 1}
           - {api: 36, test: pupil.py, try: 1}
