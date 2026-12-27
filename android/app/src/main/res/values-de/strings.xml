@@ -226,7 +226,7 @@
     <string name="kiosk_minutes">%1$d Min.</string>
     <string name="kiosk_not">Nicht eingeschränkt, nichts davon ist dort: %1$s</string>
     <string name="kiosk_no_files">Ohne „Meine Dateien“ können die Apps keine Dateien öffnen oder speichern.</string>
-    <string name="gap_files">Androids App für Dateien bleibt für Schüler:innen offen</string>
+    <string name="gap_files">Apps kommen vielleicht an Dateien, weil sich die Datei-App nicht anhalten lässt</string>
     <string name="gap_other">der Grund steht auf dem Tablet</string>
     <string name="event_incomplete">%1$s: nicht vollständig gesperrt, %2$s</string>
     <string name="ask_reboot">%1$s neu starten?</string>

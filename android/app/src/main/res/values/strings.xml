@@ -227,7 +227,7 @@
     <string name="kiosk_minutes">%1$d min</string>
     <string name="kiosk_not">Not restricted, nothing of it is there: %1$s</string>
     <string name="kiosk_no_files">Without “My files” the apps cannot open or save files.</string>
-    <string name="gap_files">Android\'s app for files stays open to pupils</string>
+    <string name="gap_files">apps may reach files, because the file app cannot be stopped</string>
     <string name="gap_other">the reason is on the tablet</string>
     <string name="event_incomplete">%1$s: not completely blocked, %2$s</string>
     <string name="ask_reboot">Restart %1$s?</string>
