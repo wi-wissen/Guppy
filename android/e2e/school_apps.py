@@ -121,7 +121,7 @@ def one_download(others):
 def tests():
     if not web.set_up([], room="tab", home={"dock": ["org.example.e2e.setup"]}):
         return
-    web.results({APP: ("CURRENT", 1, "a tablet without any app")})
+    web.results({APP: ("CURRENT", 1, "a tablet without any app")}, first=True)
     answer = hook("E2eServerReceiver", "code", address=HERE_IS)
     check("shows the code of the school server", answer == ready["code"], answer)
     hook("E2eServerReceiver", "pair", address=HERE_IS, password=ready["admin_password"])

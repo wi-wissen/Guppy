@@ -132,7 +132,7 @@ const de: Texts = {
     almostDoneText: (switches) => `Noch nicht fertig: Das Tablet setzt sich zurück und zeigt dann die Seite „Fast fertig“. Dort noch einschalten: ${switches.join(", ")}. Vorher lässt sich das Tablet nicht benutzen. Das Kabel kann ab.`,
     switches: { remote_control: "Fernsteuerung", notifications: "Benachrichtigungen" },
     someSwitch: "ein Schalter",
-    doneText: "Das Tablet setzt sich jetzt zurück und zeigt dann den Startbildschirm. Das Kabel kann ab.",
+    doneText: "Das Tablet setzt sich jetzt zurück und zeigt dann den Startbildschirm. Die Apps aus der Liste lädt es danach selbst, das dauert einige Minuten. Das Kabel kann ab.",
     next: (name) => `Nächstes Tablet: ${name}`,
     report: "Antwort des Tablets",
     inventory: "Geräteliste",
