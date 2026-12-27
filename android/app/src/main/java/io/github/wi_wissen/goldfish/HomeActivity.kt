@@ -73,6 +73,12 @@ class HomeActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this) { } // there is nothing behind the home screen
         if (isHome) followScreenRule()
         lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                // The admin may have opened a tablet that is closed because its reset failed.
+                graph.reset.status.collect { graph.kiosk.setCovered(it !is ResetState.Idle) }
+            }
+        }
+        lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, changes()) { reset, _, _, _ -> reset }
                     .collectLatest {
