@@ -36,7 +36,7 @@ const shots = [
 ];
 
 const server = await preview({ root, preview: { host: "127.0.0.1", port: 4174, strictPort: true }, logLevel: "error" });
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: process.env.GITHUB_ACTIONS ? "chrome" : undefined });
 try {
   await mkdir(target, { recursive: true });
   await Promise.all(shots.map(async ({ name, path, options = {}, act, visible }) => {
