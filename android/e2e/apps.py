@@ -302,9 +302,14 @@ def results(expected, seconds=180):
 
     if not check("the search for updates ends", until(done, seconds), state):
         return
+    as_expected = True
     for package, (result, version, meaning) in expected.items():
         now = state["results"].get(package), installed(package)
-        check(meaning, now == (result, version), f"{package}: {now}, expected {(result, version)}")
+        good = check(meaning, now == (result, version), f"{package}: {now}, expected {(result, version)}")
+        as_expected = as_expected and good
+    if not as_expected:  # later the log is too long: was it the app, or did the network change meanwhile?
+        lines = shell("logcat -d -v time -s Guppy:* ConnectivityService:* WifiService:* WifiClientModeImpl:* NetworkMonitor:* | tail -60")
+        print("".join(f"      > {line[:220]}\n" for line in lines.splitlines()), flush=True)
 
 
 def search():
