@@ -9,6 +9,7 @@ import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.Kiosk
+import io.github.wi_wissen.goldfish.files.FileApp
 import io.github.wi_wissen.goldfish.kiosk.FileGuard
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.store.ConfigStore
@@ -216,6 +217,15 @@ class PolicyTest {
         runCurrent()
         guard.open()
         assertEquals(emptySet<String>(), device.suspended)
+    }
+
+    @Test
+    fun `the choice of pictures is known by its page`() {
+        assertTrue(FileApp.isPictureChooser("com.android.providers.media.photopicker.PhotoPickerGetContentActivity"))
+        assertTrue(FileApp.isPictureChooser("com.android.photopicker.PhotopickerGetContentActivity"))
+        assertFalse("may this app delete the picture?", FileApp.isPictureChooser("com.android.providers.media.PermissionActivity"))
+        assertFalse(FileApp.isPictureChooser("org.example.photopicker.Main"))
+        assertFalse(FileApp.isPictureChooser(null))
     }
 
     @Test

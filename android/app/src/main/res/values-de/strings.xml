@@ -91,6 +91,7 @@
     <string name="app_no_server">Nicht mit einem Schulserver verbunden</string>
     <string name="app_installed">Installiert</string>
     <string name="app_missing">Nicht installiert</string>
+    <string name="kiosk_no_files">Dateien und Bilder sind gerade gesperrt.</string>
     <string name="kiosk_files_gap">Dieses Tablet lässt sich die Datei-App nicht anhalten. Apps im Kiosk kommen vielleicht an Dateien.</string>
     <string name="kiosk_on">Kiosk</string>
     <string name="kiosk_hint">Schüler:innen können nur die gewählten Apps öffnen. Diese Seite bleibt mit dem Admin-Passwort erreichbar. Ohne „Meine Dateien“ können die Apps keine Dateien öffnen oder speichern.</string>

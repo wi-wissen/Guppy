@@ -14,9 +14,11 @@ import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.desktop.monitors
+import io.github.wi_wissen.goldfish.files.FileApp
 import io.github.wi_wissen.goldfish.graph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -25,12 +27,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Remote control, single pictures of the screen, and the note "Fernansicht aktiv" above every app. It asks for
- * no events but the opening of Android's settings, which are closed for pupils.
+ * no events but that windows open: Android's settings are closed for pupils, and in an exam the choice of pictures.
  */
 class GuppyAccessibilityService : AccessibilityService() {
     val injector = InputInjector(this)
@@ -60,6 +61,7 @@ class GuppyAccessibilityService : AccessibilityService() {
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         rememberApp(event)
+        if (choosesPictures(event)) closePictures(event.packageName.toString())
         val guard = graph.settingsGuard
         if (!guard.isClosed) return
         val isSettings = guard.leadsAway && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
@@ -68,6 +70,32 @@ class GuppyAccessibilityService : AccessibilityService() {
             changes.trySend(Unit)
         } else if (SystemClock.uptimeMillis() >= quietUntil) { // the page reports itself several times while it closes
             leadAway("the settings")
+        }
+    }
+
+    /** Android's choice of pictures in a kiosk without files, where no suspension can stop it. See [FileApp.pictureChoosers]. */
+    private fun choosesPictures(event: AccessibilityEvent): Boolean =
+        event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && FileApp.isPictureChooser(event.className?.toString()) &&
+            graph.fileGuard.closes(graph.kiosk.screen.value)
+
+    private var closing: Job? = null
+
+    /** Back, not to the start screen: it stands above the app of the exam and would be there again with it. */
+    private fun closePictures(chooser: String) {
+        if (closing?.isActive == true) return
+        closing = scope.launch {
+            Log.i("Guppy", "closed the choice of pictures")
+            Toast.makeText(this@GuppyAccessibilityService, R.string.kiosk_no_files, Toast.LENGTH_LONG).show()
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            repeat(TRIES) {
+                delay(QUIET_MS)
+                when (appInFront()) {
+                    chooser -> performGlobalAction(GLOBAL_ACTION_BACK)
+                    null -> Unit // no answer: another "back" could end the app of the exam
+                    else -> return@launch
+                }
+            }
+            performGlobalAction(GLOBAL_ACTION_HOME)
         }
     }
 
@@ -162,9 +190,11 @@ class GuppyAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    /** One picture of the screen, null if Android refuses. At most one a second. */
-    suspend fun takePicture(display: Int = Display.DEFAULT_DISPLAY): Frame? = suspendCancellableCoroutine { continuation ->
-        val waiting = Handover(continuation)
+    /**
+     * One picture of the screen, null if Android refuses. At most one a second. When a monitor is unplugged in this
+     * moment, Android may never answer; a teacher would then see the monitor's last picture for good.
+     */
+    suspend fun takePicture(display: Int = Display.DEFAULT_DISPLAY): Frame? = handedOver(ANSWER_MS) { waiting ->
         takeScreenshot(
             display,
             { it.run() },
@@ -200,6 +230,7 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val QUIET_MS = 400L
+        private const val ANSWER_MS = 3_000L // a picture takes some tenths of a second
         private const val TRIES = 10
         private const val SOON_MS = 500L
         private const val PATIENT_MS = 6_000L // longer than Android itself waits

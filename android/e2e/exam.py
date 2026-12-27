@@ -99,12 +99,20 @@ def files_open(seconds=6):
     return until(lambda: on_top("documentsui"), seconds)
 
 
-def elsewhere(seconds=6):
-    """Something else than the app of the exam, Guppy and the note of Android that refuses it."""
-    def other():
+def elsewhere(seconds=8):
+    """Something else than the app of the exam, Guppy and the note of Android that refuses it, and it stays. The choice
+    of pictures up to Android 14 can only be closed again."""
+    since, end_of_wait = None, time.monotonic() + seconds
+    while since or time.monotonic() < end_of_wait:
         now = front()
-        return now and not any(it in now for it in (EXAM, f"{APP}/", " android/"))
-    return until(other, seconds)
+        if not now or any(it in now for it in (EXAM, f"{APP}/", " android/")):
+            since = None
+        elif since and time.monotonic() - since > 3:
+            return True
+        else:
+            since = since or time.monotonic()
+        time.sleep(0.3)
+    return False
 
 
 def stopped():
