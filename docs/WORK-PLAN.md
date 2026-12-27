@@ -51,6 +51,8 @@ tested digitally; the real tablet comes at the end.
    2026-12-27): pairing, teacher sign-in, certificate until midnight, settings from the server, tested against
    the server code of `goldfish-os`.
 7. (Moved to track A on 27 Dec 2026: the DocumentsProvider and the "Meine Dateien" screens.)
+8. Proofs in CI: the real web installer against the real APK, and the minified build started on the emulator.
+   (The QR setup in the app and the app side of stage 6 are with track A.)
 
 ### C: classroom (`android/classroom`, pull request in `goldfish-os`)
 

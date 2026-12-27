@@ -142,7 +142,7 @@ public object GoldfishConfig {
         }
     }
 
-    /** A crypt(3) hash of Goldfish OS cannot be checked on Android. */
+    /** The installer always writes the password itself; a hash comes only from a school server, see [CryptHash]. */
     private fun hashedPassword(root: Node.Obj) = Problem(
         ConfigFile.ADMIN.fileName, root.entries.getValue("password_hash").line, ProblemCode.NOT_ALLOWED,
         "a tablet needs the admin password itself, not its hash. It stores only its own hash of it.",

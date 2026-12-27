@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.wi_wissen.goldfish.server
 
+import io.github.wi_wissen.goldfish.config.ConfigFile
 import java.security.MessageDigest
 import java.util.Base64
 
@@ -59,6 +60,12 @@ public class ServerState internal constructor(
     /** File name to the hash of what was applied last. */
     internal val applied: Map<String, String>,
 ) {
+    /**
+     * The server has an admin password this tablet cannot take over: the one it had before still counts. For a
+     * notice in "Geräte-Einrichtung"; known once the settings are [applied].
+     */
+    public val keepsOldAdminPassword: Boolean get() = applied[ConfigFile.ADMIN.fileName] == NOT_TAKEN
+
     /** After the app has applied [update]. */
     public fun applied(update: SettingsUpdate): ServerState =
         if (pairing?.fingerprint != update.fingerprint) this else ServerState(pairing, update.etag, update.hashes)
@@ -80,6 +87,8 @@ public class ServerState internal constructor(
     override fun toString(): String = "ServerState($pairing)"
 
     public companion object {
+        internal const val NOT_TAKEN = "not taken"
+
         public val EMPTY: ServerState = ServerState(null, null, emptyMap())
 
         /** Reads [toBytes] back; [EMPTY] for anything else. */

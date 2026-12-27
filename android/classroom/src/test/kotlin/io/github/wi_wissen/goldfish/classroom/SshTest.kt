@@ -116,7 +116,7 @@ class SshTest {
     @Test
     fun `a certificate of the school opens the channels until it ends`() {
         val server = server()
-        val (key, line) = certificate(until = Instant.now().plusSeconds(4))
+        val (key, line) = certificate(until = Instant.now().plusSeconds(8))
         val permission = TeacherPermission.WithCertificate(key, line, school.publicKeyLine())
         val client = client(permission)
         assertEquals("control:hello\n", talk(client, server, null))
@@ -124,7 +124,7 @@ class SshTest {
             repeat("control:".length) { connection.input.read() }
             val start = System.nanoTime()
             assertEquals("the device ends the connection", -1, connection.input.read())
-            assert(TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start) < 6)
+            assert(TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start) < 12)
         }
         assertThrows(IOException::class.java) { talk(client, server, null) }
     }

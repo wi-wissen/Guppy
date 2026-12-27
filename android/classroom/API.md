@@ -304,6 +304,9 @@ class ScreenShow {
 first, so IPv4 is enough. Both need a `WifiManager.MulticastLock` while they run. A name that somebody else has is
 tried again every 10 seconds, never changed: the host certificate is for this name.
 
+`SchoolServerFinder` finds the school server (`_goldfish-server._tcp`) the same way, for `:server`:
+`ServerSync(device, SchoolServerFinder())`. It needs the `MulticastLock` as well.
+
 ## Additions to the protocol
 
 Both directions stay compatible: an unknown key or command is ignored, a missing one means the scope before.
@@ -341,5 +344,7 @@ them, as `.github/workflows/classroom.yml` runs them:
 # Ubuntu: avahi-daemon avahi-utils dbus openssh-server python3-gi python3-pil
 ssh-keygen -q -t ed25519 -N "" -f /tmp/key
 sudo android/classroom/src/test/goldfish/device.sh ../goldfish-os /tmp/key &   # a real pupil device of Goldfish OS
+# GUPPY_LOAD=1 adds the load test: 800 devices, 32 of them in the room,
+# and 800 tablets at a school server (at 127.0.0.4, beside the ones of :server)
 GUPPY_INTEROP=required GUPPY_GOLDFISH_KEY=/tmp/key GOLDFISH_OS=$PWD/../goldfish-os ./gradlew :classroom:test
 ```

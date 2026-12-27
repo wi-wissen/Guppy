@@ -27,5 +27,5 @@ hardware, behaviour of the manufacturer's Android, Samsung DeX, a week of lesson
 
 | Stage | State |
 | --- | --- |
-| 0, 1 | in progress, see `docs/WORK-PLAN.md` |
-| 2 to 7 | open |
+| 0, 1 | app and installer on `main`; 74 of 74 emulator checks on API 30 and 36. Open: two fixes from the review (reset attempts across restarts, password wait and the clock), the real installer against the real app, the minified build |
+| 2 to 7 | modules on `main`; the app side is in draft pull requests |
