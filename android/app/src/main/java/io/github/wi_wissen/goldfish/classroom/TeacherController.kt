@@ -46,6 +46,17 @@ class TeacherController(private val context: Context, private val graph: AppGrap
     val isAvailable: Boolean
         get() = permission() != null
 
+    /**
+     * A teacher could sign in here: there is a school key, and a school server that knows who is one. This only decides
+     * whether the page offers it; what somebody may do is decided by [permission].
+     */
+    val canSignIn: Boolean
+        get() = graph.config.settings()?.device?.role == DeviceRole.PUPIL && schoolKey() != null && graph.server.pairing != null
+
+    /** Whether "Klassenraum" is offered on this device: somebody else than a teacher finds the way to the sign-in there. */
+    val isOffered: Boolean
+        get() = isAvailable || canSignIn
+
     private fun schoolKey() = (graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.schoolKey
 
     /** A fixed teacher tablet holds the school key. On others a teacher signs in at the school server. */

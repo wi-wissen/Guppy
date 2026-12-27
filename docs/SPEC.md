@@ -240,7 +240,7 @@ Neu sind zwei Befehle: `{"cmd": "reset"}` und `{"cmd": "kiosk", "packages": ["�
 
 - **Übersicht:** Kacheln nach Platz, große Ansicht, „Alle Geräte“ mit denselben Schaltern und Bezeichnungen wie in Goldfish OS.
 - **Eigenen Bildschirm zeigen:** Die Lehrkraft bestätigt die Android-Abfrage. Das Bild wird einmal kodiert und geht an alle Geräte, höchstens 2 Mbit/s pro Gerät.
-- **Rechte:** Ein festes Lehrertablet nutzt den Schulschlüssel. Andere Tablets erhalten nach der Anmeldung am Schulserver ein Zertifikat, das um Mitternacht endet.
+- **Rechte:** Ein festes Lehrertablet nutzt den Schulschlüssel. Andere Tablets erhalten nach der Anmeldung am Schulserver ein Zertifikat, das um Mitternacht endet. „Klassenraum“ steht auf jedem Gerät mit Schulschlüssel und Schulserver unter „Alle Apps“; ohne Lehrerrechte öffnet er nur die Seite „Als Lehrkraft anmelden“, die zur Anmeldung führt und nichts vom Raum zeigt. Ein Admin-Passwort öffnet ihn nicht. Im Dock steht er nur für Lehrkräfte.
 - **Schutz:** Das Lehrertablet verlangt eine Bildschirmsperre und wird nicht beim Start geleert.
 
 ## Meine Dateien

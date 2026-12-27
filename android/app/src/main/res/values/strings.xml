@@ -340,6 +340,9 @@
     <string name="signed_in_without_drives">You are signed in and can open the classroom. The drives do not work: %1$s</string>
     <string name="without_drives">You are signed in and can open the classroom, but without drives.</string>
     <string name="without_drives_go_on">Continue without drives</string>
+    <string name="teacher_sign_in">Sign in as a teacher</string>
+    <string name="teacher_sign_in_text">Only teachers can open the classroom.</string>
+    <string name="teacher_sign_in_other">%1$s is signed in. Only teachers can open the classroom. Sign out in “My files” first.</string>
     <string name="new_password_title">New password</string>
     <string name="new_password_text">This was your first password. Choose one of your own now.</string>
     <string name="new_password_repeat">Repeat</string>

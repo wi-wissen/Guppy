@@ -64,6 +64,7 @@ import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StartTile
 import io.github.wi_wissen.goldfish.ui.StuckScreen
+import io.github.wi_wissen.goldfish.ui.TeacherSignInScreen
 import io.github.wi_wissen.goldfish.ui.WithoutDrivesScreen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -240,6 +241,10 @@ class ScreenshotTest {
     @Test fun broken() = shot("broken") { BrokenScreen {} }
 
     @Test fun withoutDrives() = shot("files-without-drives") { WithoutDrivesScreen("Frau Beyer", null, {}, {}) }
+
+    @Test fun teacherSignIn() = shot("classroom-sign-in") { TeacherSignInScreen(null, {}, {}) }
+
+    @Test fun teacherSignInOther() = shot("classroom-sign-in-other") { TeacherSignInScreen("mia.muster", {}, {}) }
 
     @Test fun stuck() = shot("stuck") { StuckScreen({}, {}) }
 
