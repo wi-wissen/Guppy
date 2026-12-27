@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  pages: read
 
 defaults:
   run:
@@ -41,7 +42,12 @@ jobs:
       - name: Add the released apps
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -B scripts/site_releases.py --repo "$GITHUB_REPOSITORY" --site web/dist
+        run: |
+          # The app loads its updates from here, so the address must be the real one (custom domain).
+          url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url 2>/dev/null) ||
+            url="https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/"
+          url=${url/#http:/https:} # the app takes nothing else
+          python3 -B scripts/site_releases.py --repo "$GITHUB_REPOSITORY" --site web/dist --url "$url"
       - id: pages
         env:
           GH_TOKEN: ${{ github.token }}

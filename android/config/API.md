@@ -173,6 +173,8 @@ Everything is stricter, never more lenient. Checked with 53,000 randomly damaged
 - names and hashes must match to the very end; the original lets one line break at the end pass,
 - `device.json` and `admin.json` are required (the original has no required files),
 - `parsePackage` refuses `admin.json` with `password_hash` (`NOT_ALLOWED`): Android cannot check a crypt(3) hash.
-  `parse` still accepts such a file.
+  `parse` still accepts such a file. For stage 6 this means: a school server hands out only hashes, so a tablet
+  leaves out the `admin.json` of the server and keeps the admin password it was set up with. "Geräte-Einrichtung"
+  should say so.
 
 As in the original, a key that occurs twice counts with its last value.

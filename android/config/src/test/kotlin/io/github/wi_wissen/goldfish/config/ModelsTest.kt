@@ -173,7 +173,7 @@ class ModelsTest {
                 }
                 val result = GoldfishConfig.parse(case.name, bytes)
                 if (result is ConfigResult.Invalid) assertTrue(result.problems.isNotEmpty())
-                result.toString()
+                assertTrue(result.toString().isNotEmpty())
             }
         }
     }

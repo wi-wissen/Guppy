@@ -55,6 +55,10 @@ if [ "$upload" = true ]; then
     [ "$(fingerprint)" = "$(cat "$fingerprint_file")" ] || die "wrong password, or not the key of $fingerprint_file"
     command -v gh >/dev/null || die "gh is missing: https://cli.github.com"
     cd "$repo"
+    # Without this rule anyone who can push a tag could release.
+    reviewers=$(gh api "repos/{owner}/{repo}/environments/stable" \
+        --jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length') || reviewers=0
+    [ "${reviewers:-0}" -gt 0 ] || die "first create the environment \"stable\" with a required reviewer: docs/RELEASING.md"
     for environment in stable testing; do
         base64 < "$key" | gh secret set GUPPY_KEYSTORE_BASE64 --env "$environment"
         printf %s "$password" | gh secret set GUPPY_KEYSTORE_PASSWORD --env "$environment"

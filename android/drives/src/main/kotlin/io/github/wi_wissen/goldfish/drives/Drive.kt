@@ -133,3 +133,12 @@ public interface Drive : AutoCloseable {
     /** Ends the connection and forgets the password. */
     override fun close()
 }
+
+/** For the end of something: a failure there changes nothing any more. */
+internal inline fun quietly(action: () -> Unit) {
+    try {
+        action()
+    } catch (_: Exception) {
+        // nothing is left to do
+    }
+}
