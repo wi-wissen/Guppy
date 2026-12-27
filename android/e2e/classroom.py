@@ -229,7 +229,16 @@ class Neighbour(http.server.BaseHTTPRequestHandler):
 
 
 OUTSIDE_ADDRESS = "198.51.100.7"
-neighbour = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Neighbour)
+
+
+class NeighbourServer(http.server.ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # As a web proxy it is asked by every app of the tablet, and some hang up before the answer.
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
+
+
+neighbour = NeighbourServer(("0.0.0.0", 0), Neighbour)
 threading.Thread(target=neighbour.serve_forever, daemon=True).start()
 NEIGHBOUR = ("10.0.2.2", neighbour.server_port)  # this computer, as the emulator sees it
 check("the school network answers", until(lambda: reaches(*NEIGHBOUR), 20), last_answer + shell("ip route"))
