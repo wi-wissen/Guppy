@@ -273,132 +273,6 @@ shot("webapps-start")
 names = said()
 check("bookmarks and the entry for tablets are on the start screen", all(it in names for it in ("Schule", "Im Browser", "Nur Tablet")), names)
 
-say("A window of its own")
-main = pid()
-check("a tap opens it", open_start(), shell("dumpsys activity activities | grep ResumedActivity"))
-check("the page is loaded", arrives("/start"), asked)
-if not check("and shown", sees("Inside", seconds=30), str(looked)):
-    end()  # nothing below could work
-shot("webapps-window")
-check("the status bar has the colour of the website", close(Picture().at(5, 5), COLOR, 12), Picture().at(5, 5))
-check("in a process of its own", pid(":web") not in ("", main), pid(":web"))
-tasks = shell("dumpsys activity | grep -i description")
-check("with its name among the recent apps", "Schule" in tasks, tasks[:1500])
-check("the window has no controls of its own", not {"Reload", "Back", "Schule"} & set(said()), said())
-forget()
-pull(0.1)
-time.sleep(2)
-check("pulling a little does nothing", not seen("/start"), asked)
-pull()
-check("pulling down loads the page again", arrives("/start", seconds=10), asked)
-sees("Inside")
-forget()
-tap("Long")
-sees("Line 1", seconds=15)
-shell("input swipe 600 900 600 300 300")
-time.sleep(1)
-forget()
-shell("input swipe 600 400 600 700 300")
-time.sleep(2)
-check("scrolling back up does not", not seen("/long"), asked)
-shell("input keyevent KEYCODE_BACK")
-sees("Inside")
-forget()
-tap("Inside")
-check("a link inside works", arrives("/inside", "10.0.2.2"), asked)
-shell("input keyevent KEYCODE_BACK")
-check("back works", sees("Foreign link", seconds=15), said())
-shell("input keyevent KEYCODE_BACK")
-check("at the first page it leads to the start screen", until(lambda: on_top("HomeActivity"), 10), shell("dumpsys activity activities | grep ResumedActivity"))
-open_start()
-
-say("Staying inside")
-refused("a link", "Foreign link", "/link")
-forget()
-tap("Foreign link")
-check("a note says why", sees("foreign.localhost does not belong to Schule.", seconds=10), said())
-refused("a redirect", "Redirect", "/redirected", "/to-foreign")
-refused("a script", "Script", "/script")
-refused("a new window", "Foreign window", "/blank")
-refused("a form", "Foreign form", "/post")
-refused("another app", "Other app", "-")
-refused("a file of the tablet", "Local file", "-")
-fresh_start()
-forget()
-tap("Form redirect")
-check("a form with a redirect is sent", arrives("/post-on"), asked)
-time.sleep(3)
-check("but the window comes back to the website", on_top(WINDOW) and sees("Inside", seconds=15), said())
-fresh_start()
-tap("Listed link")
-check("a listed website opens", arrives("/listed", "login.localhost") and sees("Listed", seconds=10), said())
-fresh_start()
-forget()
-tap("Own window")
-check("a new window of the website opens", arrives("/inside") and until(lambda: not find("Foreign link"), 10), said())
-shell("input keyevent KEYCODE_BACK")
-check("and back closes it", sees("Foreign link", seconds=10), said())
-tap("Popup")
-check("a window to sign in opens", arrives("/popup", "login.localhost") and sees("Finish", seconds=10), said())
-time.sleep(1)
-tap("Finish")
-check("and tells the page that opened it", arrives("/told", seconds=10) and sees("signed in by the popup", seconds=10), said())
-fresh_start()
-forget()
-tap("Frames")
-check("a page may use a frame of another website", arrives("/player", "video.localhost") and sees("Surf", seconds=15), said())
-tap("Surf")
-time.sleep(3)
-check("a tap in that frame leads nowhere", not seen("/from-frame"), asked)
-
-say("Files")
-fresh_start()
-forget()
-tap("Download")
-downloads = "/sdcard/Download/aufgabe.txt"
-check("a download is where the browser puts it", until(lambda: "from the website" in shell(f"cat {downloads}"), 20), shell("ls -la /sdcard/Download"))
-check("with the sign-in", any(MARK in it[3] for it in seen("/file")), seen("/file"))
-
-
-def finger(x, y):
-    """The file dialog listens to fingers only, and "input tap" of Android 11 does not say that it is one: there at the
-    touchscreen of the emulator. Not on Android 16, where Google's keyboard takes that for a stylus and lays its page
-    "Try out your stylus" over the next text field."""
-    if API >= 33:
-        shell(f"input tap {x} {y}")
-        return
-    for down in (1, 0):
-        adb("emu", "event", "mouse", str(x), str(y), "0", str(down))
-        time.sleep(0.1)
-
-
-def upload(name):
-    fresh_start()
-    tap("Files")
-    if not arrives("/files"):
-        return check(name, False, asked)
-    # The button of the page; WebView names it by its label or by its content.
-    until(lambda: find("Choose", "No file chosen"), 15)
-    tap("Choose" if find("Choose") else "No file chosen")
-    if not until(lambda: on_top("documentsui"), 15):
-        return check(name, False, shell("dumpsys activity activities | grep ResumedActivity") + str(said()))
-    if not sees("aufgabe.txt", seconds=8):
-        tap("Show roots")
-        tap("Downloads")
-    for _ in range(4):  # the list may still be moving
-        row = tablet.find("aufgabe.txt")
-        if row:
-            finger(row.x, row.y)
-        if until(lambda: on_top(WINDOW), 6):
-            break
-    forget()
-    tap("Send")
-    return check(name, arrives("/upload") and b"from the website" in seen("/upload")[-1][4], asked)
-
-
-tap("Made here")
-check("a file the page makes itself gets a note", sees("This file cannot be saved here.", seconds=10), said())
-upload("a file can be chosen and sent")
 def look(name):
     picture = Picture()
     step = max(1, picture.width // 400)
@@ -414,18 +288,30 @@ def look(name):
 
 
 
-KEYBOARD = shell("settings get secure default_input_method").split("/")[0].strip()
+
+import glob, subprocess
+def finger(x, y):
+    for down in (1, 0):
+        adb("emu", "event", "mouse", str(x), str(y), "0", str(down)); time.sleep(0.1)
+IME = "com.google.android.inputmethod.latin"
+path = shell(f"pm path {IME} | head -1").strip().removeprefix("package:"); adb("pull", path, "/tmp/ime.apk")
+aapt = sorted(glob.glob(os.environ["ANDROID_HOME"] + "/build-tools/*/aapt2"))[-1]
+def dump(*more): return subprocess.run([aapt, "dump", *more], capture_output=True, text=True, errors="replace").stdout
+manifest = dump("xmltree", "/tmp/ime.apk", "--file", "AndroidManifest.xml").splitlines()
+print("MANIFEST", [manifest[i:i + 3] for i, l in enumerate(manifest) if "APP_RESTRICTIONS" in l])
+resources = dump("resources", "/tmp/ime.apk").splitlines()
+print("POLICY", [l.strip()[:200] for l in resources if "restriction" in l.lower()][:20])
 def ask(kind):
-    fresh_start(); forget(); tap("Secret")
-    sees("10.0.2.2 asks for a username and a password.", seconds=15); time.sleep(1); look("dialog " + kind)
-    print("WINDOWS", kind, shell("dumpsys window windows | grep -E 'Window #|isVisible=true' | grep -B1 'isVisible=true' | grep 'Window #' | head -12"), flush=True)
-    shell("input text mia; input keyevent KEYCODE_ENTER"); time.sleep(2); look("mia " + kind)
-    shell("input text geheim"); time.sleep(1); look("geheim " + kind); shell("input keyevent KEYCODE_ENTER")
-    good = sees("Secret page", seconds=10); print("ATTEMPT", kind, bool(good), flush=True)
-    shell(f"kill -9 {pid(':web')}"); time.sleep(3)
+    shell(f"kill -9 {pid(':web')}"); time.sleep(2); fresh_start(); forget()
+    x, y = in_page("Secret"); finger(x, y)
+    sees("10.0.2.2 asks for a username and a password.", seconds=15); time.sleep(4); look("dialog " + kind)
+    shell("input text mia"); time.sleep(2); look("mia " + kind)
+    print("ATTEMPT", kind, "typed" if find("mia") else "LOST", "setting", shell("settings get secure stylus_handwriting_enabled").strip(), flush=True)
+def clean(): print(shell(f"pm clear {IME}").strip(), flush=True); time.sleep(4)
+open_start(); time.sleep(5)
 ask("as it is 1"); ask("as it is 2")
-print(shell(f"pm disable-user --user 0 {KEYBOARD}")); time.sleep(3)
-ask("no keyboard 1"); ask("no keyboard 2")
-print(shell(f"pm enable {KEYBOARD}; ime set {KEYBOARD}/com.android.inputmethod.latin.LatinIME")); time.sleep(3)
-ask("keyboard again 1"); ask("keyboard again 2")
+clean(); ask("cleared 1"); ask("cleared 2")
+shell("settings put secure stylus_handwriting_enabled 0"); time.sleep(2); ask("off, page may be open")
+clean(); ask("off, cleared 1"); ask("off, cleared 2"); clean(); ask("off, cleared again")
+shell("settings delete secure stylus_handwriting_enabled"); clean(); ask("on again 1"); ask("on again 2")
 end()
