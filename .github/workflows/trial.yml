@@ -15,10 +15,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          gh run download 52141775434 --repo "$GITHUB_REPOSITORY" --name stays-30-1 --dir out
-          echo; ls out | tr '\n' ' '
-          f=out/logcat-all.txt; ls -l $f
-          echo "== log"; echo "failures: $(grep -ac 'Failure starting process' $f)"; grep -an "Failure starting process" $f | cut -c1-200
-          awk '$2>="17:25:04.3" && $2<"17:25:09.75"' $f | grep -aiE "zygote|Failure starting|1713[0-9] |chrome|RuntimeEx|ZygoteSt|Process : |fork|SIGCHLD|installd|PackageManager|ActivityManager|usap|lmkd|lowmem" | cut -c1-260 | tail -150
+          gh run download 52148447893 --repo "$GITHUB_REPOSITORY" --name two_networks-36-1 --dir out
+          echo; ls out | tr '\n' ' '; echo
+          echo "== log"
+          for f in out/failed-1-logcat.txt; do ls -l $f; grep -aE "Wallpaper|Guppy|LookC|ThemeOverlay|goldfish.*(E|W) |AndroidRuntime|has died|GuppyE2e" $f | grep -avE "libc|avc" | tail -170 | cut -c1-240; done
         env:
           GH_TOKEN: ${{ github.token }}
