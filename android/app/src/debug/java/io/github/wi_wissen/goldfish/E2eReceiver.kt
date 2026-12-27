@@ -129,6 +129,7 @@ class E2eReceiver : BroadcastReceiver() {
                 graph.removeManagement()
                 graph.showHome()
             }
+            "basic" -> return trialBasic(graph.context, intent)
             else -> return "unknown command $command"
         }
         return null
