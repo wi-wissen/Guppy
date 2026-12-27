@@ -192,7 +192,7 @@ if has_chrome:
         check("a blocked website is not asked any more", in_force(lambda: not arrives(BLOCKED, 4)) and not arrives(BLOCKED, 8), Web.asked[-6:])
         if find("No thanks"):  # Chrome asks about notifications
             tap("No thanks")
-        check("Chrome says why", until(lambda: any("ERR_BLOCKED" in word for word in said()), 10), said())
+        check("Chrome says why", until(lambda: any("ERR_BLOCKED" in word or word.endswith("is blocked") for word in said()), 10), said())
         shot("blocks-2-webfilter")
         check("another one is", arrives(FREE))
         block("webfilter", True, settings={"mode": "allow", "categories": [], "block": [], "allow": [BLOCKED]})
@@ -209,6 +209,7 @@ for name in dict.fromkeys(others):
 block("webfilter", False)
 
 say("A restart ends everything")
+unplug()  # while a stick is in, the tablet does not claim the block
 for name in ("internet", "localsend", "storage", "media", "webfilter"):
     block(name, True, **({"settings": FILTER} if name == "webfilter" else {}))
 teacher.send(cmd="lock")

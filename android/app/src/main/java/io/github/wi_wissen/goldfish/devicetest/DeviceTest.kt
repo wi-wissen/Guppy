@@ -7,7 +7,10 @@ import android.os.UserManager
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.classroom.NetworkCheck
 import io.github.wi_wissen.goldfish.reset.ResetStepId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -16,6 +19,7 @@ enum class TestItem(val manual: Boolean) {
     DEVICE_OWNER(false),
     CAPTURE(false),
     ACCESSIBILITY(false),
+    NETWORK(false),
     CLEAR_APPS(false),
     FACTORY_RESET(true),
     LOCK_PAGE(true),
@@ -41,6 +45,8 @@ class DeviceTest(private val context: Context, private val graph: AppGraph) {
         // Android connects the service itself after a restart; being switched on is not enough.
         found[TestItem.ACCESSIBILITY] = verdict(GuppyAccessibilityService.instance.value != null)
         found[TestItem.CAPTURE] = verdict(graph.capture.probe())
+        found[TestItem.NETWORK] = withContext(Dispatchers.IO) { NetworkCheck.run() }
+            .let { TestResult(if (it == null) TestVerdict.OK else TestVerdict.FAILED, it.orEmpty()) }
         found[TestItem.CLEAR_APPS] = graph.state.resetReport?.steps?.find { it.step == ResetStepId.APPS }
             ?.let { TestResult(if (it.ok) TestVerdict.OK else TestVerdict.FAILED, it.failures.joinToString()) }
             ?: TestResult(TestVerdict.OPEN)
