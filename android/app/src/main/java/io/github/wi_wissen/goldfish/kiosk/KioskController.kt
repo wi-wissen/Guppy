@@ -111,11 +111,8 @@ class KioskController(
     private fun update(next: ScreenRule) {
         // This app always stays on the list: Android closes the screens of an app it takes off.
         val packages = next.kiosk.orEmpty() + ownPackage
-        val features = when {
-            next.held -> DevicePolicyManager.LOCK_TASK_FEATURE_NONE
-            next.covered -> DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD
-            else -> KIOSK_FEATURES
-        }
+        val features = DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD or
+            (if (next.held || next.covered) DevicePolicyManager.LOCK_TASK_FEATURE_NONE else KIOSK_FEATURES)
         try {
             control.setLockTask(packages, features)
         } catch (e: RuntimeException) {

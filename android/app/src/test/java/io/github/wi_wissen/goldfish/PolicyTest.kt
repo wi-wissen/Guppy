@@ -133,8 +133,12 @@ class PolicyTest {
         assertEquals("no way out, apps stay open", setOf("own", "org.a", "org.b"), device.lockTask.first)
         assertEquals(DevicePolicyManager.LOCK_TASK_FEATURE_NONE, device.lockTask.second)
         kiosk.setCovered(true)
+        assertEquals(DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD, device.lockTask.second)
+        kiosk.setCovered(false)
+        assertEquals("locked while it was covered", DevicePolicyManager.LOCK_TASK_FEATURE_NONE, device.lockTask.second)
+        kiosk.setCovered(true)
         kiosk.setScreenLocked(false)
-        assertEquals("still covered", DevicePolicyManager.LOCK_TASK_FEATURE_NONE, device.lockTask.second)
+        assertEquals("still covered", DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD, device.lockTask.second)
         kiosk.setCovered(false)
         assertEquals(KioskController.KIOSK_FEATURES, device.lockTask.second)
 

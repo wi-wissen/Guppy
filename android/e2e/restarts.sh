@@ -221,30 +221,46 @@ crash() { before=$(pid); sh_ "kill -9 $before"; }
 again() { local now; now=$(pid); [ -n "$now" ] && [ "$now" != "$before" ] && on_top HomeActivity; }
 stuck() { local s; s=$(state); [ "$(field "$s" stuck)" = True ] && [ "$(field "$s" lock_task)" = 1 ] && on_top HomeActivity; }
 look() { echo "      $1: $(top | cut -c1-110) | $(sh_ dumpsys window | grep -E 'mCurrentFocus=Window|isKeyguardShowing' | sort -u | tr -s ' \n' ' ' | cut -c1-200)"; }
+tries() { # <name> <condition>
+    look "$1"
+    sh_ input keyevent SLEEP; sleep 3; sh_ input keyevent WAKEUP; sleep 3; look "$1, after power off and on"
+    sh_ input swipe 1280 1400 1280 200 300; sleep 2; look "$1, after a swipe up"
+    sh_ input swipe 1280 5 1280 1200 300; sleep 2; look "$1, after a swipe down"
+    sh_ "input keyevent POWER; input keyevent POWER"; sleep 3
+    sh_ am start -a android.media.action.STILL_IMAGE_CAMERA_SECURE >/dev/null; sleep 2; look "$1, after power twice and the camera"
+    sh_ input keyevent WAKEUP; sh_ input keyevent HOME; sh_ input keyevent APP_SWITCH; sh_ input keyevent BACK
+    sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 3; look "$1, after home, overview, back, settings"
+    check "$1: still closed after all that" "$2"
+    check "$1: no lock screen" no_keyguard
+}
+locked() { local s; s=$(state); [ "$(field "$s" locked_page)" = True ] && [ "$(field "$s" lock_task)" = 1 ] && on_top HomeActivity; }
+unlocked() { local s; s=$(state); [ "$(field "$s" locked_page)" = False ] && [ "$(field "$s" lock_task)" = 0 ]; }
+kiosk_on() { [ "$(field "$(state)" lock_task)" = 1 ] && ! top | grep -q settings; }
 wayout() {
     do_ crashed_resets >/dev/null; crash; until_ 60 again
-    check "stuck: closed" until_ 60 stuck; look "stuck"
-    sh_ input keyevent SLEEP; sleep 3; sh_ input keyevent WAKEUP; sleep 3; look "after power off and on"; shot stuck-$round-wake
-    sh_ input swipe 1280 1400 1280 200 300; sleep 2; look "after a swipe up"
-    sh_ input swipe 1280 5 1280 1200 300; sleep 2; look "after a swipe down"; shot stuck-$round-down
-    sh_ "input keyevent POWER; input keyevent POWER"; sleep 3; look "after power twice"
-    sh_ am start -a android.media.action.STILL_IMAGE_CAMERA_SECURE >/dev/null; sleep 2; look "after the camera of the lock screen"
-    sh_ input keyevent WAKEUP; sh_ input keyevent HOME; sh_ input keyevent APP_SWITCH; sh_ input keyevent BACK
-    sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 3; look "after home, overview, back, settings"
-    check "stuck: still closed after all that" stuck
-    check "stuck: no lock screen" no_keyguard
+    check "stuck: closed" until_ 60 stuck; tries stuck stuck
     do_ reset >/dev/null; open_again() { [ "$(field "$(state)" stuck)" = False ] && [ "$(field "$(state)" lock_task)" = 0 ]; }
-    check "stuck: a reset opens it" until_ 180 open_again; until_ 60 reset_done
-    to_start_screen
+    check "stuck: a reset opens it" until_ 180 open_again; until_ 60 reset_done; to_start_screen
+    do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null
+    check "kiosk: on" until_ 20 kiosk_on; tries kiosk kiosk_on
+    do_ kiosk_end >/dev/null; check "kiosk: ended" until_ 20 unlocked; sleep 5; check "kiosk: no lock screen afterwards" no_keyguard
 }
 for round in $(seq 1 14); do
     say "Restart $round"
     timeout 60 adb reboot; sleep 15
-    timeout 300 adb wait-for-device; until_ 240 booted; until_ 120 answers
-    wait_after_lock "restart"
-    until_ 240 reset_done
+    timeout 300 adb wait-for-device; until_ 240 booted
+    if [ "$GUPPY_TRIAL" = locked ]; then
+        until_ 120 answers; do_ lock >/dev/null; echo "      locked: $(state | cut -c1-200)"
+    fi
+    until_ 120 answers; wait_after_lock "restart"; until_ 240 reset_done
+    if [ "$GUPPY_TRIAL" = locked ]; then
+        check "locked class after the start" until_ 30 locked
+        check "locked class: no lock screen" no_keyguard
+        case $round in 2|8) tries "locked class" locked ;; esac
+        do_ unlock >/dev/null; check "unlocked" until_ 20 unlocked
+    fi
     to_start_screen; sleep 6
     check "no lock screen later either" no_keyguard
-    case $round in 1|6|11) wayout ;; esac
+    case $round in 1|7) wayout ;; esac
 done
 complete=yes

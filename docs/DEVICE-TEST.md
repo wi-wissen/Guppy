@@ -58,7 +58,7 @@ was die installierte Version schon anbietet.
 
 | Nr. | Prüfen | So geht es | Bestanden, wenn |
 | --- | --- | --- | --- |
-| A | Zurücksetzen, oft | zehnmal: Dateien in Downloads, Bilder und Dokumente legen, neu starten | jedes Mal alles weg ist. Ein Emulator hat einmal vier Dateien behalten |
+| A | Zurücksetzen, oft | zehnmal: Dateien in Downloads, Bilder und Dokumente legen, neu starten | jedes Mal alles weg ist und danach die Anmeldung oder der Startbildschirm kommt, nie der Sperrbildschirm von Android. Ein Emulator hat einmal vier Dateien behalten |
 | B | Windows-Freigabe | in „Meine Dateien“ anmelden, eine Datei öffnen, ändern, speichern; danach am Computer nachsehen | die Änderung dort steht |
 | C | Falsches Passwort | einmal falsch anmelden, danach richtig | die Anmeldung danach klappt und das Konto nicht gesperrt ist |
 | D | Verknüpfung auf einer Windows-Freigabe | am Computer einen Ordner `Testziel` mit einer Datei anlegen und daneben eine Verknüpfung darauf: `mklink /J Testlink Testziel` (auf dem Server). `Testlink` am Tablet löschen, dann einen Ordner löschen, in dem so eine Verknüpfung liegt | die Datei in `Testziel` noch da ist |
