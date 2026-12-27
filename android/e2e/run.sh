@@ -422,7 +422,7 @@ check "what is on it does not" runs "$VICTIM"
 do_ desktop --ez on false >/dev/null; sh_ input keyevent HOME
 folder() { words | grep -q 'Folder E2E'; }
 check "it has a folder" until_ 15 folder; shot 03-school
-sh_ input swipe 1280 700 1280 200 300; sleep 2; check "and no way to all apps" no_all_apps
+swipe_up; sleep 2; check "and no way to all apps" no_all_apps
 at=$(middle_of E2E); label=$(do_ label --es package "$VICTIM")
 # shellcheck disable=SC2086 # two numbers
 [ -z "$at" ] || sh_ input tap $at
