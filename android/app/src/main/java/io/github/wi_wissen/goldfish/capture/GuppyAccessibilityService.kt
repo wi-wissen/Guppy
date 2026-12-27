@@ -29,13 +29,17 @@ class GuppyAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         overlay = overlay ?: ClassroomOverlay(this, graph)
         serviceInfo = serviceInfo.apply {
-            packageNames = arrayOf(graph.catalog.settingsPackage(), "com.google.android.permissioncontroller", "com.android.permissioncontroller")
+            val filter = Runtime.getRuntime().exec(arrayOf("getprop", "debug.guppy.filter")).inputStream.bufferedReader().readText().trim()
+            android.util.Log.w("GuppyTrial", "filter '$filter'")
+            eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOWS_CHANGED
+            packageNames = if (filter == "off") null else arrayOf(graph.catalog.settingsPackage(), "com.google.android.permissioncontroller", "com.android.permissioncontroller")
         }
         current.value = this
     }
 
     /** Only the settings of Android are reported here, see `res/xml/accessibility_service.xml`. */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        android.util.Log.w("GuppyTrial", "event ${AccessibilityEvent.eventTypeToString(event.eventType)} ${event.packageName} ${event.className} leads=${graph.settingsGuard.leadsAway} active=${rootInActiveWindow?.packageName} windows=${windows.map { "${it.type}:${it.title}:${it.isActive}" }}")
         if (!graph.settingsGuard.leadsAway || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val name = event.className?.toString().orEmpty()
         // The app for permissions is needed by other apps; only its overview of the security belongs to the settings.
