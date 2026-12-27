@@ -72,6 +72,12 @@ Derselbe Ablauf startet auch ohne Neustart: über „Zurücksetzen“ auf dem St
 
 Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzelne App oder eine Auswahl lässt sich dauerhaft in `android.json` oder für eine Stunde aus dem Klassenraum festlegen.
 
+### Startbildschirm der Schule
+
+`home` in `android.json` legt den Startbildschirm für alle Tablets der Schule fest: `dock` für die Leiste unten, `grid` für die Seiten, darin auch Ordner. Ein Eintrag ist eine App oder ein Lesezeichen. Was installiert ist, aber dort fehlt, steht nur in „Alle Apps“. Mit `"all_apps": false` gibt es „Alle Apps“ nicht, und nur die genannten Apps lassen sich öffnen. Was auf einem Tablet fehlt oder nicht erlaubt ist, entfällt dort und steht in der „Geräte-Einrichtung“.
+
+`app_sets` nennt Auswahlen wie „Klassenarbeit“, auf die eine Lehrkraft die Tablets aus dem Klassenraum beschränken kann. Die Regeln stehen in `android/config/API.md`.
+
 ### Apps
 
 - `android.json` nennt jede App mit Paketname, Quelle und Signatur (SHA-256 des Zertifikats).
@@ -79,6 +85,7 @@ Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzel
 - Installation und Updates laufen still. Eine APK mit anderer Signatur wird abgelehnt.
 - Eine APK für andere Prozessoren wird abgelehnt.
 - `settings` gibt einer App die Einstellungen vor, die sie sich zentral vorgeben lässt.
+- Die Lesezeichen aus `desktop.json` stehen auch in Brave und Chrome, im Ordner „Schule“, und überstehen das Zurücksetzen. `ManagedBookmarks` in den `settings` hat Vorrang.
 - Empfohlener Browser ist Brave: Er folgt denselben Richtlinien wie Chrome, blockt Werbung und kommt ohne Google-Konto von einer festen Adresse. Nach jedem Zurücksetzen zeigt er ein bis zwei Begrüßungsseiten zum Wegtippen; eine Einstellung dagegen gibt es nicht.
 - Der erste unterstützte Browser der App-Liste (Brave oder Chrome) öffnet alle Links. Sobald er installiert ist, sind auf Schülertablets alle Browser ausgeblendet, die weder in der App-Liste noch im Kiosk stehen. Lehrertablets behalten alle.
 - Updates starten nach dem Hochfahren mit zufälliger Wartezeit, damit nicht alle Tablets zugleich laden.
@@ -100,7 +107,7 @@ Die App liest die vorhandenen Dateien von Goldfish OS. Neu ist nur `android.json
 | `netdrives.json` | Dienste für „Meine Dateien“ |
 | `desktop.json` | Lesezeichen und Hintergrundbild |
 | `server.json` | Kopplung mit dem Schulserver |
-| `android.json` | Apps, Kiosk, Konten für den Geräteschutz, Desktop-Modus |
+| `android.json` | Apps, Kiosk, Startbildschirm, App-Auswahlen, Konten für den Geräteschutz, Desktop-Modus |
 
 ```json
 {

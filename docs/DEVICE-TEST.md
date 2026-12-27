@@ -23,10 +23,11 @@ Google-Konto beginnen, dessen Passwort bekannt ist.
 | 2 | Apps leeren | In jeder App der Liste etwas anlegen, Datei in Downloads, Foto machen, Seiten im Browser öffnen, neu starten | nichts davon übrig ist |
 | 3 | Bildschirmaufnahme | „Geräte-Einrichtung“ → Gerätetest, neu starten, noch einmal öffnen | die Aufnahme ohne Abfrage startet |
 | 4 | Bedienungshilfe | dieselbe Seite nach dem Neustart, auch nach einer Nacht ohne Strom | der Dienst als aktiv gezeigt wird |
-| 5 | Reset-Sperre | Einstellungen → Zurücksetzen; danach im Recovery-Menü „Wipe data“ | es in den Einstellungen gesperrt ist und das Tablet nach dem Recovery-Reset das Google-Konto verlangt |
+| 5 | Reset-Sperre | „Geräte-Einrichtung“ → Android-Einstellungen → Zurücksetzen; danach im Recovery-Menü „Wipe data“ | es in den Einstellungen gesperrt ist und das Tablet nach dem Recovery-Reset das Google-Konto verlangt |
 | 6 | Sperrseite | auf der Testseite „Sperrseite zeigen“; Home, Zurück, Letzte Apps, Leiste oben, Ein/Aus-Taste, Tastatur, Neustart versuchen | keine Eingabe sie verlässt |
 | 7 | Desktop-Modus | Tastatur und Maus anstecken, dann einen Monitor | Fenster oder DeX starten |
 | 8 | Update | einen Release Candidate, dann den nächsten installieren | Raum, Nummer und Einstellungen bleiben |
+| 9 | Android-Einstellungen | als Schüler: Zahnrad in der Leiste oben, langer Druck auf WLAN und Bluetooth, Einstellungs-Links aus den Apps; dreimal neu starten und wiederholen; danach „Geräte-Einrichtung“ → Android-Einstellungen | Schüler keine Seite der Einstellungen bedienen können, das Tablet jedes Mal normal startet und der Admin hineinkommt |
 
 Schritt 5 zuletzt machen: Danach muss das Tablet neu eingerichtet werden.
 
@@ -38,11 +39,13 @@ Modell:            Android:            Sicherheitsstand:
 2 Leeren           [ ]   6 Sperrseite                 [ ]
 3 Aufnahme         [ ]   7 Desktop-Modus              [ ]
 4 Bedienungshilfe  [ ]   8 Update                     [ ]
+9 Einstellungen zu [ ]
 Auffälligkeiten:
 ```
 
 - Fehlt 1, 2, 5 oder 6, eignet sich das Modell nicht.
 - Fehlt 3, zeigt der Klassenraum nur Einzelbilder. Fehlt 4, geht auch das Steuern nicht.
+- Fehlt 9, können Schüler das Tablet verstellen: vor dem Kauf melden, welche Seite offen war.
 - Fehlt 7, entfällt nur der Desktop-Modus.
 
 Schlägt das Einrichten fehl, nennt die Seite Ursache und Abhilfe. Unter „Antwort des Tablets“ steht der Text

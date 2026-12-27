@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -80,6 +82,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
+import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.apps.AppResult
 import io.github.wi_wissen.goldfish.devicetest.TestItem
 import io.github.wi_wissen.goldfish.devicetest.TestResult
@@ -122,6 +125,8 @@ data class AdminState(
     /** Text of the rule and whether it is in force. */
     val rules: List<Pair<Int, Boolean>> = emptyList(),
     val recovery: FactoryResetProtection? = null,
+    /** Null on a teacher tablet, where Android's settings are open. */
+    val settingsGaps: List<String>? = null,
     val usbOpen: Boolean = false,
     /** Time of the last reset and what it could not do. */
     val lastReset: Pair<String, String?>? = null,
@@ -157,6 +162,9 @@ interface AdminActions {
     suspend fun unpairServer() = Unit
     suspend fun syncServer() = Unit
     fun askRight(right: MissingRight) = Unit
+
+    /** They close again when the start screen comes, at the latest after [SettingsGuard.OPEN_MINUTES]. */
+    fun openSettings() = Unit
     fun noteTest(item: TestItem, ok: Boolean) = Unit
     fun showLockPage() = Unit
     fun reset() = Unit
@@ -273,7 +281,7 @@ fun AdminScreen(state: AdminState, actions: AdminActions, start: AdminSection = 
             )
         },
     ) { inner ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(inner)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner).imePadding()) {
             if (maxWidth >= 720.dp) {
                 Row(Modifier.fillMaxSize()) {
                     Column(
@@ -575,6 +583,13 @@ private fun ProtectionPage(state: AdminState, actions: AdminActions) {
     }
     Group {
         state.rules.forEach { (text, active) -> StatusRow(stringResource(text), null, active) }
+        state.settingsGaps?.let { gaps ->
+            StatusRow(
+                stringResource(if (gaps.isEmpty()) R.string.rule_settings else R.string.rule_settings_gaps),
+                gaps.joinToString().ifEmpty { null },
+                gaps.isEmpty(),
+            )
+        }
         StatusRow(
             stringResource(
                 when (state.recovery) {
@@ -649,6 +664,7 @@ private fun TestItem.text(): Int = when (this) {
     TestItem.DEVICE_OWNER -> R.string.test_device_owner
     TestItem.CAPTURE -> R.string.test_capture
     TestItem.ACCESSIBILITY -> R.string.test_accessibility
+    TestItem.SETTINGS -> R.string.test_settings
     TestItem.NETWORK -> R.string.test_network
     TestItem.CLEAR_APPS -> R.string.test_clear_apps
     TestItem.FACTORY_RESET -> R.string.test_factory_reset
@@ -665,6 +681,9 @@ private fun ManagementPage(state: AdminState, actions: AdminActions, messages: S
     Group {
         ActionRow(stringResource(R.string.management_reset), stringResource(R.string.management_reset_hint)) {
             OutlinedButton({ resetting = true }) { Text(stringResource(R.string.start_reset)) }
+        }
+        ActionRow(stringResource(R.string.management_settings), stringResource(R.string.management_settings_hint, SettingsGuard.OPEN_MINUTES)) {
+            OutlinedButton(actions::openSettings) { Text(stringResource(R.string.login_open)) }
         }
         ActionRow(stringResource(R.string.management_reboot), stringResource(R.string.management_reboot_hint)) {
             OutlinedButton(actions::reboot) { Text(stringResource(R.string.management_reboot)) }

@@ -15,6 +15,7 @@ import io.github.wi_wissen.goldfish.classroom.PublicRoutes
 import io.github.wi_wissen.goldfish.classroom.WebfilterSettings
 import io.github.wi_wissen.goldfish.config.AndroidApp
 import io.github.wi_wissen.goldfish.config.AppSource
+import io.github.wi_wissen.goldfish.config.Bookmark
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import kotlinx.coroutines.CoroutineScope
@@ -41,7 +42,8 @@ class BlocksTest {
     private var boot = 1
     private var listed = emptyList<AndroidApp>()
     private val others = mutableListOf("org.mozilla.firefox")
-    private fun settings() = AppSettings(device, state, { listed }, { it in device.installed })
+    private var pages = emptyList<Bookmark>()
+    private fun settings() = AppSettings(device, state, { listed }, { it in device.installed }) { "School" to pages }
     private fun blocks(apps: AppSettings = settings()) =
         Blocks(device, state, { boot }, apps, { listOf(CHROME, BRAVE, "own") + others }, "own", scope)
     private fun app(name: String, vararg settings: Pair<String, Any>) = AndroidApp(name, AppSource.FDroid, null, mapOf(*settings))
@@ -182,6 +184,29 @@ class BlocksTest {
         blocks().restore()
         assertTrue(device.suspended.isEmpty())
         assertNull(state.webfilter)
+    }
+
+    @Test
+    fun `the browsers have the bookmarks of the school, its own setting wins`() {
+        pages = listOf(Bookmark("Schule \"A\"", "https://example.org/a?b=c"), Bookmark("Intern", "http://server"))
+        listed = listOf(app(BRAVE, "BraveWalletDisabled" to true))
+        settings().apply()
+        val text = """[{"toplevel_name":"School"},{"name":"Schule \"A\"","url":"https://example.org/a?b=c"},{"name":"Intern","url":"http://server"}]"""
+        assertEquals(mapOf("ManagedBookmarks" to text.replace("/", "\\/"), "BraveWalletDisabled" to true), device.appPolicies[BRAVE])
+        assertEquals("also in a Chrome that is not listed", setOf("ManagedBookmarks"), device.appPolicies.getValue(CHROME).keys)
+        val blocks = blocks()
+        blocks.set(Block.WEBFILTER, true, null)
+        assertTrue("ManagedBookmarks" in device.appPolicies.getValue(CHROME) && "URLBlocklist" in device.appPolicies.getValue(CHROME))
+        blocks.set(Block.WEBFILTER, false, null)
+        assertEquals(setOf("ManagedBookmarks"), device.appPolicies.getValue(CHROME).keys)
+
+        listed = listOf(app(BRAVE, "ManagedBookmarks" to "[]"))
+        settings().apply()
+        assertEquals("[]", device.appPolicies.getValue(BRAVE)["ManagedBookmarks"])
+        pages = emptyList()
+        listed = emptyList()
+        settings().apply()
+        assertTrue(device.appPolicies.getValue(CHROME).isEmpty() && device.appPolicies.getValue(BRAVE).isEmpty())
     }
 
     @Test

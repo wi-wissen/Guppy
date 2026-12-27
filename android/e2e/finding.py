@@ -63,12 +63,22 @@ teacher.close()
 check("the device test says so too", hook("network") == "ok", hook("network"))
 
 say("The network goes and comes")
-shell("svc wifi disable; svc data disable")
-until(lambda: not own_address(), 20)
-shell("ip address flush dev eth0")
-time.sleep(3)
-said = hook("network")
-check("without a network the device test names the cause", "no network" in said, said)
+
+
+def left():
+    """The addresses that are left. Android takes the networks away in its own time, and there are two of them."""
+    shell("svc wifi disable; svc data disable; ip address flush dev eth0")
+    return shell("ip -4 -o addr show | grep -v ' lo '").strip()
+
+
+# Nobody but the app may switch the Wi-Fi of a pupil tablet from Android 13 on, so this needs an admin.
+hook("admin")
+check("both networks are gone", until(lambda: not left(), 40), left())
+begin = time.monotonic()
+said = []
+named = until(lambda: said.append(hook("network")) or "no network" in said[-1], 10)
+check("without a network the device test names the cause", named, (said, shell("ip -4 -o addr show")))
+print(f"      after {time.monotonic() - begin:.0f} s, asked {len(said)} times")
 # Avahi remembers for minutes who left without a word. Without its memory, what it finds later is newly announced.
 subprocess.run(["sudo", "-n", "systemctl", "restart", "avahi-daemon"], check=True)
 time.sleep(3)
