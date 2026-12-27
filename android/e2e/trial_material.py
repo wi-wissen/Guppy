@@ -308,8 +308,8 @@ def _():
     write("usernameEdit", "mia")
     write("passwordEdit", "example-mia")
     picture("own-smb-filled")
-    tap("Connect and add")
-    result("the account is added", until(lambda: "Connect and add" not in shown(60), 60), shown(40))
+    tap("saveOrConnectAndAddButton", "id")
+    result("the account is added", until(lambda: not find("saveOrConnectAndAddButton", "id", 1), 60), shown(40))
     picture("own-smb-added")
     if find("Add manually", seconds=1):
         back()
