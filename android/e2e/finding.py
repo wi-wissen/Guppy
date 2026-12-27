@@ -71,6 +71,8 @@ def left():
     return shell("ip -4 -o addr show | grep -v ' lo '").strip()
 
 
+# Nobody but the app may switch the Wi-Fi of a pupil tablet from Android 13 on, so this needs an admin.
+hook("admin")
 check("both networks are gone", until(lambda: not left(), 40), left())
 begin = time.monotonic()
 said = []

@@ -208,6 +208,7 @@ if check("the internet is blocked", teacher.becomes("internet", True, 30), teach
     good, said_there = drive()
     check("the drive works all the same", good, said_there + networks())
     # Without the preferred network Android uses the other one. Nothing may slip through on the way.
+    hook("admin")  # nobody but the app may switch the Wi-Fi of a pupil tablet from Android 13 on
     shell("svc wifi disable")
     check("still blocked with the other network alone", until(lambda: "wlan0" not in shell("ip -4 -o addr show"), 20)
           and not reaches_internet() and teacher.state.get("internet"), teacher.state)
