@@ -35,6 +35,10 @@ class ScreenCapture(private val context: Context) {
     private class Use(val everyMs: Long, val consumer: ((Frame) -> Unit)?) {
         @Volatile
         var next = 0L
+
+        /** The newest picture came too early for this user. */
+        @Volatile
+        var behind = false
     }
 
     /** A colleague may watch this tablet while its teacher shows the screen to the class: both need the recording. */
@@ -64,10 +68,18 @@ class ScreenCapture(private val context: Context) {
         changes.tryEmit(Unit)
         val now = System.nanoTime() / 1_000_000
         uses.values.forEach { use ->
-            if (now < use.next) return@forEach
+            use.behind = now < use.next
+            if (use.behind) return@forEach
             use.next = now + use.everyMs * 9 / 10 // the recording keeps the pace, this only thins it out
             use.consumer?.invoke(frame)
         }
+    }
+
+    /** For a user slower than the recording: the last change before the screen came to rest. */
+    fun catchUp(user: Any) {
+        val use = uses[user]?.takeIf { it.behind } ?: return
+        use.behind = false
+        last?.let { use.consumer?.invoke(it) }
     }
 
     /** Hands the newest picture to [user] once more: a still screen sends no new one. */

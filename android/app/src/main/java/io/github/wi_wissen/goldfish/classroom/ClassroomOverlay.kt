@@ -115,8 +115,11 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
 
         /** False: Android does not take windows for this display. */
         fun show(wanted: Wanted): Boolean = try {
-            // The cover first, so that the note stands above it.
-            if (isMonitor) cover.show(wanted.cover, ::coverPlace)
+            if (isMonitor) {
+                // The newest window lies above the others, and nothing may hide the note.
+                if (wanted.cover && !cover.isThere) listOf(shown, pill).forEach { it.show(false, ::pillPlace) }
+                cover.show(wanted.cover, ::coverPlace)
+            }
             shown.show(wanted.window, ::windowPlace)
             pill.show(wanted.note, ::pillPlace)
             true
@@ -158,6 +161,7 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
         private inner class Window(private val content: @Composable () -> Unit) {
             private var view: ComposeView? = null
             private var owner: Owner? = null
+            val isThere get() = view != null
 
             fun show(visible: Boolean, place: () -> LayoutParams) {
                 if (visible == (view != null)) return
