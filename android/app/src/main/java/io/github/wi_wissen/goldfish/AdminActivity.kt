@@ -173,6 +173,7 @@ class AdminActivity : ComponentActivity() {
             rules = RULES.map { (key, text) -> text to graph.policies.isActive(key) },
             recovery = graph.policies.factoryResetProtection,
             settingsGaps = graph.settingsGaps().takeUnless { settings?.device?.role == DeviceRole.TEACHER },
+            unsaved = graph.files.uploads.unsaved.value.count,
             usbOpen = graph.policies.usbOpen,
             lastReset = report?.let { done ->
                 val failures = done.steps.filterNot { it.ok }.joinToString { "${it.step.name} (${it.failures.joinToString()})" }

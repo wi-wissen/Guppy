@@ -26,6 +26,8 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Phones become a target, mainly without a SIM card: instead of pocket calculators, with only GeoGebra open in maths. Nothing
   of it is tested yet.
 - 2026-12-27: The same basic apps on every device whatever the maker, set as default. Candidates are the Fossify apps. Planned.
+- 2026-12-27: Blocks end with a restart on purpose, as in Goldfish OS: a device must always be usable and never depend on a server or a
+  teacher's device that is missing. The teacher's device puts the switches of the room back as soon as it sees the device again.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
@@ -54,8 +56,9 @@ Requirement by requirement: [SPEC-CHECK.md](SPEC-CHECK.md).
 
 Known problems:
 
-- "Meine Dateien": a file still waiting for its upload is deleted by a restart or a reset without a message, and nothing shows during the
-  session that it is waiting. Being corrected.
+- "Meine Dateien": files a drive did not take are kept and shown until the person leaves; before a reset the tablet tries for 30 seconds,
+  and says afterwards if something was lost. It does not yet try again by itself when the network is back; that follows.
+- A change of the network can crash the app once in a while (seen once on Android 16); it starts again by itself. Being corrected.
 - Android 16 with Google's keyboard: whoever types on an attached keyboard in the first second after touching a field
   can lose the first letter, in the QR setup it was sometimes doubled. The on-screen keyboard writes those keys into the
   field itself, also while it is still being connected. Measured with injected keys on slow emulators: 7 of 50 times in
