@@ -260,6 +260,7 @@ const de: Texts = {
     allAppsNeeds: "Lässt sich ausschalten, sobald etwas auf dem Startbildschirm liegt.",
     kiosk: "Nur bestimmte Apps",
     kioskHint: "Eingeschaltet zeigen die Tablets immer nur, was hier angehakt ist. Eine einzige App oder Website genügt. Für den Unterricht macht eine Lehrkraft dasselbe mit einer App-Auswahl.",
+    kioskFiles: "Ohne „Meine Dateien“ können die Apps keine Dateien öffnen oder speichern.",
     kioskOn: "Nur diese Apps erlauben",
     kioskNoBookmark: "Kein Lesezeichen der Schule",
     kioskInBrowser: "Öffnet sich im Browser",
