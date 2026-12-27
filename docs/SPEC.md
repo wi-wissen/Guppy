@@ -98,7 +98,7 @@ Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzel
 
 Die App liest die vorhandenen Dateien von Goldfish OS. Neu ist nur `android.json`.
 
-Unbekannte Schlüssel sind Fehler, damit Tippfehler auffallen. Kommen vom Schulserver Dateien für eine neuere Version, behält das Tablet seine bisherigen Einstellungen vollständig, sagt das in der „Geräte-Einrichtung“ auf der Seite „Server“, aktualisiert sich wie immer und übernimmt die neuen danach von selbst.
+Unbekannte Schlüssel sind Fehler, damit Tippfehler auffallen. Kommen vom Schulserver Dateien für eine neuere Version, behält das Tablet seine bisherigen Einstellungen vollständig, sagt das in der „Geräte-Einrichtung“ auf der Seite „Server“, aktualisiert sich wie immer und übernimmt die neuen danach von selbst. Das gilt für alle Dateien zusammen, weil sie sich aufeinander beziehen. Eine Schule aktualisiert also zuerst Guppy und ändert erst danach das WLAN; sonst fehlt Tablets mit alter Version das neue WLAN für das Update.
 
 | Datei | Inhalt auf dem Tablet |
 | --- | --- |
