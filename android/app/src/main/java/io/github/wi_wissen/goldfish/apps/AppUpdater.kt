@@ -98,7 +98,8 @@ class AppUpdater(
         report(name, AppResult.CHECKING)
         school?.begin(bypass = false)
         var result = outcome(action)
-        if (!result.ok && school?.used == true) {
+        // The signer was right for a file for other processors: the publisher has no other one either.
+        if (!result.ok && result != AppResult.WRONG_PROCESSOR && school?.used == true) {
             // Perhaps the cache is to blame: once more from the publisher itself. If he cannot be reached, the
             // first answer says more.
             Log.w("Guppy", "$name by way of a cache: $result, now without")

@@ -42,7 +42,7 @@ class SchoolServerFinderTest {
         Goldfish.need(Goldfish.has("avahi-publish"), "avahi-utils")
         val key = Base64.getEncoder().encodeToString(DeviceKey.generate().seed)
         val folder = Goldfish.folder()
-        val sync = ServerSync(DeviceIdentity("tablet1", "r204-07"), finder)
+        val sync = ServerSync(DeviceIdentity("tablet1", "r204-07"), finder = finder)
         val inventory = Inventory("r204", "07")
 
         val paired = SchoolServerPeer("127.0.0.5", key, folder, keep = true).use { server ->

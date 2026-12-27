@@ -3,7 +3,10 @@ package io.github.wi_wissen.goldfish.admin
 import android.util.Log
 import io.github.wi_wissen.goldfish.classroom.ChromePolicy
 import io.github.wi_wissen.goldfish.config.AndroidApp
+import io.github.wi_wissen.goldfish.config.Bookmark
 import io.github.wi_wissen.goldfish.store.LocalState
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * What Android hands to other apps as their managed settings: the "settings" of `android.json`, and on top of them, as
@@ -15,13 +18,15 @@ class AppSettings(
     private val state: LocalState,
     private val listed: () -> List<AndroidApp>,
     private val isInstalled: (String) -> Boolean,
+    /** The bookmarks of the school and the name of their folder in the browser. */
+    private val bookmarks: () -> Pair<String, List<Bookmark>> = { "" to emptyList() },
 ) {
     private var filter: ChromePolicy? = null
 
     /** Writes everything again: after a change of the configuration, at every start, and when an app was installed. */
     @Synchronized
     fun apply() {
-        val school = listed().associate { it.packageName to it.settings }
+        val school = ofTheSchool()
         val wanted = school.filterValues { it.isNotEmpty() }.keys + if (filter == null) emptySet() else FILTERED
         val before = state.settledApps
         // First written down, then set: what a crash leaves behind is cleared the next time.
@@ -34,7 +39,7 @@ class AppSettings(
     @Synchronized
     fun setFilter(policy: ChromePolicy?) {
         filter = policy
-        val school = listed().associate { it.packageName to it.settings }
+        val school = ofTheSchool()
         if (policy != null) state.settledApps += FILTERED
         val refused = FILTERED.filterNot { settle(it, school[it].orEmpty()) }
         check(refused.none(isInstalled)) { "a browser without filter" }
@@ -46,6 +51,19 @@ class AppSettings(
         filter = null
         (state.settledApps + FILTERED).forEach { name -> runCatching { control.setAppPolicy(name, emptyMap()) } }
         state.settledApps = emptySet()
+    }
+
+    /**
+     * The settings of `android.json`. The browsers also get the school's bookmarks: a reset empties them, but not what
+     * is managed. "ManagedBookmarks" of the school itself wins.
+     */
+    private fun ofTheSchool(): Map<String, Map<String, Any>> {
+        val school = listed().associate { it.packageName to it.settings }
+        val (folder, pages) = bookmarks()
+        if (pages.isEmpty()) return school
+        val list = JSONArray().put(JSONObject().put("toplevel_name", folder))
+        pages.forEach { list.put(JSONObject().put("name", it.title).put("url", it.url)) }
+        return school + FILTERED.associateWith { mapOf(BOOKMARKS to list.toString()) + school[it].orEmpty() }
     }
 
     private fun settle(name: String, school: Map<String, Any>): Boolean = try {
@@ -63,6 +81,7 @@ class AppSettings(
         /** The browsers that were seen to obey the lists of the web filter. All others pause while it is on. */
         val FILTERED = setOf(CHROME, BRAVE)
 
+        private const val BOOKMARKS = "ManagedBookmarks"
         private const val BLOCKED = "URLBlocklist"
         private const val ALLOWED = "URLAllowlist"
 
