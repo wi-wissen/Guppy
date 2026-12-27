@@ -149,7 +149,11 @@ class FilesController(
 
     /** Waits for running transfers. False: they need longer, nothing was disconnected. */
     suspend fun signOut(): Boolean = withContext(Dispatchers.IO) {
-        val open = current.value ?: return@withContext true
+        val open = current.value
+        if (open == null) {
+            end() // a teacher can be signed in without drives
+            return@withContext true
+        }
         if (!uploads.awaitAll(WAIT_MS) || !open.signOut(WAIT_MS)) return@withContext false
         end()
         true
