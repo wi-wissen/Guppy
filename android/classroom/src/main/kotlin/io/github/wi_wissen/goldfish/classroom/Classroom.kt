@@ -746,8 +746,11 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
         const val ADOPTED_MINUTES = 60
         const val RETRY_MILLIS = 5000L
 
-        /** Within this time every teacher's app that is running has found a device that came back. */
-        const val INSIST_MILLIS = 30_000L
+        /**
+         * Every running app finds a device about a second after it wakes, and hardly anybody unlocks one by hand this
+         * soon: later the last thing that reached the device counts.
+         */
+        const val INSIST_MILLIS = 5_000L
         const val MAX_RETRY_MILLIS = 30_000L
         const val ANSWER_MILLIS = 1500L
         const val PUBLISH_MILLIS = 30L

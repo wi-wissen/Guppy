@@ -282,6 +282,13 @@ class ClassroomTest {
             Thread.sleep(1500)
             assertTrue("lifting app first: $liftsFirst, ${back.device.calls}", back.service.state.value.locked)
             listOf(lifts, locks).forEach { it.device(pupil.name, "locked") { data -> data.locked } }
+            if (liftsFirst) continue
+            // By hand and a little later, the last one counts again.
+            Thread.sleep(Classroom.INSIST_MILLIS)
+            lifts.setRoom(RoomSwitch.Lock, false)
+            locks.device(pupil.name, "unlocked by hand") { !it.locked }
+            Thread.sleep(1500)
+            assertFalse("${back.device.calls}", back.service.state.value.locked)
         }
     }
 
