@@ -269,6 +269,7 @@
     <string name="files_save_here">Hier speichern</string>
     <string name="files_saved">Gespeichert in %1$s</string>
     <string name="files_not_saved">Nicht auf dem Netzlaufwerk gespeichert</string>
+    <string name="files_lost">Guppy wurde neu gestartet, bevor alles auf dem Laufwerk war. Bitte die letzte Datei prüfen.</string>
     <string name="files_unnamed">Datei</string>
     <string name="files_none">Auf diesem Tablet sind keine Netzlaufwerke eingerichtet.</string>
     <string name="drive_sign_in">Benutzername oder Passwort ist falsch.</string>

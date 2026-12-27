@@ -11,6 +11,7 @@ import hashlib
 import http.server
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -24,6 +25,7 @@ PORT = 8765
 USER, PASSWORD = "mia", "drive-password"
 ROOT = pathlib.Path(tempfile.mkdtemp(prefix="guppy-dav-"))
 signed_in = 0
+root = "0:"
 
 
 class Dav(http.server.BaseHTTPRequestHandler):
@@ -125,7 +127,8 @@ def until(condition, seconds=20):
 
 
 def document(path):
-    return f"content://{APP}.files/document/" + urllib.parse.quote("0:" + path, safe="")
+    # The id of the drive changes with every sign-in.
+    return f"content://{APP}.files/document/" + urllib.parse.quote(root + path, safe="")
 
 
 ROADS = f"content query --uri content://{APP}.files/root"
@@ -142,6 +145,7 @@ check("a wrong password is refused", answer == "SIGN_IN", answer)
 answer = hook("sign_in", f"--es user {USER} --es password {PASSWORD}")
 if check("sign-in", answer == "ok", answer):
     roots = shell(ROADS)
+    root = (re.search(r"document_id=([^,\s]*)", roots) or [None, "0:"])[1]
     check("the drive is in the file dialog", "title=E2E" in roots, roots)
     listing = shell(f"content query --uri {document('')}/children")
     check("with its files, without hidden ones", "Aufsatz.txt" in listing and "Physik" in listing and ".goldfish" not in listing, listing)
@@ -157,6 +161,10 @@ if check("sign-in", answer == "ok", answer):
     check("the drive is gone", "No result" in shell(ROADS), shell(ROADS))
     text = shell(f"content read --uri '{document('Aufsatz.txt')}'")
     check("and its files are closed", "vom Tablet" not in text, text)
+    answer = hook("sign_in", f"--es user {USER} --es password {PASSWORD}")
+    text = shell(f"content read --uri '{document('Aufsatz.txt')}'")
+    check("the old address stays closed after the next sign-in", answer == "ok" and "vom Tablet" not in text, answer + text)
+    hook("sign_out")
     left = shell(f"grep -rl 'vom Tablet\\|{PASSWORD}' /data/data/{APP} /data/user_de/0/{APP} /sdcard 2>/dev/null")
     check("nothing of it is left on the tablet", left.strip() == "", left)
 shutil.rmtree(ROOT)
