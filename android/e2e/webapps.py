@@ -243,30 +243,6 @@ def block(name, on, sites=None):
     return 'data="true"' in text
 
 
-def look(name):
-    picture = Picture()
-    step = max(1, picture.width // 400)
-    rows = b"".join(b"\0" + b"".join(bytes(picture.at(x, y)) for x in range(0, picture.width - step, step)) for y in range(0, picture.height - step, step))
-    width = len(range(0, picture.width - step, step))
-    def part(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    data = b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", width, len(rows) // (width * 3 + 1), 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows, 9)) + part(b"IEND", b"")
-    text = base64.b64encode(data).decode()
-    print(f"PICTURE {name}", flush=True)
-    for at in range(0, len(text), 4000):
-        print("PIX " + text[at:at + 4000], flush=True)
-
-
-plain_check = check
-
-
-def check(name, good, detail=""):
-    if not good:
-        look(name)
-        print(shell("logcat -d -v time | grep -iE 'chromium|cr_|guppy' | tail -25"), flush=True)
-    return plain_check(name, good, detail)
-
-
 def pid(process=""):
     return shell(f"pidof {APP}{process}").strip()
 
