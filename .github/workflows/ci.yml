@@ -84,6 +84,41 @@ jobs:
           path: android/config/build/reports/tests
           retention-days: 7
 
+  # Network drives against a real Samba and WebDAV server on the runner.
+  drives:
+    name: Network drives
+    needs: wrapper
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq samba apache2 apache2-utils
+          sudo android/drives/test-servers.sh start /srv/guppy-drives
+      - run: ./gradlew :drives:test
+        working-directory: android
+        env:
+          GUPPY_DRIVE_SERVERS: 127.0.0.1
+      # Skipped tests would look like success.
+      - run: |
+          ! grep -rl '<skipped' android/drives/build/test-results/test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: drives-test-report
+          path: android/drives/build/reports/tests
+          retention-days: 7
+
   # The app is built by another work track. Its jobs start as soon as its tests are there.
   parts:
     name: What is there
@@ -121,8 +156,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
-      # Every module but :config, which has its own job. --continue: one run shows every failure.
-      - run: ./gradlew --continue lintDebug test -x :config:test
+      # :config and :drives have their own jobs. --continue: one run shows every failure.
+      - run: ./gradlew --continue lintDebug test -x :config:test -x :drives:test
         working-directory: android
       # An update for the emulator test: the same app with a higher version code.
       - name: Build the app twice
@@ -232,7 +267,6 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run e2e
       - run: npm run screenshots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -22,4 +22,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "guppy"
 
-include(":app", ":classroom", ":config")
+include(":app", ":classroom", ":config", ":drives")
