@@ -77,6 +77,9 @@ class SettingsGuardTest {
         assertFalse("an aid", pages.isSetting(talkback, "com.android.talkback.TalkBackPreferencesActivity"))
         assertFalse("its own, gone after the reset", pages.isSetting("com.android.chrome", "org.chromium.chrome.browser.settings.SettingsActivity"))
         assertFalse("an app of the school", pages.isSetting("org.example.reader", "org.example.reader.SettingsActivity"))
+        val permissions = PermissionPages.PACKAGES.first()
+        assertTrue(pages.isSetting(permissions, "com.android.permissioncontroller.permission.ui.ManagePermissionsActivity"))
+        assertFalse("the question of an app", pages.isSetting(permissions, "com.android.permissioncontroller.permission.ui.GrantPermissionsActivity"))
         assertFalse("the file dialog", pages.isSetting("com.google.android.documentsui", "com.android.documentsui.picker.PickActivity"))
         assertFalse("printing", pages.isSetting("com.android.printspooler", "com.android.printspooler.ui.PrintActivity"))
     }
