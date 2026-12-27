@@ -3,11 +3,12 @@ import { defineComponent, type PropType } from "vue";
 import { MAX_ITEMS, MAX_NAME, MAX_SETS } from "../../config/home";
 import { type AppSet, type Choice, freeName, isGoodName, itemKey } from "../../layout/model";
 import AppIcon from "../AppIcon.vue";
+import TilePicture from "./TilePicture.vue";
 
 /** The sets of apps that a teacher switches on from the classroom. */
 export default defineComponent({
   name: "SetEditor",
-  components: { AppIcon },
+  components: { AppIcon, TilePicture },
   props: {
     sets: { type: Array as PropType<AppSet[]>, required: true },
     choices: { type: Array as PropType<Choice[]>, required: true },
@@ -93,6 +94,7 @@ export default defineComponent({
         <div class="grid max-h-80 gap-x-4 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
           <label v-for="it in choices" :key="it.item" class="flex min-h-12 min-w-0 cursor-pointer items-center gap-3">
             <input v-model="draft.keys" type="checkbox" :value="itemKey(it.item)" class="size-5 shrink-0 accent-primary">
+            <TilePicture :items="[it]" class="size-9" />
             <span class="min-w-0"><span class="block truncate">{{ it.label }}</span><span class="block truncate text-xs text-on-surface-variant">{{ it.item }}</span></span>
           </label>
         </div>

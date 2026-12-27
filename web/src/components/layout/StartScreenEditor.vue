@@ -3,10 +3,11 @@ import { defineComponent, markRaw, type PropType } from "vue";
 import AppIcon from "../AppIcon.vue";
 import ItemTile from "./ItemTile.vue";
 import SetEditor from "./SetEditor.vue";
-import { MAX_NAME } from "../../config/home";
+import TilePicture from "./TilePicture.vue";
+import { MAX_DOCK, MAX_NAME } from "../../config/home";
 import type { Problem } from "../../config/json";
 import {
-  type AppSet, choices, type Choice, combine, dissolve, emptyLayout, type Entry, type Folder, folderAt, isFolder,
+  type AppSet, choices, type Choice, combine, dissolve, emptyLayout, type Entry, type Folder, folderAt, isAddress, isFolder,
   itemKey, itemProblems, keyOf, type Layout, type ListKey, listOf, newFolder, place, placedKeys, positionOf,
   readLayout, remove, renameFolder, shift, suggestFolders, writeLayout,
 } from "../../layout/model";
@@ -38,7 +39,7 @@ interface Grip {
  */
 export default defineComponent({
   name: "StartScreenEditor",
-  components: { AppIcon, ItemTile, SetEditor },
+  components: { AppIcon, ItemTile, SetEditor, TilePicture },
   props: {
     android: { type: Object as PropType<Uint8Array | null>, default: null },
     desktop: { type: Object as PropType<Uint8Array | null>, default: null },
@@ -47,6 +48,7 @@ export default defineComponent({
   emits: { change: (_android: Uint8Array) => true },
   data: () => ({
     maxName: MAX_NAME,
+    maxDock: MAX_DOCK,
     layout: emptyLayout() as Layout,
     readable: true,
     /** What this editor made itself: no reason to start over. */
@@ -146,7 +148,7 @@ export default defineComponent({
     this.endDrag();
   },
   methods: {
-    keyOf, isFolder, itemKey,
+    keyOf, isAddress, isFolder,
     nameOf(entry: Entry): string {
       return isFolder(entry) ? entry.folder : this.labels.get(itemKey(entry)) ?? entry;
     },
@@ -493,36 +495,36 @@ export default defineComponent({
 
       <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
         <div class="lg:col-span-2">
-          <div class="on-navy flex flex-col rounded-3xl border-8 border-navy bg-linear-to-b from-[#24407a] to-navy p-2 text-light sm:p-3">
+          <div class="flex flex-col rounded-3xl border-8 border-navy bg-linear-to-br from-[#e6eaf2] to-[#dbe5f6] p-2 text-navy sm:p-3 [&_:focus-visible]:outline-navy">
             <ul
-              class="grid min-h-88 grow grid-cols-4 content-start gap-1 rounded-2xl sm:grid-cols-6" :class="{ 'ring-2 ring-amber': isTarget('grid') }"
+              class="grid min-h-88 grow grid-cols-4 content-start gap-1 rounded-2xl sm:grid-cols-6" :class="{ 'ring-2 ring-navy': isTarget('grid') }"
               :aria-label="$t.layout.grid" data-list="grid" data-testid="grid"
             >
-              <li v-for="entry in pages[page] ?? []" :key="keyOf(entry)" class="min-w-0"><ItemTile v-bind="tileProps(entry)" dark /></li>
-              <li v-if="page === 0" class="flex min-w-0 flex-col items-center gap-1 p-1.5 text-center text-mist">
-                <span class="grid size-11 place-items-center rounded-2xl bg-white/10"><AppIcon name="settings" /></span>
+              <li v-for="entry in pages[page] ?? []" :key="keyOf(entry)" class="min-w-0"><ItemTile v-bind="tileProps(entry)" preview /></li>
+              <li v-if="page === 0" class="flex min-w-0 flex-col items-center gap-1 p-1.5 text-center">
+                <TilePicture icon="settings" />
                 <span class="w-full text-xs leading-tight wrap-anywhere hyphens-auto">{{ $t.layout.settings }}</span>
               </li>
-              <li v-if="!shown.grid.length" class="col-span-full p-4 text-center text-mist">{{ $t.layout.gridEmpty }}</li>
+              <li v-if="!shown.grid.length" class="col-span-full p-4 text-center">{{ $t.layout.gridEmpty }}</li>
             </ul>
             <nav v-if="pages.length > 1" class="flex flex-wrap justify-center gap-1 py-1" :aria-label="$t.layout.pages">
               <button
                 v-for="(_, index) in pages" :key="index" type="button" :data-page-button="index" :aria-current="index === page ? 'page' : undefined"
                 :aria-label="$t.layout.page(index + 1)" class="grid size-10 cursor-pointer place-items-center rounded-full text-sm font-semibold"
-                :class="index === page ? 'bg-light text-navy' : 'bg-white/10 hover:bg-white/20'" @click="page = index"
+                :class="index === page ? 'bg-navy text-light' : 'bg-white/60 hover:bg-white'" @click="page = index"
               >{{ index + 1 }}</button>
             </nav>
-            <div class="mt-2 flex items-start justify-center gap-1 rounded-2xl bg-white/10 p-1" :class="{ 'ring-2 ring-amber': isTarget('dock') }" data-list="dock">
-              <span v-for="it in [['school', $t.layout.classroom], ['folder_shared', $t.layout.myFiles]] as const" :key="it[0]" class="flex w-1/6 min-w-0 flex-col items-center gap-1 p-1.5 text-center text-mist">
-                <span class="grid size-11 place-items-center rounded-2xl bg-white/10"><AppIcon :name="it[0]" /></span>
+            <!-- Two places are Guppy's, the other four the school's. -->
+            <ul class="mt-2 grid grid-cols-6 items-start gap-1 rounded-2xl" :class="{ 'ring-2 ring-navy': isTarget('dock') }" :aria-label="$t.layout.dock" data-list="dock" data-testid="dock">
+              <li v-for="it in [['tablet_android', $t.layout.classroom], ['folder_shared', $t.layout.myFiles]] as const" :key="it[0]" class="flex min-w-0 flex-col items-center gap-1 px-0.5 py-1.5 text-center sm:px-1.5">
+                <TilePicture :icon="it[0]" class="max-w-full" />
                 <span class="w-full text-xs leading-tight wrap-anywhere hyphens-auto">{{ it[1] }}</span>
-              </span>
-              <ul class="flex min-h-20 min-w-0 grow gap-1" :aria-label="$t.layout.dock" data-testid="dock">
-                <li v-for="item in shown.dock" :key="keyOf(item)" class="w-1/4 min-w-0"><ItemTile v-bind="tileProps(item)" dark /></li>
-                <li v-if="!shown.dock.length" class="grid grow place-items-center p-2 text-center text-xs text-mist">{{ $t.layout.dockEmpty }}</li>
-              </ul>
-            </div>
+              </li>
+              <li v-for="item in shown.dock" :key="keyOf(item)" class="min-w-0"><ItemTile v-bind="tileProps(item)" preview /></li>
+              <li v-for="free in maxDock - shown.dock.length" :key="free" class="grid min-w-0 place-items-center px-0.5 py-1.5"><span class="aspect-square w-12 max-w-full rounded-2xl border-2 border-dashed border-navy/40" /></li>
+            </ul>
           </div>
+          <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.dockEmpty }}</p>
           <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.previewNote }}</p>
         </div>
 
@@ -542,7 +544,7 @@ export default defineComponent({
 
           <div v-if="chosen" class="rounded-2xl bg-surface p-4" data-testid="chosen">
             <h3 class="font-semibold">{{ chosen.label }}</h3>
-            <p v-if="chosen.id" class="text-sm wrap-anywhere text-on-surface-variant">{{ chosen.id }}</p>
+            <p v-if="chosen.id" class="text-sm wrap-anywhere text-on-surface-variant">{{ isAddress(chosen.id) ? $t.layout.bookmark : $t.layout.app }} · {{ chosen.id }}</p>
             <p class="text-sm text-on-surface-variant">{{ chosen.place }}</p>
             <p v-if="chosen.loose" class="mt-2 flex items-start gap-2 text-sm"><AppIcon name="info" class="size-5" />{{ $t.layout.looseHint }}</p>
             <div class="mt-3 flex flex-wrap gap-2">

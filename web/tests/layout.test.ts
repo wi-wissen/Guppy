@@ -8,6 +8,8 @@ import {
   choices, combine, dissolve, emptyLayout, itemProblems, type Layout, newFolder, place, readLayout, remove, renameFolder, shift,
   suggestFolders, writeLayout,
 } from "../src/layout/model";
+import { tileColour, tileLetter } from "../src/layout/tile";
+
 
 const file = (data: unknown) => new TextEncoder().encode(JSON.stringify(data));
 const json = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
@@ -113,6 +115,15 @@ describe("the proposal", () => {
     ]);
     expect(checkFile("android.json", writeLayout(null, next))).toEqual([]);
     expect(suggestFolders(next, [], names)).toBeNull();
+  });
+});
+
+describe("the tile", () => {
+  it("has the letter and the colour of the tablet", () => {
+    // Java: Math.floorMod("anton.app".hashCode(), 8), and the same for "www.lernsax.de".
+    expect(tileColour("https://Anton.app/x")).toBe(tileColour("https://anton.app"));
+    expect([tileColour("https://anton.app"), tileColour("https://www.lernsax.de")]).toEqual(["#3d5a98", "#3d5a98"]);
+    expect(["(ärzte)", "3D", "🙂"].map(tileLetter)).toEqual(["Ä", "3", "·"]);
   });
 });
 

@@ -6,8 +6,14 @@ const IDS = ["org.geogebra.android", "org.geogebra.android.calculator.suite", "o
 const APPS = { version: 1, apps: IDS.map((it) => ({ package: it, source: "fdroid" })), desktop_mode: false };
 const LINKS = json("desktop.json", { version: 1, bookmarks: [{ title: "Moodle", url: "https://moodle.example.org" }] });
 
-const labels = (list: Locator) => list.locator("[data-key]").evaluateAll((tiles) => tiles.map((it) => it.getAttribute("aria-label")));
-const tile = (page: Page, name: string) => page.getByTestId("layout").getByRole("button", { name, exact: true });
+/** The names, with the words for screen readers unless it is an app. */
+const labels = (list: Locator) => list.locator("[data-key]").evaluateAll((tiles) => tiles.map((it) => {
+  const [name, kind] = [...it.querySelector("svg ~ span")!.childNodes].map((part) => part.textContent);
+  return kind === "App" ? name : `${name} ${kind}`;
+}));
+
+const tile = (page: Page, name: string) => page.getByTestId("layout")
+  .getByRole("button", { name: / (Bookmark|folder with \d+)$/.test(name) ? name : `${name} App`, exact: true });
 
 /** With real steps of the mouse. [part]: where on the target, from 0 (left) to 1. */
 async function drag(page: Page, from: Locator, to: Locator, part = 0.5): Promise<void> {
@@ -43,21 +49,32 @@ test("arranges by dragging, and keeps the rest of the file", async ({ page }) =>
   expect(await labels(grid)).toEqual(["VLC", "Krita"]);
   await drag(page, tile(page, "VLC"), tile(page, "Krita"), 0.9);
   expect(await labels(grid)).toEqual(["Krita", "VLC"]);
-  await drag(page, tile(page, "Moodle, bookmark"), dock);
-  expect(await labels(dock)).toEqual(["Moodle, bookmark"]);
+  await drag(page, tile(page, "Moodle Bookmark"), dock);
+  expect(await labels(dock)).toEqual(["Moodle Bookmark"]);
   // One on the other makes a folder.
   await drag(page, tile(page, "GeoGebra Graphing Calculator"), grid);
   await drag(page, tile(page, "GeoGebra Calculator Suite"), tile(page, "GeoGebra Graphing Calculator"));
-  expect(await labels(grid)).toEqual(["Krita", "VLC", "Folder, folder with 2"]);
+  expect(await labels(grid)).toEqual(["Krita", "VLC", "Folder folder with 2"]);
   await page.getByLabel("Name of the folder").fill("Math");
   await page.getByLabel("Name of the folder").press("Enter");
-  await drag(page, tile(page, "VLC"), tile(page, "Math, folder with 2"));
+  await drag(page, tile(page, "VLC"), tile(page, "Math folder with 2"));
   // Back to where it came from.
   await drag(page, tile(page, "Krita"), page.getByTestId("store").getByRole("heading"));
-  expect(await labels(grid)).toEqual(["Math, folder with 3"]);
+  expect(await labels(grid)).toEqual(["Math folder with 3"]);
   expect(await save(page)).toEqual({
     ...APPS, home: { dock: ["https://moodle.example.org"], grid: [{ folder: "Math", items: [IDS[0], IDS[1], IDS[3]] }] },
   });
+});
+
+test("apps and bookmarks look alike, and only words tell which is which", async ({ page }) => {
+  // Everything but the letter and its colour.
+  const look = async (name: string) => (await tile(page, name).evaluate((it) => it.outerHTML))
+    .replace(/ (data-key|fill)="[^"]*"/g, "").replace(/>[^<]+</g, "><");
+  expect(await look("Moodle Bookmark")).toBe(await look("Krita"));
+  await tile(page, "Moodle Bookmark").click();
+  await expect(page.getByTestId("chosen")).toContainText("Bookmark · https://moodle.example.org");
+  await tile(page, "Krita").click();
+  await expect(page.getByTestId("chosen")).toContainText("App · org.krita");
 });
 
 test("Escape ends a drag without a change", async ({ page }) => {
@@ -88,17 +105,17 @@ test("arranges with the keyboard alone, and says where things are", async ({ pag
   await page.keyboard.press("Escape");
   // Not chosen any more: the arrows only walk.
   await page.keyboard.press("ArrowLeft");
-  await expect(tile(page, "Moodle, bookmark")).toBeFocused();
+  await expect(tile(page, "Moodle Bookmark")).toBeFocused();
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "To the dock" }).press("Enter");
-  await expect(tile(page, "Moodle, bookmark")).toBeFocused();
+  await expect(tile(page, "Moodle Bookmark")).toBeFocused();
   await expect(message).toHaveText("Moodle: Dock, place 1 of 1");
   await krita.press("Enter");
   await page.getByRole("button", { name: "New folder" }).press("Enter");
   await expect(page.getByLabel("Name of the folder")).toBeFocused();
   await page.keyboard.type("Art");
   await page.keyboard.press("Enter");
-  expect(await labels(page.getByTestId("grid"))).toEqual(["GeoGebra Graphing Calculator", "GeoGebra Calculator Suite", "VLC", "Art, folder with 1"]);
+  expect(await labels(page.getByTestId("grid"))).toEqual(["GeoGebra Graphing Calculator", "GeoGebra Calculator Suite", "VLC", "Art folder with 1"]);
   await page.getByTestId("undo").press("Enter");
   await page.getByTestId("undo").press("Enter");
   expect(await labels(page.getByTestId("grid"))).toContain("Krita");
@@ -112,7 +129,7 @@ test("proposes folders, and changes nothing before the yes", async ({ page }) =>
   await expect(page.getByTestId("store").locator("[data-key]")).toHaveCount(5);
   await page.getByTestId("suggest").click();
   await page.getByTestId("accept").click();
-  expect(await labels(page.getByTestId("grid"))).toEqual(["Math, folder with 2", "Krita", "VLC", "Moodle, bookmark"]);
+  expect(await labels(page.getByTestId("grid"))).toEqual(["Math folder with 2", "Krita", "VLC", "Moodle Bookmark"]);
 });
 
 test("switches all apps off and makes sets for lessons", async ({ page }) => {
