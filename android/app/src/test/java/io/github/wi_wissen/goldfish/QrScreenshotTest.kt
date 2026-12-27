@@ -100,6 +100,8 @@ class QrScreenshotTest {
         QrState.Code(message = QrState.Message.BAD_FILES, problems = listOf(QrProblem("", "network.json: ein WPA-WLAN-Passwort hat 8 bis 63 Zeichen."))),
     )
 
+    @Test fun name() = shot("qr-name", QrState.Name("r204-03"))
+
     @Test fun files() = shot("qr-files", QrState.Files("r204-07"))
 
     @Test

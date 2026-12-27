@@ -3,6 +3,7 @@
     <string name="app_name" translatable="false">Guppy</string>
     <string name="admin_title">Device setup</string>
     <string name="admin_receiver_description">Manages this tablet for the school.</string>
+    <string name="settings_closed">The settings are only open for admins</string>
     <string name="accessibility_label">Guppy: remote control</string>
     <string name="accessibility_summary">Lets the teacher help on this tablet</string>
     <string name="accessibility_description">Guppy uses this service for the remote control by the teacher and for pictures of the screen in the classroom overview. The tablet always shows when someone is watching.</string>
@@ -104,6 +105,8 @@
     <string name="rule_recovery">Reset in the recovery menu: only the school’s Google accounts unlock the tablet</string>
     <string name="rule_recovery_none">No Google accounts in android.json, so a reset in the recovery menu frees the tablet</string>
     <string name="rule_recovery_unsupported">This tablet does not support the protection of the recovery menu</string>
+    <string name="rule_settings">Android\'s settings closed for pupils</string>
+    <string name="rule_settings_gaps">Android\'s settings are not closed completely</string>
     <string name="rule_safe_boot">Safe mode blocked</string>
     <string name="rule_users">New users blocked</string>
     <string name="rule_accounts">New accounts blocked</string>
@@ -127,6 +130,7 @@
     <string name="test_device_owner">Guppy is the device owner</string>
     <string name="test_capture">Screen capture starts without a question</string>
     <string name="test_accessibility">The accessibility service is running</string>
+    <string name="test_settings">Pupils do not get into Android\'s settings</string>
     <string name="test_network">Find the devices of the classroom</string>
     <string name="test_clear_apps">All listed apps were emptied</string>
     <string name="test_factory_reset">Reset is blocked in the settings and the recovery menu</string>
@@ -135,6 +139,8 @@
     <string name="test_desktop">Desktop mode starts at a monitor or with a keyboard</string>
     <string name="management_reset">Reset the tablet now</string>
     <string name="management_reset_hint">Empties apps and files. The configuration stays.</string>
+    <string name="management_settings">Android settings</string>
+    <string name="management_settings_hint">Closed for pupils. They close again when you go back to the start screen, at the latest after %1$d minutes.</string>
     <string name="management_reboot">Restart</string>
     <string name="management_reboot_hint">Restarts the tablet now.</string>
     <string name="management_remove">Remove from management</string>

@@ -8,6 +8,7 @@ import {
   type Document, type Json, type JsonObject, type Path, type Problem, type ProblemCode, HAS_SPACE, strip,
 } from "./json";
 import { redactAddress, splitAddress } from "./address";
+import { checkAppSets, checkHome } from "./home";
 import { KeyFormatError, parseSchoolKey } from "./school-key";
 
 /** The files a tablet takes, in the order they are written. */
@@ -51,7 +52,7 @@ export function echo(value: string): string {
 }
 
 /** Collects the problems of one document. */
-class Checker {
+export class Checker {
   readonly problems: Problem[] = [];
   readonly doc: Document;
   constructor(doc: Document) {
@@ -386,7 +387,7 @@ function checkNetdrives(c: Checker, obj: JsonObject): void {
 }
 
 /** True for a package name that was not listed before. */
-function checkPackageName(c: Checker, path: Path, name: string, seen: Set<string>): boolean {
+export function checkPackageName(c: Checker, path: Path, name: string, seen: Set<string>): boolean {
   if (!PACKAGE.test(name) || name.length > 223) {
     c.add(path, "value", `"${echo(name)}" is not the package name of an Android app (for example org.example.app).`,
       `"${echo(name)}" ist kein Paketname einer Android-App (zum Beispiel org.example.app).`);
@@ -511,7 +512,7 @@ function checkAccount(c: Checker, path: Path, account: string, seen: Set<string>
 }
 
 function checkAndroid(c: Checker, obj: JsonObject): void {
-  c.keys([], obj, ["version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode"]);
+  c.keys([], obj, ["version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode", "home", "app_sets"]);
   const names = new Set<string>();
   const apps = obj.has("apps") ? c.list(["apps"], obj.get("apps")) : null;
   apps?.forEach((entry, index) => {
@@ -529,6 +530,10 @@ function checkAndroid(c: Checker, obj: JsonObject): void {
     if (account !== null) checkAccount(c, path, account, seen);
   });
   c.flag([], obj, "desktop_mode");
+  const home = obj.has("home") ? c.object(["home"], obj.get("home")) : null;
+  if (home) checkHome(c, home);
+  const sets = obj.has("app_sets") ? c.list(["app_sets"], obj.get("app_sets")) : null;
+  if (sets) checkAppSets(c, sets);
 }
 
 const CHECKS: Record<ConfigFileName, (c: Checker, obj: JsonObject) => void> = {

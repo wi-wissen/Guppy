@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,15 +52,20 @@ import io.github.wi_wissen.goldfish.R
 
 class QrActions(
     val enter: (code: String, number: String) -> Unit = { _, _ -> },
+    val confirm: () -> Unit = {},
+    val change: () -> Unit = {},
     val openFilesPage: () -> Unit = {},
     val useUsb: () -> Unit = {},
 )
 
+/** What is typed. Not saveable on purpose: the code opens the admin password, it must not land in the saved state. */
+class QrInput {
+    var code by mutableStateOf("")
+    var number by mutableStateOf("")
+}
+
 @Composable
-fun QrSetupScreen(state: QrState, actions: QrActions) {
-    // Not saveable on purpose: the code opens the admin password, it must not land in the saved state.
-    var code by remember { mutableStateOf("") }
-    var number by remember { mutableStateOf("") }
+fun QrSetupScreen(state: QrState, actions: QrActions, input: QrInput = remember { QrInput() }) {
     Surface(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(32.dp),
@@ -71,7 +79,8 @@ fun QrSetupScreen(state: QrState, actions: QrActions) {
             ) {
                 Image(painterResource(if (isSystemInDarkTheme()) R.drawable.mark_dark else R.drawable.mark), null, Modifier.size(96.dp))
                 when (state) {
-                    is QrState.Code -> CodePage(state, code, { code = it }, number, { number = it }) { actions.enter(code, number) }
+                    is QrState.Code -> CodePage(state, input.code, { input.code = it }, input.number, { input.number = it }) { actions.enter(input.code, input.number) }
+                    is QrState.Name -> NamePage(state, actions)
                     is QrState.Files -> FilesPage(state, actions.openFilesPage)
                     QrState.Done -> Texts(stringResource(R.string.qr_title), stringResource(R.string.qr_ending))
                 }
@@ -153,8 +162,10 @@ private fun ColumnScope.CodePage(
     }
     if (message != null) {
         val german = LocalConfiguration.current.locales[0].language == "de"
+        val view = remember { BringIntoViewRequester() }
+        LaunchedEffect(state) { view.bringIntoView() } // it may stand below the keyboard
         Column(
-            Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Assertive },
+            Modifier.fillMaxWidth().bringIntoViewRequester(view).semantics { liveRegion = LiveRegionMode.Assertive },
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(stringResource(message), color = MaterialTheme.colorScheme.error)
@@ -163,6 +174,17 @@ private fun ColumnScope.CodePage(
     }
     Button(next, enabled = ready) {
         if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.qr_next))
+    }
+}
+
+@Composable
+private fun NamePage(state: QrState.Name, actions: QrActions) {
+    Texts(stringResource(R.string.qr_name_title, state.name), stringResource(R.string.qr_name_text))
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        TextButton(actions.change, enabled = !state.busy) { Text(stringResource(R.string.qr_name_change)) }
+        Button(actions.confirm, enabled = !state.busy) {
+            if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.qr_name_right))
+        }
     }
 }
 
