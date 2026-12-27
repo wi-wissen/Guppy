@@ -153,10 +153,24 @@ public data class AndroidConfig(
     val home: HomeLayout? = null,
     /** What a teacher can limit the tablets to. */
     val appSets: List<AppSet> = emptyList(),
+    /** The same free apps on every tablet, which Guppy knows by itself. Empty: none. */
+    val basicApps: Set<BasicApp> = emptySet(),
     /** The file has the key "apps", perhaps with an empty list: it says which apps there are. */
     val namesApps: Boolean = false,
 ) : ConfigModel {
     override val file: ConfigFile get() = ConfigFile.ANDROID
+}
+
+/** What a basic app is for. Which app that is, is up to Guppy. */
+public enum class BasicApp(public val id: String) {
+    GALLERY("gallery"),
+    DOCUMENTS("documents"),
+    MUSIC("music"),
+    CAMERA("camera"),
+    CLOCK("clock"),
+    CALENDAR("calendar"),
+    CALCULATOR("calculator"),
+    NOTES("notes"),
 }
 
 /**

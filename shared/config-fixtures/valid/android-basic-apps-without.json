@@ -1,0 +1,4 @@
+{
+  "version": 1,
+  "basic_apps": { "without": ["camera", "music"] }
+}

@@ -22,6 +22,7 @@ import android.util.Log
 import android.view.Display
 import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
 import io.github.wi_wissen.goldfish.admin.AppSettings
+import io.github.wi_wissen.goldfish.admin.BasicAppRules
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PermissionPages
@@ -31,6 +32,7 @@ import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
+import io.github.wi_wissen.goldfish.apps.BasicApps
 import io.github.wi_wissen.goldfish.apps.DroppedApps
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.NetworkWait
@@ -125,11 +127,11 @@ class AppGraph(
     val policies = PolicyManager(control, state, box, context.packageName, ::bootCount)
     val catalog = AppCatalog(context, ::fileAppBehind)
     val kiosk = KioskController(control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope, { setOfNotNull(fileAppBehind()) }) {
-        catalog.isInstalled(it)
+        catalog.isInstalled(it) || it in state.hiddenTwins // it is shown again as soon as the kiosk names it
     }
 
     val fileApp = FileApp(context)
-    val fileGuard = FileGuard(control, context.packageName, { fileApp.packageName }, { fileApp.pictureChoosers() }) { fileApp.givers() - FileApp.MEDIA_STORAGE }
+    val fileGuard = FileGuard(control, context.packageName, { fileApp.packageName }, { fileApp.pictureChoosers() }) { fileApp.givers() - FileApp.MEDIA_STORAGE + BasicApps.packages }
     private var guarding: Job? = null
 
     /** Android's file app, if "Meine Dateien" is there to open it. */
@@ -233,6 +235,7 @@ class AppGraph(
         control, state, ::browserRules, catalog::isInstalled, catalog::browsers,
         mayHide = { reset.status.value is ResetState.Idle },
     )
+    private val basicApps = BasicAppRules(control, state, ::basicRules, catalog::isInstalled, catalog::isPartOfAndroid) { reset.status.value is ResetState.Idle }
     val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
 
     val windows = WebAppWindows(context)
@@ -318,6 +321,7 @@ class AppGraph(
             appSettings.apply()
             blocks.onInstalled()
             scope.launch { chooseBrowser() }
+            scope.launch { prepareBasicApps() }
         },
         school = downloads,
     )
@@ -442,7 +446,10 @@ class AppGraph(
     private fun keepWatch() {
         keepAccessibility()
         guarding?.cancel()
-        guarding = scope.launch { fileGuard.follow(kiosk.screen) }
+        guarding = scope.launch {
+            launch { kiosk.screen.map { it.kiosk }.distinctUntilChanged().collect { prepareBasicApps() } }
+            fileGuard.follow(kiosk.screen)
+        }
     }
 
     /** In the settings of Android everybody could switch the accessibility service off, and with it the note about the view. */
@@ -469,6 +476,7 @@ class AppGraph(
         pupil.refresh()
         desktop.refresh()
         scope.launch { chooseBrowser() }
+        scope.launch { prepareBasicApps() }
         look.start()
         look.refresh()
         followPages()
@@ -505,6 +513,15 @@ class AppGraph(
         reset.status.first { it is ResetState.Idle }
         browser.apply()
         blocks.onInstalled() // while one was hidden, Android could not pause it
+    }
+
+    private fun basicRules(): BasicAppRules.Rules? = config.settings()?.let {
+        BasicAppRules.Rules(it.device.role == DeviceRole.PUPIL, it.android, kiosk.screen.value.kiosk)
+    }
+
+    private suspend fun prepareBasicApps() {
+        reset.status.first { it is ResetState.Idle }
+        basicApps.apply()
     }
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */
@@ -588,8 +605,9 @@ class AppGraph(
         blocks.liftAll()
         appSettings.clear()
         browser.showAll()
-        kiosk.stop()
         guarding?.cancel()
+        kiosk.stop()
+        basicApps.clear()
         fileGuard.open()
         settingsGuard.open()
         reset.forget()

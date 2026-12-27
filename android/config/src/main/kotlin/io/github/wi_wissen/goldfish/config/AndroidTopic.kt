@@ -27,7 +27,7 @@ private val HOST = Regex("[a-z0-9]([a-z0-9.-]*[a-z0-9])?")
 private val ACCOUNT_ID = Regex("[0-9]{10,30}")
 
 internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
-    c.keys(root, listOf("version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode", "web_apps", "home", "app_sets"))
+    c.keys(root, listOf("version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode", "web_apps", "home", "app_sets", "basic_apps"))
     val packages = HashSet<String>()
     val apps = c.list(root, "apps")?.items.orEmpty().mapIndexedNotNull { index, item ->
         checkApp(c, index, item, packages)
@@ -42,6 +42,7 @@ internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
     }
     val home = c.obj(root, "home")?.let { checkHome(c, it) }
     val appSets = c.list(root, "app_sets")?.let { checkAppSets(c, it) }.orEmpty()
+    val basicApps = root.entries["basic_apps"]?.let { checkBasicApps(c, it) }.orEmpty()
     return AndroidConfig(
         apps = apps,
         kiosk = kiosk,
@@ -50,8 +51,36 @@ internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
         webApps = webApps,
         home = home,
         appSets = appSets,
+        basicApps = basicApps,
         namesApps = "apps" in root.entries,
     )
+}
+
+/** true, false, or all without some. */
+private fun checkBasicApps(c: Checker, node: Node): Set<BasicApp> {
+    if (node is Node.Bool) return if (node.value) BasicApp.entries.toSet() else emptySet()
+    if (node !is Node.Obj) {
+        c.add(
+            node, TYPE,
+            "\"basic_apps\" must be true, false or { \"without\": [ ... ] }.",
+            "\"basic_apps\" muss true, false oder { \"without\": [ ... ] } sein.",
+        )
+        return emptySet()
+    }
+    c.keys(node, listOf("without"), required = listOf("without"))
+    val known = BasicApp.entries.associateBy(BasicApp::id)
+    val without = HashSet<BasicApp>()
+    c.list(node, "without")?.items.orEmpty().forEachIndexed { index, item ->
+        val id = c.asText(index.toString(), item) ?: return@forEachIndexed
+        val app = known[id]
+        val list = known.keys.joinToString(", ")
+        if (app == null) {
+            c.add(item, VALUE, "\"${echo(id)}\" is no basic app (there are: $list).", "\"${echo(id)}\" ist keine Basis-App (es gibt: $list).")
+        } else if (!without.add(app)) {
+            c.add(item, DUPLICATE, "\"$id\" is listed twice.", "\"$id\" steht doppelt in der Liste.")
+        }
+    }
+    return BasicApp.entries.toSet() - without
 }
 
 private fun checkApp(c: Checker, index: Int, item: Node, packages: MutableSet<String>): AndroidApp? {

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "basic_apps": {
+    "without": [
+      "recorder",
+      "music",
+      "music",
+      3
+    ],
+    "only": []
+  }
+}

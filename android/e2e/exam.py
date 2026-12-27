@@ -19,6 +19,9 @@ from tablet import APP, adb, boot_count, check, end, find, hook, on_top, reconne
 EXAM = "org.example.exam"
 folder = tempfile.mkdtemp()
 
+CLOCKS = ("com.google.android.deskclock", "com.android.deskclock")
+CALENDARS = ("com.google.android.calendar", "com.android.calendar")
+
 # Asks for files in every way an app can. Everything it starts belongs to its own window, as with a real app.
 SOURCE = """package org.example.exam;
 import android.app.Activity;
@@ -46,6 +49,8 @@ public class Main extends Activity {
             case "photo": wanted = new Intent("android.media.action.IMAGE_CAPTURE"); break;
             case "browse": wanted = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                 .setPackage(asked.getStringExtra("from")); break;
+            case "pdf": wanted = new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("content://org.example.exam/sheet.pdf"), "application/pdf"); break;
+            case "calculator": wanted = new Intent(Intent.ACTION_MAIN).setClassName("org.fossify.math", "org.example.exam.Main"); break;
             case "drive": wanted = new Intent(Intent.ACTION_VIEW).setDataAndType(
                 Uri.parse("content://com.android.externalstorage.documents/root/primary"), "vnd.android.document/root"); break;
             default: wanted = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "exam"); break;
@@ -66,16 +71,17 @@ def newest(pattern):
     return max(glob.glob(os.environ["ANDROID_HOME"] + pattern), key=number)
 
 
-def app():
-    manifest, source, bare, apk, store = (f"{folder}/{name}" for name in ("AndroidManifest.xml", "Main.java", "bare.apk", "exam.apk", "debug.p12"))
+def app(package=EXAM, label="Exam", rights="", opens=""):
+    """The app of the exam, or one that only bears the name of a basic app: the test needs no internet for it."""
+    manifest, source, bare, apk, store = (f"{folder}/{name}" for name in ("AndroidManifest.xml", "Main.java", "bare.apk", f"{package}.apk", "debug.p12"))
     platform, tools = newest("/platforms/*/android.jar"), os.path.dirname(newest("/build-tools/*/aapt2"))
     with open(source, "w", encoding="utf-8") as f:
         f.write(SOURCE)
     with open(manifest, "w", encoding="utf-8") as f:
-        f.write(f"""<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{EXAM}">
+        f.write(f"""<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}">{rights}
             <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34" />
-            <application android:label="Exam"><activity android:name=".Main" android:exported="true" android:launchMode="singleTop">
-            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            <application android:label="{label}"><activity android:name="org.example.exam.Main" android:exported="true" android:launchMode="singleTop">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>{opens}
             </activity></application></manifest>""")
     run = lambda *command: subprocess.run(command, check=True, cwd=folder, stderr=subprocess.DEVNULL)  # noqa: E731
     run("javac", "--release", "11", "-cp", platform, "-d", f"{folder}/classes", source)
@@ -83,9 +89,24 @@ def app():
     run(f"{tools}/aapt2", "link", "-o", bare, "--manifest", manifest, "-I", platform)
     run("zip", "-q", "-j", bare, f"{folder}/classes.dex")
     run(f"{tools}/zipalign", "-f", "4", bare, apk)
-    run("keytool", "-genkeypair", "-keystore", store, "-storepass", "e2e-test", "-alias", "e2e", "-keyalg", "RSA", "-dname", "CN=e2e")
+    if not os.path.exists(store):
+        run("keytool", "-genkeypair", "-keystore", store, "-storepass", "e2e-test", "-alias", "e2e", "-keyalg", "RSA", "-dname", "CN=e2e")
     run(f"{tools}/apksigner", "sign", "--ks", store, "--ks-pass", "pass:e2e-test", apk)
     return apk
+
+
+def basics():
+    """Stand-ins for four of the basic apps, installed before Guppy looks for the real ones."""
+    pdf = """<intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="content" android:mimeType="application/pdf" /></intent-filter>"""
+    right = '<uses-permission android:name="android.permission.READ_CALENDAR" /><uses-permission android:name="android.permission.READ_CONTACTS" />'
+    return [app("org.fossify.documents", "Basic documents", opens=pdf), app("org.fossify.math", "Basic calculator"),
+            app("org.fossify.clock", "Basic clock"), app("org.fossify.calendar", "Basic calendar", rights=right)]
+
+
+def present(names):
+    """Those of [names] that Android shows; hidden ones are missing."""
+    return [it for it in names if it in re.findall(r"^package:(\S+)$", shell("pm list packages"), re.M)]
 
 
 def front():
@@ -108,7 +129,7 @@ def elsewhere(seconds=8, allowed=()):
     since, end_of_wait = None, time.monotonic() + seconds
     while since or time.monotonic() < end_of_wait:
         now = front()
-        if not now or any(it in now for it in (EXAM, f"{APP}/", " android/", *allowed)):
+        if not now or any(it in now for it in (f" {EXAM}/", f"{APP}/", " android/", *allowed)):
             since = None
         elif since and time.monotonic() - since > 3:
             return True
@@ -143,11 +164,14 @@ def kiosk(*packages):
 say("Before the setup")
 adb("wait-for-device")
 until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
-installed = adb("install", "-r", app())
-check("the app of the exam", "Success" in installed, installed)
+installed = [adb("install", "-r", apk) for apk in (app(), *basics())]
+check("the app of the exam and stand-ins for the basic apps", all("Success" in it for it in installed), installed)
+twins = present(CLOCKS + CALENDARS)
+check("this Android has a clock or a calendar of its own", twins)
 set_up({
     "device.json": {"room": "e2e", "number": "01"},
     "admin.json": {"password": "e2e-password"},
+    "android.json": {"basic_apps": {"without": ["gallery", "music", "camera", "notes"]}},
     "netdrives.json": {"services": [{"name": "Schule", "drives": [{"name": "Eigene Dateien", "url": "dav://10.0.2.2:8765/"}]}]},
 }, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180), state())
@@ -158,6 +182,13 @@ check('"Meine Dateien" is there', sees("My files", "Meine Dateien"), said())
 ask("open")
 check("the app opens Android's file dialog", files_open(20), front())
 check("nothing is stopped", not stopped())
+check("the clock and the calendar of the tablet are hidden", until(lambda: not present(twins), 60), present(twins))
+rights = shell("dumpsys package org.fossify.calendar")
+check("the calendar may read dates", "READ_CALENDAR: granted=true" in rights and "READ_CONTACTS: granted=false" in rights, re.findall(r".*granted=.*", rights))
+ask("pdf")
+check("a PDF opens in the basic app without a question", until(lambda: "org.fossify.documents" in front(), 15), front())
+ask("open")
+check("the file dialog once more", files_open(20), front())
 # It stays open.
 
 say("An exam with one app")
@@ -174,7 +205,7 @@ shell("input keyevent HOME")
 time.sleep(1)
 check('no "Meine Dateien"', not find("My files", "Meine Dateien"), said())
 shot("exam-start")
-for how in ("open", "create", "tree", "content", "image", "pick", "gallery", "drive"):
+for how in ("open", "create", "tree", "content", "image", "pick", "gallery", "drive", "pdf", "calculator"):
     ask(how)
     check(f"no files when the app asks to {how}", not elsewhere(), front())
     shot(f"exam-{how}")
@@ -253,6 +284,7 @@ check("the exam is over", state().get("lock_task") == 0, state())
 check("the file app is not stopped any more", until(lambda: not stopped(), 20))
 ask("open")
 check("the file dialog is back", files_open(20), front())
+check("the twins are still hidden", not present(twins), present(twins))
 crash = shell("logcat -d -b crash -v brief")
 check("the app has not crashed", "wi_wissen" not in crash, crash[-600:])
 end()

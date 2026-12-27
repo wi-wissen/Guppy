@@ -2277,6 +2277,66 @@
         }
       ],
       "goldfish": "none"
+    },
+    {
+      "file": "valid/android-basic-apps.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "valid/android-basic-apps-without.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-basic-apps-type.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "type",
+          "en": "\"basic_apps\" must be true, false or { \"without\": [ ... ] }.",
+          "de": "\"basic_apps\" muss true, false oder { \"without\": [ ... ] } sein."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-basic-apps.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 10,
+          "code": "unknown_key",
+          "en": "unknown key \"only\" (allowed: without).",
+          "de": "unbekannter Schlüssel \"only\" (erlaubt: without)."
+        },
+        {
+          "line": 5,
+          "code": "value",
+          "en": "\"recorder\" is no basic app (there are: gallery, documents, music, camera, clock, calendar, calculator, notes).",
+          "de": "\"recorder\" ist keine Basis-App (es gibt: gallery, documents, music, camera, clock, calendar, calculator, notes)."
+        },
+        {
+          "line": 7,
+          "code": "duplicate",
+          "en": "\"music\" is listed twice.",
+          "de": "\"music\" steht doppelt in der Liste."
+        },
+        {
+          "line": 8,
+          "code": "type",
+          "en": "\"3\" must be a text in quotation marks.",
+          "de": "\"3\" muss ein Text in Anführungszeichen sein."
+        }
+      ],
+      "goldfish": "none"
     }
   ],
   "packages": [

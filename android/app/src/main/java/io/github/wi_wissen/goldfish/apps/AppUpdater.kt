@@ -110,7 +110,7 @@ class AppUpdater(
             progress.update { UpdateState(running = true, if (only == null) emptyMap() else it.results) }
             cache.listFiles { file -> file.name.endsWith(".apk") }?.forEach(File::delete)
             school?.prepare()
-            settings.android.apps.filter { only == null || it.packageName in only }.forEach { app -> guarded(app.packageName) { update(app) } }
+            BasicApps.wanted(settings.android).filter { only == null || it.packageName in only }.forEach { app -> guarded(app.packageName) { update(app) } }
             // Last, because Android ends this app when it is replaced.
             if (only == null || ownPackage in only) {
                 guarded(ownPackage) { updateSelf(channel() ?: if (settings.device.updates == "testing") "testing" else "stable") }

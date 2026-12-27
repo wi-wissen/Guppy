@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish.admin
 
+import io.github.wi_wissen.goldfish.apps.Opens
 import io.github.wi_wissen.goldfish.config.Wifi
 import java.io.File
 
@@ -111,6 +112,12 @@ interface DeviceControl {
 
     /** Hidden apps are as good as not installed, but keep their data. This app and the WebView of Android stay. */
     fun setHidden(packages: List<String>, hidden: Boolean)
+
+    /** Grants (true) or refuses rights beforehand; null leaves them to the person. What the app does not ask for is left out. */
+    fun setRights(packageName: String, rights: Map<String, Boolean?>)
+
+    /** From now on [packageName] opens these without a question; an empty list ends that. */
+    fun setOpener(packageName: String, opens: List<Opens>)
 
     fun setUsbDebugging(active: Boolean)
     fun reboot()

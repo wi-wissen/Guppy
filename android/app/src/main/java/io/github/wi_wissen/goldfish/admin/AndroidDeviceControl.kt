@@ -32,6 +32,7 @@ import android.provider.Settings
 import android.util.Log
 import android.webkit.WebView
 import io.github.wi_wissen.goldfish.HomeActivity
+import io.github.wi_wissen.goldfish.apps.Opens
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.InternetBlockService
 import io.github.wi_wissen.goldfish.classroom.InternetProbe
@@ -394,6 +395,47 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         // From Android 10 on WebView is a package of its own; a manufacturer may still have put it into a browser.
         val never = setOfNotNull(context.packageName, WebView.getCurrentWebViewPackage()?.packageName)
         packages.filter { !hidden || it !in never }.forEach { dpm.setApplicationHidden(admin, it, hidden) }
+    }
+
+    override fun setRights(packageName: String, rights: Map<String, Boolean?>) {
+        val asked = context.packageManager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
+        for ((right, allowed) in rights) {
+            if (right !in asked || !isKnown(right)) continue
+            val wanted = when (allowed) {
+                true -> DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
+                false -> DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED
+                null -> DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT
+            }
+            if (dpm.getPermissionGrantState(admin, packageName, right) == wanted) continue
+            if (!dpm.setPermissionGrantState(admin, packageName, right, wanted)) Log.w("Guppy", "${right.substringAfterLast('.')} not set for $packageName")
+        }
+    }
+
+    /** Not every version of Android has every right. */
+    private fun isKnown(right: String): Boolean = try {
+        context.packageManager.getPermissionInfo(right, 0)
+        true
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    override fun setOpener(packageName: String, opens: List<Opens>) {
+        dpm.clearPackagePersistentPreferredActivities(admin, packageName)
+        for (what in opens) {
+            // Its page for that may be called differently in the next version, so it is asked for each time.
+            val asked = Intent(what.action).setPackage(packageName)
+            what.type?.let { asked.setDataAndType(Uri.parse("content://$packageName/file"), it) }
+            val page = context.packageManager.resolveActivity(asked, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo ?: continue
+            val filter = IntentFilter(what.action).apply {
+                addCategory(Intent.CATEGORY_DEFAULT)
+                what.type?.let {
+                    addDataType(it)
+                    addDataScheme("content")
+                    addDataScheme("file")
+                }
+            }
+            dpm.addPersistentPreferredActivity(admin, filter, ComponentName(page.packageName, page.name))
+        }
     }
 
     override fun setUsbDebugging(active: Boolean) {

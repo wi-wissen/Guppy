@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish.reset
 import android.os.Environment
 import android.util.Log
 import io.github.wi_wissen.goldfish.admin.DeviceControl
+import io.github.wi_wissen.goldfish.apps.BasicApps
 import io.github.wi_wissen.goldfish.store.DeviceSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -42,7 +43,7 @@ class ResetSteps(
     /** Listed apps, kiosk apps and whatever else the start screen offers, each once. Never this app. */
     fun packagesToClear(): List<String> {
         val android = settings()?.android
-        val listed = android?.apps?.map { it.packageName }.orEmpty() + android?.kiosk?.packages.orEmpty()
+        val listed = android?.let(BasicApps::wanted)?.map { it.packageName }.orEmpty() + android?.kiosk?.packages.orEmpty()
         return (listed + alsoEmptied()).distinct().filter { it != ownPackage }
     }
 
