@@ -26,6 +26,8 @@ dependencies {
 }
 
 tasks.test {
+    // The report of a failed run cannot be read from everywhere, the log can.
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     // The servers of drives/test-servers.sh. Without them only the tests that need none run.
     val servers = providers.environmentVariable("GUPPY_DRIVE_SERVERS").orElse("")
     inputs.property("servers", servers)
