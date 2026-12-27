@@ -23,7 +23,7 @@ MORE = r"""
       Point p = new Point(); getSystemService(DisplayManager.class).getDisplay(0).getRealSize(p);
       reader = android.media.ImageReader.newInstance(p.x, p.y, PixelFormat.RGBA_8888, 3);
       reader.setOnImageAvailableListener(r -> { try (android.media.Image m = r.acquireLatestImage()) { if (m == null) return; android.media.Image.Plane e = m.getPlanes()[0]; java.nio.ByteBuffer d = e.getBuffer();
-        if (frames++ == 0) first = SystemClock.elapsedRealtime(); int[] c = at(d, e, p.x / 2 - 150, 215); boolean there = c[0] > 220 && c[1] < 40 && c[2] > 220; if (there) marked++; else unmarked++;
+        if (frames++ == 0) first = SystemClock.elapsedRealtime(); int[] c = at(d, e, p.x / 2 - 150, 300); boolean there = c[0] > 220 && c[1] < 40 && c[2] > 220; if (there) marked++; else unmarked++;
         int[] k = at(d, e, p.x / 2, p.y * 3 / 4); colour = (k[0] << 16) | (k[1] << 8) | k[2]; } }, h);
       now.createVirtualDisplay("rec", p.x, p.y, 240, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, h); on = true;
       } catch (Exception e) { note = "ERROR " + e; say(note); stopSelf(); } return START_NOT_STICKY; }

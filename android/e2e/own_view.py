@@ -75,19 +75,19 @@ def step(name):
 
 adb("wait-for-device"); until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180); time.sleep(5)
 shell("svc power stayon true; wm dismiss-keyguard; settings put system screen_off_timeout 1800000")
-for apk in (rec_apps.owner(), apps.guest(GUEST)):
+for apk in (rec_apps.owner(), apps.guest(GUEST), apps.guest(OTHER)):
     print("INSTALL", "Success" in adb("install", "-r", apk), flush=True)
 print("OWNER", shell(f"dpm set-device-owner '{OWNER}/{OWNER}.Main$Admin' 2>&1").strip()[:200], flush=True)
 do("home"); shell("input keyevent KEYCODE_HOME"); time.sleep(3)
 OPS = "android:system_alert_window,android:project_media"
-guest = lambda go="": (shell(f"am start -n {GUEST}/{GUEST}.Main {go}"), time.sleep(3))
+guest = lambda go="": (shell(f"am start -f 0x10008000 -n {GUEST}/{GUEST}.Main {go}"), time.sleep(3))
 
 
 def helpers(): tell("accessibility services:", shell("settings get secure enabled_accessibility_services").strip(), "| listeners:", shell("settings get secure enabled_notification_listeners").strip()[:120])
 
 
 def in_picture():
-    picture = Picture(); r, g, b = picture.at(picture.width // 2 - 150, 215)
+    picture = Picture(); r, g, b = picture.at(picture.width // 2 - 150, 300)
     return "pill on the screen" if r > 220 and g < 60 and b > 220 else "NO pill on the screen"
 
 
@@ -123,6 +123,50 @@ def missing():
     shell("input keyevent --longpress KEYCODE_POWER"); time.sleep(2); then("power menu"); shell("input keyevent KEYCODE_BACK")
     guest(); shell("input keyevent KEYCODE_SLEEP"); time.sleep(5); shell("input keyevent KEYCODE_WAKEUP"); time.sleep(3); then("screen off and on, before unlocking"); shell("wm dismiss-keyguard"); time.sleep(2); then("unlocked")
     guest(); then("at work again")
+
+
+installed = shell("pm list packages").replace("package:", "").split()
+HELPERS = [it for it in installed if re.search(r"documentsui|permissioncontroller|intentresolver|printspooler|\.camera2?$|GoogleCamera|providers\.media\.module|photopicker", it)]
+
+
+def opens(what, task=False):
+    """What stands in front when the app of a pupil asks for something."""
+    shell(f"am force-stop {GUEST}"); home(); shell("logcat -c")
+    shell(f"am start -f 0x10008000 -n {GUEST}/{GUEST}.Main --es go {what} --ez task {str(task).lower()}"); time.sleep(4)
+    said = [it.split("Guest")[-1].strip(" :()0123456789") for it in shell("logcat -d -s Guest:I").splitlines() if "Guest" in it][-1:]
+    refused = "violation" in shell("logcat -d | grep -i 'Lock Task Mode violation'")
+    return f"{what}{' as a new task' if task else ''}: {top()}{' REFUSED by lock task' if refused else ''} {said}"
+
+
+def pinned(features, packages):
+    do("pin", n=0); home(); do("packages", ",".join(packages)); answer = do("features", n=features); do("pin", n=1); home()
+    until(lambda: do("mode") == "1", 10)
+    tell("lock task", do("mode"), "features", answer)
+
+
+@step("the pill on a second display")
+def second():
+    do("pin", n=0); home(); shell("settings put global overlay_display_devices 1280x720/160"); time.sleep(6); tell(do("pill", n=1)); time.sleep(2); guest(); look("two displays app in front")
+    where = lambda: re.findall(r"PILL\d|isOnScreen=\w+", shell("dumpsys window windows | grep -A40 'Window #.*PILL' | grep -E 'Window #|isOnScreen'"))
+    tell("nothing in the way", where()); guest("--es go details"); tell("settings page", top(), where(), in_picture()); shell("am start -f 0x10008000 -a android.settings.SETTINGS"); time.sleep(3); tell("settings", top(), where(), in_picture())
+    shell("settings delete global overlay_display_devices"); time.sleep(3); do("pill", n=1); home()
+
+
+ASKS = ["permission", "files", "content", "photos", "camera", "share", "print", "install", "web", "details", "notes", "android.settings.WIFI_SETTINGS", "android.settings.SETTINGS",
+        "android.settings.panel.action.INTERNET_CONNECTIVITY", "android.settings.BLUETOOTH_SETTINGS", "android.settings.ACCESSIBILITY_SETTINGS", "android.settings.INPUT_METHOD_SETTINGS", "android.settings.APPLICATION_DEVELOPMENT_SETTINGS"]
+
+
+@step("1 What an app asks for in lock task")
+def asks():
+    for name, features, packages in (("only the app on the list", FULL, [OWNER, GUEST]), ("strict, only the app on the list", FULL | BLOCK, [OWNER, GUEST]), ("strict, with the helpers of Android", FULL | BLOCK, [OWNER, GUEST, *HELPERS, "android"])):
+        pinned(features, packages); print("  --", name, flush=True)
+        for what in ASKS:
+            if what == "camera": shell(f"pm grant {GUEST} android.permission.CAMERA")
+            elif what == "permission": shell(f"pm revoke {GUEST} android.permission.CAMERA; pm clear-permission-flags {GUEST} android.permission.CAMERA user-set user-fixed")
+            tell(opens(what))
+        for what in ("android.settings.WIFI_SETTINGS", "android.settings.SETTINGS", "files", "camera", "web"): tell(opens(what, True))
+        look(name.replace(",", ""))
+        if BLOCK & features and len(packages) > 2: opens("share"); look("share sheet strict"); opens("files"); look("files strict")
 
 
 @step("after a restart, nothing touched")
