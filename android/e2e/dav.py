@@ -6,6 +6,7 @@ import http.server
 import pathlib
 import shutil
 import socket
+import sys
 import tempfile
 import threading
 import time
@@ -94,5 +95,12 @@ class Dav(http.server.BaseHTTPRequestHandler):
                 "<status>HTTP/1.1 200 OK</status></propstat></response>")
 
 
+class Server(http.server.ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        """A slow drive answers when the tablet has long given up. Anything else is a fault of the test."""
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
+
+
 def start():
-    threading.Thread(target=http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Dav).serve_forever, daemon=True).start()
+    threading.Thread(target=Server(("0.0.0.0", PORT), Dav).serve_forever, daemon=True).start()
