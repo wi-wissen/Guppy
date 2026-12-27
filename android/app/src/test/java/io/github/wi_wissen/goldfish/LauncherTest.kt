@@ -154,6 +154,22 @@ class LauncherTest {
     }
 
     @Test
+    fun `all apps are ready before the first swipe, and nobody notices`() {
+        live(many)
+        compose.mainClock.advanceTimeBy(2_000)
+        search.assertDoesNotExist()
+        compose.onNodeWithText("Deutsch").performClick() // that of the start screen
+        assertEquals(1, opened.size)
+        drag(-450f)
+        search.performTextInput("wetter")
+        home++
+        compose.waitForIdle()
+        search.assertDoesNotExist()
+        drag(-450f)
+        search.assertIsDisplayed() // empty again
+    }
+
+    @Test
     fun `enter opens the first hit`() {
         live()
         drag(-450f)
@@ -206,6 +222,8 @@ class LauncherTest {
     @Test
     fun `a long press on the empty screen leads to the background`() {
         live()
+        home++ // somebody has pressed home before
+        compose.waitForIdle()
         compose.onRoot().performTouchInput { longClick(Offset(700f, 300f)) }
         compose.waitForIdle()
         save("look-start-style")
