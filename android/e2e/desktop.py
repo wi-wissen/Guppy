@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The desktop mode with a simulated monitor, and what a teacher's commands do there.
+"""The desktop mode with a simulated monitor, and a monitor that only repeats the tablet.
 
     desktop.py KEY DEVICE TEST-APP     (called by run.sh; "adb forward tcp:47100 tcp:47100" must be set)
 
-Android itself provides the monitor (developer option "simulate secondary displays"). Prints "ok" and "FAIL" lines as
-run.sh does. Only the standard library is needed.
+Android itself provides the monitor (developer option "simulate secondary displays"). What a teacher's commands do on a
+monitor with an app is in classroom.py, part "monitor". Prints "ok" and "FAIL" lines as run.sh does. Only the standard library is needed.
 """
 import json
 import re
@@ -113,6 +113,10 @@ class Teacher:
         self.process.stdin.flush()
 
 
+def displays():
+    return {int(it) for it in re.findall(r"mDisplayId=(\d+)", shell("dumpsys display"))} - {0}
+
+
 def connect():
     shell(f"settings put global overlay_display_devices {MONITOR}")
 
@@ -127,33 +131,16 @@ def desktop_mode(on):
     check(f"desktop_mode {str(on).lower()} is in force", lambda: desktop().get("allowed") is on, answer)
 
 
-def covered(display):
-    return top(display).startswith(APP) and TEST_APP not in " ".join(apps_on(display))
-
-
-def lock_covers(monitor):
-    teacher.send(cmd="lock")
-    check("the lock page covers the tablet", lambda: asked("E2eReceiver").get("locked_page") and "HomeActivity" in top(0))
-    check("and the monitor", lambda: covered(monitor))
-    shell(f"am start --display {monitor} -a android.settings.SETTINGS")
-    time.sleep(3)
-    check("no other app gets in front of it there", covered(monitor))
-    teacher.send(cmd="unlock")
-    check("the lock ends", lambda: asked("E2eReceiver").get("locked_page") is False and asked("E2eReceiver").get("lock_task") == 0,
-          asked("E2eReceiver"))
-
-
-def note(monitor):
-    """"Fernansicht aktiv" is a window of the accessibility service."""
-    shown = windows()
-    return [any(kind in ("ACCESSIBILITY_OVERLAY", "2032") for _, kind in shown.get(display, [])) for display in (0, monitor)]
+def mirrors(monitor):
+    """Android repeats the tablet on a monitor as long as nothing has a window of its own there."""
+    return not windows().get(monitor)
 
 
 def tests():
     if not check("the teacher is connected", lambda: teacher.state):
         return
     shell("input keyevent HOME")
-    check("without a monitor there is no desktop mode", desktop().get("monitor") == -1 and not desktop().get("active"), desktop())
+    check("without a monitor there is no desktop", desktop().get("monitor") == -1 and not desktop().get("active"), desktop())
 
     connect()
     if not check("the app notices the monitor", lambda: desktop().get("monitor", -1) > 0, desktop()):
@@ -164,53 +151,37 @@ def tests():
     check("and shows the desktop too", desktop().get("active") is True, desktop())
 
     answer = hook("E2eDesktopReceiver", "open", package=TEST_APP)
-    check("an app opens on the monitor", lambda: TEST_APP in top(monitor), answer + str(windows()))
+    check("an app opens from the taskbar on the monitor", lambda: TEST_APP in top(monitor), answer + str(windows()))
     check("and not on the tablet", TEST_APP not in " ".join(apps_on(0)))
-
-    teacher.send(cmd="pictures", on=True)
-    check("a teacher sees the tablet", lambda: teacher.pictures > 0, teacher.state)
-    check("\"Fernansicht aktiv\" stands on both", lambda: note(monitor) == [True, True], f"tablet, monitor: {note(monitor)}")
-    teacher.send(cmd="pictures", on=False)
-    check("and goes away on both", lambda: note(monitor) == [False, False], f"tablet, monitor: {note(monitor)}")
-
-    lock_covers(monitor)
-
-    # The cover of a reset. The look takes a moment, so it is repeated while the reset is running.
-    hook("E2eDesktopReceiver", "open", package=TEST_APP)
-    until(lambda: TEST_APP in top(monitor))
     hook("E2eReceiver", "reset")
-    seen = []
-    while asked("E2eReceiver").get("resetting"):
-        seen.append((covered(0), covered(monitor)))
-    check("the reset covers both", seen and seen[-1] == (True, True), seen)
-    check("afterwards the monitor shows the desktop again", lambda: "DesktopActivity" in top(monitor))
+    until(lambda: not asked("E2eReceiver").get("resetting", True), 120)
+    check("after a reset the desktop is there again", lambda: "DesktopActivity" in top(monitor))
     check("without the app from before", TEST_APP not in " ".join(apps_on(monitor)))
 
-    # Somebody connects a monitor to get past the lock page.
     disconnect()
-    check("without the monitor the tablet goes on", lambda: desktop().get("monitor") == -1 and top(0).startswith(APP), desktop())
-    teacher.send(cmd="lock")
-    until(lambda: asked("E2eReceiver").get("locked_page"))
-    connect()
-    until(lambda: desktop().get("monitor", -1) > 0)
-    monitor = desktop().get("monitor", -1)
-    check("a monitor connected to a locked tablet is locked as well", lambda: covered(monitor))
-    teacher.send(cmd="unlock")
-    until(lambda: asked("E2eReceiver").get("lock_task") == 0)
-    disconnect()
-    until(lambda: desktop().get("monitor") == -1)
+    check("unplugged: the app notices it", lambda: desktop().get("monitor") == -1 and not desktop().get("active"), desktop())
+    check("the taskbar page does not move to the tablet", lambda: top(0).startswith(APP) and "DesktopActivity" not in " ".join(apps_on(0)))
 
-    # Without the desktop mode Android mirrors the tablet or shows an app there; the lock must hold all the same.
+    # desktop_mode false: the monitor repeats the tablet, and nothing of ours may end that.
     desktop_mode(False)
+    before = displays()
     connect()
-    found = []
-    until(lambda: found.append(max(windows(), default=0)) or found[-1] > 0, 5)
-    monitor = int((re.findall(r"^Display #([1-9]\d*)", shell("dumpsys activity activities"), re.M) or ["0"])[-1]) or found[-1]
-    if check("desktop_mode false: the monitor is there", monitor > 0, shell("dumpsys activity activities | grep '^Display'")):
-        check("no taskbar on it", "DesktopActivity" not in top(monitor) and not desktop().get("active"), desktop())
-        shell(f"am start --display {monitor} -a android.settings.SETTINGS")
-        time.sleep(2)
-        lock_covers(monitor)
+    if not check("desktop_mode false: a monitor is there", lambda: displays() - before, displays()):
+        return
+    monitor = max(displays() - before)
+    time.sleep(5)
+    check("no taskbar on it", mirrors(monitor) and not desktop().get("active"), (windows().get(monitor), desktop()))
+    teacher.send(cmd="pictures", on=True)
+    check("a teacher sees the tablet", lambda: teacher.pictures > 0, teacher.state)
+    time.sleep(4)
+    check("the note \"Fernansicht aktiv\" does not end the mirroring", mirrors(monitor), windows().get(monitor))
+    teacher.send(cmd="lock")
+    check("the lock page is on the tablet", lambda: asked("E2eReceiver").get("locked_page") and "HomeActivity" in top(0))
+    time.sleep(4)
+    check("and the monitor repeats it", mirrors(monitor), windows().get(monitor))
+    teacher.send(cmd="unlock")
+    check("the lock ends", lambda: asked("E2eReceiver").get("lock_task") == 0, asked("E2eReceiver"))
+    teacher.send(cmd="pictures", on=False)
 
 
 teacher = Teacher()

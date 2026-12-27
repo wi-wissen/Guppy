@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The recording of the screen with MediaProjection. The installer granted PROJECT_MEDIA, so
@@ -31,12 +32,29 @@ class ScreenCapture(private val context: Context) {
     /** One entry for every changed picture. */
     private val changes = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1)
 
-    /** Called on the capture thread, at most every [minimumMs] and only when the screen changed. */
-    @Volatile
-    var consumer: ((Frame) -> Unit)? = null
+    private class Use(val everyMs: Long, val consumer: ((Frame) -> Unit)?) {
+        @Volatile
+        var next = 0L
+    }
 
-    @Volatile
-    var minimumMs: Long = 200
+    /** A colleague may watch this tablet while its teacher shows the screen to the class: both need the recording. */
+    private val uses = ConcurrentHashMap<Any, Use>()
+
+    /**
+     * [user] needs the recording from now on. [consumer] is called on the capture thread, at most every [everyMs] and
+     * only when the screen changed.
+     */
+    fun use(user: Any, everyMs: Long, consumer: ((Frame) -> Unit)?) {
+        uses[user] = Use(everyMs, consumer)
+    }
+
+    /** The recording ends with its last user. */
+    fun release(user: Any) {
+        uses.remove(user)
+        if (uses.isEmpty()) stop()
+    }
+
+    internal val minimumMs: Long get() = uses.values.minOfOrNull { it.everyMs } ?: 200
 
     @Volatile
     private var last: Frame? = null
@@ -44,12 +62,17 @@ class ScreenCapture(private val context: Context) {
     internal fun deliver(frame: Frame) {
         last = frame
         changes.tryEmit(Unit)
-        consumer?.invoke(frame)
+        val now = System.nanoTime() / 1_000_000
+        uses.values.forEach { use ->
+            if (now < use.next) return@forEach
+            use.next = now + use.everyMs * 9 / 10 // the recording keeps the pace, this only thins it out
+            use.consumer?.invoke(frame)
+        }
     }
 
-    /** Hands the newest picture to the [consumer] once more: a still screen sends no new one. */
-    fun repeat() {
-        last?.let { consumer?.invoke(it) }
+    /** Hands the newest picture to [user] once more: a still screen sends no new one. */
+    fun repeat(user: Any) {
+        last?.let { uses[user]?.consumer?.invoke(it) }
     }
 
     /** Returns when Android or the app ended the recording. */
@@ -78,7 +101,7 @@ class ScreenCapture(private val context: Context) {
         }
     }
 
-    fun stop() {
+    private fun stop() {
         context.stopService(Intent(context, CaptureService::class.java))
     }
 
@@ -109,7 +132,7 @@ class ScreenCapture(private val context: Context) {
         } catch (_: TimeoutCancellationException) {
             false
         } finally {
-            if (!wasRunning) stop()
+            if (!wasRunning && uses.isEmpty()) stop()
         }
     }
 

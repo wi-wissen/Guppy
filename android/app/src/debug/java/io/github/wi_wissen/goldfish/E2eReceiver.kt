@@ -37,6 +37,8 @@ class E2eReceiver : BroadcastReceiver() {
             "keep_usb" -> prefs(graph.context).edit().putBoolean("keep_usb", true).commit()
             "state" -> return state(graph)
             "capture" -> return graph.capture.probe().toString()
+            "display_pixel" -> return GuppyAccessibilityService.instance.value?.takePicture(intent.getIntExtra("display", 0))
+                ?.let { "%08x".format(it.pixels[it.height / 2 * it.width + it.width / 8]) }
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()

@@ -364,15 +364,20 @@ with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM"
 shot 07-after-classroom
 until_ 60 reset_done
 
+say "A monitor"
+with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" monitor
+shot 08-after-monitor
+until_ 60 reset_done
+
+say "Desktop mode, and a monitor that repeats the tablet"
+with_python desktop.py "$KEYS/school" e2e-01 "$VICTIM"
+until_ 60 reset_done
+
 no_crash "after the restart"
 
 say "The app dies while the internet is blocked"
 with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" crash
 until_ 60 answers
-
-say "Desktop mode with a monitor"
-with_python desktop.py "$KEYS/school" e2e-01 "$VICTIM"
-until_ 60 reset_done
 
 say "Update without data loss"
 timeout 60 adb push "$GUPPY_APK_NEXT" /sdcard/Download/next.apk >/dev/null 2>&1

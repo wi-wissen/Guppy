@@ -25,9 +25,9 @@ import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
+import io.github.wi_wissen.goldfish.config.AccountLook
 import io.github.wi_wissen.goldfish.desktop.DesktopController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
-import io.github.wi_wissen.goldfish.config.AccountLook
 import io.github.wi_wissen.goldfish.drives.DriveFactory
 import io.github.wi_wissen.goldfish.files.FilesController
 import io.github.wi_wissen.goldfish.files.Wallpapers
@@ -81,6 +81,7 @@ class AppGraph(
     val config = ConfigStore(File(context.filesDir, "config"), box)
     val editor = ConfigEditor(config)
     val setupStore = SetupStore(File(context.filesDir, "setup"), box)
+    private val qrStore = SetupStore(File(context.filesDir, "setup-qr"), box)
     val finisher = SetupFinisher(setupStore, config, state, ::rights)
     val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
     val policies = PolicyManager(control, state, box, context.packageName, ::bootCount)
@@ -193,6 +194,7 @@ class AppGraph(
     fun afterSetup() {
         if (!started.getAndSet(true)) keepAccessibility()
         setSetupOpen(false)
+        qrStore.clear() // of a setup with a QR code that was broken off
         scope.launch {
             val settings = config.settings() ?: return@launch
             policies.apply(settings, lockUsb = false) // from here on this app is the home screen
@@ -214,9 +216,8 @@ class AppGraph(
      * missing: no screen pictures and no remote control then.
      */
     fun qrSetup(sealed: String): QrSetupFlow {
-        val staged = SetupStore(File(context.filesDir, "setup-qr"), box)
-        val finisher = SetupFinisher(staged, config, state, { rights().copy(projectMedia = true, secureSettings = true) })
-        return QrSetupFlow(sealed, staged, finisher, Environment::isExternalStorageManager, ::afterQrSetup)
+        val finisher = SetupFinisher(qrStore, config, state, { rights().copy(projectMedia = true, secureSettings = true) })
+        return QrSetupFlow(sealed, qrStore, finisher, Environment::isExternalStorageManager, ::afterQrSetup)
     }
 
     /**
@@ -233,14 +234,15 @@ class AppGraph(
         pupil.stop()
         teacher.end()
         files.end()
-        server.endSession()
         blocks.liftAll()
         kiosk.stop()
         reset.forget()
         policies.removeManagement()
         config.clear()
         setupStore.clear()
+        qrStore.clear()
         state.clear()
+        server.forget()
         setSetupOpen(true)
         started.set(false)
     }
