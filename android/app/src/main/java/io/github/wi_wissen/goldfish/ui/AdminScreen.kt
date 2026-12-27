@@ -123,7 +123,11 @@ data class AdminState(
     val kioskEnabled: Boolean = false,
     val kioskPackages: Set<String> = emptySet(),
     val kioskChoices: List<KioskChoice> = emptyList(),
+    /** Switched on, but nothing of it is on this tablet, so it does not hold. */
+    val kioskIdle: Boolean = false,
     val kioskUntil: String? = null,
+    /** The kiosk should have no files, but the tablet does not let the file app be stopped. */
+    val kioskFilesGap: Boolean = false,
     /** Text of the rule and whether it is in force. */
     val rules: List<Pair<Int, Boolean>> = emptyList(),
     val recovery: FactoryResetProtection? = null,
@@ -158,6 +162,7 @@ interface AdminActions {
     suspend fun saveWifi(ssid: String, password: String?, hidden: Boolean): String? = null
     fun checkUpdates() = Unit
     suspend fun saveKiosk(enabled: Boolean, packages: Set<String>): String? = null
+    fun arrange() = Unit
     fun startKiosk(packages: Set<String>) = Unit
     fun stopKiosk() = Unit
     fun setUsbOpen(open: Boolean) = Unit
@@ -421,6 +426,7 @@ private fun AppsPage(state: AdminState, actions: AdminActions) {
         Button(actions::checkUpdates, enabled = !state.updating) {
             Text(stringResource(if (state.updating) R.string.apps_checking else R.string.apps_check))
         }
+        OutlinedButton(actions::arrange) { Text(stringResource(R.string.arrange_title)) }
         if (state.updating) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
     }
     Group {
@@ -466,8 +472,13 @@ private fun KioskPage(state: AdminState, actions: AdminActions, messages: Snackb
     var enabled by rememberSaveable(state.kioskEnabled) { mutableStateOf(state.kioskEnabled) }
     var chosen by remember(state.kioskPackages) { mutableStateOf(state.kioskPackages) }
     Text(stringResource(R.string.kiosk_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (state.kioskFilesGap) Text(stringResource(R.string.kiosk_files_gap), color = MaterialTheme.colorScheme.error)
     Group {
-        SwitchRow(stringResource(R.string.kiosk_on), if (enabled && chosen.isEmpty()) stringResource(R.string.kiosk_choose) else null, enabled) { enabled = it }
+        SwitchRow(stringResource(R.string.kiosk_on), when {
+            enabled && chosen.isEmpty() -> stringResource(R.string.kiosk_choose)
+            enabled && state.kioskIdle -> stringResource(R.string.kiosk_idle)
+            else -> null
+        }, enabled) { enabled = it }
         state.kioskChoices.forEach { app ->
             val checked = app.packageName in chosen
             Row(
@@ -679,6 +690,7 @@ private fun TestItem.text(): Int = when (this) {
     TestItem.DEVICE_OWNER -> R.string.test_device_owner
     TestItem.CAPTURE -> R.string.test_capture
     TestItem.FILES -> R.string.test_files
+    TestItem.DRIVES -> R.string.test_drives
     TestItem.ACCESSIBILITY -> R.string.test_accessibility
     TestItem.NOTICES -> R.string.test_notices
     TestItem.SETTINGS -> R.string.test_settings
@@ -687,7 +699,6 @@ private fun TestItem.text(): Int = when (this) {
     TestItem.WEB_VIEW -> R.string.test_web_view
     TestItem.FACTORY_RESET -> R.string.test_factory_reset
     TestItem.LOCK_PAGE -> R.string.test_lock_page
-    TestItem.DESKTOP -> R.string.test_desktop
 }
 
 @Composable

@@ -17,6 +17,7 @@ it("keeps everything else in android.json, and reads what it wrote", () => {
   const { sites } = sitesOf(desktop, android);
   sites[0]!.hosts = "https://Login.example.org/path, *.video.example.org  bücher.example";
   sites[1]!.open = "browser";
+  sites[1]!.kiosk = true; // there it opens in a window all the same
   sites.push({ url: "https://extra.example/", name: "Extra", bookmark: false, open: "", hosts: "", kiosk: true });
   const file = androidFile(sites, true, desktop, android);
   expect(checkFile("android.json", file)).toEqual([]);
@@ -28,7 +29,7 @@ it("keeps everything else in android.json, and reads what it wrote", () => {
       { url: "https://anton.app/", open: "browser" },
       { url: "https://extra.example/", name: "Extra" },
     ],
-    kiosk: { enabled: true, packages: ["org.example.a"], web_apps: ["https://extra.example/"] },
+    kiosk: { enabled: true, packages: ["org.example.a"], web_apps: ["https://anton.app/", "https://extra.example/"] },
   });
   const again = sitesOf(desktop, file);
   expect(written(androidFile(again.sites, again.kiosk, desktop, file))).toEqual(written(file));

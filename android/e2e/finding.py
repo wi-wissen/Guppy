@@ -62,6 +62,66 @@ check("and unlock it", teacher.becomes("locked", False), teacher.state)
 teacher.close()
 check("the device test says so too", hook("network") == "ok", hook("network"))
 
+say("The screen goes off")
+
+
+def locks():
+    """What keeps the tablet busy: Guppy's wake locks, and its lock that lets every multicast packet of the network in."""
+    return shell("dumpsys power | grep _WAKE_LOCK | grep guppy; dumpsys wifi | grep 'Multicaster{guppy'").strip()
+
+
+def idle(kind):
+    """Goes to sleep the way Android does, so that the screen ends it as on a real tablet."""
+    return until(lambda: shell(f"dumpsys deviceidle step {kind}; dumpsys deviceidle get {kind}").strip().endswith("IDLE"), 20)
+
+
+OFF, ON = "input keyevent SLEEP", "input keyevent WAKEUP"
+teacher = Teacher(key, "e2e-01", address)
+until(lambda: teacher.state, 20)
+teacher.send(cmd="pictures", on=True)
+check("the teacher sees the screen", teacher.becomes("picture", "ok"), teacher.state)
+shell(OFF)
+check("on the charger the teacher sees that the screen is off", teacher.becomes("picture", "off"), teacher.state)
+time.sleep(8)
+check("still, after all pictures on their way have arrived", teacher.state.get("picture") == "off", teacher.state)
+check("and nothing is recorded any more", not state().get("recording"), state())
+teacher.send(cmd="lock")
+check("a tablet on the charger can be locked with its screen off", teacher.becomes("locked", True) and not teacher.asleep, teacher.state)
+shell("dumpsys battery unplug")
+check("off the charger it says that it goes to sleep", until(lambda: teacher.asleep, 10), log())
+check("and ends the connection", until(lambda: teacher.process.poll() is not None, 10))
+check("nothing keeps it awake", until(lambda: not locks(), 5), locks())
+check("it has said goodbye", until(lambda: "e2e-01" not in found(), 10), found())
+for kind in ("light", "deep"):
+    check(f"{kind} idle", idle(kind), shell("dumpsys deviceidle | grep mState"))
+time.sleep(20)
+check("the lock stays while it sleeps", state().get("locked_page"), state())
+late = Teacher(key, "e2e-01", address)
+check("nobody gets in", not until(lambda: late.state, 6), late.state)
+late.close()
+times = []
+for attempt in range(3):
+    begin = time.monotonic()
+    shell(ON)
+    seen = until(lambda: "e2e-01" in found(), 20) and time.monotonic() - begin
+    teacher = Teacher(key, "e2e-01", address)
+    back = until(lambda: teacher.state, 20) and time.monotonic() - begin
+    times.append((round(seen, 1), round(back, 1)))
+    if attempt == 0:
+        check("the lock is still there", teacher.state.get("locked"), teacher.state)
+        teacher.send(cmd="unlock")
+        teacher.becomes("locked", False)
+    time.sleep(2)
+    if attempt < 2:
+        shell(OFF)
+        until(lambda: teacher.asleep, 10)
+        idle("deep")
+        time.sleep(5)
+print(f"      seconds from the key until it is found, and until a teacher is connected: {times}")
+check("found and connected soon after it wakes", all(seen and back and back < 8 for seen, back in times), times)
+teacher.close()
+shell("dumpsys battery reset")
+
 say("The network goes and comes")
 
 

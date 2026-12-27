@@ -1,0 +1,4 @@
+{
+  "version": 1,
+  "remove": ["browser", "documents", "notes", "camera", "gallery", "calculator", "clock", "calendar", "music", "localsend"]
+}

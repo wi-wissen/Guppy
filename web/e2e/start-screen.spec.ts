@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 const json = (name: string, data: unknown) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
 const IDS = ["org.geogebra.android", "org.geogebra.android.calculator.suite", "org.krita", "org.videolan.vlc"];
-const APPS = { version: 1, apps: IDS.map((it) => ({ package: it, source: "fdroid" })), desktop_mode: false };
+const APPS = { version: 1, apps: IDS.map((it) => ({ package: it, source: "fdroid" })), factory_reset_accounts: [] };
 const LINKS = json("desktop.json", { version: 1, bookmarks: [{ title: "Moodle", url: "https://moodle.example.org" }] });
 
 /** The names, with the words for screen readers unless it is an app. */
@@ -62,7 +62,7 @@ test("arranges by dragging, and keeps the rest of the file", async ({ page }) =>
   await drag(page, tile(page, "Krita"), page.getByTestId("store").getByRole("heading"));
   expect(await labels(grid)).toEqual(["Math folder with 3"]);
   expect(await save(page)).toEqual({
-    ...APPS, home: { dock: ["https://moodle.example.org"], grid: [{ folder: "Math", items: [IDS[0], IDS[1], IDS[3]] }] },
+    ...APPS, home: { dock: ["https://moodle.example.org"], pages: [[{ folder: "Math", items: [IDS[0], IDS[1], IDS[3]] }]] },
   });
 });
 
@@ -152,7 +152,7 @@ test("switches all apps off and makes sets for lessons", async ({ page }) => {
   await sets.getByLabel("Moodle").check();
   await sets.getByRole("button", { name: "Save app set" }).click();
   expect(await save(page)).toEqual({
-    ...APPS, home: { grid: ["org.krita"], all_apps: false }, app_sets: [{ name: "Test", items: ["org.videolan.vlc", "https://moodle.example.org"] }],
+    ...APPS, home: { pages: [["org.krita"]], all_apps: false }, app_sets: [{ name: "Test", items: ["org.videolan.vlc", "https://moodle.example.org"] }],
   });
 });
 
@@ -197,6 +197,10 @@ test("allows notifications per app, off for every app at first", async ({ page }
   expect(await save(page)).toEqual({ ...APPS, apps: APPS.apps.map((it) => (it.package === "org.krita" ? { ...it, notifications: true } : it)) });
   await page.getByTestId("undo").click();
   await expect(page.getByTestId("notifications").getByLabel("Krita")).not.toBeChecked();
+  await expect(page.getByTestId("notifications")).not.toContainText("only while it is open");
+  await page.getByTestId("files").setInputFiles([json("android.json", { version: 1, apps: [{ package: "org.localsend.localsend_app", source: "fdroid" }] })]);
+  await expect(page.getByTestId("notifications").getByLabel(/LocalSend/)).toHaveCount(1);
+  await expect(page.getByTestId("notifications")).toContainText("Receives only while it is open.");
 });
 
 test("takes another app by its ID, and refuses what is none", async ({ page }) => {
@@ -212,7 +216,7 @@ test("takes another app by its ID, and refuses what is none", async ({ page }) =
 
 test("turns the page under a dragged tile", async ({ page }) => {
   const grid = Array.from({ length: 30 }, (_, i) => `org.example.a${i + 10}`);
-  await page.getByTestId("files").setInputFiles([json("android.json", { version: 1, home: { grid } })]);
+  await page.getByTestId("files").setInputFiles([json("android.json", { version: 1, home: { pages: [grid] } })]);
   const first = (await tile(page, "A10").boundingBox())!;
   const second = (await page.getByRole("button", { name: "Page 2" }).boundingBox())!;
   await page.mouse.move(first.x + 20, first.y + 20);
@@ -258,9 +262,108 @@ test("the QR code leaves a large start screen to the school server", async ({ pa
   await page.getByLabel("Room", { exact: true }).fill("r7");
   await page.getByTestId("files").setInputFiles([
     json("admin.json", { version: 1, password: "example-secret" }), json("server.json", { version: 1, key: "ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=", server: "r12-01" }),
-    json("android.json", { version: 1, home: { grid } }),
+    json("android.json", { version: 1, home: { pages: [grid] } }),
   ]);
   await page.getByTestId("make").click();
   await expect(page.getByTestId("qr")).toBeVisible();
   await expect(page.getByTestId("layout-left-out")).toContainText("from the school server");
+});
+
+const arrangement = (home: unknown, more = {}) => json("guppy-startseite.json", { version: 1, home, ...more });
+
+test("takes over the arrangement of a tablet, after a look at it", async ({ page }) => {
+  await drag(page, tile(page, "Krita"), page.getByTestId("grid"));
+  const take = page.getByTestId("take-file");
+  await drag(page, tile(page, "VLC"), page.getByTestId("grid"));
+  await take.setInputFiles(arrangement({
+    dock: ["https://moodle.example.org"], pages: [["com.android.camera2", { folder: "Mathe", items: [IDS[0], IDS[1]] }, "https://fremd.example.org"]], all_apps: false,
+  }, { names: { "com.android.camera2": "Kamera <b>", [IDS[2]!]: "Not Krita" }, not_installed: [IDS[3]] }));
+  const proposal = page.getByTestId("proposal");
+  await expect(proposal.getByText("This is how the tablet is arranged.")).toBeFocused();
+  await expect(page.getByTestId("changes")).toContainText("No longer there: Krita");
+  await expect(page.getByTestId("changes")).toContainText("does not have the app: VLC");
+  await expect(page.getByTestId("strangers")).toContainText("Kamera <b>");
+  await expect(page.getByTestId("changes")).toContainText("New folders: Mathe");
+  await expect(page.getByTestId("changes")).toContainText("is turned off");
+  const strangers = page.getByTestId("strangers").getByRole("checkbox");
+  await expect(strangers).toHaveCount(2);
+  await expect(page.getByTestId("grid").locator("[data-key]")).toHaveCount(4);
+  await page.getByTestId("strangers").getByLabel(/fremd\.example\.org/).uncheck();
+  expect(await labels(page.getByTestId("grid"))).toEqual(["Kamera <b>", "Mathe folder with 2", "VLC"]);
+  await page.getByTestId("accept").click();
+  await expect(page.getByTestId("layout-message")).toHaveText("Arrangement taken over.");
+  expect(await save(page)).toEqual({
+    ...APPS, home: { dock: ["https://moodle.example.org"], pages: [["com.android.camera2", { folder: "Mathe", items: [IDS[0], IDS[1]] }, IDS[3]]], all_apps: false },
+  });
+  await page.getByTestId("undo").click();
+  expect(await labels(page.getByTestId("grid"))).toEqual(["Krita", "VLC"]);
+});
+
+test("says why an arrangement is not taken over", async ({ page }) => {
+  const take = page.getByTestId("take-file");
+  // Loaded here, android.json of the school would lose its apps.
+  await take.setInputFiles(json("android.json", { ...APPS, home: { pages: [[IDS[0]]] } }));
+  await expect(page.getByTestId("take-problems")).toContainText('it contains "apps"');
+  await expect(page.getByTestId("proposal")).toBeHidden();
+  await take.setInputFiles(json("guppy-startseite.json", { version: 1 }));
+  await expect(page.getByTestId("take-problems")).toBeHidden();
+  await expect(page.getByText("Nobody has arranged anything on that tablet yet.")).toBeVisible();
+  // Discarded, nothing has changed. Without any tile and without "all apps" it cannot be accepted.
+  await take.setInputFiles(arrangement({ pages: [["com.android.camera2"]], all_apps: false }));
+  await page.getByTestId("strangers").getByRole("checkbox").uncheck();
+  await expect(page.getByTestId("accept")).toBeDisabled();
+  await page.getByTestId("discard").click();
+  await expect(page.getByTestId("grid").locator("[data-key]")).toHaveCount(0);
+  await expect(page.getByTestId("undo")).toBeDisabled();
+});
+
+test("reads the arrangement over the cable, by keyboard, and closes USB again", async ({ page }) => {
+  await page.goto("start-screen/?demo");
+  await page.getByTestId("cable-read").press("Enter");
+  await expect(page.getByTestId("cable-cancel")).toBeVisible();
+  await expect(page.getByTestId("proposal").getByText("This is how the tablet is arranged.")).toBeFocused();
+  await expect(page.getByTestId("strangers")).toContainText("Kopfrechnen");
+  await page.getByTestId("accept").click();
+  expect(await labels(page.getByTestId("grid"))).toEqual(["Uhr", "Mathe folder with 2"]);
+  await expect(page.getByTestId("cable")).toContainText("USB debugging is still open there");
+  await page.getByTestId("cable-restart").press("Enter");
+  await expect(page.getByTestId("cable")).toContainText("restarts and closes USB debugging");
+  await expect(page.getByTestId("cable-read")).toBeFocused();
+  // Cancelled, nothing happens.
+  await page.getByTestId("cable-read").press("Enter");
+  await page.getByTestId("cable-cancel").press("Enter");
+  await expect(page.getByTestId("cable-read")).toBeVisible();
+  await expect(page.getByTestId("proposal")).toBeHidden();
+});
+
+test("makes pages, moves tiles between them, and takes over those of a tablet", async ({ page }) => {
+  const grid = page.getByTestId("grid");
+  await page.getByTestId("place-all").click();
+  await tile(page, "VLC").click();
+  await page.getByTestId("new-page").click();
+  await expect(page.getByTestId("layout-message")).toContainText("New page made. VLC: Page 2, place 1 of 1");
+  expect(await labels(grid)).toEqual(["VLC"]);
+  // It is alone there already.
+  await expect(page.getByTestId("new-page")).toBeHidden();
+  // By keyboard back over the edge of the page, and by dragging onto the other one.
+  await tile(page, "VLC").press("ArrowLeft");
+  await expect(page.getByTestId("layout-message")).toContainText("place 5 of 5");
+  await page.getByTestId("undo").click();
+  await page.getByRole("button", { name: "Page 1", exact: true }).click();
+  const [from, to] = [(await tile(page, "Krita").boundingBox())!, (await page.getByRole("button", { name: "Page 2", exact: true }).boundingBox())!];
+  await page.mouse.move(from.x + 20, from.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 10, to.y + 10, { steps: 4 });
+  await expect(tile(page, "VLC")).toBeVisible();
+  const empty = (await grid.boundingBox())!;
+  await page.mouse.move(empty.x + empty.width / 2, empty.y + 20, { steps: 4 });
+  await page.mouse.up();
+  expect(await labels(grid)).toEqual(["VLC", "Krita"]);
+  expect((await save(page)).home).toEqual({ pages: [[IDS[0], IDS[1], "https://moodle.example.org"], [IDS[3], IDS[2]]] });
+
+  await page.getByTestId("take-file").setInputFiles(arrangement({ dock: [], pages: [[IDS[0]], [IDS[1], IDS[2]], ["https://moodle.example.org", IDS[3]]], all_apps: true }));
+  await expect(page.getByTestId("changes")).toContainText("The pages are divided differently.");
+  await page.getByTestId("accept").click();
+  await expect(page.getByRole("button", { name: "Page 3", exact: true })).toBeVisible();
+  expect((await save(page)).home).toEqual({ pages: [[IDS[0]], [IDS[1], IDS[2]], ["https://moodle.example.org", IDS[3]]] });
 });

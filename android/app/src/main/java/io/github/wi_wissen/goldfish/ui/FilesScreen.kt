@@ -83,7 +83,7 @@ class SignInState(
 
 /** A teacher whose drives do not answer. The classroom is open, so signing out must stay possible. */
 @Composable
-fun WithoutDrivesScreen(user: String, problem: String?, onClose: () -> Unit, onSignOut: () -> Unit) {
+fun WithoutDrivesScreen(user: String, problem: String?, onClose: () -> Unit, onTablet: (() -> Unit)? = null, onSignOut: () -> Unit) {
     Surface(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(24.dp),
@@ -99,6 +99,7 @@ fun WithoutDrivesScreen(user: String, problem: String?, onClose: () -> Unit, onS
                 textAlign = TextAlign.Center,
             )
             Button(onClose) { Text(stringResource(R.string.without_drives_go_on)) }
+            if (onTablet != null) TextButton(onTablet) { Text(stringResource(R.string.files_tablet)) }
             TextButton(onSignOut) { Text(stringResource(R.string.files_sign_out)) }
         }
     }
@@ -106,7 +107,7 @@ fun WithoutDrivesScreen(user: String, problem: String?, onClose: () -> Unit, onS
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SignInScreen(state: SignInState, onLater: () -> Unit, onSignIn: (Int, String, CharArray) -> Unit) {
+fun SignInScreen(state: SignInState, onLater: () -> Unit, onTablet: (() -> Unit)? = null, onSignIn: (Int, String, CharArray) -> Unit) {
     var service by rememberSaveable { mutableStateOf(0) }
     var user by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") } // not saveable: it stays in memory only
@@ -179,6 +180,7 @@ fun SignInScreen(state: SignInState, onLater: () -> Unit, onSignIn: (Int, String
                     if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.files_sign_in))
                 }
                 TextButton(onLater, Modifier.fillMaxWidth()) { Text(stringResource(R.string.files_later)) }
+                if (onTablet != null) TextButton(onTablet, Modifier.fillMaxWidth()) { Text(stringResource(R.string.files_tablet)) }
             }
         }
     }
@@ -377,25 +379,14 @@ fun StillOpenDialog(failed: Boolean, back: () -> Unit, force: () -> Unit) {
     )
 }
 
+/** Before the sign-out. Afterwards nobody is asked any more: whoever comes next must not find anything. */
 @Composable
-fun SignOutDialog(stay: () -> Unit, signOut: () -> Unit) {
+fun SignOutDialog(back: () -> Unit, signOut: () -> Unit) {
     AlertDialog(
-        onDismissRequest = stay,
+        onDismissRequest = back,
         title = { Text(stringResource(R.string.sign_out_title)) },
         text = { Text(stringResource(R.string.sign_out_text)) },
         confirmButton = { Button(signOut) { Text(stringResource(R.string.files_sign_out)) } },
-        dismissButton = { TextButton(stay) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-/** After the sign-out: what apps have kept is still on the tablet. */
-@Composable
-fun SignedOutDialog(keep: () -> Unit, reset: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = keep,
-        title = { Text(stringResource(R.string.files_out)) },
-        text = { Text(stringResource(R.string.files_out_text)) },
-        confirmButton = { Button(reset) { Text(stringResource(R.string.start_reset)) } },
-        dismissButton = { TextButton(keep) { Text(stringResource(R.string.files_out_keep)) } },
+        dismissButton = { TextButton(back) { Text(stringResource(R.string.cancel)) } },
     )
 }

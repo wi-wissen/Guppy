@@ -20,6 +20,7 @@ import io.github.wi_wissen.goldfish.apps.Packages
 import io.github.wi_wissen.goldfish.apps.SchoolDownloads
 import io.github.wi_wissen.goldfish.apps.SchoolNetwork
 import io.github.wi_wissen.goldfish.apps.SigningBlock
+import io.github.wi_wissen.goldfish.apps.StandardApps
 import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
@@ -250,6 +251,7 @@ class UpdaterTest {
         assertEquals(AppResult.UPDATED, updater.result())
         assertEquals("nothing is released", AppResult.CURRENT, updater.result("own"))
         assertEquals(75_000L, testScheduler.currentTime)
+        assertTrue(updater.hasReached)
 
         web.broken = 1 // only the app
         val asked = web.asked
@@ -262,6 +264,7 @@ class UpdaterTest {
         web.broken = 100
         updater.runAtStart(immediately = true)
         assertEquals("not for ever", 90, web.broken)
+        assertFalse("nothing was reached", updater.hasReached)
     }
 
     @Test
@@ -320,17 +323,17 @@ class UpdaterTest {
         assertEquals(AppResult.NO_SERVER, without.result())
     }
 
-    /** [stored]: android.json on the tablet, null: there is none. */
-    private suspend fun dropped(stored: String?, kiosk: Set<String> = emptySet()): Set<String> {
+    /** [stored]: android.json on the tablet, null: something stored is damaged. */
+    private suspend fun dropped(stored: String?, kiosk: Set<String> = emptySet(), also: List<String> = emptyList()): Set<String> {
         packages.present.clear()
         packages.ours.clear()
-        for (name in listOf("org.example.app", "org.example.other", "com.android.chrome", "own")) {
+        for (name in listOf("org.example.app", "org.example.other", "com.android.chrome", "own") + also) {
             packages.present[name] = PackageFacts(name, 1, "1", setOf(SIGNER))
         }
-        packages.ours += listOf("org.example.app", "org.example.other", "own")
+        packages.ours += listOf("org.example.app", "org.example.other", "own") + also
         val before = packages.present.keys.toSet()
         val config = {
-            stored?.let { GoldfishConfig.parse(ConfigFile.ANDROID, it.toByteArray()).getOrNull() as? AndroidConfig }
+            stored?.let { GoldfishConfig.parse(ConfigFile.ANDROID, it.toByteArray()).getOrNull() as? AndroidConfig }?.let(StandardApps::resolve)
         }
         DroppedApps(packages, config, { kiosk }, "own").remove()
         return before - packages.present.keys
@@ -345,8 +348,8 @@ class UpdaterTest {
     }
 
     @Test
-    fun `removes nothing without a list, nor an app of the kiosk`() = runTest {
-        for (stored in listOf(null, "", "{", """{"version": 1}""", """{"version": 1, "apps": [{"package": "x"}]}""")) {
+    fun `removes nothing while a file is damaged, nor an app of the kiosk`() = runTest {
+        for (stored in listOf(null, "", "{", """{"version": 1, "apps": [{"package": "x"}]}""")) {
             assertEquals(stored, emptySet<String>(), dropped(stored))
         }
         val both = """["org.example.app", "org.example.other"]"""
@@ -357,6 +360,16 @@ class UpdaterTest {
         packages.present["org.example.other"] = PackageFacts("org.example.other", 1, "1", setOf(SIGNER))
         updater("").run()
         assertTrue("org.example.other" in packages.present)
+    }
+
+    @Test
+    fun `an app of the standard list goes when it is not wanted any more`() = runTest {
+        val standard = listOf("org.fossify.math", "org.akanework.gramophone")
+        val others = setOf("org.example.app", "org.example.other")
+        assertEquals("no list of the school", others, dropped("""{"version": 1}""", also = standard))
+        assertEquals(others + "org.akanework.gramophone", dropped("""{"version": 1, "remove": ["music"]}""", also = standard))
+        assertEquals(setOf("org.example.other"), dropped("""{"version": 1, "add": [{"package": "org.example.app", "source": "fdroid"}]}""", also = standard))
+        assertEquals(others + standard, dropped("""{"version": 1, "apps": []}""", also = standard))
     }
 
     @Test
@@ -401,7 +414,7 @@ class UpdaterTest {
 
     @Test
     fun `what the server does not mention stays as the setup has left it`() {
-        var here = """{"version": 1, "factory_reset_accounts": ["123456789012345678901"], "desktop_mode": false,
+        var here = """{"version": 1, "factory_reset_accounts": ["123456789012345678901"],
             "home": {"dock": ["org.example.setup"]}, "kiosk": {"enabled": false, "packages": ["org.example.app"]}}""".toByteArray()
         var note: ByteArray? = null
         fun take(sent: String, stored: Boolean = true): JSONObject {
@@ -413,15 +426,13 @@ class UpdaterTest {
         fun dock(file: JSONObject) = file.getJSONObject("home").getJSONArray("dock").getString(0)
         val kept = take(""", "apps": []""")
         assertEquals("123456789012345678901", kept.getJSONArray("factory_reset_accounts").getString(0))
-        assertFalse(kept.getBoolean("desktop_mode"))
         assertFalse("the setup said nothing", kept.has("app_sets"))
         assertFalse("the server decides", kept.has("kiosk"))
         assertEquals("org.example.setup", dock(kept))
 
         val sets = """, "app_sets": [{"name": "Test", "items": ["org.example.app"]}]"""
-        val said = take(""", "factory_reset_accounts": [], "desktop_mode": true, "home": {"dock": ["org.example.one"]}$sets""")
+        val said = take(""", "factory_reset_accounts": [], "home": {"dock": ["org.example.one"]}$sets""")
         assertEquals(0, said.getJSONArray("factory_reset_accounts").length())
-        assertTrue(said.getBoolean("desktop_mode"))
         assertEquals("org.example.one", dock(said))
         assertEquals("Test", said.getJSONArray("app_sets").getJSONObject(0).getString("name"))
         assertEquals("org.example.two", dock(take(""", "home": {"dock": ["org.example.two"]}""")))
@@ -431,7 +442,6 @@ class UpdaterTest {
         val removed = take("")
         assertEquals("as the setup said, not as the server did", "org.example.setup", dock(removed))
         assertFalse(removed.has("app_sets"))
-        assertFalse(removed.getBoolean("desktop_mode"))
 
         here = """{"version": 1, "home": {"dock": ["org.example.again"]}}""".toByteArray() // set up again
         assertEquals("org.example.again", dock(take("")))

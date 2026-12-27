@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.util.Log
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -81,6 +82,9 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
         val window = graph.pupil.service.flatMapLatest { it?.shown ?: flowOf(null) }.map { it?.mode == ShowMode.WINDOW }
         val cover = graph.kiosk.screen.map { it.held || it.covered }
         scope.launch {
+            graph.teacher.classroom.flatMapLatest { it?.show?.state ?: flowOf(null) }.map { it?.active == true }.distinctUntilChanged().collect(::keepOn)
+        }
+        scope.launch {
             combine(note, window, cover, graph.notices.card.map { it != null }, ::Wanted).distinctUntilChanged().collectLatest { wanted ->
                 tablet.show(wanted)
                 do {
@@ -88,6 +92,27 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
                     delay(LOOK_MS)
                 } while (wanted.any)
             }
+        }
+    }
+
+    /** Nothing to see. While the own screen is shown to the class it stays on, whatever app is in front, as for a video. */
+    private var light: View? = null
+
+    private fun keepOn(on: Boolean) {
+        if (on == (light != null)) return
+        val manager = service.getSystemService(WindowManager::class.java)
+        try {
+            if (on) {
+                val flags = LayoutParams.FLAG_KEEP_SCREEN_ON or LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCHABLE
+                val view = View(service)
+                manager.addView(view, LayoutParams(1, 1, LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags, PixelFormat.TRANSLUCENT))
+                light = view
+            } else {
+                light?.let(manager::removeView)
+                light = null
+            }
+        } catch (e: RuntimeException) {
+            Log.w("Guppy", "the screen is not kept on: ${e.javaClass.simpleName}")
         }
     }
 
@@ -106,6 +131,7 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
 
     fun close() {
         scope.cancel()
+        keepOn(false)
         tablet.close()
         monitors.values.forEach { it.close() }
         monitors.clear()

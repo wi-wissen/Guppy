@@ -29,15 +29,35 @@ class LocalState(context: Context) {
         get() = prefs.getBoolean("switches_pending", false)
         set(value) = prefs.edit(commit = true) { putBoolean("switches_pending", value) }
 
-    /** Pupil tablets are emptied at every start, teacher tablets are not. */
-    var resetsAtBoot: Boolean
-        get() = prefs.getBoolean("resets_at_boot", false)
-        set(value) = prefs.edit(commit = true) { putBoolean("resets_at_boot", value) }
-
     /** `Settings.Global.BOOT_COUNT` of the last completed reset. */
     var lastResetBoot: Int
         get() = prefs.getInt("last_reset_boot", -1)
         set(value) = prefs.edit(commit = true) { putInt("last_reset_boot", value) }
+
+    /** Teacher tablets were not emptied at the start before. The update must not empty one under somebody's hands. */
+    fun takeOver(boot: Int) {
+        if (!prefs.contains("resets_at_boot")) return
+        if (!prefs.getBoolean("resets_at_boot", true)) lastResetBoot = boot
+        prefs.edit(commit = true) { remove("resets_at_boot") }
+    }
+
+    /**
+     * Whose files and sign-ins may be in the apps: a hash with a random salt, so that the same person is known again but
+     * nobody can read who it was. From the sign-in to the next reset, also when the app dies in between.
+     */
+    fun isOwner(person: String): Boolean = owner?.let { (salt, hash) -> hash == hash(salt, person) } ?: false
+
+    val hasOwner: Boolean get() = owner != null
+
+    fun setOwner(person: String?) = prefs.edit(commit = true) {
+        val salt = java.util.UUID.randomUUID().toString()
+        putString("session_owner", person?.let { "$salt ${hash(salt, it)}" })
+    }
+
+    private val owner get() = prefs.getString("session_owner", null)?.split(' ')?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
+
+    private fun hash(salt: String, person: String): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest("$salt $person".toByteArray()).joinToString("") { "%02x".format(it) }
 
     /** The boot and the `elapsedRealtime` at which the session began, see NewDay. */
     var sessionBegan: Pair<Int, Long>?
@@ -46,6 +66,11 @@ class LocalState(context: Context) {
             putInt("session_boot", value?.first ?: -1)
             putLong("session_began", value?.second ?: 0)
         }
+
+    /** When this tablet last looked for settings and apps with success, by the clock. */
+    var lastLook: Long
+        get() = prefs.getLong("last_look", 0)
+        set(value) = prefs.edit(commit = true) { putLong("last_look", value) }
 
     /** So that an app that crashes in the reset does not crash for ever. */
     var resetAttempts: ResetAttempts?
@@ -93,6 +118,11 @@ class LocalState(context: Context) {
     var hiddenApps: Set<String>
         get() = prefs.getStringSet("hidden_apps", null)?.toSet().orEmpty()
         set(value) = prefs.edit(commit = true) { putStringSet("hidden_apps", value) }
+
+    /** The apps of the tablet that StandardAppRules has hidden, because one of the standard list does the same. */
+    var hiddenTwins: Set<String>
+        get() = prefs.getStringSet("hidden_twins", null)?.toSet().orEmpty()
+        set(value) = prefs.edit(commit = true) { putStringSet("hidden_twins", value) }
 
     /** The apps that SchoolHome has paused. */
     var pausedApps: Set<String>

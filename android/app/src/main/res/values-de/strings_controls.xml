@@ -3,7 +3,6 @@
 <resources>
     <string name="controls_title">Ton und Helligkeit</string>
     <string name="controls_hint">Lautstärke, Bildschirm, WLAN und Akku</string>
-    <string name="controls_open">%1$s, Ton und Helligkeit</string>
     <string name="controls_sound">Ton</string>
     <string name="controls_brightness">Helligkeit</string>
     <string name="controls_rotation">Automatisch drehen</string>
@@ -20,5 +19,5 @@
     <string name="quick_dark">Dunkles Design</string>
     <string name="quick_battery">Akku %1$s</string>
     <string name="sign_out_title">Abmelden?</string>
-    <string name="sign_out_text">Deine Laufwerke werden getrennt. Danach kannst du auch das Gerät zurücksetzen.</string>
+    <string name="sign_out_text">Das Gerät wird danach geleert. Was nur auf dem Gerät liegt, ist dann weg, auch in den Apps.</string>
 </resources>

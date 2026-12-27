@@ -79,13 +79,13 @@
         </activity>
 
         <activity
-            android:name=".DesktopActivity"
+            android:name=".MonitorCoverActivity"
             android:configChanges="assetsPaths|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
             android:resizeableActivity="true"
-            android:taskAffinity="io.github.wi_wissen.goldfish.desktop"
+            android:taskAffinity="io.github.wi_wissen.goldfish.monitor"
             android:theme="@style/Theme.Guppy.Start" />
 
         <activity
@@ -98,6 +98,14 @@
             android:taskAffinity="io.github.wi_wissen.goldfish.admin"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".ProjectorActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/projector_title"
+            android:launchMode="singleTask"
+            android:taskAffinity="io.github.wi_wissen.goldfish.projector"
+            android:theme="@style/Theme.Guppy.Invisible" />
         <activity
             android:name=".TeacherActivity"
             android:configChanges="assetsPaths|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
@@ -207,11 +215,21 @@
             android:authorities="io.github.wi_wissen.goldfish.setup"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <!-- The arrangement of the start screen, while an admin has opened USB debugging -->
+        <provider
+            android:name=".setup.HomeProvider"
+            android:authorities="io.github.wi_wissen.goldfish.home"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
         <receiver
             android:name=".setup.FinishReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
 
+        <service
+            android:name=".apps.LookService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver
             android:name=".reset.NewDayReceiver"
             android:exported="false" />

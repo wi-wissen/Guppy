@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Log
+import androidx.core.graphics.scale
+import io.github.wi_wissen.goldfish.config.WebAddress
 import io.github.wi_wissen.goldfish.apps.NetworkGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +42,16 @@ class SiteIcons(
 
     /** The website's own icon, a square, or a letter on its colour. */
     fun picture(page: StartPage): Bitmap = read(folder, page.name, page.key)
+
+    /**
+     * The icon of this address in the shape of every app icon, [size] x [size], ARGB. Only what is there already, nothing is
+     * loaded; null: the website has none, or it did not come yet. Reads a file.
+     */
+    fun pixels(address: String, size: Int): IntArray? {
+        val picture = file(folder, WebAddress.key(address)).takeIf(File::isFile)?.let { BitmapFactory.decodeFile(it.path) } ?: return null
+        val small = IconPicture.rounded(picture).scale(size, size)
+        return IntArray(size * size).also { small.getPixels(it, 0, size, 0, 0, size, size) }
+    }
 
     /** Fetches what is missing and forgets the icons of websites that are gone. */
     suspend fun refresh(pages: List<StartPage>) = running.withLock {

@@ -43,6 +43,29 @@ Guppy held no wake lock, but its multicast lock the whole time **[M]**. An emula
 timers stop in sleep, while packets from the network wake it **[C]**. The multicast lock and the teacher's sign of life every 5 s are therefore
 probably what costs most **[?]**.
 
+## A teacher's tablet with an open class
+
+Measured on battery with the real page and a device of Goldfish OS, before #117, one run per version **[M]**.
+
+| | Android 11 | Android 16 |
+| --- | --- | --- |
+| Screen off | connected until idle, about 3 minutes | connected, also in deep idle, about 115 wakeups per minute with one device |
+| Showing the own screen, screen off | went on, also in deep idle | the same |
+
+What follows from it (#117):
+
+- On battery a class rests about 10 minutes after the screen went off. Then all connections end; locks and blocks stay on the pupils'
+  devices. On the charger there is no limit. When the screen goes on, every device is tried at once.
+- **On Android 11 it ends after 3 to 4 minutes,** because Android cuts the network. That stays so on purpose: only a foreground service
+  with a notification would hold it. Until the screen goes on again, a pupil's device that was restarted does not get its lock back.
+- While the own screen is shown, it stays on. If somebody switches it off, the showing ends after one minute, also on the charger.
+
+## The reset at midnight
+
+In deep idle, Android 11 and 16 **[M]**: it runs to its end and the screen stays off. The app was also stopped right after the reset had
+begun and went on when the screen went on, three times per version: the app of the day before was on none of the pictures, and the reset
+was finished after 5 to 7 s. Not covered: a stop before the first app is emptied.
+
 ## Only a real tablet can show
 
 1. The battery over a night: no teacher, a teacher's app left open, the internet blocked. Before and after a change.
@@ -53,4 +76,4 @@ probably what costs most **[?]**.
 
 ## Not tested yet
 
-A teacher tablet asleep, uploads and installations during idle, notifications, the real desktop app, tablets set up with a QR code.
+Uploads and installations during idle, notifications, the real desktop app, tablets set up with a QR code.

@@ -1532,8 +1532,8 @@
         {
           "line": 9,
           "code": "value",
-          "en": "Guppy updates itself; leave it out of \"apps\".",
-          "de": "Guppy aktualisiert sich selbst und gehört nicht in \"apps\"."
+          "en": "Guppy updates itself; leave it out of the list.",
+          "de": "Guppy aktualisiert sich selbst und gehört nicht in die Liste."
         },
         {
           "line": 14,
@@ -1662,12 +1662,6 @@
           "code": "type",
           "en": "\"3\" must be a text in quotation marks.",
           "de": "\"3\" muss ein Text in Anführungszeichen sein."
-        },
-        {
-          "line": 11,
-          "code": "type",
-          "en": "\"desktop_mode\" must be true or false.",
-          "de": "\"desktop_mode\" muss true oder false sein."
         }
       ],
       "goldfish": "none"
@@ -1766,12 +1760,6 @@
           "code": "duplicate",
           "en": "\"https://anton.app/\" is listed twice.",
           "de": "\"https://anton.app/\" steht doppelt in der Liste."
-        },
-        {
-          "line": 26,
-          "code": "value",
-          "en": "\"https://e.example.org\" opens in the browser: name the browser in \"packages\" instead.",
-          "de": "\"https://e.example.org\" öffnet sich im Browser: Nennen Sie stattdessen den Browser in \"packages\"."
         },
         {
           "line": 27,
@@ -1898,6 +1886,85 @@
       "goldfish": "none"
     },
     {
+      "file": "valid/android-home-pages.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-home-pages.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 7,
+          "code": "duplicate",
+          "en": "the app \"org.example.a\" is listed twice.",
+          "de": "die App \"org.example.a\" steht doppelt in der Liste."
+        },
+        {
+          "line": 8,
+          "code": "empty",
+          "en": "a page is empty.",
+          "de": "eine Seite ist leer."
+        },
+        {
+          "line": 9,
+          "code": "type",
+          "en": "\"3\" must be a list [ ... ].",
+          "de": "\"3\" muss eine Liste [ ... ] sein."
+        },
+        {
+          "line": 10,
+          "code": "duplicate",
+          "en": "the folder \"mathe\" is listed twice.",
+          "de": "der Ordner \"mathe\" steht doppelt in der Liste."
+        },
+        {
+          "line": 11,
+          "code": "type",
+          "en": "\"0\" must be a text in quotation marks.",
+          "de": "\"0\" muss ein Text in Anführungszeichen sein."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-home-pages-limits.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 4,
+          "code": "value",
+          "en": "\"pages\" can have at most 20 entries.",
+          "de": "\"pages\" kann höchstens 20 Einträge haben."
+        },
+        {
+          "line": 4,
+          "code": "value",
+          "en": "\"pages\" can have at most 200 entries together.",
+          "de": "\"pages\" kann zusammen höchstens 200 Einträge haben."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-home-pages-nothing.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 5,
+          "code": "empty",
+          "en": "without \"all_apps\", \"dock\" or \"pages\" must name something, or no app could be opened.",
+          "de": "ohne \"all_apps\" muss in \"dock\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
       "file": "invalid/android-home.json",
       "as": "android.json",
       "ok": false,
@@ -1905,8 +1972,8 @@
         {
           "line": 25,
           "code": "unknown_key",
-          "en": "unknown key \"pages\" (allowed: dock, grid, all_apps).",
-          "de": "unbekannter Schlüssel \"pages\" (erlaubt: dock, grid, all_apps)."
+          "en": "unknown key \"rows\" (allowed: dock, pages, all_apps).",
+          "de": "unbekannter Schlüssel \"rows\" (erlaubt: dock, pages, all_apps)."
         },
         {
           "line": 6,
@@ -2051,8 +2118,8 @@
         {
           "line": 5,
           "code": "empty",
-          "en": "without \"all_apps\", \"dock\" or \"grid\" must name something, or no app could be opened.",
-          "de": "ohne \"all_apps\" muss in \"dock\" oder \"grid\" etwas stehen, sonst ließe sich keine App öffnen."
+          "en": "without \"all_apps\", \"dock\" or \"pages\" must name something, or no app could be opened.",
+          "de": "ohne \"all_apps\" muss in \"dock\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen."
         }
       ],
       "goldfish": "none"
@@ -2077,8 +2144,8 @@
         {
           "line": 5,
           "code": "value",
-          "en": "\"grid\" can have at most 200 entries.",
-          "de": "\"grid\" kann höchstens 200 Einträge haben."
+          "en": "\"pages\" can have at most 200 entries together.",
+          "de": "\"pages\" kann zusammen höchstens 200 Einträge haben."
         },
         {
           "line": 10,
@@ -2274,6 +2341,78 @@
           "code": "value",
           "en": "\"\" is too long: at most 200 characters for the name, 10000 for a text and 1000 entries in a list.",
           "de": "\"\" ist zu lang: höchstens 200 Zeichen für den Namen, 10000 für einen Text und 1000 Einträge in einer Liste."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "valid/android-add.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "valid/android-remove.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-add-and-apps.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 4,
+          "code": "value",
+          "en": "\"add\" changes the standard list, \"apps\" replaces it: use one or the other.",
+          "de": "\"add\" ändert die Standardliste, \"apps\" ersetzt sie: Nur eines von beiden geht."
+        },
+        {
+          "line": 5,
+          "code": "value",
+          "en": "\"remove\" changes the standard list, \"apps\" replaces it: use one or the other.",
+          "de": "\"remove\" ändert die Standardliste, \"apps\" ersetzt sie: Nur eines von beiden geht."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-add-remove.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 5,
+          "code": "duplicate",
+          "en": "the app \"org.example.app\" is listed twice.",
+          "de": "die App \"org.example.app\" steht doppelt in der Liste."
+        },
+        {
+          "line": 6,
+          "code": "value",
+          "en": "Guppy updates itself; leave it out of the list.",
+          "de": "Guppy aktualisiert sich selbst und gehört nicht in die Liste."
+        },
+        {
+          "line": 9,
+          "code": "value",
+          "en": "\"recorder\" is not in the standard list (there are: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend).",
+          "de": "\"recorder\" steht nicht in der Standardliste (es gibt: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend)."
+        },
+        {
+          "line": 11,
+          "code": "duplicate",
+          "en": "\"music\" is listed twice.",
+          "de": "\"music\" steht doppelt in der Liste."
+        },
+        {
+          "line": 12,
+          "code": "type",
+          "en": "\"3\" must be a text in quotation marks.",
+          "de": "\"3\" muss ein Text in Anführungszeichen sein."
         }
       ],
       "goldfish": "none"

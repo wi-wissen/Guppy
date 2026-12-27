@@ -16,7 +16,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.files.text
 import io.github.wi_wissen.goldfish.ui.AppearancePane
@@ -26,7 +25,6 @@ import io.github.wi_wissen.goldfish.ui.SettingsScreen
 import io.github.wi_wissen.goldfish.ui.SettingsSection
 import io.github.wi_wissen.goldfish.ui.SettingsState
 import io.github.wi_wissen.goldfish.ui.SignOutDialog
-import io.github.wi_wissen.goldfish.ui.SignedOutDialog
 import io.github.wi_wissen.goldfish.ui.StillOpenDialog
 import io.github.wi_wissen.goldfish.ui.actions
 import kotlinx.coroutines.Dispatchers
@@ -62,15 +60,11 @@ class SettingsActivity : ComponentActivity() {
                 val unsaved by graph.files.uploads.unsaved.collectAsStateWithLifecycle()
                 SettingsScreen(state().copy(signingOut = leave == Leaving.WAITING), actions, messages, asked) { Appearance() }
                 when (leave) {
-                    Leaving.ASKED -> SignOutDialog({ leaving.value = null }, ::signOut)
                     Leaving.BUSY -> StillOpenDialog(unsaved.failed.isNotEmpty(), { leaving.value = null }) {
-                        graph.files.end()
-                        leaving.value = Leaving.OUT
-                    }
-                    Leaving.OUT -> SignedOutDialog({ leaving.value = null }) {
-                        graph.reset.start()
+                        graph.signOutAnyway()
                         finish()
                     }
+                    Leaving.ASKED -> SignOutDialog({ leaving.value = null }, ::signOut)
                     else -> Unit
                 }
             }
@@ -98,7 +92,7 @@ class SettingsActivity : ComponentActivity() {
         const val SIGN_OUT = "sign_out"
     }
 
-    private enum class Leaving { ASKED, WAITING, BUSY, OUT }
+    private enum class Leaving { ASKED, WAITING, BUSY }
 
     private val leaving = MutableStateFlow<Leaving?>(null)
 
@@ -106,17 +100,13 @@ class SettingsActivity : ComponentActivity() {
     private fun signOut() {
         if (leaving.value != null && leaving.value != Leaving.ASKED) return
         leaving.value = Leaving.WAITING
-        lifecycleScope.launch { leaving.value = if (graph.files.signOut()) Leaving.OUT else Leaving.BUSY }
+        lifecycleScope.launch { if (graph.signOut()) finish() else leaving.value = Leaving.BUSY }
     }
 
     private val actions by lazy { SettingsActions(
         close = ::finish,
         files = { startActivity(Intent(this, FilesActivity::class.java)) },
-        signOut = ::signOut,
-        desktop = {
-            graph.desktop.choose(true)
-            finish()
-        },
+        signOut = { leaving.value = leaving.value ?: Leaving.ASKED },
         reset = {
             graph.reset.start()
             finish()
@@ -129,14 +119,12 @@ class SettingsActivity : ComponentActivity() {
     private fun state(): SettingsState {
         val session by graph.files.session.collectAsStateWithLifecycle()
         val pass by graph.server.teacherPass.collectAsStateWithLifecycle()
-        val desktop by graph.desktop.state.collectAsStateWithLifecycle()
         val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
         val unsaved by graph.files.uploads.unsaved.collectAsStateWithLifecycle()
         val device = remember { graph.config.settings()?.device }
         return SettingsState(
             files = graph.files.services.isNotEmpty(),
             user = session?.user ?: pass?.user,
-            desktop = desktop.allowed && !desktop.active,
             deviceName = device?.name.orEmpty(),
             room = device?.room.orEmpty(),
             model = "${Build.MANUFACTURER} ${Build.MODEL}",
@@ -162,7 +150,6 @@ class SettingsActivity : ComponentActivity() {
         val lasts = when {
             open != null && open.drives.any { it.personal && it.problem == null } -> R.string.look_lasts_person
             open != null -> R.string.look_lasts_session
-            graph.config.settings()?.device?.role == DeviceRole.TEACHER -> R.string.look_lasts_teacher
             else -> R.string.look_lasts_guest
         }
         val pictures = graph.look.pictures

@@ -5,7 +5,7 @@
 #   GUPPY_API                  API level of the emulator (default: asked from it)
 #   GUPPY_OUT                  directory for screenshots and logs (default: e2e-out)
 #   GUPPY_PART                 only one of the two parts that CI runs side by side, each on a tablet of its own:
-#                              "rules" (what a pupil can and cannot do, resets, desktop mode, a new day, update) or "lessons"
+#                              "rules" (what a pupil can and cannot do, resets, a monitor, a new day, update) or "lessons"
 #                              (real restarts, "Meine Dateien", the classroom, a monitor). Without it everything, one after the other.
 #   GUPPY_ONLY=internet-block  after the setup only the long measurement of internet_block.py, GUPPY_ROUNDS rounds
 #
@@ -30,6 +30,8 @@ check() { local name=$1; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else b
 explain() {
     sh_ dumpsys activity activities | grep -E -A2 'ResumedActivity|mLockTaskModeTasks' | grep -v rootWasReset | head -9 | sed 's/^ */      | /'
     sh_ "logcat -d -v time -s Guppy:* GuppyE2e:* AndroidRuntime:E ActivityTaskManager:I LockTaskController:* MediaProjectionManagerService:* MediaProjectionPermissionActivity:* ActivityManager:I" | grep -vE "ActivityManager.*(Start proc|Background|Slow|START|Flag|Displayed)" | grep -vE "beginning of" | grep -vE 'ProcessObserver|frozen apps|E2eReceiver|BIND_PLAY' | tail -60 | cut -c1-260 | sed 's/^/      > /'
+    # Which page Android opened and closed, and why.
+    sh_ "logcat -b events -d -v time | grep -E 'wm_(create|finish|destroy|new_intent|task_created|task_removed)' | grep -E '$APP|wm_task'" | tail -25 | cut -c1-220 | sed 's/^/      % /'
 }
 # has <name> <text> <regular expression>
 has() { if grep -Eq -- "$3" <<<"$2"; then ok "$1"; else bad "$1" "no match for /$3/ in: $(head -c 600 <<<"$2")"; fi; }
@@ -159,7 +161,8 @@ hasnot "without its content" "$answer" 'e2e room"|e2e-password'
 has "finish refuses it" "$(finish)" 'result=2.*invalid_file'
 echo '{"version": 1, "room": "e2e", "number": "01"}' | send device.json
 echo '{"version": 1, "wifi": {"ssid": "AndroidWifi", "password": ""}}' | send network.json
-printf '{"version": 1, "kiosk": {"enabled": false, "packages": ["%s"]}}' "$VICTIM" | send android.json
+# Without "apps" the ten apps of the standard list would come from the internet in the middle of the test.
+printf '{"version": 1, "apps": [], "kiosk": {"enabled": false, "packages": ["%s"]}}' "$VICTIM" | send android.json
 ssh-keygen -q -t ed25519 -N '' -C goldfish-classroom -f "$KEYS/school"
 python3 -c 'import json,sys; print(json.dumps({"version": 1, "private_key": open(sys.argv[1]).read()}))' "$KEYS/school" | send classroom.json
 echo '{"version": 1, "services": [{"name": "E2E", "drives": [{"name": "E2E", "url": "dav://10.0.2.2:8765/", "personal": true}]}]}' | send netdrives.json
@@ -211,8 +214,8 @@ do_ keep_usb >/dev/null
 answer=$(finish)
 has "finish is accepted" "$answer" 'result=1, data="\{"ok":true\}"'
 sleep 1; shot 02-cover
-sleep 4
-timeout 5 adb get-state >/dev/null 2>&1 && echo "note  adb still answers (some images keep it)" || echo "note  adb is gone, as wanted"
+gone() { ! timeout 5 adb get-state >/dev/null 2>&1; }
+if until_ 6 gone; then echo "note  adb is gone, as wanted"; else echo "note  adb still answers (some images keep it)"; fi
 wait_after_lock "finish"
 until_ 180 reset_done
 traces_gone "finish"
@@ -225,6 +228,7 @@ wifi_is_connected() { sh_ cmd wifi status | grep -q 'is connected to.*AndroidWif
 check "and the tablet is connected to it" until_ 60 wifi_is_connected
 has "every rule was accepted" "$(field "$s" policy_failures)" '^\[\]$'
 has "no calls and text messages from a pupil's device" "$(sh_ dumpsys user)" "no_outgoing_calls"
+[ "$API" -lt 33 ] || has "no Wi-Fi Direct from a pupil's device" "$(sh_ dumpsys user)" "no_wifi_direct"
 has "only the opened USB rule is missing" "$(field "$s" missing_rules)" "^\['no_debugging_features'\]$"
 hasnot "the status is closed" "$(status)" '"protocol"'
 has "the finish is closed" "$(finish)" 'result=0'
@@ -276,8 +280,7 @@ has "not removable" "$(sh_ pm uninstall "$APP")" 'Failure|rror'
 # "am force-stop" refuses a device owner, so this is a crash. Nobody asks the app anything: it must come by itself.
 crash() { before=$(pid); sh_ "kill -9 $before"; }
 again() { local now; now=$(pid); [ -n "$now" ] && [ "$now" != "$before" ] && on_top HomeActivity; }
-crash
-check "comes back after a crash" until_ 60 again
+for _ in 1 2 3; do crash; check "comes back after a crash" until_ 60 again; done
 
 say "Android's settings are not for pupils"
 # tap_desc <beginning of a description>: touches the middle of that element
@@ -298,14 +301,34 @@ for page in SETTINGS WIFI_SETTINGS ACCESSIBILITY_SETTINGS DATE_SETTINGS APPLICAT
 done
 # These pages belong to the app for permissions.
 no_page() { ! top | grep -q permissioncontroller; }
-for action in android.intent.action.SAFETY_CENTER android.intent.action.MANAGE_PERMISSIONS android.settings.MANAGE_DEFAULT_APPS_SETTINGS android.intent.action.REVIEW_PERMISSION_USAGE android.intent.action.MANAGE_UNUSED_APPS; do
+for action in android.intent.action.SAFETY_CENTER android.intent.action.MANAGE_PERMISSIONS android.settings.MANAGE_DEFAULT_APPS_SETTINGS android.settings.HOME_SETTINGS android.intent.action.REVIEW_PERMISSION_USAGE android.intent.action.MANAGE_UNUSED_APPS; do
     answer=$(sh_ am start -W -a $action)
     if grep -qE 'unable to resolve|Error' <<<"$answer"; then echo "note  ${action##*.}: not on this version"; continue; fi
     sleep 2; check "${action##*.} leads nowhere" until_ 10 no_page
     sleep 2; check "and stays closed" no_page
     sh_ input keyevent HOME; sleep 1
 done
-# The same app asks for permissions, and that must go on.
+# And these to other parts of Android.
+no_other() { ! top | grep -qE 'android\.gms|storagemanager'; }
+for action in com.google.android.gms.autofill.ACTION_SETTINGS com.android.settings.action.EXTRA_SETTINGS android.os.storage.action.MANAGE_STORAGE; do
+    answer=$(sh_ am start -W -a $action)
+    if grep -qE 'unable to resolve|Error' <<<"$answer"; then echo "note  ${action##*.}: not on this version"; continue; fi
+    sleep 2; check "${action##*.} of ${action%.*} leads nowhere" until_ 10 no_other
+    sleep 2; check "and stays closed" no_other
+    sh_ input keyevent HOME; sleep 1
+done
+# Nobody is thrown out of an app, neither from its pages nor by the notice that something is blocked.
+led() { sh_ "logcat -d -s Guppy:I | grep -c 'led away'"; }
+before=$(led); sh_ monkey -p com.android.chrome -c android.intent.category.LAUNCHER 1 >/dev/null
+check "Chrome opens" until_ 20 on_top com.android.chrome
+sleep 6; check "and stays" on_top com.android.chrome
+sh_ am start -a android.settings.SHOW_ADMIN_SUPPORT_DETAILS >/dev/null
+check "a notice of the admin opens" until_ 10 on_top ActionDisabledByAdminDialog
+sleep 4; check "and stays" on_top ActionDisabledByAdminDialog
+sh_ input keyevent BACK; check "Chrome comes back" until_ 10 on_top com.android.chrome
+has "nobody was led away" "$(($(led) - before))" '^0$'
+sh_ input keyevent HOME; sleep 1
+# The app for permissions also asks a pupil, and that must go on.
 sh_ am start -n $APP/.E2eFieldActivity --ez ask true >/dev/null
 question() { top | grep -q GrantPermissionsActivity; }
 check "an app may ask for the camera" until_ 15 question
@@ -329,7 +352,7 @@ swipe_up() { sh_ input swipe 1280 1000 1280 200 900; }
 all_apps() { words | grep -q 'Search apps'; }
 no_panel() { ! own_panel; }
 no_all_apps() { ! all_apps; }
-do_ desktop --ez on false >/dev/null; sleep 2; shot 03-home
+sleep 1; shot 03-home
 sh_ input swipe 1900 3 1900 900 300
 check "a swipe from the edge opens Guppy's quick settings" until_ 10 own_panel
 shot 03-quick; sh_ input keyevent HOME; check "home closes them" until_ 10 no_panel
@@ -403,11 +426,10 @@ do_ unlock >/dev/null; check "it is back after the lock page" until_ 15 strip 1
 do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null; check "none in the kiosk" until_ 15 strip 0
 do_ kiosk_end >/dev/null; check "it is back after the kiosk" until_ 15 strip 1
 crash; check "the start screen comes back after a crash" until_ 60 again
-do_ desktop --ez on false >/dev/null; check "and one strip with it" until_ 15 strip 1
+check "and one strip with it" until_ 15 strip 1
 do_ admin >/dev/null
 check "none where Android's bar is open" until_ 15 strip 0
 sh_ input keyevent HOME; check "it is back when the admin is done" until_ 15 strip 1
-do_ desktop --ez on true >/dev/null; sleep 1; check "none in the desktop mode" until_ 10 strip 0
 sh_ am start -n $APP/.SettingsActivity >/dev/null; sleep 3; shot 03-controls
 before=$(sh_ settings get system screen_brightness)
 check "a pupil may change the brightness" tap_desc 'Helligkeit|Brightness'
@@ -450,7 +472,7 @@ settled() { sleep 5; until_ 60 answers; }
 do_ home --es package "$VICTIM" >/dev/null; settled
 [ -z "$other" ] || check "what is not on it pauses ($other)" until_ 20 paused "$other"
 check "what is on it does not" runs "$VICTIM"
-do_ desktop --ez on false >/dev/null; sh_ input keyevent HOME
+sh_ input keyevent HOME
 folder() { words | grep -q 'Folder E2E'; }
 check "it has a folder" until_ 15 folder; shot 03-school
 swipe_up; sleep 2; check "and no way to all apps" no_all_apps
@@ -466,7 +488,6 @@ check "and the app in it" until_ 20 on_top "$VICTIM"
 sh_ input keyevent HOME; sleep 1; check "home leads back, the folder is closed" until_ 10 folder
 do_ home >/dev/null; settled
 [ -z "$other" ] || check "without a layout every app opens again" until_ 20 runs "$other"
-do_ desktop --ez on true >/dev/null; sleep 1
 
 say "Lock page"
 do_ lock >/dev/null
@@ -480,7 +501,17 @@ sh_ am start -a android.settings.SETTINGS >/dev/null
 sleep 3
 check "still in front after home, back, overview and settings" locked
 has "lock task mode" "$(field "$(state)" lock_task)" '^1$'
-do_ unlock >/dev/null
+bars=$(sh_ cmd overlay list | grep -oE '\[x\] com.android.internal.systemui.navbar.[a-z]+' | cut -d' ' -f2 | head -1)
+for bar in threebutton gestural; do
+    sh_ cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.$bar 2>/dev/null; sleep 4
+    for _ in 1 2 3; do
+        sh_ "input keyevent APP_SWITCH; input keyevent HOME; input keyevent BACK; input swipe 1280 1598 1280 700 900; input keyevent APP_SWITCH"
+        sleep 1; check "nobody gets past it ($bar)" until_ 8 locked
+    done
+    sleep 3; check "and it stays ($bar)" locked
+done
+[ -z "$bars" ] || sh_ cmd overlay enable-exclusive --category "$bars"
+sleep 3; do_ unlock >/dev/null
 unlocked() { [ "$(field "$(state)" locked_page)" = False ] && [ "$(field "$(state)" lock_task)" = 0 ]; }
 check "lifted" until_ 20 unlocked
 has "lock task mode ended" "$(field "$(state)" lock_task)" '^0$'
@@ -494,6 +525,14 @@ check "lock page in front of the app" until_ 20 locked
 sleep 2; do_ unlock >/dev/null
 check "the app comes back" until_ 20 on_top "$VICTIM"
 sh_ input keyevent HOME
+# Right after an app has opened, Android does not say yet that it is in front.
+for _ in 1 2 3; do
+    sleep 2; sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null
+    until_ 20 on_top "$VICTIM"; do_ lock >/dev/null
+    until_ 20 locked; sleep 2; do_ unlock >/dev/null
+    check "also one that has just opened" until_ 20 on_top "$VICTIM"
+    sh_ input keyevent HOME
+done
 
 say "Lock while a page of this app is open"
 # Where lock task mode began decides who can end it, so several times.
@@ -507,6 +546,20 @@ for _ in 1 2 3; do
 done
 sleep 2
 check "start screen in front" on_top HomeActivity
+
+say "The page that holds somebody gets lost"
+# Android ends its lock task mode only for the page that began it. Another start screen that tries is closed itself.
+home_starts() { sh_ "logcat -d -s ActivityTaskManager:I | grep 'START u0' | grep -c 'category.HOME'"; }
+do_ lock >/dev/null; check "lock page in front" until_ 20 locked
+sleep 2; sh_ am start -n $APP/.FilesActivity >/dev/null; sleep 2
+echo "note  start screens closed: $(do_ lose_home)"; sleep 3
+sh_ "dumpsys activity activities | grep -A3 mLockTaskModeTasks; dumpsys activity activities | grep -E 'Hist|Task\{'" | cut -c1-160 | head -20
+starts=$(home_starts); do_ unlock >/dev/null
+check "lifted" until_ 20 unlocked
+sh_ input keyevent HOME; check "start screen in front" until_ 20 on_top HomeActivity
+sleep 6; starts=$(($(home_starts) - starts)); echo "note  $starts starts of the start screen"
+check "it opens a few times and not in a circle" test "$starts" -le 6
+check "and stays" on_top HomeActivity
 
 say "Kiosk"
 do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null
@@ -549,6 +602,7 @@ traces_gone "on demand"
 has "the font size is back" "$(sh_ settings get system font_scale)" '^1(\.0)?$'
 has "and the magnification off" "$(sh_ settings get secure accessibility_display_magnification_enabled)" '^0$'
 to_start_screen
+for _ in 1 2 3; do crash; check "comes back after a crash that follows a reset" until_ 60 again; done
 
 say "Reset while the class is locked"
 do_ lock >/dev/null
@@ -638,7 +692,9 @@ sleep 2
 check "start screen in front again" until_ 20 on_top HomeActivity
 
 say "Meine Dateien"
-with_python files.py
+no_crash "before the files"
+with_python files.py # kills the app on purpose
+alive_since
 
 say "Classroom, after the restart"
 adb forward tcp:47100 tcp:47100 >/dev/null
@@ -659,15 +715,15 @@ if part rules; then
 alive_since
 adb forward tcp:47100 tcp:47100 >/dev/null
 
-say "Desktop mode, and a monitor that repeats the tablet"
-with_python desktop.py "$KEYS/school" e2e-01 "$VICTIM"
+say "A monitor that repeats the tablet"
+with_python monitor.py "$KEYS/school" e2e-01
 until_ 60 reset_done
 
 say "A new day"
 with_python new_day.py "$VICTIM"
 until_ 60 reset_done
 
-no_crash "after the desktop mode and the new day"
+no_crash "after the monitor and the new day"
 
 say "The app dies while the internet is blocked"
 with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" crash
@@ -678,7 +734,8 @@ timeout 60 adb push "$GUPPY_APK_NEXT" /sdcard/Download/next.apk >/dev/null 2>&1
 do_ install --es file /sdcard/Download/next.apk >/dev/null
 updated() { [ "$(field "$(state)" version)" = 2 ]; }
 check "the app updated itself without a question" until_ 120 updated
-sleep 5; until_ 60 answers # the new version may just be starting
+opened() { [ "$(field "$(state)" usb_opened)" -ge 1 ] 2>/dev/null; }
+until_ 60 opened # the new version locks USB debugging when it starts
 s=$(state)
 echo "      $s"
 has "still device owner" "$(field "$s" owner)" True

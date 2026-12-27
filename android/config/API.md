@@ -73,6 +73,9 @@ when (val result = QrSetup.open(extras.getString("guppy"), typedCode)) {   // ab
 The format is in `docs/SETUP-PROTOCOL.md`. `AccountLook` and `GuppyLook` read and write the
 appearance of a person, `.goldfish.json` and `.guppy.json`; the formats are in `shared/look-fixtures/README.md`.
 
+`HomeLayout.toJson` writes the value of `home`, and its `fingerprint` changes only with the content. `Arrangement` is what a tablet hands to
+the editor of the website (`docs/SETUP-PROTOCOL.md`), with examples in `shared/home-fixtures`.
+
 ## Models
 
 ```kotlin
@@ -121,7 +124,7 @@ enum class Accent { BLUE, TEAL, GREEN, YELLOW, ORANGE, RED, PINK, PURPLE, SLATE 
 class ServerConfig(val pairingKey: String, val server: String?)   // server: "r12-01", lower case
 
 data class AndroidConfig(apps: List<AndroidApp> = emptyList(), kiosk: Kiosk = Kiosk(false, emptyList()),
-                         factoryResetAccounts: List<String> = emptyList(), desktopMode: Boolean = true,
+                         factoryResetAccounts: List<String> = emptyList(),
                          webApps: List<WebApp> = emptyList(),
                          home: HomeLayout? = null, appSets: List<AppSet> = emptyList())
 data class AndroidApp(val packageName: String, val source: AppSource, val signer: String?,
@@ -133,7 +136,8 @@ data class Kiosk(val enabled: Boolean, val packages: List<String>, val webApps: 
 data class WebApp(val url: String, val name: String?, val hosts: List<String>, val open: OpenIn?)
 enum class OpenIn { WINDOW, BROWSER }
 //   belongs to the bookmark with the same WebAddress.key(url)
-data class HomeLayout(val dock: List<String>, val grid: List<HomeEntry>, val allApps: Boolean)
+data class HomeLayout(val dock: List<String>, val pages: List<List<HomeEntry>>, val allApps: Boolean)
+//   entries: those of all pages as one list
 //   items: everything in it as one list, dock first, folders at their place
 sealed interface HomeEntry { data class Item(val item: String); data class Folder(val name: String, val items: List<String>) }
 data class AppSet(val name: String, val items: List<String>)
@@ -164,27 +168,28 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `apps[].settings` | Optional: Android's managed settings for this app, name to value. `true`, `false`, a whole number (32 bits), a text (at most 10,000 characters) or a list of texts (at most 1,000). At most 100 settings, names of 1 to 200 characters. Not for parts of Android (`com.android.…` other than Chrome). An app ignores names it does not know. No place for passwords; messages and logs name a setting, never its value |
 | `apps[].notifications` | `true`: pupils see the notifications of this app, and hear them. `false` (default): from Android 13 on the app may not notify at all, below it does so unseen and unheard. That also silences alarms of its own, so allow an app that has some; the clock of the tablet always keeps its alarm and timer. Teacher tablets keep Android's own notifications |
 | `kiosk.enabled` | `true` needs at least one entry in `kiosk.packages` or `kiosk.web_apps` |
-| `kiosk.packages` | application IDs, not twice; they need not be in `apps` (preinstalled apps are fine) |
-| `kiosk.web_apps` | addresses of bookmarks or `web_apps` that open in the kiosk, not twice, none that opens in the browser. The tablet leaves out what is neither. If nothing else is in the kiosk, `parsePackage` and the web installer refuse it |
+| `kiosk.packages` | application IDs, not twice; they need not be in `apps` (preinstalled apps are fine). `io.github.wi_wissen.goldfish` stands for "Meine Dateien": without it a kiosk has no way to files, also not through the file dialog of an allowed app |
+| `kiosk.web_apps` | addresses of bookmarks or `web_apps` that open in the kiosk, not twice. They always open in a window of their own, also with `"open": "browser"` and on teacher tablets, so no browser is needed. The tablet leaves out what is neither; if nothing else is in the kiosk, `parsePackage` and the web installer refuse it, and a tablet that gets it from the school server ignores the kiosk |
 | `factory_reset_accounts` | Google account IDs (digits only), **not** e-mail addresses, not twice |
-| `desktop_mode` | `true` or `false` |
 | `web_apps[].url` | `http://` or `https://` address without user name, not twice |
 | `web_apps[].name` | name on the start screen; without it the title of the bookmark, or the name of the server |
 | `web_apps[].hosts` | further websites that open in its window, such as `login.example.org`, each with its subdomains; no `*` |
 | `web_apps[].open` | `"window"` or `"browser"`. Without the key: a window on tablets for pupils, the browser on teacher tablets |
 | `home.dock` | at most 4 items. "Klassenraum" and "Meine Dateien" stand in front of them by themselves |
-| `home.grid` | at most 200 items or folders, in the order of the screen; pages fill by themselves |
-| `home.grid[].folder`, `.items` | name of the folder, and 1 to 200 items; no folder in a folder |
-| `home.all_apps` | `true` (default) or `false`: on pupil tablets nothing but `dock` and `grid` can be opened, so they must not both be empty. A bookmark in them keeps the browser open |
+| `home.pages` | the pages of the start screen: at most 20 lists of items and folders, none empty, at most 200 entries together. In the order of the screen, without gaps; what does not fit on a screen goes on in a page of its own right after it |
+| `home.pages[][].folder`, `.items` | name of the folder, and 1 to 200 items; no folder in a folder |
+| `home.all_apps` | `true` (default) or `false`: on pupil tablets nothing but `dock` and `pages` can be opened, so they must not both be empty. A bookmark in them keeps the browser open |
 | `app_sets` | at most 100 sets for a teacher to choose from |
 | `app_sets[].name`, `.items` | name of the set, and 1 to 200 items |
+| `apps` | the whole list of apps. Not together with `add` or `remove` |
+| `add`, `remove` | change the standard list below. `add[]` has the same keys as `apps[]`, `remove` the names of the table |
 
 Every bookmark of `desktop.json` opens in a window of its own, so `web_apps` needs only the exceptions. An entry
 belongs to the bookmark with the same address; `https://Anton.app` and `https://anton.app/` are the same. An entry
 without a bookmark appears on the start screen of the tablets only. How the windows work: `android/app/API.md`.
 
 An item is an application ID as in `kiosk.packages`, or the address of a bookmark: `http://` or `https://`, without a user
-name; `https://Anton.app` and `https://anton.app/` are the same. In `home` an item stands once, in the dock, the grid
+name; `https://Anton.app` and `https://anton.app/` are the same. In `home` an item stands once, in the dock, a page
 or one folder; in a set once, but in as many sets as the school likes. Names have at most 40 characters in one line and
 occur once, whatever their capitals. What is not installed, not allowed or no bookmark is no error: the tablet leaves it
 out, and "Geräte-Einrichtung" names it. Without `home` Guppy arranges the start screen itself.
@@ -198,12 +203,41 @@ screen.
   "version": 1,
   "home": {
     "dock": ["com.brave.browser", "https://anton.app"],
-    "grid": ["org.localsend.localsend_app", { "folder": "Mathe", "items": ["org.geogebra.android", "de.rwth_aachen.phyphox"] }],
+    "pages": [["org.localsend.localsend_app", { "folder": "Mathe", "items": ["org.geogebra.android", "de.rwth_aachen.phyphox"] }], ["org.kiwix.kiwixmobile"]],
     "all_apps": true
   },
   "app_sets": [{ "name": "Klassenarbeit", "items": ["org.geogebra.android"] }]
 }
 ```
+
+### The standard list
+
+Every tablet gets the same ten apps, whatever its maker, also without `android.json` or with one that names no apps.
+Guppy knows their addresses, signers and settings itself (`apps/StandardApps.kt` in the app).
+
+| `remove` | App | Application ID |
+| --- | --- | --- |
+| `browser` | Brave, from its own address, with settings for a school | `com.brave.browser` |
+| `documents` | Fossify Documents (PDF) | `org.fossify.documents` |
+| `notes` | Fossify Notes | `org.fossify.notes` |
+| `camera` | Fossify Camera | `org.fossify.camera` |
+| `gallery` | Fossify Gallery | `org.fossify.gallery` |
+| `calculator` | Fossify Calculator | `org.fossify.math` |
+| `clock` | Fossify Clock | `org.fossify.clock` |
+| `calendar` | Fossify Calendar | `org.fossify.calendar` |
+| `music` | Gramophone | `org.akanework.gramophone` |
+| `localsend` | LocalSend | `org.localsend.localsend_app` |
+
+- `"add": [...]` puts apps on top. They stand in front, so a browser of the school opens the links. An entry for an app of the standard list replaces Guppy's own, for example with `"source": "server"`.
+- `"remove": ["music"]` leaves some out. The names stay when Guppy changes the app behind one.
+- `"apps": [...]` is the whole list instead; `"apps": []` is none.
+
+The Fossify apps and Gramophone have the rights they need, so they do not ask. They open their files without the
+question "open with", and the app of Android or Google for the same is hidden as long as ours is there, except the
+camera. That is the same for pupils and teachers; on a teacher's tablet the hidden app keeps its data. An app that the
+school names anywhere in this file, or a teacher in a kiosk, is never hidden. Nothing of the list belongs to a kiosk by
+itself: only what is on the list of the kiosk opens. An app that no list names any more goes with the next reset, if
+Guppy installed it.
 
 Android hands these strings to the FRP management agent, that is Google Play services. Google documents the
 `userId` of `people.get` with `people/me`, `people/<userId>`, "as an integer string". The app must

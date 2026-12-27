@@ -5,7 +5,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.config.HomeEntry
+import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.store.AdminAuth
+import io.github.wi_wissen.goldfish.store.Arranged
 import io.github.wi_wissen.goldfish.store.ConfigEditor
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
@@ -69,6 +72,55 @@ class StoreTest {
         store.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to """{"version": 1}""")
         folder.root.resolve("config/android.json.sealed").writeBytes(ByteArray(40))
         assertNull(ConfigStore(folder.root.resolve("config"), testBox()).settings())
+    }
+
+    @Test
+    fun `a start screen arranged by hand holds until the school changes its own`() {
+        fun android(home: String) = """{"version": 1, "apps": [{"package": "a.b", "source": "fdroid"}]$home}"""
+        fun home() = ConfigStore(folder.root.resolve("config"), testBox()).settings()!!.android.home
+        val school = HomeLayout(listOf("a.b"))
+        val own = HomeLayout(emptyList(), listOf(listOf(HomeEntry.Folder("Übung \"7b\"", listOf("c.d", "https://example.org/")), HomeEntry.Item("a.b"))), allApps = false)
+        store.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to android(""", "home": {"dock": ["a.b"]}"""))
+        assertEquals(school, store.settings()!!.android.home)
+
+        assertTrue(store.arrange(Arranged.IN_FORCE, own))
+        assertEquals(own, store.settings()!!.android.home)
+        assertEquals("after a restart", own, home())
+        assertEquals("the rest is the school's", listOf("a.b"), store.settings()!!.android.apps.map { it.packageName })
+        assertEquals(school, store.schoolHome())
+        assertFalse("nothing could be opened", store.arrange(Arranged.IN_FORCE, HomeLayout(allApps = false)))
+        assertFalse("five in the dock", store.arrange(Arranged.IN_FORCE, HomeLayout(List(5) { "a.b$it" })))
+        assertEquals(own, home())
+
+        store.take(mapOf(ConfigFile.ANDROID to android(""", "home": { "all_apps": true, "dock": ["a.b"] }""").toByteArray()), null, null)
+        assertEquals("the same start screen, written differently", own, home())
+        store.take(mapOf(ConfigFile.ANDROID to android(""", "home": {"dock": ["c.d"]}""").toByteArray()), null, null)
+        assertEquals(listOf("c.d"), home()!!.dock)
+        store.take(mapOf(ConfigFile.ANDROID to android(""", "home": {"dock": ["a.b"]}""").toByteArray()), null, null)
+        assertEquals("it does not come back", school, home())
+
+        assertTrue(store.arrange(Arranged.DRAFT, own))
+        assertEquals("a draft changes nothing", school, home())
+        assertEquals(own, store.arranged(Arranged.DRAFT))
+        assertTrue(store.arrange(Arranged.IN_FORCE, own) && store.arrange(Arranged.IN_FORCE, null))
+        assertEquals("back to the school's", school, home())
+        store.arrange(Arranged.IN_FORCE, own)
+        store.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to android(""", "home": {"dock": ["a.b"]}"""))
+        assertEquals("set up anew", school, home())
+        assertNull(store.arranged(Arranged.DRAFT))
+    }
+
+    @Test
+    fun `a tablet without a start screen of the school can be arranged too`() {
+        store.fill(ConfigFile.DEVICE to DEVICE_JSON)
+        assertTrue(store.arrange(Arranged.IN_FORCE, HomeLayout(listOf("a.b"))))
+        assertEquals(listOf("a.b"), store.settings()!!.android.home?.dock)
+        assertNull(store.schoolHome())
+        val file = folder.root.resolve("config/android.json.sealed")
+        file.writeBytes(ByteArray(40))
+        assertNull("damaged", store.arranged(Arranged.IN_FORCE))
+        file.delete()
+        assertEquals("but not forgotten", listOf("a.b"), store.arranged(Arranged.IN_FORCE)?.dock)
     }
 
     @Test

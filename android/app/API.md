@@ -6,7 +6,7 @@ The interface to the installer is `docs/SETUP-PROTOCOL.md`.
 
 The app looks for its own updates at `<base>/stable.json` or `<base>/testing.json`, chosen by `updates`
 in `device.json`. `<base>` is the Gradle property `guppyUpdateBase`
-(default `https://wi-wissen.github.io/Guppy/app`). A static file instead of the GitHub API, because
+(default `https://guppy.wi7.net/app`). A static file instead of the GitHub API, because
 GitHub limits requests per address and a whole school shares one.
 
 ```json
@@ -23,8 +23,8 @@ anything but good and something came from a cache, it does everything once more 
 that is not installed yet is compared with the signature block on f-droid.org (`apps.SigningBlock`); without internet it
 waits. The source `server` is an APK the school has uploaded to its server.
 
-`android.json` can come from the school server. It decides about apps and kiosk; `factory_reset_accounts` and `desktop_mode`
-stay as the setup left them unless the server's file names them. An app Guppy has installed and that is no longer listed is
+`android.json` can come from the school server. It decides about apps and kiosk; `factory_reset_accounts`
+stays as the setup left it unless the server's file names it. An app Guppy has installed and that is no longer listed is
 removed with the next reset, or after the next restart of a tablet that is not emptied (`apps.DroppedApps`). Without a
 readable `android.json` that has the key `apps` nothing is removed, and never an app of the kiosk. `android/e2e/school_apps.py` tests all this against the original code of goldfish-os.
 
@@ -97,6 +97,15 @@ printing, passkeys and web push Android tells an app nothing.
 **An old WebView**: Guppy's own rules hold with any version (tested with 83, of 2020). Websites and their security need a
 recent one, so the device test shows the version and wants 120 or newer. While Android updates it, or if it is missing, the
 window says that websites cannot be shown.
+
+## Standard apps
+
+`apps/StandardApps.kt` is the only list: address, signer, settings, rights, what each opens, and the apps it replaces
+(`android/config/API.md` says what the school writes). `ConfigStore.settings()` puts it together with `android.json`, so
+`settings.android.apps` always holds every app of the tablet. `admin/StandardAppRules.kt` puts it into force after every change of
+the configuration or the kiosk and after every installation, but never during a reset. In a kiosk a standard app that is not
+on the list opens nothing by default: Android would prefer it to the one that is. If another app starts it all the same,
+the accessibility service closes it (`FileGuard.strangers`).
 
 ## Notifications
 

@@ -35,7 +35,6 @@ import io.github.wi_wissen.goldfish.config.HomeEntry
 import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.look.Look
 import io.github.wi_wissen.goldfish.look.Pictures
-import io.github.wi_wissen.goldfish.ui.DesktopScreen
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.LocalOrigin
 import io.github.wi_wissen.goldfish.ui.StartActions
@@ -272,12 +271,12 @@ class LauncherTest {
 
     private val layout = HomeLayout(
         dock = listOf(app("Kiwix"), "https://LernSax.example.org/"),
-        grid = listOf(
+        pages = listOf(listOf(
             HomeEntry.Folder("Physik und Medien", listOf(app("phyphox"), app("VLC"), "org.example.not.here", app("Wikipedia"), "https://schulwebsite.example.org", app("LocalSend"))),
             HomeEntry.Item(app("AnkiDroid")),
             HomeEntry.Folder("Nichts davon ist hier", listOf("org.example.not.here")),
             HomeEntry.Item("https://nowhere.example.org"),
-        ),
+        )),
     )
     private val school = start.copy(home = layout)
 
@@ -346,7 +345,7 @@ class LauncherTest {
     @Test
     fun `a full folder has pages`() {
         val all = many.apps.map { it.id }
-        live(many.copy(home = HomeLayout(grid = listOf(HomeEntry.Folder("Alles", all)))))
+        live(many.copy(home = HomeLayout(pages = listOf(listOf(HomeEntry.Folder("Alles", all))))))
         compose.onNodeWithText("Alles").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Anton").assertIsDisplayed()
@@ -373,19 +372,6 @@ class LauncherTest {
         save("look-home-limited")
         drag(-450f)
         search.assertDoesNotExist()
-    }
-
-    @Test
-    fun `folders in the start menu of the desktop`() {
-        compose.setContent { GuppyTheme { DesktopScreen(school.copy(desktop = true, time = "09:41"), StartActions({ opened += it }), menuOpen = true) } }
-        compose.onNodeWithText("Kiwix").assertIsDisplayed()
-        compose.onNodeWithText("Physik und Medien").assertIsDisplayed()
-        save("desktop-menu-home")
-        compose.onNodeWithText("Physik und Medien").performClick()
-        compose.onNodeWithText("Kiwix").assertDoesNotExist()
-        save("desktop-menu-folder")
-        compose.onNodeWithText("phyphox").performClick()
-        assertEquals(listOf(app("phyphox")), opened)
     }
 
     @Test
