@@ -320,8 +320,8 @@ free = "org.example.e2e.free"
 HOST = "https://downloads.example.org"
 
 
-def set_up(apps, room="apps"):
-    """The tablet as the web installer leaves it."""
+def set_up(apps, room="apps", **more):
+    """The tablet as the web installer leaves it, with [more] in its android.json."""
     adb("wait-for-device")
     adb("root")
     time.sleep(2)
@@ -347,7 +347,7 @@ def set_up(apps, room="apps"):
         "device.json": {"version": 1, "room": room, "number": "01"},
         "admin.json": {"version": 1, "password": "e2e-password"},
         "network.json": {"version": 1, "wifi": {"ssid": "AndroidWifi", "password": ""}},
-        "android.json": {"version": 1, "apps": apps},
+        "android.json": {"version": 1, "apps": apps, **more},
     }.items():
         adb("shell", f"content write --uri content://{APP}.setup/{name}", input=json.dumps(content).encode())
     hook("E2eReceiver", "keep_usb")

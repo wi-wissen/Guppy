@@ -2,6 +2,8 @@
  * Addresses, split like Python's urllib.parse.urlsplit does for Goldfish OS.
  * The same rules as Address.kt in android/config.
  */
+import { HAS_SPACE } from "./json";
+
 export interface Address {
   scheme: string;
   /** Server, port and what stands before an "@". */
@@ -58,4 +60,18 @@ export function redactAddress(address: string): string {
   }
   const query = text.search(/[?#]/);
   return query >= 0 && query < text.length - 1 ? `${text.slice(0, query + 1)}…` : text;
+}
+
+/** Null for what is no http:// or https:// address. */
+export const splitWebAddress = (url: string): Address | null =>
+  /^https?:\/\/./.test(url) && !HAS_SPACE.test(url) ? splitAddress(url) : null;
+
+/** The same for two ways to write one address, as WebAddress.kt in android/config. */
+export function addressKey(url: string): string {
+  const address = splitWebAddress(url);
+  if (!address?.host) return url;
+  const port = address.scheme === "https" ? /:443$/ : /:80$/;
+  const authority = address.authority.toLowerCase().replace(port, "").replace(/:$/, "");
+  const rest = url.slice(url.indexOf("//") + 2 + address.authority.length);
+  return `${address.scheme}://${authority}${rest.startsWith("/") ? "" : "/"}${rest}`;
 }

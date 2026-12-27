@@ -23,6 +23,9 @@ sealed interface QrState {
     /** Setup code and number are asked for. */
     data class Code(val busy: Boolean = false, val message: Message? = null, val problems: List<QrProblem> = emptyList()) : QrState
 
+    /** The code was right. The name stays for good, so a person looks at it once more: a typing error would not be noticed. */
+    data class Name(val name: String, val busy: Boolean = false) : QrState
+
     /** Only a person can give the app the access to all files, on a page of Android. */
     data class Files(val name: String) : QrState
     data object Done : QrState
@@ -64,7 +67,21 @@ class QrSetupFlow(
         if (checked is ConfigResult.Invalid) return badFiles(checked.problems.map { QrProblem("${it.file}: ${it.en}", "${it.file}: ${it.de}") })
         staged.clear()
         files.forEach { (file, content) -> staged.write(file.fileName, content.inputStream()) }
-        return if (hasAllFiles()) finish() else QrState.Files(own.name)
+        return QrState.Name(own.name)
+    }
+
+    /** The name is right. */
+    suspend fun confirm() = step {
+        val name = (current.value as? QrState.Name)?.name ?: return@step
+        current.value = QrState.Name(name, busy = true)
+        current.value = if (hasAllFiles()) finish() else QrState.Files(name)
+    }
+
+    /** Back to code and number. */
+    suspend fun change() = step {
+        if (current.value !is QrState.Name) return@step
+        staged.clear()
+        current.value = QrState.Code()
     }
 
     /** Back from Android's page: goes on as soon as the access is there. */

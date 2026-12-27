@@ -56,6 +56,7 @@ class FakeDevice : DeviceControl {
     override fun setVolume(percent: Int) = call("volume $percent")
     override fun setWallpaper(picture: File?) = call("wallpaper ${picture?.name}")
     override fun setOnlyWifi(wifi: Wifi) = call("wifi ${wifi.ssid}")
+    override fun turnOnWifi() = call("wifi_on")
     override fun isScreenLockTokenActive() = tokenActive
     override fun registerScreenLockToken(token: ByteArray): Boolean {
         call("token_registered")
@@ -78,6 +79,19 @@ class FakeDevice : DeviceControl {
         }
     override fun hasRemovableStorage() = removableStorage
     override fun onStorageChanged(action: () -> Unit) { onStorage = action }
+    override var canSetAids = true
+    private var scale = 1f
+    override val fontScale get() = scale
+    override fun setFontScale(scale: Float) {
+        call("font_scale")
+        this.scale = scale
+    }
+    private var magnifies = false
+    override val isMagnificationOn get() = magnifies
+    override fun setMagnification(on: Boolean) {
+        call("magnification")
+        magnifies = on
+    }
     override fun hideFullScreenNotice() = call("full_screen_notice")
     var accessibilityOn = true
     override fun isAccessibilityEnabled() = accessibilityOn

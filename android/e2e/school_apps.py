@@ -54,10 +54,10 @@ def page(command, **more):
     return json.loads(school.stdout.readline())
 
 
-def hand_out(*names):
+def hand_out(*names, **more):
     entries = {good: {"package": good, "source": GOOD, "signer": maker_signer}, free: {"package": free, "source": "fdroid"},
                own: {"package": own, "source": "server", "signer": maker_signer}}
-    answer = page("put", text=json.dumps({"version": 1, "apps": [entries[it] for it in names]}))
+    answer = page("put", text=json.dumps({"version": 1, "apps": [entries[it] for it in names], **more}))
     check(f"the school server takes the list of {len(names)} apps", answer == {"ok": True}, answer)
 
 
@@ -119,7 +119,7 @@ def one_download(others):
 
 
 def tests():
-    if not web.set_up([], room="tab"):
+    if not web.set_up([], room="tab", home={"dock": ["org.example.e2e.setup"]}):
         return
     web.results({APP: ("CURRENT", 1, "a tablet without any app")})
     answer = hook("E2eServerReceiver", "code", address=HERE_IS)
@@ -128,6 +128,26 @@ def tests():
     time.sleep(13)      # new rules: USB debugging is locked again
     if not web.reconnected():
         return
+
+    print("\n== The start screen of the school", flush=True)
+
+    def start_screen(name, wanted):
+        """The school server is asked again, and what then stands at the bottom and in the sets."""
+        hook("E2eServerReceiver", "run")
+        time.sleep(13)
+        if not web.reconnected():
+            return False
+        found = asked("E2eServerReceiver", "status").get("start_screen")
+        return check(name, found == wanted, found)
+    everything = (good, free, own)
+    if not start_screen("without a word of the server it stays as at the setup", "[org.example.e2e.setup] []"):
+        return
+    hand_out(*everything, home={"dock": ["org.example.e2e.one"]}, app_sets=[{"name": "Test", "items": [good]}])
+    start_screen("taken over from the server, with the sets of apps", "[org.example.e2e.one] [Test]")
+    hand_out(*everything, home={"dock": ["org.example.e2e.two"]}, app_sets=[{"name": "Reading", "items": [good]}])
+    start_screen("changed there, changed here", "[org.example.e2e.two] [Reading]")
+    hand_out(*everything)
+    start_screen("removed there: again as at the setup", "[org.example.e2e.setup] []")
 
     print("\n== Ten tablets at the same time", flush=True)
     web.pause[0] = 3

@@ -9,6 +9,10 @@
     <string name="qr_wrong_number">Diese Nummer geht nicht. Nur Buchstaben a–z und Ziffern, nicht zu lang.</string>
     <string name="qr_unreadable">Dieser QR-Code passt nicht zu dieser Version von Guppy. Einen neuen erstellen oder über USB einrichten.</string>
     <string name="qr_bad_files">Die Konfiguration lässt sich nicht verwenden:</string>
+    <string name="qr_name_title">Dieses Tablet heißt %1$s</string>
+    <string name="qr_name_text">Stimmt der Name mit dem Aufkleber oder der Liste überein?</string>
+    <string name="qr_name_change">Ändern</string>
+    <string name="qr_name_right">Stimmt</string>
     <string name="qr_files_title">Zugriff auf alle Dateien</string>
     <string name="qr_files_text">%1$s ist fast fertig. Guppy braucht diesen Zugriff, um bei jedem Neustart Downloads und Fotos zu löschen.</string>
     <string name="qr_files_how">Auf der nächsten Seite den Schalter einschalten, dann zurückgehen.</string>

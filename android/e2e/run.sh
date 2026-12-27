@@ -241,6 +241,78 @@ again() { local now; now=$(pid); [ -n "$now" ] && [ "$now" != "$before" ] && on_
 crash
 check "comes back after a crash" until_ 60 again
 
+say "Android's settings are not for pupils"
+# tap_desc <beginning of a description>: touches the middle of that element
+tap_desc() {
+    local at; at=$(sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml" | grep -oE '<node [^>]*>' | grep -m1 "content-desc=\"$1" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ')
+    # shellcheck disable=SC2086 # four numbers
+    [ -n "$at" ] && { set -- $at; sh_ input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
+}
+# Where Android lets the app be suspended, it shows its own notice instead.
+no_settings() { ! top | grep "settings" | grep -qv ActionDisabledByAdminDialog; }
+# On top of the start screen may be the sign-in of Guppy.
+led_back() { on_top HomeActivity || on_top FilesActivity || top | grep -q ActionDisabledByAdminDialog; }
+for page in SETTINGS WIFI_SETTINGS ACCESSIBILITY_SETTINGS DATE_SETTINGS APPLICATION_SETTINGS SECURITY_SETTINGS; do
+    sh_ am start -a android.settings.$page >/dev/null 2>&1; sleep 1
+    check "$page leads nowhere" until_ 10 led_back
+    sleep 2; check "and stays closed" no_settings
+    sh_ input keyevent HOME; sleep 1
+done
+# These pages belong to the app for permissions.
+no_page() { ! top | grep -q permissioncontroller; }
+for action in android.intent.action.SAFETY_CENTER android.intent.action.MANAGE_PERMISSIONS android.settings.MANAGE_DEFAULT_APPS_SETTINGS android.intent.action.REVIEW_PERMISSION_USAGE android.intent.action.MANAGE_UNUSED_APPS; do
+    answer=$(sh_ am start -W -a $action)
+    if grep -qE 'unable to resolve|Error' <<<"$answer"; then echo "note  ${action##*.}: not on this version"; continue; fi
+    sleep 2; check "${action##*.} leads nowhere" until_ 10 no_page
+    sleep 2; check "and stays closed" no_page
+    sh_ input keyevent HOME; sleep 1
+done
+# The same app asks for permissions, and that must go on.
+sh_ am start -n $APP/.E2eFieldActivity --ez ask true >/dev/null
+question() { top | grep -q GrantPermissionsActivity; }
+check "an app may ask for the camera" until_ 15 question
+sleep 4; check "the question stays" question
+allow() { sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml" | grep -oE '<node [^>]*permission_allow[^>]*>' | grep -m1 'clickable="true"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ' | { read -r l t r b && adb shell input tap $(((l + r) / 2)) $(((t + b) / 2)) </dev/null; }; }
+check "a pupil can answer it" allow
+# The tablet itself searches the long list: "grep -q" would end before it is complete, and that counts as a failure.
+camera() { sh_ "dumpsys package $APP | grep 'android.permission.CAMERA: granted'"; }
+granted() { [[ $(camera) == *granted=true* ]]; }
+until_ 10 granted; has "and the answer counts" "$(camera)" 'granted=true'
+sh_ input keyevent HOME; sleep 1
+sh_ cmd statusbar expand-settings; sleep 3
+check "there is a gear" tap_desc 'Open settings'
+sleep 2; check "the gear leads nowhere" until_ 10 led_back
+sleep 2; check "and stays closed" no_settings
+sh_ cmd statusbar collapse; sh_ input keyevent HOME; sleep 1
+sh_ settings put system screen_brightness_mode 0
+# Nobody but an admin can switch the Wi-Fi of a pupil tablet, so the app switches it on again.
+wifi_is() { [ "$(sh_ settings get global wifi_on)" = "$1" ]; }
+do_ admin >/dev/null; sh_ svc wifi disable; check "the Wi-Fi is off" until_ 15 wifi_is 0
+sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 2; sh_ input keyevent HOME; sleep 2
+sh_ input keyevent SLEEP; sleep 2; sh_ input keyevent WAKEUP
+check "and comes back when the screen goes on" until_ 20 wifi_is 1
+sleep 5; until_ 60 answers
+gaps=$(do_ gaps); if [ "$gaps" = "[]" ]; then ok "the admin sees no gap in this"; else bad "the admin sees no gap in this" "$gaps"; fi
+sh_ cmd statusbar expand-settings; sleep 3; before=$(sh_ settings get system screen_brightness)
+check "a pupil may change the brightness" tap_desc 'Display brightness'
+sleep 1; hasnot "and it changes" "$(sh_ settings get system screen_brightness)" "^$before\$"
+sh_ cmd statusbar collapse; sh_ input keyevent HOME; sleep 1
+for scale in 0.85 1.15 1.3 1.5 1.8 2.0; do has "font size $scale" "$(do_ aids --es scale $scale --ez magnify true)" "^true $scale true$"; sleep 1; done
+# The change reaches the pages a moment later. Without the pause above, Android has once stayed at the size before.
+scales() { sh_ "dumpsys activity activities | grep -oE '[{ ][0-9.]+ [0-9?]+mcc' | sort | uniq -c"; }
+large() { [[ $(scales) == *2.0* ]]; }
+until_ 15 large; has "Android uses it" "$(scales)" '2\.0'
+sh_ locksettings set-pin 2468 >/dev/null
+no_lock() { [ "$(field "$(state)" screen_lock)" = False ]; }
+check "a PIN does not last" until_ 20 no_lock
+do_ admin >/dev/null
+sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 3
+has "an admin gets in" "$(top)" 'SettingsHomepage'
+sh_ input keyevent HOME; sleep 3
+sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 1
+check "afterwards they are closed again" until_ 10 led_back
+sh_ input keyevent HOME; sleep 1
+
 say "Lock page"
 do_ lock >/dev/null
 locked() { [ "$(field "$(state)" locked_page)" = True ] && on_top HomeActivity; }
@@ -302,6 +374,8 @@ do_ reset >/dev/null; sleep 1
 reset_again() { [ "$(field "$(state)" reset_time)" != "$before" ] && reset_done; }
 check "ran" until_ 180 reset_again
 traces_gone "on demand"
+has "the font size is back" "$(sh_ settings get system font_scale)" '^1(\.0)?$'
+has "and the magnification off" "$(sh_ settings get secure accessibility_display_magnification_enabled)" '^0$'
 to_start_screen
 
 say "Reset while the class is locked"
