@@ -93,6 +93,9 @@ def room_of_nine():
     return [pool.submit(lambda: (classmate(GOOD), classmate(INDEX) and classmate(BUILD))) for _ in range(9)]
 
 
+REST = 61     # seconds after a failure in which the cache does not ask the publisher again: PAUSE in goldfish_android_cache.py, and one
+
+
 def later():
     """Ten minutes later: the cache asks again whether something has changed."""
     for kept in (folder / "cache/android").glob("*.json"):
@@ -193,6 +196,7 @@ def tests():
         own: ("UPDATED", 2, "the app of the school is updated"),
     }, 240)
     web.offline.clear()
+    internet_back = time.monotonic()
 
     print("\n== The cache hangs", flush=True)
     web.files[GOOD] = web.app(good, 4, maker)
@@ -222,6 +226,8 @@ def tests():
     print("\n== Guppy itself through the cache", flush=True)
     following = pathlib.Path(NEXT).read_bytes()
     web.offer(following)
+    # What the cache could not load while the internet was off it does not ask for again so soon.
+    time.sleep(max(0, internet_back + REST - time.monotonic()))
     later()
     web.agents.clear()
     web.search()
