@@ -39,6 +39,7 @@ import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.desktop.DesktopController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.drives.DriveFactory
+import io.github.wi_wissen.goldfish.files.FileApp
 import io.github.wi_wissen.goldfish.files.FilesController
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.look.LookController
@@ -100,10 +101,15 @@ class AppGraph(
     val finisher = SetupFinisher(setupStore, config, state, ::rights)
     val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
     val policies = PolicyManager(control, state, box, context.packageName, ::bootCount)
-    val catalog = AppCatalog(context)
-    val kiosk = KioskController(control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope) {
+    val catalog = AppCatalog(context, ::fileAppBehind)
+    val kiosk = KioskController(control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope, { setOfNotNull(fileAppBehind()) }) {
         catalog.isInstalled(it)
     }
+
+    val fileApp = FileApp(context)
+
+    /** Android's file app, if "Meine Dateien" is there to open it. */
+    private fun fileAppBehind(): String? = if (files.services.isEmpty()) null else fileApp.packageName
 
     /** Closed only in a session that has begun with a reset. */
     val settingsGuard = SettingsGuard(control, catalog::settingsPackage) {

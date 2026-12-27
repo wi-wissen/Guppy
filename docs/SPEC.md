@@ -243,6 +243,9 @@ Die Anmeldung verbindet Laufwerke in der laufenden Gastsitzung. Das Konto auf de
 
 - **Anmelden:** Dienst wählen, Benutzername und Passwort eingeben oder „Ohne Anmeldung weiter“. Der Startbildschirm zeigt danach den Namen oder „Gast“.
 - **Laufwerke:** SMB und WebDAV aus `netdrives.json`, darunter Schulserver, Windows-Freigaben, Nextcloud und LernSax.
+- **Dateien ansehen:** Ein Tipp auf ein Laufwerk öffnet Androids eigene Datei-App (DocumentsUI) an dieser Stelle. Dort lassen sich Dateien öffnen, kopieren, verschieben, umbenennen, löschen und auf dem Laufwerk suchen, daneben steht der Speicher des Tablets. Guppy sucht die App bei jedem Tipp. Fehlt sie, weil ein Hersteller sie entfernt hat, zeigt Guppy die Laufwerke auf einer eigenen, einfachen Seite. Der Gerätetest nennt, was das Tablet benutzt. Auf dem Startbildschirm steht nur „Meine Dateien“, nicht noch einmal die Datei-App; ohne eingerichtete Laufwerke bleibt die Datei-App dort.
+- **Suche:** Guppy geht die Ordner des Laufwerks durch, höchstens 15 Sekunden, 2.000 Ordner und 200 Treffer, und sagt es, wenn nicht alles durchsucht wurde. Abmelden beendet sie. Innerhalb eines Laufwerks verschiebt der Server selbst.
+- **Im Kiosk:** „Meine Dateien“ ist dort erreichbar, also erlaubt Guppy die Datei-App mit. Dateien lassen sich ansehen, auch mit Betrachtern, die nicht in der Liste stehen; andere Apps öffnen sich nicht.
 - **In den Apps:** Ein `DocumentsProvider` zeigt jedes Laufwerk im Dateidialog von Android, zum Öffnen und Speichern. Für Apps ohne diesen Dialog gibt es „In Meine Dateien speichern“ im Teilen-Menü.
 - **Passwort:** bleibt nur im Arbeitsspeicher und wird nach einem Fehler nicht an weiteren Laufwerken probiert.
 - **Abmelden:** wartet laufende Übertragungen ab, trennt die Laufwerke und bietet das Zurücksetzen des Tablets an. Ein Neustart meldet immer ab.

@@ -16,7 +16,11 @@ import java.text.Collator
 class LaunchableApp(val packageName: String, val label: String, val icon: Drawable)
 
 /** The installed apps as pupils see them. */
-class AppCatalog(private val context: Context) {
+class AppCatalog(
+    private val context: Context,
+    /** Android's file app where "Meine Dateien" opens it: one sign for files is enough. */
+    private val behindOurs: () -> String? = { null },
+) {
     private val packages = context.packageManager
 
     fun isInstalled(packageName: String): Boolean = try {
@@ -31,7 +35,7 @@ class AppCatalog(private val context: Context) {
      */
     fun startApps(first: List<String>, only: Boolean): List<LaunchableApp> {
         val names = if (only) first else (first + offered())
-        val apps = names.distinct().mapNotNull(::load)
+        val apps = (names.distinct() - behindOurs().orEmpty()).mapNotNull(::load)
         val (leading, others) = apps.partition { it.packageName in first }
         val collator = Collator.getInstance()
         return leading + others.sortedWith { a, b -> collator.compare(a.label, b.label) }

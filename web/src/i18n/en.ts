@@ -265,7 +265,7 @@ const en = {
     allAppsOff: "Only what is on the start screen can be opened.",
     allAppsNeeds: "Can be switched off once something is on the start screen.",
     sets: "App sets for lessons",
-    setsHint: "Teachers switch such a set on from the classroom, for example for a test.",
+    setsHint: "Teachers switch such a set on from the classroom, for example for a test. “My files” stays within reach: files on the drives and on the tablet can be looked at, unless the network drives are locked.",
     newSet: "New app set",
     setName: "App set",
     setNameLabel: "Name of the app set",

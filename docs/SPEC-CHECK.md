@@ -124,6 +124,8 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | --- | --- | --- |
 | Anmelden oder ohne Anmeldung weiter, Name oder „Gast“ | ✓ | `files.py`, `FilesTest`, Bilder |
 | SMB und WebDAV | ✓ | `school.py` (Samba), `files.py`, `ServersTest` (Apache). Windows, Nextcloud, LernSax ○ |
+| Laufwerk in Androids Datei-App, eigene Seite als Rückfall | ○ | `files.py`, `FilesActivityTest`; Samsung und Xiaomi nicht geprüft |
+| Suche auf dem Laufwerk, Verschieben auf dem Server | ○ | `ServersTest` (Samba, Apache), `DriveSearchTest`, `FilesTest` |
 | Dateidialog: öffnen und speichern | ✓ | `files.py`, `school.py` |
 | „In Meine Dateien speichern“ im Teilen-Menü | ○ | `FilesTest` |
 | Passwort nur im Speicher, kein zweiter Versuch | ✓ | `school.py` „the password is nowhere on the tablet“, `FilesTest` „signing in and out“ |

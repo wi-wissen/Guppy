@@ -670,6 +670,7 @@ private fun TestItem.text(): Int = when (this) {
     TestItem.DEVICE_OWNER -> R.string.test_device_owner
     TestItem.CAPTURE -> R.string.test_capture
     TestItem.FILES -> R.string.test_files
+    TestItem.DRIVES -> R.string.test_drives
     TestItem.ACCESSIBILITY -> R.string.test_accessibility
     TestItem.SETTINGS -> R.string.test_settings
     TestItem.NETWORK -> R.string.test_network

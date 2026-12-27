@@ -23,9 +23,11 @@ import io.github.wi_wissen.goldfish.drives.DriveException
 import io.github.wi_wissen.goldfish.drives.DriveFile
 import io.github.wi_wissen.goldfish.drives.DrivePath
 import io.github.wi_wissen.goldfish.drives.DriveProblem
+import io.github.wi_wissen.goldfish.drives.DriveSearch
 import io.github.wi_wissen.goldfish.drives.DriveSession
 import io.github.wi_wissen.goldfish.graph
 import java.io.FileNotFoundException
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Shows every connected drive in the file dialogs of Android, to open and to save. */
 class DriveDocumentsProvider : DocumentsProvider() {
@@ -36,7 +38,7 @@ class DriveDocumentsProvider : DocumentsProvider() {
 
     private val files get() = requireContext().graph.files
 
-    /** "<sign-in>-<drive>:<path>". An id of an earlier sign-in is unknown, whoever is signed in now. */
+    /** "<sign-in>-<drive>:/<path>". An id of an earlier sign-in is unknown, whoever is signed in now. */
     private inner class Id(text: String) {
         val drive: String
         val path: DrivePath
@@ -49,7 +51,7 @@ class DriveDocumentsProvider : DocumentsProvider() {
             try {
                 session = files.sessionOf(text.substring(0, dash))
                 drive = text.substring(dash + 1, colon)
-                path = DrivePath.parse(text.substring(colon + 1))
+                path = DrivePath.parse(text.substring(colon + 1).removePrefix("/"))
             } catch (_: DriveException) {
                 throw FileNotFoundException("unknown document")
             }
@@ -65,7 +67,7 @@ class DriveDocumentsProvider : DocumentsProvider() {
                 .add(Root.COLUMN_DOCUMENT_ID, files.documentId(drive.id, DrivePath.ROOT))
                 .add(Root.COLUMN_TITLE, drive.name)
                 .add(Root.COLUMN_SUMMARY, session.user)
-                .add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE or Root.FLAG_SUPPORTS_IS_CHILD)
+                .add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE or Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_SUPPORTS_SEARCH)
                 .add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
                 .add(Root.COLUMN_MIME_TYPES, "*/*")
         }
@@ -90,10 +92,7 @@ class DriveDocumentsProvider : DocumentsProvider() {
 
     override fun queryChildDocuments(parentDocumentId: String, projection: Array<String>?, sortOrder: String?): Cursor {
         val id = Id(parentDocumentId)
-        val cursor = object : MatrixCursor(projection ?: DOCUMENT_COLUMNS) {
-            var problem: String? = null
-            override fun getExtras(): Bundle = Bundle().apply { problem?.let { putString(DocumentsContract.EXTRA_ERROR, it) } }
-        }
+        val cursor = Entries(projection)
         try {
             id.session.use(id.drive) { it.list(id.path) }
                 .filter { !it.name.startsWith(".") }
@@ -105,6 +104,38 @@ class DriveDocumentsProvider : DocumentsProvider() {
             requireContext().contentResolver,
             DocumentsContract.buildChildDocumentsUri(AUTHORITY, parentDocumentId),
         )
+        return cursor
+    }
+
+    private class Entries(projection: Array<String>?) : MatrixCursor(projection ?: DOCUMENT_COLUMNS) {
+        var problem: String? = null
+        var note: String? = null
+        override fun getExtras(): Bundle = Bundle().apply {
+            problem?.let { putString(DocumentsContract.EXTRA_ERROR, it) }
+            note?.let { putString(DocumentsContract.EXTRA_INFO, it) }
+        }
+    }
+
+    /** With every letter typed Android's file app asks again; the search before is of no use any more. */
+    private val searches = AtomicInteger()
+
+    override fun querySearchDocuments(rootId: String, query: String, projection: Array<String>?): Cursor {
+        val session = files.session.value ?: throw FileNotFoundException("nobody is signed in")
+        val mine = searches.incrementAndGet()
+        val cursor = Entries(projection)
+        try {
+            // A transfer of its own for each folder: so a sign-out waits for one folder at most and then ends the search.
+            val found = DriveSearch().run(query) { folder ->
+                if (searches.get() != mine) throw DriveException(DriveProblem.CLOSED)
+                session.use(rootId) { it.list(folder) }
+            }
+            found.entries.forEach { cursor.add(rootId, it) }
+            if (!found.complete) cursor.note = requireContext().getString(R.string.files_search_part)
+        } catch (e: DriveException) {
+            cursor.problem = requireContext().getString(e.problem.text())
+        }
+        // The names must not get addresses of the next person.
+        if (files.session.value !== session) throw FileNotFoundException("signed out")
         return cursor
     }
 
@@ -213,6 +244,26 @@ class DriveDocumentsProvider : DocumentsProvider() {
         return files.documentId(id.drive, path)
     }
 
+    /**
+     * The server moves it, however large it is. Where that fails, Android's file app copies the content and deletes the
+     * old file, as between two drives.
+     */
+    override fun moveDocument(sourceDocumentId: String, sourceParentDocumentId: String, targetParentDocumentId: String): String {
+        val source = Id(sourceDocumentId)
+        val target = Id(targetParentDocumentId)
+        val folder = source.path.parent ?: throw FileNotFoundException("the drive itself")
+        if (source.drive != target.drive || source.session !== target.session) throw FileNotFoundException("another drive")
+        if (target.path.startsWith(source.path)) throw FileNotFoundException("into itself")
+        val path = drive {
+            if (files.uploads.isWaiting(source.session, source.drive, source.path)) throw DriveException(DriveProblem.BUSY)
+            target.path.child(source.path.name).also { to -> source.session.use(source.drive) { it.move(source.path, to) } }
+        }
+        revokeDocumentPermission(sourceDocumentId)
+        files.changed(source.drive, folder)
+        files.changed(source.drive, target.path)
+        return files.documentId(source.drive, path)
+    }
+
     /** What a drive cannot do becomes the exception Android expects, with a sentence for people. */
     private fun <T> drive(work: () -> T): T = try {
         work()
@@ -221,7 +272,7 @@ class DriveDocumentsProvider : DocumentsProvider() {
     }
 
     private fun MatrixCursor.add(drive: String, entry: DriveEntry) {
-        val common = Document.FLAG_SUPPORTS_DELETE or Document.FLAG_SUPPORTS_RENAME
+        val common = Document.FLAG_SUPPORTS_DELETE or Document.FLAG_SUPPORTS_RENAME or Document.FLAG_SUPPORTS_MOVE
         newRow()
             .add(Document.COLUMN_DOCUMENT_ID, files.documentId(drive, entry.path))
             .add(Document.COLUMN_DISPLAY_NAME, entry.name)

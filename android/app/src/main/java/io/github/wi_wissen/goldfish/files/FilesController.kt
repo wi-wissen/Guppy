@@ -80,8 +80,11 @@ class FilesController(
     private var endings = 0
     private var mark = ""
 
-    /** An address that means nothing after signing out. Apps can keep the permission for an address for ever. */
-    fun documentId(drive: String, path: DrivePath): String = synchronized(lock) { "$mark-$drive:$path" }
+    /**
+     * An address that means nothing after signing out. Apps can keep the permission for an address for ever. The slash
+     * is there for Android's share menu, which shows what stands behind the last one as the name of the file.
+     */
+    fun documentId(drive: String, path: DrivePath): String = synchronized(lock) { "$mark-$drive:/$path" }
 
     /** The session an address was made for. Throws if it is over. */
     fun sessionOf(mark: String): DriveSession = synchronized(lock) {

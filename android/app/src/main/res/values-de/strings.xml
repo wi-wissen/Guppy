@@ -266,6 +266,8 @@
     <string name="files_drive">Netzlaufwerk</string>
     <string name="files_empty">Dieser Ordner ist leer.</string>
     <string name="files_folder_up">Nach oben</string>
+    <string name="files_tablet">Dateien auf diesem Tablet</string>
+    <string name="files_search_part">Nicht alles wurde durchsucht. Öffne einen Ordner und suche dort, oder tippe mehr vom Namen.</string>
     <string name="files_new_folder">Neuer Ordner</string>
     <string name="files_new_folder_name">Name des Ordners</string>
     <string name="files_create">Anlegen</string>
@@ -353,5 +355,6 @@
     <string name="right_allow">Erlauben</string>
     <string name="file_error">Die Änderung wurde nicht gespeichert: %1$s</string>
     <string name="test_files">Zugriff auf alle Dateien</string>
+    <string name="test_drives">Laufwerke aus „Meine Dateien“ öffnen sich in</string>
     <string name="control_off">Fernsteuerung aus</string>
 </resources>

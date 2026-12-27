@@ -20,6 +20,7 @@ enum class TestItem(val manual: Boolean) {
     DEVICE_OWNER(false),
     CAPTURE(false),
     FILES(false),
+    DRIVES(false),
     ACCESSIBILITY(false),
     SETTINGS(false),
     NETWORK(false),
@@ -56,6 +57,8 @@ class DeviceTest(private val context: Context, private val graph: AppGraph) {
         found[TestItem.ACCESSIBILITY] = verdict(isHelping)
         found[TestItem.CAPTURE] = verdict(graph.capture.probe())
         found[TestItem.FILES] = verdict(graph.control.holds(OwnRight.FILES))
+        // Both ways work, so this only says which one the tablet has.
+        found[TestItem.DRIVES] = TestResult(TestVerdict.OK, graph.fileApp.packageName?.let { "${graph.fileApp.label} ($it)" } ?: "Guppy")
         found[TestItem.NETWORK] = withContext(Dispatchers.IO) { NetworkCheck.run() }
             .let { TestResult(if (it == null) TestVerdict.OK else TestVerdict.FAILED, it.orEmpty()) }
         found[TestItem.SETTINGS] = graph.settingsGaps()

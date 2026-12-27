@@ -45,6 +45,8 @@ class KioskController(
     private val bootCount: () -> Int,
     private val now: () -> Long,
     private val scope: CoroutineScope,
+    /** What a page of this app opens in every kiosk: the file app behind "Meine Dateien". */
+    private val companions: () -> Set<String> = { emptySet() },
     private val isInstalled: (String) -> Boolean,
 ) {
     private val rule = MutableStateFlow(ScreenRule())
@@ -110,7 +112,7 @@ class KioskController(
 
     private fun update(next: ScreenRule) {
         // This app always stays on the list: Android closes the screens of an app it takes off.
-        val packages = next.kiosk.orEmpty() + ownPackage
+        val packages = next.kiosk?.plus(companions()).orEmpty() + ownPackage
         val features = if (next.held || next.covered) HELD_FEATURES else KIOSK_FEATURES
         try {
             control.setLockTask(packages, features)

@@ -267,6 +267,8 @@
     <string name="files_drive">Network drive</string>
     <string name="files_empty">This folder is empty.</string>
     <string name="files_folder_up">Up</string>
+    <string name="files_tablet">Files on this tablet</string>
+    <string name="files_search_part">Not everything was searched. Open a folder and look there, or type more of the name.</string>
     <string name="files_new_folder">New folder</string>
     <string name="files_new_folder_name">Name of the folder</string>
     <string name="files_create">Create</string>
@@ -354,5 +356,6 @@
     <string name="right_allow">Allow</string>
     <string name="file_error">The change was not saved: %1$s</string>
     <string name="test_files">Access to all files</string>
+    <string name="test_drives">Drives of “My files” open in</string>
     <string name="control_off">Remote control off</string>
 </resources>

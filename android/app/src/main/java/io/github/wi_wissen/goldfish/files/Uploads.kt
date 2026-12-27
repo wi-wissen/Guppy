@@ -202,6 +202,11 @@ class Uploads(
         slots[Place(session, drive, path)]?.newest?.let { ParcelFileDescriptor.open(it, ParcelFileDescriptor.MODE_READ_ONLY) }
     }
 
+    /** Whether something of [path], a file or a folder, is open for writing or not on the drive yet. */
+    fun isWaiting(session: DriveSession, drive: String, path: DrivePath): Boolean = synchronized(this) {
+        slots.keys.any { it.session === session && it.drive == drive && it.path.startsWith(path) }
+    }
+
     /**
      * From the share menu and the page itself. Returns the name in the drive. [unseen]: nobody is there any more who
      * could be told that it failed, so the file is kept for [retry].

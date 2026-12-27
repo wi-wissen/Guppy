@@ -1,0 +1,70 @@
+package io.github.wi_wissen.goldfish.files
+
+import android.Manifest
+import android.app.ActivityManager
+import android.app.admin.DevicePolicyManager
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.util.Log
+
+/**
+ * Android's own file app (DocumentsUI), which shows our drives beside the storage of the tablet. It is part of Android,
+ * but a maker can leave it out or put another one in its place, so it is looked for on each tablet, at every tap.
+ */
+class FileApp(private val context: Context) {
+    private val packages = context.packageManager
+
+    /** Null: this tablet has none that can open a drive. */
+    val packageName: String? get() = find()?.packageName
+
+    /** As the person knows it, "Dateien". */
+    val label: String?
+        get() = find()?.let {
+            try {
+                packages.getApplicationInfo(it.packageName, 0).loadLabel(packages).toString()
+            } catch (_: PackageManager.NameNotFoundException) {
+                null
+            }
+        }
+
+    /** Only the app of Android itself has this permission, so no installed app can take the drives over. */
+    private fun find(): ComponentName? = packages.queryIntentActivities(view(root("0")), 0).map { it.activityInfo }
+        .firstOrNull {
+            it.exported && it.permission == null &&
+                packages.checkPermission(Manifest.permission.MANAGE_DOCUMENTS, it.packageName) == PackageManager.PERMISSION_GRANTED
+        }?.let { ComponentName(it.packageName, it.name) }
+
+    /** False: the page of this app has to show the drive. */
+    fun openDrive(drive: String): Boolean = open(root(drive))
+
+    /** What is stored on the tablet itself. */
+    fun openTablet(): Boolean = open(DocumentsContract.buildRootUri("com.android.externalstorage.documents", "primary"))
+
+    private fun open(root: Uri): Boolean {
+        val app = find()?.takeIf { mayOpen(it.packageName) } ?: return false
+        return try {
+            // Afresh: a window of the person before would come back with their folder.
+            context.startActivity(view(root).setComponent(app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (e: SecurityException) {
+            Log.w("Guppy", "file app not opened: ${e.javaClass.simpleName}")
+            false
+        }
+    }
+
+    /** In a kiosk Android refuses other apps with a message of its own instead of an exception. */
+    private fun mayOpen(packageName: String): Boolean =
+        context.getSystemService(ActivityManager::class.java).lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE ||
+            context.getSystemService(DevicePolicyManager::class.java).isLockTaskPermitted(packageName)
+
+    private fun root(drive: String) = DocumentsContract.buildRootUri(DriveDocumentsProvider.AUTHORITY, drive)
+
+    private fun view(root: Uri) = Intent(Intent.ACTION_VIEW).setDataAndType(root, "vnd.android.document/root")
+}
