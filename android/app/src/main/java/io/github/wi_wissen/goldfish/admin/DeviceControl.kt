@@ -52,9 +52,8 @@ interface DeviceControl {
     /** 0 to 255 as Android counts, chosen by a person. */
     fun setBrightnessValue(value: Int)
 
-    /** Null brings back the picture of the manufacturer. */
-    /** Null: the one the maker has chosen. With [color] that lies behind the home screen, where only the colours for other apps are taken from it. */
-    fun setWallpaper(picture: File?, color: File? = null)
+    /** Null: the one the maker has chosen. */
+    fun setWallpaper(picture: File?, where: Wall = Wall.BOTH)
 
     /** Makes [wifi] the only saved network and turns Wi-Fi on. */
     fun setOnlyWifi(wifi: Wifi)
@@ -136,3 +135,6 @@ interface DeviceControl {
 }
 
 enum class FactoryResetProtection { ACTIVE, NO_ACCOUNTS, UNSUPPORTED }
+
+/** Android keeps a picture for its home screen and one for its lock screen. */
+enum class Wall { BOTH, HOME, LOCK }
