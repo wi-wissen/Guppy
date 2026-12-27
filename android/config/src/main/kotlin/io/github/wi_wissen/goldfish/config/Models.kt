@@ -147,8 +147,6 @@ public data class AndroidConfig(
     /** Google account IDs (digits), for FactoryResetProtectionPolicy. */
     val factoryResetAccounts: List<String> = emptyList(),
     val desktopMode: Boolean = true,
-    /** On pupil tablets; on teacher tablets they are always open. */
-    val quickSettings: QuickSettings = QuickSettings.CLOSED,
     /** Null: Guppy arranges the start screen itself. */
     val home: HomeLayout? = null,
     /** What a teacher can limit the tablets to. */
@@ -214,9 +212,6 @@ public sealed interface AppSource {
         override fun toString(): String = "Https(${redactAddress(url)})"
     }
 }
-
-/** Android's notifications and quick settings, pulled down from the top edge. */
-public enum class QuickSettings { CLOSED, OPEN }
 
 public data class Kiosk(val enabled: Boolean = false, val packages: List<String> = emptyList())
 
