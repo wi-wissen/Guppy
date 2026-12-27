@@ -262,7 +262,6 @@ def set_up():
         "device.json": {"version": 1, "room": "trial", "number": "01"},
         "admin.json": {"version": 1, "password": "e2e-password"},
         "network.json": {"version": 1, "wifi": {"ssid": "AndroidWifi", "password": ""}},
-        "android.json": {"version": 1, "quick_settings": "closed"},
         "netdrives.json": {"version": 1, "services": [{"name": "Schule", "drives": drives}]},
     }.items():
         adb("shell", f"content write --uri content://{APP}.setup/{name}", input=json.dumps(data).encode())
@@ -279,6 +278,9 @@ def set_up():
     until(lambda: '"resetting":false' in hook("state"), 60)
     shell("locksettings set-disabled true; svc power stayon true; input keyevent WAKEUP")
     say("state " + hook("state"))
+    if '"finished":true' not in hook("state"):
+        say("the setup was refused: " + shell("logcat -d -s Guppy:*")[-1500:])
+        raise SystemExit(1)
 
 
 def sign_in():

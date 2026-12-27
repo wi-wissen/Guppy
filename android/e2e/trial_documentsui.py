@@ -263,8 +263,9 @@ def _():
 @step("Kiosk with another app: how far does the file app lead")
 def _():
     allowed = hook("start_apps").split(",")[0]
-    hook("kiosk", "--es", "package", allowed)
+    hook("kiosk", "--es", "package", f"{allowed},{APP}")
     time.sleep(4)
+    say("lock task " + "".join(re.findall(r"\"lock_task\":\d", hook("state"))))
     say(f"kiosk with {allowed}; Android allows: " + shell("dumpsys activity activities | grep -A3 -i 'mLockTaskPackages'")[:400])
     try:
         view()
