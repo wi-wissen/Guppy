@@ -149,7 +149,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: 5ab83db21b9b184be9895b291ff157079e8a192b # draft goldfish-os#8, apps for tablets
+          ref: c5c81895530b262a4fe9b19a09303d9530cb3ada # draft goldfish-os#8, apps for tablets
           path: goldfish-os
           sparse-checkout: |
             server
@@ -624,8 +624,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 36]
-        try: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1, 2, 3, 4, 5]' || '[1]') }}
+        api: ${{ fromJSON(needs.parts.outputs.apis) }}
+        try: ${{ fromJSON((github.event_name == 'schedule' || inputs.often) && '[1, 2, 3, 4, 5]' || '[1]') }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -640,7 +640,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: 5ab83db21b9b184be9895b291ff157079e8a192b # draft goldfish-os#8, apps for tablets
+          ref: c5c81895530b262a4fe9b19a09303d9530cb3ada # draft goldfish-os#8, apps for tablets
           path: goldfish-os
           sparse-checkout: |
             server

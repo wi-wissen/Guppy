@@ -54,10 +54,10 @@ def page(command, **more):
     return json.loads(school.stdout.readline())
 
 
-def hand_out(*names, room=""):
+def hand_out(*names):
     entries = {good: {"package": good, "source": GOOD, "signer": maker_signer}, free: {"package": free, "source": "fdroid"},
                own: {"package": own, "source": "server", "signer": maker_signer}}
-    answer = page("put", room=room, text=json.dumps({"version": 1, "apps": [entries[it] for it in names]}))
+    answer = page("put", text=json.dumps({"version": 1, "apps": [entries[it] for it in names]}))
     check(f"the school server takes the list of {len(names)} apps", answer == {"ok": True}, answer)
 
 
@@ -181,8 +181,7 @@ def tests():
     nginx(signal.SIGCONT)
 
     print("\n== The list changes", flush=True)
-    hand_out(good, room="other")
-    hand_out(free, own, room="tab")
+    hand_out(free, own)
     hook("E2eServerReceiver", "run")
     time.sleep(13)
     if not web.reconnected():

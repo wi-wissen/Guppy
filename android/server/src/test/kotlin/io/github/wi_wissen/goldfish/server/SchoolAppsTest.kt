@@ -40,8 +40,8 @@ class SchoolAppsTest {
     private fun paired(server: SchoolServerProcess): ServerState =
         sync.pair(ServerState.EMPTY, sync.inspect(server.address), server.adminPassword.toCharArray())
 
-    private fun put(server: SchoolServerProcess, room: String, text: String) =
-        assertEquals("true", server.page(jsonOf("command" to "tablets_put", "room" to room, "text" to text))["ok"].toString())
+    private fun put(server: SchoolServerProcess, text: String) =
+        assertEquals("true", server.page(jsonOf("command" to "tablets_put", "text" to text))["ok"].toString())
 
     private class Heard(val status: Int, val etag: String, val body: ByteArray)
 
@@ -58,7 +58,7 @@ class SchoolAppsTest {
     @Test
     fun `ten tablets, one request to the internet`() {
         SchoolServerProcess(cache = true).use { server ->
-            put(server, "", list)
+            put(server, list)
             val apk = "PK\u0003\u0004".toByteArray() + Random.nextBytes(5_000_000)
             server.publish(url, apk)
             val state = paired(server)
@@ -86,16 +86,15 @@ class SchoolAppsTest {
     }
 
     @Test
-    fun `hands out android json for the room`() {
+    fun `hands out one android json for the whole school`() {
         SchoolServerProcess().use { server ->
             server.state("settings.json", """{"distribute": true}""")
-            put(server, "", """{"version": 1}""")
-            put(server, "r204", list)
+            put(server, list)
             val update = sync.run(paired(server), null, inventory).settings!!
             val taken = GoldfishConfig.parse(ConfigFile.ANDROID, update.files.getValue(ConfigFile.ANDROID)).getOrNull() as AndroidConfig
             assertEquals(listOf("org.example.app"), taken.apps.map { it.packageName })
             val other = sync.run(paired(server), null, Inventory("r1", "1")).settings!!
-            assertTrue((GoldfishConfig.parse(ConfigFile.ANDROID, other.files.getValue(ConfigFile.ANDROID)).getOrNull() as AndroidConfig).apps.isEmpty())
+            assertArrayEquals("another room", update.files.getValue(ConfigFile.ANDROID), other.files.getValue(ConfigFile.ANDROID))
         }
     }
 
@@ -109,7 +108,7 @@ class SchoolAppsTest {
                 jsonOf("command" to "tablets_upload", "data" to Base64.getEncoder().encodeToString(apk), "first" to true, "last" to true),
             )
             assertEquals("true", sent["unlisted"].toString())
-            server.page(jsonOf("command" to "tablets_add", "room" to ""))
+            server.page(jsonOf("command" to "tablets_add"))
             val app = apps.uploaded()!!.single()
             assertEquals("org.example.school" to 2L, app.packageName to app.versionCode)
             val target = temporary.root.resolve("new/app.apk")

@@ -86,7 +86,7 @@ from anywhere (`:app`, `AppUpdater`). It hears only the SHA-256 of an address, b
   sent. There is no other check that could be switched off, no redirect and no proxy.
 - With `server.json`, tablet and server prove to each other that they hold the pairing key, bound to the certificate.
   Two servers with the key: paired with neither.
-- Settings: `network`, `desktop`, `netdrives`, `classroom` and `android` (for the room of the tablet). A file that is
+- Settings: `network`, `desktop`, `netdrives`, `classroom` and `android` (one for the whole school). A file that is
   not valid stops the whole update; the tablet keeps its settings.
 - `apps` and `rooms` mean nothing on a tablet. `admin` holds only hashes, so it is not among `files`: the password's comes
   as `adminPasswordHash` when it has changed. Store it in place of the own hash and check it with `CryptHash.verify`, off
