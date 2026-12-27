@@ -269,7 +269,7 @@ if check("sign-in", answer == "ok", answer):
     tablet.shot("06-cut-off")
     shell(f"monkey -p {VIEWER} -c android.intent.category.LAUNCHER 1; input keyevent APP_SWITCH")
     time.sleep(3)
-    check("not to the apps either", tablet.on_top("HomeActivity") and tablet.find(empty), tablet.said())
+    check("not to the apps either", until(lambda: tablet.on_top("HomeActivity") and tablet.find(empty), 8), tablet.said())
     tablet.tap(empty)
     time.sleep(1)
     until(tablet.reset_done, 120)

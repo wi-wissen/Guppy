@@ -15,8 +15,10 @@ import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.desktop.monitors
 import io.github.wi_wissen.goldfish.graph
+import io.github.wi_wissen.goldfish.kiosk.HomeGuard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -36,6 +38,8 @@ class GuppyAccessibilityService : AccessibilityService() {
     private var overlay: ClassroomOverlay? = null
     private val settingsPackage by lazy { graph.catalog.settingsPackage() }
     private var quietUntil = 0L
+    private val homeGuard by lazy { HomeGuard(this, graph) }
+    private var guarding: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     /** A window has changed. */
@@ -50,6 +54,7 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         overlay = overlay ?: ClassroomOverlay(this, graph)
+        guarding = guarding ?: scope.launch { homeGuard.run() }
         current.value = this
     }
 
@@ -59,6 +64,7 @@ class GuppyAccessibilityService : AccessibilityService() {
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         rememberApp(event)
+        homeGuard.onEvent(event)
         val guard = graph.settingsGuard
         if (!guard.isClosed) return
         val isSettings = guard.leadsAway && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&

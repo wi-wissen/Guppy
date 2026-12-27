@@ -29,10 +29,13 @@ data class ScreenRule(
     val asking: Boolean = false,
 ) {
     /** Android's lock task mode must be on. */
-    val pinned: Boolean get() = kiosk != null || held || covered || asking
+    val pinned: Boolean get() = kiosk != null || shut
 
     /** The home screen shows a page that must not be left. */
     val held: Boolean get() = screenLocked || showing
+
+    /** Nothing but this app may be in front. */
+    val shut: Boolean get() = held || covered || asking
 }
 
 /**
@@ -89,6 +92,13 @@ class KioskController(
     @Synchronized
     fun setAsking(asking: Boolean) = update(rule.value.copy(asking = asking))
 
+    /** Ends the lock task mode without the page that began it. Android closes the pages it held. */
+    @Synchronized
+    fun release() {
+        control.setLockTask(emptySet(), 0)
+        update(rule.value)
+    }
+
     /** Ends everything, before the app gives up managing the tablet. */
     @Synchronized
     fun stop() {
@@ -116,7 +126,7 @@ class KioskController(
     private fun update(next: ScreenRule) {
         // This app always stays on the list: Android closes the screens of an app it takes off.
         val packages = next.kiosk.orEmpty() + ownPackage
-        val features = if (next.held || next.covered || next.asking) HELD_FEATURES else KIOSK_FEATURES
+        val features = if (next.shut) HELD_FEATURES else KIOSK_FEATURES
         try {
             control.setLockTask(packages, features)
         } catch (e: RuntimeException) {
