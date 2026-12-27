@@ -1,15 +1,20 @@
 package io.github.wi_wissen.goldfish
 
 import android.app.ActivityManager
+import android.app.DownloadManager
 import android.app.WallpaperManager
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.Uri
 import android.os.SystemClock
 import android.os.Build
+import android.view.inputmethod.InputMethodManager
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
@@ -101,6 +106,15 @@ class E2eReceiver : BroadcastReceiver() {
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()
+            "download" -> graph.context.getSystemService(DownloadManager::class.java)
+                .enqueue(DownloadManager.Request(Uri.parse("http://10.0.2.2:1/")).setTitle(intent.getStringExtra("text")))
+            "copy" -> graph.context.getSystemService(ClipboardManager::class.java)
+                .setPrimaryClip(ClipData.newPlainText(null, intent.getStringExtra("text")))
+            // Android tells it only to the app in front.
+            "clipboard" -> return graph.context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString() ?: "empty"
+            // The language of the keyboard and the one of the tablet.
+            "keyboard" -> return "${graph.context.getSystemService(InputMethodManager::class.java).currentInputMethodSubtype?.run { languageTag.ifEmpty { locale } }} " +
+                graph.context.resources.configuration.locales[0].toLanguageTag()
             "day_before" -> graph.state.sessionBegan = graph.bootCount() to SystemClock.elapsedRealtime() - 86_400_000L
             "crashed_resets" -> { // as if the app had died in every reset since the start
                 graph.state.resetAttempts = ResetAttempts(graph.bootCount(), ResetController.MAX_ATTEMPTS)

@@ -1,5 +1,8 @@
 package io.github.wi_wissen.goldfish
 
+import android.app.AppOpsManager
+import android.os.Environment
+import android.os.Process
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -23,6 +26,7 @@ import io.github.wi_wissen.goldfish.look.Pictures
 import io.github.wi_wissen.goldfish.look.Rgb
 import io.github.wi_wissen.goldfish.look.Wallpapers
 import io.github.wi_wissen.goldfish.look.rgb
+import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.Schemes
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -32,8 +36,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -137,6 +143,23 @@ class LookTest {
     }
 
     private fun file(name: String) = app.server.files["$own/$name"]?.decodeToString()
+
+    @Test
+    fun `after a setup a choice arrives, also if the start screen was open all the time`() {
+        graph.config.fill(ConfigFile.DEVICE to DEVICE_JSON)
+        // The reset looks for the storage, and otherwise waits a while for it.
+        ShadowEnvironment.setExternalStorageState(Environment.MEDIA_MOUNTED)
+        shadowOf(app.getSystemService(AppOpsManager::class.java)).setMode("android:manage_external_storage", Process.myUid(), app.packageName, AppOpsManager.MODE_ALLOWED)
+        graph.state.finished = true
+        graph.afterSetup()
+        val end = System.currentTimeMillis() + 15_000
+        while (graph.state.resetReport == null || graph.reset.status.value is ResetState.Running) {
+            check(System.currentTimeMillis() < end) { "${graph.reset.status.value}" }
+            Thread.sleep(20)
+        }
+        graph.look.change { it.withWallpaper("beach") }
+        assertEquals(Picture.Collection("beach"), graph.look.current.value.picture)
+    }
 
     @Test
     fun `a choice is stored on the own drive and nothing else is lost`() {

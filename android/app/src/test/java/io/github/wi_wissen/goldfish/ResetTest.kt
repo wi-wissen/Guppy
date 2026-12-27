@@ -242,7 +242,7 @@ class ResetTest {
                 return packageName == "good" || packageName == "later" && asked.count { it == "later" } == 2
             }
         }
-        val steps = ResetSteps(device, config::settings, { null }, { listOf("good", "later", "never") }, SharedStorage(folder.root) { true }, { true }, "own")
+        val steps = ResetSteps(device, config::settings, { null }, { listOf("good", "later", "never") }, SharedStorage(folder.root) { true }, { emptyList() }, { true }, "own")
         assertEquals(listOf("never"), steps.clearApps())
         assertEquals(listOf("good", "later", "never", "later", "never", "never"), asked)
     }
@@ -268,7 +268,8 @@ class ResetTest {
         val steps = ResetSteps(
             device, config::settings, { null },
             { listOf("org.example.browser", "org.example.one", "own") },
-            SharedStorage(folder.newFolder("sdcard")) { true }, { true }, "own",
+            SharedStorage(folder.newFolder("sdcard")) { true }, { emptyList() }, { true }, "own",
+            forgetDeleted = { device.calls += "list" }, wakeKeyboard = { device.calls += "keyboard" },
         )
         val report = ResetRunner(steps.all()).run()
         assertEquals(
@@ -277,7 +278,7 @@ class ResetTest {
         )
         assertEquals(listOf("org.example.two"), report.steps.first().failures)
         assertEquals(ResetStepId.entries, report.steps.map { it.step })
-        assertEquals(listOf("wallpaper null", "brightness 60", "volume 30", "wifi School"), device.calls)
+        assertEquals(listOf("list", "wallpaper null", "brightness 60", "volume 30", "wifi School", "keyboard"), device.calls)
     }
 
     private val short = List(8) { 20L }

@@ -70,6 +70,30 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Alle acht Konfigurationsdateien | ✓ | `shared/config-fixtures`, von App, Webseite und Goldfish OS gleich beurteilt |
 | Admin-Passwort nur als Hash, Schulschlüssel verschlüsselt | ✓ | `StoreTest`; nach einer abgebrochenen QR-Einrichtung bleiben beide verschlüsselt liegen, an Strang A gemeldet |
 
+### Was außerhalb der Apps liegen bleibt
+
+Einiges speichert Android nicht in der App, die es anzeigt. Geleert wird nur auf Schülertablets, nie auf Lehrertablets. „Spur“ heißt: `pupil.py` hinterlässt vor
+dem Zurücksetzen etwas und sucht es danach.
+
+| Speicher | Wie geleert | Geprüft |
+| --- | --- | --- |
+| Kontakte, Anrufliste, Kalender, Wörterbuch von Android, gesperrte Nummern | die Daten der App, die ihn führt, werden gelöscht | Spur |
+| Liste der Downloads | ebenso | Spur |
+| Liste der Bilder und Dateien | Guppy trägt aus, was gelöscht ist; Android 11 tut das nicht selbst | Spur |
+| Zuletzt benutzte Ordner im Dateidialog und Zugriffe darauf | der Dateidialog wird geleert | Spur in seinen Daten; einzelne Zugriffe nicht |
+| Erteilte Berechtigungen einer App | gehen mit ihren Daten | Spur: Kamera für Chrome |
+| Zwischenablage | der Startbildschirm leert sie | Spur |
+| Gespeicherte WLANs | alle außer dem der Schule, wenn `network.json` eines nennt; sonst bleiben sie | Spur, nur mit `network.json` |
+| Wecker | gehen mit den Daten der Uhr, wenn sie auf dem Startbildschirm angeboten wird | nein |
+| Mailbox-Nachrichten | liegen bei der Anrufliste | nein |
+| Was die Tastatur gelernt hat | jede eingeschaltete Tastatur wird geleert und öffnet sich einmal hinter der Abdeckung, damit danach niemand wartet; Auswahl und Sprachen bleiben | Spur, mit Googles Tastatur; ihre Sprache danach nur auf Android 16 gemessen, Android 11 nennt sie nicht; Samsungs erst am echten Tablet |
+| **Gekoppelte Bluetooth-Geräte** | **bleiben**, dafür gibt es keinen Schritt | – |
+| **Empfangene SMS** | **bleiben** auf einem Gerät mit SIM-Karte; senden und anrufen sind verboten | Verbot: `run.sh` |
+| Druckaufträge | kein Schritt | nein |
+| Standard-Apps | an Strang A | nein |
+
+Geleert wird bei jedem Zurücksetzen. Weigert sich Android bei einem dieser Speicher, meldet das Tablet es, öffnet aber trotzdem.
+
 ## Web-Installer
 
 | Anforderung | | Beleg oder Grund |

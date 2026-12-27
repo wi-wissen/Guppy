@@ -11,13 +11,24 @@ import io.github.wi_wissen.goldfish.ui.NoticeList
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import io.github.wi_wissen.goldfish.ui.PageProblem
+import io.github.wi_wissen.goldfish.ui.WebAppActions
+import io.github.wi_wissen.goldfish.ui.WebAppScreen
+import io.github.wi_wissen.goldfish.ui.WebAppState
+import io.github.wi_wissen.goldfish.webapp.IconPicture
 import io.github.wi_wissen.goldfish.drives.DriveProblem
 import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.ui.ResetDialog
@@ -370,6 +381,24 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = PORTRAIT)
     fun adminPortrait() = page(AdminSection.DEVICE, "admin-device-portrait")
+
+    private val website = WebAppState("ANTON", IconPicture.rounded(IconPicture.letter("ANTON", "https://anton.app/")).asImageBitmap(), color = 0xFF1E7463.toInt())
+
+    private fun website(name: String, state: WebAppState) = shot(name) {
+        WebAppScreen(state, WebAppActions()) { modifier -> Box(modifier.background(Color.White)) }
+    }
+
+    @Test fun webApp() = website("web-app-splash", website.copy(splash = true))
+    @Test fun webAppPull() = website("web-app-pull", website.copy(pull = 0.7f))
+    @Test @Config(qualifiers = TABLET_DARK) fun webAppFiltered() = website("web-app-filtered-dark", website.copy(problem = PageProblem.FILTERED))
+    @Test @Config(qualifiers = PORTRAIT) fun webAppOffline() = website("web-app-offline-portrait", website.copy(problem = PageProblem.OFFLINE))
+    @Test fun webAppSignIn() = website("web-app-sign-in", website.copy(asking = "plan.schule.example"))
+
+    @Test fun webAppNote() = shot("web-app-note") {
+        val messages = remember { SnackbarHostState() }
+        LaunchedEffect(Unit) { messages.showSnackbar("video.example.org gehört nicht zu ANTON.", duration = SnackbarDuration.Indefinite) }
+        WebAppScreen(website, WebAppActions(), messages) { modifier -> Box(modifier.background(Color.White)) }
+    }
 
     private val said = listOf(
         Notice("a", "org.example.chat", "Klasse 7b", "Anna: Das Arbeitsblatt für morgen liegt in „Meine Dateien“.", 2, listOf(Notice.Action(0, "Gelesen")), opens = true),
