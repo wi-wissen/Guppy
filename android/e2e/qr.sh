@@ -175,10 +175,6 @@ restart() {
     reconnect locked_since_start 60
 }
 booted() { [ "$(sh_ getprop sys.boot_completed)" = 1 ]; }
-restart
-if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
-asks_for_switch "after a restart"
-
 tap "Open setting"
 until_ 20 shows "Guppy: remote control"
 shot qr-3-list
@@ -196,6 +192,7 @@ until_ 20 shows "Allow notification access"
 shot qr-4-access
 sh_ input keyevent BACK; sleep 1
 asks_for_switch "BACK without the second switch"
+# A tablet that looks nearly done must not get past the page. The restart with no switch on is in GuidedSwitchesTest.
 restart
 if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
 asks_for_switch "after a restart with one of two"
