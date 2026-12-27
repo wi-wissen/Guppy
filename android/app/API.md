@@ -81,7 +81,10 @@ out of "Meine Dateien" deletes them too.
 and `…URLAllowlist`. The windows check pages and frames against them at once. A newer WebView obeys them by itself as
 well (seen with 133, not with 83). **Internet block**: a VPN for all apps, so it holds here without more.
 
-**Downloads** go to "Downloads", with the cookies of the server that asked for them and of no other. **Uploads** use Android's
+**Downloads** go to "Downloads", with the cookies of the server that asked for them and of no other. Files a page makes
+itself (`blob:`) are read out of the page piece by piece (`PageFiles`), under the name the page gives them. The web view names
+a save dialog (`showSaveFilePicker`) it does not have, so the window takes it away and pages save in the ordinary way.
+Nothing is saved while Android's file app is suspended, which is so while files are closed. **Uploads** use Android's
 file dialog, which also shows the drives.
 
 **Icons** come once from the website's manifest or touch icon and are decoded in a process without rights
@@ -89,9 +92,9 @@ file dialog, which also shows the drives.
 touch icon, the small ones. Without one the start screen shows a letter on the website's colour. They stay after a reset.
 
 What does not work, so that `"open": "browser"` is better: signing in with Google (Google refuses WebView), passkeys,
-printing, web push, PDFs inside a page (downloaded instead), files a page makes itself (`blob:`) and downloads that answer
+printing, web push, PDFs inside a page (downloaded instead), files made inside a frame of a page and downloads that answer
 a form. Camera, microphone and location are refused on purpose: Guppy manages the tablet and holds no such rights. A photo is taken with the camera app and then
-chosen. For camera, microphone, Google and `blob:` the window says so and offers the browser, but not in the kiosk; about
+chosen. For camera, microphone, Google and such files the window says so and offers the browser, but not in the kiosk; about
 printing, passkeys and web push Android tells an app nothing.
 
 **An old WebView**: Guppy's own rules hold with any version (tested with 83, of 2020). Websites and their security need a
