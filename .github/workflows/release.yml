@@ -26,6 +26,9 @@ jobs:
     name: Build
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read # the rules of the environment
     outputs:
       name: ${{ steps.version.outputs.name }}
       channel: ${{ steps.version.outputs.channel }}
@@ -42,6 +45,18 @@ jobs:
           # Only what was reviewed and tested.
           git merge-base --is-ancestor HEAD origin/main || { echo "::error::$TAG is not on main"; exit 1; }
           [ -s android/signer.sha256 ] || { echo "::error::android/signer.sha256 is missing, see docs/RELEASING.md"; exit 1; }
+      # GitHub creates a missing environment by itself, without any protection.
+      - name: The stable channel needs the maintainer
+        if: steps.version.outputs.channel == 'stable'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/stable" \
+            --jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length') || reviewers=0
+          if ! [ "$reviewers" -gt 0 ]; then
+            echo "::error::The environment \"stable\" has no required reviewer, see docs/RELEASING.md"
+            exit 1
+          fi
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:

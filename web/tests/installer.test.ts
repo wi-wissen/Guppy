@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deviceFile, fileKind, identityFrom, toUtf8, unpack, wallpaperName } from "../src/config/package";
+import { deviceFile, fileKind, identityFrom, openDrives, toUtf8, unpack, wallpaperName } from "../src/config/package";
 import { addEntry, inventoryCsv, nextNumber, parseInventory } from "../src/installer/inventory";
 import { loadApk, loadReleases, looksLikeApk, ReleaseError, sha256 } from "../src/installer/release";
 import { deflateRawSync } from "node:zlib";
@@ -52,6 +52,12 @@ describe("the files of a school", () => {
   });
   it("sends plain UTF-8", () => {
     expect(toUtf8("device.json", Uint8Array.of(0xff, 0xfe, 0x7b, 0, 0x7d, 0))).toEqual(text("{}"));
+  });
+  it("names drives that send the password readable", () => {
+    const drives = '[{"name":"a","url":"dav://x/"},{"name":"b","url":"davs://x/"},{"name":"c","url":"DAV://x/"},{"name":"d","url":"smb://x/y"}]';
+    expect(openDrives(text(`{"version":1,"services":[{"name":"s","drives":${drives}}]}`))).toEqual(["a", "c"]);
+    expect(openDrives(text(`[{"name":"s","drives":${drives}}]`))).toEqual(["a", "c"]);
+    for (const other of ["", "{}", "[1]", '[{"drives":[1,{}]}]', '{"services":{}}']) expect(openDrives(text(other))).toEqual([]);
   });
   it("finds the name of the picture", () => {
     expect(wallpaperName(new Map([["desktop.json", text('{"version":1,"wallpaper":"a.jpg"}')]]))).toBe("a.jpg");
