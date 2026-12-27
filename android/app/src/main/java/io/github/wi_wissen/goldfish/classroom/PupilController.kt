@@ -59,9 +59,13 @@ class PupilController(private val context: Context, private val graph: AppGraph)
         val wanted = settings?.takeIf { graph.state.finished && it.device.role == DeviceRole.PUPIL && key != null }
         val identity = wanted?.let { listOf(it.device, key!!.fingerprint(), it.android, it.netdrives != null) }
         if (identity == running && (identity == null || job?.isActive == true)) return
+        val led = running != null
         stop()
         running = identity
-        if (wanted == null || key == null) return
+        if (wanted == null || key == null) {
+            if (led) letGo()
+            return
+        }
         val config = PupilConfig(
             name = wanted.device.name,
             room = wanted.device.room,
@@ -112,6 +116,17 @@ class PupilController(private val context: Context, private val graph: AppGraph)
         }
         job = null
         running = null
+    }
+
+    /** No teacher reaches this tablet any more, so nobody could lift what the last one has set. */
+    private fun letGo() {
+        val before = ending
+        ending = graph.scope.launch {
+            before?.join()
+            graph.setScreenLocked(false)
+            graph.kiosk.endTemporary()
+            graph.blocks.liftAll()
+        }
     }
 
     private suspend fun run(config: PupilConfig) {
@@ -174,6 +189,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             runCatching { context.unregisterReceiver(screen) }
             if (multicast.isHeld) multicast.release()
             graph.capture.stop()
+            graph.setShowing(false) // the picture of the teacher ends with the connection
             pupil.close()
         }
     }
