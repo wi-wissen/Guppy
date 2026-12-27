@@ -4,15 +4,18 @@ import android.view.KeyEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.IntSize
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.classroom.Block
@@ -27,6 +30,7 @@ import io.github.wi_wissen.goldfish.classroom.Mark
 import io.github.wi_wissen.goldfish.classroom.PictureState
 import io.github.wi_wissen.goldfish.classroom.RemoteView
 import io.github.wi_wissen.goldfish.classroom.RoomSwitch
+import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.Sign
 import io.github.wi_wissen.goldfish.classroom.SwitchState
 import io.github.wi_wissen.goldfish.classroom.TeacherController
@@ -148,6 +152,35 @@ class ClassroomScreenTest {
             listOf("r204-01 WATCH", "room Lock true", "r204-01 CONTROL", "reset [r204-01]", "kiosk null [org.geogebra]"),
             calls,
         )
+    }
+
+    @Test
+    fun `a long press chooses several devices`() {
+        val calls = mutableListOf<String>()
+        val actions = object : ClassroomActions {
+            override fun setDevice(name: String, switch: RoomSwitch, on: Boolean) { calls += "$name $switch $on" }
+            override fun open(name: String, mode: ViewMode) { calls += "$name $mode" }
+            override fun reset(names: Collection<String>?) { calls += "reset $names" }
+            override fun show(mode: ShowMode, names: Collection<String>?) { calls += "show $names" }
+        }
+        compose.setContent { GuppyTheme { ClassroomScreen(room, false, actions, pictureOf = pictureOf) } }
+        compose.onNodeWithText("r204-01").performTouchInput { longClick() }
+        compose.onNodeWithText("r204-02").performClick()
+        compose.onNodeWithText("2 ausgewählt").assertExists()
+        save("teacher-chosen")
+        compose.onNode(hasText("Sperren") and hasClickAction()).performClick()
+        compose.onNodeWithContentDescription("Mehr").performClick()
+        save("teacher-chosen-menu")
+        compose.onNodeWithText("Zurücksetzen").performClick()
+        compose.onNodeWithText("2 Geräte zurücksetzen?").assertExists()
+        compose.onNodeWithText("Abbrechen").performClick()
+        compose.onNodeWithText("2 ausgewählt").assertExists()
+        compose.onNodeWithText("r204-02").performClick()
+        compose.onNodeWithText("1 ausgewählt").assertExists()
+        compose.onNodeWithContentDescription("Auswahl beenden").performClick()
+        compose.onNodeWithText("Klassenraum").assertExists()
+        compose.onNodeWithText("r204-01").performClick()
+        assertEquals("choosing opens nothing", listOf("r204-01 Lock true", "r204-02 Lock true", "r204-01 WATCH"), calls)
     }
 
     @Test

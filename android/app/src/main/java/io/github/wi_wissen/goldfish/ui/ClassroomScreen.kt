@@ -1,10 +1,12 @@
 package io.github.wi_wissen.goldfish.ui
 
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,6 +29,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -35,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
@@ -65,6 +69,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,9 +84,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -127,9 +135,9 @@ private enum class Question(val title: Int, val text: Int, val button: Int, val 
     POWER_OFF(R.string.ask_poweroff, R.string.ask_unsaved, R.string.poweroff, Feature.POWEROFF),
 }
 
-/** What a dialog is about: one device, or null for the whole room. */
-private class Asked(val question: Question, val device: String?)
-private class KioskFor(val device: String?)
+/** What a dialog is about: these devices, or null for the whole room. */
+private class Asked(val question: Question, val names: List<String>?)
+private class KioskFor(val names: List<String>?)
 
 val RoomSwitch.title: Int
     get() = when (this) {
@@ -182,6 +190,10 @@ fun ClassroomScreen(
     var kiosk by remember { mutableStateOf<KioskFor?>(null) }
     var webfilter by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf(false) }
+    // Several tiles at once, by a long press as everywhere on Android. Who has left the room is not among them any more.
+    var marked by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val chosen = state.devices.filter { it.name in marked }
+    BackHandler(chosen.isNotEmpty()) { marked = emptyList() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp
         val panel: @Composable ColumnScope.() -> Unit = {
@@ -190,6 +202,10 @@ fun ClassroomScreen(
         Scaffold(
             snackbarHost = { SnackbarHost(messages) },
             topBar = {
+                if (chosen.isNotEmpty()) {
+                    ChosenBar(chosen, showing, actions, { asked = Asked(it, chosen.names()) }, { kiosk = KioskFor(chosen.names()) }) { marked = emptyList() }
+                    return@Scaffold
+                }
                 TopAppBar(
                     title = { RoomSelect(state, actions::selectRoom) },
                     navigationIcon = {
@@ -221,7 +237,10 @@ fun ClassroomScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         items(state.devices, key = { it.name }) { device ->
-                            DeviceTile(device, pictureOf(device), actions, { asked = Asked(it, device.name) }, { kiosk = KioskFor(device.name) })
+                            DeviceTile(
+                                device, pictureOf(device), actions, { asked = Asked(it, listOf(device.name)) }, { kiosk = KioskFor(listOf(device.name)) },
+                                chosen = if (chosen.isEmpty()) null else device in chosen,
+                            ) { marked = if (device.name in marked) marked - device.name else marked + device.name }
                         }
                     }
                 }
@@ -244,11 +263,17 @@ fun ClassroomScreen(
             }
         }
     }
-    asked?.let { AskDialog(it, actions) { asked = null } }
+    asked?.let { question ->
+        AskDialog(question, actions) { done ->
+            asked = null
+            if (done) marked = emptyList()
+        }
+    }
     kiosk?.let { target ->
-        val devices = state.devices.filter { target.device == null || it.name == target.device }
+        val devices = state.devices.filter { target.names == null || it.name in target.names }
         KioskDialog(devices.flatMap { it.kioskApps }.distinctBy { it.packageName }.sortedBy { it.label }, { kiosk = null }) {
-            actions.kiosk(target.device?.let(::listOf), it)
+            actions.kiosk(target.names, it)
+            marked = emptyList()
             kiosk = null
         }
     }
@@ -265,7 +290,7 @@ private fun RoomSelect(state: ClassroomState, onSelect: (String) -> Unit) {
                 Text(stringResource(R.string.room_name, state.room))
                 Icon(Icons.Filled.ArrowDropDown, null)
             }
-            DropdownMenu(open, { open = false }) {
+            DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) {
                 (state.rooms + state.room).distinct().sorted().forEach { room ->
                     DropdownMenuItem({ Text(stringResource(R.string.room_name, room)) }, { open = false; onSelect(room) })
                 }
@@ -304,14 +329,28 @@ private fun DeviceTile(
     actions: ClassroomActions,
     ask: (Question) -> Unit,
     kiosk: () -> Unit,
+    /** Null: nobody is choosing. */
+    chosen: Boolean?,
+    choose: () -> Unit,
 ) {
     val connected = device.connection == Connection.CONNECTED
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(16.dp),
-        border = if (device.mark != null) BorderStroke(3.dp, Brand.Orange) else null,
+        border = when {
+            chosen == true -> BorderStroke(4.dp, MaterialTheme.colorScheme.primary)
+            device.mark != null -> BorderStroke(3.dp, Brand.Orange)
+            else -> null
+        },
     ) {
-        Column(Modifier.clickable(enabled = connected, role = Role.Button) { actions.open(device.name, ViewMode.WATCH) }) {
+        val touch = if (chosen == null) {
+            Modifier.combinedClickable(role = Role.Button, onLongClickLabel = stringResource(R.string.choose), onLongClick = choose) {
+                if (connected) actions.open(device.name, ViewMode.WATCH)
+            }
+        } else {
+            Modifier.toggleable(chosen, role = Role.Checkbox) { choose() }
+        }
+        Column(touch) {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 10).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                 if (picture != null && connected) Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                 device.stateText(picture != null)?.let {
@@ -327,6 +366,13 @@ private fun DeviceTile(
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.labelMedium,
                         )
+                    }
+                }
+                if (chosen == true) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.onPrimary)
+                        }
                     }
                 }
                 device.sign?.let { sign ->
@@ -363,21 +409,21 @@ private fun DeviceTile(
                     }
                 }
                 if (device.locked) Icon(Icons.Filled.Lock, stringResource(R.string.device_locked), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
-                DeviceMenu(device, actions, ask, kiosk)
+                if (chosen == null) DeviceMenu(device, actions, ask, kiosk, choose) else Box(Modifier.size(48.dp))
             }
         }
     }
 }
 
 @Composable
-private fun DeviceMenu(device: ClassroomDevice, actions: ClassroomActions, ask: (Question) -> Unit, kiosk: () -> Unit) {
+private fun DeviceMenu(device: ClassroomDevice, actions: ClassroomActions, ask: (Question) -> Unit, kiosk: () -> Unit, choose: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val connected = device.connection == Connection.CONNECTED
     val one = listOf(device.name)
     Box {
         val more = stringResource(R.string.more)
         IconButton({ open = true }, Modifier.semantics { contentDescription = more }) { Icon(Icons.Filled.MoreVert, null) }
-        DropdownMenu(open, { open = false }) {
+        DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) {
             @Composable
             fun item(text: Int, checked: Boolean? = null, action: () -> Unit) = DropdownMenuItem(
                 { Text(stringResource(text)) },
@@ -403,8 +449,64 @@ private fun DeviceMenu(device: ClassroomDevice, actions: ClassroomActions, ask: 
                 Question.entries.filter { it.feature in device.features }.forEach { question -> item(question.button) { ask(question) } }
             }
             if (device.canWake) item(R.string.wake) { actions.wake(one) }
+            item(R.string.choose, action = choose)
         }
     }
+}
+
+private fun List<ClassroomDevice>.names() = map { it.name }
+
+/** What can be done with several devices. A block is on when all of them have it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChosenBar(chosen: List<ClassroomDevice>, showing: Boolean, actions: ClassroomActions, ask: (Question) -> Unit, kiosk: () -> Unit, end: () -> Unit) {
+    val there = chosen.filter { it.connection == Connection.CONNECTED }
+    val names = chosen.names()
+    fun able(feature: Feature) = there.filter { feature in it.features }
+    TopAppBar(
+        title = { Text(pluralStringResource(R.plurals.chosen, chosen.size, chosen.size), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
+        navigationIcon = {
+            val label = stringResource(R.string.choose_end)
+            IconButton(end, Modifier.semantics { contentDescription = label }) { Icon(Icons.Filled.Close, null) }
+        },
+        actions = {
+            val lockable = able(Feature.LOCK)
+            if (lockable.isNotEmpty()) {
+                val locked = lockable.all { it.locked }
+                TextButton({ lockable.forEach { actions.setDevice(it.name, RoomSwitch.Lock, !locked) } }) { Text(stringResource(if (locked) R.string.unlock else R.string.lock)) }
+            }
+            if (!showing && there.isNotEmpty()) {
+                TextButton({ actions.show(ShowMode.FULLSCREEN, there.names()); end() }) { Text(stringResource(R.string.show_start)) }
+            }
+            var open by remember { mutableStateOf(false) }
+            Box {
+                val more = stringResource(R.string.more)
+                IconButton({ open = true }, Modifier.semantics { contentDescription = more }) { Icon(Icons.Filled.MoreVert, null) }
+                DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) {
+                    @Composable
+                    fun item(text: Int, checked: Boolean? = null, action: () -> Unit) = DropdownMenuItem(
+                        { Text(stringResource(text)) },
+                        { open = false; action() },
+                        trailingIcon = checked?.let { { Checkbox(it, null) } },
+                    )
+                    Block.entries.map { RoomSwitch.Blocked(it) }.forEach { switch ->
+                        val devices = able(switch.offeredWith)
+                        if (devices.isEmpty()) return@forEach
+                        val on = devices.all { switch.block in it.blocks }
+                        item(switch.block.text(), on) { devices.forEach { actions.setDevice(it.name, switch, !on) } }
+                    }
+                    if (there.isNotEmpty()) HorizontalDivider()
+                    if (able(Feature.KIOSK).isNotEmpty()) {
+                        if (there.any { it.kiosk.isNotEmpty() }) item(R.string.kiosk_end) { actions.kiosk(names, emptyList()) } else item(R.string.kiosk_one, action = kiosk)
+                    }
+                    if (chosen.any { it.sign != null }) item(R.string.signs_clear) { actions.clearSigns(names) }
+                    Question.entries.filter { able(it.feature).isNotEmpty() }.forEach { question -> item(question.button) { ask(question) } }
+                    if (chosen.any { it.canWake }) item(R.string.wake) { actions.wake(chosen.filter { it.canWake }.names()) }
+                }
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    )
 }
 
 /** "Alle Geräte", in the order of Goldfish OS. */
@@ -491,11 +593,12 @@ private fun PanelButton(text: Int, enabled: Boolean = true, danger: Boolean = fa
 }
 
 @Composable
-private fun AskDialog(asked: Asked, actions: ClassroomActions, close: () -> Unit) {
-    val names = asked.device?.let(::listOf)
+private fun AskDialog(asked: Asked, actions: ClassroomActions, close: (done: Boolean) -> Unit) {
+    val names = asked.names
+    val whom = names?.let { it.singleOrNull() ?: pluralStringResource(R.plurals.some_devices, it.size, it.size) } ?: stringResource(R.string.all_devices)
     AlertDialog(
-        onDismissRequest = close,
-        title = { Text(stringResource(asked.question.title, asked.device ?: stringResource(R.string.all_devices))) },
+        onDismissRequest = { close(false) },
+        title = { Text(stringResource(asked.question.title, whom)) },
         text = { Text(stringResource(asked.question.text)) },
         confirmButton = {
             Button({
@@ -504,10 +607,10 @@ private fun AskDialog(asked: Asked, actions: ClassroomActions, close: () -> Unit
                     Question.RESET -> actions.reset(names)
                     Question.POWER_OFF -> actions.powerOff(names)
                 }
-                close()
+                close(true)
             }) { Text(stringResource(asked.question.button)) }
         },
-        dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton({ close(false) }) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

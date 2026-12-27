@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -166,7 +167,7 @@ private fun Entries(state: SettingsState, open: SettingsSection?, modifier: Modi
                         ),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                         leadingContent = {
-                            Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.primaryContainer, CookieShape(lobes = 8)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
                                 Icon(painterResource(section.icon), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                             }
                         },

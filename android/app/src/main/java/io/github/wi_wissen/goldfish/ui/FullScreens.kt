@@ -38,7 +38,7 @@ import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.reset.ResetStepId
 
 @Composable
-private fun FullScreen(@DrawableRes picture: Int, title: String, text: String, below: @Composable ColumnScope.() -> Unit = {}) = AlwaysDark {
+private fun FullScreen(@DrawableRes picture: Int, title: String, text: String, above: @Composable ColumnScope.() -> Unit = {}, below: @Composable ColumnScope.() -> Unit = {}) = AlwaysDark {
     val colors = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize().background(colors.surface), contentAlignment = Alignment.Center) {
         Column(
@@ -46,6 +46,7 @@ private fun FullScreen(@DrawableRes picture: Int, title: String, text: String, b
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            above()
             Box(Modifier.size(208.dp).background(colors.secondaryContainer, CookieShape(lobes = 12, depth = 0.045f)), contentAlignment = Alignment.Center) {
                 Image(painterResource(picture), null, Modifier.size(136.dp))
             }
@@ -83,9 +84,17 @@ fun CoverScreen(state: ResetState.Running) {
     }
 }
 
+/** With the time on top, as on Android's own lock screen. */
 @Composable
-fun LockScreen() {
-    FullScreen(R.drawable.mark_dark, stringResource(R.string.lock_title), stringResource(R.string.lock_text)) {
+fun LockScreen(now: Pair<String, String> = rememberNow()) {
+    val (time, date) = now
+    val clock: @Composable ColumnScope.() -> Unit = {
+        Column(Modifier.padding(bottom = 16.dp).semantics(mergeDescendants = true) { }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(time, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.displayLargeEmphasized)
+            Text(date, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleLarge)
+        }
+    }
+    FullScreen(R.drawable.mark_dark, stringResource(R.string.lock_title), stringResource(R.string.lock_text), clock) {
         Icon(Icons.Filled.Lock, null, Modifier.padding(top = 8.dp).size(40.dp), tint = MaterialTheme.colorScheme.primary)
     }
 }
