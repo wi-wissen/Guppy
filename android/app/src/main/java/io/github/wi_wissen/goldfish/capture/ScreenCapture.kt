@@ -66,7 +66,8 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
     internal val minimumMs: Long get() = uses.values.minOfOrNull { it.everyMs } ?: 200
 
     @Volatile
-    private var last: Frame? = null
+    internal var last: Frame? = null
+        private set
 
     /** How many pictures Android has sent since the app started, to tell on which side a still picture hangs. */
     @Volatile
