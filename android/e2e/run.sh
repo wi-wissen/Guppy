@@ -317,15 +317,46 @@ all_apps() { words | grep -q 'Search apps'; }
 no_panel() { ! own_panel; }
 no_all_apps() { ! all_apps; }
 do_ desktop --ez on false >/dev/null; sleep 2; picture home 0 0 1000 1000 1100
+sh_ dumpsys window windows | grep -E 'Window #' | head -8
+said_() { sh_ logcat -d -v time -s Guppy:I | grep -a strip | tail -25 | cut -c1-140; sh_ logcat -c; }
+said_
+for way in "1900 3 1900 900 300" "1900 3 1900 900 900" "1900 20 1900 900 300" "1900 60 1900 900 300"; do
+  sh_ input swipe $way; sleep 3; own_panel && echo "note  $way opens" || echo "note  $way does not"; said_; sh_ dumpsys input | grep -iE 'pilfer' | head -3
+  sh_ input keyevent HOME; sleep 2
+done
 sh_ input swipe 1900 3 1900 900 300
 check "a swipe from the edge opens Guppy's quick settings" until_ 10 own_panel
 picture quick 0 0 1000 1000 1100; sh_ input keyevent HOME; check "home closes them" until_ 10 no_panel
 sh_ input tap 1900 10; check "a touch on the status bar opens them too" until_ 10 own_panel
 sh_ input keyevent BACK; check "back closes them" until_ 10 no_panel
 sh_ input swipe 1280 700 1280 200 300; check "a swipe up shows all apps" until_ 10 all_apps
+<<<<<<< HEAD
 picture allapps 0 0 1000 1000 1100; sh_ input keyevent HOME; check "home closes them" until_ 10 no_all_apps
 do_ desktop --ez on true >/dev/null; sleep 1
 sh_ am start -n $APP/.SettingsActivity >/dev/null; sleep 3; picture controls 0 0 1000 1000 1100
+=======
+shot 03-all-apps; sh_ input keyevent HOME; check "home closes them" until_ 10 no_all_apps
+# The strip that catches these touches lies nowhere but over the start screen.
+strip() { [ "$(sh_ dumpsys window windows | grep -cE 'Window #[0-9]+ .*Guppy top')" = "$1" ]; }
+check "one strip lies over the start screen" until_ 10 strip 1
+sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null; until_ 20 on_top "$VICTIM"
+check "none over another app" until_ 5 strip 0
+sh_ input keyevent HOME; check "it is back" until_ 10 strip 1
+sh_ input keyevent --longpress POWER; sleep 2
+check "none under Android's power menu" until_ 5 strip 0
+sh_ input keyevent BACK; sleep 1; sh_ input keyevent HOME
+do_ lock >/dev/null; until_ 20 on_top HomeActivity; check "none over the lock page" until_ 10 strip 0
+do_ unlock >/dev/null; check "it is back after the lock page" until_ 15 strip 1
+do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null; check "none in the kiosk" until_ 15 strip 0
+do_ kiosk_end >/dev/null; check "it is back after the kiosk" until_ 15 strip 1
+crash; check "the start screen comes back after a crash" until_ 60 again
+do_ desktop --ez on false >/dev/null; check "and one strip with it" until_ 15 strip 1
+do_ quick_settings --es value open --es package "$VICTIM" >/dev/null
+check "none where Android's bar is open" until_ 15 strip 0
+do_ quick_settings --es value closed --es package "$VICTIM" >/dev/null; sleep 1
+do_ desktop --ez on true >/dev/null; sleep 1; check "none in the desktop mode" until_ 10 strip 0
+sh_ am start -n $APP/.SettingsActivity >/dev/null; sleep 3; shot 03-controls
+>>>>>>> claude/look-home-preview
 before=$(sh_ settings get system screen_brightness)
 check "a pupil may change the brightness" tap_desc 'Helligkeit|Brightness'
 sleep 1; hasnot "and it changes" "$(sh_ settings get system screen_brightness)" "^$before\$"

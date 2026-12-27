@@ -20,6 +20,7 @@ class TopStrip(private val service: AccessibilityService) {
     @SuppressLint("ClickableViewAccessibility") // TalkBack reads the clock below; the same controls are in "Einstellungen"
     fun show(height: Int, touched: () -> Unit) {
         hide()
+        Log.i("Guppy", "strip of $height")
         if (height <= 0) return
         val far = 24 * service.resources.displayMetrics.density
         var start = 0f
@@ -27,6 +28,7 @@ class TopStrip(private val service: AccessibilityService) {
         val strip = View(service)
         strip.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         strip.setOnTouchListener { _, event ->
+            Log.i("Guppy", "strip ${MotionEvent.actionToString(event.actionMasked)} ${event.rawY} $start $waiting")
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     start = event.rawY
