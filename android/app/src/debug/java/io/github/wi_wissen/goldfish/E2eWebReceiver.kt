@@ -6,9 +6,11 @@ import android.content.Intent
 import android.graphics.Rect
 import android.util.Base64
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.classroom.WebfilterSettings
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,8 +25,16 @@ class E2eWebReceiver : BroadcastReceiver() {
             return pending.finish()
         }
         if (intent.hasExtra("read")) {
-            pending.setResult(1, Base64.encodeToString(read().toString().toByteArray(), Base64.NO_WRAP), null)
-            return pending.finish()
+            graph.scope.launch(Dispatchers.IO) {
+                val answer = try {
+                    read().toString()
+                } catch (e: Exception) {
+                    JSONObject().put("error", "$e").toString()
+                }
+                pending.setResult(1, Base64.encodeToString(answer.toByteArray(), Base64.NO_WRAP), null)
+                pending.finish()
+            }
+            return
         }
         graph.scope.launch {
             val block = Block.entries.first { it.id == intent.getStringExtra("block") }
@@ -40,19 +50,27 @@ class E2eWebReceiver : BroadcastReceiver() {
      * What an accessibility service finds on the screen. "uiautomator dump" ends the other services for every look, and
      * WebView then has no texts ready.
      */
-    private fun read(): JSONArray {
+    private fun read(): JSONObject {
         val found = JSONArray()
         fun add(node: AccessibilityNodeInfo?, depth: Int) {
-            if (node == null || depth > 60 || found.length() > 1500 || !node.isVisibleToUser) return
+            if (node == null || depth > 60 || found.length() > 1500) return
             val place = Rect().also(node::getBoundsInScreen)
-            found.put(
+            if (!place.isEmpty && node.isVisibleToUser) found.put(
                 JSONObject().put("text", node.text?.toString().orEmpty()).put("content-desc", node.contentDescription?.toString().orEmpty())
                     .put("clickable", node.isClickable.toString()).put("checked", "false")
                     .put("bounds", "[${place.left},${place.top}][${place.right},${place.bottom}]"),
             )
             for (at in 0 until node.childCount) add(node.getChild(at), depth + 1)
         }
-        add(GuppyAccessibilityService.instance.value?.rootInActiveWindow, 0)
-        return found
+        val service = GuppyAccessibilityService.instance.value ?: error("no service")
+        val seen = JSONArray()
+        for (window in service.windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }) {
+            val before = found.length()
+            val root = window.root
+            // The window in front covers the others.
+            if (window.isActive || window.isFocused) add(root, 0)
+            seen.put("${window.title} layer=${window.layer} active=${window.isActive} focused=${window.isFocused} root=${root?.packageName} nodes=${found.length() - before}")
+        }
+        return JSONObject().put("nodes", found).put("windows", seen)
     }
 }

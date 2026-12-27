@@ -33,11 +33,16 @@ asked = []       # (host, method, path, cookie, body)
 lock = threading.Lock()
 
 
+looked = {}      # the last look, with what it says about the windows
+
+
 def nodes():
     """The screen as an accessibility service reads it, such as TalkBack: this also proves that WebView tells it."""
     text = shell(f"am broadcast -n {APP}/.E2eWebReceiver --ez read true")
     found = re.search(r'data="([^"]*)"', text)
-    return [Node(it) for it in json.loads(base64.b64decode(found.group(1)))] if found else []
+    global looked
+    looked = json.loads(base64.b64decode(found.group(1))) if found else {"error": text}
+    return [Node(it) for it in looked.get("nodes", [])]
 
 
 tablet.nodes = nodes
@@ -242,7 +247,7 @@ say("A window of its own")
 main = pid()
 check("a tap opens it", open_start(), shell("dumpsys activity activities | grep ResumedActivity"))
 check("the page is loaded", arrives("/start"), asked)
-if not check("and shown", sees("Inside", seconds=30), said()):
+if not check("and shown", sees("Inside", seconds=30), str(looked)):
     end()  # nothing below could work
 look("webapps-window")
 check("the status bar has the colour of the website", close(Picture().at(5, 5), (0x20, 0x40, 0x60), 12), Picture().at(5, 5))
