@@ -56,7 +56,7 @@ import kotlin.random.Random
 class UpdaterTest {
     @get:Rule val folder = TemporaryFolder()
 
-    /** The "APK" is a line: package, version, signer. */
+    /** The "APK" is a line: package, version, signer, processors. */
     private class FakePackages : Packages {
         val present = mutableMapOf<String, PackageFacts>()
         val installs = mutableListOf<String>()
@@ -64,7 +64,7 @@ class UpdaterTest {
         override fun installed(packageName: String) = present[packageName]
         override fun inspect(apk: File): PackageFacts? {
             val parts = apk.readText().split(' ')
-            return if (parts.size == 3) PackageFacts(parts[0], parts[1].toLong(), parts[1], setOf(parts[2])) else null
+            return if (parts.size >= 3) PackageFacts(parts[0], parts[1].toLong(), parts[1], setOf(parts[2]), parts.drop(3).toSet()) else null
         }
         override suspend fun install(apk: File, facts: PackageFacts) {
             if (refuse) throw InstallException(1)
@@ -104,7 +104,7 @@ class UpdaterTest {
         config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to """{"version": 1, "apps": [$android]}""")
         return AppUpdater(
             packages, web, {}, folder.root.resolve("apk"), config::settings, "own", 5, "https://example.org/guppy",
-            FDroid(web, listOf("arm64-v8a")), Random(1),
+            FDroid(web, listOf("arm64-v8a")), Random(1), onInstalled = { told++ }, abis = listOf("arm64-v8a"),
         )
     }
 
@@ -133,7 +133,7 @@ class UpdaterTest {
         val school = SchoolDownloads(web, { network })
         return AppUpdater(
             packages, school, gate, folder.root.resolve("apk"), config::settings, "own", 5, "https://example.org/guppy",
-            FDroid(school, listOf("arm64-v8a")), Random(1), school = school,
+            FDroid(school, listOf("arm64-v8a")), Random(1), school = school, abis = listOf("arm64-v8a"),
         )
     }
 
@@ -170,6 +170,17 @@ class UpdaterTest {
             assertEquals(wrong, 1L, packages.present["org.example.app"]?.versionCode)
             assertEquals(wrong, listOf(url), web.loaded)
         }
+    }
+
+    @Test
+    fun `a file for other processors is not loaded from the internet once more`() = runTest {
+        web.files[url] = "org.example.app 1 $SIGNER armeabi-v7a x86"
+        val updater = throughCache(listed, FakeCache(web.files.toMutableMap()))
+        repeat(2) {
+            updater.run()
+            assertEquals(AppResult.WRONG_PROCESSOR, updater.result())
+        }
+        assertTrue(web.loaded.isEmpty())
     }
 
     @Test
@@ -342,6 +353,7 @@ class UpdaterTest {
         assertTrue(said.getBoolean("desktop_mode"))
     }
 
+    private var told = 0
     private val listed = """{"package": "org.example.app", "source": "$url", "signer": "$SIGNER"}"""
     private fun AppUpdater.result(name: String = "org.example.app") = status.value.results[name]
 
@@ -359,6 +371,21 @@ class UpdaterTest {
         assertEquals(listOf("org.example.app 1", "org.example.app 2"), packages.installs)
         assertFalse(updater.status.value.running)
         assertTrue("no APK left", folder.root.resolve("apk").listFiles()!!.none { it.name.endsWith(".apk") })
+    }
+
+    @Test
+    fun `a file for other processors is refused, and loaded again only when it changes`() = runTest {
+        val updater = updater(listed)
+        web.files[url] = "org.example.app 1 $SIGNER armeabi-v7a x86"
+        repeat(2) {
+            updater.run()
+            assertEquals(AppResult.WRONG_PROCESSOR, updater.result())
+        }
+        assertEquals(listOf(1, 0, 0), listOf(web.loaded.size, packages.installs.size, told))
+        web.files[url] = "org.example.app 1 $SIGNER armeabi-v7a arm64-v8a"
+        updater.run()
+        assertEquals(AppResult.UPDATED, updater.result())
+        assertEquals("the rest of the app hears of it", 1, told)
     }
 
     @Test

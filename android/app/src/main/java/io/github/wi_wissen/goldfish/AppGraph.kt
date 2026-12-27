@@ -15,6 +15,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.Display
 import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
+import io.github.wi_wissen.goldfish.admin.AppSettings
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
@@ -96,7 +97,8 @@ class AppGraph(
         catalog.isInstalled(it)
     }
 
-    val blocks = Blocks(control, state, ::bootCount, catalog::browsers, context.packageName, scope)
+    val appSettings = AppSettings(control, state, { config.settings()?.android?.apps.orEmpty() }, catalog::isInstalled)
+    val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
 
     private val resetSteps = ResetSteps(
         control = control,
@@ -144,6 +146,10 @@ class AppGraph(
         updateBase = BuildConfig.UPDATE_BASE,
         channel = { server.channel },
         school = downloads,
+        onInstalled = {
+            appSettings.apply()
+            blocks.onInstalled()
+        },
     )
     val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
@@ -202,6 +208,7 @@ class AppGraph(
         val settings = config.settings() ?: return
         policies.apply(settings)
         BuildHooks.onUsbLocked(this)
+        appSettings.apply()
         kiosk.setPermanent(settings.android.kiosk)
         pupil.refresh()
         desktop.refresh()
@@ -216,6 +223,7 @@ class AppGraph(
             val settings = config.settings() ?: return@launch
             policies.apply(settings, lockUsb = false) // from here on this app is the home screen
             showHome()
+            appSettings.apply()
             kiosk.setPermanent(settings.android.kiosk)
             reset.start()
             delay(USB_LOCK_DELAY_MS) // the installer still has to read the answer
@@ -252,6 +260,7 @@ class AppGraph(
         teacher.end()
         files.end()
         blocks.liftAll()
+        appSettings.clear()
         kiosk.stop()
         reset.forget()
         policies.removeManagement()

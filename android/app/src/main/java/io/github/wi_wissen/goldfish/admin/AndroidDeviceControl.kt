@@ -16,6 +16,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.Uri
 import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -326,6 +327,23 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
             }
         }
         dpm.setApplicationRestrictions(admin, packageName, bundle)
+        val kept = dpm.getApplicationRestrictions(admin, packageName).keySet()
+        check(kept == values.keys) { "not kept" }
+    }
+
+    override fun setAsBrowser(packageName: String, active: Boolean) {
+        dpm.clearPackagePersistentPreferredActivities(admin, packageName)
+        if (!active) return
+        // Links on pages and in other apps come with the category BROWSABLE, others without.
+        val page = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(packageName)
+        val target = context.packageManager.resolveActivity(page, 0)?.activityInfo ?: return
+        val filter = IntentFilter(Intent.ACTION_VIEW).apply {
+            addCategory(Intent.CATEGORY_DEFAULT)
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            addDataScheme("http")
+            addDataScheme("https")
+        }
+        dpm.addPersistentPreferredActivity(admin, filter, ComponentName(target.packageName, target.name))
     }
 
     override fun setUsbDebugging(active: Boolean) {
