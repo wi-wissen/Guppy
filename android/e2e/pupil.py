@@ -85,7 +85,7 @@ STORES = {
     "contacts": ("content insert --uri content://com.android.contacts/raw_contacts --bind sync1:s:" + MARK,
                  "content query --uri content://com.android.contacts/raw_contacts --projection sync1"),
     "the call list": (f"content insert --uri content://call_log/calls --bind number:s:5550199 --bind name:s:{MARK} --bind type:i:2 --bind date:l:1",
-                      "content query --uri content://call_log/calls --projection name"),
+                      "content query --uri content://call_log/calls --projection name:number"),
     "the calendar": (f"content insert --uri '{CALENDAR}?caller_is_syncadapter=true&account_name={MARK}&account_type=LOCAL' --bind account_name:s:{MARK} "
                      f"--bind account_type:s:LOCAL --bind name:s:{MARK} --bind calendar_displayName:s:{MARK} --bind ownerAccount:s:{MARK} "
                      "--bind calendar_access_level:i:700 --bind visible:i:1 --bind sync_events:i:1",
@@ -104,7 +104,7 @@ STORES = {
 def finds(store):
     """Whether the trace is there, and what the store says."""
     said = shell(STORES[store][1])
-    return MARK in said or "5550198" in said, said
+    return any(it in said for it in (MARK, "5550198", "5550199")), said
 
 
 def keyboard_shown():
@@ -157,6 +157,13 @@ left = []
 for store, (leave, look) in STORES.items():
     answer = leave() if callable(leave) else shell(leave)
     there, said_ = finds(store)
+    if not there and store == "the call list":  # Android 11 took the entry without a word, but did not keep it
+        adb("emu", "gsm", "call", "5550199")
+        time.sleep(5)
+        adb("emu", "gsm", "cancel", "5550199")
+        until(lambda: finds(store)[0], 15)
+        there, said_ = finds(store)
+        shell("input keyevent HOME")
     if there:
         left.append(store)
     elif "Could not find provider" in said_ or "No result" not in said_ and "Error" in said_:

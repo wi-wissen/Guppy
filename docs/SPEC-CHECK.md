@@ -79,7 +79,7 @@ dem Zurücksetzen etwas und sucht es danach.
 | --- | --- | --- |
 | Kontakte, Anrufliste, Kalender, Wörterbuch von Android, gesperrte Nummern | die Daten der App, die ihn führt, werden gelöscht | Spur |
 | Liste der Downloads | ebenso | Spur |
-| Liste der Bilder und Dateien | Android trägt gelöschte Dateien aus | Spur |
+| Liste der Bilder und Dateien | Guppy trägt aus, was gelöscht ist; Android 11 tut das nicht selbst | Spur |
 | Zuletzt benutzte Ordner im Dateidialog und Zugriffe darauf | der Dateidialog wird geleert | Spur in seinen Daten; einzelne Zugriffe nicht |
 | Erteilte Berechtigungen einer App | gehen mit ihren Daten | Spur: Kamera für Chrome |
 | Zwischenablage | der Startbildschirm leert sie | Spur |

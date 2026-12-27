@@ -39,6 +39,7 @@ import io.github.wi_wissen.goldfish.drives.DriveFactory
 import io.github.wi_wissen.goldfish.files.FilesController
 import io.github.wi_wissen.goldfish.files.Wallpapers
 import io.github.wi_wissen.goldfish.kiosk.KioskController
+import io.github.wi_wissen.goldfish.reset.MediaList
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -170,6 +171,7 @@ class AppGraph(
         },
         removeScreenLock = policies::removeScreenLock,
         ownPackage = context.packageName,
+        forgetDeleted = MediaList(context)::forgetDeleted,
         wakeKeyboard = {
             if (isPupil() && catalog.keyboards().isNotEmpty() && catalog.showsKeyboard()) {
                 keyboardAwake.value = false

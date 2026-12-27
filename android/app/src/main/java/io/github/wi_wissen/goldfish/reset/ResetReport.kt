@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-enum class ResetStepId { APPS, STORAGE, SCREEN_LOCK, WALLPAPER, BRIGHTNESS, VOLUME, WIFI, KEYBOARD }
+enum class ResetStepId { APPS, STORAGE, MEDIA_LIST, SCREEN_LOCK, WALLPAPER, BRIGHTNESS, VOLUME, WIFI, KEYBOARD }
 
 /** [failures] names packages, folders or a short reason, never contents of the configuration. */
 data class StepResult(val step: ResetStepId, val failures: List<String> = emptyList()) {

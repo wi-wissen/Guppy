@@ -37,6 +37,8 @@ class ResetSteps(
     private val storage: SharedStorage,
     private val removeScreenLock: () -> Boolean,
     private val ownPackage: String,
+    /** Android's list of pictures and files forgets what was deleted. */
+    private val forgetDeleted: () -> Unit = {},
     /** Returns when the emptied keyboard has started, or after a while. */
     private val wakeKeyboard: suspend () -> Unit = {},
 ) {
@@ -50,6 +52,7 @@ class ResetSteps(
     fun all(): List<ResetStep> = listOf(
         ResetStep(ResetStepId.APPS, 5 * 60_000L) { clearApps() },
         ResetStep(ResetStepId.STORAGE, 5 * 60_000L) { storage.empty() },
+        ResetStep(ResetStepId.MEDIA_LIST, 60_000L) { off(forgetDeleted) },
         ResetStep(ResetStepId.SCREEN_LOCK, 20_000L) { if (removeScreenLock()) emptyList() else listOf("refused") },
         ResetStep(ResetStepId.WALLPAPER, 30_000L) { off { control.setWallpaper(wallpaper()) } },
         ResetStep(ResetStepId.BRIGHTNESS, 10_000L) { off { control.setBrightness(SchoolDefaults.BRIGHTNESS_PERCENT) } },
