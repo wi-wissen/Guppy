@@ -54,11 +54,13 @@ import io.github.wi_wissen.goldfish.notices.Notices
 import io.github.wi_wissen.goldfish.reset.NewDay
 import io.github.wi_wissen.goldfish.reset.NewDayReceiver
 import io.github.wi_wissen.goldfish.look.LookController
+import io.github.wi_wissen.goldfish.network.SchoolSockets
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.reset.ResetSteps
 import io.github.wi_wissen.goldfish.reset.SharedStorage
+import io.github.wi_wissen.goldfish.server.Connections
 import io.github.wi_wissen.goldfish.server.ServerController
 import io.github.wi_wissen.goldfish.setup.FinishReceiver
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
@@ -304,6 +306,10 @@ class AppGraph(
     val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
     val desktop = DesktopController(context, this)
+
+    /** For everything that goes to a computer of the school. */
+    val schoolSockets = SchoolSockets(context)
+    val schoolConnections = Connections(schoolSockets, schoolSockets::lookup)
     val teacher = TeacherController(context, this)
     val server = ServerController(context, this)
     val files = drives?.let { FilesController(context, this, it) } ?: FilesController(context, this)

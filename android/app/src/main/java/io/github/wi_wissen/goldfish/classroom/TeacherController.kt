@@ -79,6 +79,7 @@ class TeacherController(private val context: Context, private val graph: AppGrap
                 known = known(prefs.getString("known", null)),
             ),
             AndroidJpeg,
+            graph.schoolSockets,
         )
         multicast.acquire()
         classroom.start()

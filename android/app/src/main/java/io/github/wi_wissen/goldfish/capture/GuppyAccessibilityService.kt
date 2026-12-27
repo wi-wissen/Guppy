@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -187,9 +186,11 @@ class GuppyAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    /** One picture of the screen, null if Android refuses. At most one a second. */
-    suspend fun takePicture(display: Int = Display.DEFAULT_DISPLAY): Frame? = suspendCancellableCoroutine { continuation ->
-        val waiting = Handover(continuation)
+    /**
+     * One picture of the screen, null if Android refuses. At most one a second. When a monitor is unplugged in this
+     * moment, Android may never answer; a teacher would then see the monitor's last picture for good.
+     */
+    suspend fun takePicture(display: Int = Display.DEFAULT_DISPLAY): Frame? = handedOver(ANSWER_MS) { waiting ->
         takeScreenshot(
             display,
             { it.run() },
@@ -226,6 +227,7 @@ class GuppyAccessibilityService : AccessibilityService() {
     companion object {
         private const val QUIET_MS = 400L
         private const val UNWANTED_MS = 5_000L
+        private const val ANSWER_MS = 3_000L // a picture takes some tenths of a second
         private const val TRIES = 10
         private const val SOON_MS = 500L
         private const val PATIENT_MS = 6_000L // longer than Android itself waits
