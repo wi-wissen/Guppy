@@ -2,6 +2,17 @@ package io.github.wi_wissen.goldfish
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import io.github.wi_wissen.goldfish.notices.Notice
+import io.github.wi_wissen.goldfish.ui.NoticeActions
+import io.github.wi_wissen.goldfish.ui.NoticeApp
+import io.github.wi_wissen.goldfish.ui.NoticeCard
+import io.github.wi_wissen.goldfish.ui.NoticeList
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -133,7 +144,7 @@ class ScreenshotTest {
         lastReset = "28.12.2026, 07:52" to null,
         test = mapOf(
             TestItem.DEVICE_OWNER to TestResult(TestVerdict.OK), TestItem.CAPTURE to TestResult(TestVerdict.OK),
-            TestItem.ACCESSIBILITY to TestResult(TestVerdict.OK), TestItem.SETTINGS to TestResult(TestVerdict.OK),
+            TestItem.ACCESSIBILITY to TestResult(TestVerdict.OK), TestItem.NOTICES to TestResult(TestVerdict.OK), TestItem.SETTINGS to TestResult(TestVerdict.OK),
             TestItem.CLEAR_APPS to TestResult(TestVerdict.FAILED, "com.example.notes"),
             TestItem.DESKTOP to TestResult(TestVerdict.OPEN, "Android 16, freeform: yes"),
         ),
@@ -253,6 +264,8 @@ class ScreenshotTest {
     fun switchesEnglish() = shot("switches-english") { switches() }
 
     @Test fun desktopHelpMissing() = shot("desktop-help-missing") { DesktopScreen(start.copy(helpMissing = true).here(), StartActions()) }
+
+    @Test fun startNoticesMissing() = shot("start-notices-missing") { StartScreen(start.copy(noticesMissing = true).here(), StartActions()) }
 
     @Test fun startHelpMissing() = shot("start-help-missing") { StartScreen(start.copy(helpMissing = true).here(), StartActions()) }
 
@@ -383,4 +396,26 @@ class ScreenshotTest {
         val found = runCatching { compose.bothLooks("pale") { Text("Kaum zu lesen", Modifier.background(Color.White).padding(8.dp), color = Color(0xFF9A9A9A)) } }.exceptionOrNull()
         assertTrue("$found", "light: Kaum zu lesen" in found?.message.orEmpty())
     }
+    private val said = listOf(
+        Notice("a", "org.example.chat", "Klasse 7b", "Anna: Das Arbeitsblatt für morgen liegt in „Meine Dateien“.", 2, listOf(Notice.Action(0, "Gelesen")), opens = true),
+        Notice("b", "org.example.calendar", "Projektarbeit", "In 10 Minuten, Raum 204", 1, opens = true),
+    )
+
+    private fun app(name: String) = NoticeApp(if (name.endsWith("chat")) "Schulnachrichten" else "Kalender", null)
+
+    @Composable
+    private fun Notes() = Column(Modifier.width(480.dp).padding(8.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        NoticeCard(said[0], app(said[0].app), NoticeActions())
+        NoticeList(said, ::app, NoticeActions())
+    }
+
+    @Test fun notices() = shot("notices") { Notes() }
+
+    @Test
+    @Config(qualifiers = TABLET_DARK)
+    fun noticesDark() = shot("notices-dark") { Notes() }
+
+    @Test
+    @Config(fontScale = 2f)
+    fun noticesLarge() = shot("notices-large-text") { Notes() }
 }

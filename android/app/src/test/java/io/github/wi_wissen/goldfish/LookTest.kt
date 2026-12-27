@@ -128,6 +128,21 @@ class LookTest {
     }
 
     @Test
+    fun `nothing waits for Android's answer to a picture`() {
+        graph.state.finished = true
+        app.device.wallpaperUnanswered = true // it would come after 30 seconds
+        setUp()
+        val begin = System.currentTimeMillis()
+        graph.look.change { it.with(Accent.RED) }
+        wallpapers(1)
+        graph.look.change { it.with(Accent.GREEN) }
+        wallpapers(2)
+        assertTrue("a newer choice", System.currentTimeMillis() - begin < 3_000)
+        runBlocking { graph.look.resetWallpaper() }
+        assertTrue("the reset", System.currentTimeMillis() - begin < 10_000)
+    }
+
+    @Test
     fun `the lock screen of a teacher tablet shows the photo`() {
         graph.state.finished = true
         graph.config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r204", "number": "00", "role": "teacher"}""")

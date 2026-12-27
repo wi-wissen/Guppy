@@ -22,6 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import io.github.wi_wissen.goldfish.ui.NoticeSheet
+import io.github.wi_wissen.goldfish.ui.NoticeApp
+import io.github.wi_wissen.goldfish.ui.NoticeActions
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.core.content.ContextCompat
@@ -180,6 +184,7 @@ class TopPanel(private val service: GuppyAccessibilityService, private val graph
             close()
             return true
         }
+        graph.notices.hide() // the card lies where the panel comes
         val shown = MutableStateFlow(true)
         val (view, owner) = overlayView(service, graph) { Content(side, shown) }
         val frame = object : FrameLayout(service) {
@@ -241,7 +246,19 @@ class TopPanel(private val service: GuppyAccessibilityService, private val graph
             canBeDark = graph.control.canSetNight,
         )
         val actions = remember { actions() }
-        TopSheet(open, side, state, actions, ::close)
+        val notices by graph.notices.list.collectAsState()
+        val names = remember { mutableStateMapOf<String, NoticeApp>() }
+        LaunchedEffect(notices) {
+            for (app in notices.map { it.app }.toSet() - names.keys) names[app] = withContext(Dispatchers.IO) { graph.catalog.noticeApp(app) }
+        }
+        TopSheet(open, side, state, actions, ::close) {
+            NoticeSheet(
+                notices, { names[it] ?: NoticeApp("", null) },
+                // What it opens, or the page its button leads to, is behind the panel.
+                NoticeActions({ graph.notices.open(it); close() }, { notice, action -> graph.notices.press(notice, action); close() }, graph.notices::dismiss),
+                graph.notices::dismissAll,
+            )
+        }
         LaunchedEffect(open) {
             if (open) return@LaunchedEffect
             delay(MOTION_MS)

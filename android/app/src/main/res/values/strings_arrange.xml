@@ -29,4 +29,7 @@
     <string name="arrange_save">Save for the whole school</string>
     <string name="arrange_saved">Saved. Open the file on the website under “Start screen”.</string>
     <string name="arrange_not_saved">The file could not be saved.</string>
+    <string name="arrange_more">More</string>
+    <string name="arrange_show">Show</string>
+    <string name="arrange_others_count">Not on the start screen: %1$d</string>
 </resources>

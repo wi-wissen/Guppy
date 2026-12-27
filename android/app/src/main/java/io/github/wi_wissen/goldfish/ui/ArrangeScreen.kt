@@ -32,6 +32,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -215,7 +222,7 @@ fun ArrangeScreen(state: ArrangeState, actions: ArrangeActions) {
         if (state.backdrop != null) Image(state.backdrop.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Bar(state, arranger, actions, discard)
-            Pages(state, arranger, actions, Modifier.weight(1f))
+            Pages(state, arranger, Modifier.weight(1f))
             Dock(state, arranger)
             Tray(state, arranger)
         }
@@ -234,20 +241,54 @@ private val TILE = 60.dp
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Bar(state: ArrangeState, arranger: Arranger, actions: ArrangeActions, discard: () -> Unit) {
-    val phone = isPhone()
+    if (isPhone()) return PhoneBar(state, arranger, actions, discard)
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
             FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.arrange_title), Modifier.weight(1f).widthIn(min = 200.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                if (!phone) School(state, actions)
+                if (state.byHand) TextButton(rememberSchool(actions)) { Text(stringResource(R.string.arrange_school)) }
                 TextButton(arranger::undo, enabled = arranger.before.isNotEmpty()) { Text(stringResource(R.string.arrange_undo)) }
                 TextButton(discard) { Text(stringResource(R.string.arrange_discard)) }
-                Button({ actions.done(arranger.layout) }, enabled = arranger.layout.allApps || arranger.layout.items.isNotEmpty()) { Text(stringResource(R.string.arrange_done)) }
+                Done(arranger, actions)
             }
-            if (!phone) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Hint(state, Modifier.weight(1f))
-                Save(arranger, actions)
+                TextButton({ actions.save(arranger.layout) }, enabled = arranger.layout.items.isNotEmpty()) { Text(stringResource(R.string.arrange_save)) }
             }
+        }
+    }
+}
+
+@Composable
+private fun Done(arranger: Arranger, actions: ArrangeActions) =
+    Button({ actions.done(arranger.layout) }, enabled = arranger.layout.allApps || arranger.layout.items.isNotEmpty()) { Text(stringResource(R.string.arrange_done)) }
+
+/** One line, so that the icons have the room. */
+@Composable
+private fun PhoneBar(state: ArrangeState, arranger: Arranger, actions: ArrangeActions, discard: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val more = stringResource(R.string.arrange_more)
+    val school = rememberSchool(actions)
+
+    @Composable
+    fun entry(text: Int, enabled: Boolean = true, action: () -> Unit) =
+        DropdownMenuItem({ Text(stringResource(text), style = MaterialTheme.typography.bodyLarge) }, { menu = false; action() }, enabled = enabled, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp))
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.arrange_title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Done(arranger, actions)
+                Box {
+                    IconButton({ menu = true }, Modifier.semantics { contentDescription = more }) { Icon(Icons.Filled.MoreVert, null) }
+                    DropdownMenu(menu, { menu = false }, shape = MaterialTheme.shapes.large) {
+                        entry(R.string.arrange_undo, arranger.before.isNotEmpty(), arranger::undo)
+                        entry(R.string.arrange_discard, action = discard)
+                        if (state.byHand) entry(R.string.arrange_school, action = school)
+                        entry(R.string.arrange_save, arranger.layout.items.isNotEmpty()) { actions.save(arranger.layout) }
+                    }
+                }
+            }
+            if (arranger.before.isEmpty()) Hint(state)
         }
     }
 }
@@ -258,15 +299,12 @@ private fun Hint(state: ArrangeState, modifier: Modifier = Modifier) = Text(
     modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
 )
 
+/** Asks before it does it. */
 @Composable
-private fun Save(arranger: Arranger, actions: ArrangeActions) =
-    TextButton({ actions.save(arranger.layout) }, enabled = arranger.layout.items.isNotEmpty()) { Text(stringResource(R.string.arrange_save)) }
-
-@Composable
-private fun School(state: ArrangeState, actions: ArrangeActions) {
+private fun rememberSchool(actions: ArrangeActions): () -> Unit {
     var asked by remember { mutableStateOf(false) }
-    if (state.byHand) TextButton({ asked = true }) { Text(stringResource(R.string.arrange_school)) }
     if (asked) Question(R.string.arrange_school_ask, R.string.arrange_school, { asked = false }) { asked = false; actions.backToSchool() }
+    return { asked = true }
 }
 
 @Composable
@@ -279,7 +317,7 @@ private fun Question(text: Int, confirm: Int, close: () -> Unit, action: () -> U
 
 /** All pages in one, which scrolls: where a page ends depends on the size of the tablet. */
 @Composable
-private fun Pages(state: ArrangeState, arranger: Arranger, actions: ArrangeActions, modifier: Modifier) {
+private fun Pages(state: ArrangeState, arranger: Arranger, modifier: Modifier) {
     val scroll = rememberScrollState()
     val edge = with(LocalDensity.current) { 56.dp.toPx() }
     val step = with(LocalDensity.current) { 9.dp.toPx() }
@@ -304,21 +342,14 @@ private fun Pages(state: ArrangeState, arranger: Arranger, actions: ArrangeActio
         val scale = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
         val margin = if (maxWidth >= 1000.dp) 120.dp else if (maxWidth >= 700.dp) 48.dp else 16.dp
         val columns = ((maxWidth - margin * 2) / (if (isPhone()) 80.dp else 100.dp * scale)).toInt().coerceIn(2, 6)
+        val gap = if (isPhone()) 12.dp else 24.dp
         val pieces = arranger.here(HomeList.Grid)
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = margin, vertical = 24.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = margin, vertical = gap)) {
             if (pieces.isEmpty()) Text(stringResource(R.string.arrange_empty), Modifier.fillMaxWidth().softVeil(veil(state)), inkOf(state), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             pieces.chunked(columns).forEach { row ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                Row(Modifier.fillMaxWidth().padding(bottom = gap)) {
                     row.forEach { piece -> key(piece.key) { PieceTile(piece, HomeList.Grid, state, arranger, Modifier.weight(1f), inkOf(state), veil(state)) } }
                     repeat(columns - row.size) { Box(Modifier.weight(1f)) }
-                }
-            }
-            // On a phone they would take the room of the icons at the top.
-            if (isPhone()) Surface(Modifier.fillMaxWidth().padding(top = 8.dp), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainer) {
-                Column(Modifier.padding(16.dp)) {
-                    Hint(state)
-                    School(state, actions)
-                    Save(arranger, actions)
                 }
             }
         }
@@ -329,9 +360,9 @@ private fun Pages(state: ArrangeState, arranger: Arranger, actions: ArrangeActio
 private fun Dock(state: ArrangeState, arranger: Arranger) {
     val label = stringResource(R.string.arrange_dock)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).onGloballyPositioned { arranger.dock = it.boundsInWindow() }
-            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f), RoundedCornerShape(28.dp)).padding(12.dp).heightIn(min = TILE).semantics { contentDescription = label },
-        Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (isPhone()) 4.dp else 8.dp).onGloballyPositioned { arranger.dock = it.boundsInWindow() }
+            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f), RoundedCornerShape(28.dp)).padding(if (isPhone()) 6.dp else 12.dp).heightIn(min = TILE).semantics { contentDescription = label },
+        Arrangement.spacedBy(if (isPhone()) 8.dp else 28.dp, Alignment.CenterHorizontally),
         Alignment.CenterVertically,
     ) {
         state.fixed.forEach { AppIconView(it, state.themedIcons, Modifier.size(TILE).alpha(0.45f)) }
@@ -345,15 +376,28 @@ private fun Dock(state: ArrangeState, arranger: Arranger) {
 @Composable
 private fun Tray(state: ArrangeState, arranger: Arranger) {
     val others = arranger.others()
+    val phone = isPhone()
+    var open by remember { mutableStateOf(false) }
     Surface(Modifier.onGloballyPositioned { arranger.tray = it.boundsInWindow() }, color = if (arranger.drag?.drop == Drop.Away) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxWidth().heightIn(min = 130.dp).padding(vertical = 12.dp)) {
-            Text(
-                stringResource(if (arranger.layout.allApps) R.string.arrange_others else R.string.arrange_others_closed),
-                Modifier.padding(horizontal = 24.dp).semantics { heading() }, MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge,
-            )
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-                if (others.isEmpty()) Text(stringResource(R.string.arrange_none), Modifier.padding(8.dp), MaterialTheme.colorScheme.onSurfaceVariant)
-                others.forEach { tile -> key(tile.id) { PieceTile(Piece(tile.id), null, state, arranger, Modifier.width(100.dp), MaterialTheme.colorScheme.onSurface, Color.Transparent) } }
+        Column(Modifier.fillMaxWidth().heightIn(min = if (phone) 48.dp else 130.dp).padding(vertical = if (phone) 0.dp else 12.dp)) {
+            if (phone) {
+                Row(
+                    Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(if (open) R.string.close else R.string.arrange_show), role = Role.Button) { open = !open }.heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.arrange_others_count, others.size), Modifier.weight(1f), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                    Icon(if (open) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp, null)
+                }
+            }
+            if (!phone || open) {
+                Text(
+                    stringResource(if (arranger.layout.allApps) R.string.arrange_others else R.string.arrange_others_closed),
+                    Modifier.padding(horizontal = if (phone) 16.dp else 24.dp).semantics { heading() }, MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge,
+                )
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    if (others.isEmpty()) Text(stringResource(R.string.arrange_none), Modifier.padding(8.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+                    others.forEach { tile -> key(tile.id) { PieceTile(Piece(tile.id), null, state, arranger, Modifier.width(100.dp), MaterialTheme.colorScheme.onSurface, Color.Transparent) } }
+                }
             }
         }
     }

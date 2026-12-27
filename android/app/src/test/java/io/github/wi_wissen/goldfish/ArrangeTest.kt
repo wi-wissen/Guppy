@@ -199,6 +199,25 @@ class ArrangeTest {
         assertEquals("without an app of the school the browser stands first", listOf(e.id, a.id, b.id), beginning(listOf(a, b, c, e), 0, emptyList(), e.id).dock)
     }
 
+    @Test
+    @Config(qualifiers = "de-w360dp-h640dp-port-mdpi")
+    fun `a phone shows at least three rows of the pages`() {
+        val many = HomeLayout(grid = tiles.dropLast(1).map { HomeEntry.Item(it.id) })
+        show(ArrangeState(many, tiles, listOf(StartTile("Meine Dateien", R.drawable.ic_folder)), byHand = true))
+        val third = tile(tiles[2 * 4].label).fetchSemanticsNode().boundsInRoot // four in a row
+        val dock = compose.onNodeWithContentDescription("Reihe unten", substring = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("$third $dock", third.bottom <= dock.top)
+        drag(tile(tiles[1].label), place(tiles[0].label).let { Offset(it.left + 3, it.center.y) })
+        assertEquals(tiles[1].id, now.items.first())
+        compose.onNodeWithText("Symbol halten", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Mehr").performClick()
+        menu("Rückgängig")
+        assertEquals(many, now)
+        menu("Nicht auf dem Startbildschirm: 1")
+        drag(tile(tiles.last().label), place(tiles[0].label).let { Offset(it.left + 3, it.center.y) })
+        assertEquals(tiles.last().id, now.items.first())
+    }
+
     private fun picture(name: String, dark: Boolean, state: ArrangeState, act: () -> Unit = {}) {
         show(state, dark)
         act()

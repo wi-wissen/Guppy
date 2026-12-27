@@ -34,6 +34,7 @@
     <string name="start_guest">Guest</string>
     <string name="start_teacher">Teacher device</string>
     <string name="start_reset">Reset</string>
+    <string name="browser_bookmarks">School</string>
     <string name="start_no_apps">No apps are installed yet. They are loaded as soon as the device is online.</string>
     <string name="start_kiosk">Only certain apps</string>
     <string name="start_kiosk_until">Only certain apps until %1$s</string>
