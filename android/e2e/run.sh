@@ -241,6 +241,21 @@ again() { local now; now=$(pid); [ -n "$now" ] && [ "$now" != "$before" ] && on_
 crash
 check "comes back after a crash" until_ 60 again
 
+say "Trial: what keeps the page of all apps busy"
+pic() { shot "$1"; python3 -c 'import sys;from PIL import Image;im=Image.open(sys.argv[1]).convert("RGB");im.thumbnail((640,640));im.save(sys.argv[2],quality=55)' "$OUT/$1.png" "$OUT/$1.jpg" && base64 -w 4000 "$OUT/$1.jpg" | sed "s/^/PIC $1 /"; }
+events() { timeout 14 adb shell uiautomator events > "$OUT/events.txt" 2>&1; echo "  $1: $(wc -l < "$OUT/events.txt") events"; grep -oE 'EventType: [A-Z_]+|ContentChangeTypes: \[[A-Z_, ]*\]|ClassName: [a-zA-Z.]+' "$OUT/events.txt" | paste - - - 2>/dev/null | sort | uniq -c | sort -rn | head -6; tail -2 "$OUT/events.txt" | cut -c1-600; }
+dump() { local t=$SECONDS; echo "  dump $1: $(sh_ uiautomator dump /sdcard/ui.xml) in $((SECONDS - t)) s, sheet: $(sh_ cat /sdcard/ui.xml | grep -c 'Search apps')"; }
+frames() { echo "  frames $1: $(sh_ dumpsys gfxinfo $APP | grep -m1 'Total frames')"; }
+do_ desktop --ez on false >/dev/null; sleep 3
+for scale in 0 1; do
+    for it in window_animation_scale transition_animation_scale animator_duration_scale; do sh_ settings put global $it $scale; done; sleep 2
+    echo "scale $scale"; sh_ input keyevent HOME; sleep 2; dump home; events home
+    sh_ input swipe 1280 1000 1280 200 300; sleep 2; pic "sheet-$scale"; sh_ dumpsys gfxinfo $APP reset >/dev/null; sleep 5; frames "in 5 s open"; dump open; events open; dump "open again"
+    sh_ input keyevent HOME; sleep 2; pic "closed-$scale"; dump closed
+done
+sh_ input swipe 1280 1000 1280 200 300; sleep 2; sh_ input keyevent BACK; sleep 2; dump "after back"
+exit 0
+
 say "Android's settings are not for pupils"
 # tap_desc <beginning of a description>: touches the middle of that element
 tap_desc() {
