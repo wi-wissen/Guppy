@@ -1,5 +1,7 @@
 import type { SortedFiles } from "../config/package";
-import type { FailureCode, StepName } from "../installer/run";
+import type { Right } from "../installer/rights";
+import type { StepName } from "../installer/run";
+import type { FailureCode } from "../installer/failure";
 import type { ConnectionProblem } from "../tablet/tablet";
 
 /** The cause of a problem and what to do about it. */
@@ -107,7 +109,7 @@ const en = {
     demoText: "Nothing here is real. No tablet is needed and none is changed.",
     demoEnd: "End the demo",
     demoScenario: "What happens",
-    scenarios: { ok: "Everything works", account: "A Google account is left", cable: "The cable is pulled out", switch: "A switch is left for a person" },
+    scenarios: { ok: "Everything works", account: "A Google account is left", cable: "The cable is pulled out", switch: "A switch is left for a person", rights: "Set up by QR code" },
     prepare: "Prepare the tablet",
     prepareSteps: [
       "Reset the tablet: Settings → System → Reset options. The setup erases everything on it anyway.",
@@ -194,6 +196,32 @@ const en = {
     inventoryWrong: "This is not a list of this page.",
     manyTablets: "Many new tablets at once?",
     steps, failures, connection,
+  },
+  rights: {
+    found: "This tablet is set up already. Rights are missing.",
+    complete: "This tablet is set up already and has all rights.",
+    text: "Only missing rights are added here. Apps, configuration and name stay as they are.",
+    names: {
+      PROJECT_MEDIA: "Screen picture for the classroom",
+      MANAGE_EXTERNAL_STORAGE: "Access to all files, for the reset",
+      WRITE_SECURE_SETTINGS: "Android's settings, for the dark design",
+    } as Record<Right, string>,
+    there: "there",
+    missing: "missing",
+    restart: "At the end the tablet restarts and closes USB debugging again. Like every restart, this empties a pupil tablet.",
+    add: "Add missing rights",
+    close: "Restart and close USB",
+    running: "One moment …",
+    done: (model: string) => `${model} has all rights.`,
+    doneText: "The tablet restarts now and closes USB debugging again. You can unplug the cable.",
+    howTitle: "Add the dark design",
+    howLead: "After a setup with a QR code there is no dark design. It can be added over USB, without a new setup:",
+    how: [
+      "On the tablet, open “Device setup” and turn on “Allow USB debugging”.",
+      "Connect the cable, open the page “Set up a tablet” and click “Connect tablet”.",
+      "Tap “Allow” on the tablet.",
+      "Click “Add missing rights”. The tablet restarts.",
+    ],
   },
   qr: {
     title: "Set up with a QR code",

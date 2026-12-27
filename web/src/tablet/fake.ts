@@ -40,6 +40,7 @@ export class FakeTablet implements Tablet {
   readonly rights = new Set<string>();
   installed = false;
   finished = false;
+  restarts = 0;
   owner: string | null;
   options: FakeOptions;
   disconnected: Promise<void>;
@@ -51,6 +52,14 @@ export class FakeTablet implements Tablet {
     this.owner = options.owner ?? null;
     this.info = { serial: "R52DEMO0001", model: "Samsung SM-X210", androidRelease: "16", sdk: 36, ...options.info };
     this.disconnected = new Promise((resolve) => (this.#unplug = resolve));
+  }
+
+  /** As after a setup with a QR code, with USB debugging opened by an admin. */
+  wasSetUpByQr(): this {
+    this.owner = APP;
+    this.installed = this.finished = true;
+    this.rights.add("project_media").add("all_files");
+    return this;
   }
 
   unplug(): void {
@@ -121,6 +130,18 @@ export class FakeTablet implements Tablet {
     const right = Object.entries(RIGHTS).find(([, text]) => text === command)?.[0];
     if (right) {
       this.rights.add(right);
+      return "";
+    }
+    if (command === `dumpsys package ${APP}`) {
+      const name = "android.permission.WRITE_SECURE_SETTINGS";
+      return `    requested permissions:\n      ${name}\n    install permissions:\n      android.permission.INTERNET: granted=true\n` +
+        (this.rights.has("secure_settings") ? `      ${name}: granted=true\n` : "");
+    }
+    const op = /^cmd appops get \S+ (\w+)$/.exec(command)?.[1];
+    if (op) return this.rights.has(op === "PROJECT_MEDIA" ? "project_media" : "all_files") ? `${op}: allow\n` : `No operations.\nDefault mode: ignore\n`;
+    if (command === "reboot") {
+      this.restarts++;
+      this.unplug();
       return "";
     }
     if (command.startsWith("content ")) return this.#content(command, stdin);
