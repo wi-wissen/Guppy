@@ -94,7 +94,7 @@ STORES = {
                        "content query --uri content://user_dictionary/words --projection word"),
     "blocked numbers": ("content insert --uri content://com.android.blockednumber/blocked --bind original_number:s:5550198",
                         "content query --uri content://com.android.blockednumber/blocked --projection original_number"),
-    "the list of downloads": (f"content insert --uri content://downloads/all_downloads --bind uri:s:http://10.0.2.2:1/{MARK} --bind title:s:{MARK} "
+    "the list of downloads": (f"content insert --uri content://downloads/all_downloads --bind 'uri:s:http\\://10.0.2.2\\:1/{MARK}' --bind title:s:{MARK} "
                               "--bind destination:i:2 --bind visibility:i:2 --bind control:i:1",
                               "content query --uri content://downloads/all_downloads --projection title"),
     "the list of pictures": (f"echo x > /sdcard/Pictures/{MARK}.jpg; content call --uri content://media --method scan_volume --arg external_primary",
@@ -146,7 +146,7 @@ for store, (leave, look) in STORES.items():
     elif "Could not find provider" in said_ or "No result" not in said_ and "Error" in said_:
         print(f"note  {store}: not on this version: {(answer + said_).strip()[:200]}")
     else:
-        check(f"a trace in {store}", False, answer + said_)
+        check(f"a trace in {store}", False, answer[-400:] + said_[:400])  # after its help Android says why
 print(f"      traces in: {', '.join(left)}")
 check("the stores every Android has are among them", {"contacts", "the calendar", "the dictionary", "the list of pictures"} <= set(left), left)
 documents = files_app()
