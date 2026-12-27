@@ -97,6 +97,9 @@ shot qr-2-files
 tap "Open setting"
 until_ 20 shows "Allow access to manage all files"
 shot qr-3-android
+# Before the finish: the first reset begins as soon as the page has closed.
+adb shell "echo secret > /sdcard/Download/qr.txt"
+has "a download is there" "$(sh_ "ls /sdcard/Download/qr.txt")" '^/sdcard/Download/qr.txt$'
 tap "Allow access to manage all files"
 sh_ input keyevent BACK
 finished() { [ "$(field finished)" = True ]; }
@@ -108,7 +111,6 @@ gone() { ! on_top PolicyComplianceActivity; }
 if until_ 20 gone; then ok "the page is closed"; else bad "the page is closed" "$(top)"; fi
 
 # The assistant ends with the start screen.
-adb shell "echo secret > /sdcard/Download/qr.txt"
 sh_ input keyevent HOME
 reconnect
 reset_done() { [ "$(field reset_boot)" = "$(field boot)" ] && [ "$(field resetting)" = False ]; }
