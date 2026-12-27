@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deviceFile, fileKind, identityFrom, toUtf8, unpack, wallpaperName } from "../src/config/package";
-import { addEntry, inventoryCsv, nextNumber } from "../src/installer/inventory";
+import { addEntry, inventoryCsv, nextNumber, parseInventory } from "../src/installer/inventory";
 import { loadApk, loadReleases, looksLikeApk, ReleaseError, sha256 } from "../src/installer/release";
 import { deflateRawSync } from "node:zlib";
 
@@ -23,6 +23,12 @@ describe("inventory.csv", () => {
   it("cannot smuggle a formula or a new line in", () => {
     const csv = inventoryCsv([{ ...entry, model: '=cmd|"x"\n!A1' }], false);
     expect(csv).toContain(`"'=cmd|""x"" !A1"`);
+  });
+  it("reads its own list back, also from a spreadsheet", () => {
+    const odd = { ...entry, serial: "B;2", model: '=a "b", c' };
+    for (const german of [true, false]) expect(parseInventory(inventoryCsv([entry, odd], german))).toEqual([entry, odd]);
+    expect(parseInventory(inventoryCsv([entry], true).replaceAll('"', ""))).toEqual([entry]);
+    for (const other of ["", "a,b", "Name;Raum\nx;y", inventoryCsv([entry], true) + '"x"\r\n']) expect(parseInventory(other), other).toBeNull();
   });
   it("keeps one line per tablet", () => {
     expect(addEntry([entry], { ...entry, name: "r1-02" }).map((it) => it.name)).toEqual(["r1-02"]);
@@ -106,8 +112,9 @@ describe("the app from this site", () => {
   it("reads the channels and ignores what it does not understand", async () => {
     const release = { version: "1.0", file: "guppy-1.0.apk", size: 5, sha256: await sha256(apk) };
     const data = JSON.stringify({ stable: release, testing: { ...release, file: "../x.apk" }, other: release });
-    expect(await loadReleases(base, answer(data))).toEqual({ stable: release });
-    expect(await loadReleases(base, answer("", 404))).toEqual({});
+    expect(await loadReleases(base, answer(data))).toEqual({ releases: { stable: release }, signer: "" });
+    expect(await loadReleases(base, answer("", 404))).toEqual({ releases: {}, signer: "" });
+    expect((await loadReleases(base, answer(JSON.stringify({ signer: "ab".repeat(32) })))).signer).toBe("ab".repeat(32));
     await expect(loadReleases(base, answer("", 500))).rejects.toThrow(ReleaseError);
     expect(await loadApk(base, release, answer(apk))).toEqual(apk);
     await expect(loadApk(base, { ...release, sha256: "0".repeat(64) }, answer(apk))).rejects.toThrow("checksum");

@@ -195,6 +195,47 @@ export function toUtf8(name: ConfigFileName, bytes: Uint8Array): Uint8Array {
   return new TextEncoder().encode(decode(name, bytes));
 }
 
+/** What a person has chosen, sorted by what it is. Later files of the same name win. */
+export interface SortedFiles {
+  config: Map<ConfigFileName, InputFile>;
+  picture: InputFile | null;
+  /** Files of Goldfish OS that mean nothing on a tablet. */
+  goldfish: string[];
+  unknown: string[];
+  brokenZips: string[];
+}
+
+export async function sortFiles(files: InputFile[]): Promise<SortedFiles> {
+  const sorted: SortedFiles = { config: new Map(), picture: null, goldfish: [], unknown: [], brokenZips: [] };
+  for (const file of await unpack(files)) {
+    const kind = fileKind(file.name);
+    // As plain UTF-8, whatever encoding it was saved in.
+    if (kind.kind === "config") sorted.config.set(kind.target, { name: file.name, bytes: plain(kind.target, file.bytes) });
+    else if (kind.kind === "picture") sorted.picture = file;
+    else if (kind.kind === "goldfish") sorted.goldfish.push(file.name);
+    else (/\.zip$/i.test(file.name) ? sorted.brokenZips : sorted.unknown).push(file.name);
+  }
+  return sorted;
+}
+
+function plain(name: ConfigFileName, bytes: Uint8Array): Uint8Array {
+  try {
+    return toUtf8(name, bytes);
+  } catch {
+    return bytes; // The check says what is wrong with it.
+  }
+}
+
+/** The Wi-Fi of a network.json without problems, null if it has none. */
+export function wifiOf(bytes: Uint8Array): { ssid: string; password: string; hidden: boolean } | null {
+  const doc = tryParse("network.json", bytes);
+  const wifi = "data" in doc && doc.data instanceof Map ? doc.data.get("wifi") : null;
+  if (!(wifi instanceof Map)) return null;
+  const [ssid, password] = [wifi.get("ssid"), wifi.get("password")];
+  return typeof ssid !== "string" ? null
+    : { ssid, password: typeof password === "string" ? password : "", hidden: wifi.get("hidden") === true };
+}
+
 /** Unpacks ZIP files (the configuration editor of Goldfish OS makes one). */
 export async function unpack(files: InputFile[]): Promise<InputFile[]> {
   const lists = await Promise.all(files.map(async (file) =>

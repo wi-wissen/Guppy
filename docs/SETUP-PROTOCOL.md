@@ -29,6 +29,36 @@ call answers without an error; the installer then finds the old file in the stat
 
 `content write` cannot report a refused content, so the installer reads the status afterwards.
 
+## QR setup
+
+The page `qr/` of the website makes one QR code for all tablets of a room. Android's assistant reads it after six
+taps on its first screen, loads the app and makes it the device owner. The code is a JSON object with the
+[keys of Android](https://developer.android.com/reference/android/app/admin/DevicePolicyManager):
+
+| Key (`android.app.extra.PROVISIONING_…`) | Value |
+| --- | --- |
+| `DEVICE_ADMIN_COMPONENT_NAME` | `APP/.admin.AdminReceiver`, with the full class name |
+| `DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION` | `https://…/apk/guppy-<channel>.apk`, always the newest of the channel |
+| `DEVICE_ADMIN_SIGNATURE_CHECKSUM` | SHA-256 of the signing certificate, base64url without `=` |
+| `LEAVE_ALL_SYSTEM_APPS_ENABLED` | `true` |
+| `WIFI_SSID`, `WIFI_PASSWORD`, `WIFI_SECURITY_TYPE`, `WIFI_HIDDEN` | from `network.json`; Android needs them readable |
+| `ADMIN_EXTRAS_BUNDLE` | `{"guppy": "<sealed configuration>"}` |
+
+Everything else is sealed, because a QR code is easily photographed. The page shows a setup code of ten characters
+beside it, which is typed on each tablet together with the number:
+
+`1.<salt>.<iv>.<data>`, each part base64url without `=`. Key: PBKDF2-HMAC-SHA256, 600,000 rounds, 16 bytes of salt,
+32 bytes; password: the setup code in upper case without `-` and spaces (alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ`;
+`O` counts as `0`, `I` and `L` as `1`). Data: AES-256-GCM, 12 bytes of iv, 16 bytes of tag at the end, additional data
+`guppy-qr-1`. Inside: raw DEFLATE of the UTF-8 JSON object
+`{"room": "r204", "role": "pupil", "files": {"admin.json": "<text of the file>", …}}`. Never `device.json` and no
+wallpaper. At most 256 KiB unpacked.
+
+`QrSetup.open` in `:config` reads it; `shared/qr-fixtures/` holds test data for both parts. The app asks for code and
+number in the activity for `ADMIN_POLICY_COMPLIANCE`, makes `device.json` itself, checks everything like a finish over
+USB, and grants what it can: the app-op `PROJECT_MEDIA` and `WRITE_SECURE_SETTINGS` need ADB, so screen pictures and
+remote control may be missing after a QR setup. Google Play Protect blocks apps that are not on Google's list.
+
 ## Status
 
 `content read --uri content://APP.setup/status` prints one JSON object:

@@ -26,4 +26,7 @@ tasks.test {
     val fixtures = rootProject.layout.projectDirectory.dir("../shared/config-fixtures")
     inputs.dir(fixtures).withPropertyName("fixtures").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("guppy.fixtures", fixtures.asFile.absolutePath)
+    val qr = rootProject.layout.projectDirectory.dir("../shared/qr-fixtures")
+    inputs.dir(qr).withPropertyName("qrFixtures").withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("guppy.qr.fixtures", qr.asFile.absolutePath)
 }

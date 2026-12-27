@@ -25,7 +25,7 @@ const contentSecurityPolicy: Plugin = {
 export default defineConfig({
   // Relative addresses, so that the site works below any path.
   base: "./",
-  // Four pages, no router: an address that does not exist is a 404, as on GitHub Pages.
+  // Six pages, no router: an address that does not exist is a 404, as on GitHub Pages.
   appType: "mpa",
   plugins: [vue(), tailwindcss(), contentSecurityPolicy],
   build: {
@@ -33,7 +33,8 @@ export default defineConfig({
     // Small pictures would become data: addresses, which the policy does not allow.
     assetsInlineLimit: 0,
     rolldownOptions: {
-      input: [page("index.html"), page("de/index.html"), page("install/index.html"), page("de/install/index.html")],
+      input: [page("index.html"), page("de/index.html"), page("install/index.html"), page("de/install/index.html"),
+        page("qr/index.html"), page("de/qr/index.html")],
     },
   },
   test: { include: ["tests/**/*.test.ts"] },
