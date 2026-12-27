@@ -42,6 +42,7 @@ import io.github.wi_wissen.goldfish.setup.SetupFinisher
 import io.github.wi_wissen.goldfish.setup.SetupProvider
 import io.github.wi_wissen.goldfish.setup.SetupRights
 import io.github.wi_wissen.goldfish.setup.SetupStore
+import io.github.wi_wissen.goldfish.setup.qr.QrSetupFlow
 import io.github.wi_wissen.goldfish.store.AdminAuth
 import io.github.wi_wissen.goldfish.store.AesGcmBox
 import io.github.wi_wissen.goldfish.store.ConfigEditor
@@ -65,7 +66,7 @@ import kotlin.random.Random
 class AppGraph(
     val context: Context,
     val control: DeviceControl = AndroidDeviceControl(context),
-    box: SecretBox = AesGcmBox.androidKeystore("guppy"),
+    private val box: SecretBox = AesGcmBox.androidKeystore("guppy"),
     drives: DriveFactory? = null,
 ) {
     val scope = CoroutineScope(
@@ -155,7 +156,7 @@ class AppGraph(
             applySettings()
             state.policiesPending = false
             server.load()
-            if (!afterSetup) delay(Random.nextLong(SERVER_WAIT_MS))
+            if (!afterSetup && server.isUsed) delay(Random.nextLong(SERVER_WAIT_MS)) // not the whole school at once
             server.run()
             updater.runAtStart(immediately = afterSetup)
         }
@@ -191,10 +192,23 @@ class AppGraph(
         }
     }
 
-    /** The setup with a QR code. Android's assistant is still in front; the start screen does the rest. */
-    fun afterQrSetup() {
+    /**
+     * The setup with a QR code has a store of its own. ADB gives two of the rights, so this way they may be
+     * missing: no screen pictures and no remote control then.
+     */
+    fun qrSetup(sealed: String): QrSetupFlow {
+        val staged = SetupStore(File(context.filesDir, "setup-qr"), box)
+        val finisher = SetupFinisher(staged, config, state, { rights().copy(projectMedia = true, secureSettings = true) })
+        return QrSetupFlow(sealed, staged, finisher, Environment::isExternalStorageManager, ::afterQrSetup)
+    }
+
+    /**
+     * Android's assistant is still in front. The reset and the apps follow in [onUnlocked], when it has ended and
+     * the start screen appears.
+     */
+    private fun afterQrSetup() {
         setSetupOpen(false)
-        policies.apply(config.settings() ?: return)
+        applySettings()
     }
 
     /** "Aus der Verwaltung entfernen": the tablet becomes an ordinary one, the app forgets everything. */

@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
-import io.github.wi_wissen.goldfish.config.QrSetup
 import io.github.wi_wissen.goldfish.setup.FinishOutcome
 import io.github.wi_wissen.goldfish.setup.SetupFinisher
 import io.github.wi_wissen.goldfish.setup.SetupRights
@@ -74,21 +73,6 @@ class SetupTest {
         send("device.json", DEVICE_JSON)
         send("admin.json", ADMIN_JSON)
         assertEquals(FinishOutcome.Accepted, finisher.finish())
-    }
-
-    @Test
-    fun `setup with a QR code`() {
-        val fixture = JSONObject(java.io.File("../../shared/qr-fixtures/sealed.json").readText())
-        val opened = QrSetup.open(fixture.getString("sealed"), fixture.getString("code")) as QrSetup.Result.Opened
-        // Only a setup over USB can grant these.
-        rights = SetupRights(deviceOwner = true, projectMedia = false, allFiles = false, secureSettings = false)
-        assertTrue("the number is checked", codes(finisher.finish(opened.setup, "no number")).any { it.second == "device.json" })
-        assertFalse(state.finished)
-        assertEquals(FinishOutcome.Accepted, finisher.finish(opened.setup, "07"))
-        assertEquals("${opened.setup.room}-07", config.settings()!!.device.name)
-        assertTrue(state.finished && config.passwordHash() != null)
-        rights = SetupRights(false, false, false, false)
-        assertEquals(FinishOutcome.Closed, finisher.finish(opened.setup, "08"))
     }
 
     @Test

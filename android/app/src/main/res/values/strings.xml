@@ -297,7 +297,8 @@
     <string name="server_disconnect">Disconnect</string>
     <string name="server_compare">Compare this code with the one on the school server, page Server of Device setup. If it is the same, enter the admin password of the school server.</string>
     <string name="server_sync">Fetch settings now</string>
-    <string name="server_admin_hint">The admin password of this tablet stays as it was set up. The server cannot change it.</string>
+    <string name="server_admin_hint">If the school changes the admin password on the school server, it changes here as well.</string>
+    <string name="server_old_password">The admin password of the school server cannot be taken over here. The one from before still counts.</string>
     <string name="server_unreachable">The school server cannot be reached.</string>
     <string name="server_not_found">No school server was found in this network.</string>
     <string name="server_wrong_certificate">Another device answers at this address. Not connected.</string>
@@ -317,13 +318,6 @@
     <string name="new_password_differ">The passwords differ.</string>
     <string name="new_password_save">Save password</string>
     <string name="plain_text">%1$s</string>
-    <string name="qr_title">Set up this tablet</string>
-    <string name="qr_text">Enter the setup code that stands beside the QR code, and the number of this tablet.</string>
-    <string name="qr_code">Setup code</string>
-    <string name="qr_wrong">The setup code does not fit this QR code.</string>
-    <string name="qr_unreadable">This QR code was made for another version. Please make a new one.</string>
-    <string name="qr_set_up">Set up</string>
-    <string name="qr_later">Later over USB</string>
     <string name="right_files">Access to all files</string>
     <string name="right_files_hint">Without it the reset cannot delete downloads and pictures.</string>
     <string name="right_input">Accessibility service of Guppy</string>

@@ -163,7 +163,7 @@ class AdminActivity : ComponentActivity() {
             },
             test = graph.deviceTest.results(),
             testRunning = testing,
-            server = graph.server.state.value.let { ServerView(it.name, it.code, it.problem?.let { problem -> getString(problem.text()) }) },
+            server = graph.server.state.value.let { ServerView(it.name, it.code, it.problem?.let { problem -> getString(problem.text()) }, it.keepsOldPassword) },
             missing = buildList {
                 val rights = graph.rights()
                 if (!rights.allFiles) add(MissingRight.FILES)

@@ -1,14 +1,14 @@
 package io.github.wi_wissen.goldfish.server
 
 import android.content.Context
-import android.net.nsd.NsdManager
-import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.util.Log
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.BuildConfig
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.DeviceKey
+import io.github.wi_wissen.goldfish.classroom.SchoolServerFinder
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.ServerConfig
@@ -24,13 +24,16 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
 
 /** What "Geräte-Einrichtung" shows about the school server. */
-data class ServerStatus(val name: String? = null, val address: String = "", val code: String = "", val problem: ServerProblem? = null)
+data class ServerStatus(
+    val name: String? = null,
+    val address: String = "",
+    val code: String = "",
+    val problem: ServerProblem? = null,
+    /** The server's admin password has a form this tablet cannot check. */
+    val keepsOldPassword: Boolean = false,
+)
 
 /** The permission of a signed-in teacher: a key made for this session and its certificate until midnight. */
 class TeacherPass(val key: DeviceKey, val certificate: TeacherCertificate)
@@ -65,6 +68,7 @@ class ServerController(private val context: Context, private val graph: AppGraph
         }
 
     val pairing: Pairing? get() = stored.pairing
+    val isUsed: Boolean get() = pairing != null || graph.config.model(ConfigFile.SERVER) != null
 
     private fun sync(): ServerSync {
         val name = checkNotNull(graph.config.settings()).device.name
@@ -72,7 +76,7 @@ class ServerController(private val context: Context, private val graph: AppGraph
     }
 
     private fun show(problem: ServerProblem? = null) {
-        status.value = pairing?.let { ServerStatus(it.name, it.address, it.code, problem) } ?: ServerStatus(problem = problem)
+        status.value = pairing?.let { ServerStatus(it.name, it.address, it.code, problem, stored.keepsOldAdminPassword) } ?: ServerStatus(problem = problem)
     }
 
     /** Pairs if `server.json` says so, reports this tablet and takes changed settings over. */
@@ -89,9 +93,9 @@ class ServerController(private val context: Context, private val graph: AppGraph
             stored = result.state
             channel = result.updates
             result.settings?.let { update ->
-                graph.config.take(update.files, update.wallpaper)
-                graph.applySettings()
+                graph.config.take(update.files, update.wallpaper, update.adminPasswordHash)
                 stored = result.state.applied(update)
+                graph.applySettings()
             }
             result.problem?.let { Log.w("Guppy", "school server: ${it.problem}") }
             show(result.problem?.problem)
@@ -171,62 +175,18 @@ class ServerController(private val context: Context, private val graph: AppGraph
 
     // --- Finding
 
-    @Suppress("DEPRECATION") // the replacement of resolveService exists from Android 14 on
     private fun find(timeoutMillis: Long): List<FoundServer> {
-        val manager = context.getSystemService(NsdManager::class.java)
-        val found = CopyOnWriteArrayList<FoundServer>()
-        val waiting = LinkedBlockingQueue<NsdServiceInfo>()
-        val listener = object : NsdManager.DiscoveryListener {
-            override fun onStartDiscoveryFailed(type: String, code: Int) = Unit
-            override fun onStopDiscoveryFailed(type: String, code: Int) = Unit
-            override fun onDiscoveryStarted(type: String) = Unit
-            override fun onDiscoveryStopped(type: String) = Unit
-            override fun onServiceFound(service: NsdServiceInfo) {
-                waiting += service
-            }
-            override fun onServiceLost(service: NsdServiceInfo) = Unit
-        }
-        manager.discoverServices(SERVICE, NsdManager.PROTOCOL_DNS_SD, listener)
+        val multicast = context.applicationContext.getSystemService(WifiManager::class.java).createMulticastLock("guppy-server")
+        multicast.acquire()
         try {
-            val end = System.nanoTime() + timeoutMillis * 1_000_000
-            // Older versions resolve only one service at a time.
-            while (true) {
-                val left = end - System.nanoTime()
-                val service = (if (left <= 0) null else waiting.poll(left, TimeUnit.NANOSECONDS)) ?: break
-                val done = CountDownLatch(1)
-                manager.resolveService(
-                    service,
-                    object : NsdManager.ResolveListener {
-                        override fun onResolveFailed(info: NsdServiceInfo, code: Int) = done.countDown()
-                        override fun onServiceResolved(info: NsdServiceInfo) {
-                            found += info.server()
-                            done.countDown()
-                        }
-                    },
-                )
-                done.await(RESOLVE_MS, TimeUnit.MILLISECONDS)
-            }
+            return SchoolServerFinder().find(timeoutMillis)
         } finally {
-            manager.stopServiceDiscovery(listener)
+            multicast.release()
         }
-        return found.toList()
-    }
-
-    @Suppress("DEPRECATION")
-    private fun NsdServiceInfo.server(): FoundServer {
-        fun text(key: String) = attributes[key]?.decodeToString()
-        val addresses = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) hostAddresses else listOfNotNull(host)
-        return FoundServer(
-            text("name") ?: serviceName,
-            addresses.mapNotNull { it.hostAddress }.sortedBy { ':' in it },
-            text("roles").orEmpty().split(',').filter(String::isNotEmpty).toSet(),
-        )
     }
 
     private companion object {
         const val STATE = "server-state"
-        const val SERVICE = "_goldfish-server._tcp"
-        const val RESOLVE_MS = 5_000L
     }
 }
 

@@ -82,8 +82,12 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
         AtomicFile(File(dir, "$name.secret")).write(box.seal(content))
     }
 
-    /** Changed settings of the school server, already checked. The wallpaper goes with desktop.json. */
-    fun take(files: Map<ConfigFile, ByteArray>, picture: ByteArray?) = synchronized(lock) {
+    /**
+     * Changed settings of the school server, already checked. The wallpaper goes with desktop.json. A null
+     * [passwordHash] leaves the admin password as it is.
+     */
+    fun take(files: Map<ConfigFile, ByteArray>, picture: ByteArray?, passwordHash: String?) = synchronized(lock) {
+        if (passwordHash != null) passwordFile.write(passwordHash.toByteArray())
         files.filterKeys { it != ConfigFile.ADMIN }.forEach { (file, content) -> put(file, content) }
         if (ConfigFile.DESKTOP in files) {
             if (picture == null) wallpaper.delete() else AtomicFile(wallpaper).write(picture)

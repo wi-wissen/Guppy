@@ -7,7 +7,6 @@ import io.github.wi_wissen.goldfish.config.ConfigResult
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.config.ProblemCode
-import io.github.wi_wissen.goldfish.config.QrSetup
 import io.github.wi_wissen.goldfish.config.Wallpaper
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
@@ -68,13 +67,6 @@ class SetupFinisher(
     @Synchronized
     fun finish(): FinishOutcome = attempt {
         check(rightProblems(rights()), staged.files(), staged.wallpaper())
-    }
-
-    /** The setup with a QR code. It cannot grant every right; "Geräte-Einrichtung" shows what is missing. */
-    @Synchronized
-    fun finish(setup: QrSetup, number: String): FinishOutcome = attempt {
-        val files = setup.files + (ConfigFile.DEVICE to setup.deviceFile(number))
-        check(rightProblems(rights()).filter { it.code == "not_device_owner" }, files, null)
     }
 
     private fun attempt(work: () -> FinishOutcome): FinishOutcome {

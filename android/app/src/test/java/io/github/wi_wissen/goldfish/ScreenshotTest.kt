@@ -17,7 +17,6 @@ import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.classroom.Sign
 import io.github.wi_wissen.goldfish.ui.MissingRight
 import io.github.wi_wissen.goldfish.ui.NewPasswordScreen
-import io.github.wi_wissen.goldfish.ui.QrSetupScreen
 import io.github.wi_wissen.goldfish.ui.RebootNotice
 import io.github.wi_wissen.goldfish.ui.ServerView
 import io.github.wi_wissen.goldfish.ui.ShownScreen
@@ -281,8 +280,6 @@ class ScreenshotTest {
         assertEquals(listOf("server password"), pairs)
         compose.onNodeWithText("ABCD EFGH IJKL MNOP").assertDoesNotExist()
     }
-
-    @Test fun qrSetup() = shot("qr-setup") { QrSetupScreen(false, null, {}) { _, _ -> } }
 
     @Test fun newPassword() = shot("files-new-password") { NewPasswordScreen(false, null, {}) {} }
 

@@ -138,7 +138,7 @@ enum class MissingRight(val title: Int, val hint: Int, val canAsk: Boolean) {
     CAPTURE(R.string.right_capture, R.string.right_capture_hint, false),
 }
 
-data class ServerView(val name: String? = null, val code: String = "", val problem: String? = null)
+data class ServerView(val name: String? = null, val code: String = "", val problem: String? = null, val keepsOldPassword: Boolean = false)
 
 /** Everything that stores something returns the problem as text, or null when it worked. */
 interface AdminActions {
@@ -496,6 +496,7 @@ private fun ServerPage(server: ServerView, actions: AdminActions) {
     }
     Text(stringResource(if (server.name == null) R.string.server_none_hint else R.string.server_admin_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (server.name != null) {
+        if (server.keepsOldPassword) Text(stringResource(R.string.server_old_password), color = MaterialTheme.colorScheme.error)
         Group {
             StatusRow(stringResource(R.string.server_connected, server.name), server.problem, server.problem == null)
             InfoRow(stringResource(R.string.server_code), server.code)

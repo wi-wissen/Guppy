@@ -153,6 +153,7 @@
         </activity>
         <activity
             android:name=".admin.PolicyComplianceActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true"
             android:permission="android.permission.BIND_DEVICE_ADMIN"
             android:windowSoftInputMode="adjustResize">
