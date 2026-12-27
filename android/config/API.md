@@ -168,7 +168,7 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `apps[].notifications` | `true`: people see the notifications of this app, and hear them. `false` (default): from Android 13 on the app may not notify at all, below it does so unseen and unheard. That also silences alarms of its own, so allow an app that has some; the clock of the tablet always keeps its alarm and timer. The same holds on teacher tablets |
 | `kiosk.enabled` | `true` needs at least one entry in `kiosk.packages` or `kiosk.web_apps` |
 | `kiosk.packages` | application IDs, not twice; they need not be in `apps` (preinstalled apps are fine) |
-| `kiosk.web_apps` | addresses of bookmarks or `web_apps` that open in the kiosk, not twice, none that opens in the browser. The tablet leaves out what is neither |
+| `kiosk.web_apps` | addresses of bookmarks or `web_apps` that open in the kiosk, not twice, none that opens in the browser. The tablet leaves out what is neither. If nothing else is in the kiosk, `parsePackage` and the web installer refuse it |
 | `factory_reset_accounts` | Google account IDs (digits only), **not** e-mail addresses, not twice |
 | `desktop_mode` | `true` or `false` |
 | `web_apps[].url` | `http://` or `https://` address without user name, not twice |

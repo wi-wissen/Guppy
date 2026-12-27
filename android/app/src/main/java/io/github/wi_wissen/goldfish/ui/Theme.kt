@@ -30,7 +30,7 @@ object Brand {
 fun GuppyTheme(dark: Boolean = isSystemInDarkTheme(), seed: Int? = null, content: @Composable () -> Unit) {
     val scheme = remember(seed, dark) { Schemes.of(seed, dark) }
     MaterialExpressiveTheme(colorScheme = scheme, motionScheme = MotionScheme.expressive()) {
-        CompositionLocalProvider(LocalSeed provides seed, content = content)
+        CompositionLocalProvider(LocalSeed provides seed) { Unlearned(content) }
     }
 }
 
