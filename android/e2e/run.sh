@@ -244,7 +244,7 @@ check "comes back after a crash" until_ 60 again
 say "Android's settings are not for pupils"
 # tap_desc <beginning of a description>: touches the middle of that element
 tap_desc() {
-    local at; at=$(sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml" | grep -oE '<node [^>]*>' | grep -m1 "content-desc=\"$1" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ')
+    local at; at=$(sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml" | grep -oE '<node [^>]*>' | grep -m1 -E "content-desc=\"($1)" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ')
     # shellcheck disable=SC2086 # four numbers
     [ -n "$at" ] && { set -- $at; sh_ input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
 }
@@ -279,6 +279,27 @@ camera() { sh_ "dumpsys package $APP | grep 'android.permission.CAMERA: granted'
 granted() { [[ $(camera) == *granted=true* ]]; }
 until_ 10 granted; has "and the answer counts" "$(camera)" 'granted=true'
 sh_ input keyevent HOME; sleep 1
+# shade: whether notifications or quick settings open, by a swipe or by any other way
+shade_open() { sh_ dumpsys window | grep mCurrentFocus | grep -q NotificationShade; }
+no_shade() {
+    local open=
+    sh_ input swipe 1900 3 1900 1300 250; sleep 1; shade_open && open=swipe
+    sh_ cmd statusbar expand-notifications; sleep 1; shade_open && open="$open notifications"
+    sh_ cmd statusbar expand-settings; sleep 1; shade_open && open="$open settings"
+    sh_ cmd statusbar collapse; sleep 1
+    if [ -z "$open" ]; then ok "$1"; else bad "$1" "opened by: $open"; fi
+}
+no_shade "the quick settings stay closed on the start screen"
+sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null; until_ 20 on_top "$VICTIM"
+no_shade "and in an app"
+sh_ input keyevent HOME; sleep 1
+sh_ am start -n $APP/.SettingsActivity >/dev/null; sleep 3; shot 03-controls
+before=$(sh_ settings get system screen_brightness)
+check "a pupil may change the brightness" tap_desc 'Helligkeit|Brightness'
+sleep 1; hasnot "and it changes" "$(sh_ settings get system screen_brightness)" "^$before\$"
+sh_ input keyevent HOME; sleep 1
+# A school may keep them.
+do_ quick_settings --es value open --es package "$VICTIM" >/dev/null; sleep 1
 sh_ cmd statusbar expand-settings; sleep 3
 check "there is a gear" tap_desc 'Open settings'
 sleep 2; check "the gear leads nowhere" until_ 10 led_back
@@ -294,9 +315,11 @@ check "and comes back when the screen goes on" until_ 20 wifi_is 1
 sleep 5; until_ 60 answers
 gaps=$(do_ gaps); if [ "$gaps" = "[]" ]; then ok "the admin sees no gap in this"; else bad "the admin sees no gap in this" "$gaps"; fi
 sh_ cmd statusbar expand-settings; sleep 3; before=$(sh_ settings get system screen_brightness)
-check "a pupil may change the brightness" tap_desc 'Display brightness'
+check "a pupil may change the brightness there too" tap_desc 'Display brightness'
 sleep 1; hasnot "and it changes" "$(sh_ settings get system screen_brightness)" "^$before\$"
 sh_ cmd statusbar collapse; sh_ input keyevent HOME; sleep 1
+do_ quick_settings --es value closed --es package "$VICTIM" >/dev/null; sleep 1
+no_shade "closed again as the school wants it"
 for scale in 0.85 1.15 1.3 1.5 1.8 2.0; do has "font size $scale" "$(do_ aids --es scale $scale --ez magnify true)" "^true $scale true$"; done
 has "Android uses it" "$(sh_ dumpsys activity activities | grep -m1 -oE '\{2\.0 [0-9?]')" '2.0'
 sh_ locksettings set-pin 2468 >/dev/null
@@ -326,6 +349,7 @@ do_ unlock >/dev/null
 unlocked() { [ "$(field "$(state)" locked_page)" = False ] && [ "$(field "$(state)" lock_task)" = 0 ]; }
 check "lifted" until_ 20 unlocked
 has "lock task mode ended" "$(field "$(state)" lock_task)" '^0$'
+sleep 1; no_shade "the quick settings are closed after the lock page"
 
 say "Lock while an app is open"
 sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null
@@ -363,6 +387,7 @@ check "home leads to the start screen" until_ 20 on_top HomeActivity
 do_ kiosk_end >/dev/null
 kiosk_off() { [ "$(field "$(state)" lock_task)" = 0 ]; }
 check "kiosk ended" until_ 20 kiosk_off
+sleep 2; no_shade "the quick settings are closed after the kiosk"
 
 say "Reset on demand"
 traces
@@ -431,6 +456,7 @@ check "accessibility service is connected without a touch" until_ 60 accessible
 alive_since
 to_start_screen
 sleep 2; shot 06-after-restart
+no_shade "the quick settings are closed after the restart"
 taken=$(do_ capture)
 has "a picture of the screen without a question" "$taken" '^true$'
 [ "$taken" = true ] || { shot 06-capture; explain; sh_ dumpsys media_projection | head -30; }

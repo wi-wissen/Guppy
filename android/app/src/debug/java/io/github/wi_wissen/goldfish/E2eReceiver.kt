@@ -9,6 +9,7 @@ import android.os.Build
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.NetworkCheck
+import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.reset.ResetAttempts
 import io.github.wi_wissen.goldfish.reset.ResetController
@@ -54,6 +55,12 @@ class E2eReceiver : BroadcastReceiver() {
                 intent.getStringExtra("scale")?.let { graph.control.setFontScale(it.toFloat()) }
                 graph.control.setMagnification(intent.getBooleanExtra("magnify", false))
                 return "${graph.control.canSetAids} ${graph.control.fontScale} ${graph.control.isMagnificationOn}"
+            }
+            "quick_settings" -> { // as if the school had changed android.json
+                val content = JSONObject().put("version", 1).put("quick_settings", intent.getStringExtra("value"))
+                    .put("kiosk", JSONObject().put("enabled", false).put("packages", JSONArray(listOf(intent.getStringExtra("package")))))
+                graph.config.take(mapOf(ConfigFile.ANDROID to content.toString().toByteArray()), null, null)
+                graph.settingsGuard.close()
             }
             "gaps" -> return graph.settingsGaps().toString()
             "admin" -> graph.settingsGuard.open() // the first thing after the sign-in of an admin
