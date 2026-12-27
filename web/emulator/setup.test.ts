@@ -1,6 +1,6 @@
 /*
  * The whole installer against the real app on an emulator: the steps of src/installer/run.ts with the APK built
- * from this repository. Needs a debug build in GUPPY_APK (its test receiver opens USB debugging again after the
+ * from this repository. Needs the build type "e2e" or "debug" in GUPPY_APK (its test receiver opens USB debugging again after the
  * setup) and an emulator without an owner. The tests build on each other.
  */
 import { readFile } from "node:fs/promises";
@@ -50,7 +50,7 @@ function record() {
   };
 }
 
-/** Asks the receiver of the debug build. */
+/** Asks the test receiver of the app. */
 async function ask(command: string): Promise<string> {
   const output = allOutput(await tablet.shell(["am", "broadcast", "-n", `${APP}/.E2eReceiver`, "--es", "do", command]));
   return /result=1, data="(.*)"/s.exec(output)?.[1] ?? "";
