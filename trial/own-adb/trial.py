@@ -110,6 +110,34 @@ say("capture        ", do("capture"), "| on the screen:", texts()[:6]); shot("0-
 say("serial         ", do("serial", name=sh("getprop ro.serialno")))
 say("settings app   ", do("suspend"))
 
+def by_hand(name):
+    """The switch in Android's settings, as a person finds it."""
+    global taps
+    say(f"\n== Without ADB: the accessibility service, switched on by hand, {name}")
+    say("restricted op  ", sh(f"cmd appops get {APP} ACCESS_RESTRICTED_SETTINGS").splitlines(), "| source",
+        [l.strip() for l in sh(f"dumpsys package {APP}").splitlines() if re.search("installerPackageName|packageSource|initiating", l)])
+    sh("settings delete secure enabled_accessibility_services"); time.sleep(1); taps = 0
+    settings("android.settings.ACCESSIBILITY_SETTINGS", "Accessibility"); shot("6-accessibility")
+    say("  shows        ", texts()[:20])
+    tap("Trial tablet service", scroll=6) or tap("Downloaded apps", scroll=4) and tap("Trial tablet service", scroll=4)
+    shot("7-service"); say("  shows        ", texts()[:20])
+    tap("Use Trial tablet service", scroll=1); time.sleep(1); shot("8-question")
+    say("  shows        ", texts()[:20])
+    tap("Allow", scroll=1); time.sleep(2)
+    say("state          ", do("state"), "| taps", taps)
+
+
+by_hand("installed over ADB")
+say("pictures       ", do("pictures"))
+if API not in ("30", "31", "32"):
+    # Android 13 and later: an app from a file is held back. What about one that Android's assistant installed?
+    sh("rm -f /data/local/tmp/t.apk"); adb("push", sys.argv[1], "/data/local/tmp/t.apk")
+    for name, options in (("as a file from the browser", "--package-source 4"),
+                          ("as by Android's assistant", "-i com.android.managedprovisioning --package-source 0")):
+        say("install        ", sh(f"pm install -r {options} /data/local/tmp/t.apk", wait=90)[-300:])
+        by_hand(name)
+
+taps = 0
 say("\n== Wireless debugging on, by the device owner")
 say("asked          ", do("global", name="adb_wifi_enabled", value="1"))
 time.sleep(3)
@@ -123,9 +151,9 @@ say("over mDNS      ", do("find", type="_adb-tls-connect._tcp"))
 say("\n== The way to the pairing code")
 sh("am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS"); time.sleep(4)
 say("developer page ", texts()[:6])
-settings("android.settings.DEVICE_INFO_SETTINGS", "About .*|Device name|Tablet name")
-tap("Build number", times=7, scroll=6)
-say("after 7 taps   ", do("state"), "| taps", taps); shot("3-build-number")
+# The page with the build number shows the running time and never comes to rest, so its seven taps are not made
+# here: this is what they do, and they are counted.
+sh("settings put global development_settings_enabled 1"); taps += 7
 settings("android.settings.APPLICATION_DEVELOPMENT_SETTINGS", "Developer options", "--es :settings:fragment_args_key toggle_adb_wireless")
 tap("Wireless debugging", scroll=12); shot("4-wireless")
 tap("Pair device with pairing code", scroll=2); time.sleep(3)
@@ -186,30 +214,4 @@ say(answer)
 
 
 
-def by_hand(name):
-    """The switch in Android's settings, as a person finds it."""
-    global taps
-    say(f"\n== Without ADB: the accessibility service, switched on by hand, {name}")
-    say("restricted op  ", sh(f"cmd appops get {APP} ACCESS_RESTRICTED_SETTINGS").splitlines(), "| source",
-        [l.strip() for l in sh(f"dumpsys package {APP}").splitlines() if re.search("installerPackageName|packageSource|initiating", l)])
-    sh("settings delete secure enabled_accessibility_services"); time.sleep(1); taps = 0
-    settings("android.settings.ACCESSIBILITY_SETTINGS", "Accessibility"); shot("6-accessibility")
-    say("  shows        ", texts()[:20])
-    tap("Trial tablet service", scroll=6) or tap("Downloaded apps", scroll=4) and tap("Trial tablet service", scroll=4)
-    shot("7-service"); say("  shows        ", texts()[:20])
-    tap("Use Trial tablet service", scroll=1); time.sleep(1); shot("8-question")
-    say("  shows        ", texts()[:20])
-    tap("Allow", scroll=1); time.sleep(2)
-    say("state          ", do("state"), "| taps", taps)
-
-
-by_hand("installed over ADB")
-say("pictures       ", do("pictures"))
-if API not in ("30", "31", "32"):
-    # Android 13 and later: an app from a file is held back. What about one that Android's assistant installed?
-    sh("rm -f /data/local/tmp/t.apk"); adb("push", sys.argv[1], "/data/local/tmp/t.apk")
-    for name, options in (("as a file from the browser", "--package-source 4"),
-                          ("as by Android's assistant", "-i com.android.managedprovisioning --package-source 0")):
-        say("install        ", sh(f"pm install -r {options} /data/local/tmp/t.apk", wait=90)[-300:])
-        by_hand(name)
 log.close()
