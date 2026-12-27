@@ -1,8 +1,10 @@
 package io.github.wi_wissen.goldfish
 
+import android.accessibilityservice.GestureDescription
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.graphics.Path
 import android.graphics.Rect
 import android.os.Build
 import android.util.Base64
@@ -16,13 +18,19 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** For android/e2e/webapps.py: the switches of the classroom without a teacher, closing the windows, and reading the screen. Not part of any release. */
+/** For android/e2e/webapps.py: the switches of the classroom without a teacher, closing the windows, reading the screen, and a finger. Not part of any release. */
 class E2eWebReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()
         val graph = context.graph
         if (intent.hasExtra("close")) {
             graph.windows.close()
+            return pending.finish()
+        }
+        if (intent.hasExtra("x")) {
+            val path = Path().apply { moveTo(intent.getIntExtra("x", 0).toFloat(), intent.getIntExtra("y", 0).toFloat()) }
+            val tap = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 80)).build()
+            GuppyAccessibilityService.instance.value?.dispatchGesture(tap, null, null)
             return pending.finish()
         }
         if (intent.hasExtra("read")) {
