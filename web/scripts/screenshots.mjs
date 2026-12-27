@@ -60,7 +60,7 @@ const shots = [
     await page.getByTestId("take-file").setInputFiles([{ name: "guppy-startseite.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({
       version: 1, home: {
         dock: ["com.brave.browser", "https://moodle.example.org", "org.krita"],
-        grid: ["https://plan.example.org", { folder: "Mathe und Natur", items: ["org.geogebra.android", "de.rwth_aachen.phyphox"] }, "com.solocode.anton", "com.android.deskclock"],
+        pages: [["https://plan.example.org", { folder: "Mathe und Natur", items: ["org.geogebra.android", "de.rwth_aachen.phyphox"] }], ["com.solocode.anton", "com.android.deskclock"]],
         all_apps: true,
       },
       names: { "com.android.deskclock": "Uhr" }, not_installed: ["org.videolan.vlc", "org.scratch"],

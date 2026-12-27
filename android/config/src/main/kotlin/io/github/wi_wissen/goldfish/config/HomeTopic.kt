@@ -9,33 +9,62 @@ import io.github.wi_wissen.goldfish.config.ProblemCode.VALUE
 // The rules are listed in android/config/API.md.
 
 /** So many fit on the screen. The other limits only guard against broken files. */
-private const val MAX_DOCK = 4
-private const val MAX_GRID = 200
-private const val MAX_ITEMS = 200
+internal const val MAX_DOCK = 4
+internal const val MAX_GRID = 200
+internal const val MAX_PAGES = 20
+internal const val MAX_ITEMS = 200
 private const val MAX_SETS = 100
-private const val MAX_NAME = 40
+internal const val MAX_NAME = 40
 
 internal fun checkHome(c: Checker, node: Node.Obj): HomeLayout {
-    c.keys(node, listOf("dock", "grid", "all_apps"))
-    val seen = HashSet<String>()
-    val names = HashSet<String>()
+    c.keys(node, listOf("dock", "grid", "pages", "all_apps"))
+    val inDock = HashSet<String>()
     val dockList = c.list(node, "dock")
-    val dock = dockList?.items.orEmpty().mapIndexedNotNull { at, item -> checkItem(c, at, item, seen) }
+    val dock = dockList?.items.orEmpty().mapIndexedNotNull { at, item -> checkItem(c, at, item, inDock) }
     if (dockList != null) atMost(c, dockList, "dock", MAX_DOCK)
+
+    // Each of the two stands for itself beside the dock: a file may have both, and then "pages" counts.
     val gridList = c.list(node, "grid")
-    val grid = gridList?.items.orEmpty().mapIndexedNotNull { at, item ->
-        if (item is Node.Obj) checkFolder(c, item, seen, names) else checkItem(c, at, item, seen)?.let(HomeEntry::Item)
-    }
+    val grid = checkEntries(c, gridList, HashSet(inDock), HashSet())
     if (gridList != null) atMost(c, gridList, "grid", MAX_GRID)
+    val pagesList = c.list(node, "pages")
+    val pages = checkPages(c, pagesList, HashSet(inDock))
+
     val allApps = c.bool(node, "all_apps") ?: true
-    if (!allApps && dockList?.items.isNullOrEmpty() && gridList?.items.isNullOrEmpty()) {
+    val inForce = if (pagesList?.items.isNullOrEmpty()) gridList else pagesList
+    if (!allApps && dockList?.items.isNullOrEmpty() && inForce?.items.isNullOrEmpty()) {
         c.addAt(
             node, "all_apps", EMPTY,
-            "without \"all_apps\", \"dock\" or \"grid\" must name something, or no app could be opened.",
-            "ohne \"all_apps\" muss in \"dock\" oder \"grid\" etwas stehen, sonst ließe sich keine App öffnen.",
+            "without \"all_apps\", \"dock\", \"grid\" or \"pages\" must name something, or no app could be opened.",
+            "ohne \"all_apps\" muss in \"dock\", \"grid\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen.",
         )
     }
-    return HomeLayout(dock, grid, allApps)
+    return if (pages.isEmpty()) HomeLayout(dock, grid, allApps) else HomeLayout(dock, pages, allApps, hasPages = true)
+}
+
+private fun checkEntries(c: Checker, list: Node.Arr?, seen: MutableSet<String>, names: MutableSet<String>): List<HomeEntry> =
+    list?.items.orEmpty().mapIndexedNotNull { at, item ->
+        if (item is Node.Obj) checkFolder(c, item, seen, names) else checkItem(c, at, item, seen)?.let(HomeEntry::Item)
+    }
+
+private fun checkPages(c: Checker, list: Node.Arr?, seen: MutableSet<String>): List<List<HomeEntry>> {
+    if (list == null) return emptyList()
+    val names = HashSet<String>()
+    var entries = 0
+    val pages = list.items.mapIndexedNotNull { at, item ->
+        val page = c.asList(at.toString(), item) ?: return@mapIndexedNotNull null
+        entries += page.items.size
+        if (page.items.isEmpty()) c.add(page, EMPTY, "a page is empty.", "eine Seite ist leer.")
+        checkEntries(c, page, seen, names)
+    }
+    atMost(c, list, "pages", MAX_PAGES)
+    if (entries > MAX_GRID) {
+        c.add(
+            list, VALUE, "\"pages\" can have at most $MAX_GRID entries together.",
+            "\"pages\" kann zusammen höchstens $MAX_GRID Einträge haben.",
+        )
+    }
+    return pages
 }
 
 private fun checkFolder(c: Checker, node: Node.Obj, seen: MutableSet<String>, names: MutableSet<String>): HomeEntry.Folder {

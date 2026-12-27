@@ -152,7 +152,8 @@ An admin can arrange the start screen on one tablet and take it over into the ed
 
 UTF-8, at most 256 KiB, `home` with the rules of `android.json`. Any other key is refused. "Classroom", "My files" and "Settings" are left
 out: they stand there by themselves. If nobody has arranged anything by hand, it is `{ "version": 1 }`. `all_apps` is the value in force.
-Gaps between tiles are not in the format: `grid` is one list, and where a page ends depends on the size of the tablet.
+From two pages on it has `pages` instead of `grid`. Gaps between tiles are not in the format, because tablets have different numbers of
+columns. A page that does not fit goes on in an extra page right after it.
 
 - `names`, optional: what the tablet calls the apps in `home`, not the bookmarks. A hint for people, shown as text; it never gets into `android.json`.
 - `not_installed`, optional: what stood in the arrangement the admin began with and is not on this tablet. It is not in `home`. The website

@@ -12,7 +12,7 @@ import type { Problem } from "../../config/json";
 import {
   type AppSet, choices, type Choice, combine, dissolve, emptyLayout, type Entry, type Folder, folderAt, inKiosk, isAddress, isFolder,
   itemKey, itemProblems, keyOf, type Layout, listedApps, type ListKey, listOf, newFolder, place, placedKeys, positionOf,
-  readLayout, remove, renameFolder, shift, suggestFolders, writeLayout,
+  entriesOf, gridPage, isOnPages, pagesOf, readLayout, remove, renameFolder, shift, suggestFolders, toNewPage, writeLayout,
 } from "../../layout/model";
 import type { TabletConnector } from "../../tablet/tablet";
 import { type Difference, difference, type Found, isSame, onlyMissing, readArrangement, strangers, takeOver } from "../../layout/takeover";
@@ -24,6 +24,14 @@ const DRAG_FROM = 6;
 const TURN_AFTER = 500;
 /** So close to the edge of the window a dragged tile scrolls the page. */
 const EDGE = 48;
+
+/** One look at the pages: a page of the school, or what of it does not fit on one screen. */
+interface Screen {
+  /** Which page of the school. */
+  page: number;
+  name: string;
+  entries: Entry[];
+}
 
 interface Drop {
   list: ListKey | "store";
@@ -123,10 +131,25 @@ export default defineComponent({
       return this.all.filter((it) => !placed.has(itemKey(it.item)));
     },
     /** The first page has one place less: "Settings" stands there. */
-    pages(): Entry[][] {
-      const pages = [this.shown.grid.slice(0, PER_PAGE - 1)];
-      for (let at = PER_PAGE - 1; at < this.shown.grid.length; at += PER_PAGE) pages.push(this.shown.grid.slice(at, at + PER_PAGE));
-      return pages;
+    pages(): Screen[] {
+      const pages = pagesOf(this.shown);
+      const screens: Screen[] = [];
+      pages.forEach((entries, page) => {
+        for (let at = 0, part = 0; at < entries.length || part === 0; part++) {
+          const room = screens.length ? PER_PAGE : PER_PAGE - 1;
+          const name = pages.length > 1 ? `${page + 1}${"+".repeat(part)}` : String(part + 1);
+          screens.push({ page, name, entries: entries.slice(at, at + room) });
+          at += room;
+        }
+      });
+      return screens;
+    },
+    /** The list that is dropped on. */
+    pageList(): ListKey {
+      return this.shown.breaks.length ? gridPage(this.pages[this.page]?.page ?? 0) : "grid";
+    },
+    canHaveNewPage(): boolean {
+      return this.chosen !== null && toNewPage(this.layout, this.chosen.entry) !== null;
     },
     open(): Folder | null {
       return this.folder ? folderAt(this.shown, this.folder) : null;
@@ -159,6 +182,7 @@ export default defineComponent({
         { title: t.staysMissing, names: names(stays) }, { title: t.moved, names: names(it.moved.filter((key) => !stays.includes(key))) },
         { title: t.newFolders, names: it.newFolders.join(", ") }, { title: t.goneFolders, names: it.goneFolders.join(", ") },
         { title: "", names: it.sorted ? t.sorted : "" },
+        { title: "", names: it.pages ? t.pagesDiffer : "" },
         { title: "", names: it.allApps ? (this.proposal.allApps ? t.allAppsNowOn : t.allAppsNowOff) : "" },
       ].filter((line) => line.names);
     },
@@ -211,11 +235,11 @@ export default defineComponent({
     },
     listName(list: ListKey): string {
       const t = this.$t.layout;
-      return list === "dock" ? t.dock : list === "grid" ? t.grid : t.inFolder(folderAt(this.shown, list)?.folder ?? "");
+      return list === "dock" ? t.dock : list === "grid" ? t.grid : isOnPages(list) ? t.page(String(Number(list.slice(5)) + 1)) : t.inFolder(folderAt(this.shown, list)?.folder ?? "");
     },
     placeText(layout: Layout, key: string): string {
       const at = positionOf(layout, key);
-      return at ? this.$t.layout.position(this.listName(listOf(layout, key)!), at.at + 1, at.of) : this.$t.layout.notPlaced;
+      return at ? this.$t.layout.position(this.listName(at.list), at.at + 1, at.of) : this.$t.layout.notPlaced;
     },
     /** The same words again have to be read out again. */
     say(text: string): void {
@@ -261,7 +285,7 @@ export default defineComponent({
       await this.focusTile(key);
     },
     pageOf(key: string): number {
-      return Math.max(0, this.pages.findIndex((page) => page.some((it) => keyOf(it) === key)));
+      return Math.max(0, this.pages.findIndex((page) => page.entries.some((it) => keyOf(it) === key)));
     },
     async focusTile(key: string): Promise<void> {
       await this.$nextTick();
@@ -278,6 +302,12 @@ export default defineComponent({
     },
     move(by: number): void {
       if (this.selected && this.apply(shift(this.layout, this.selected, by), this.$t.layout.atEnd)) void this.follow(this.selected);
+    },
+    ontoNewPage(): void {
+      const chosen = this.chosen;
+      if (!chosen || !this.apply(toNewPage(this.layout, chosen.entry))) return;
+      void this.follow(keyOf(chosen.entry));
+      this.say(`${this.$t.layout.pageMade} ${chosen.label}: ${this.placeText(this.layout, keyOf(chosen.entry))}`);
     },
     async intoNewFolder(): Promise<void> {
       const chosen = this.chosen;
@@ -512,13 +542,13 @@ export default defineComponent({
       const list = area.dataset.list!;
       const item = this.grip!.item;
       const tile = under!.closest<HTMLElement>("[data-key]");
-      if (isFolder(item) && list !== "grid" && list !== "store") return null;
+      if (isFolder(item) && !isOnPages(list) && list !== "store") return null;
       if (!tile || list === "store") return { list, key: null, mark: "after" };
       const key = tile.dataset.key!;
       if (key === keyOf(item)) return null;
       const { left, width } = tile.getBoundingClientRect();
       const part = (x - left) / width;
-      const into = list === "grid" && !isFolder(item) && part > 0.25 && part < 0.75;
+      const into = isOnPages(list) && !isFolder(item) && part > 0.25 && part < 0.75;
       return { list, key, mark: into ? "into" : part < 0.5 ? "before" : "after" };
     },
     letGo(): void {
@@ -547,7 +577,7 @@ export default defineComponent({
       void this.follow(key);
     },
     after(list: ListKey, key: string): string | null {
-      const entries: Entry[] = list === "dock" ? this.layout.dock : list === "grid" ? this.layout.grid : folderAt(this.layout, list)?.items ?? [];
+      const entries = entriesOf(this.layout, list);
       const next = entries[entries.findIndex((it) => keyOf(it) === key) + 1];
       return next === undefined ? null : keyOf(next);
     },
@@ -636,10 +666,10 @@ export default defineComponent({
         <div class="lg:col-span-2">
           <div class="flex flex-col rounded-3xl border-8 border-navy bg-linear-to-br from-[#e6eaf2] to-[#dbe5f6] p-2 text-navy sm:p-3 [&_:focus-visible]:outline-navy">
             <ul
-              class="grid min-h-88 grow grid-cols-4 gap-1 rounded-2xl sm:grid-cols-6" :class="[pages.length > 1 ? 'content-start' : 'content-end', { 'ring-2 ring-navy': isTarget('grid') }]"
-              :aria-label="$t.layout.grid" data-list="grid" data-testid="grid"
+              class="grid min-h-88 grow grid-cols-4 gap-1 rounded-2xl sm:grid-cols-6" :class="[pages.length > 1 ? 'content-start' : 'content-end', { 'ring-2 ring-navy': isTarget(pageList) }]"
+              :aria-label="$t.layout.grid" :data-list="pageList" data-testid="grid"
             >
-              <li v-for="entry in pages[page] ?? []" :key="keyOf(entry)" class="min-w-0"><ItemTile v-bind="tileProps(entry)" preview /></li>
+              <li v-for="entry in pages[page]?.entries ?? []" :key="keyOf(entry)" class="min-w-0"><ItemTile v-bind="tileProps(entry)" preview /></li>
               <li v-if="page === 0" class="flex min-w-0 flex-col items-center gap-1 p-1.5 text-center">
                 <TilePicture icon="settings" />
                 <span class="w-full text-xs leading-tight wrap-anywhere hyphens-auto">{{ $t.layout.settings }}</span>
@@ -648,10 +678,10 @@ export default defineComponent({
             </ul>
             <nav v-if="pages.length > 1" class="flex flex-wrap justify-center gap-1 py-1" :aria-label="$t.layout.pages">
               <button
-                v-for="(_, index) in pages" :key="index" type="button" :data-page-button="index" :aria-current="index === page ? 'page' : undefined"
-                :aria-label="$t.layout.page(index + 1)" class="grid size-10 cursor-pointer place-items-center rounded-full text-sm font-semibold"
+                v-for="(it, index) in pages" :key="index" type="button" :data-page-button="index" :aria-current="index === page ? 'page' : undefined"
+                :aria-label="$t.layout.page(it.name)" class="grid size-10 cursor-pointer place-items-center rounded-full text-sm font-semibold"
                 :class="index === page ? 'bg-navy text-light' : 'bg-white/60 hover:bg-white'" @click="page = index"
-              >{{ index + 1 }}</button>
+              >{{ it.name }}</button>
             </nav>
             <!-- Two places are Guppy's, the other four the school's. -->
             <ul class="mt-2 grid grid-cols-6 items-start gap-1 rounded-2xl" :class="{ 'ring-2 ring-navy': isTarget('dock') }" :aria-label="$t.layout.dock" data-list="dock" data-testid="dock">
@@ -663,7 +693,7 @@ export default defineComponent({
             </ul>
           </div>
           <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.dockEmpty }}</p>
-          <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.previewNote }}</p>
+          <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.previewNote }} {{ shown.breaks.length ? $t.layout.pageOverflow : $t.layout.noPages }}</p>
         </div>
 
         <div class="grid grid-cols-1 gap-4">
@@ -691,6 +721,7 @@ export default defineComponent({
                 <button type="button" class="btn-tonal px-4" @click="move(1)">{{ $t.layout.later }}<AppIcon name="arrow_forward" /></button>
               </template>
               <button v-if="chosen.list !== 'grid'" type="button" class="btn-tonal px-4" @click="moveTo('grid')">{{ $t.layout.toGrid }}</button>
+              <button v-if="canHaveNewPage" type="button" class="btn-tonal px-4" data-testid="new-page" @click="ontoNewPage">{{ $t.layout.toNewPage }}</button>
               <template v-if="!isFolder(chosen.entry)">
                 <button v-if="chosen.list !== 'dock'" type="button" class="btn-tonal px-4" @click="moveTo('dock')">{{ $t.layout.toDock }}</button>
                 <button v-for="it in folders" :key="keyOf(it)" type="button" class="btn-tonal px-4" @click="moveTo(keyOf(it))">{{ $t.layout.toFolder(it.folder) }}</button>

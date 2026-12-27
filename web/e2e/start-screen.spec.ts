@@ -331,3 +331,35 @@ test("reads the arrangement over the cable, by keyboard, and closes USB again", 
   await expect(page.getByTestId("cable-read")).toBeVisible();
   await expect(page.getByTestId("proposal")).toBeHidden();
 });
+
+test("makes pages, moves tiles between them, and takes over those of a tablet", async ({ page }) => {
+  const grid = page.getByTestId("grid");
+  await page.getByTestId("place-all").click();
+  await tile(page, "VLC").click();
+  await page.getByTestId("new-page").click();
+  await expect(page.getByTestId("layout-message")).toContainText("New page made. VLC: Page 2, place 1 of 1");
+  expect(await labels(grid)).toEqual(["VLC"]);
+  // It is alone there already.
+  await expect(page.getByTestId("new-page")).toBeHidden();
+  // By keyboard back over the edge of the page, and by dragging onto the other one.
+  await tile(page, "VLC").press("ArrowLeft");
+  await expect(page.getByTestId("layout-message")).toContainText("place 5 of 5");
+  await page.getByTestId("undo").click();
+  await page.getByRole("button", { name: "Page 1", exact: true }).click();
+  const [from, to] = [(await tile(page, "Krita").boundingBox())!, (await page.getByRole("button", { name: "Page 2", exact: true }).boundingBox())!];
+  await page.mouse.move(from.x + 20, from.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 10, to.y + 10, { steps: 4 });
+  await expect(tile(page, "VLC")).toBeVisible();
+  const empty = (await grid.boundingBox())!;
+  await page.mouse.move(empty.x + empty.width / 2, empty.y + 20, { steps: 4 });
+  await page.mouse.up();
+  expect(await labels(grid)).toEqual(["VLC", "Krita"]);
+  expect((await save(page)).home).toEqual({ pages: [[IDS[0], IDS[1], "https://moodle.example.org"], [IDS[3], IDS[2]]] });
+
+  await page.getByTestId("take-file").setInputFiles(arrangement({ dock: [], pages: [[IDS[0]], [IDS[1], IDS[2]], ["https://moodle.example.org", IDS[3]]], all_apps: true }));
+  await expect(page.getByTestId("changes")).toContainText("The pages are divided differently.");
+  await page.getByTestId("accept").click();
+  await expect(page.getByRole("button", { name: "Page 3", exact: true })).toBeVisible();
+  expect((await save(page)).home).toEqual({ pages: [[IDS[0]], [IDS[1], IDS[2]], ["https://moodle.example.org", IDS[3]]] });
+});

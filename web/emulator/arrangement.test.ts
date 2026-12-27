@@ -3,13 +3,14 @@
  * and gave the bookmark. The test receiver arranges the start screen as an admin does by hand.
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { pagesOf } from "../src/layout/model";
 import { readArrangement } from "../src/layout/takeover";
 import { arrangementOf, restart } from "../src/tablet/arrangement";
 import { allOutput, APP } from "../src/tablet/parse";
 import { Emulator } from "./app";
 
 const BOOKMARK = "https://example.org/?a=$HOME&b='x'";
-const HOME = { dock: [BOOKMARK], grid: [{ folder: "Mathe \"7b\"", items: ["com.android.chrome", "org.example.gone"] }, "com.android.settings"], all_apps: true };
+const HOME = { dock: [BOOKMARK], pages: [[{ folder: "Mathe \"7b\"", items: ["com.android.chrome", "org.example.gone"] }], ["https://example.org/two"]], all_apps: true };
 
 const emulator = new Emulator();
 const boot = async () => (JSON.parse(await emulator.ask("state")) as { boot: number; usb: string; resetting: boolean; reset_boot: number });
@@ -37,11 +38,10 @@ it("hands out what an admin has arranged, and what the website reads is the same
   expect(answer).toContain('data="ok"');
   const result = await read();
   expect(result).toMatchObject({ found: {
-    // Whether Android's settings are an app for pupils is up to the app.
     arrangement: { dock: [BOOKMARK], allApps: true }, notInstalled: expect.arrayContaining(["org.example.gone"]) as unknown,
   } });
   const found = result && "found" in result ? result.found! : null;
-  expect(found!.arrangement.grid[0]).toEqual({ folder: "Mathe \"7b\"", items: ["com.android.chrome"] });
+  expect(pagesOf(found!.arrangement)).toEqual([[{ folder: "Mathe \"7b\"", items: ["com.android.chrome"] }], ["https://example.org/two"]]);
   expect(found!.names.get("com.android.chrome")).toBe("Chrome");
   expect([...found!.names.keys()]).not.toContain(BOOKMARK);
 }, 200_000);

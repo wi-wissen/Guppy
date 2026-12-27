@@ -1898,6 +1898,92 @@
       "goldfish": "none"
     },
     {
+      "file": "valid/android-home-pages.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "valid/android-home-pages-and-grid.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-home-pages.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 7,
+          "code": "duplicate",
+          "en": "the app \"org.example.a\" is listed twice.",
+          "de": "die App \"org.example.a\" steht doppelt in der Liste."
+        },
+        {
+          "line": 8,
+          "code": "empty",
+          "en": "a page is empty.",
+          "de": "eine Seite ist leer."
+        },
+        {
+          "line": 9,
+          "code": "type",
+          "en": "\"3\" must be a list [ ... ].",
+          "de": "\"3\" muss eine Liste [ ... ] sein."
+        },
+        {
+          "line": 10,
+          "code": "duplicate",
+          "en": "the folder \"mathe\" is listed twice.",
+          "de": "der Ordner \"mathe\" steht doppelt in der Liste."
+        },
+        {
+          "line": 11,
+          "code": "type",
+          "en": "\"0\" must be a text in quotation marks.",
+          "de": "\"0\" muss ein Text in Anführungszeichen sein."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-home-pages-limits.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 4,
+          "code": "value",
+          "en": "\"pages\" can have at most 20 entries.",
+          "de": "\"pages\" kann höchstens 20 Einträge haben."
+        },
+        {
+          "line": 4,
+          "code": "value",
+          "en": "\"pages\" can have at most 200 entries together.",
+          "de": "\"pages\" kann zusammen höchstens 200 Einträge haben."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-home-pages-nothing.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 6,
+          "code": "empty",
+          "en": "without \"all_apps\", \"dock\", \"grid\" or \"pages\" must name something, or no app could be opened.",
+          "de": "ohne \"all_apps\" muss in \"dock\", \"grid\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
       "file": "invalid/android-home.json",
       "as": "android.json",
       "ok": false,
@@ -1905,8 +1991,8 @@
         {
           "line": 25,
           "code": "unknown_key",
-          "en": "unknown key \"pages\" (allowed: dock, grid, all_apps).",
-          "de": "unbekannter Schlüssel \"pages\" (erlaubt: dock, grid, all_apps)."
+          "en": "unknown key \"rows\" (allowed: dock, grid, pages, all_apps).",
+          "de": "unbekannter Schlüssel \"rows\" (erlaubt: dock, grid, pages, all_apps)."
         },
         {
           "line": 6,
@@ -2051,8 +2137,8 @@
         {
           "line": 5,
           "code": "empty",
-          "en": "without \"all_apps\", \"dock\" or \"grid\" must name something, or no app could be opened.",
-          "de": "ohne \"all_apps\" muss in \"dock\" oder \"grid\" etwas stehen, sonst ließe sich keine App öffnen."
+          "en": "without \"all_apps\", \"dock\", \"grid\" or \"pages\" must name something, or no app could be opened.",
+          "de": "ohne \"all_apps\" muss in \"dock\", \"grid\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen."
         }
       ],
       "goldfish": "none"

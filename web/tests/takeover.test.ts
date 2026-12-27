@@ -3,19 +3,20 @@ import { describe, expect, it } from "vitest";
 import { APP } from "../src/config/checks";
 import { arrangementOf, restart } from "../src/tablet/arrangement";
 import { FakeTablet } from "../src/tablet/fake";
-import { emptyLayout, itemKey, type Layout } from "../src/layout/model";
+import { emptyLayout, fromPages, itemKey, type Layout } from "../src/layout/model";
 import { type Arrangement, difference, type Found, isSame, onlyMissing, readArrangement, strangers, takeOver } from "../src/layout/takeover";
 
 const file = (data: unknown) => new TextEncoder().encode(JSON.stringify(data));
 const read = (home: unknown, more = {}) => readArrangement(file({ version: 1, home, ...more }));
 const start: Layout = {
   dock: ["a.b"], grid: ["c.d", { folder: "Mathe", items: ["m.a", "m.b", "m.c"] }, "g.h"], allApps: true, sets: [{ name: "Test", items: ["m.a"] }],
-  kiosk: { enabled: true, items: ["m.a"] },
+  kiosk: { enabled: true, items: ["m.a"] }, breaks: [], notifying: ["m.a"],
 };
 const { dock, grid, allApps } = start;
 const change = (after: Partial<Arrangement>) => difference(start, { ...start, ...after });
-const found = (arrangement: Arrangement, more: Partial<Found> = {}): Found => ({ arrangement, names: new Map(), notInstalled: [], ...more });
-const NONE = { added: [], gone: [], moved: [], newFolders: [], goneFolders: [], sorted: false, allApps: false };
+type Short = Omit<Arrangement, "breaks"> & Partial<Arrangement>;
+const found = (arrangement: Short, more: Partial<Found> = {}): Found => ({ arrangement: { breaks: [], ...arrangement }, names: new Map(), notInstalled: [], ...more });
+const NONE = { added: [], gone: [], moved: [], newFolders: [], goneFolders: [], sorted: false, pages: false, allApps: false };
 
 describe("what a tablet hands out", () => {
   it("is read with the rules of android.json", () => {
@@ -59,13 +60,13 @@ describe("what a tablet hands out", () => {
 describe("the shared examples", () => {
   const { cases } = JSON.parse(readFileSync(new URL("../../shared/home-fixtures/arrangements.json", import.meta.url), "utf8")) as {
     cases: {
-      name: string; text: string; home: { dock: string[]; grid: Arrangement["grid"]; all_apps: boolean } | null;
+      name: string; text: string; home: { dock: string[]; grid?: Arrangement["grid"]; pages?: Arrangement["grid"][]; all_apps: boolean } | null;
       said: Record<string, string>; missing: string[];
     }[];
   };
   it.each(cases)("$name", ({ text, home, said, missing }) => {
     expect(readArrangement(new TextEncoder().encode(text))).toEqual({
-      found: home && found({ dock: home.dock, grid: home.grid, allApps: home.all_apps }, { names: new Map(Object.entries(said)), notInstalled: missing }),
+      found: home && found({ dock: home.dock, ...fromPages(home.pages ?? [home.grid ?? []]), allApps: home.all_apps }, { names: new Map(Object.entries(said)), notInstalled: missing }),
     });
   });
 });
@@ -81,6 +82,7 @@ describe("taking it over", () => {
     const android = file({ version: 1, apps: [{ package: "c.d", source: "fdroid" }] });
     const desktop = file({ version: 1, bookmarks: [{ title: "Moodle", url: "https://moodle.example.org" }] });
     const brought: Arrangement = {
+      breaks: [],
       dock: ["https://moodle.example.org/"], grid: ["c.d", "com.android.camera2", { folder: "Neu", items: ["https://fremd.example.org"] }, "a.b"], allApps: true,
     };
     const unknown = strangers(brought, android, desktop, start);
@@ -97,6 +99,11 @@ describe("taking it over", () => {
     const next = takeOver(layout, tablet);
     expect(next).toEqual({ ...layout, dock: ["a.b"], grid: ["c.d", { folder: "Mathe", items: ["m.a", "m.c", "m.b"] }, "k.k"] });
     expect(difference(layout, next).gone).toEqual(["g.h"]);
+    // Back onto its page, if there is one.
+    const paged: Layout = { ...start, grid: ["c.d", "x.x", "g.h", "i.i"], breaks: ["g.h"] };
+    const kept = takeOver(paged, found({ dock: [], grid: ["c.d", "g.h"], breaks: ["g.h"], allApps: true }, { notInstalled: ["x.x", "i.i"] }));
+    expect(kept.grid).toEqual(["c.d", "x.x", "g.h", "i.i"]);
+    expect(kept.breaks).toEqual(["g.h"]);
     const full = takeOver(layout, found({ dock: ["d.a", "d.b", "d.c", "d.d"], grid: [], allApps: true }, { notInstalled: ["a.b"] }));
     expect(full.dock).toHaveLength(4);
     expect(full.grid).toEqual(["a.b"]);
@@ -111,6 +118,9 @@ describe("taking it over", () => {
     expect(change({ grid: ["c.d", { folder: "Mathe", items: ["m.b", "m.a", "m.c"] }, "g.h"] })).toEqual({ ...NONE, sorted: true });
     expect(change({ grid: ["c.d", { folder: "Rechnen", items: ["m.a", "m.b", "m.c"] }, "g.h"] }))
       .toEqual({ ...NONE, moved: ["m.a", "m.b", "m.c"], newFolders: ["Rechnen"], goneFolders: ["Mathe"] });
+    // Pages: the same entries, broken elsewhere.
+    expect(change({ breaks: ["g.h"] })).toEqual({ ...NONE, pages: true });
+    expect(difference({ ...start, breaks: ["g.h"] }, { ...start, breaks: ["g.h"] })).toEqual(NONE);
     expect(change({ allApps: false })).toEqual({ ...NONE, allApps: true });
     expect(difference(emptyLayout(), start).added).toHaveLength(6);
   });
