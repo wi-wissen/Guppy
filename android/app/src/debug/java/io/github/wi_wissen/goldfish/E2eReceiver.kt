@@ -138,7 +138,7 @@ class E2eReceiver : BroadcastReceiver() {
         val report = graph.state.resetReport
         val lockTask = graph.context.getSystemService(ActivityManager::class.java).lockTaskModeState
         return JSONObject()
-            .put("version", BuildConfig.VERSION_CODE)
+            .put("version", graph.packages.installed(graph.context.packageName)?.versionCode)
             .put("owner", graph.control.isDeviceOwner)
             .put("finished", graph.state.finished)
             .put("missing_switches", JSONArray(graph.switches.check().map { it.id }))

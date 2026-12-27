@@ -263,7 +263,7 @@ class AppGraph(
         cache = File(context.cacheDir, "apk"),
         settings = config::settings,
         ownPackage = context.packageName,
-        ownVersion = BuildConfig.VERSION_CODE.toLong(),
+        ownVersion = checkNotNull(packages.installed(context.packageName)).versionCode,
         updateBase = BuildConfig.UPDATE_BASE,
         channel = { server.channel },
         school = downloads,
