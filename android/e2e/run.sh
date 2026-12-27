@@ -182,17 +182,14 @@ to_start_screen() {
     check "the sign-in is offered" until_ 30 on_top FilesActivity
     sh_ input tap 20 400 # somebody is there; without a touch it would open again shortly after the start
     sleep 1
-    # Shortly after the start Android sometimes loses a key press; a pupil would press again.
-    presses=0
-    check "start screen in front" until_ 30 home_leads_back
-    [ "$presses" -le 1 ] || echo "note  the home key was pressed $presses times"
-}
-home_leads_back() {
-    on_top HomeActivity && return
-    presses=$((presses + 1))
     sh_ input keyevent HOME
-    sleep 2
-    on_top HomeActivity
+    check "start screen in front" until_ 30 on_top HomeActivity
+    # Android's own lock screen may come late; it would stand between the pupil and the tablet.
+    check "no lock screen of Android" no_keyguard
+}
+no_keyguard() {
+    local said; said=$(sh_ "dumpsys window; dumpsys activity activities" | grep -oE '(is|m)KeyguardShowing=[a-z]+' | sort -u)
+    [ -n "$said" ] && ! grep -q '=true' <<<"$said"
 }
 
 say "Finish"
