@@ -59,8 +59,13 @@ private class PinnedCache(override val name: String, private val channel: Channe
 }
 
 /** The apps for tablets on the school server and its caches: docs/ANDROID-APPS.md in goldfish-os. */
-public class SchoolApps(private val pairing: Pairing, private val finder: ServerFinder) {
-    private val server = Channel(pairing.address, pairing.fingerprint, pairing.token)
+public class SchoolApps(
+    private val pairing: Pairing,
+    /** The caches are in the same network as the server. */
+    private val connections: Connections = Connections(),
+    private val finder: ServerFinder,
+) {
+    private val server = Channel(pairing.address, pairing.fingerprint, pairing.token, connections)
 
     /** The caches of the school. Empty for a server that has none. Throws [ServerException]. */
     public fun caches(): List<KnownCache> {
@@ -86,9 +91,9 @@ public class SchoolApps(private val pairing: Pairing, private val finder: Server
 
     private fun reach(cache: KnownCache, address: String): AppCache? = try {
         // The certificate of the port with the files, vouched for by the one we know.
-        val answer = Channel(address, cache.fingerprint).get("/v1/cache")
+        val answer = Channel(address, cache.fingerprint, connections = connections).get("/v1/cache")
         val certificate = answer.json.text("certificate")?.takeIf { answer.status == 200 }?.let(::fingerprintOfPem)
-        certificate?.let { PinnedCache(cache.name, Channel(address, it, port = CACHE_PORT)) }
+        certificate?.let { PinnedCache(cache.name, Channel(address, it, connections = connections, port = CACHE_PORT)) }
     } catch (_: ServerException) {
         null
     }
