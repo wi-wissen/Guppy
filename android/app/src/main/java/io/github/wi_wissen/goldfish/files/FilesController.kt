@@ -45,7 +45,8 @@ class FilesController(
     private val context: Context,
     private val graph: AppGraph,
     private val factory: DriveFactory = DriveFactory.network(
-        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build(),
+        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
+            .socketFactory(graph.schoolSockets).dns(graph.schoolSockets::lookup).build(),
     ),
 ) {
     private val current = MutableStateFlow<DriveSession?>(null)
@@ -120,7 +121,7 @@ class FilesController(
         if (drives != null) {
             connect(drives, user, password, ticket)
         } else {
-            when (val answer = SchoolAccount(checkNotNull(graph.server.pairing)).signIn(user, password.copyOf())) {
+            when (val answer = SchoolAccount(checkNotNull(graph.server.pairing), graph.schoolConnections).signIn(user, password.copyOf())) {
                 is SignIn.Active -> enter(answer.session, user, password, ticket)
                 is SignIn.PasswordDue -> synchronized(lock) {
                     if (ticket == endings) {
