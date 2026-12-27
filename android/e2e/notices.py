@@ -13,9 +13,10 @@ import subprocess
 import tempfile
 import time
 
-from tablet import APP, adb, check, end, find, hook, on_top, reset_done, say, set_up, shell, shot, state, until
+from tablet import APP, Picture, adb, check, close, end, hook, on_top, reset_done, say, set_up, shell, shot, state, until
 
 CHAT, GAME = "org.example.chat", "org.example.game"
+CARD = (0xE3, 0xE8, 0xF1)  # surfaceContainerHigh of the light theme
 LISTENER = f"{APP}/.notices.NoticeListener"
 folder = tempfile.mkdtemp()
 CODE = """package org.example.notes;
@@ -89,6 +90,15 @@ def listed(text):
     return text in there().split(" list=")[-1]
 
 
+def lies_on_top():
+    """How much of the place below the top edge has the colour of the card. uiautomator cannot look: it ends the
+    accessibility service, and the card with it."""
+    picture = Picture()
+    dp = int(shell("wm density").split()[-1]) / 160
+    places = [(picture.width // 2 + int(x * dp), int(y * dp)) for x in range(-200, 201, 20) for y in range(80, 141, 10)]
+    return sum(close(picture.at(x, y), CARD, 6) for x, y in places) / len(places)
+
+
 def log():
     return shell("logcat -d -v brief -s E2eNotes")
 
@@ -123,10 +133,12 @@ if API >= 33:
 post("hidden", GAME)
 time.sleep(4)
 check("the other app is not shown", not listed("hidden") and not card("hidden"), there())
+empty = lies_on_top()
 post("hello")
 check("the allowed one gets a card", until(lambda: card("hello"), 10), there())
+found = []
+check("which lies above the start screen", until(lambda: found.append(lies_on_top()) or found[-1] > 0.4, 8) and empty < 0.1, f"{empty} {found}")
 shot("notices-card")
-check("which lies above the start screen", find("hello") or card("null"), there())
 check("and goes by itself", until(lambda: card("null"), 20), there())
 check("the list keeps it", listed("hello"), there())
 post("low", more="--ei level 2 --ei id 2")
@@ -152,7 +164,9 @@ hook("notice")
 check("a tap opens the app", until(lambda: "opened from note" in log() and on_top(CHAT), 15), log())
 check("and the notification is gone", until(lambda: not listed("press"), 10), there())
 post("above")
-check("the card lies above another app too", until(lambda: card("above"), 10), there())
+check("a card comes in another app too", until(lambda: card("above"), 10), there())
+found = []
+check("and lies above it", until(lambda: found.append(lies_on_top()) or found[-1] > 0.4, 8), found)
 shot("notices-card-above-app")
 shell("input keyevent KEYCODE_HOME")
 
