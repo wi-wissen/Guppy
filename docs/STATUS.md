@@ -44,6 +44,9 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Before a merge the tests a change concerns run three times on both versions, all others once; at night everything runs five times
   (#87). On `main` only the run under way and the newest one are kept (#88).
 - 2026-12-27: Android 17 cannot be tested yet: with software graphics Google's emulator lacks a function every image of it needs.
+- 2026-12-27: Files that wait are sent again by themselves (#73), a tablet starts every day empty (#74), a restriction to certain apps also begins
+  while another app is in front after a restart (#82). Merged with one red check on Android 11, "internet back again": after the block ended the
+  way out took more than 20 s once. These changes do not touch the block; the cause is being looked for.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
