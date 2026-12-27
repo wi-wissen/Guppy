@@ -33,5 +33,6 @@
             android:name=".E2eAppsReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <receiver android:name=".E2eNightReceiver" android:exported="true" android:permission="android.permission.DUMP" />
     </application>
 </manifest>
