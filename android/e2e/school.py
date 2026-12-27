@@ -75,12 +75,11 @@ def server(command, **extras):
 
 
 def reconnected():
-    """New rules lock USB debugging again; the test receiver opens it after ten seconds."""
-    time.sleep(13)
+    """New rules lock USB debugging again; the test build opens it after some seconds."""
     for _ in range(4):
         end = time.monotonic() + 25
         while time.monotonic() < end:
-            if '"finished":true' in hook("E2eReceiver", "state"):
+            if re.search(r'"usb_opened":[1-9]', hook("E2eReceiver", "state")):
                 return True
             time.sleep(2)
         adb("kill-server")  # it keeps the dead connection
