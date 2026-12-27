@@ -100,8 +100,14 @@ interface DeviceControl {
     /** Pauses apps or lets them go on. Returns the installed ones for which Android refused. */
     fun setSuspended(packages: List<String>, suspended: Boolean): List<String>
 
-    /** The managed configuration of an app: Boolean, Int, String or a list of String. */
+    /** The managed configuration of an app: Boolean, Int, String or a list of String. Throws if Android does not keep it. */
     fun setAppPolicy(packageName: String, values: Map<String, Any>)
+
+    /** The app that opens web addresses without a question; null if Android would ask. */
+    fun defaultBrowser(): String?
+
+    /** Hidden apps are as good as not installed, but keep their data. This app and the WebView of Android stay. */
+    fun setHidden(packages: List<String>, hidden: Boolean)
 
     fun setUsbDebugging(active: Boolean)
     fun reboot()
