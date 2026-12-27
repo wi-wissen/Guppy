@@ -333,7 +333,7 @@ test("websites: the page writes android.json", async ({ page }) => {
   ]);
   await expect(page.getByTestId("site")).toHaveCount(1);
   await page.getByLabel("Also allowed").fill("https://login.example.org/start");
-  await page.getByLabel("In the kiosk").check();
+  await page.getByLabel("Part of “Only certain apps”").check();
   await page.getByTestId("kiosk").check();
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("save").click()]);
   expect(download.suggestedFilename()).toBe("android.json");
