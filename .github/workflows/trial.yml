@@ -17,6 +17,6 @@ jobs:
       - run: |
           gh run download 52148447893 --repo "$GITHUB_REPOSITORY" --name two_networks-36-1 --dir out
           echo; echo "== log"
-          awk '$2>="18:13:50" && $2<"18:14:40"' out/failed-1-logcat.txt | grep -aE "updateWallpaperBitmap|set completion|Wallpaper set|sendResult|reportEngineShown|bindWallpaperComponentLocked: comp|W Guppy|I Guppy|WallpaperManager:|wallpaper.*(timeout|Timeout)|onServiceDisconn" | cut -c1-200
+          awk '$2>="18:14:09" && $2<"18:14:37.2"' out/failed-1-logcat.txt | grep -aE "Long monitor|dvm_lock|binder call|binder_sample|Slow|am_pss|GC freed| 5563 .*Guppy|TransactionTooLarge|frozen|am_freeze" | grep -avE "libc" | cut -c1-420
         env:
           GH_TOKEN: ${{ github.token }}
