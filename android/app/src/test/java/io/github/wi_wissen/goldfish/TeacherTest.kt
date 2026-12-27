@@ -7,6 +7,7 @@ import io.github.wi_wissen.goldfish.capture.CapturePermissionActivity
 import io.github.wi_wissen.goldfish.capture.Handover
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Frame
+import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +57,48 @@ class TeacherTest {
         assertNotSame(first, next)
         assertEquals("the page before does not end the room of the next", next, graph.teacher.classroom.value)
         graph.teacher.end()
+    }
+
+    @Suppress("DEPRECATION") // the way Android itself leaves the state of the battery behind
+    private fun power(screenOn: Boolean, plugged: Boolean, action: String) {
+        shadowOf(app.getSystemService(android.os.PowerManager::class.java)).turnScreenOn(screenOn)
+        app.sendStickyBroadcast(android.content.Intent(android.content.Intent.ACTION_BATTERY_CHANGED).putExtra(android.os.BatteryManager.EXTRA_PLUGGED, if (plugged) 1 else 0))
+        app.sendBroadcast(android.content.Intent(action))
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun `an open class ends some time after the screen has gone off, on battery only`() {
+        val teacher = graph.teacher
+        graph.state.finished = true
+        graph.config.fill(ConfigFile.DEVICE to TEACHER_JSON, ConfigFile.CLASSROOM to key)
+        app.device.isScreenLockSet = true
+        power(screenOn = true, plugged = true, android.content.Intent.ACTION_SCREEN_ON)
+        val classroom = checkNotNull(teacher.open())
+        val alarms = shadowOf(app.getSystemService(android.app.AlarmManager::class.java))
+        fun planned() = alarms.scheduledAlarms.count { shadowOf(it.operation).savedIntent.action == TeacherController.REST }
+        fun rests(): Boolean = classroom.javaClass.getDeclaredField("resting").run { isAccessible = true; getBoolean(classroom) }
+        fun until(what: String, condition: () -> Boolean) {
+            val end = System.nanoTime() + 10_000_000_000
+            while (!condition()) { assertTrue(what, System.nanoTime() < end); Thread.sleep(20) }
+        }
+        power(screenOn = false, plugged = true, android.content.Intent.ACTION_SCREEN_OFF)
+        assertEquals("on the charger it goes on", 0, planned())
+        power(screenOn = false, plugged = false, android.content.Intent.ACTION_POWER_DISCONNECTED)
+        assertEquals(1, planned())
+        power(screenOn = true, plugged = false, android.content.Intent.ACTION_SCREEN_ON)
+        assertEquals("somebody is back in time", 0, planned())
+        power(screenOn = false, plugged = false, android.content.Intent.ACTION_SCREEN_OFF)
+        assertEquals(1, planned())
+        assertFalse(rests())
+        app.sendBroadcast(android.content.Intent(TeacherController.REST).setPackage(app.packageName))
+        shadowOf(Looper.getMainLooper()).idle()
+        until("it rests") { rests() }
+        assertTrue("the class is still there", teacher.classroom.value === classroom)
+        power(screenOn = true, plugged = false, android.content.Intent.ACTION_SCREEN_ON)
+        until("and is back with the screen") { !rests() }
+        teacher.end()
+        assertEquals(0, planned())
     }
 
     @Test

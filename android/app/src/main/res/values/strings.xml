@@ -206,6 +206,7 @@
     <string name="show_start">Show screen</string>
     <string name="show_stop">Stop showing</string>
     <string name="show_refused">Android refused the recording of the screen.</string>
+    <string name="show_ended_dark">The screen was off for a minute, so it is no longer shown.</string>
     <string name="show_active">The screen is shown</string>
     <string name="group_signs">Signs</string>
     <string name="signs_clear">Remove all signs</string>

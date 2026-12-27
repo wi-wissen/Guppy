@@ -3,7 +3,6 @@ package io.github.wi_wissen.goldfish.classroom
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.ConnectivityManager
@@ -12,7 +11,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiManager
-import android.os.BatteryManager
 import android.os.PowerManager
 import android.util.Log
 import io.github.wi_wissen.goldfish.AppGraph
@@ -57,22 +55,8 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             .apply { setReferenceCounted(false) }
     }
 
-    private val power by lazy { context.getSystemService(PowerManager::class.java) }
     private val goodbye by lazy {
-        power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "guppy:goodbye").apply { setReferenceCounted(false) }
-    }
-
-    /**
-     * Off the charger, a tablet with a dark screen lets go of the classroom: teachers see that it sleeps, and nothing
-     * wakes it. On the charger there is nothing to save, and it can still be reset or updated.
-     */
-    private data class Use(val screenOn: Boolean, val charging: Boolean) {
-        val awake get() = screenOn || charging
-    }
-
-    private fun inUse(): Use {
-        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        return Use(power.isInteractive, battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0)
+        context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "guppy:goodbye").apply { setReferenceCounted(false) }
     }
 
     /** Starts, stops or restarts the service so that it fits the configuration. */
@@ -166,15 +150,10 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) = pupil.networkChanged()
             override fun onLost(network: Network) = pupil.networkChanged()
         }
-        val use = MutableStateFlow(inUse())
+        val use = MutableStateFlow(Use.now(context))
         val screen = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                val now = when (intent.action) {
-                    // The state of the battery follows a little later.
-                    Intent.ACTION_POWER_CONNECTED -> inUse().copy(charging = true)
-                    Intent.ACTION_POWER_DISCONNECTED -> inUse().copy(charging = false)
-                    else -> inUse()
-                }
+                val now = Use.now(context, intent)
                 // Android may stop everything as soon as the screen is off; the goodbye needs a moment.
                 if (use.value.awake && !now.awake) goodbye.acquire(GOODBYE_MS)
                 use.value = now
@@ -187,15 +166,8 @@ class PupilController(private val context: Context, private val graph: AppGraph)
                 NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(),
                 networks,
             )
-            context.registerReceiver(
-                screen,
-                IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
-                    addAction(Intent.ACTION_SCREEN_ON)
-                    addAction(Intent.ACTION_POWER_CONNECTED)
-                    addAction(Intent.ACTION_POWER_DISCONNECTED)
-                },
-            )
-            use.value = inUse() // it may have changed in between
+            context.registerReceiver(screen, Use.changes())
+            use.value = Use.now(context) // it may have changed in between
             current.value = pupil
             pupil.setPrivate(secluded) // it may have changed in between
             coroutineScope {
@@ -203,6 +175,8 @@ class PupilController(private val context: Context, private val graph: AppGraph)
                     use.map { it.screenOn }.distinctUntilChanged().collect(pupil::setScreenOn)
                 }
                 launch(Dispatchers.IO) {
+                    // Off the charger, a tablet with a dark screen lets go of the classroom: teachers see that it
+                    // sleeps, and nothing wakes it.
                     use.map { it.awake }.distinctUntilChanged().collect { awake ->
                         if (awake) {
                             multicast.acquire()

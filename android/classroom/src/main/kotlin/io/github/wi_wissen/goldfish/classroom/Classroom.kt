@@ -126,6 +126,37 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
         publish()
     }
 
+    /** The own screen has been off for long: every connection ends, and the pupils' screens are free of the own one. */
+    private var resting = false
+
+    /** What was switched on stays on the devices. Until [tryNow] nothing is looked for. Returns when it is done. */
+    public fun rest(): Unit = ask(Unit) {
+        if (resting || ended) return@ask
+        resting = true
+        show.end()
+        views.toList().forEach(RemoteView::close)
+        finder.pause()
+        for (device in devices.values) {
+            device.retry?.cancel(false)
+            device.link?.close()
+        }
+    }
+
+    /** Somebody looks at the page again: every device at once, instead of after the pause that has grown meanwhile. */
+    public fun tryNow(): Unit = post {
+        if (ended || !::finder.isInitialized) return@post
+        if (resting) {
+            resting = false
+            finder.resume()
+        }
+        for (device in devices.values) {
+            if (device.link != null) continue
+            device.failures = 0
+            finder.resolve(device.name)
+            if (device.data.connection != Connection.ASLEEP && device.data.connection != Connection.GONE) connect(device)
+        }
+    }
+
     /** The tablet has another network or address. */
     public fun networkChanged(): Unit = post { if (::finder.isInitialized) finder.networkChanged() }
 
@@ -316,7 +347,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     }
 
     private fun connect(device: Device) {
-        if (ended || device.address == null) return
+        if (ended || resting || device.address == null) return
         device.retry?.cancel(false)
         device.retry = null
         device.data = device.data.copy(connection = Connection.CONNECTING)
@@ -349,7 +380,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
      * back, so only asking again finds it. One that sleeps is only asked for: an attempt to connect would wake it.
      */
     private fun retryLater(device: Device) {
-        if (ended) return
+        if (ended || resting) return
         device.retry?.cancel(false)
         device.failures++
         device.retry = after(minOf(RETRY_MILLIS * device.failures, MAX_RETRY_MILLIS)) {

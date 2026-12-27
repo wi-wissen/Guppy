@@ -365,6 +365,36 @@ class ClassroomTest {
     }
 
     @Test
+    fun `a class that rests lets go of everybody, and is back at once`() {
+        val pupil = Pupil("01")
+        val teacher = teacher(settle = 700)
+        teacher.device(pupil.name)
+        teacher.setRoom(RoomSwitch.Lock, true)
+        teacher.device(pupil.name, "locked") { it.locked }
+        teacher.show.start(ShowMode.FULLSCREEN)
+        eventually("shown") { pupil.service.state.value.showing }
+        teacher.rest()
+        eventually("alone and without the teacher's screen") { pupil.service.state.value.takeIf { !it.connected && it.showing == null } }
+        assertFalse(teacher.show.state.value.active)
+        Thread.sleep(Classroom.RETRY_MILLIS + Classroom.ANSWER_MILLIS + 1_000)
+        assertFalse("nobody tries again", pupil.service.state.value.connected)
+        assertTrue("the lock stays", pupil.service.state.value.locked)
+        val begin = System.nanoTime()
+        teacher.tryNow()
+        teacher.device(pupil.name, "back") { it.connection == Connection.CONNECTED && it.locked }
+        assertTrue((System.nanoTime() - begin) / 1_000_000 < 3_000)
+
+        // One that was restarted meanwhile gets its lock back, and a new one is found.
+        teacher.rest()
+        pupil.close()
+        Pupil("01", boot = "2")
+        val late = Pupil("02")
+        teacher.tryNow()
+        teacher.device(pupil.name, "locked again") { it.connection == Connection.CONNECTED && it.locked && it.mark == Mark.RESTARTED }
+        teacher.device(late.name, "found") { it.connection == Connection.CONNECTED && it.locked }
+    }
+
+    @Test
     fun `switched on again while a tablet is away stays on`() {
         val pupil = Pupil("01")
         val teacher = teacher(settle = 700)

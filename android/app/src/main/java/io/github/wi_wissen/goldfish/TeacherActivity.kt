@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -15,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalResources
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.wi_wissen.goldfish.classroom.Classroom
@@ -90,6 +92,12 @@ class TeacherActivity : ComponentActivity() {
         var mode by rememberSaveable { mutableStateOf(ViewMode.WATCH) }
         val messages = remember { SnackbarHostState() }
         val resources = LocalResources.current
+        val dark by graph.teacher.darkShowEnded.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED) // not behind the screen lock
+        LaunchedEffect(dark) {
+            if (!dark) return@LaunchedEffect
+            messages.showSnackbar(resources.getString(R.string.show_ended_dark), withDismissAction = true, duration = SnackbarDuration.Indefinite)
+            graph.teacher.darkShowEnded.value = false
+        }
         LaunchedEffect(classroom) {
             classroom.events.collect { event ->
                 val german = resources.configuration.locales[0].language == "de"

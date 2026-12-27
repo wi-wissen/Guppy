@@ -205,6 +205,7 @@
     <string name="show_start">Bildschirm zeigen</string>
     <string name="show_stop">Zeigen beenden</string>
     <string name="show_refused">Android hat die Bildschirmaufnahme abgelehnt.</string>
+    <string name="show_ended_dark">Der Bildschirm war eine Minute lang aus. Deshalb wird er nicht mehr gezeigt.</string>
     <string name="show_active">Bildschirm wird gezeigt</string>
     <string name="group_signs">Meldungen</string>
     <string name="signs_clear">Alle Meldungen entfernen</string>

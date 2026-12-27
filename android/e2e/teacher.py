@@ -238,9 +238,52 @@ if check("the picture arrives", until(lambda: shown().get("pictures", 0) > 0, 30
     shot("teacher-5-showing")
     shell("input keyevent HOME")
     tap("Classroom")
+shell("settings put system screen_off_timeout 10000; am start -a android.settings.SETTINGS")
+time.sleep(25)
+check("the screen stays on while it is shown, also in another app", "mWakefulness=Awake" in shell("dumpsys power | grep mWakefulness="))
+shell("input keyevent SLEEP")
+time.sleep(20)
+check("switched off, the showing goes on for a moment", device.state.get("shown") == "fullscreen", device.state)
+check("and then ends", device.becomes("shown", "", seconds=60), device.state)
+shell("settings put system screen_off_timeout 1800000; input keyevent WAKEUP; wm dismiss-keyguard; sleep 1; input text 2580; input keyevent ENTER; sleep 1; input keyevent HOME")
+tap("Classroom")
+check("the page says why", sees("The screen was off for a minute, so it is no longer shown."), said())
+tap("Show screen")
+check("shown again", device.becomes("shown", "fullscreen"), device.state)
 tap("Stop showing")
 check("the showing ends", device.becomes("shown", ""), device.state)
 check("and with it the recording", until(lambda: "CaptureService" not in shell(f"dumpsys activity services {APP}"), 15))
+
+say("Laid aside with an open class")
+
+
+def connections():
+    """Of the tablet, as the device sees them."""
+    out = subprocess.run(["sudo", "-n", "ss", "-Htn", "state", "established", "sport", "=", ":47100"], stdout=subprocess.PIPE, text=True, check=False).stdout
+    return sum(own_address() in line for line in out.splitlines())
+
+
+tap("Screens")
+check("the screen is locked", device.becomes("locked", True), device.state)
+check("the tablet is connected", until(lambda: connections() > 0, 10))
+shell("dumpsys battery unplug; input keyevent SLEEP")
+time.sleep(5)
+check("it still is with its screen off", connections() > 0)
+check("an end is planned", "CLASS_RESTS" in shell("dumpsys alarm"))
+shell(f"am broadcast -a {APP}.CLASS_RESTS -p {APP}")  # as the alarm does ten minutes later
+check("then nobody is connected any more", until(lambda: not connections(), 10), connections())
+time.sleep(8)
+check("and nobody tries again", not connections())
+check("the lock stays on the device", device.state.get("locked") is True, device.state)
+begin = time.monotonic()
+shell("input keyevent WAKEUP")
+back = until(connections, 9) and time.monotonic() - begin
+check("connected again as soon as the screen is on", back, networks())
+print(f"      after {back:.1f} s, before anybody has unlocked the tablet")
+shell("wm dismiss-keyguard; sleep 1; input text 2580; input keyevent ENTER; dumpsys battery reset")
+check("the class is still open", sees("r900-07", seconds=30), said())
+tap("Screens")
+check("and unlocks the device", device.becomes("locked", False), device.state)
 
 say("The end")
 # The connections that stand have processes of their own.
