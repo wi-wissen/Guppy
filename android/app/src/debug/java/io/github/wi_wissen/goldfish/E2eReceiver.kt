@@ -95,6 +95,7 @@ class E2eReceiver : BroadcastReceiver() {
                 intent.getStringExtra("password")!!.toCharArray(),
             ).let { if (it is SignInAnswer.Refused) graph.context.resources.getResourceEntryName(it.text) else null }
             "sign_out" -> return if (graph.files.signOut()) null else "busy"
+            "unsaved" -> return graph.files.uploads.unsaved.value.let { "${it.waiting} ${it.failed} ${it.problem} lost=${graph.files.uploads.lost.value}" }
             "look" -> return graph.files.look.value?.let { "${it.style} ${it.wallpaper}" }
             "install" -> {
                 val apk = File(intent.getStringExtra("file")!!)

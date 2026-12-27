@@ -133,6 +133,8 @@ data class AdminState(
     val test: Map<TestItem, TestResult> = emptyMap(),
     val testRunning: Boolean = false,
     val server: ServerView = ServerView(),
+    /** Files that are not on a drive yet. */
+    val unsaved: Int = 0,
     /** Rights only a setup over USB or the admin can give. */
     val missing: List<MissingRight> = emptyList(),
 )
@@ -697,7 +699,7 @@ private fun ManagementPage(state: AdminState, actions: AdminActions, messages: S
         }
     }
     if (resetting) {
-        ResetDialog({ resetting = false }) {
+        ResetDialog(state.unsaved, { resetting = false }) {
             resetting = false
             actions.reset()
         }

@@ -263,6 +263,9 @@ set_up({
     "android.json": {"web_apps": [{"url": f"{OWN}/start", "hosts": ["login.localhost"]}, {"url": f"{OWN}/browser", "open": "browser"},
                                   {"url": f"{OWN}/extra", "name": "Nur Tablet"}]},
 }, os.environ["GUPPY_APK"])
+# The touchscreen of the emulator says that it is for a stylus, too. So Google's keyboard on Android 16 can lay its page
+# "Try out your stylus" over a text field and swallow what is typed. With this setting it does not.
+shell("settings put secure stylus_handwriting_enabled 0")
 check("the first reset is done", until(reset_done, 90), state())
 check("without anything left", not state().get("reset_failures"), state())
 bridge()
@@ -362,8 +365,7 @@ check("with the sign-in", any(MARK in it[3] for it in seen("/file")), seen("/fil
 
 def finger(x, y):
     """The file dialog listens to fingers only, and "input tap" of Android 11 does not say that it is one: there at the
-    touchscreen of the emulator. Not on Android 16, where Google's keyboard takes that for a stylus and lays its page
-    "Try out your stylus" over the next text field."""
+    touchscreen of the emulator."""
     if API >= 33:
         shell(f"input tap {x} {y}")
         return
