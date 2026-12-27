@@ -66,6 +66,16 @@
         </activity>
 
         <activity
+            android:name=".DesktopActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:taskAffinity="io.github.wi_wissen.goldfish.desktop"
+            android:theme="@style/Theme.Guppy.Start" />
+
+        <activity
             android:name=".AdminActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:excludeFromRecents="true"
@@ -143,9 +153,10 @@
         </activity>
         <activity
             android:name=".admin.PolicyComplianceActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true"
             android:permission="android.permission.BIND_DEVICE_ADMIN"
-            android:theme="@style/Theme.Guppy.Invisible">
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.app.action.ADMIN_POLICY_COMPLIANCE" />
                 <category android:name="android.intent.category.DEFAULT" />

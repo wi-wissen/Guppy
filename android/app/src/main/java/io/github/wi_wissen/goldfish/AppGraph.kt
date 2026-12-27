@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish
 
 import android.Manifest
+import android.app.ActivityOptions
 import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
@@ -12,6 +13,7 @@ import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
 import android.util.Log
+import android.view.Display
 import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.PolicyManager
@@ -25,8 +27,9 @@ import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
-import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.config.AccountLook
+import io.github.wi_wissen.goldfish.desktop.DesktopController
+import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.drives.DriveFactory
 import io.github.wi_wissen.goldfish.files.FilesController
 import io.github.wi_wissen.goldfish.files.Wallpapers
@@ -36,11 +39,13 @@ import io.github.wi_wissen.goldfish.reset.ResetRunner
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.reset.ResetSteps
 import io.github.wi_wissen.goldfish.reset.SharedStorage
+import io.github.wi_wissen.goldfish.server.ServerController
 import io.github.wi_wissen.goldfish.setup.FinishReceiver
 import io.github.wi_wissen.goldfish.setup.SetupFinisher
 import io.github.wi_wissen.goldfish.setup.SetupProvider
 import io.github.wi_wissen.goldfish.setup.SetupRights
 import io.github.wi_wissen.goldfish.setup.SetupStore
+import io.github.wi_wissen.goldfish.setup.qr.QrSetupFlow
 import io.github.wi_wissen.goldfish.store.AdminAuth
 import io.github.wi_wissen.goldfish.store.AesGcmBox
 import io.github.wi_wissen.goldfish.store.ConfigEditor
@@ -59,12 +64,13 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.random.Random
 
 /** Builds the parts of the app once per process and connects them. */
 class AppGraph(
     val context: Context,
     val control: DeviceControl = AndroidDeviceControl(context),
-    box: SecretBox = AesGcmBox.androidKeystore("guppy"),
+    private val box: SecretBox = AesGcmBox.androidKeystore("guppy"),
     drives: DriveFactory? = null,
 ) {
     val scope = CoroutineScope(
@@ -77,6 +83,7 @@ class AppGraph(
     val config = ConfigStore(File(context.filesDir, "config"), box)
     val editor = ConfigEditor(config)
     val setupStore = SetupStore(File(context.filesDir, "setup"), box)
+    private val qrStore = SetupStore(File(context.filesDir, "setup-qr"), box)
     val finisher = SetupFinisher(setupStore, config, state, ::rights)
     val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
     val policies = PolicyManager(control, state, box, context.packageName, ::bootCount)
@@ -107,6 +114,7 @@ class AppGraph(
         bootCount = ::bootCount,
         prepare = {
             files.end()
+            desktop.choose(null)
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome()
         },
@@ -122,10 +130,13 @@ class AppGraph(
         ownPackage = context.packageName,
         ownVersion = BuildConfig.VERSION_CODE.toLong(),
         updateBase = BuildConfig.UPDATE_BASE,
+        channel = { server.channel },
     )
-    val capture = ScreenCapture(context)
+    val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
+    val desktop = DesktopController(context, this)
     val teacher = TeacherController(context, this)
+    val server = ServerController(context, this)
     val files = drives?.let { FilesController(context, this, it) } ?: FilesController(context, this)
     val deviceTest = DeviceTest(context, this)
 
@@ -137,6 +148,7 @@ class AppGraph(
             reset.status.map { it !is ResetState.Idle }.distinctUntilChanged().collect(kiosk::setCovered)
         }
         onUnlocked()
+        desktop.start()
     }
 
     /** Once per process, as soon as the configuration is readable. Called from every entry point. */
@@ -151,6 +163,9 @@ class AppGraph(
             val afterSetup = state.policiesPending
             applySettings()
             state.policiesPending = false
+            server.load()
+            if (!afterSetup && server.isUsed) delay(Random.nextLong(SERVER_WAIT_MS)) // not the whole school at once
+            server.run()
             updater.runAtStart(immediately = afterSetup)
         }
     }
@@ -174,12 +189,14 @@ class AppGraph(
         BuildHooks.onUsbLocked(this)
         kiosk.setPermanent(settings.android.kiosk)
         pupil.refresh()
+        desktop.refresh()
     }
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */
     fun afterSetup() {
         if (!started.getAndSet(true)) keepAccessibility()
         setSetupOpen(false)
+        qrStore.clear() // of a setup with a QR code that was broken off
         scope.launch {
             val settings = config.settings() ?: return@launch
             policies.apply(settings, lockUsb = false) // from here on this app is the home screen
@@ -191,8 +208,27 @@ class AppGraph(
             BuildHooks.onUsbLocked(this@AppGraph)
             state.policiesPending = false
             pupil.refresh()
+            server.run()
             updater.runAtStart(immediately = true)
         }
+    }
+
+    /**
+     * The setup with a QR code has a store of its own. ADB gives two of the rights, so this way they may be
+     * missing: no screen pictures and no remote control then.
+     */
+    fun qrSetup(sealed: String): QrSetupFlow {
+        val finisher = SetupFinisher(qrStore, config, state, { rights().copy(projectMedia = true, secureSettings = true) })
+        return QrSetupFlow(sealed, qrStore, finisher, Environment::isExternalStorageManager, ::afterQrSetup)
+    }
+
+    /**
+     * Android's assistant is still in front. The reset and the apps follow in [onUnlocked], when it has ended and
+     * the start screen appears.
+     */
+    private fun afterQrSetup() {
+        setSetupOpen(false)
+        applySettings()
     }
 
     /** "Aus der Verwaltung entfernen": the tablet becomes an ordinary one, the app forgets everything. */
@@ -206,7 +242,9 @@ class AppGraph(
         policies.removeManagement()
         config.clear()
         setupStore.clear()
+        qrStore.clear()
         state.clear()
+        server.forget()
         setSetupOpen(true)
         started.set(false)
     }
@@ -271,9 +309,23 @@ class AppGraph(
      * second one in a task of its own. A device owner may do this from the background.
      */
     fun showHome() {
-        context.startActivity(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        focusHome()
+        // The lock page and the cover belong on every screen. Usually the accessibility service puts them there, see
+        // ClassroomOverlay.
+        val covers = kiosk.screen.value.held || reset.status.value !is ResetState.Idle
+        if (covers && GuppyAccessibilityService.instance.value == null) desktop.showOnMonitor()
+    }
+
+    /** On the tablet itself: while somebody works at a monitor, Android would try it there and refuse. */
+    fun focusHome() {
+        try {
+            context.startActivity(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle(),
+            )
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "start screen refused: ${e.javaClass.simpleName}")
+        }
     }
 
     /**
@@ -325,6 +377,7 @@ class AppGraph(
 
     companion object {
         const val TAG = "Guppy"
+        private const val SERVER_WAIT_MS = 60_000L
         private const val USB_LOCK_DELAY_MS = 3_000L
     }
 }

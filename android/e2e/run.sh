@@ -210,6 +210,11 @@ until_ 180 reset_done
 traces_gone "finish"
 s=$(state)
 echo "      $s"
+# The emulator knew this network before, as a tablet does that was connected in Android's assistant.
+wifi_is_there() { sh_ cmd wifi list-networks | grep -q AndroidWifi; }
+check "the Wi-Fi of the school is stored" until_ 20 wifi_is_there
+wifi_is_connected() { sh_ cmd wifi status | grep -q 'is connected to.*AndroidWifi'; }
+check "and the tablet is connected to it" until_ 60 wifi_is_connected
 has "every rule was accepted" "$(field "$s" policy_failures)" '^\[\]$'
 has "only the opened USB rule is missing" "$(field "$s" missing_rules)" "^\['no_debugging_features'\]$"
 hasnot "the status is closed" "$(status)" '"protocol"'
@@ -379,6 +384,15 @@ say "Classroom, after the restart"
 adb forward tcp:47100 tcp:47100 >/dev/null
 with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM"
 shot 07-after-classroom
+until_ 60 reset_done
+
+say "A monitor"
+with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" monitor
+shot 08-after-monitor
+until_ 60 reset_done
+
+say "Desktop mode, and a monitor that repeats the tablet"
+with_python desktop.py "$KEYS/school" e2e-01 "$VICTIM"
 until_ 60 reset_done
 
 no_crash "after the restart"

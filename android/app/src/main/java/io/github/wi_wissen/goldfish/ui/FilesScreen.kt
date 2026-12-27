@@ -75,9 +75,32 @@ class SignInState(
     val services: List<ServiceChoice>,
     val busy: Boolean = false,
     /** A sentence for people. */
-    val problem: Int? = null,
+    val problem: String? = null,
     val locked: Boolean = false,
 )
+
+/** A teacher whose drives do not answer. The classroom is open, so signing out must stay possible. */
+@Composable
+fun WithoutDrivesScreen(user: String, problem: String?, onClose: () -> Unit, onSignOut: () -> Unit) {
+    Surface(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        ) {
+            Image(painterResource(R.drawable.mark), null, Modifier.size(88.dp))
+            Text(user, style = MaterialTheme.typography.headlineMedium)
+            Text(
+                problem ?: stringResource(R.string.without_drives),
+                Modifier.widthIn(max = 420.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Button(onClose) { Text(stringResource(R.string.without_drives_go_on)) }
+            TextButton(onSignOut) { Text(stringResource(R.string.files_sign_out)) }
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -140,7 +163,7 @@ fun SignInScreen(state: SignInState, onLater: () -> Unit, onSignIn: (Int, String
                     stringResource(R.string.wifi_password),
                     Modifier.fillMaxWidth(),
                     hint = stringResource(R.string.files_not_kept),
-                    error = (if (state.locked) R.string.files_locked else state.problem)?.let { stringResource(it) },
+                    error = if (state.locked) stringResource(R.string.files_locked) else state.problem,
                     enabled = !state.busy && !state.locked,
                     onDone = signIn,
                 )
@@ -158,6 +181,44 @@ fun SignInScreen(state: SignInState, onLater: () -> Unit, onSignIn: (Int, String
         }
     }
 }
+
+/** After a first password from the school. */
+@Composable
+fun NewPasswordScreen(busy: Boolean, problem: String?, onCancel: () -> Unit, onSave: (CharArray) -> Unit) {
+    var password by remember { mutableStateOf("") }
+    var repeated by remember { mutableStateOf("") }
+    var checked by remember { mutableStateOf(false) }
+    val wrong = when {
+        !checked -> problem
+        password.length < MIN_PASSWORD -> stringResource(R.string.new_password_short)
+        password != repeated -> stringResource(R.string.new_password_differ)
+        else -> problem
+    }
+    val save = {
+        checked = true
+        if (password.length >= MIN_PASSWORD && password == repeated && !busy) onSave(password.toCharArray())
+    }
+    Surface(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(stringResource(R.string.new_password_title), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.new_password_text), Modifier.padding(top = 8.dp, bottom = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.widthIn(max = 420.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                PasswordField(password, { password = it }, stringResource(R.string.new_password_title), Modifier.fillMaxWidth(), hint = stringResource(R.string.new_password_short), enabled = !busy)
+                PasswordField(repeated, { repeated = it }, stringResource(R.string.new_password_repeat), Modifier.fillMaxWidth(), error = wrong, enabled = !busy, onDone = save)
+                Button(save, Modifier.fillMaxWidth(), enabled = !busy && password.isNotEmpty()) {
+                    if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.new_password_save))
+                }
+                TextButton(onCancel, Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
+            }
+        }
+    }
+}
+
+private const val MIN_PASSWORD = 8
 
 /** One line of the list. [problem] marks a drive that could not be connected. */
 class FileRow(val id: String, val name: String, val folder: Boolean, val detail: String = "", val problem: Boolean = false)

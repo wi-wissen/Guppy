@@ -2,10 +2,13 @@ package io.github.wi_wissen.goldfish.capture
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
+import android.hardware.display.DisplayManager
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.Frame
+import io.github.wi_wissen.goldfish.desktop.monitors
 import io.github.wi_wissen.goldfish.graph
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +33,24 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
+    /** The display somebody is working on: the one with the window in use. */
+    fun displayInUse(): Int {
+        val all = windowsOnAllDisplays
+        for (at in 0 until all.size()) {
+            if (all.valueAt(at).any { it.isFocused }) return all.keyAt(at)
+        }
+        return Display.DEFAULT_DISPLAY
+    }
+
+    /** Connected monitors on which something else than this overlay is open, so they do not just repeat the tablet. */
+    fun monitorsWithWindows(): Map<Int, Display> {
+        val monitors = getSystemService(DisplayManager::class.java).monitors()
+        if (monitors.isEmpty()) return emptyMap()
+        val all = windowsOnAllDisplays
+        return monitors.associateBy { it.displayId }
+            .filterKeys { id -> all.get(id).orEmpty().any { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY } }
+    }
+
     /** The package of the window in use, null if Android does not tell. */
     fun appInFront(): String? = rootInActiveWindow?.packageName?.toString()
 
@@ -41,9 +62,9 @@ class GuppyAccessibilityService : AccessibilityService() {
     }
 
     /** One picture of the screen, null if Android refuses. At most one a second. */
-    suspend fun takePicture(): Frame? = suspendCancellableCoroutine { waiting ->
+    suspend fun takePicture(display: Int = Display.DEFAULT_DISPLAY): Frame? = suspendCancellableCoroutine { waiting ->
         takeScreenshot(
-            Display.DEFAULT_DISPLAY,
+            display,
             { it.run() },
             object : TakeScreenshotCallback {
                 override fun onSuccess(screenshot: ScreenshotResult) {

@@ -18,7 +18,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `qr.sh`, `
 1. ✗ **Signierte Version.** Der dauerhafte Schlüssel, `android/signer.sha256` und jede Veröffentlichung fehlen. Ohne sie gibt es
    keine Abnahme von Etappe 0, keine Updates der App, keinen QR-Code und keinen Antrag bei Google. Nur der Maintainer kann das.
 2. ○ **Lehrertablet auf Android.** `teacher.py` bedient die Klassenraum-Seite im Emulator mit einem Gerät von Goldfish OS: finden,
-   sperren, ansehen, steuern, Bildschirm zeigen. Fehler: Schnell getippte Buchstaben kommen doppelt an, an Strang A gemeldet.
+   sperren, ansehen, steuern, Bildschirm zeigen.
    Nicht auf Android geprüft sind Webfilter, Kiosk, Zurücksetzen und Zeichen von der Lehrerseite aus.
 3. ✗ **Hinweis „Fernansicht aktiv“ am Monitor.** Er steht nur auf dem Tablet, auch wenn der Monitor beobachtet wird. An Strang A gemeldet.
 4. ○ **Desktop-Modus.** Kein Test auf Android, auch nicht für Sperre und Abdeckung am Monitor. Mit `desktop_mode: false` fehlt
