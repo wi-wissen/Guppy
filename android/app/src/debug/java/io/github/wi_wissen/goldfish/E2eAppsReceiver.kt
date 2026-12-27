@@ -27,6 +27,7 @@ class E2eAppsReceiver : BroadcastReceiver() {
                 val done = policy.installCaCert(ComponentName(context, AdminReceiver::class.java), certificate)
                 return setResult(1, if (done) "ok" else "refused", null)
             }
+            "a_day_later" -> context.graph.state.run { lastLook -= 24 * 3_600_000L } // as if the last look was a day longer ago
             "check" -> context.graph.scope.launch { updater.run() }
             "icons" -> {
                 val maker = AppIcons(context)
