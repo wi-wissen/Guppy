@@ -414,7 +414,7 @@ class UpdaterTest {
 
     @Test
     fun `what the server does not mention stays as the setup has left it`() {
-        var here = """{"version": 1, "factory_reset_accounts": ["123456789012345678901"], "desktop_mode": false,
+        var here = """{"version": 1, "factory_reset_accounts": ["123456789012345678901"],
             "home": {"dock": ["org.example.setup"]}, "kiosk": {"enabled": false, "packages": ["org.example.app"]}}""".toByteArray()
         var note: ByteArray? = null
         fun take(sent: String, stored: Boolean = true): JSONObject {
@@ -426,15 +426,13 @@ class UpdaterTest {
         fun dock(file: JSONObject) = file.getJSONObject("home").getJSONArray("dock").getString(0)
         val kept = take(""", "apps": []""")
         assertEquals("123456789012345678901", kept.getJSONArray("factory_reset_accounts").getString(0))
-        assertFalse(kept.getBoolean("desktop_mode"))
         assertFalse("the setup said nothing", kept.has("app_sets"))
         assertFalse("the server decides", kept.has("kiosk"))
         assertEquals("org.example.setup", dock(kept))
 
         val sets = """, "app_sets": [{"name": "Test", "items": ["org.example.app"]}]"""
-        val said = take(""", "factory_reset_accounts": [], "desktop_mode": true, "home": {"dock": ["org.example.one"]}$sets""")
+        val said = take(""", "factory_reset_accounts": [], "home": {"dock": ["org.example.one"]}$sets""")
         assertEquals(0, said.getJSONArray("factory_reset_accounts").length())
-        assertTrue(said.getBoolean("desktop_mode"))
         assertEquals("org.example.one", dock(said))
         assertEquals("Test", said.getJSONArray("app_sets").getJSONObject(0).getString("name"))
         assertEquals("org.example.two", dock(take(""", "home": {"dock": ["org.example.two"]}""")))
@@ -444,7 +442,6 @@ class UpdaterTest {
         val removed = take("")
         assertEquals("as the setup said, not as the server did", "org.example.setup", dock(removed))
         assertFalse(removed.has("app_sets"))
-        assertFalse(removed.getBoolean("desktop_mode"))
 
         here = """{"version": 1, "home": {"dock": ["org.example.again"]}}""".toByteArray() // set up again
         assertEquals("org.example.again", dock(take("")))

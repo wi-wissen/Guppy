@@ -104,10 +104,6 @@ class SettingsActivity : ComponentActivity() {
         close = ::finish,
         files = { startActivity(Intent(this, FilesActivity::class.java)) },
         signOut = { leaving.value = leaving.value ?: Leaving.ASKED },
-        desktop = {
-            graph.desktop.choose(true)
-            finish()
-        },
         reset = {
             graph.reset.start()
             finish()
@@ -120,14 +116,12 @@ class SettingsActivity : ComponentActivity() {
     private fun state(): SettingsState {
         val session by graph.files.session.collectAsStateWithLifecycle()
         val pass by graph.server.teacherPass.collectAsStateWithLifecycle()
-        val desktop by graph.desktop.state.collectAsStateWithLifecycle()
         val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
         val unsaved by graph.files.uploads.unsaved.collectAsStateWithLifecycle()
         val device = remember { graph.config.settings()?.device }
         return SettingsState(
             files = graph.files.services.isNotEmpty(),
             user = session?.user ?: pass?.user,
-            desktop = desktop.allowed && !desktop.active,
             deviceName = device?.name.orEmpty(),
             room = device?.room.orEmpty(),
             model = "${Build.MANUFACTURER} ${Build.MODEL}",

@@ -10,7 +10,6 @@ import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.github.wi_wissen.goldfish.desktop.DesktopState
 import io.github.wi_wissen.goldfish.projector.Projector
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,10 +25,10 @@ import org.robolectric.Shadows.shadowOf
 class ProjectorTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val packages = shadowOf(context.packageManager)
-    private val desktop = MutableStateFlow(DesktopState())
+    private val monitor = MutableStateFlow(false)
     private var offered = true
     private var closed: String? = null
-    private val projector = Projector(context, MainScope(), desktop, { offered }) { closed }
+    private val projector = Projector(context, MainScope(), monitor, { offered }) { closed }
 
     private fun install(name: String, activity: String, open: Boolean = true) {
         val app = ApplicationInfo().apply { packageName = name; enabled = true }

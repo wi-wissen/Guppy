@@ -52,7 +52,7 @@ class ControlsActions(
 
 fun DeviceControls.actions() = ControlsActions(::setSound, ::setBrightness, ::setRotates)
 
-/** Volume, brightness and rotation; Wi-Fi and battery are only shown. The same in "Einstellungen" and at the clock of the desktop. */
+/** Volume, brightness and rotation; Wi-Fi and battery are only shown. */
 @Composable
 fun ControlsPane(state: ControlsState, actions: ControlsActions, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp)) {

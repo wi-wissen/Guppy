@@ -2,10 +2,8 @@ package io.github.wi_wissen.goldfish
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.background
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -28,12 +25,10 @@ import io.github.wi_wissen.goldfish.look.Picture
 import io.github.wi_wissen.goldfish.look.Pictures
 import io.github.wi_wissen.goldfish.look.iconOutline
 import io.github.wi_wissen.goldfish.ui.AppIconView
-import io.github.wi_wissen.goldfish.ui.DesktopScreen
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
-import io.github.wi_wissen.goldfish.ui.StartTile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -66,7 +61,7 @@ class IconTest {
 
     private val start by lazy {
         StartState(
-            deviceName = "r204-07", time = "09:41", date = "Montag, 28. Dezember", files = true, desktop = true, settings = true, user = "mia.muster", pinned = 6,
+            deviceName = "r204-07", date = "Montag, 28. Dezember", files = true, settings = true, user = "mia.muster",
             apps = samples.tiles, bookmarks = samples.pages,
         )
     }
@@ -82,16 +77,6 @@ class IconTest {
     @Test fun themed() = startShot("look-icons-themed", true, false, null, "tones")
     @Test fun themedTeal() = startShot("look-icons-themed-teal", true, false, 0x2190a4, "tones")
     @Test fun themedDark() = startShot("look-icons-themed-dark", true, true, 0x9141ac, "tones")
-
-    @Test
-    fun desktop() {
-        compose.setContent {
-            GuppyTheme(false, 0x3a944a) {
-                DesktopScreen(start.copy(themedIcons = true, backdrop = Pictures(context).backdrop(Picture.Collection("lilies"), false)), StartActions(), menuOpen = true)
-            }
-        }
-        save("look-icons-desktop")
-    }
 
     /** Original, the app's own drawing or Lawnicons', only Lawnicons', only computed. */
     @Test

@@ -1662,12 +1662,6 @@
           "code": "type",
           "en": "\"3\" must be a text in quotation marks.",
           "de": "\"3\" muss ein Text in Anführungszeichen sein."
-        },
-        {
-          "line": 11,
-          "code": "type",
-          "en": "\"desktop_mode\" must be true or false.",
-          "de": "\"desktop_mode\" muss true oder false sein."
         }
       ],
       "goldfish": "none"

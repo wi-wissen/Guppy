@@ -30,7 +30,7 @@ tested digitally; the real tablet comes at the end.
    capture and accessibility after a reboot, update without data loss.
 3. Stages 2 to 4, Android side, on top of track C's modules: capture, encoding, input, overlay "Fernansicht
    aktiv", all switches of the comparison table, messages, show screen, teacher tablet UI.
-4. Stage 6: desktop mode, teacher sign-in, settings from the server. Stage 7: QR setup, updates in the
+4. Stage 6: teacher sign-in, settings from the server. Stage 7: QR setup, updates in the
    school network.
 
 ### B: installer, configuration, CI (`web`, `android/config`, `shared`, `.github`, `scripts`, README, docs)
