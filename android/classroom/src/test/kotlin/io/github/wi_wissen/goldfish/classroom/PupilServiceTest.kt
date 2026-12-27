@@ -24,7 +24,7 @@ class PupilServiceTest {
     private val school = TestKeys.school()
     private val device = FakeDevice()
     private val service = PupilService(pupilConfig(school), device, Pictures, loopback = true)
-    private val ssh = TeacherSsh(TeacherPermission.WithSchoolKey(school))
+    private val ssh = TeacherSsh(TeacherPermission.WithSchoolKey(school), javax.net.SocketFactory.getDefault())
     private val open = ArrayList<AutoCloseable>()
 
     @Before

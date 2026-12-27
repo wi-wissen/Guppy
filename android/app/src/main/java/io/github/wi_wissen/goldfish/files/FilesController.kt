@@ -41,7 +41,8 @@ class FilesController(
     private val context: Context,
     private val graph: AppGraph,
     private val factory: DriveFactory = DriveFactory.network(
-        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build(),
+        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
+            .socketFactory(graph.schoolSockets).dns(graph.schoolSockets::lookup).build(),
     ),
 ) {
     private val current = MutableStateFlow<DriveSession?>(null)
