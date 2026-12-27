@@ -20,7 +20,7 @@ class E2eDesktopReceiver : BroadcastReceiver() {
             }
             "android_json" -> {
                 graph.config.take(mapOf(ConfigFile.ANDROID to intent.getStringExtra("content")!!.toByteArray()), null, null)
-                graph.applySettings()
+                graph.desktop.refresh() // applySettings would also lock USB debugging and cut the connection of the test
                 "ok"
             }
             else -> {

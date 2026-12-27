@@ -5,7 +5,8 @@
     desktop.py KEY DEVICE TEST-APP     (called by run.sh; "adb forward tcp:47100 tcp:47100" must be set)
 
 Android itself provides the monitor (developer option "simulate secondary displays"). What a teacher's commands do on a
-monitor with an app is in classroom.py, part "monitor". Prints "ok" and "FAIL" lines as run.sh does. Only the standard library is needed.
+monitor with an app is in classroom.py, part "monitor". Prints "ok" and "FAIL" lines as run.sh does. Only
+the standard library is needed.
 """
 import json
 import re
@@ -140,7 +141,15 @@ def tests():
     if not check("the teacher is connected", lambda: teacher.state):
         return
     shell("input keyevent HOME")
-    check("without a monitor there is no desktop", desktop().get("monitor") == -1 and not desktop().get("active"), desktop())
+    check("without a monitor there is no desktop", lambda: desktop().get("monitor") == -1 and not desktop().get("active"), desktop())
+    # The recording of the screen is a display for Android, too.
+    teacher.send(cmd="pictures", on=True)
+    check("a teacher sees the tablet", lambda: teacher.pictures > 0, teacher.state)
+    time.sleep(3)
+    check("the recording is no monitor", desktop().get("monitor") == -1 and not desktop().get("active"), desktop())
+    check("and no page of the desktop is open in it", "DesktopActivity" not in str(windows()))
+    teacher.send(cmd="pictures", on=False)
+    until(lambda: not displays())
 
     connect()
     if not check("the app notices the monitor", lambda: desktop().get("monitor", -1) > 0, desktop()):
@@ -171,8 +180,9 @@ def tests():
     monitor = max(displays() - before)
     time.sleep(5)
     check("no taskbar on it", mirrors(monitor) and not desktop().get("active"), (windows().get(monitor), desktop()))
+    seen = teacher.pictures
     teacher.send(cmd="pictures", on=True)
-    check("a teacher sees the tablet", lambda: teacher.pictures > 0, teacher.state)
+    check("a teacher sees the tablet again", lambda: teacher.pictures > seen, teacher.state)
     time.sleep(4)
     check("the note \"Fernansicht aktiv\" does not end the mirroring", mirrors(monitor), windows().get(monitor))
     teacher.send(cmd="lock")
@@ -186,6 +196,8 @@ def tests():
 
 teacher = Teacher()
 shell("logcat -b crash -c")
+disconnect()        # whatever a test before has left behind
+until(lambda: not displays(), 30)
 try:
     tests()
 finally:
