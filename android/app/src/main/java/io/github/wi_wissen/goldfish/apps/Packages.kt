@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.IntentSender
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
@@ -15,7 +16,7 @@ import io.github.wi_wissen.goldfish.admin.PolicyManager
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -41,6 +42,12 @@ interface Packages {
 
     /** Installs without asking. Throws [InstallException]. */
     suspend fun install(apk: File, facts: PackageFacts)
+
+    /** The apps this app has installed, itself perhaps too. */
+    fun installedByUs(): Set<String>
+
+    /** Removes an app without asking. Throws [InstallException]. */
+    suspend fun remove(packageName: String)
 }
 
 class InstallException(val status: Int) : IOException("installation refused, status $status")
@@ -81,6 +88,46 @@ class AndroidPackages(private val context: Context, private val policies: Policy
         withContext(Dispatchers.IO) { session(apk, facts) }
     }
 
+    override fun installedByUs(): Set<String> = manager.getInstalledPackages(0).map { it.packageName }.filter {
+        try {
+            manager.getInstallSourceInfo(it).installingPackageName == context.packageName
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+    }.toSet()
+
+    override suspend fun remove(packageName: String) = policies.whileRemovalAllowed {
+        withContext(Dispatchers.IO) {
+            answered("REMOVED.$packageName", packageName.hashCode()) { manager.packageInstaller.uninstall(packageName, it) }
+        }
+    }
+
+    /** Waits for the answer Android sends to the [IntentSender] that [start] hands over. */
+    private suspend fun answered(name: String, id: Int, start: (IntentSender) -> Unit) {
+        val result = CompletableDeferred<Int>()
+        val action = "${context.packageName}.$name"
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                result.complete(intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE))
+            }
+        }
+        ContextCompat.registerReceiver(context, receiver, IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
+        try {
+            val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+            val done = PendingIntent.getBroadcast(
+                context,
+                id,
+                Intent(action).setPackage(context.packageName),
+                PendingIntent.FLAG_UPDATE_CURRENT or mutable,
+            )
+            start(done.intentSender)
+            val status = withTimeoutOrNull(INSTALL_TIMEOUT_MS) { result.await() } ?: PackageInstaller.STATUS_FAILURE
+            if (status != PackageInstaller.STATUS_SUCCESS) throw InstallException(status)
+        } finally {
+            context.unregisterReceiver(receiver)
+        }
+    }
+
     private suspend fun session(apk: File, facts: PackageFacts) {
         val installer = manager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
@@ -92,36 +139,19 @@ class AndroidPackages(private val context: Context, private val policies: Policy
             }
         }
         val id = installer.createSession(params)
-        val result = CompletableDeferred<Int>()
-        val action = "${context.packageName}.INSTALLED.$id"
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                result.complete(intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE))
-            }
-        }
-        ContextCompat.registerReceiver(context, receiver, IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
         try {
-            installer.openSession(id).use { session ->
-                session.openWrite("base.apk", 0, apk.length()).use { output ->
-                    apk.inputStream().use { it.copyTo(output) }
-                    session.fsync(output)
+            answered("INSTALLED.$id", id) { done ->
+                installer.openSession(id).use { session ->
+                    session.openWrite("base.apk", 0, apk.length()).use { output ->
+                        apk.inputStream().use { it.copyTo(output) }
+                        session.fsync(output)
+                    }
+                    session.commit(done)
                 }
-                val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
-                val done = PendingIntent.getBroadcast(
-                    context,
-                    id,
-                    Intent(action).setPackage(context.packageName),
-                    PendingIntent.FLAG_UPDATE_CURRENT or mutable,
-                )
-                session.commit(done.intentSender)
             }
-            val status = withTimeout(INSTALL_TIMEOUT_MS) { result.await() }
-            if (status != PackageInstaller.STATUS_SUCCESS) throw InstallException(status)
         } catch (e: Exception) {
             runCatching { installer.abandonSession(id) }
             throw e
-        } finally {
-            context.unregisterReceiver(receiver)
         }
     }
 

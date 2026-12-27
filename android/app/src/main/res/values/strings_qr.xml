@@ -19,10 +19,4 @@
     <string name="qr_files_open">Open setting</string>
     <string name="qr_use_usb">Set up over USB instead</string>
     <string name="qr_ending">One moment …</string>
-    <string name="qr_help_title">Turn on remote control</string>
-    <string name="qr_help_text">%1$s is almost ready. With this switch the teacher can watch and help on the device. The device always shows when someone is watching.</string>
-    <string name="qr_help_how">On the next page, tap “Guppy: remote control”, turn on the switch and choose “Allow”. Then it goes on here by itself.</string>
-    <string name="qr_help_open">Open</string>
-    <string name="qr_help_skip">Skip</string>
-    <string name="qr_help_without">Without this switch the teacher can neither see nor control the screen, and on newer devices pupils get into Android’s settings. You can do this later in the device setup.</string>
 </resources>
