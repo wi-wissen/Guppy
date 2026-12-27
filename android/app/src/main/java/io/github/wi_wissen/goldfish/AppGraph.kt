@@ -433,6 +433,14 @@ class AppGraph(
         val settings = config.settings() ?: return
         policies.apply(settings)
         BuildHooks.onUsbLocked(this)
+        follow()
+    }
+
+    /**
+     * Everything beside the [policies] that follows the configuration: at the start of the app, after a change and after a
+     * setup. One place, because what is missing after one of them holds only from the next restart on.
+     */
+    private fun follow() {
         appSettings.apply()
         settingsGuard.close() // or open them, for example after the change to a teacher tablet
         applyKiosk()
@@ -466,17 +474,13 @@ class AppGraph(
             val settings = config.settings() ?: return@launch
             policies.apply(settings, lockUsb = false) // from here on this app is the home screen
             showHome()
-            appSettings.apply()
-            applyKiosk()
-            reset.start()
-            look.start() // no page has to come to the front for it: the start screen may have been open all the time
+            reset.start() // first, as at a start: choosing the browser waits for its end
+            follow()
             delay(USB_LOCK_DELAY_MS) // the installer still has to read the answer
             policies.lockUsb()
             BuildHooks.onUsbLocked(this@AppGraph)
             state.policiesPending = false
-            pupil.refresh()
             server.run()
-            applyNotifications()
             updater.runAtStart(immediately = true)
             applyNotifications()
         }

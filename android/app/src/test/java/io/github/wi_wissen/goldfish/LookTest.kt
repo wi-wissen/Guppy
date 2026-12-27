@@ -159,6 +159,7 @@ class LookTest {
         }
         graph.look.change { it.withWallpaper("beach") }
         assertEquals(Picture.Collection("beach"), graph.look.current.value.picture)
+        assertTrue("the rest of the configuration too", graph.desktop.state.value.allowed)
     }
 
     @Test
