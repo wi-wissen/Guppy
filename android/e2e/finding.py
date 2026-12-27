@@ -63,7 +63,10 @@ teacher.close()
 check("the device test says so too", hook("network") == "ok", hook("network"))
 
 say("The network goes and comes")
+# Nobody but the app may switch the Wi-Fi of a pupil tablet from Android 13 on, so this needs an admin.
+hook("admin")
 shell("svc wifi disable; svc data disable")
+check("the Wi-Fi is off", until(lambda: shell("settings get global wifi_on").strip() == "0", 20), shell("settings get global wifi_on"))
 until(lambda: not own_address(), 20)
 shell("ip address flush dev eth0")
 time.sleep(3)

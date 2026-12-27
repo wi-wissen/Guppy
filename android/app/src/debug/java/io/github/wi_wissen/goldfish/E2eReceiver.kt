@@ -50,6 +50,13 @@ class E2eReceiver : BroadcastReceiver() {
             }
             "display_pixel" -> return GuppyAccessibilityService.instance.value?.takePicture(intent.getIntExtra("display", 0))
                 ?.let { "%08x".format(it.pixels[it.height / 2 * it.width + it.width / 8]) }
+            "aids" -> {
+                intent.getStringExtra("scale")?.let { graph.control.setFontScale(it.toFloat()) }
+                graph.control.setMagnification(intent.getBooleanExtra("magnify", false))
+                return "${graph.control.canSetAids} ${graph.control.fontScale} ${graph.control.isMagnificationOn}"
+            }
+            "gaps" -> return graph.settingsGaps().toString()
+            "admin" -> graph.settingsGuard.open() // the first thing after the sign-in of an admin
             "memory" -> { // in MB, after a cleanup of its own
                 repeat(2) {
                     Runtime.getRuntime().gc()
@@ -118,6 +125,8 @@ class E2eReceiver : BroadcastReceiver() {
             .put("lock_task", lockTask)
             .put("failed_logins", graph.state.failedLogins)
             .put("locked_page", graph.kiosk.screen.value.held)
+            .put("leads_away", graph.settingsGuard.leadsAway)
+            .put("screen_lock", graph.control.isScreenLockSet)
             .put("new_session", graph.newSession.value)
             .put("recording", graph.capture.isRunning)
             .put("recorded", graph.capture.received)

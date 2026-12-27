@@ -22,6 +22,7 @@ KEY, DEVICE, TEST_APP = sys.argv[1:4]
 CRASH = sys.argv[4:] == ["crash"]
 MONITOR = sys.argv[4:] == ["monitor"]
 APP = "io.github.wi_wissen.goldfish"
+NOWHERE = "10.0.2.2:9"  # a light page that says that nobody answers
 
 
 def check(name, good, detail=""):
@@ -158,6 +159,37 @@ class View:
             self.write(struct.pack(">BBHI", 4, down, 0, keysym))
 
 
+class Follower(View):
+    """A view that is told when the picture gets another size, as the pages of the teachers are."""
+
+    def __init__(self):
+        super().__init__()
+        self.sizes = [(self.width, self.height)]
+        self.write(struct.pack(">BBHii", 2, 0, 2, 0, -223))
+        self.ended = ""
+        threading.Thread(target=self.follow, daemon=True).start()
+
+    def shows(self, size):
+        """In full or in half: over a slow connection the tablet halves the picture."""
+        return self.sizes[-1] in (size, (size[0] // 2, size[1] // 2))
+
+    def follow(self):
+        try:
+            while True:
+                self.write(struct.pack(">BBHHHH", 3, 0, 0, 0, self.width, self.height))
+                _, count = struct.unpack(">xBH", self.exact(4))
+                for _ in range(count):
+                    _, _, w, h, encoding = struct.unpack(">HHHHi", self.exact(12))
+                    if encoding == -223:
+                        self.width, self.height = w, h
+                    else:
+                        self.exact(w * h * 4)
+                        if self.sizes[-1] != (self.width, self.height):
+                            self.sizes.append((self.width, self.height))  # with a picture in it
+        except (ValueError, OSError) as e:
+            self.ended = str(e)
+
+
 def show(seconds):
     """The teacher's screen, all orange, as an RFB server over the SSH connection."""
     process = ssh("view show")
@@ -262,18 +294,28 @@ def monitor():
         shell("settings delete global overlay_display_devices")
         check("the monitor is unplugged", until(lambda: not displays()) and until(lambda: {o[0] for o in overlays()} <= {"0"}), overlays())
         check("the tablet is still locked", until(held))
+        check("an open view is back on the tablet", until(lambda: follower.shows(tablet), 15) and not follower.ended, (follower.sizes, follower.ended))
+        follower.process.kill()
         control.send(cmd="unlock")
         check("and opens", until(lambda: not inside("locked_page")))
 
     control.send(cmd="pictures", on=True)
     check("without a monitor the note is on the tablet", until(lambda: [o for o in overlays() if o[0] == "0"]), overlays())
+    follower = Follower()
+    tablet = follower.sizes[0]
     shell("cmd uimode night no; settings put global overlay_display_devices 1280x720/160")
     if not check("a monitor is there", until(displays), shell("dumpsys display | grep DisplayInfo")):
         return
     number = max(displays(), key=int)
     time.sleep(3)
-    shell(f"am start --display {number} -a android.settings.SETTINGS")
-    check("an app is open on it", until(light, 30), seen)
+    # Chrome's welcome and its questions lie over a darkened screen. The emulator lets a file switch them off.
+    shell("echo '_ --disable-fre --no-first-run' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line;"
+          f"pm grant {TEST_APP} android.permission.POST_NOTIFICATIONS; am force-stop {TEST_APP}")
+    shell(f"am start --display {number} -a android.intent.action.VIEW -d http://{NOWHERE}/ -p {TEST_APP}")
+    if not check("an app is open on it", until(light, 30), seen):
+        for line in shell("dumpsys activity activities | grep -E 'Display #|ResumedActivity|mFocusedApp'; dumpsys window windows | grep -E 'Window #|mDisplayId|mDimAmount|dimAmount|mHasSurface=true';"
+                          "cmd uimode night; settings get system font_scale").splitlines()[:80]:
+            print("      | " + line.strip()[:200])
     if not until(lambda: re.search(rf"\b{number}: ", shell(f"am broadcast -n {APP}/.E2eReceiver --es do windows"))):
         # Seen on Android 11 with the simulated monitor.
         print("note  Android hides this monitor from accessibility services: no note, cover or picture of it tested")
@@ -291,6 +333,7 @@ def monitor():
         sizes.append((view.width, view.height))
         return sizes[-1] == (1280, 720)
 
+    check("an open view changes to the monitor by itself", until(lambda: follower.shows((1280, 720)), 15), (follower.sizes, follower.ended))
     check("the teacher sees the monitor", until(sees_monitor, 10), (sizes, shell(f"am broadcast -n {APP}/.E2eReceiver --es do windows")))
 
     control.send(cmd="lock")
@@ -321,7 +364,7 @@ def monitor():
     check("the cover of a reset is on the monitor", until(lambda: there(1280, 600), 15), overlays())
     check("until the reset has ended", until(lambda: not inside("resetting") and not there(1280, 600), 120), overlays())
 
-    shell(f"am start --display {number} -a android.settings.SETTINGS")
+    shell(f"am start --display {number} -a android.intent.action.VIEW -d http://{NOWHERE}/ -p {TEST_APP}")
     control.send(cmd="lock")
     check("locked once more", until(lambda: there(1280, 600)) and until(lambda: inside("lock_task") == 1), overlays())
     unplug()
@@ -482,8 +525,8 @@ size = shell("wm size").split()[-1]
 check(f"large view in full size ({view.width}x{view.height}, screen {size})",
       sorted((view.width, view.height)) == sorted(int(part) for part in size.split("x")))
 check("with a picture", until(lambda: view.frame() > 5, 15))
-shell("am start -a android.settings.SETTINGS")
-check("settings are open", until(lambda: not on_top(APP)))
+shell(f"monkey -p {TEST_APP} -c android.intent.category.LAUNCHER 1")
+check("an app is open", until(lambda: not on_top(APP)))
 view.key(0xFFEB)
 check("the Windows key leads home", until(lambda: on_top("HomeActivity")))
 time.sleep(1)
@@ -527,6 +570,30 @@ if check("the device setup is open", until(lambda: on_top("AdminActivity")), ans
             print("      + " + line.strip()[:200])
 view.process.kill()
 
+
+def recording(on):
+    control.send(cmd="pictures", on=on)
+    return until(lambda: inside("recording") == on, 30)
+
+
+# Somebody is typing when the teacher starts and stops to watch.
+check("nobody records any more", recording(False), control.state)
+shell(f"am start -n {APP}/.E2eFieldActivity")
+if check("the test page is open again", until(lambda: on_top("E2eFieldActivity"))):
+    time.sleep(2)
+    shell(f"input tap {view.width // 2} {int(view.height * 0.18)}")
+    time.sleep(2)
+    shell("input text before")
+    started = recording(True) and control.becomes("picture", "ok")
+    time.sleep(2)
+    shell("input text during")
+    stopped = recording(False)
+    time.sleep(2)
+    shell("input text after; input keyevent ENTER")
+    check("typing goes on while a recording starts and ends", started and stopped and until(lambda: inside("sent") == "beforeduringafter"), (started, stopped, inside("sent")))
+shell("input keyevent HOME")
+check("recording again", recording(True) and control.becomes("picture", "ok"), control.state)
+
 # As a pupil could do in Android's settings.
 shell("settings put secure enabled_accessibility_services ''")
 check("the accessibility service comes back by itself", until(lambda: inside("accessibility"), 20))
@@ -557,6 +624,13 @@ check("and goes away", until(lambda: not inside("locked_page"), 30), control.sta
 
 control.send(cmd="kiosk", packages=[TEST_APP], minutes=5)
 check("kiosk", control.becomes("kiosk", [TEST_APP]) and until(lambda: inside("lock_task") == 1), control.state)
+shell(f"monkey -p {TEST_APP} -c android.intent.category.LAUNCHER 1")
+check("its app is open", until(lambda: on_top(TEST_APP)))
+quiet = recording(False)
+again = recording(True) and control.becomes("picture", "ok")
+time.sleep(2)
+check("it stays in front in the kiosk when a recording starts", quiet and again and on_top(TEST_APP) and inside("lock_task") == 1,
+      (quiet, again, shell("dumpsys activity activities | grep ResumedActivity")))
 control.send(cmd="kiosk", packages=[], minutes=5)
 check("kiosk ended", control.becomes("kiosk", []) and until(lambda: inside("lock_task") == 0), control.state)
 

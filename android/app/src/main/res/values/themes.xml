@@ -21,5 +21,7 @@
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 
-    <style name="Theme.Guppy.Invisible" parent="android:Theme.Translucent.NoTitleBar" />
+    <style name="Theme.Guppy.Invisible" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

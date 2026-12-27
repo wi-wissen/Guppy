@@ -50,8 +50,8 @@ import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.longDate
 import io.github.wi_wissen.goldfish.ui.showSystemBars
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -86,6 +86,7 @@ open class HomeActivity : ComponentActivity() {
         if (isHome) followScreenRule()
         if (!onMonitor) lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                launch(Dispatchers.Default) { graph.settingsGuard.close() } // an admin may have opened them
                 // Somebody is back from the repair.
                 graph.repair.compareAndSet(AppGraph.Repair.OPEN, AppGraph.Repair.NONE)
                 combine(graph.reset.status, graph.repair) { status, repair -> Pair(status !is ResetState.Idle, repair) }

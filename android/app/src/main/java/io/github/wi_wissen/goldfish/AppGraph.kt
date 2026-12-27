@@ -3,9 +3,11 @@ package io.github.wi_wissen.goldfish
 import android.Manifest
 import android.app.ActivityOptions
 import android.app.AppOpsManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.os.Environment
@@ -16,7 +18,9 @@ import android.util.Log
 import android.view.Display
 import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
 import io.github.wi_wissen.goldfish.admin.DeviceControl
+import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.admin.PolicyManager
+import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
@@ -27,6 +31,7 @@ import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
+import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.desktop.DesktopController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.drives.DriveFactory
@@ -51,9 +56,11 @@ import io.github.wi_wissen.goldfish.store.ConfigEditor
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import io.github.wi_wissen.goldfish.store.SecretBox
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,7 +69,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.random.Random
 
 /** Builds the parts of the app once per process and connects them. */
 class AppGraph(
@@ -90,6 +96,64 @@ class AppGraph(
         catalog.isInstalled(it)
     }
 
+    /** Closed only in a session that has begun with a reset. */
+    val settingsGuard = SettingsGuard(control, catalog::settingsPackage) {
+        state.finished && state.lastResetBoot == bootCount() && isPupil()
+    }
+
+    val permissionPages = PermissionPages.of(context)
+
+    /** What keeps pupils from being shut out of Android's settings completely, in short technical words. */
+    fun settingsGaps(): List<String> = buildList {
+        if (GuppyAccessibilityService.instance.value == null) add("accessibility service")
+        addAll(permissionPages.missing())
+    }
+
+    /** On a pupil tablet nobody can switch the Wi-Fi on, so it must not stay off. */
+    private fun keepWifiOn() {
+        if (!settingsGuard.isClosed) return
+        try {
+            control.turnOnWifi()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Wi-Fi not switched on: ${e.javaClass.simpleName}")
+        }
+    }
+
+    private fun isPupil() = config.settings()?.device?.role == DeviceRole.PUPIL
+
+    private var settingsTimer: Job? = null
+
+    @Volatile
+    var adminInFront = false
+
+    /** Somebody may lay the tablet aside while the settings are open. Until then the start screen closes them. */
+    @Synchronized
+    fun openSettingsForAdmin() {
+        settingsGuard.open()
+        settingsTimer?.cancel()
+        settingsTimer = scope.launch {
+            delay(SettingsGuard.OPEN_MINUTES * 60_000L)
+            if (settingsGuard.isClosed) return@launch
+            settingsGuard.close()
+            if (settingsGuard.isClosed && !adminInFront) showHome()
+        }
+    }
+
+    /** What one person needs for reading does not stay for the next. */
+    fun resetAids() {
+        if (!control.canSetAids) return
+        try {
+            if (control.fontScale != 1f) control.setFontScale(1f)
+            if (control.isMagnificationOn) control.setMagnification(false)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "aids not reset: ${e.javaClass.simpleName}")
+        }
+    }
+
+    fun removePupilsScreenLock() {
+        if (state.finished && isPupil() && control.isScreenLockSet) policies.removeScreenLock()
+    }
+
     val blocks = Blocks(control, state, ::bootCount, catalog::browsers, context.packageName, scope)
 
     private val resetSteps = ResetSteps(
@@ -113,11 +177,16 @@ class AppGraph(
         prepare = {
             files.end()
             look.forget()
+            resetAids()
             desktop.choose(null)
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome()
         },
-        afterwards = { newSession.value = true },
+        afterwards = {
+            newSession.value = true
+            settingsGuard.close()
+            keepWifiOn()
+        },
     )
     val packages = AndroidPackages(context, policies)
     val updater = AppUpdater(
@@ -147,6 +216,20 @@ class AppGraph(
         scope.launch {
             reset.status.map { it !is ResetState.Idle }.distinctUntilChanged().collect(kiosk::setCovered)
         }
+        context.registerReceiver(
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = settingsGuard.open()
+            },
+            IntentFilter(Intent.ACTION_SHUTDOWN),
+        )
+        context.registerReceiver(
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    scope.launch { keepWifiOn() }
+                }
+            },
+            IntentFilter(Intent.ACTION_SCREEN_ON),
+        )
         onUnlocked()
         desktop.start()
     }
@@ -188,6 +271,7 @@ class AppGraph(
         val settings = config.settings() ?: return
         policies.apply(settings)
         BuildHooks.onUsbLocked(this)
+        settingsGuard.close() // or open them, for example after the change to a teacher tablet
         kiosk.setPermanent(settings.android.kiosk)
         pupil.refresh()
         desktop.refresh()
@@ -241,6 +325,7 @@ class AppGraph(
         files.end()
         blocks.liftAll()
         kiosk.stop()
+        settingsGuard.open()
         reset.forget()
         policies.removeManagement()
         config.clear()

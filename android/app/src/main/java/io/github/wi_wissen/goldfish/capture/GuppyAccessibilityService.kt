@@ -3,10 +3,13 @@ package io.github.wi_wissen.goldfish.capture
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
+import android.os.SystemClock
 import android.util.Log
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
+import android.widget.Toast
+import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.desktop.monitors
@@ -18,18 +21,45 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * Remote control, single pictures of the screen, and the note "Fernansicht aktiv" above every app. It asks for
- * no events.
+ * no events but the opening of Android's settings, which are closed for pupils.
  */
 class GuppyAccessibilityService : AccessibilityService() {
     val injector = InputInjector(this)
     private var overlay: ClassroomOverlay? = null
+    private val settingsPackage by lazy { graph.catalog.settingsPackage() }
+    private var quietUntil = 0L
 
     override fun onServiceConnected() {
         overlay = overlay ?: ClassroomOverlay(this, graph)
         current.value = this
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    /**
+     * Leads a pupil away from Android's settings. Android reports the windows of every app here; nothing but the name
+     * of the app and, for the pages of the app for permissions, the title is looked at, and nothing is kept.
+     */
+    override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        val guard = graph.settingsGuard
+        if (!guard.isClosed) return
+        val isSettings = guard.leadsAway && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            event.packageName == settingsPackage
+        if (!isSettings && !showsPermissionPage()) return
+        val now = SystemClock.uptimeMillis()
+        if (now < quietUntil) return
+        quietUntil = now + QUIET_MS // the page reports itself several times while it closes
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        Toast.makeText(this, R.string.settings_closed, Toast.LENGTH_LONG).show()
+    }
+
+    private fun showsPermissionPage(): Boolean {
+        val all = windowsOnAllDisplays
+        return (0 until all.size()).any { at ->
+            all.valueAt(at).any { window ->
+                window.type == AccessibilityWindowInfo.TYPE_APPLICATION && window.isActive &&
+                    graph.permissionPages.isPage(window.title?.toString()) { window.root?.packageName?.toString() }
+            }
+        }
+    }
 
     override fun onInterrupt() = Unit
 
@@ -98,6 +128,7 @@ class GuppyAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        private const val QUIET_MS = 400L
         private val current = MutableStateFlow<GuppyAccessibilityService?>(null)
 
         /** Not null while Android has the service connected. */

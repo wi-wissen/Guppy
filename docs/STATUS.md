@@ -37,6 +37,6 @@ Requirement by requirement: [SPEC-CHECK.md](SPEC-CHECK.md).
 
 Known problems:
 
-- "Show screen" on API 30: in runs of `teacher.py` the start screen came to the front when the recording started, and the
+- "Show screen" and watching, API 30 and 36: in runs of `teacher.py` and `pupil.py` the start screen came to the front when the recording started, and the
   class kept seeing it. Likely cause: the invisible page that asks for the recording shared a task with the start screen.
   It has its own in #21; `classroom.py` checks that an open app stays in front.
