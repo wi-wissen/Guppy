@@ -196,6 +196,7 @@ for store in left:
 check("what the file dialog remembers is gone", MARK not in shell(f"ls /data/data/{documents}/files 2>/dev/null"))
 check("what the keyboard remembers is gone", MARK not in shell(f"ls /data/data/{keyboard}/files 2>/dev/null"))
 check("the reset has woken the keyboard", "keyboard has not come up" not in shell("logcat -d -s Guppy:*"))
+check("and closed it again", not keyboard_shown(), shell("dumpsys input_method | grep -m3 mInputShown"))
 check("the same keyboard is chosen", shell("settings get secure default_input_method").split("/")[0].strip() == keyboard)
 print(f"      after the reset it takes {keyboard_comes()} s, before {took} s")
 check("the keyboard comes", until(keyboard_shown, 5), shell("dumpsys input_method | grep -m3 mInputShown"))

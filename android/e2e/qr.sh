@@ -146,6 +146,7 @@ almost_done() { on_top HomeActivity && shows "Almost done"; }
 asks_for_switch() {
     if until_ 40 almost_done; then ok "$1: the page with the missing switch"; else bad "$1: the page with the missing switch" "$(top)"; on_screen; shot "qr-missed-$passed"; fi
     has "$1: the switch is still missing" "$(field missing_switches)" "^\['remote_control'\]$"
+    if keyboard; then bad "$1: no keyboard lies over it"; shot "qr-keyboard-$passed"; else ok "$1: no keyboard lies over it"; fi
 }
 asks_for_switch "after the reset"
 shot qr-2-switches
