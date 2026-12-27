@@ -535,6 +535,7 @@ private fun TestItem.text(): Int = when (this) {
     TestItem.DEVICE_OWNER -> R.string.test_device_owner
     TestItem.CAPTURE -> R.string.test_capture
     TestItem.ACCESSIBILITY -> R.string.test_accessibility
+    TestItem.NETWORK -> R.string.test_network
     TestItem.CLEAR_APPS -> R.string.test_clear_apps
     TestItem.FACTORY_RESET -> R.string.test_factory_reset
     TestItem.LOCK_PAGE -> R.string.test_lock_page
