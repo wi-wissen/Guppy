@@ -54,7 +54,8 @@ class AppCatalog(private val context: Context) {
 
     fun isOffered(packageName: String): Boolean = packageName in offered()
 
-    private fun offered(): List<String> =
+    /** What anybody finds on a start screen without a layout of the school. */
+    fun offered(): List<String> =
         query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it !in hidden() }
 
     /** The settings, the app store and the keyboard are not for pupils and must not be emptied. */

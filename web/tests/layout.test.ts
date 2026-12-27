@@ -5,7 +5,8 @@ import { checkFile } from "../src/config/package";
 import { bestQr, EASY_QR_BYTES, MAX_QR_BYTES } from "../src/installer/qr";
 import { appName, CATEGORIES, type Category } from "../src/layout/catalog";
 import {
-  choices, combine, dissolve, emptyLayout, itemProblems, type Layout, newFolder, place, readLayout, remove, renameFolder, shift,
+  choices, combine, dissolve, emptyLayout, fromPages, inKiosk, itemKey, itemProblems, type Layout, newFolder, pagesOf, place, positionOf, readLayout, remove,
+  renameFolder, shift, toNewPage,
   suggestFolders, withoutLayout, writeLayout,
 } from "../src/layout/model";
 import { tileColour, tileLetter } from "../src/layout/tile";
@@ -17,21 +18,36 @@ const names = Object.fromEntries(CATEGORIES.map((it) => [it, it])) as Record<Cat
 const GEO = "org.geogebra.android";
 const SUITE = "org.geogebra.android.calculator.suite";
 const start: Layout = {
-  dock: ["a.b", "https://anton.app"], grid: ["c.d", { folder: "Mathe", items: [GEO, "e.f"] }, "g.h"], allApps: true, sets: [{ name: "Test", items: [GEO] }], notifying: [],
+  dock: ["a.b", "https://anton.app"], grid: ["c.d", { folder: "Mathe", items: [GEO, "e.f"] }, "g.h"], breaks: [], allApps: true, sets: [{ name: "Test", items: [GEO] }],
+  kiosk: { enabled: false, items: [] }, notifying: [],
 };
 
 describe("the file", () => {
   it("keeps everything else, and comes back the same", () => {
     const before = file({ version: 1, apps: [{ package: GEO, source: "fdroid" }], desktop_mode: false, kiosk: { enabled: true, packages: ["k.k"] } });
-    const after = writeLayout(before, start);
+    const kiosk = { enabled: true, items: ["k.k"] };
+    const after = writeLayout(before, { ...start, kiosk });
     expect(checkFile("android.json", after)).toEqual([]);
-    expect(readLayout(after)).toEqual(start);
+    expect(readLayout(after)).toEqual({ ...start, kiosk });
     const { home, app_sets: sets, ...rest } = json(after);
     expect(rest).toEqual(json(before));
     expect(home).toEqual({ dock: start.dock, grid: start.grid });
     expect(sets).toEqual(start.sets);
-    expect(json(writeLayout(after, emptyLayout()))).toEqual(json(before));
+    expect(json(writeLayout(after, { ...emptyLayout(), kiosk }))).toEqual(json(before));
     expect(checkFile("android.json", writeLayout(null, start))).toEqual([]);
+  });
+
+  it("puts apps and websites of the kiosk where they belong", () => {
+    const before = file({ version: 1, web_apps: [{ url: "https://meet.example.org", open: "browser" }, { url: "https://plan.example.org", name: "Plan" }] });
+    const desktop = file({ version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }] });
+    const after = writeLayout(before, { ...emptyLayout(), kiosk: { enabled: true, items: ["https://anton.app/", GEO] } });
+    expect(json(after).kiosk).toEqual({ enabled: true, packages: [GEO], web_apps: ["https://anton.app/"] });
+    expect(checkFile("android.json", after)).toEqual([]);
+    expect(json(withoutLayout(after))).toEqual(json(after));
+    const all = choices(after, desktop, { ...emptyLayout(), grid: ["https://other.example.org"] });
+    expect(all.map((it) => [it.label, inKiosk(it)])).toEqual([
+      ["GeoGebra Graphing Calculator", true], ["ANTON", true], ["meet.example.org", false], ["Plan", true], ["other.example.org", false],
+    ]);
   });
 
   it("ticks the notifications of single apps, also without a start screen", () => {
@@ -43,6 +59,16 @@ describe("the file", () => {
     expect(checkFile("android.json", after)).toEqual([]);
     // A QR code without the start screen keeps them.
     expect(json(withoutLayout(writeLayout(after, { ...start, notifying: ["e.f"] })))).toEqual(json(after));
+  });
+
+  it("keeps the pages of the school, and writes none for a single page", () => {
+    const pages = [["a.b", { folder: "Mathe", items: [GEO] }], ["https://anton.app"]];
+    const before = file({ version: 1, home: { grid: ["x.y"], pages } });
+    const layout = readLayout(before)!;
+    expect(pagesOf(layout)).toEqual(pages);
+    expect(json(writeLayout(before, layout)).home).toEqual({ pages });
+    expect(checkFile("android.json", writeLayout(before, layout))).toEqual([]);
+    expect(json(writeLayout(before, remove(layout, itemKey("https://anton.app")))).home).toEqual({ grid: pages[0] });
   });
 
   it("is refused with a problem", () => {
@@ -177,5 +203,47 @@ describe("the QR code", () => {
     const { bytes, layoutLeftOut } = await make({ ...base, home: { grid: random } }, false);
     expect(layoutLeftOut).toBe(true);
     expect(bytes.length).toBeLessThan(MAX_QR_BYTES);
+  });
+});
+
+describe("pages", () => {
+  const paged = (...pages: Parameters<typeof fromPages>[0][number][]): Layout => ({ ...emptyLayout(), dock: ["d.d"], ...fromPages(pages) });
+  const of = (layout: Layout | null) => layout && pagesOf(layout);
+  const two = paged(["a", "b"], ["c", { folder: "M", items: ["m", "n"] }]);
+
+  it("keep their begin, whatever comes or goes there", () => {
+    expect(of(remove(two, "c"))).toEqual([["a", "b"], [{ folder: "M", items: ["m", "n"] }]]);
+    expect(of(place(two, "x", { list: "grid", before: "c" }))).toEqual([["a", "b"], ["x", "c", { folder: "M", items: ["m", "n"] }]]);
+    expect(of(place(two, "x", { list: "page:0", before: null }))).toEqual([["a", "b", "x"], ["c", { folder: "M", items: ["m", "n"] }]]);
+    expect(of(place(two, "a", { list: "page:1", before: null }))).toEqual([["b"], ["c", { folder: "M", items: ["m", "n"] }, "a"]]);
+    expect(of(place(two, "c", { list: "folder:m", before: "n" }))).toEqual([["a", "b"], [{ folder: "M", items: ["m", "c", "n"] }]]);
+    expect(place(two, "x", { list: "page:7", before: null })).toBeNull();
+    expect(of(combine(two, "a", "c", "Neu"))).toEqual([["b"], [{ folder: "Neu", items: ["c", "a"] }, { folder: "M", items: ["m", "n"] }]]);
+    const first = paged(["a"], [{ folder: "M", items: ["m", "n"] }]);
+    expect(of(renameFolder(first, "folder:m", "Mathe"))).toEqual([["a"], [{ folder: "Mathe", items: ["m", "n"] }]]);
+    expect(of(dissolve(first, "folder:m"))).toEqual([["a"], ["m", "n"]]);
+    // The last one of a page takes the page along.
+    expect(of(remove(first, "a"))).toEqual([[{ folder: "M", items: ["m", "n"] }]]);
+  });
+
+  it("are crossed by the arrow keys", () => {
+    expect(of(shift(two, "b", 1))).toEqual([["a"], ["b", "c", { folder: "M", items: ["m", "n"] }]]);
+    expect(of(shift(two, "c", -1))).toEqual([["a", "b", "c"], [{ folder: "M", items: ["m", "n"] }]]);
+    expect(of(shift(two, "a", 9))).toEqual([["b"], ["c", { folder: "M", items: ["m", "n"] }, "a"]]);
+    expect(shift(two, "a", -1)).toBeNull();
+    expect(shift(two, "d.d", 1)).toBeNull();
+    expect(positionOf(two, "c")).toEqual({ list: "page:1", at: 0, of: 2 });
+    expect(positionOf(start, "g.h")).toEqual({ list: "grid", at: 2, of: 3 });
+  });
+
+  it("are made one by one", () => {
+    const one = paged(["a", "b", "c"]);
+    expect(of(toNewPage(one, "a"))).toEqual([["b", "c"], ["a"]]);
+    expect(of(toNewPage(two, "a"))).toEqual([["b"], ["a"], ["c", { folder: "M", items: ["m", "n"] }]]);
+    expect(of(toNewPage(two, "d.d"))).toEqual([["a", "b"], ["c", { folder: "M", items: ["m", "n"] }], ["d.d"]]);
+    expect(toNewPage(paged(["a"], ["b"]), "b")).toBeNull();
+    expect(toNewPage(emptyLayout(), "x")).toBeNull();
+    const many = paged(...Array.from({ length: 20 }, (_, at) => [`p${at}`, `q${at}`]));
+    expect(toNewPage(many, "p0")).toBeNull();
   });
 });

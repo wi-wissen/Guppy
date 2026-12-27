@@ -116,6 +116,8 @@ data class AdminState(
     val wifiOpen: Boolean = false,
     val wifiHidden: Boolean = false,
     val apps: List<AppRow> = emptyList(),
+    /** What android.json puts on the start screen and this tablet leaves out. */
+    val homeWithout: List<String> = emptyList(),
     val updating: Boolean = false,
     val selfUpdate: AppResult? = null,
     val kioskEnabled: Boolean = false,
@@ -125,7 +127,7 @@ data class AdminState(
     /** Text of the rule and whether it is in force. */
     val rules: List<Pair<Int, Boolean>> = emptyList(),
     val recovery: FactoryResetProtection? = null,
-    /** Null on a teacher tablet, where Android's settings are open. */
+    /** Null on a teacher tablet without one: Android's settings are open there. */
     val settingsGaps: List<String>? = null,
     val usbOpen: Boolean = false,
     /** Time of the last reset and what it could not do. */
@@ -144,6 +146,7 @@ enum class MissingRight(val title: Int, val hint: Int, val canAsk: Boolean) {
     INPUT(R.string.right_input, R.string.right_input_hint, true),
     NOTICES(R.string.right_notices, R.string.right_notices_hint, true),
     CAPTURE(R.string.right_capture, R.string.right_capture_hint, false),
+    DARK(R.string.right_dark, R.string.right_dark_hint, false),
 }
 
 data class ServerView(val name: String? = null, val code: String = "", val problem: String? = null, val keepsOldPassword: Boolean = false)
@@ -155,6 +158,7 @@ interface AdminActions {
     suspend fun saveWifi(ssid: String, password: String?, hidden: Boolean): String? = null
     fun checkUpdates() = Unit
     suspend fun saveKiosk(enabled: Boolean, packages: Set<String>): String? = null
+    fun arrange() = Unit
     fun startKiosk(packages: Set<String>) = Unit
     fun stopKiosk() = Unit
     fun setUsbOpen(open: Boolean) = Unit
@@ -353,7 +357,7 @@ private fun DevicePage(state: AdminState, actions: AdminActions, messages: Snack
     var room by rememberSaveable(state.room) { mutableStateOf(state.room) }
     var number by rememberSaveable(state.number) { mutableStateOf(state.number) }
     var teacher by rememberSaveable(state.teacher) { mutableStateOf(state.teacher) }
-    if (!state.teacher) MissingRights(state.missing.filter { it == MissingRight.INPUT || it == MissingRight.NOTICES }, actions)
+    MissingRights(state.missing.filter { it == MissingRight.INPUT || it == MissingRight.NOTICES }, actions)
     Group {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             OutlinedTextField(room, { room = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.device_room)) }, singleLine = true)
@@ -418,6 +422,7 @@ private fun AppsPage(state: AdminState, actions: AdminActions) {
         Button(actions::checkUpdates, enabled = !state.updating) {
             Text(stringResource(if (state.updating) R.string.apps_checking else R.string.apps_check))
         }
+        OutlinedButton(actions::arrange) { Text(stringResource(R.string.arrange_title)) }
         if (state.updating) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
     }
     Group {
@@ -427,6 +432,10 @@ private fun AppsPage(state: AdminState, actions: AdminActions) {
                 ?: stringResource(if (app.version == null) R.string.app_missing else R.string.app_installed)
             StatusRow(app.label, listOfNotNull(app.version, text).joinToString(" · "), app.result?.ok ?: (app.version != null))
         }
+    }
+    if (state.homeWithout.isNotEmpty()) {
+        Text(stringResource(R.string.apps_home), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
+        Group { state.homeWithout.forEach { StatusRow(it, stringResource(if ("://" in it) R.string.apps_home_page else R.string.apps_home_app), false) } }
     }
     Group {
         StatusRow(
@@ -742,7 +751,7 @@ private fun Group(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun InfoRow(title: String, value: String?) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(title, Modifier.weight(1f))
+        Text(title, Modifier.weight(if (isPhone()) 1.3f else 1f))
         if (value != null) Text(value, Modifier.weight(1.4f), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

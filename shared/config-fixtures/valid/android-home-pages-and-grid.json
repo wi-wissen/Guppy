@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "home": {
+    "grid": ["org.example.a", { "folder": "Mathe", "items": ["org.example.b"] }],
+    "pages": [
+      [{ "folder": "Mathe", "items": ["org.example.a"] }],
+      ["org.example.b"]
+    ],
+    "all_apps": false
+  }
+}

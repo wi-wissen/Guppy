@@ -39,7 +39,7 @@ jobs:
         path: ${{ runner.temp }}/apk
         retention-days: 7
   installer:
-    name: Listener (API ${{ matrix.api }})
+    name: Arrangement (API ${{ matrix.api }})
     needs: app
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -81,6 +81,8 @@ jobs:
         disk-size: 8G
         emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio
           -no-boot-anim -camera-back none
-        script: './tmp/listener.sh
+        script: 'npm --prefix web run test:setup
+
+          npm --prefix web run test:arrange
 
           '

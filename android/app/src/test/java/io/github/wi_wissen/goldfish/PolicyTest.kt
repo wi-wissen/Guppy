@@ -202,6 +202,39 @@ class PolicyTest {
     }
 
     @Test
+    fun `the only app of a kiosk opens by itself, but once`() = runTest {
+        val one = setOf("org.a")
+        val kiosk = kiosk()
+        kiosk.setPermanent(Kiosk(false, emptyList()))
+        assertFalse("nothing without a kiosk", kiosk.opensByItself(one))
+        kiosk.startTemporary(one.toList(), 60)
+        assertTrue(kiosk.opensByItself(one))
+        assertFalse("the app has crashed, or somebody pressed home", kiosk.opensByItself(one))
+        kiosk.startTemporary(one.toList(), 30)
+        assertFalse("sent again", kiosk.opensByItself(one))
+        assertFalse("this app was restarted", kiosk().run { setPermanent(Kiosk(false, emptyList())); opensByItself(one) })
+
+        kiosk.startTemporary(listOf("org.b"), 60)
+        assertFalse("the page still knows the apps from before", kiosk.opensByItself(one))
+        assertTrue("another app", kiosk.opensByItself(setOf("org.b")))
+        kiosk.endTemporary()
+        kiosk.startTemporary(listOf("org.b"), 60)
+        assertTrue("a new kiosk", kiosk.opensByItself(setOf("org.b")))
+        kiosk.forgetOpened()
+        assertTrue("the next pupil", kiosk.opensByItself(setOf("org.b")))
+        kiosk.stop()
+    }
+
+    @Test
+    fun `the only app of a permanent kiosk opens after every start of the tablet`() = runTest {
+        val permanent = Kiosk(true, listOf("org.a"))
+        assertTrue(kiosk().run { setPermanent(permanent); opensByItself(setOf("org.a")) })
+        assertFalse(kiosk().run { setPermanent(permanent); opensByItself(setOf("org.a")) })
+        boot++
+        assertTrue(kiosk().run { setPermanent(permanent); opensByItself(setOf("org.a")) })
+    }
+
+    @Test
     fun `a kiosk without any installed app is refused`() = runTest {
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("com.missing", "own"), 60) }
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 0) }
@@ -209,7 +242,7 @@ class PolicyTest {
     }
 
     @Test
-    fun `only allowed apps and clocks may notify pupils, teachers decide themselves`() {
+    fun `only allowed apps and clocks may notify, on every tablet`() {
         val android = """{"version": 1, "apps": [{"package": "org.chat", "source": "fdroid", "notifications": true}, {"package": "org.game", "source": "fdroid"}]}"""
         config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to android)
         val apps = listOf("org.chat", "org.game", "org.clock", "org.preinstalled")
@@ -220,6 +253,6 @@ class PolicyTest {
         device.mayNotify.clear()
         device.broken.clear()
         policies.applyNotifications(config.settings()!!, apps, setOf("org.clock"))
-        assertEquals(apps.associateWith { null }, device.mayNotify)
+        assertEquals(mapOf("org.chat" to true, "org.game" to false, "org.clock" to true, "org.preinstalled" to false), device.mayNotify)
     }
 }

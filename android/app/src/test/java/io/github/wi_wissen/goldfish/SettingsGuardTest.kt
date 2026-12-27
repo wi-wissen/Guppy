@@ -15,7 +15,7 @@ class SettingsGuardTest {
     private val settings = "com.android.settings"
     private val device = FakeDevice()
     private var mayClose = true
-    private val guard = SettingsGuard(device, { settings }) { mayClose }
+    private val guard = SettingsGuard(device, { settings }, { mayClose })
 
     @Test
     fun `suspended where Android allows it`() {
@@ -42,10 +42,42 @@ class SettingsGuardTest {
     fun `before the session has begun they are open, also those closed before the restart`() {
         guard.close()
         mayClose = false
-        SettingsGuard(device, { settings }) { mayClose }.close()
+        SettingsGuard(device, { settings }, { mayClose }).close()
         assertTrue(device.suspended.isEmpty() && device.restrictions.isEmpty())
         guard.close() // the tablet has become one of a teacher
         assertFalse(guard.leadsAway)
+    }
+
+    @Test
+    fun `the quick settings close and open with them`() {
+        guard.close()
+        assertTrue(device.statusBarOff)
+        assertTrue(guard.isStatusBarClosed.value)
+        guard.open()
+        assertFalse(device.statusBarOff)
+        assertFalse(guard.statusBarRefused)
+        device.broken += "status_bar true"
+        guard.close()
+        assertTrue("the admin sees it as a gap", guard.statusBarRefused)
+        assertFalse(guard.isStatusBarClosed.value)
+        assertTrue(guard.isClosed)
+    }
+
+    @Test
+    fun `on a teacher's tablet the settings stay open, but the bar is closed`() {
+        var set = true
+        val guard = SettingsGuard(device, { settings }, { false }, { set })
+        guard.close()
+        assertTrue(device.statusBarOff && guard.isStatusBarClosed.value)
+        assertFalse(guard.isClosed)
+        assertTrue(device.suspended.isEmpty() && device.restrictions.isEmpty())
+        guard.open()
+        assertFalse("for an admin", device.statusBarOff)
+        guard.close()
+        assertTrue(device.statusBarOff)
+        set = false
+        guard.close()
+        assertFalse("given back", device.statusBarOff || guard.isStatusBarClosed.value)
     }
 
     @Test

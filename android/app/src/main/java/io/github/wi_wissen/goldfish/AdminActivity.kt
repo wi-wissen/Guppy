@@ -1,45 +1,69 @@
 package io.github.wi_wissen.goldfish
 
+import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.config.Arrangement
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.config.Problem
 import io.github.wi_wissen.goldfish.devicetest.TestItem
+import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.server.Peer
 import io.github.wi_wissen.goldfish.server.ServerException
 import io.github.wi_wissen.goldfish.server.text
+import io.github.wi_wissen.goldfish.setup.GuidedSwitch
+import io.github.wi_wissen.goldfish.setup.arrangement
 import io.github.wi_wissen.goldfish.store.AdminAuth
+import io.github.wi_wissen.goldfish.store.Arranged
 import io.github.wi_wissen.goldfish.ui.AdminActions
 import io.github.wi_wissen.goldfish.ui.AdminScreen
 import io.github.wi_wissen.goldfish.ui.AdminState
 import io.github.wi_wissen.goldfish.ui.AppRow
+import io.github.wi_wissen.goldfish.ui.ArrangeActions
+import io.github.wi_wissen.goldfish.ui.Arranger
 import io.github.wi_wissen.goldfish.ui.KioskChoice
+import io.github.wi_wissen.goldfish.ui.LocalArranger
 import io.github.wi_wissen.goldfish.ui.LoginMessage
 import io.github.wi_wissen.goldfish.ui.LoginScreen
-import io.github.wi_wissen.goldfish.notices.NoticeListener
-import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.ui.MissingRight
 import io.github.wi_wissen.goldfish.ui.ServerView
+import io.github.wi_wissen.goldfish.ui.StartActions
+import io.github.wi_wissen.goldfish.ui.StartScreen
+import io.github.wi_wissen.goldfish.ui.StartState
+import io.github.wi_wissen.goldfish.ui.beginning
 import io.github.wi_wissen.goldfish.ui.clockTime
 import io.github.wi_wissen.goldfish.ui.dateAndTime
 import io.github.wi_wissen.goldfish.ui.rememberAction
@@ -59,10 +83,46 @@ class AdminActivity : ComponentActivity() {
     private val reload = MutableStateFlow(0)
     private var testing = false
 
+    /** Android's file dialog is in front of this page, and what it will get. */
+    private var toSave: ByteArray? = null
+    private val saveFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val content = toSave
+        toSave = null
+        if (uri == null || content == null || !open.value) return@registerForActivityResult
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                try {
+                    contentResolver.openOutputStream(uri, "wt")?.use { it.write(content) } != null
+                } catch (e: Exception) { // the dialog may belong to any app
+                    Log.w("Guppy", "arrangement not saved: ${e.javaClass.simpleName}")
+                    false
+                }
+            }
+            Toast.makeText(this@AdminActivity, if (saved) R.string.arrange_saved else R.string.arrange_not_saved, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Whoever finds the file dialog later must not get behind the password with it. */
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = closeBehindDialog()
+    }
+
+    private fun closeBehindDialog() {
+        if (toSave == null) return
+        toSave = null
+        close()
+    }
+
+    private val arranging = MutableStateFlow<Arranging?>(null)
+
+    /** What is not finished when somebody else takes over the screen. */
+    private var unfinished: HomeLayout? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
+        registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
         open.value = graph.repair.value == AppGraph.Repair.OPEN
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -74,7 +134,14 @@ class AdminActivity : ComponentActivity() {
             SchoolTheme {
                 val isOpen by open.collectAsStateWithLifecycle()
                 val current by state.collectAsStateWithLifecycle()
-                if (isOpen) AdminScreen(current, actions) else Login()
+                val arranged by arranging.collectAsStateWithLifecycle()
+                when {
+                    !isOpen -> Login()
+                    else -> {
+                        val held = arranged
+                        if (held == null) AdminScreen(current, actions) else Arrange(held)
+                    }
+                }
             }
         }
     }
@@ -91,13 +158,110 @@ class AdminActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (toSave != null && !isChangingConfigurations) lifecycleScope.launch {
+            delay(DIALOG_MS)
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) closeBehindDialog()
+        }
         graph.pupil.setPrivate(false)
         graph.adminInFront = false
         // The device test and the lock page put another window in front for a moment.
-        if (!testing && !isChangingConfigurations) {
-            open.value = false
-            finish()
+        if (!testing && toSave == null && !isChangingConfigurations) close()
+    }
+
+    private fun close() {
+        open.value = false
+        // The classroom locks the tablet, or the screen goes off: kept for the next time, but not in force.
+        val layout = unfinished
+        unfinished = null
+        arranging.value = null
+        if (layout != null) graph.scope.launch(Dispatchers.IO) { graph.config.arrange(Arranged.DRAFT, layout) }
+        finish()
+    }
+
+    /** Opened again from outside while the file dialog was in front: then only with the password. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        closeBehindDialog()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        unregisterReceiver(screenOff)
+    }
+
+    private class Arranging(val state: StartState, val begun: HomeLayout, val byHand: Boolean, val isDraft: Boolean)
+
+    /** The start screen itself, on which now things can be moved. */
+    @androidx.compose.runtime.Composable
+    private fun Arrange(held: Arranging) {
+        val look by graph.look.current.collectAsStateWithLifecycle()
+        val run = rememberAction()
+        val scope = rememberCoroutineScope()
+        val folder = stringResource(R.string.arrange_new_folder)
+        // A turned tablet has other pages. Those of this moment are the ones that are arranged.
+        DisposableEffect(Unit) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+            onDispose {
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                enableEdgeToEdge() // its signs had the colour for the picture
+            }
         }
+        fun end(change: () -> Unit) {
+            unfinished = null
+            run {
+                withContext(Dispatchers.IO) {
+                    change()
+                    graph.config.arrange(Arranged.DRAFT, null)
+                }
+                arranging.value = null
+                reload.update { it + 1 }
+            }
+        }
+        val actions = ArrangeActions(
+            done = { layout ->
+                // Without a step it only looked: the pages of this screen are nobody's wish.
+                if (unfinished == null && !held.isDraft) end { } else end {
+                    graph.config.arrange(Arranged.IN_FORCE, layout.takeIf { it != graph.config.schoolHome() })
+                    graph.applySettings()
+                }
+            },
+            discard = { end { } },
+            backToSchool = if (!held.byHand) null else ({
+                end {
+                    graph.config.arrange(Arranged.IN_FORCE, null)
+                    graph.applySettings()
+                }
+            }),
+            save = { layout ->
+                run {
+                    toSave = withContext(Dispatchers.IO) { graph.arrangement(layout).toBytes() }
+                    try {
+                        saveFile.launch(Arrangement.FILE_NAME)
+                    } catch (_: ActivityNotFoundException) {
+                        toSave = null
+                        Toast.makeText(this@AdminActivity, R.string.arrange_not_saved, Toast.LENGTH_LONG).show()
+                    }
+                }
+            },
+        )
+        val arranger = remember(held) { Arranger(held.begun, held.isDraft, held.state.apps + held.state.bookmarks, folder, scope, actions) { unfinished = it } }
+        val backdrop = backdrop(look)
+        backdrop?.let { SideEffect { darkSystemIcons(it.ink.black) } }
+        CompositionLocalProvider(LocalArranger provides arranger) {
+            StartScreen(held.state.copy(backdrop = backdrop, themedIcons = look.themedIcons), StartActions())
+        }
+    }
+
+    private suspend fun arrangement(): Arranging? = withContext(Dispatchers.IO) {
+        val settings = graph.config.settings() ?: return@withContext null
+        val state = StartTiles(this@AdminActivity).state(settings, all = true)
+        val draft = graph.config.arranged(Arranged.DRAFT)
+        Arranging(
+            state,
+            draft ?: settings.android.home ?: beginning(state.apps, state.first, state.bookmarks, state.browser),
+            byHand = graph.config.arranged(Arranged.IN_FORCE) != null,
+            isDraft = draft != null,
+        )
     }
 
     @androidx.compose.runtime.Composable
@@ -165,6 +329,7 @@ class AdminActivity : ComponentActivity() {
                     updates.results[app.packageName],
                 )
             },
+            homeWithout = graph.config.schoolHome()?.missing(labels.keys, settings?.desktop?.bookmarks.orEmpty().map { it.url }).orEmpty(),
             updating = updates.running,
             selfUpdate = updates.results[packageName],
             kioskEnabled = kiosk?.enabled ?: false,
@@ -174,7 +339,7 @@ class AdminActivity : ComponentActivity() {
             kioskUntil = rule.kioskUntil?.let { clockTime(this@AdminActivity, inMs = it - SystemClock.elapsedRealtime()) },
             rules = RULES.map { (key, text) -> text to graph.policies.isActive(key) },
             recovery = graph.policies.factoryResetProtection,
-            settingsGaps = graph.settingsGaps().takeUnless { settings?.device?.role == DeviceRole.TEACHER },
+            settingsGaps = if (settings?.device?.role == DeviceRole.TEACHER) listOf("status bar").takeIf { graph.settingsGuard.statusBarRefused } else graph.settingsGaps(),
             unsaved = graph.files.uploads.unsaved.value.count,
             usbOpen = graph.policies.usbOpen,
             lastReset = report?.let { done ->
@@ -190,6 +355,7 @@ class AdminActivity : ComponentActivity() {
                 if (GuppyAccessibilityService.instance.value == null) add(MissingRight.INPUT)
                 if (!NoticeListener.isAccessGranted(this@AdminActivity)) add(MissingRight.NOTICES)
                 if (!rights.projectMedia) add(MissingRight.CAPTURE)
+                if (!graph.control.canSetNight) add(MissingRight.DARK)
             },
         )
     }
@@ -225,6 +391,10 @@ class AdminActivity : ComponentActivity() {
 
         override fun checkUpdates() {
             graph.scope.launch { graph.updater.run() }
+        }
+
+        override fun arrange() {
+            lifecycleScope.launch { arranging.value = arrangement() }
         }
 
         override fun startKiosk(packages: Set<String>) {
@@ -332,6 +502,9 @@ class AdminActivity : ComponentActivity() {
 
     private companion object {
         const val LOCK_TEST_MS = 15_000L
+
+        /** Enough to find a folder and to type a name. */
+        const val DIALOG_MS = 3 * 60_000L
         val RULES = listOf(
             UserManager.DISALLOW_FACTORY_RESET to R.string.rule_factory_reset,
             UserManager.DISALLOW_SAFE_BOOT to R.string.rule_safe_boot,

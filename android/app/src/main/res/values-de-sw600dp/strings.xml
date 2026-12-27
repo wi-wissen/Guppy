@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- On a tablet Guppy says "tablet". Everywhere else the same texts say "device". -->
+<resources>
+    <string name="admin_receiver_description">Verwaltet dieses Tablet für die Schule.</string>
+    <string name="accessibility_summary">Lehrkraft kann auf diesem Tablet helfen</string>
+    <string name="accessibility_description">Guppy nutzt diesen Dienst für die Fernsteuerung durch die Lehrkraft und für Bildschirmbilder in der Klassenraum-Übersicht. Das Tablet zeigt immer an, wenn jemand zusieht.</string>
+    <string name="cover_title">Tablet wird vorbereitet</string>
+    <string name="need_title">Dieses Tablet ist noch nicht eingerichtet</string>
+    <string name="need_waiting">Der Installer richtet das Tablet gerade ein. Bitte das Kabel angesteckt lassen.</string>
+    <string name="broken_text">Die Geräte-Einrichtung öffnen, das Tablet aus der Verwaltung entfernen und neu einrichten.</string>
+    <string name="stuck_title">Das Tablet konnte nicht vorbereitet werden</string>
+    <string name="stuck_text">Es können noch Spuren der letzten Nutzung da sein, deshalb bleibt es zu. Ein Neustart versucht es noch einmal. Kommt diese Seite wieder, bitte der Person Bescheid sagen, die die Tablets betreut.</string>
+    <string name="start_teacher">Lehrertablet</string>
+    <string name="start_no_apps">Noch sind keine Apps installiert. Sie werden geladen, sobald das Tablet online ist.</string>
+    <string name="start_lock_required">Ein Lehrertablet braucht eine Bildschirmsperre.</string>
+    <string name="reset_ask_title">Tablet zurücksetzen?</string>
+    <string name="reset_ask_text">Alle Dateien, Anmeldungen und App-Daten auf diesem Tablet werden gelöscht. Das lässt sich nicht rückgängig machen.</string>
+    <string name="device_teacher">Lehrertablet</string>
+    <string name="wifi_hint">Das Tablet kennt nur dieses Netz. Speichern verbindet sofort.</string>
+    <string name="rule_recovery">Zurücksetzen über das Recovery-Menü: Nur die Google-Konten der Schule schalten das Tablet wieder frei</string>
+    <string name="rule_recovery_none">Keine Google-Konten in der android.json: Nach einem Zurücksetzen über das Recovery-Menü ist das Tablet frei</string>
+    <string name="rule_recovery_unsupported">Dieses Tablet unterstützt den Schutz des Recovery-Menüs nicht</string>
+    <string name="test_intro">Dieser Test entscheidet, ob sich ein Modell für die Schule eignet. Das Tablet vorher einmal neu starten.</string>
+    <string name="management_reset">Tablet jetzt zurücksetzen</string>
+    <string name="management_reboot_hint">Startet das Tablet jetzt neu.</string>
+    <string name="management_remove_hint">Hebt jeden Schutz auf und löscht die Konfiguration samt Schulschlüssel. Danach ist es ein gewöhnliches Tablet.</string>
+    <string name="management_remove_ask">Dieses Tablet aus der Verwaltung entfernen?</string>
+    <string name="files_out_text">Auch das Tablet zurücksetzen? Dann bleibt nichts von dir darauf.</string>
+    <string name="files_none">Auf diesem Tablet sind keine Netzlaufwerke eingerichtet.</string>
+    <string name="desktop_leave">Tablet-Ansicht</string>
+    <string name="server_none_hint">Ein Schulserver ist freiwillig. Mit server.json verbindet sich das Tablet von selbst.</string>
+    <string name="server_not_paired">Der Schulserver kennt dieses Tablet nicht mehr. Bitte neu verbinden.</string>
+    <string name="server_bad_settings">Die Einstellungen des Schulservers sind ungültig. Das Tablet behält seine eigenen.</string>
+    <string name="sign_out_text">Deine Laufwerke werden getrennt. Danach kannst du auch das Tablet zurücksetzen.</string>
+    <string name="look_lasts_guest">Gilt, bis das Tablet zurückgesetzt wird.</string>
+    <string name="qr_title">Tablet einrichten</string>
+    <string name="qr_code_text">Einrichtungscode und Nummer dieses Tablets eingeben. Der Code steht auf der Seite, die den QR-Code zeigt.</string>
+    <string name="qr_name_title">Dieses Tablet heißt %1$s</string>
+    <string name="settings_desktop_text">Mit Tastatur, Maus oder Monitor arbeitet das Tablet wie ein kleiner Computer. Über das Startmenü geht es zurück zur Tablet-Ansicht.</string>
+    <string name="settings_reset">Alles auf diesem Tablet löschen</string>
+    <string name="settings_about">Über dieses Tablet</string>
+    <string name="switch_remote_control_text">Die Lehrkraft kann auf dem Tablet zusehen und helfen. Das Tablet zeigt dabei immer an, dass jemand zusieht.</string>
+    <string name="start_help_missing">Fernsteuerung und Fernansicht sind auf diesem Tablet aus.</string>
+    <string name="start_notices_missing">Benachrichtigungen kommen auf diesem Tablet nicht an.</string>
+</resources>
