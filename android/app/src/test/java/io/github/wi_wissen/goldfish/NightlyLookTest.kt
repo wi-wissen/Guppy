@@ -73,6 +73,13 @@ class NightlyLookTest {
         assertEquals("the clock was wrong", 0, job(NightlyLook.OVERDUE).minLatencyMillis)
     }
 
+    @Test
+    fun `a new tablet does not begin on battery`() {
+        look.plan()
+        assertEquals(6, TimeUnit.MILLISECONDS.toDays(job(NightlyLook.OVERDUE).minLatencyMillis))
+        assertTrue("but the first night counts", looks(NightlyLook.NIGHT))
+    }
+
     private var reached = true
 
     private var again = false

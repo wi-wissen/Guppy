@@ -451,6 +451,7 @@ def tests():
     trigger = "am broadcast -a com.android.server.ACTION_TRIGGER_IDLE"  # Android's own signal after an hour of rest
     jobs = shell("dumpsys jobscheduler | grep -A40 'JOB.*LookService'")
     check("two looks are planned", jobs.count("JOB #") >= 2, jobs[:1500])
+    hook("E2eAppsReceiver", "a_day_later")
     log.clear()
     shell(f"dumpsys battery set ac 1; {trigger}")
     check("not with the screen on", not until(looked, 10), log)
@@ -459,7 +460,7 @@ def tests():
     shell("dumpsys battery set ac 1")
     check("on the charger it looks", until(looked, 180), shell("dumpsys jobscheduler | grep -A40 'JOB.*LookService'")[:2500])
     shell("input keyevent WAKEUP; dumpsys battery reset")
-    until(lambda: not status().get("running"), 120)
+    until(lambda: asked("E2eAppsReceiver", "status").get("running") is False, 120)
 
     print("\n== Guppy updates itself", flush=True)
     offer(following)

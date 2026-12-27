@@ -279,11 +279,11 @@ class AppGraph(
     )
     val nightlyLook = NightlyLook(context, state)
 
-    /** Settings of the school server first, they may change the list of apps. False: something could not be reached. */
+    /** Settings of the school server first, they may change the list of apps. False: nothing could be reached. */
     suspend fun lookForNews(): Boolean {
         server.run()
         updater.run()
-        return updater.isComplete
+        return updater.hasReached
     }
 
     val capture = ScreenCapture(context) { rights().projectMedia }
@@ -395,7 +395,7 @@ class AppGraph(
             nightlyLook.plan()
             server.run()
             updater.runAtStart(immediately = afterSetup)
-            if (updater.isComplete) nightlyLook.done()
+            if (updater.hasReached) nightlyLook.done()
         }
     }
 
@@ -459,7 +459,7 @@ class AppGraph(
             nightlyLook.plan()
             server.run()
             updater.runAtStart(immediately = true)
-            if (updater.isComplete) nightlyLook.done()
+            if (updater.hasReached) nightlyLook.done()
         }
     }
 

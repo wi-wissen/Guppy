@@ -30,6 +30,8 @@ class NightlyLook(private val context: Context, private val state: LocalState, p
 
     /** Called at every start. What is planned already keeps its time. */
     fun plan() {
+        // A new tablet: the week begins now, and the first night on the charger counts.
+        if (state.lastLook == 0L) state.lastLook = clock() - RECENT_MS
         if (scheduler.getPendingJob(NIGHT) == null) {
             scheduler.schedule(job(NIGHT).setPeriodic(TimeUnit.DAYS.toMillis(1)).setRequiresCharging(true).build())
         }
@@ -53,7 +55,7 @@ class NightlyLook(private val context: Context, private val state: LocalState, p
         scheduler.cancel(OVERDUE)
     }
 
-    /** Everything was looked for, in whatever way. */
+    /** Looked, in whatever way. What could not be reached is looked for again the next night. */
     fun done() {
         state.lastLook = clock()
         planOverdue(OVERDUE_AFTER_MS)
@@ -63,7 +65,7 @@ class NightlyLook(private val context: Context, private val state: LocalState, p
     private fun sinceLast(): Long = (clock() - state.lastLook).let { if (it < 0) OVERDUE_AFTER_MS else it }
 
     /**
-     * What the job [id] does. [search] is false if something could not be reached. Returns whether Android should come
+     * What the job [id] does. [search] is false if nothing could be reached. Returns whether Android should come
      * back soon: whoever is still signed in at night is signed out by the reset of the new day, and it looks after that.
      */
     suspend fun run(id: Int, graph: AppGraph, search: suspend () -> Boolean = graph::lookForNews): Boolean {
