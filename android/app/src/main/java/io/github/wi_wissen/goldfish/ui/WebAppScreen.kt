@@ -156,7 +156,7 @@ private fun SignInDialog(host: String, actions: WebAppActions) {
             LaunchedEffect(host) { first.requestFocus() } // in here: the dialog is a window of its own
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.web_sign_in_text, host))
-                OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth().focusRequester(first), label = { Text(stringResource(R.string.files_user)) }, singleLine = true, keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next))
+                OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth().focusRequester(first), label = { Text(stringResource(R.string.files_user)) }, singleLine = true, keyboardOptions = UserName)
                 OutlinedTextField(
                     password,
                     { password = it },
