@@ -61,6 +61,19 @@ DIALOG = "documentsui"
 FILE = "e2e-datei.txt"
 
 
+def finger(x, y):
+    """A touch of the screen itself. "input tap" does not say that it is a finger on Android 11."""
+    for down in (1, 0):
+        print("      " + adb("emu", "event", "mouse", str(x), str(y), "0", str(down)).strip(), flush=True)
+        time.sleep(.1)
+
+
+def decided():
+    """How the taps were carried out since the last question."""
+    text = shell("logcat -d -v raw -s GuppyTap:D | grep after; logcat -c")
+    return [line for line in text.splitlines() if " after " in line]
+
+
 def service():
     """The remote control needs it, and uiautomator puts it to sleep for a moment."""
     return until(lambda: "GuppyAccessibilityService" in shell("dumpsys accessibility | grep -A3 'Bound services'"), 20)
@@ -78,6 +91,7 @@ def dialog():
     return found[-1]
 
 
+shell("setprop log.tag.GuppyTap DEBUG")
 shell(f"echo hallo > /sdcard/Download/{FILE}")
 view = View()
 size = shell("wm size").split()[-1].split("x")
@@ -92,24 +106,45 @@ for count in range(1, 11):
     time.sleep(.4)
 time.sleep(1)
 check("ten taps are ten clicks", state().get("clicks") == 10, state().get("clicks"))
+how = decided()
+print(f"      {how}")
+check("by gesture, decided within 50 ms", len(how) == 10 and all(line.startswith("gesture") and int(line.split()[-2]) < 50 for line in how), how)
+
+say("An entry of an ordinary list")
+shell("am start -a android.settings.SETTINGS")
+until(lambda: on_top("settings"))
+entry = []
+until(lambda: entry.append(find("Display") or find("Sound") or find("Storage")) or entry[-1], 20)
+if check("the settings show their list", entry[-1], said()):
+    service()
+    time.sleep(2)
+    before = shell("dumpsys activity activities | grep -c 'Hist.*[Ss]ettings'").strip()
+    decided()
+    view.press(1, entry[-1].x, entry[-1].y)
+    time.sleep(3)
+    after = shell("dumpsys activity activities | grep -c 'Hist.*[Ss]ettings'").strip()
+    print(f"      {decided()}, pages {before}, now {after}")
+    shot("tap-0-settings")
 
 say("The file dialog")
 file = dialog()
 if check("the file is in the dialog", file, said()):
     shot("tap-1-dialog")
     # By hand first: this is what a tap has to do.
-    shell(f"input tap {file.x} {file.y}")
+    finger(file.x, file.y)
     check("a finger chooses the file", until(lambda: not on_top(DIALOG), 8), shell("dumpsys activity activities | grep ResumedActivity"))
     file = dialog()
+    decided()
     view.press(1, file.x, file.y)
     check("a tap of the teacher chooses the file", until(lambda: not on_top(DIALOG), 8), shell("dumpsys activity activities | grep ResumedActivity"))
+    print(f"      {decided()}")
     shot("tap-2-after")
     file = dialog()
     view.press(4, file.x, file.y)
     time.sleep(2)
     shot("tap-3-long")
-    check("a long press selects it", find("1 selected") or not on_top(DIALOG), said())
-print(shell("logcat -d -v time | grep -iE 'documentsui|tooltype|InputInjector' | tail -30"))
+    print(f"      {decided()}")
+    check("a long press selects it", any("selected" in word for word in said()) or not on_top(DIALOG), said())
 crash = shell("logcat -d -b crash -v brief")
 check("the app has not crashed", "wi_wissen" not in crash, crash[-800:])
 end()

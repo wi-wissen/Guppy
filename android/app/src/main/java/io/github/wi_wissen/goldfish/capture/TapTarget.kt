@@ -1,0 +1,55 @@
+package io.github.wi_wissen.goldfish.capture
+
+import android.accessibilityservice.AccessibilityService
+import android.graphics.Rect
+import android.graphics.Region
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
+
+/**
+ * Some lists look closely at a tap and take only that of a real finger, above all Android's file dialog. Their entries
+ * can be clicked without one. Everything else gets the gesture, because a click knows no place: in a text field the
+ * cursor belongs where the teacher tapped, and a map, a drawing or a game would not know what was meant.
+ */
+class TapTarget(private val service: AccessibilityService) {
+    /** The entry of a list at this place that takes [action], or null. Asks the app in front, so it may take a while. */
+    fun find(display: Int, x: Int, y: Int, action: AccessibilityNodeInfo.AccessibilityAction): AccessibilityNodeInfo? {
+        val region = Region()
+        val window = service.windowsOnAllDisplays.get(display).orEmpty().sortedByDescending { it.layer }.firstOrNull {
+            it.getRegionInScreen(region)
+            region.contains(x, y)
+        }
+        // Our own note may lie above.
+        if (window?.type != AccessibilityWindowInfo.TYPE_APPLICATION) return null
+        var found: AccessibilityNodeInfo? = null
+        var parent: AccessibilityNodeInfo? = null
+        var node = window.root
+        var asked = 0
+        val bounds = Rect()
+        while (node != null) {
+            if (node.className == WEB_VIEW) return null
+            if (node.isVisibleToUser && action in node.actionList) found = node.takeIf { it.isEntry(parent) }
+            var next: AccessibilityNodeInfo? = null
+            for (index in node.childCount - 1 downTo 0) { // the last one lies above the others
+                if (++asked > MAX_ASKED) return null
+                val child = node.getChild(index) ?: continue
+                child.getBoundsInScreen(bounds)
+                if (child.isVisibleToUser && bounds.contains(x, y)) {
+                    next = child
+                    break
+                }
+            }
+            parent = node
+            node = next
+        }
+        return found
+    }
+
+    private fun AccessibilityNodeInfo.isEntry(parent: AccessibilityNodeInfo?) =
+        !isEditable && (collectionItemInfo != null || parent?.collectionInfo != null)
+
+    private companion object {
+        const val WEB_VIEW = "android.webkit.WebView"
+        const val MAX_ASKED = 300
+    }
+}
