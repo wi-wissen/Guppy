@@ -55,6 +55,7 @@ class E2eReceiver : BroadcastReceiver() {
                     "$x,$y=%06x".format(frame.pixels[frame.height * y / 8 * frame.width + frame.width * x / 8] and 0xffffff)
                 }
             } ?: "nothing"
+            "school_is_mobile" -> graph.schoolSockets.transports = listOf(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)
             "network" -> return NetworkCheck.run()
             "wallpaper" -> WallpaperManager.getInstance(graph.context) // as an app of a pupil could
                 .setBitmap(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) })

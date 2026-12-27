@@ -12,10 +12,10 @@ public fun interface DriveFactory {
     public fun create(url: String, credentials: Credentials): Drive
 
     public companion object {
-        /** SMB and WebDAV. [client]: the app's own, for its trusted certificates and its network. */
+        /** SMB and WebDAV. [client]: the app's own, for its trusted certificates and its sockets, which SMB uses too. */
         public fun network(client: OkHttpClient = OkHttpClient()): DriveFactory = DriveFactory { url, credentials ->
             val address = DriveAddress.of(url, credentials.user)
-            if (address.scheme == "smb") SmbDrive(address, credentials) else WebDavDrive(address, credentials, client)
+            if (address.scheme == "smb") SmbDrive(address, credentials, client.socketFactory) else WebDavDrive(address, credentials, client)
         }
     }
 }
