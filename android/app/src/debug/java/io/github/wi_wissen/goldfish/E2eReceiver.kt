@@ -35,6 +35,7 @@ class E2eReceiver : BroadcastReceiver() {
         when (val command = intent.getStringExtra("do")) {
             "keep_usb" -> prefs(graph.context).edit().putBoolean("keep_usb", true).commit()
             "state" -> return state(graph)
+            "open_usb" -> return graph.policies.openUsb().toString()
             "capture" -> return graph.capture.probe().toString()
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)

@@ -72,6 +72,7 @@ def connect():
         if one.state:
             return one
         one.process.kill()
+        adb("forward", "tcp:47100", "tcp:47100")
         time.sleep(0.1)
     raise SystemExit("no connection")
 
@@ -93,7 +94,7 @@ def between(since, to):
 
 control = connect()
 print(f"block loops reach the address: {until(lambda: len(hits) > 20, 30)}", flush=True)
-late, times, refused = [], [], 0
+late, times, refused, lifted = [], [], 0, time.monotonic()
 for number in range(ROUNDS):
     asked = time.monotonic()
     control.send(cmd="internet", on=True)
@@ -107,8 +108,12 @@ for number in range(ROUNDS):
     found = leaks(said, time.monotonic())
     late.append(max(found, default=0))
     if found:
-        print(f"block round {number}: {len(found)} requests after \"blocked\", {found[:12]} ms")
-    count = len(hits)
+        print(f"block round {number}: {len(found)} requests after \"blocked\", {found[:12]} … {found[-1]} ms; blocked after {times[-1]} ms, "
+              f"unblocked {round((asked - lifted) * 1000)} ms before")
+        if found[-1] > 150:
+            for line in shell("logcat -d -v time -t 400 | grep -iE 'vpn|ConnectivityService|InternetBlock|netd|Guppy' | tail -45").splitlines():
+                print("block log " + line[:230])
+    count, lifted = len(hits), time.monotonic()
     control.send(cmd="internet", on=False)
     control.becomes("internet", False, 15)
     until(lambda: len(hits) > count + 5, 15)
@@ -132,6 +137,8 @@ for number in range(5):
     control.becomes("internet", False, 15)
     until(lambda c=len(hits): len(hits) > c + 5, 20)
 
+# Otherwise the app closes USB debugging at its next start, and the loops end with the connection.
+print("block usb: " + shell(f"am broadcast -n {APP}/.E2eReceiver --es do open_usb").replace("\n", " ")[-120:])
 for number in range(6):
     print(f"block KILL {number}: {keep_asking()} loops started again", flush=True)
     if not until(lambda c=len(hits): len(hits) > c + 20, 30):
