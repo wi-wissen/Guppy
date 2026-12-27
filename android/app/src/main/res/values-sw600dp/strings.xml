@@ -47,4 +47,6 @@
     <string name="files_other_person">Something of another person is still on the tablet. It is emptied now. Please sign in again afterwards.</string>
     <string name="files_cut_off_text">Sign in again and everything is still there. If you are somebody else, the tablet is emptied first.</string>
     <string name="files_cut_off_empty">Empty the tablet</string>
+    <string name="projector_refused">This tablet does not open the choice from here. It is usually in Android’s quick settings, on Samsung under “Smart View”.</string>
+    <string name="projector_ends_text">Android cannot send to the projector and to the tablets of the class at the same time. The connection to %1$s ends.</string>
 </resources>

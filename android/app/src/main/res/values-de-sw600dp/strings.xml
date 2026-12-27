@@ -48,4 +48,6 @@
     <string name="files_other_person">Auf dem Tablet ist noch etwas von einer anderen Person. Es wird jetzt geleert. Melde dich danach noch einmal an.</string>
     <string name="files_cut_off_text">Melde dich wieder an, dann ist alles noch da. Bist du jemand anderes, wird das Tablet zuerst geleert.</string>
     <string name="files_cut_off_empty">Tablet leeren</string>
+    <string name="projector_refused">Dieses Tablet öffnet die Auswahl nicht von hier. Sie steht meist in den Schnelleinstellungen von Android, bei Samsung unter „Smart View“.</string>
+    <string name="projector_ends_text">Android kann nicht zugleich auf den Beamer und auf die Tablets der Klasse übertragen. Die Verbindung zu %1$s endet.</string>
 </resources>

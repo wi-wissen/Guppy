@@ -136,6 +136,9 @@ fun StartState.inOrder(): List<Pair<StartTile, Boolean>> {
     return apps.take(first).map { it to false } + others.sortedWith { a, b -> collator.compare(a.first.label, b.first.label) }
 }
 
+/** "Auf Beamer zeigen" is there; [connected] names the projector that is in use. */
+data class ProjectorState(val connected: String? = null)
+
 data class StartState(
     val deviceName: String,
     val teacher: Boolean = false,
@@ -186,6 +189,7 @@ data class StartState(
     val lost: Boolean = false,
     /** The person was signed out without wanting it. */
     val cutOff: Boolean = false,
+    val projector: ProjectorState? = null,
 ) {
     val hasDrawer get() = allApps && !kiosk
 }
@@ -212,6 +216,7 @@ class StartActions(
     val panel: (Side) -> Boolean = { false },
     val saveAgain: () -> Unit = {},
     val lostSeen: () -> Unit = {},
+    val projector: () -> Unit = {},
 )
 
 /**

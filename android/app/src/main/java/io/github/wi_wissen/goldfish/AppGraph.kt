@@ -67,6 +67,7 @@ import io.github.wi_wissen.goldfish.reset.NewDay
 import io.github.wi_wissen.goldfish.reset.NewDayReceiver
 import io.github.wi_wissen.goldfish.look.LookController
 import io.github.wi_wissen.goldfish.network.SchoolSockets
+import io.github.wi_wissen.goldfish.projector.Projector
 import io.github.wi_wissen.goldfish.reset.MediaList
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
@@ -136,7 +137,7 @@ class AppGraph(
     private val qrStore = SetupStore(File(context.filesDir, "setup-qr"), box)
     val finisher = SetupFinisher(setupStore, config, state, ::rights)
     val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
-    val policies = PolicyManager(control, state, box, context.packageName, ::bootCount)
+    val policies = PolicyManager(control, state, box, context.packageName, ::bootCount) { rights.teacher.value }
     val catalog = AppCatalog(context, ::fileAppBehind)
     val shortcuts = Shortcuts(context)
     val kiosk: KioskController = KioskController(
@@ -344,6 +345,7 @@ class AppGraph(
         prepare = {
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome() // covers everything, then there is time for the last files
+            projector.disconnect() // or the next person is on it; the files may take half a minute
             files.leave()
             forgetBefore()
             browser.showListed()
@@ -407,6 +409,11 @@ class AppGraph(
     val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
     val desktop = DesktopController(context, this)
+    val projector = Projector(
+        context, scope, desktop.state,
+        mayOffer = { rights.teacher.value && !kiosk.screen.value.pinned },
+        closed = { if (settingsGuard.isClosed) catalog.settingsPackage() else null },
+    )
 
     /** For everything that goes to a computer of the school. */
     val schoolSockets = SchoolSockets(context)
@@ -454,6 +461,13 @@ class AppGraph(
         scope.launch { NoticeListener.instance.collect { switches.check() } }
         onUnlocked()
         desktop.start()
+        projector.start()
+        scope.launch { // the first value also puts right what a crash left
+            rights.teacher.collect { teacher ->
+                if (!teacher) projector.disconnect() // the next person must not be on it
+                if (state.finished) config.settings()?.let { policies.applyProjector(it.device.role) }
+            }
+        }
     }
 
     /**
@@ -811,6 +825,7 @@ class AppGraph(
      * goes, the app from before comes back.
      */
     fun setScreenLocked(locked: Boolean) {
+        if (locked) projector.disconnect()
         if (locked) rememberApp()
         kiosk.setScreenLocked(locked)
         if (locked) showHome()

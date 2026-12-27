@@ -228,6 +228,7 @@ wifi_is_connected() { sh_ cmd wifi status | grep -q 'is connected to.*AndroidWif
 check "and the tablet is connected to it" until_ 60 wifi_is_connected
 has "every rule was accepted" "$(field "$s" policy_failures)" '^\[\]$'
 has "no calls and text messages from a pupil's device" "$(sh_ dumpsys user)" "no_outgoing_calls"
+[ "$API" -lt 33 ] || has "no Wi-Fi Direct from a pupil's device" "$(sh_ dumpsys user)" "no_wifi_direct"
 has "only the opened USB rule is missing" "$(field "$s" missing_rules)" "^\['no_debugging_features'\]$"
 hasnot "the status is closed" "$(status)" '"protocol"'
 has "the finish is closed" "$(finish)" 'result=0'

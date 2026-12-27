@@ -1,17 +1,19 @@
 package io.github.wi_wissen.goldfish
 
 import android.view.KeyEvent
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -64,6 +67,9 @@ import io.github.wi_wissen.goldfish.ui.KioskDialog
 import io.github.wi_wissen.goldfish.ui.LargeView
 import io.github.wi_wissen.goldfish.ui.LargeViewActions
 import io.github.wi_wissen.goldfish.ui.LargeViewState
+import io.github.wi_wissen.goldfish.ui.PicturesCovered
+import io.github.wi_wissen.goldfish.ui.ProjectorDialog
+import io.github.wi_wissen.goldfish.ui.ShowEndsProjectorDialog
 import io.github.wi_wissen.goldfish.ui.WebfilterDialog
 import io.github.wi_wissen.goldfish.ui.toPicture
 import org.junit.Assert.assertEquals
@@ -137,6 +143,34 @@ class ClassroomScreenTest {
     @Test
     @Config(qualifiers = "de-w800dp-h1280dp-port-mdpi")
     fun portrait() = shot("teacher-overview-portrait") { ClassroomScreen(room, true, object : ClassroomActions {}, pictureOf = pictureOf) }
+
+    @Test
+    fun `no picture of a pupil on a second display`() {
+        var asked = 0
+        val count: @Composable (ClassroomDevice) -> ImageBitmap? = { asked++; pictureOf(it) }
+        var covered by mutableStateOf(true)
+        compose.setContent {
+            GuppyTheme {
+                Column {
+                    if (covered) PicturesCovered { covered = false }
+                    ClassroomScreen(room, false, object : ClassroomActions {}, covered = covered, pictureOf = count)
+                }
+            }
+        }
+        save("teacher-overview-covered")
+        assertEquals("not even decoded", 0, asked)
+        compose.onAllNodesWithText("Bild verdeckt").onFirst().assertIsDisplayed()
+        compose.onNodeWithText("Trotzdem zeigen").performClick()
+        compose.waitForIdle()
+        assertTrue(asked > 0)
+        compose.onAllNodesWithText("Bild verdeckt").assertCountEquals(0)
+    }
+
+    @Test fun coveredView() = shot("teacher-view-covered") { LargeView(view.copy(covered = true), object : LargeViewActions {}) }
+
+    @Test fun projector() = shot("projector") { ProjectorDialog(null, false, {}, {}) {} }
+
+    @Test fun projectorEnds() = shot("projector-ends") { ShowEndsProjectorDialog("Beamer Raum 204", {}) {} }
 
     @Test fun empty() = shot("teacher-empty") { ClassroomScreen(room.copy(devices = emptyList()), false, object : ClassroomActions {}) }
 
