@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -162,6 +163,17 @@ class LauncherTest {
         search.assertDoesNotExist()
         drag(-450f)
         search.assertIsDisplayed() // empty again
+    }
+
+    @Test
+    fun `the keyboard goes with the page`() {
+        live()
+        drag(-450f)
+        search.performClick()
+        compose.onNode(isFocused(), useUnmergedTree = true).assertExists()
+        home++
+        compose.waitForIdle()
+        compose.onNode(isFocused(), useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
