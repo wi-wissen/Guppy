@@ -7,6 +7,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.wi_wissen.goldfish.graph
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -15,18 +17,23 @@ import kotlinx.coroutines.launch
 fun ComponentActivity.followScreenRule() {
     lifecycleScope.launch {
         repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            graph.kiosk.screen.map { it.pinned }.distinctUntilChanged().collect(::setPinned)
+            graph.kiosk.screen.map { it.pinned }.distinctUntilChanged().collectLatest { pinned ->
+                // Android refuses while another window is just moving to the front.
+                while (!setPinned(pinned)) delay(500)
+            }
         }
     }
 }
 
-private fun ComponentActivity.setPinned(pinned: Boolean) {
-    val isPinned = getSystemService(ActivityManager::class.java).lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
-    if (pinned == isPinned || !graph.control.isDeviceOwner) return
+/** Returns whether the mode is as wanted. */
+private fun ComponentActivity.setPinned(pinned: Boolean): Boolean {
+    val manager = getSystemService(ActivityManager::class.java)
+    fun isPinned() = manager.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
+    if (pinned == isPinned() || !graph.control.isDeviceOwner) return true
     try {
         if (pinned) startLockTask() else stopLockTask()
     } catch (e: RuntimeException) {
-        // IllegalStateException when another window came to the front in this moment.
-        Log.w("Guppy", "lock task not changed: ${e.javaClass.simpleName}")
+        Log.w("Guppy", "lock task not changed to $pinned: ${e.javaClass.simpleName} ${e.message}")
     }
+    return pinned == isPinned()
 }

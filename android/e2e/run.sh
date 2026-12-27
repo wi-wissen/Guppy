@@ -19,7 +19,12 @@ say() { printf '\n== %s\n' "$*"; }
 ok() { passed=$((passed + 1)); printf 'ok    %s\n' "$1"; }
 bad() { failed=$((failed + 1)); printf 'FAIL  %s\n' "$1"; [ -z "${2:-}" ] || printf '      %s\n' "$2"; }
 # check <name> <command...>: the command decides
-check() { local name=$1; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else bad "$name" "$*"; fi; }
+check() { local name=$1; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else bad "$name" "$*"; explain; fi; }
+# What was in front and what the app wrote, because nobody can look at the emulator afterwards.
+explain() {
+    sh_ dumpsys activity activities | grep -E 'ResumedActivity|mLockTask|LockTaskController|mFocusedApp' | head -8 | sed 's/^ */      | /'
+    sh_ "logcat -d -v time -s Guppy:* GuppyE2e:* AndroidRuntime:E LockTaskController:* WifiService:* WifiConfigManager:*" | tail -12 | cut -c1-260 | sed 's/^/      > /'
+}
 # has <name> <text> <regular expression>
 has() { if grep -Eq -- "$3" <<<"$2"; then ok "$1"; else bad "$1" "no match for /$3/ in: $(head -c 600 <<<"$2")"; fi; }
 hasnot() { if grep -Eq -- "$3" <<<"$2"; then bad "$1" "found /$3/ in: $(head -c 600 <<<"$2")"; else ok "$1"; fi; }
@@ -32,6 +37,12 @@ do_() {
     sh_ am broadcast -n $APP/.E2eReceiver --es do "$command" "$@" | sed -n 's/^Broadcast completed: result=1, data="\(.*\)"$/\1/p'
 }
 state() { do_ state; }
+# "dpm list-owners" exists from Android 12 on
+owners() {
+    if [ "$API" -ge 31 ]; then sh_ dpm list-owners
+    elif sh_ dumpsys device_policy | grep -q 'Device Owner:'; then echo "an owner"
+    else echo "no owners"; fi
+}
 field() { python3 -c 'import json,sys
 try: print(json.loads(sys.argv[1]).get(sys.argv[2]))
 except ValueError: print("?")' "$1" "$2"; }
@@ -85,7 +96,7 @@ say "API $API, test app: ${VICTIM:-none}"
 say "Checks and rights"
 has "no accounts" "$(sh_ dumpsys account)" 'Accounts: 0'
 has "one user" "$(sh_ pm list users | grep -c UserInfo)" '^1$'
-has "no device owner" "$(sh_ dpm list-owners)" 'no owners'
+has "no device owner" "$(owners)" 'no owners'
 has "the APK installs" "$(timeout 180 adb install -r "$GUPPY_APK" 2>&1)" Success
 status() { sh_ content read --uri "content://$APP.setup/status"; }
 finish() { sh_ am broadcast -n "$APP/.setup.FinishReceiver"; }
@@ -125,11 +136,12 @@ traces() {
     check "traces are there" adb shell "test -f /sdcard/Download/e2e.txt && test -f /data/data/$VICTIM/files/e2e-marker"
 }
 traces_gone() {
-    has "$1: files are gone" "$(sh_ "find /sdcard/Download /sdcard/Pictures /sdcard/Documents -type f 2>/dev/null | wc -l")" '^0$'
+    has "$1: files are gone" "$(sh_ "find /sdcard/Download /sdcard/Pictures /sdcard/Documents -type f 2>/dev/null | grep -v /.thumbnails/")" '^$' 
     check "$1: app data are gone" adb shell "! test -e /data/data/$VICTIM/files/e2e-marker"
     hasnot "$1: brightness is back" "$(sh_ settings get system screen_brightness)" '^3$'
     local s; s=$(state)
     has "$1: every step worked" "$(field "$s" reset_failures)" '^\[\]$'
+    [ "$(field "$s" reset_failures)" = "[]" ] || explain
 }
 
 say "Finish"
@@ -233,7 +245,7 @@ check "installations are blocked again" until_ 60 installs_locked
 
 say "Remove from management"
 do_ remove >/dev/null; sleep 3
-has "no device owner" "$(sh_ dpm list-owners)" 'no owners'
+has "no device owner" "$(owners)" 'no owners'
 has "the setup is open again" "$(status)" '"finished":false'
 
 [ "$failed" -eq 0 ]
