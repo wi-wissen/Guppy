@@ -253,6 +253,8 @@ const de: Texts = {
     allAppsOn: "Was nicht auf dem Startbildschirm liegt, steht weiter in „Alle Apps“.",
     allAppsOff: "Nur was auf dem Startbildschirm liegt, lässt sich öffnen.",
     allAppsNeeds: "Lässt sich ausschalten, sobald etwas auf dem Startbildschirm liegt.",
+    notifications: "Benachrichtigungen",
+    notificationsHint: "Schüler:innen sehen und hören nur, was Apps mit Haken melden. Ab Android 13 kann eine App ohne Haken gar nichts melden, auch keinen eigenen Alarm. Die Uhr behält ihren Alarm.",
     sets: "App-Auswahlen für den Unterricht",
     setsHint: "Lehrkräfte schalten so eine Auswahl aus dem Klassenraum ein, zum Beispiel für eine Klassenarbeit.",
     newSet: "Neue App-Auswahl",

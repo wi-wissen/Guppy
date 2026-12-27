@@ -263,6 +263,8 @@ const en = {
     allAppsOn: "What is not on the start screen is still in “All apps”.",
     allAppsOff: "Only what is on the start screen can be opened.",
     allAppsNeeds: "Can be switched off once something is on the start screen.",
+    notifications: "Notifications",
+    notificationsHint: "Pupils see and hear only the notifications of apps with a tick. From Android 13 on, an app without it cannot notify at all, not even with an alarm of its own. The clock keeps its alarm.",
     sets: "App sets for lessons",
     setsHint: "Teachers switch such a set on from the classroom, for example for a test.",
     newSet: "New app set",

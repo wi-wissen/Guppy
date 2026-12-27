@@ -18,6 +18,8 @@ export const MIN_SDK = 30;
 const PROTOCOL = 1;
 const REMOTE_APK = "/data/local/tmp/guppy.apk";
 const SETUP = `content://${APP}.setup`;
+/** Reads the notifications of the apps a school allows. */
+const NOTICES = `${APP}/.notices.NoticeListener`;
 const LONG = 5 * 60_000;
 const ACCOUNT_TRIES = 10;
 const ACCOUNT_PAUSE = 3_000;
@@ -180,6 +182,8 @@ export class SetupRun {
         ["cmd", "appops", "set", APP, "MANAGE_EXTERNAL_STORAGE", "allow"],
         ["pm", "grant", APP, "android.permission.WRITE_SECURE_SETTINGS"],
       ]) outputs.push(allOutput(await this.#tablet.shell(command)));
+      // The setup goes on without it: the app itself says at the finish what is still missing.
+      await this.#tablet.shell(["cmd", "notification", "allow_listener", NOTICES]);
       const status = await this.#status();
       this.version = status.versionName;
       const missing = Object.entries({

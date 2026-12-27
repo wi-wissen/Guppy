@@ -84,6 +84,8 @@ it("installs the app, and shows what the tablet refuses", async () => {
   ]);
   expect(run.version).toBe("0.1.0-e2e.1");
   expect(seen.failure?.code).toBe("refusedFiles");
+  const listeners = allOutput(await tablet.shell(["settings", "get", "secure", "enabled_notification_listeners"]));
+  expect(listeners).toContain(`${APP}/`);
   // The page would have shown exactly this before.
   const expected = checkPackage(bad, null).map(({ file, line, en, de }) => ({ file, line, en, de }));
   expect(expected).toHaveLength(1);

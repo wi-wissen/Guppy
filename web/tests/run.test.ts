@@ -51,6 +51,11 @@ describe("a new tablet", () => {
     expect(tablet.files.size).toBe(0);
   });
 
+  it("goes on without the access to notifications", async () => {
+    const { run } = start({ override: once("cmd notification", { stderr: "Error: unknown command" }) });
+    expect(await run.run()).toBe(true);
+  });
+
   it("uses the commands of the setup protocol in their order", async () => {
     const { tablet, run } = start();
     await run.run();
@@ -65,6 +70,7 @@ describe("a new tablet", () => {
       `cmd appops set ${APP} PROJECT_MEDIA allow`,
       `cmd appops set ${APP} MANAGE_EXTERNAL_STORAGE allow`,
       `pm grant ${APP} android.permission.WRITE_SECURE_SETTINGS`,
+      `cmd notification allow_listener ${APP}/.notices.NoticeListener`,
       `content read --uri content://${APP}.setup/status`,
       `content delete --uri content://${APP}.setup/files`,
       `content write --uri content://${APP}.setup/device.json`,

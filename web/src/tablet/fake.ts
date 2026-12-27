@@ -121,6 +121,7 @@ export class FakeTablet implements Tablet {
       this.rights.add(right);
       return "";
     }
+    if (command === `cmd notification allow_listener ${APP}/.notices.NoticeListener`) return "";
     if (command.startsWith("content ")) return this.#content(command, stdin);
     if (command === `am broadcast -n ${APP}/.setup.FinishReceiver`) return this.#finish();
     return { stderr: `/system/bin/sh: ${command.split(" ")[0]}: inaccessible or not found`, exitCode: 127 };
