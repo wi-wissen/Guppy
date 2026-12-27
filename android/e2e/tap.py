@@ -13,7 +13,19 @@ import subprocess
 import tempfile
 import time
 
-from tablet import APP, Teacher, adb, check, end, find, nodes, on_top, reset_done, said, say, school_key, set_up, shell, shot, state, until
+from tablet import APP, Teacher, adb, build_app, check, end, find, nodes, on_top, reset_done, said, say, school_key, set_up, shell, shot, state, until
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LIST = "org.example.list"
+ENTRY = "Entry 5"
+
+# Before the setup, which closes the tablet for other apps. Android's settings have a list too, but not for pupils.
+app = build_app(tempfile.mkdtemp(), LIST, '<application android:label="List" android:theme="@android:style/Theme.DeviceDefault.Light">'
+                '<activity android:name=".ListPage" android:exported="true" /><activity android:name=".EntryPage" /></application>', f"{HERE}/list")
+adb("wait-for-device")
+until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
+installed = adb("install", "-r", app)
+check("an app with a list", "Success" in installed, installed)
 
 key = school_key(tempfile.mkdtemp())
 with open(key, encoding="utf-8") as f:
@@ -129,28 +141,34 @@ for keysym in (*map(ord, "abc"), 0xff0d):
 check("what is typed right after a tap goes where the tap went", until(lambda: state().get("sent") == "abc", 10), state().get("sent"))
 decided()
 
+
+def pages():
+    """How many pages of the app with the list are open."""
+    return int(shell(f"dumpsys activity activities | grep -c 'Hist.*{LIST}/'").strip())
+
+
 say("An entry of an ordinary list")
-shell("am start -a android.settings.SETTINGS")
-until(lambda: on_top("settings"))
+shell(f"am start -n {LIST}/.ListPage")
+until(lambda: on_top("ListPage"))
 entry = []
-until(lambda: entry.append(find("Display", "Display & touch", "Notifications", "Storage")) or entry[-1], 20)
-if check("the settings show their list", entry[-1], said()):
+until(lambda: entry.append(find(ENTRY)) or entry[-1], 20)
+if check("an app shows its list", entry[-1], said()):
     service()
     time.sleep(2)
-    before = shell("dumpsys activity activities | grep -c 'Hist.*[Ss]ettings'").strip()
+    before = pages()
     decided()
     view.press(1, entry[-1].x, entry[-1].y)
     time.sleep(3)
-    after = shell("dumpsys activity activities | grep -c 'Hist.*[Ss]ettings'").strip()
+    after = pages()
     how = decided()
-    check("a tap opens it, and only once", int(after) == int(before) + 1, (how, before, after))
+    check("a tap opens it, and only once", after == before + 1, (how, before, after))
     print(f"      {how}")
-    shot("tap-0-settings")
+    shot("tap-0-list")
     shell("input keyevent BACK")
-    until(lambda: find("Display", "Display & touch", "Notifications", "Storage"), 20)
+    until(lambda: find(ENTRY), 20)
     service()
     time.sleep(2)
-    start = find("Display", "Display & touch", "Notifications", "Storage")
+    start = find(ENTRY)
     service()
     time.sleep(2)
     decided()
@@ -163,7 +181,7 @@ if check("the settings show their list", entry[-1], said()):
     moved = [node for node in nodes() if node.words == start.words]
     check("pulling scrolls the list", not moved or moved[0].y < start.y - 50, (start.y, [node.y for node in moved]))
     check("without a tap or a click", not how, how)
-    check("and opens nothing", shell("dumpsys activity activities | grep -c 'Hist.*[Ss]ettings'").strip() == before)
+    check("and opens nothing", pages() == before)
 
 say("The file dialog")
 file = dialog()
