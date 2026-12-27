@@ -310,38 +310,123 @@ check("with its name among the recent apps", "Schule" in tasks, tasks[:1500])
 
 fresh_start()
 tap("Download")
-until(lambda: "from the website" in shell("cat /sdcard/Download/aufgabe.txt"), 20)
-def picker():
-    shell("input keyevent KEYCODE_BACK"); fresh_start(); tap("Files"); arrives("/files")
+downloads = "/sdcard/Download/aufgabe.txt"
+check("a download is where the browser puts it", until(lambda: "from the website" in shell(f"cat {downloads}"), 20), shell("ls -la /sdcard/Download"))
+check("with the sign-in", any(MARK in it[3] for it in seen("/file")), seen("/file"))
+
+
+def finger(x, y):
+    """At the touchscreen of the emulator. The file dialog listens to fingers only, and neither "input tap" of Android 11
+    nor the gestures of an accessibility service say that they are one."""
+    for down in (1, 0):
+        adb("emu", "event", "mouse", str(x), str(y), "0", str(down))
+        time.sleep(0.1)
+
+
+def upload(name):
+    fresh_start()
+    tap("Files")
+    if not arrives("/files"):
+        return check(name, False, asked)
+    # The button of the page; WebView names it by its label or by its content.
     until(lambda: find("Choose", "No file chosen"), 15)
     tap("Choose" if find("Choose") else "No file chosen")
-    until(lambda: on_top("documentsui"), 15); time.sleep(3)
-def node(k):
-    return [n for n in nodes() if any("aufgabe" in w for w in n.words)][k]
-def words(name):
-    print("WORDS", name, sorted(said())[:60], flush=True)
-picker()
-print("WINDOWS", shell("dumpsys input | grep -E \"name='|name=\" | grep -iE 'visible=true|frame' | cut -c1-330 | head -30"), flush=True)
-shell("logcat -c")
-r = node(0)
-shell(f"input tap {r.x} {r.y}"); time.sleep(3); words("after tap"); look("after tap")
-print("LOG", shell("logcat -d -v time | grep -vE 'chromium|cr_|tenor|abkp' | tail -40 | cut -c1-260"), flush=True)
-g = tablet.find("Grid view")
-shell(f"input tap {g.x} {g.y}"); time.sleep(3); words("after grid view"); look("grid")
-r = node(0); print("GRID", r.words, r.x, r.y, r.left, r.top, r.right, r.bottom)
-shell(f"input tap {r.x} {r.y}"); time.sleep(3)
-print("ATTEMPT grid tap", on_top(WINDOW), flush=True)
-if not on_top(WINDOW):
-    m = tablet.find("Show roots"); shell(f"input tap {m.x} {m.y}"); time.sleep(2); words("roots"); look("roots")
-    d = tablet.find("Downloads")
-    if d:
-        shell(f"input tap {d.x} {d.y}"); time.sleep(3); words("downloads"); look("downloads")
-        r = node(0); shell(f"input tap {r.x} {r.y}"); time.sleep(3)
-        print("ATTEMPT downloads tap", on_top(WINDOW), flush=True)
-shell("input keyevent KEYCODE_HOME"); time.sleep(1)
-print(shell("am start -a android.intent.action.OPEN_DOCUMENT -c android.intent.category.OPENABLE -t '*/*'")); time.sleep(4)
-r = node(0) if [n for n in nodes() if any("aufgabe" in w for w in n.words)] else None
-if r:
-    shell(f"input tap {r.x} {r.y}"); time.sleep(3)
-    print("ATTEMPT without our window", not on_top("documentsui"), flush=True); look("plain")
+    if not until(lambda: on_top("documentsui"), 15):
+        return check(name, False, shell("dumpsys activity activities | grep ResumedActivity") + str(said()))
+    if not sees("aufgabe.txt", seconds=8):
+        tap("Show roots")
+        tap("Downloads")
+    for _ in range(4):  # the list may still be moving
+        row = tablet.find("aufgabe.txt")
+        if row:
+            finger(row.x, row.y)
+        if until(lambda: on_top(WINDOW), 6):
+            break
+    forget()
+    tap("Send")
+    return check(name, arrives("/upload") and b"from the website" in seen("/upload")[-1][4], asked)
+
+
+tap("Made here")
+check("a file the page makes itself gets a note", sees("This file cannot be saved here.", seconds=10), said())
+upload("a file can be chosen and sent")
+fresh_start()
+tap("Secret")
+check("the password of a website is asked for", sees("10.0.2.2 asks for a username and a password.", seconds=15), said())
+tap("Username")
+shell("input text mia")
+tap("Password")
+shell("input text geheim")
+shell("input keyevent KEYCODE_ENTER")
+check("and opens it", sees("Secret page", seconds=15), said())
+
+say("With the classroom")
+fresh_start()
+hook("lock")
+check("the lock page covers the window", until(lambda: on_top("HomeActivity"), 15) and state().get("locked_page"), state())
+hook("unlock")
+check("afterwards the window is back", until(lambda: on_top(WINDOW), 15), shell("dumpsys activity activities | grep ResumedActivity"))
+tap("Listed link")
+sees("Listed", seconds=15)
+check("the web filter is on", block("webfilter", True, "login.localhost"))
+check("and covers the open page", sees("Blocked by the web filter", seconds=15), said())
+shot("webapps-filter")
+forget()
+block("webfilter", False)
+check("afterwards the page is back", arrives("/listed") and sees("Listed", seconds=20), said())
+block("webfilter", True, "login.localhost")
+sees("Blocked by the web filter", seconds=15)
+forget()
+tap("Try again")
+check("trying again leads to a page that is allowed", arrives("/start") and not seen("/listed"), asked)
+refused("a link to a filtered page", "Listed link", "/listed")
+block("webfilter", False)
+check("a website of the internet opens", open_start("Online") and sees("Example Domain", seconds=30), said())
+check("the internet is blocked", block("internet", True))
+time.sleep(3)
+pull()
+check("the window has none either", sees("The page cannot be reached", seconds=40), said())
+check("the school's website still opens", open_start() and sees("Inside", seconds=15), said())
+fresh_start()
+check("and loads", seen("/start"), asked)
+block("internet", False)
+
+say("Kiosk")
+hook("kiosk", f"--es package {OWN}/start --ei minutes 5")
+check("the kiosk with only this website is on", until(lambda: state().get("lock_task") == 1, 15), state())
+shell("input keyevent KEYCODE_HOME")
+names = said()
+check("the start screen has nothing else", "Schule" in names and not {"Online", "Nur Tablet", "Im Browser"} & set(names), names)
+forget()
+check("it opens", open_start() and sees("Inside", seconds=20), said())
+shot("webapps-kiosk")
+refused("a link in the kiosk", "Foreign link", "/link")
+upload("a file can be chosen in the kiosk too")
+hook("kiosk_end")
+check("the kiosk ends", until(lambda: state().get("lock_task") == 0, 15), state())
+
+say("A crash, the browser, and forgetting")
+open_start()
+before, web = pid(), pid(":web")
+shell(f"kill -9 {web}")
+time.sleep(3)
+check("a crash of the window leaves the app alone", pid() == before, f"{before} {pid()}")
+open_start("Im Browser")
+check("the entry for the browser opens there", until(lambda: seen("/browser") or not on_top(APP), 20) and not on_top(WINDOW), shell("dumpsys activity activities | grep ResumedActivity"))
+forget()
+check("the sign-in lasts", open_start() and until(lambda: any(MARK in it[3] for it in seen("/start")), 20), asked)
+shell("input keyevent KEYCODE_HOME")
+time.sleep(2)
+check("and is on the tablet", left_over(), "the check itself does not work")
+last = state().get("reset_time")
+hook("reset")
+check("the reset runs", until(lambda: state().get("reset_time") != last and reset_done(), 120), state())
+check("without anything left", not state().get("reset_failures"), state())
+check("the window is closed", WINDOW not in shell("dumpsys activity recents"), shell("dumpsys activity recents")[:1500])
+check("its process has ended", not pid(":web"), pid(":web"))
+check("no trace of the sign-in is left", not left_over(), left_over())
+bridge()
+forget()
+check("the next one is not signed in", open_start() and arrives("/start") and not any(MARK in it[3] for it in seen("/start")), asked)
+check("the app never went down", pid() == before, f"{before} {pid()}")
 end()
