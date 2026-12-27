@@ -121,9 +121,7 @@ def one_download(others):
 def tests():
     if not web.set_up([], room="tab", home={"dock": ["org.example.e2e.setup"]}):
         return
-    # The first search can come before the network of the emulator is ready. Then the app tries again after a minute.
-    until(lambda: asked("E2eAppsReceiver", "state").get("results", {}).get(APP) not in (None, "CHECKING", "NO_CONNECTION"), 150)
-    web.results({APP: ("CURRENT", 1, "a tablet without any app")})
+    web.results({APP: ("CURRENT", 1, "a tablet without any app")}, first=True)
     answer = hook("E2eServerReceiver", "code", address=HERE_IS)
     check("shows the code of the school server", answer == ready["code"], answer)
     hook("E2eServerReceiver", "pair", address=HERE_IS, password=ready["admin_password"])

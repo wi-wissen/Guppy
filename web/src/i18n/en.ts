@@ -184,7 +184,7 @@ const en = {
     almostDoneText: (switches: string[]) => `Not finished yet: the tablet resets itself and then shows the page “Almost done”. Turn on there: ${switches.join(", ")}. Until then the tablet cannot be used. You can unplug the cable.`,
     switches: { remote_control: "remote control" },
     someSwitch: "a switch",
-    doneText: "The tablet resets itself now and then shows the start screen. You can unplug the cable.",
+    doneText: "The tablet resets itself now and then shows the start screen. After that it loads the apps of the list by itself, which takes some minutes. You can unplug the cable.",
     next: (name: string) => `Next tablet: ${name}`,
     report: "Answer of the tablet",
     inventory: "List of devices",
