@@ -35,6 +35,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class GuppyAccessibilityService : AccessibilityService() {
     val injector = InputInjector(this)
+    val topStrip = TopStrip(this)
     private var overlay: ClassroomOverlay? = null
     private val settingsPackage by lazy { graph.catalog.settingsPackage() }
     private var quietUntil = 0L
@@ -212,6 +213,7 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         current.compareAndSet(this, null)
+        topStrip.hide()
         overlay?.close()
         overlay = null
         scope.cancel()

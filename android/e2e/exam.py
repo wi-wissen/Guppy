@@ -210,6 +210,8 @@ if check("this Android has a camera app", camera):
 
 say('A kiosk that names "Meine Dateien"')
 kiosk(EXAM, APP)
+time.sleep(3)
+check("the start screen offers both, and none opens by itself", APP in front(), front())
 shell("input keyevent HOME")
 check("it is there", sees("My files", "Meine Dateien"), said())
 shell(f"am start -n {APP}/.FilesActivity")

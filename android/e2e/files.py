@@ -167,7 +167,7 @@ if check("sign-in", answer == "ok", answer):
     check("appearance of the person", hook("look") == "DARK beach", hook("look"))
     until(lambda: "beach" in hook("theme"))
     before = hook("theme")
-    check("the picture of the person is behind the apps too", "beach" in before, before)
+    check("the picture of the person is behind the apps too", "beach" in before, "beach" in before or before + "\n" + hook("look_state"))
     # Chosen on the tablet: a picture that Goldfish OS does not know.
     # On the page itself, as people do: Android takes over the colours at once only from the app in front.
     hook("settings")
@@ -175,22 +175,27 @@ if check("sign-in", answer == "ok", answer):
     check("the page of the settings is open", until(lambda: "SettingsActivity" in shell(in_front)), shell(in_front))
     hook("choose_picture", "--es id lilies")
     look = ROOT / ".guppy.json"
+    check("other apps are dark with the person", until(lambda: "yes" in shell("cmd uimode night")), shell("cmd uimode night"))
     check("a choice is stored on the drive", until(lambda: look.exists() and '"lilies"' in look.read_text()), sorted(p.name for p in ROOT.iterdir()))
     check("and not in the file of Goldfish OS", "lilies" not in (ROOT / ".goldfish.json").read_text(), (ROOT / ".goldfish.json").read_text())
     check("Android has the new picture", until(lambda: "lilies" in hook("theme")), hook("theme"))
     if int(shell("getprop ro.build.version.sdk")) >= 31:
         # Android's ThemeOverlayController takes the colours at once if it has heard before that they come from the app
         # in front. The two messages race, and otherwise it keeps the colours until the screen goes off.
+        # The picture is a photo, but the colour is the one that was chosen.
+        hook("choose_color", "--es color e62d42")
+
         def followed():
-            return hook("theme").split()[-1] != before.split()[-1]
+            red, green, blue = bytes.fromhex(hook("theme").split()[-1])[1:]
+            return red > green + 40 and red > blue + 40
 
         at_once = until(followed)
         if not at_once:
             shell("input keyevent SLEEP")
             time.sleep(5)
             shell("input keyevent WAKEUP")
-        check("other apps get the colours of the picture, at the latest when the screen was off", at_once or until(followed),
-              before + " -> " + hook("theme") + "\n" + shell("logcat -d -v time -s ThemeOverlayController:V | tail -12"))
+        check("other apps get the chosen colour, not that of the picture, at the latest when the screen was off", at_once or until(followed),
+              before + " -> " + hook("theme") + "\n" + shell("logcat -d -v time -s ThemeOverlayController:V | grep -E 'olor events|colors received|seed color' | cut -c1-130 | tail -8"))
         print("note  other apps got the colours " + ("at once" if at_once else "not before the screen was off, or not at all"), flush=True)
     # The drive in Android's own file app.
     def my_files():
@@ -224,6 +229,8 @@ if check("sign-in", answer == "ok", answer):
     check("sign-out", answer == "ok", answer)
     check("and the open window shows nothing any more", until(lambda: not tablet.find("Aufsatz.txt", "Physik")), tablet.said())
     shell("input keyevent HOME")
+    check("and light again without", until(lambda: "no" in shell("cmd uimode night")), shell("cmd uimode night"))
+    check("no car mode is left", "no" in shell("cmd uimode car"), shell("cmd uimode car"))
     check("the picture goes with the person", until(lambda: "lilies" not in hook("theme")), hook("theme"))
     check("the drive is gone", "No result" in shell(ROADS), shell(ROADS))
     text = shell(f"content read --uri '{document('Aufsatz.txt')}'")
