@@ -26,10 +26,12 @@ class SettingsGuard(
     /** The accessibility service has to lead away from the settings. */
     val leadsAway: Boolean get() = state == State.LED_AWAY
 
+    val isClosed: Boolean get() = state == State.SUSPENDED || state == State.LED_AWAY
+
     @Synchronized
     fun close() {
         if (!mayClose()) return open()
-        if (state == State.SUSPENDED || state == State.LED_AWAY) return
+        if (isClosed) return
         rules().forEach { attempt(it) { control.setRestriction(it, true) } }
         val suspended = attempt("suspend") { control.setSuspended(listOf(settingsPackage()), true).isEmpty() } == true
         state = if (suspended) State.SUSPENDED else State.LED_AWAY
@@ -52,6 +54,8 @@ class SettingsGuard(
     }
 
     companion object {
+        const val OPEN_MINUTES = 10
+
         /** Brightness, volume and rotation stay free. The app itself may still change the Wi-Fi. */
         fun rules(version: Int = Build.VERSION.SDK_INT): List<String> = buildList {
             add(UserManager.DISALLOW_CONFIG_WIFI)

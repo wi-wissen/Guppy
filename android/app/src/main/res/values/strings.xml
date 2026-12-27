@@ -134,6 +134,8 @@
     <string name="test_desktop">Desktop mode starts at a monitor or with a keyboard</string>
     <string name="management_reset">Reset the tablet now</string>
     <string name="management_reset_hint">Empties apps and files. The configuration stays.</string>
+    <string name="management_settings">Android settings</string>
+    <string name="management_settings_hint">Closed for pupils. They close again when you go back to the start screen, at the latest after %1$d minutes.</string>
     <string name="management_reboot">Restart</string>
     <string name="management_reboot_hint">Restarts the tablet now.</string>
     <string name="management_remove">Remove from management</string>

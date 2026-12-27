@@ -79,6 +79,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
+import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.apps.AppResult
 import io.github.wi_wissen.goldfish.devicetest.TestItem
@@ -157,6 +158,9 @@ interface AdminActions {
     suspend fun unpairServer() = Unit
     suspend fun syncServer() = Unit
     fun askRight(right: MissingRight) = Unit
+
+    /** They close again when the start screen comes, at the latest after [SettingsGuard.OPEN_MINUTES]. */
+    fun openSettings() = Unit
     fun noteTest(item: TestItem, ok: Boolean) = Unit
     fun showLockPage() = Unit
     fun reset() = Unit
@@ -664,6 +668,9 @@ private fun ManagementPage(state: AdminState, actions: AdminActions, messages: S
     Group {
         ActionRow(stringResource(R.string.management_reset), stringResource(R.string.management_reset_hint)) {
             OutlinedButton({ resetting = true }) { Text(stringResource(R.string.start_reset)) }
+        }
+        ActionRow(stringResource(R.string.management_settings), stringResource(R.string.management_settings_hint, SettingsGuard.OPEN_MINUTES)) {
+            OutlinedButton(actions::openSettings) { Text(stringResource(R.string.login_open)) }
         }
         ActionRow(stringResource(R.string.management_reboot), stringResource(R.string.management_reboot_hint)) {
             OutlinedButton(actions::reboot) { Text(stringResource(R.string.management_reboot)) }

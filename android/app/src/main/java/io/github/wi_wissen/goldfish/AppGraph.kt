@@ -59,6 +59,7 @@ import io.github.wi_wissen.goldfish.store.SecretBox
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -102,6 +103,24 @@ class AppGraph(
     }
 
     private fun isPupil() = config.settings()?.device?.role == DeviceRole.PUPIL
+
+    private var settingsTimer: Job? = null
+
+    @Volatile
+    var adminInFront = false
+
+    /** Somebody may lay the tablet aside while the settings are open. Until then the start screen closes them. */
+    @Synchronized
+    fun openSettingsForAdmin() {
+        settingsGuard.open()
+        settingsTimer?.cancel()
+        settingsTimer = scope.launch {
+            delay(SettingsGuard.OPEN_MINUTES * 60_000L)
+            if (settingsGuard.isClosed) return@launch
+            settingsGuard.close()
+            if (settingsGuard.isClosed && !adminInFront) showHome()
+        }
+    }
 
     /** What one person needs for reading does not stay for the next. */
     fun resetAids() {
