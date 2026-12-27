@@ -38,6 +38,8 @@ export async function ownersOf(tablet: Tablet): Promise<Owner[]> {
 
 /** Android writes a new right down only some seconds later. A restart before that loses it (seen on an emulator). */
 const SETTLE = 12_000;
+/** So often, a second apart, until a right that was given counts as refused. */
+const LOOKS = 6;
 
 /** What Android says about the rights: the app itself no longer answers over USB once it is set up. */
 export async function missingRights(tablet: Tablet): Promise<Right[]> {
@@ -63,7 +65,12 @@ export async function addRights(tablet: Tablet, settle = SETTLE): Promise<StepFa
     const outputs: string[] = [];
     const missing = await missingRights(tablet);
     for (const right of missing) outputs.push(allOutput(await tablet.shell(grantCommand(right))));
-    const still = await missingRights(tablet);
+    let still = await missingRights(tablet);
+    // Android 16 writes the access to notifications into its list up to a second later (measured on an emulator).
+    for (let look = 1; still.length && look < LOOKS; look++) {
+      await new Promise((resolve) => setTimeout(resolve, settle / SETTLE * 1000));
+      still = await missingRights(tablet);
+    }
     if (still.length) throw new StepFailure("rights", [...still, ...outputs].filter(Boolean).join("\n"));
     if (missing.length) await new Promise((resolve) => setTimeout(resolve, settle));
     try {

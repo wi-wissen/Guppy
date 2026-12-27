@@ -32,6 +32,8 @@ it("adds the missing rights to a tablet that is set up, and leaves it closed", a
     }
     // As on a tablet that was set up before Guppy asked for it.
     await emulator.tablet.shell(["cmd", "notification", "disallow_listener", `${APP}/.notices.NoticeListener`]);
+    // Android 16 notes this a moment later.
+    await new Promise((resolve) => setTimeout(resolve, 3000));
     // As an admin does in "Device setup".
     await emulator.ask("open_usb");
     before = await state();

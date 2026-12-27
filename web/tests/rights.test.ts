@@ -37,6 +37,14 @@ describe("a tablet that is set up", () => {
     expect(await missingRights(listeners(`org.example/${APP}.notices.NoticeListener\n`))).toContain("NOTIFICATIONS");
   });
 
+  it("waits until Android has noted a right", async () => {
+    let reads = 0;
+    const tablet = fromQr({ override: (it) => (it.startsWith("settings get") && ++reads < 5 ? { stdout: "com.example/.Other\n" } : undefined) });
+    expect(await addRights(tablet, 0)).toBeNull();
+    expect(reads).toBe(5);
+    expect(tablet.restarts).toBe(1);
+  });
+
   it("restarts also when nothing is missing, so that USB debugging is closed", async () => {
     const tablet = fromQr();
     tablet.rights.add("secure_settings");

@@ -152,7 +152,8 @@ which holds until the next restart. The installer then
    setup is finished,
 2. reads the four rights of "Checks and rights" from Android (`dumpsys package`, `cmd appops get`,
    `settings get secure enabled_notification_listeners`),
-3. gives only the missing ones and reads them again,
+3. gives only the missing ones and reads them again, for up to five seconds: Android 16 notes the access to notifications a moment
+   later,
 4. waits twelve seconds, because Android stores a new right only some seconds later, and restarts the tablet with
    `svc power reboot`, also if nothing was missing. With the start the app locks USB debugging again.
 
