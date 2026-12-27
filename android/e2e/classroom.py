@@ -210,6 +210,22 @@ def reaches(address, port):
     return "HTTP/1" in last_answer
 
 
+def grid(where):
+    """The colours of the whole screen, and of the overview picture the teacher has."""
+    import io
+    from PIL import Image
+    try:
+        data = adb("exec-out", "screencap", raw=True)
+        width, height = struct.unpack("<II", data[:8])
+        screen = Image.frombuffer("RGBA", (width, height), data[16:16 + width * height * 4], "raw", "RGBA", 0, 1).convert("RGB")
+        teacher = Image.open(io.BytesIO(control.picture)).convert("RGB")
+        for name, image in (("screencap", screen), ("teacher", teacher)):
+            small = image.resize((6, 4), Image.BOX)
+            print(f"grid {where} {name} " + " ".join("%02x%02x%02x" % small.getpixel((x, y)) for y in range(4) for x in range(6)), flush=True)
+    except Exception as error:
+        print(f"grid {where} {error!r}", flush=True)
+
+
 control = Control()
 if not check("the tablet lets the school key in and proves its name", until(lambda: control.state, 30)):
     control.process.kill()
@@ -353,9 +369,13 @@ if check("the test page is open", until(lambda: on_top("E2eFieldActivity"))):
             break
     check("Esc is back", not on_top("E2eFieldActivity"))
 shell("input keyevent HOME")
+time.sleep(3)
+grid("before the setup")
 answer = shell(f"am start -n {APP}/.AdminActivity")
 if check("the device setup is open", until(lambda: on_top("AdminActivity")), answer + shell("logcat -d -v time -s ActivityTaskManager:I | tail -12")):
     check("the teacher sees why there is no picture", control.becomes("picture", "private"), control.state)
+    time.sleep(2)
+    grid("in the setup")
     before = inside("failed_logins")
     for letter in "wrong":
         view.key(ord(letter))
@@ -364,11 +384,21 @@ if check("the device setup is open", until(lambda: on_top("AdminActivity")), ans
     check("and cannot type there", inside("failed_logins") == before, inside("failed_logins"))
     shell("input keyevent HOME")
     check("the picture is back afterwards", control.becomes("picture", "ok"), control.state)
+    time.sleep(4)
+    grid("after the setup")
     if not check("and the start screen is really on the screen", until(lambda: max(max(pixel(x, y)) for x, y in ((2, 2), (4, 2), (2, 4), (5, 5))) > 40, 10)):
         for line in shell("dumpsys SurfaceFlinger | grep -iE 'snapshot|transition|leash|black|dim' | head -30").splitlines():
             print("      + " + line.strip()[:200])
 view.process.kill()
 
+time.sleep(10)
+grid("ten seconds later")
+shell("am start -a android.settings.SETTINGS")
+time.sleep(4)
+grid("another app")
+shell("input keyevent HOME")
+time.sleep(4)
+grid("home again")
 # As a pupil could do in Android's settings.
 shell("settings put secure enabled_accessibility_services ''")
 check("the accessibility service comes back by itself", until(lambda: inside("accessibility"), 20))
@@ -378,6 +408,8 @@ control.send(cmd="show", mode="fullscreen")
 control.becomes("shown", "fullscreen")
 shown = show(45)
 if check("the teacher's screen covers this one", until(held, 20), control.state):
+    time.sleep(4)
+    grid("under the teacher's screen")
     if not check("with the right picture", until(lambda: max(abs(a - b) for a, b in zip(middle_pixel(), (0xF5, 0x82, 0x1F))) < 12, 15), middle_pixel()):
         print(f"      state {control.state}, sender {'alive' if shown.poll() is None else 'ended'}")
         print(f"      the frame the app shows: {inside('shown_pixel')}")

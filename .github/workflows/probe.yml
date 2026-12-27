@@ -1,0 +1,64 @@
+# Only on the trial branch: why is the screen black on Android 16?
+name: probe
+on:
+  push:
+    branches: [claude/classroom-black]
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: ${{ matrix.what }}
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [as it is, without FLAG_SECURE, with animations]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: matrix.what == 'without FLAG_SECURE'
+        run: |
+          sed -i '/addFlags(WindowManager.LayoutParams.FLAG_SECURE)/d' android/app/src/main/java/io/github/wi_wissen/goldfish/AdminActivity.kt
+          sed -i '/^import android.view.WindowManager$/d' android/app/src/main/java/io/github/wi_wissen/goldfish/AdminActivity.kt
+          git diff --stat
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - working-directory: android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=8 -Dorg.gradle.internal.repository.initial.backoff=1000
+        run: |
+          mkdir -p ../apk
+          ./gradlew :app:assembleDebug -PguppyVersionCode=1 -PguppyVersionName=0.1.0-e2e.1
+          cp app/build/outputs/apk/debug/app-debug.apk ../apk/guppy.apk
+          ./gradlew :app:assembleDebug -PguppyVersionCode=2 -PguppyVersionName=0.1.0-e2e.2
+          cp app/build/outputs/apk/debug/app-debug.apk ../apk/guppy-next.apk
+          sudo apt-get update -q
+          sudo apt-get install -qy python3-pil
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          GUPPY_API: 36
+          GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
+          GUPPY_APK_NEXT: ${{ github.workspace }}/apk/guppy-next.apk
+          GUPPY_OUT: ${{ github.workspace }}/e2e-out
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          cores: 4
+          ram-size: 4096M
+          disk-size: 8G
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: ${{ matrix.what != 'with animations' }}
+          script: ./android/e2e/run.sh
