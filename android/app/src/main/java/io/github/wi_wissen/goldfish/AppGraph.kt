@@ -219,14 +219,18 @@ class AppGraph(
         wakeKeyboard = {
             if (isPupil() && catalog.keyboards().isNotEmpty() && catalog.showsKeyboard()) {
                 keyboardAwake.value = false
-                withTimeoutOrNull(KEYBOARD_WAIT_MS) { keyboardAwake.first { it } } ?: Log.w(TAG, "the emptied keyboard has not come up")
-                keyboardAwake.value = true
+                withTimeoutOrNull(KEYBOARD_WAIT_MS) { keyboardAwake.first { it } } ?: onKeyboardWoken(came = false) // no home screen
             }
         },
     )
 
     /** False while the cover of the reset has to open the keyboard once. */
     val keyboardAwake = MutableStateFlow(true)
+
+    fun onKeyboardWoken(came: Boolean) {
+        if (!came) Log.w(TAG, "the emptied keyboard has not come up")
+        keyboardAwake.value = true
+    }
 
     /** The tablet was emptied. The start screen begins the new session, even if it opens only after the reset. */
     val newSession = MutableStateFlow(false)
@@ -601,7 +605,7 @@ class AppGraph(
 
     companion object {
         const val TAG = "Guppy"
-        private const val KEYBOARD_WAIT_MS = 15_000L
+        private const val KEYBOARD_WAIT_MS = 25_000L
         private const val SWITCH_WAIT_MS = 8_000L
         private const val SERVER_WAIT_MS = 60_000L
         private const val JUST_STARTED_MS = 10 * 60_000L
