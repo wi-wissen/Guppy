@@ -43,6 +43,7 @@ import io.github.wi_wissen.goldfish.apps.NightlyLook
 import io.github.wi_wissen.goldfish.apps.SchoolDownloads
 import io.github.wi_wissen.goldfish.apps.Shortcuts
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.capture.Monitors
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
@@ -52,7 +53,6 @@ import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.controls.DeviceControls
-import io.github.wi_wissen.goldfish.desktop.DesktopController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.drives.DriveFactory
 import io.github.wi_wissen.goldfish.files.FileApp
@@ -68,6 +68,7 @@ import io.github.wi_wissen.goldfish.reset.NewDay
 import io.github.wi_wissen.goldfish.reset.NewDayReceiver
 import io.github.wi_wissen.goldfish.look.LookController
 import io.github.wi_wissen.goldfish.network.SchoolSockets
+import io.github.wi_wissen.goldfish.projector.Projector
 import io.github.wi_wissen.goldfish.reset.MediaList
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
@@ -113,7 +114,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.random.Random
 
@@ -137,7 +137,7 @@ class AppGraph(
     private val qrStore = SetupStore(File(context.filesDir, "setup-qr"), box)
     val finisher = SetupFinisher(setupStore, config, state, ::rights)
     val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
-    val policies = PolicyManager(control, state, box, context.packageName, ::bootCount)
+    val policies = PolicyManager(control, state, box, context.packageName, ::bootCount) { rights.teacher.value }
     val catalog = AppCatalog(context, ::fileAppBehind)
     val shortcuts = Shortcuts(context)
     val kiosk: KioskController = KioskController(
@@ -163,11 +163,9 @@ class AppGraph(
     val controls = DeviceControls(context, control)
 
     /** Closed only in a session that has begun with a reset. */
-    val settingsGuard = SettingsGuard(
-        control, catalog::settingsPackage,
-        mayClose = { state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil() },
-        mayCloseBar = { state.finished && !state.switchesPending && state.lastResetBoot == bootCount() },
-    )
+    val settingsGuard = SettingsGuard(control, catalog::settingsPackage) {
+        state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil()
+    }
 
     val switches = GuidedSwitches(state, ::isOn) { complete ->
         scope.launch {
@@ -346,6 +344,7 @@ class AppGraph(
         prepare = {
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome() // covers everything, then there is time for the last files
+            projector.disconnect() // or the next person is on it; the files may take half a minute
             files.leave()
             forgetBefore()
             browser.showListed()
@@ -354,7 +353,6 @@ class AppGraph(
             teacher.end() // the next one opens the classroom anew
             resetAids()
             controls.forget()
-            desktop.choose(null)
             kiosk.forgetOpened()
             droppedApps.remove()
         },
@@ -410,7 +408,12 @@ class AppGraph(
 
     val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
-    val desktop = DesktopController(context, this)
+    private val monitors = Monitors(context, this)
+    val projector = Projector(
+        context, scope, monitors.isConnected,
+        mayOffer = { rights.teacher.value && !kiosk.screen.value.pinned },
+        closed = { if (settingsGuard.isClosed) catalog.settingsPackage() else null },
+    )
 
     /** For everything that goes to a computer of the school. */
     val schoolSockets = SchoolSockets(context)
@@ -457,7 +460,14 @@ class AppGraph(
         scope.launch { GuppyAccessibilityService.instance.collect { switches.check() } }
         scope.launch { NoticeListener.instance.collect { switches.check() } }
         onUnlocked()
-        desktop.start()
+        monitors.start()
+        projector.start()
+        scope.launch { // the first value also puts right what a crash left
+            rights.teacher.collect { teacher ->
+                if (!teacher) projector.disconnect() // the next person must not be on it
+                if (state.finished) config.settings()?.let { policies.applyProjector(it.device.role) }
+            }
+        }
     }
 
     /**
@@ -585,7 +595,6 @@ class AppGraph(
         schoolHome.apply()
         applyNotifications()
         pupil.refresh()
-        desktop.refresh()
         look.start()
         look.refresh()
         scope.launch { chooseBrowser() }
@@ -782,7 +791,7 @@ class AppGraph(
         // The lock page and the cover belong on every screen. Usually the accessibility service puts them there, see
         // ClassroomOverlay.
         val covers = kiosk.screen.value.held || reset.status.value !is ResetState.Idle
-        if (covers && GuppyAccessibilityService.instance.value == null) desktop.showOnMonitor(cover = true)
+        if (covers && GuppyAccessibilityService.instance.value == null) monitors.cover()
     }
 
     /** Returns when neither a lock page nor a reset covers the screens any more. */
@@ -815,6 +824,7 @@ class AppGraph(
      * goes, the app from before comes back.
      */
     fun setScreenLocked(locked: Boolean) {
+        if (locked) projector.disconnect()
         if (locked) rememberApp()
         kiosk.setScreenLocked(locked)
         if (locked) showHome()

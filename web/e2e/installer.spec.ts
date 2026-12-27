@@ -329,7 +329,7 @@ test("websites: the page writes android.json", async ({ page }) => {
   await page.goto("websites/");
   await page.getByTestId("files").setInputFiles([
     file("desktop.json", { version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }] }),
-    file("android.json", { version: 1, desktop_mode: false }),
+    file("android.json", { version: 1, factory_reset_accounts: [] }),
   ]);
   await expect(page.getByTestId("site")).toHaveCount(1);
   await page.getByLabel("Also allowed").fill("https://login.example.org/start");
@@ -339,7 +339,7 @@ test("websites: the page writes android.json", async ({ page }) => {
   expect(download.suggestedFilename()).toBe("android.json");
   expect(JSON.parse(await readFile(await download.path(), "utf8"))).toEqual({
     version: 1,
-    desktop_mode: false,
+    factory_reset_accounts: [],
     web_apps: [{ url: "https://anton.app/", hosts: ["login.example.org"] }],
     kiosk: { enabled: true, packages: [], web_apps: ["https://anton.app/"] },
   });

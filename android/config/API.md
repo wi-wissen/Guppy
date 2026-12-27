@@ -124,7 +124,7 @@ enum class Accent { BLUE, TEAL, GREEN, YELLOW, ORANGE, RED, PINK, PURPLE, SLATE 
 class ServerConfig(val pairingKey: String, val server: String?)   // server: "r12-01", lower case
 
 data class AndroidConfig(apps: List<AndroidApp> = emptyList(), kiosk: Kiosk = Kiosk(false, emptyList()),
-                         factoryResetAccounts: List<String> = emptyList(), desktopMode: Boolean = true,
+                         factoryResetAccounts: List<String> = emptyList(),
                          webApps: List<WebApp> = emptyList(),
                          home: HomeLayout? = null, appSets: List<AppSet> = emptyList())
 data class AndroidApp(val packageName: String, val source: AppSource, val signer: String?,
@@ -166,12 +166,11 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `apps[].source` | `"fdroid"`, `"server"` (the school server; needs `server.json`) or an `https://` address without user name and `#` |
 | `apps[].signer` | SHA-256 of the signing certificate, 64 hex digits, with or without colons. Required unless the source is `fdroid` |
 | `apps[].settings` | Optional: Android's managed settings for this app, name to value. `true`, `false`, a whole number (32 bits), a text (at most 10,000 characters) or a list of texts (at most 1,000). At most 100 settings, names of 1 to 200 characters. Not for parts of Android (`com.android.…` other than Chrome). An app ignores names it does not know. No place for passwords; messages and logs name a setting, never its value |
-| `apps[].notifications` | `true`: people see the notifications of this app, and hear them. `false` (default): from Android 13 on the app may not notify at all, below it does so unseen and unheard. That also silences alarms of its own, so allow an app that has some; the clock of the tablet always keeps its alarm and timer. The same holds on teacher tablets |
+| `apps[].notifications` | `true`: pupils see the notifications of this app, and hear them. `false` (default): from Android 13 on the app may not notify at all, below it does so unseen and unheard. That also silences alarms of its own, so allow an app that has some; the clock of the tablet always keeps its alarm and timer. Teacher tablets keep Android's own notifications |
 | `kiosk.enabled` | `true` needs at least one entry in `kiosk.packages` or `kiosk.web_apps` |
 | `kiosk.packages` | application IDs, not twice; they need not be in `apps` (preinstalled apps are fine). `io.github.wi_wissen.goldfish` stands for "Meine Dateien": without it a kiosk has no way to files, also not through the file dialog of an allowed app |
 | `kiosk.web_apps` | addresses of bookmarks or `web_apps` that open in the kiosk, not twice. They always open in a window of their own, also with `"open": "browser"` and on teacher tablets, so no browser is needed. The tablet leaves out what is neither; if nothing else is in the kiosk, `parsePackage` and the web installer refuse it, and a tablet that gets it from the school server ignores the kiosk |
 | `factory_reset_accounts` | Google account IDs (digits only), **not** e-mail addresses, not twice |
-| `desktop_mode` | `true` or `false` |
 | `web_apps[].url` | `http://` or `https://` address without user name, not twice |
 | `web_apps[].name` | name on the start screen; without it the title of the bookmark, or the name of the server |
 | `web_apps[].hosts` | further websites that open in its window, such as `login.example.org`, each with its subdomains; no `*` |

@@ -147,7 +147,6 @@ public data class AndroidConfig(
     val kiosk: Kiosk = Kiosk(),
     /** Google account IDs (digits), for FactoryResetProtectionPolicy. */
     val factoryResetAccounts: List<String> = emptyList(),
-    val desktopMode: Boolean = true,
     /** Refine the bookmark with the same address ([WebAddress.key]), or add one that only tablets have. */
     val webApps: List<WebApp> = emptyList(),
     /** Null: Guppy arranges the start screen itself. */

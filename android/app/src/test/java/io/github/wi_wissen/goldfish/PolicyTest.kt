@@ -8,6 +8,7 @@ import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.Kiosk
 import io.github.wi_wissen.goldfish.files.FileApp
 import io.github.wi_wissen.goldfish.kiosk.FileGuard
@@ -38,7 +39,8 @@ class PolicyTest {
     private val device = FakeDevice()
     private val config by lazy { ConfigStore(folder.root.resolve("config"), testBox()) }
     private var boot = 1
-    private val policies = PolicyManager(device, state, testBox(), "own", { boot })
+    private var teacherHere = false
+    private val policies = PolicyManager(device, state, testBox(), "own", { boot }) { teacherHere }
 
     @Test
     fun `the accessibility service comes back when somebody switches it off`() {
@@ -58,7 +60,7 @@ class PolicyTest {
             ConfigFile.ANDROID to """{"version": 1, "factory_reset_accounts": ["1234567890123"]}""",
         )
         assertEquals(emptyList<String>(), policies.apply(config.settings()!!))
-        assertEquals((PolicyManager.ALL + PolicyManager.PUPIL).toSet(), device.restrictions)
+        assertEquals((PolicyManager.ALL + PolicyManager.PUPIL + PolicyManager.PROJECTOR).toSet(), device.restrictions)
         listOf(
             UserManager.DISALLOW_FACTORY_RESET, UserManager.DISALLOW_SAFE_BOOT, UserManager.DISALLOW_ADD_USER,
             UserManager.DISALLOW_MODIFY_ACCOUNTS, UserManager.DISALLOW_DEBUGGING_FEATURES,
@@ -73,8 +75,24 @@ class PolicyTest {
     }
 
     @Test
+    fun `a teacher at a pupils' tablet may use a projector, but only as long`() {
+        config.fill(ConfigFile.DEVICE to DEVICE_JSON)
+        val none = PolicyManager.PROJECTOR.toSet()
+        policies.apply(config.settings()!!)
+        teacherHere = true
+        policies.applyProjector(DeviceRole.PUPIL)
+        assertEquals(emptySet<String>(), device.restrictions intersect none)
+        policies.apply(config.settings()!!)
+        assertEquals("new settings meanwhile", emptySet<String>(), device.restrictions intersect none)
+        assertTrue("calls stay off", device.restrictions.containsAll(PolicyManager.PUPIL))
+        teacherHere = false
+        policies.applyProjector(DeviceRole.PUPIL)
+        assertEquals(none, device.restrictions intersect none)
+    }
+
+    @Test
     fun `teacher tablet keeps its screen lock, and calls`() {
-        device.restrictions += PolicyManager.PUPIL // it was one of a pupil before
+        device.restrictions += PolicyManager.PUPIL + PolicyManager.PROJECTOR // it was one of a pupil before
         config.fill(ConfigFile.DEVICE to TEACHER_JSON)
         policies.apply(config.settings()!!)
         assertTrue("screen_lock_required true" in device.calls && "keyguard_disabled false" in device.calls)
@@ -107,7 +125,7 @@ class PolicyTest {
         config.fill(ConfigFile.DEVICE to DEVICE_JSON)
         device.broken += "restriction ${UserManager.DISALLOW_SAFE_BOOT}"
         assertEquals(listOf(UserManager.DISALLOW_SAFE_BOOT), policies.apply(config.settings()!!))
-        assertEquals((PolicyManager.ALL + PolicyManager.PUPIL).toSet() - UserManager.DISALLOW_SAFE_BOOT, device.restrictions)
+        assertEquals((PolicyManager.ALL + PolicyManager.PUPIL + PolicyManager.PROJECTOR).toSet() - UserManager.DISALLOW_SAFE_BOOT, device.restrictions)
         assertEquals(listOf(UserManager.DISALLOW_SAFE_BOOT), state.policyFailures)
     }
 
@@ -421,7 +439,7 @@ class PolicyTest {
     }
 
     @Test
-    fun `only allowed apps and clocks may notify, on every tablet`() {
+    fun `only allowed apps and clocks may notify pupils, teachers decide themselves`() {
         val android = """{"version": 1, "apps": [{"package": "org.chat", "source": "fdroid", "notifications": true}, {"package": "org.game", "source": "fdroid"}]}"""
         config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to android)
         val apps = listOf("org.chat", "org.game", "org.clock", "org.preinstalled")
@@ -432,6 +450,6 @@ class PolicyTest {
         device.mayNotify.clear()
         device.broken.clear()
         policies.applyNotifications(config.settings()!!, apps, setOf("org.clock"))
-        assertEquals(mapOf("org.chat" to true, "org.game" to false, "org.clock" to true, "org.preinstalled" to false), device.mayNotify)
+        assertEquals(apps.associateWith { null }, device.mayNotify)
     }
 }

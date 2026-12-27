@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="projector_title">Auf Beamer zeigen</string>
+    <string name="projector_text">Alles auf diesem Bildschirm ist dann für die Klasse zu sehen, auch Benachrichtigungen. Als Nächstes den Beamer auswählen.</string>
+    <string name="projector_choose">Beamer auswählen</string>
+    <string name="projector_refused">Dieses Gerät öffnet die Auswahl nicht von hier. Sie steht meist in den Schnelleinstellungen von Android, bei Samsung unter „Smart View“.</string>
+    <string name="projector_connected">Verbunden mit %1$s. Die Klasse sieht diesen Bildschirm.</string>
+    <string name="projector_disconnect">Trennen</string>
+    <string name="projector_ends_title">Beamer trennen?</string>
+    <string name="projector_ends_text">Android kann nicht zugleich auf den Beamer und auf die Geräte der Klasse übertragen. Die Verbindung zu %1$s endet.</string>
+    <string name="pictures_covered">Die Bilder der Schüler sind verdeckt, weil die Klasse diesen Bildschirm sehen kann.</string>
+    <string name="pictures_covered_show">Trotzdem zeigen</string>
+    <string name="picture_covered">Bild verdeckt</string>
+</resources>

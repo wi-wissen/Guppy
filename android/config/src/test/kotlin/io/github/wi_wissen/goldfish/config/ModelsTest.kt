@@ -135,9 +135,7 @@ class ModelsTest {
         )
         assertEquals(Kiosk(true, listOf("org.example.app", "com.android.chrome")), config.kiosk)
         assertEquals(listOf("100000000000000000001"), config.factoryResetAccounts)
-        assertFalse(config.desktopMode)
         assertEquals(AndroidConfig(), valid<AndroidConfig>("android-defaults.json"))
-        assertTrue(AndroidConfig().desktopMode)
     }
 
     /** The example with Brave: what the app hands to Android. */

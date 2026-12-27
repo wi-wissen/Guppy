@@ -26,7 +26,6 @@
     <string name="management_remove_hint">Hebt jeden Schutz auf und löscht die Konfiguration samt Schulschlüssel. Danach ist es ein gewöhnliches Tablet.</string>
     <string name="management_remove_ask">Dieses Tablet aus der Verwaltung entfernen?</string>
     <string name="files_none">Auf diesem Tablet sind keine Netzlaufwerke eingerichtet.</string>
-    <string name="desktop_leave">Tablet-Ansicht</string>
     <string name="server_none_hint">Ein Schulserver ist freiwillig. Mit server.json verbindet sich das Tablet von selbst.</string>
     <string name="server_not_paired">Der Schulserver kennt dieses Tablet nicht mehr. Bitte neu verbinden.</string>
     <string name="server_bad_settings">Die Einstellungen des Schulservers sind ungültig. Das Tablet behält seine eigenen.</string>
@@ -35,7 +34,6 @@
     <string name="qr_title">Tablet einrichten</string>
     <string name="qr_code_text">Einrichtungscode und Nummer dieses Tablets eingeben. Der Code steht auf der Seite, die den QR-Code zeigt.</string>
     <string name="qr_name_title">Dieses Tablet heißt %1$s</string>
-    <string name="settings_desktop_text">Mit Tastatur, Maus oder Monitor arbeitet das Tablet wie ein kleiner Computer. Über das Startmenü geht es zurück zur Tablet-Ansicht.</string>
     <string name="settings_reset">Alles auf diesem Tablet löschen</string>
     <string name="settings_about">Über dieses Tablet</string>
     <string name="switch_remote_control_text">Die Lehrkraft kann auf dem Tablet zusehen und helfen. Das Tablet zeigt dabei immer an, dass jemand zusieht.</string>
@@ -48,4 +46,6 @@
     <string name="files_other_person">Auf dem Tablet ist noch etwas von einer anderen Person. Es wird jetzt geleert. Melde dich danach noch einmal an.</string>
     <string name="files_cut_off_text">Melde dich wieder an, dann ist alles noch da. Bist du jemand anderes, wird das Tablet zuerst geleert.</string>
     <string name="files_cut_off_empty">Tablet leeren</string>
+    <string name="projector_refused">Dieses Tablet öffnet die Auswahl nicht von hier. Sie steht meist in den Schnelleinstellungen von Android, bei Samsung unter „Smart View“.</string>
+    <string name="projector_ends_text">Android kann nicht zugleich auf den Beamer und auf die Tablets der Klasse übertragen. Die Verbindung zu %1$s endet.</string>
 </resources>
