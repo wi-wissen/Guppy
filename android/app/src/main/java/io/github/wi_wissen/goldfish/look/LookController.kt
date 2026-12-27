@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -108,7 +109,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     }
 
     /** For the reset. */
-    fun resetWallpaper() {
+    suspend fun resetWallpaper() {
         val appearance = graph.config.settings()?.desktop?.appearance
         val look = Look.of(Choice(), appearance, schoolPicture()).asAndroid()
         val shown = Shown(look, look.style == Style.DARK)
@@ -169,12 +170,14 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         followNight(shown.dark)
         if (graph.state.systemWallpaper == shown.stamp) return
         try {
-            hang(shown, newPicture = graph.state.systemWallpaper?.startsWith("${shown.picture} ${shown.dark}") != true)
+            val newPicture = graph.state.systemWallpaper?.startsWith("${shown.picture} ${shown.dark}") != true
+            graph.state.systemWallpaper = null // a newer choice may end this halfway, and then nobody knows
+            hang(shown, newPicture)
             graph.state.systemWallpaper = shown.stamp
             delay(FOLLOW_MS)
             // Android takes new colours only once it has heard that they come from the app in front. The two messages
             // race. Now it has heard, so the same again works.
-            if (!isFollowed(shown)) pictures.colorFile(shown.seed, shown.dark)?.let { graph.control.setWallpaper(it, if (hasLockScreen) Wall.HOME else Wall.BOTH) }
+            if (!isFollowed(shown)) pictures.colorFile(shown.seed, shown.dark)?.let { set(it, if (hasLockScreen) Wall.HOME else Wall.BOTH) }
         } catch (e: RuntimeException) {
             Log.w("Guppy", "wallpaper refused: ${e.javaClass.simpleName}")
         } catch (e: java.io.IOException) {
@@ -185,18 +188,26 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     /** Only a teacher tablet has the lock screen of Android. */
     private val hasLockScreen get() = graph.config.settings()?.device?.role == DeviceRole.TEACHER
 
-    private fun hang(shown: Shown, newPicture: Boolean) {
+    private suspend fun hang(shown: Shown, newPicture: Boolean) {
         val color = pictures.colorFile(shown.seed, shown.dark)
         if (color == null || !hasLockScreen) {
-            graph.control.setWallpaper(color ?: pictures.file(shown.picture, shown.dark, shown.seed))
+            set(color ?: pictures.file(shown.picture, shown.dark, shown.seed))
             return
         }
         if (newPicture) {
-            graph.control.setWallpaper(pictures.file(shown.picture, shown.dark, shown.seed), Wall.LOCK)
+            set(pictures.file(shown.picture, shown.dark, shown.seed), Wall.LOCK)
             // The colours come from the last one, and Android overhears the second if it follows at once.
-            Thread.sleep(APART_MS)
+            delay(APART_MS)
         }
-        graph.control.setWallpaper(color, Wall.HOME)
+        set(color, Wall.HOME)
+    }
+
+    /**
+     * Android answers only when the picture was drawn, and waits up to 30 seconds for that. By then the picture has long
+     * been handed over, so neither the reset nor a newer choice waits for the answer: an interrupted call has set it too.
+     */
+    private suspend fun set(picture: File?, where: Wall = Wall.BOTH) {
+        withTimeoutOrNull(ANSWER_MS) { runInterruptible(Dispatchers.IO) { graph.control.setWallpaper(picture, where) } }
     }
 
     private fun isFollowed(shown: Shown): Boolean {
@@ -330,6 +341,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     private companion object {
         const val SAVE_MS = 800L // as in Goldfish OS
         const val SETTLE_MS = 600L
+        const val ANSWER_MS = 3_000L
         const val APART_MS = 1_000L
         const val FOLLOW_MS = 3_000L
         const val SAME_HUE = 20

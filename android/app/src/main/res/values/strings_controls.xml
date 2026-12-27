@@ -22,6 +22,7 @@
     <string name="sign_out_title">Sign out?</string>
     <string name="sign_out_text">Your drives are disconnected. Then you can also reset the device.</string>
     <string name="panel_notices">Notifications</string>
+    <string name="panel_remove_all">Remove all</string>
     <string name="panel_no_notices">No notifications</string>
     <string name="panel_by_teacher">Set by the teacher</string>
     <string name="panel_webfilter_also">Web filter on as well</string>

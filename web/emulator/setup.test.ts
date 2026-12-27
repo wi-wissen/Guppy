@@ -84,6 +84,8 @@ it("installs the app, and shows what the tablet refuses", async () => {
   ]);
   expect(run.version).toBe("0.1.0-e2e.1");
   expect(seen.failure?.code).toBe("refusedFiles");
+  const listeners = allOutput(await tablet.shell(["settings", "get", "secure", "enabled_notification_listeners"]));
+  expect(listeners).toContain(`${APP}/`);
   // The page would have shown exactly this before.
   const expected = checkPackage(bad, null).map(({ file, line, en, de }) => ({ file, line, en, de }));
   expect(expected).toHaveLength(1);
@@ -111,7 +113,7 @@ it("goes on at the same step after the cable was out, and finishes", async () =>
   const before = seen.events.length;
   expect(await run.run(), `${seen.failure?.code} ${seen.failure?.output}`).toBe(true);
   expect(seen.events.slice(before)).toEqual(["config running", "config done", "finish running", "finish done"]);
-  // Over USB the app turns the accessibility service on itself.
+  // Over USB the app turns the accessibility service on itself, and the installer gives the access to notifications.
   expect(run.missingSwitches).toEqual([]);
 }, 300_000);
 

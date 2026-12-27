@@ -135,7 +135,7 @@ class UpdaterTest {
         val school = SchoolDownloads(web, { network })
         return AppUpdater(
             packages, school, gate, folder.root.resolve("apk"), config::settings, "own", 5, "https://example.org/guppy",
-            FDroid(school, listOf("arm64-v8a")), Random(1), school = school,
+            FDroid(school, listOf("arm64-v8a")), Random(1), school = school, abis = listOf("arm64-v8a"),
         )
     }
 
@@ -157,6 +157,17 @@ class UpdaterTest {
         cache.files.clear()
         updater.run()
         assertEquals(AppResult.CURRENT, updater.result())
+        assertTrue(web.loaded.isEmpty())
+    }
+
+    @Test
+    fun `a file for other processors is not loaded from the internet once more`() = runTest {
+        web.files[url] = "org.example.app 1 $SIGNER armeabi-v7a x86"
+        val updater = throughCache(listed, FakeCache(web.files.toMutableMap()))
+        repeat(2) {
+            updater.run()
+            assertEquals(AppResult.WRONG_PROCESSOR, updater.result())
+        }
         assertTrue(web.loaded.isEmpty())
     }
 

@@ -6,6 +6,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import io.github.wi_wissen.goldfish.ui.NoticeSheet
+import io.github.wi_wissen.goldfish.ui.NoticeApp
+import io.github.wi_wissen.goldfish.ui.NoticeActions
+import io.github.wi_wissen.goldfish.notices.Notice
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
@@ -53,6 +60,32 @@ class TopPanelTest {
     @Test fun controls() = compose.bothLooks("panel-controls") { Page(Side.CONTROLS) }
 
     @Test fun notices() = compose.bothLooks("panel-notices-none") { Page(Side.NOTICES) }
+
+    private val said = listOf(
+        Notice("a", "chat", "Klasse 7b", "Anna: Das Arbeitsblatt für morgen liegt in „Meine Dateien“.", 2, listOf(Notice.Action(0, "Gelesen")), opens = true),
+        Notice("b", "files", "Physik.pdf", "Wird geladen", 1, stays = true),
+    )
+
+    @Composable
+    private fun Said(notices: List<Notice>, all: () -> Unit = {}) = Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        TopSheet(true, Side.NOTICES, state, StartActions(), {}) { NoticeSheet(notices, { NoticeApp(if (it == "chat") "Schulnachrichten" else "LocalSend", null) }, NoticeActions(), all) }
+    }
+
+    @Test fun noticesThere() = compose.bothLooks("panel-notices") { Said(said) }
+
+    @Test
+    fun `all can be removed, but not what is going on`() {
+        var removed = 0
+        var notices by mutableStateOf(said)
+        compose.setContent { GuppyTheme { Said(notices) { removed++ } } }
+        compose.onNodeWithText("Alle entfernen").performClick()
+        assertEquals(1, removed)
+        notices = said.drop(1)
+        compose.onNodeWithText("Alle entfernen").assertDoesNotExist()
+        compose.onNodeWithText("Physik.pdf", useUnmergedTree = true).assertExists()
+        notices = emptyList()
+        compose.onNodeWithText("Keine Benachrichtigungen").assertExists()
+    }
 
     @Test @Config(qualifiers = "de-w360dp-h640dp-port-mdpi")
     fun onAPhone() = compose.bothLooks("panel-controls-phone") { Page(Side.CONTROLS, state.copy(blocks = Block.entries.toSet())) }

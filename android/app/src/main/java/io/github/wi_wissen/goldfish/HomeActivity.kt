@@ -30,6 +30,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
@@ -45,6 +46,8 @@ import io.github.wi_wissen.goldfish.kiosk.isPinned
 import io.github.wi_wissen.goldfish.look.AppIcon
 import io.github.wi_wissen.goldfish.look.AppIcons
 import io.github.wi_wissen.goldfish.look.letterPicture
+import io.github.wi_wissen.goldfish.notices.NoticeListener
+import io.github.wi_wissen.goldfish.notices.Notices
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
@@ -260,7 +263,7 @@ open class HomeActivity : ComponentActivity() {
     }
 
     private val actions by lazy { StartActions(
-        openApp = { if (!graph.catalog.open(it, options())) failed() },
+        openApp = { if (graph.catalog.open(it, options())) tellAbout(it) else failed() },
         openPage = { if (!graph.catalog.openPage(it, options())) failed() },
         openShortcut = { if (!graph.shortcuts.open(it.packageName, it.id, origin, options())) failed() },
         reset = { graph.reset.start() },
@@ -305,6 +308,11 @@ open class HomeActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.Default) { graph.look.onAndroidChanged() }
     }
 
+    /** In the background LocalSend gets nothing, and says nothing about it (docs/LOCALSEND.md). */
+    private fun tellAbout(app: String) {
+        if (app == Blocks.LOCALSEND && graph.localSendTold.compareAndSet(false, true)) Toast.makeText(this, R.string.localsend_stay_open, Toast.LENGTH_LONG).show()
+    }
+
     private fun failed() = Toast.makeText(this, R.string.start_app_failed, Toast.LENGTH_SHORT).show()
 
     private suspend fun openForRepair() {
@@ -319,7 +327,7 @@ open class HomeActivity : ComponentActivity() {
     /** The service itself says when it runs, and that brings this page back, see [AppGraph.switches]. */
     private fun openSwitch(switch: GuidedSwitch) {
         graph.settingsGuard.open()
-        startActivity(Intent(switch.page))
+        startActivity(switch.open(this))
     }
 
     private fun openAdmin() = startActivity(Intent(this, AdminActivity::class.java))
@@ -387,6 +395,7 @@ open class HomeActivity : ComponentActivity() {
                 kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
                 lockMissing = teacher && !graph.control.isScreenLockSet,
                 helpMissing = !graph.control.isAccessibilityEnabled(),
+                noticesMissing = Notices.allowedApps(settings).isNotEmpty() && !NoticeListener.isAccessGranted(this@HomeActivity),
                 classroom = graph.teacher.isAvailable,
                 files = graph.files.services.isNotEmpty(),
                 user = graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,

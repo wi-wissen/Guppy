@@ -52,14 +52,19 @@ import io.github.wi_wissen.goldfish.drives.DriveFactory
 import io.github.wi_wissen.goldfish.files.FilesController
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.kiosk.keepPupilHeld
+import io.github.wi_wissen.goldfish.notices.NoticeListener
+import io.github.wi_wissen.goldfish.notices.NoticeSound
+import io.github.wi_wissen.goldfish.notices.Notices
 import io.github.wi_wissen.goldfish.reset.NewDay
 import io.github.wi_wissen.goldfish.reset.NewDayReceiver
 import io.github.wi_wissen.goldfish.look.LookController
+import io.github.wi_wissen.goldfish.network.SchoolSockets
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.reset.ResetSteps
 import io.github.wi_wissen.goldfish.reset.SharedStorage
+import io.github.wi_wissen.goldfish.server.Connections
 import io.github.wi_wissen.goldfish.server.ServerController
 import io.github.wi_wissen.goldfish.setup.FinishReceiver
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
@@ -130,19 +135,23 @@ class AppGraph(
         state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil()
     }
 
-    val switches = GuidedSwitches(state, ::isOn) {
+    val switches = GuidedSwitches(state, ::isOn) { complete ->
         scope.launch {
-            settingsGuard.close()
-            applyKiosk()
-            showHome()
+            if (complete) {
+                settingsGuard.close()
+                applyKiosk()
+            }
+            showHome() // Android's page stays open otherwise
         }
     }
 
+    /** The switch, not the service behind it: that may be away for a moment, and nobody should be asked again then. */
     private fun isOn(switch: GuidedSwitch) = when (switch) {
-        GuidedSwitch.REMOTE_CONTROL -> GuppyAccessibilityService.instance.value != null
+        GuidedSwitch.REMOTE_CONTROL -> control.isAccessibilityEnabled()
+        GuidedSwitch.NOTIFICATIONS -> NoticeListener.isAccessGranted(context)
     }
 
-    /** Over USB Guppy has the right to switch them on itself. Waits until they run and returns those that do not. */
+    /** Over USB Guppy may switch the first one on itself, the installer the other. Waits for them and returns those that stay off. */
     fun turnOnSwitches(): List<GuidedSwitch> {
         try {
             control.enableAccessibility()
@@ -213,7 +222,9 @@ class AppGraph(
         if (state.finished && isPupil() && control.isScreenLockSet) policies.removeScreenLock()
     }
 
-    val appSettings = AppSettings(control, state, { config.settings()?.android?.apps.orEmpty() }, catalog::isInstalled)
+    val appSettings = AppSettings(control, state, { config.settings()?.android?.apps.orEmpty() }, catalog::isInstalled) {
+        context.getString(R.string.browser_bookmarks) to config.settings()?.desktop?.bookmarks.orEmpty()
+    }
     private val browser = SchoolBrowser(
         control, state, ::browserRules, catalog::isInstalled, catalog::browsers,
         mayHide = { reset.status.value is ResetState.Idle },
@@ -226,6 +237,25 @@ class AppGraph(
         kiosk = { kiosk.screen.value.kiosk.orEmpty() },
         pausedElsewhere = { blocks.paused() },
     )
+
+    val notices = Notices(kiosk.screen, scope) { scope.launch { NoticeSound.play() } }
+
+    /** Whether this session has read that LocalSend must stay open. */
+    val localSendTold = AtomicBoolean(false)
+
+    /** Nothing an app has told one person stays for the next. */
+    fun forgetNotices() {
+        localSendTold.set(false)
+        NoticeListener.instance.value?.removeAll()
+        notices.clear()
+    }
+
+    /** Also for apps that were installed a moment ago. */
+    private fun applyNotifications() {
+        val settings = config.settings() ?: return
+        policies.applyNotifications(settings, catalog.allApps(), catalog.clocks())
+        if (notices.follow(settings)) NoticeListener.instance.value?.reload()
+    }
 
     private val resetSteps = ResetSteps(
         control = control,
@@ -252,6 +282,7 @@ class AppGraph(
             showHome() // covers everything, then there is time for the last files
             files.leave()
             browser.showListed()
+            forgetNotices()
             look.forget()
             resetAids()
             controls.forget()
@@ -281,7 +312,7 @@ class AppGraph(
         cache = File(context.cacheDir, "apk"),
         settings = config::settings,
         ownPackage = context.packageName,
-        ownVersion = BuildConfig.VERSION_CODE.toLong(),
+        ownVersion = checkNotNull(packages.installed(context.packageName)).versionCode,
         updateBase = BuildConfig.UPDATE_BASE,
         channel = { server.channel },
         onInstalled = {
@@ -295,6 +326,10 @@ class AppGraph(
     val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
     val desktop = DesktopController(context, this)
+
+    /** For everything that goes to a computer of the school. */
+    val schoolSockets = SchoolSockets(context)
+    val schoolConnections = Connections(schoolSockets, schoolSockets::lookup)
     val teacher = TeacherController(context, this)
     val server = ServerController(context, this)
     val files = drives?.let { FilesController(context, this, it) } ?: FilesController(context, this)
@@ -331,6 +366,7 @@ class AppGraph(
         )
         waitForMidnight()
         scope.launch { GuppyAccessibilityService.instance.collect { switches.check() } }
+        scope.launch { NoticeListener.instance.collect { switches.check() } }
         onUnlocked()
         desktop.start()
     }
@@ -397,6 +433,7 @@ class AppGraph(
             if (!afterSetup && server.isUsed) delay(Random.nextLong(SERVER_WAIT_MS)) // not the whole school at once
             server.run()
             updater.runAtStart(immediately = afterSetup)
+            applyNotifications()
         }
     }
 
@@ -421,11 +458,14 @@ class AppGraph(
         appSettings.apply()
         applyKiosk()
         schoolHome.apply()
+        applyNotifications()
         pupil.refresh()
         desktop.refresh()
         look.start()
         look.refresh()
         scope.launch { chooseBrowser() }
+        look.start()
+        look.refresh()
     }
 
     private fun browserRules(): SchoolBrowser.Rules {
@@ -460,7 +500,9 @@ class AppGraph(
             state.policiesPending = false
             pupil.refresh()
             server.run()
+            applyNotifications()
             updater.runAtStart(immediately = true)
+            applyNotifications()
         }
     }
 
@@ -483,11 +525,15 @@ class AppGraph(
 
     private var waitingForHelp: Job? = null
 
-    /** An admin is on Android's page for the accessibility service: back to the start screen as soon as it runs. */
-    fun returnWhenHelpIsOn() {
+    /** An admin is on Android's page for one of the services: back to the start screen as soon as it runs. */
+    fun returnWhenOn(switch: GuidedSwitch) {
+        val service = when (switch) {
+            GuidedSwitch.REMOTE_CONTROL -> GuppyAccessibilityService.instance
+            GuidedSwitch.NOTIFICATIONS -> NoticeListener.instance
+        }
         waitingForHelp?.cancel()
         waitingForHelp = scope.launch {
-            withTimeoutOrNull(SettingsGuard.OPEN_MINUTES * 60_000L) { GuppyAccessibilityService.instance.first { it != null } } ?: return@launch
+            withTimeoutOrNull(SettingsGuard.OPEN_MINUTES * 60_000L) { service.first { it != null } } ?: return@launch
             showHome()
         }
     }
@@ -507,6 +553,7 @@ class AppGraph(
         pupil.stop()
         teacher.end()
         files.end()
+        forgetNotices()
         blocks.liftAll()
         schoolHome.releaseAll()
         appSettings.clear()
