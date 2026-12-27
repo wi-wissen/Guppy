@@ -12,20 +12,24 @@ import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
-import android.os.SystemClock
 import android.os.Build
+import android.os.SystemClock
 import android.view.inputmethod.InputMethodManager
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.NetworkCheck
-import io.github.wi_wissen.goldfish.config.LookColor
+import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.GoldfishConfig
+import io.github.wi_wissen.goldfish.config.LookColor
+import io.github.wi_wissen.goldfish.config.toJson
 import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.reset.ResetAttempts
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetState
+import io.github.wi_wissen.goldfish.store.Arranged
 import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -80,7 +84,7 @@ class E2eReceiver : BroadcastReceiver() {
                 val app = intent.getStringExtra("package")
                 val folder = JSONObject().put("folder", "E2E").put("items", JSONArray(listOf(app)))
                 val content = JSONObject().put("version", 1).put("kiosk", JSONObject().put("enabled", false).put("packages", JSONArray(listOfNotNull(app))))
-                if (app != null) content.put("home", JSONObject().put("grid", JSONArray(listOf(folder))).put("all_apps", false))
+                if (app != null) content.put("home", JSONObject().put("pages", JSONArray(listOf(JSONArray(listOf(folder))))).put("all_apps", false))
                 graph.config.take(mapOf(ConfigFile.ANDROID to content.toString().toByteArray()), null, null)
                 graph.applySettings()
             }
@@ -157,6 +161,16 @@ class E2eReceiver : BroadcastReceiver() {
                 Thread.getAllStackTraces().filterValues { calls -> calls.any { "goldfish" in it.className } }.entries
                     .joinToString(" # ") { (thread, calls) -> "${thread.name} ${thread.state}: " + calls.take(9).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" } }
             "choose_color" -> graph.look.change { it.with(LookColor.Seed(intent.getStringExtra("color")!!.toInt(16))) }
+            "arranged" -> return graph.config.arranged(Arranged.IN_FORCE)?.toJson() ?: "school"
+            // As the arranging page stores it. Without "home": back to the school's.
+            "arrange" -> {
+                val home = intent.getStringExtra("home")?.let { json ->
+                    val file = GoldfishConfig.parse(ConfigFile.ANDROID, "{\"version\": 1, \"home\": $json}".toByteArray())
+                    (file.getOrNull() as? AndroidConfig)?.home ?: return "no home"
+                }
+                if (!graph.config.arrange(Arranged.IN_FORCE, home)) return "refused"
+                graph.applySettings()
+            }
             "choose_picture" -> graph.look.change { it.withWallpaper(intent.getStringExtra("id")!!) }
             // The picture behind the apps, and the colour Android takes from it for them (from Android 12 on).
             "theme" -> return "${graph.state.systemWallpaper} " +

@@ -184,7 +184,8 @@
     <string name="devices">Devices</string>
     <string name="more">More</string>
     <string name="device_gone">Switched off or not in the network</string>
-    <string name="device_asleep">Standby</string>
+    <string name="device_asleep">Asleep</string>
+    <string name="not_reached_asleep">These devices are asleep and did not get this: %1$s</string>
     <string name="device_unreachable">Not reachable</string>
     <string name="device_connecting">Connecting …</string>
     <string name="picture_off">Screen is off</string>
@@ -220,6 +221,7 @@
     <string name="show_start">Show screen</string>
     <string name="show_stop">Stop showing</string>
     <string name="show_refused">Android refused the recording of the screen.</string>
+    <string name="show_ended_dark">The screen was off for a minute, so it is no longer shown.</string>
     <string name="show_active">The screen is shown</string>
     <string name="group_signs">Signs</string>
     <string name="signs_clear">Remove all signs</string>
@@ -234,8 +236,17 @@
     <string name="poweroff">Switch off</string>
     <string name="kiosk_one">Only certain apps …</string>
     <string name="kiosk_end">Allow all apps again</string>
-    <string name="kiosk_dialog_text">Only the chosen apps open, for one hour.</string>
-    <string name="kiosk_dialog_none">The devices offer no apps to choose from.</string>
+    <string name="kiosk_dialog_text">Only this can be opened.</string>
+    <string name="kiosk_dialog_none">The devices offer no apps for this.</string>
+    <string name="kiosk_home">Start page only</string>
+    <string name="kiosk_own">Own choice</string>
+    <string name="kiosk_duration">Ends after</string>
+    <string name="kiosk_minutes">%1$d min</string>
+    <string name="kiosk_not">Not restricted, nothing of it is there: %1$s</string>
+    <string name="kiosk_without_files">Without “My files” the apps cannot open or save files.</string>
+    <string name="gap_files">apps may reach files, because the file app cannot be stopped</string>
+    <string name="gap_other">the reason is on the device</string>
+    <string name="event_incomplete">%1$s: not completely blocked, %2$s</string>
     <string name="ask_reboot">Restart %1$s?</string>
     <string name="ask_reset">Reset %1$s?</string>
     <string name="ask_poweroff">Switch off %1$s?</string>
@@ -245,6 +256,7 @@
     <string name="event_restarted">Device %1$s was restarted</string>
     <string name="event_sign">Seat %1$s: %2$s</string>
     <string name="event_reapplied">%1$s: locked again</string>
+    <string name="event_restricted">%1$s: apps restricted again</string>
     <string name="event_evaded">%1$s: Firefox ran without the web filter and was closed</string>
     <string name="webfilter_set">Set up the web filter</string>
     <string name="webfilter_block">Block pages</string>

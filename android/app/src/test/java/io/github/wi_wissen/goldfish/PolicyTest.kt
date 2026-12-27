@@ -421,7 +421,7 @@ class PolicyTest {
     }
 
     @Test
-    fun `only allowed apps and clocks may notify pupils, teachers decide themselves`() {
+    fun `only allowed apps and clocks may notify, on every tablet`() {
         val android = """{"version": 1, "apps": [{"package": "org.chat", "source": "fdroid", "notifications": true}, {"package": "org.game", "source": "fdroid"}]}"""
         config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to android)
         val apps = listOf("org.chat", "org.game", "org.clock", "org.preinstalled")
@@ -432,6 +432,6 @@ class PolicyTest {
         device.mayNotify.clear()
         device.broken.clear()
         policies.applyNotifications(config.settings()!!, apps, setOf("org.clock"))
-        assertEquals(apps.associateWith { null }, device.mayNotify)
+        assertEquals(mapOf("org.chat" to true, "org.game" to false, "org.clock" to true, "org.preinstalled" to false), device.mayNotify)
     }
 }

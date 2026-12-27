@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import io.github.wi_wissen.goldfish.config.HomeList
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -66,7 +68,7 @@ internal fun FolderPicture(tiles: List<StartTile>, themed: Boolean, modifier: Mo
  * pages, below them the name. A touch beside it, back and home close it.
  */
 @Composable
-internal fun OpenFolder(folder: Place, from: Rect, closing: Boolean, state: StartState, actions: StartActions, helped: Boolean, close: () -> Unit, gone: () -> Unit) {
+internal fun OpenFolder(folder: Place, from: Rect, closing: Boolean, state: StartState, actions: StartActions, helped: Boolean, close: () -> Unit, name: (@Composable () -> Unit)? = null, gone: () -> Unit) {
     val shown = remember { Animatable(0f) }
     val spec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     LaunchedEffect(closing) {
@@ -97,11 +99,11 @@ internal fun OpenFolder(folder: Place, from: Rect, closing: Boolean, state: Star
                     }
                 }
             },
-    ) { Inside(folder, state, actions, Modifier.focusRequester(focus)) }
+    ) { Inside(folder, state, actions, Modifier.focusRequester(focus).insideOf(LocalArranger.current), name) }
 }
 
 @Composable
-private fun Inside(folder: Place, state: StartState, actions: StartActions, modifier: Modifier) {
+private fun Inside(folder: Place, state: StartState, actions: StartActions, modifier: Modifier, name: (@Composable () -> Unit)?) {
     val scale = LocalDensity.current.fontScale
     val cell = 108.dp * scale.coerceIn(1f, 1.7f)
     val line = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() } * 2 + 60.dp + 24.dp
@@ -115,18 +117,15 @@ private fun Inside(folder: Place, state: StartState, actions: StartActions, modi
         val pager = rememberPagerState { pages.size }
         Column(Modifier.width(cell * columns + SIDE * 2).padding(top = SIDE), horizontalAlignment = Alignment.CenterHorizontally) {
             HorizontalPager(pager, Modifier.height(line * rows)) { at ->
-                Column(Modifier.fillMaxSize().padding(horizontal = SIDE)) {
-                    pages[at].chunked(columns).forEach { row ->
-                        Row(Modifier.fillMaxWidth().height(line)) {
-                            row.forEach { Tile(it, state.themedIcons, MaterialTheme.colorScheme.onSurface, Color.Transparent, Modifier.weight(1f), actions) }
-                            if (row.size < columns) Box(Modifier.weight((columns - row.size).toFloat()))
-                        }
-                    }
+                val list = HomeList.Folder(folder.tile.label)
+                // The others are before the first of this page, so a place of it counts them too.
+                CellPage(pages[at], columns, 0.dp, Modifier.fillMaxSize().padding(horizontal = SIDE), rowHeight = line, list = list, skip = if (pager.currentPage == at) -at * columns * rows else null) {
+                    Tile(it, state.themedIcons, MaterialTheme.colorScheme.onSurface, Color.Transparent, Modifier, actions, list)
                 }
             }
             if (pages.size > 1) Dots(pager, MaterialTheme.colorScheme.onSurface, Color.Transparent)
-            Box(Modifier.height(FOOT), contentAlignment = Alignment.Center) {
-                Text(
+            Box(Modifier.heightIn(min = FOOT), contentAlignment = Alignment.Center) {
+                if (name != null) name() else Text(
                     folder.tile.label,
                     Modifier.padding(horizontal = 20.dp).semantics { heading() },
                     color = MaterialTheme.colorScheme.onSurface,

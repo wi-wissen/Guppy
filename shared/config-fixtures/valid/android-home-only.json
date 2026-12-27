@@ -1,7 +1,7 @@
 {
   "version": 1,
   "home": {
-    "grid": ["org.kiwix.kiwixmobile"],
+    "pages": [["org.kiwix.kiwixmobile"]],
     "all_apps": false
   },
   "app_sets": []

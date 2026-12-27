@@ -160,9 +160,11 @@ class AppGraph(
     val controls = DeviceControls(context, control)
 
     /** Closed only in a session that has begun with a reset. */
-    val settingsGuard = SettingsGuard(control, catalog::settingsPackage) {
-        state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil()
-    }
+    val settingsGuard = SettingsGuard(
+        control, catalog::settingsPackage,
+        mayClose = { state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil() },
+        mayCloseBar = { state.finished && !state.switchesPending && state.lastResetBoot == bootCount() },
+    )
 
     val switches = GuidedSwitches(state, ::isOn) { complete ->
         scope.launch {
@@ -770,9 +772,9 @@ class AppGraph(
     }
 
     /** For some minutes. If the same apps are allowed already, nobody is taken out of what they are doing. */
-    fun startKiosk(packages: List<String>, minutes: Int) {
+    fun startKiosk(packages: List<String>, minutes: Int, set: String = "", home: Boolean = false) {
         val before = kiosk.screen.value.kiosk
-        kiosk.startTemporary(packages, minutes)
+        kiosk.startTemporary(packages, minutes, set, home)
         val closed = context.getSystemService(ActivityManager::class.java).lockTaskModeState == ActivityManager.LOCK_TASK_MODE_LOCKED
         if (!closed || kiosk.screen.value.kiosk != before) showHome()
     }

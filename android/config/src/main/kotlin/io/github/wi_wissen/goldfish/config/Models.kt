@@ -165,14 +165,17 @@ public data class AndroidConfig(
  */
 public data class HomeLayout(
     val dock: List<String> = emptyList(),
-    /** In this order; the pages fill by themselves. */
-    val grid: List<HomeEntry> = emptyList(),
+    /** In this order, without gaps. What does not fit on a page goes on in one of its own right after it. */
+    val pages: List<List<HomeEntry>> = emptyList(),
     /** False: only what stands here can be opened. */
     val allApps: Boolean = true,
 ) {
-    /** Everything on the start screen in its order: the dock, then the grid with what is in the folders. */
+    /** All pages one after the other. */
+    val entries: List<HomeEntry> get() = pages.flatten()
+
+    /** Everything on the start screen in its order: the dock, then the pages with what is in the folders. */
     val items: List<String>
-        get() = dock + grid.flatMap {
+        get() = dock + entries.flatMap {
             when (it) {
                 is HomeEntry.Item -> listOf(it.item)
                 is HomeEntry.Folder -> it.items
