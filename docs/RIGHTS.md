@@ -67,6 +67,18 @@ Guppy read more of pupils than today.
 
 A service can hardly get lost on a pupil tablet: the settings are closed for pupils, and nobody can stop Guppy from there.
 
+## When Android refuses a switch: "App was denied access"
+
+Since Android 13, Android refuses such switches to an app that came as a downloaded file ("restricted settings"). Track F measured on 27 December
+2026 **[M]**:
+
+- After an installation the way the QR assistant does it (imitated), the switch for notifications is not refused on Android 11 and 16.
+- On Android 16 an app that was refused once stays refused, even when it is installed again over the old one without that mark.
+
+So a tablet on which somebody first installed Guppy by hand from the browser may refuse the required switches. The safe way out is to reset the tablet and to set it up
+with the QR code or the cable. Whether uninstalling is enough was not measured. Android keeps the refusal in the app-op `ACCESS_RESTRICTED_SETTINGS`; whether the
+device owner or `cmd appops` over USB may lift it was not tried either **[?]**.
+
 ## Magnification through the accessibility service
 
 Tried on 27 December 2026 with a small app, one run each **[M]**:
