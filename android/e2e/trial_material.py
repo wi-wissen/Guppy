@@ -314,7 +314,7 @@ def _():
     if find("Add manually", seconds=1):
         back()
     drawer()
-    tap("10.0.2.2.*")
+    tap(".*10[.]0[.]2[.]2.*")
     time.sleep(5)
     words = shown()
     say("the server: " + words)
