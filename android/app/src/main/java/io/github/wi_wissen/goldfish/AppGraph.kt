@@ -177,11 +177,11 @@ class AppGraph(
         runner = ResetRunner(resetSteps.all()),
         bootCount = ::bootCount,
         prepare = {
-            files.end()
+            // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
+            showHome() // covers everything, then there is time for the last files
+            files.leave()
             resetAids()
             desktop.choose(null)
-            // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
-            showHome()
         },
         afterwards = {
             newSession.value = true
