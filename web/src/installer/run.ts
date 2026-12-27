@@ -19,6 +19,8 @@ const PROTOCOL = 1;
 const REMOTE_APK = "/data/local/tmp/guppy.apk";
 const SETUP = `content://${APP}.setup`;
 const LONG = 5 * 60_000;
+const ACCOUNT_TRIES = 10;
+const ACCOUNT_PAUSE = 3_000;
 
 export type FailureCode =
   // the connection
@@ -71,12 +73,14 @@ export class SetupRun {
   #tablet: Tablet;
   readonly #input: SetupInput;
   readonly #onStep: (event: StepEvent) => void;
+  readonly #accountPause: number;
 
-  constructor(tablet: Tablet, input: SetupInput, onStep: (event: StepEvent) => void) {
+  constructor(tablet: Tablet, input: SetupInput, onStep: (event: StepEvent) => void, accountPause = ACCOUNT_PAUSE) {
     this.#tablet = tablet;
     this.serial = tablet.info.serial;
     this.#input = input;
     this.#onStep = onStep;
+    this.#accountPause = accountPause;
   }
 
   get finished(): boolean {
@@ -152,7 +156,14 @@ export class SetupRun {
 
     owner: async () => {
       if ((await this.#owners()).some((owner) => owner.deviceOwner && owner.packageName === APP)) return;
-      const result = await this.#tablet.shell(["dpm", "set-device-owner", `${APP}/.admin.AdminReceiver`]);
+      const setOwner = () => this.#tablet.shell(["dpm", "set-device-owner", `${APP}/.admin.AdminReceiver`]);
+      let result = await setOwner();
+      // Right after a start Android 16 says there are accounts although there are none, until it has
+      // looked (seen on an emulator for about eight seconds). The first step found none, so wait.
+      for (let i = 1; i < ACCOUNT_TRIES && parseSetOwner(result) === "accounts"; i++) {
+        await new Promise((resolve) => setTimeout(resolve, this.#accountPause));
+        result = await setOwner();
+      }
       const refusal = parseSetOwner(result);
       if (!refusal) return;
       const codes = {
