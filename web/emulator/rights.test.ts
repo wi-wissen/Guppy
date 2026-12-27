@@ -9,7 +9,7 @@ import { Emulator } from "./app";
 
 interface State {
   boot: number; reset_boot: number; resetting: boolean; name: string; finished: boolean; owner: boolean; usb: string;
-  secure_settings: boolean; reset_failures: string[]; policy_failures: string[];
+  secure_settings: boolean; missing_switches: string[]; reset_failures: string[]; policy_failures: string[];
 }
 
 const emulator = new Emulator();
@@ -23,13 +23,15 @@ const started = async () => {
 beforeAll(() => emulator.open(), 60_000);
 afterAll(() => emulator.tablet?.close());
 
-it("adds the missing right to a tablet that is set up, and leaves it closed", async () => {
+it("adds the missing rights to a tablet that is set up, and leaves it closed", async () => {
   let before = {} as State;
   await emulator.reopened(async () => {
     if ((await state()).secure_settings) {
       console.log("the tablet was set up over USB and loses the right first");
       await emulator.tablet.shell(["pm", "revoke", APP, "android.permission.WRITE_SECURE_SETTINGS"]);
     }
+    // As on a tablet that was set up before Guppy asked for it.
+    await emulator.tablet.shell(["cmd", "notification", "disallow_listener", `${APP}/.notices.NoticeListener`]);
     // As an admin does in "Device setup".
     await emulator.ask("open_usb");
     before = await state();
@@ -37,7 +39,7 @@ it("adds the missing right to a tablet that is set up, and leaves it closed", as
   });
   console.log("before", JSON.stringify(before));
   expect(before).toMatchObject({ finished: true, owner: true, secure_settings: false });
-  expect(await setUpTablet(emulator.tablet)).toEqual(["WRITE_SECURE_SETTINGS"]);
+  expect(await setUpTablet(emulator.tablet)).toEqual(["WRITE_SECURE_SETTINGS", "NOTIFICATIONS"]);
 
   const failure = await addRights(emulator.tablet);
   expect(failure, `${failure?.code} ${failure?.output}`).toBeNull();
@@ -50,7 +52,7 @@ it("adds the missing right to a tablet that is set up, and leaves it closed", as
     return after.boot > before.boot;
   }, 400);
   console.log("after", JSON.stringify(after));
-  expect(after).toMatchObject({ finished: true, owner: true, name: before.name, secure_settings: true, reset_failures: [], policy_failures: [] });
+  expect(after).toMatchObject({ finished: true, owner: true, name: before.name, secure_settings: true, missing_switches: [], reset_failures: [], policy_failures: [] });
   // What the app found when it had locked USB after this start.
   expect(after.usb).toBe(`boot=${after.boot} restriction=true adb_enabled=0`);
   expect(await setUpTablet(emulator.tablet)).toEqual([]);

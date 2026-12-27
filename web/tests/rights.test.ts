@@ -19,11 +19,22 @@ describe("a tablet that is set up", () => {
   it("gets only what is missing, and restarts", async () => {
     const tablet = fromQr();
     expect(await addRights(tablet, 0)).toBeNull();
-    const changing = words(tablet).filter((it) => !/^(dumpsys package|cmd appops get) /.test(it));
+    const changing = words(tablet).filter((it) => !/^(dumpsys package|cmd appops get|settings get) /.test(it));
     expect(changing).toEqual([`pm grant ${APP} android.permission.WRITE_SECURE_SETTINGS`, "svc power reboot"]);
     expect(tablet.restarts).toBe(1);
     tablet.plugIn();
     expect(await missingRights(tablet)).toEqual([]);
+  });
+
+  it("gets the access to notifications, set up before Guppy had them", async () => {
+    const tablet = fromQr();
+    tablet.rights.delete("notifications");
+    expect(await setUpTablet(tablet)).toEqual(["WRITE_SECURE_SETTINGS", "NOTIFICATIONS"]);
+    expect(await addRights(tablet, 0)).toBeNull();
+    expect(words(tablet)).toContain(`cmd notification allow_listener ${APP}/.notices.NoticeListener`);
+    const listeners = (stdout: string) => fromQr({ override: (it) => (it.startsWith("settings get") ? { stdout } : undefined) });
+    expect(await missingRights(listeners(`${APP}/.notices.NoticeListener\n`))).toEqual(["WRITE_SECURE_SETTINGS"]);
+    expect(await missingRights(listeners(`org.example/${APP}.notices.NoticeListener\n`))).toContain("NOTIFICATIONS");
   });
 
   it("restarts also when nothing is missing, so that USB debugging is closed", async () => {

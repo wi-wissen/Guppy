@@ -151,6 +151,7 @@ export class SetupRun {
 
     rights: async () => {
       const outputs: string[] = [];
+      // Without the access to notifications the setup goes on: the app itself says at the finish what is still missing.
       for (const right of RIGHTS) outputs.push(allOutput(await this.#tablet.shell(grantCommand(right))));
       const status = await this.#status();
       this.version = status.versionName;

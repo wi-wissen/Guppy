@@ -28,6 +28,7 @@ const RIGHTS = {
   project_media: `cmd appops set ${APP} PROJECT_MEDIA allow`,
   all_files: `cmd appops set ${APP} MANAGE_EXTERNAL_STORAGE allow`,
   secure_settings: `pm grant ${APP} android.permission.WRITE_SECURE_SETTINGS`,
+  notifications: `cmd notification allow_listener ${APP}/.notices.NoticeListener`,
 } as const;
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -58,7 +59,7 @@ export class FakeTablet implements Tablet {
   wasSetUpByQr(): this {
     this.owner = APP;
     this.installed = this.finished = true;
-    this.rights.add("project_media").add("all_files");
+    this.rights.add("project_media").add("all_files").add("notifications");
     return this;
   }
 
@@ -139,6 +140,9 @@ export class FakeTablet implements Tablet {
     }
     const op = /^cmd appops get \S+ (\w+)$/.exec(command)?.[1];
     if (op) return this.rights.has(op === "PROJECT_MEDIA" ? "project_media" : "all_files") ? `${op}: allow\n` : `No operations.\nDefault mode: ignore\n`;
+    if (command === "settings get secure enabled_notification_listeners") {
+      return this.rights.has("notifications") ? `com.example/.Other:${APP}/${APP}.notices.NoticeListener\n` : "null\n";
+    }
     if (command === "svc power reboot") {
       this.restarts++;
       this.unplug();
@@ -174,7 +178,7 @@ export class FakeTablet implements Tablet {
       version_name: this.options.version ?? "0.1.0",
       version_code: 1,
       device_owner: this.owner === APP,
-      ...Object.fromEntries(Object.keys(RIGHTS).map((right) => [right, this.rights.has(right)])),
+      ...Object.fromEntries(Object.keys(RIGHTS).filter((right) => right !== "notifications").map((right) => [right, this.rights.has(right)])),
       finished: this.finished,
       files: Object.fromEntries([...this.staged].map(([name, bytes]) => {
         const problems = isConfigFile(name) ? checkFile(name, bytes) : [];

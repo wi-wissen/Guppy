@@ -68,8 +68,11 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Brave set up by the school (#51) and its bookmarks (#72) are on `main`. Merged with one red check on Android 11, the first search for apps
   without a connection (#97); the last merge changed only one line of wiring, so the run on `main` is its test. The Brave tests run at night and by hand.
 - 2026-12-27: Connections to the school stay in its network beside mobile data (#53), single pictures give up after 3 s. Merged with one red check on
-  Android 16 that is not its own: after the sign-in the person's wallpaper was not set for 20 s; #86 sets it at the sign-in itself.
+  Android 16 in its new test: after the sign-in the person's wallpaper is not set for 20 s. Red in both attempts, so not chance;
+  the cause is not known yet and is being looked for (track D). Expect it red on `main` until then.
 - 2026-12-27: The run of `main` after #82 had one red check, "internet back again" on Android 11 once more; #53 corrects that check.
+- 2026-12-27: Notifications only of the apps the school allows, with the switch at the setup and in the web installer (#81 with #78, #79, #80).
+  Every job green on Android 11 and 16; together with #53 only the run of `main` judges it.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet

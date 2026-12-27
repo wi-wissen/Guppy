@@ -9,11 +9,27 @@ import { failureOf, StepFailure } from "./failure";
 
 export const SETUP = `content://${APP}.setup`;
 
-export const RIGHTS = ["PROJECT_MEDIA", "MANAGE_EXTERNAL_STORAGE", "WRITE_SECURE_SETTINGS"] as const;
+export const RIGHTS = ["PROJECT_MEDIA", "MANAGE_EXTERNAL_STORAGE", "WRITE_SECURE_SETTINGS", "NOTIFICATIONS"] as const;
 export type Right = (typeof RIGHTS)[number];
 
-export const grantCommand = (right: Right): string[] =>
-  right === "WRITE_SECURE_SETTINGS" ? ["pm", "grant", APP, `android.permission.${right}`] : ["cmd", "appops", "set", APP, right, "allow"];
+/** Reads the notifications of the apps a school allows. */
+const NOTICES = ".notices.NoticeListener";
+
+export function grantCommand(right: Right): string[] {
+  if (right === "WRITE_SECURE_SETTINGS") return ["pm", "grant", APP, `android.permission.${right}`];
+  if (right === "NOTIFICATIONS") return ["cmd", "notification", "allow_listener", `${APP}/${NOTICES}`];
+  return ["cmd", "appops", "set", APP, right, "allow"];
+}
+
+async function holds(tablet: Tablet, right: Right): Promise<boolean> {
+  const answer = async (...command: string[]) => allOutput(await tablet.shell(command));
+  if (right === "WRITE_SECURE_SETTINGS") return new RegExp(`android\\.permission\\.${right}: granted=true`).test(await answer("dumpsys", "package", APP));
+  if (right === "NOTIFICATIONS") {
+    const listeners = (await answer("settings", "get", "secure", "enabled_notification_listeners")).trim().split(":");
+    return listeners.some((it) => it === `${APP}/${NOTICES}` || it === `${APP}/${APP}${NOTICES}`);
+  }
+  return new RegExp(`^\\s*(Uid mode: )?${right}: allow\\b`, "m").test(await answer("cmd", "appops", "get", APP, right));
+}
 
 export async function ownersOf(tablet: Tablet): Promise<Owner[]> {
   const owners = parseOwners(allOutput(await tablet.shell(["dpm", "list-owners"])));
@@ -26,12 +42,7 @@ const SETTLE = 12_000;
 /** What Android says about the rights: the app itself no longer answers over USB once it is set up. */
 export async function missingRights(tablet: Tablet): Promise<Right[]> {
   const missing: Right[] = [];
-  for (const right of RIGHTS) {
-    const held = right === "WRITE_SECURE_SETTINGS"
-      ? new RegExp(`android\\.permission\\.${right}: granted=true`).test(allOutput(await tablet.shell(["dumpsys", "package", APP])))
-      : new RegExp(`^\\s*(Uid mode: )?${right}: allow\\b`, "m").test(allOutput(await tablet.shell(["cmd", "appops", "get", APP, right])));
-    if (!held) missing.push(right);
-  }
+  for (const right of RIGHTS) if (!(await holds(tablet, right))) missing.push(right);
   return missing;
 }
 
