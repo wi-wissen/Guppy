@@ -227,19 +227,20 @@ neighbour = http.server.ThreadingHTTPServer(("0.0.0.0", 0), http.server.BaseHTTP
 threading.Thread(target=neighbour.serve_forever, daemon=True).start()
 NEIGHBOUR = ("10.0.2.2", neighbour.server_port)  # this computer, as the emulator sees it
 check("the school network answers", until(lambda: reaches(*NEIGHBOUR), 20), last_answer + shell("ip route"))
-outside = until(lambda: reaches("1.1.1.1", 80), 10)
-print(f"note  the emulator reaches the internet: {outside}")
+# An address outside every private network that leads to this computer as well, so the test needs no internet.
+# 198.51.100.0/24 is reserved for documentation.
+OUTSIDE = ("198.51.100.7", neighbour.server_port)
+subprocess.run(["sudo", "-n", "ip", "address", "replace", OUTSIDE[0] + "/32", "dev", "lo"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+outside = check("a public address answers", until(lambda: reaches(*OUTSIDE), 20), last_answer)
 control.send(cmd="internet", on=True)
 if check("internet blocked", control.becomes("internet", True), control.state):
     if outside:
-        check("no way out", not reaches("1.1.1.1", 80))
-    else:
-        print("note  NOT CHECKED: no way out, because this emulator has no internet")
+        check("no way out", not reaches(*OUTSIDE))
     check("the school network stays", reaches(*NEIGHBOUR))
 control.send(cmd="internet", on=False)
 check("internet back", control.becomes("internet", False), control.state)
 if outside:
-    check("reaches the internet again", until(lambda: reaches("1.1.1.1", 80), 20))
+    check("reaches the internet again", until(lambda: reaches(*OUTSIDE), 20))
 for block in ("webfilter", "localsend", "storage", "media"):
     control.send(cmd=block, on=True)
     good = control.becomes(block, True)
