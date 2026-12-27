@@ -61,7 +61,11 @@ class AppGraph(
 ) {
     val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
-            Log.e(TAG, "background work failed: ${e.javaClass.simpleName}")
+            // Kinds of errors and places in the code only: a message could hold a password.
+            val causes = generateSequence(e) { it.cause }.take(5).joinToString(" < ") { cause ->
+                cause.javaClass.simpleName + cause.stackTrace.take(3).joinToString(", ", " at ") { "${it.fileName}:${it.lineNumber}" }
+            }
+            Log.e(TAG, "background work failed: $causes")
         },
     )
     val state = LocalState(context)
