@@ -38,7 +38,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * "Darstellung": light or dark, colour and wallpaper. The choice of a signed-in person lies on their own drive, that of a
- * guest on the tablet until the next reset, that of a teacher tablet on the tablet for good.
+ * guest on the tablet until the next reset.
  */
 class LookController(private val context: Context, private val graph: AppGraph) {
     val pictures = Pictures(context)
@@ -323,7 +323,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         }
     }
 
-    /** The reset, on every tablet: a teacher tablet is shared too. */
+    /** The reset: the choice of a guest ends, on every tablet: a teacher's is shared too. That of a person lies on their drive. */
     fun forgetAll() {
         synchronized(this) {
             saving?.cancel()

@@ -73,7 +73,7 @@ internal fun QuickPanel(open: Boolean, state: StartState, actions: StartActions,
 
 /** Two sliders and tiles, those in use filled. The same at the clock of the desktop. */
 @Composable
-internal fun QuickSettings(state: StartState, actions: StartActions, close: () -> Unit) {
+internal fun QuickSettings(state: StartState, actions: StartActions, close: () -> Unit, above: @Composable () -> Unit = {}) {
     val controls = state.controls
     val on = stringResource(R.string.quick_on)
     val off = stringResource(R.string.quick_off)
@@ -96,6 +96,7 @@ internal fun QuickSettings(state: StartState, actions: StartActions, close: () -
         }
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(if (isPhone()) 14.dp else 20.dp), Arrangement.spacedBy(8.dp)) {
+        above()
         QuickLevel(stringResource(R.string.controls_brightness), R.drawable.ic_light, controls.brightness, 1f, actions.controls.brightness)
         controls.sound?.let { sound ->
             val icon = if (sound == 0) R.drawable.ic_sound_off else R.drawable.ic_sound

@@ -207,6 +207,12 @@
             android:authorities="io.github.wi_wissen.goldfish.setup"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <!-- The arrangement of the start screen, while an admin has opened USB debugging -->
+        <provider
+            android:name=".setup.HomeProvider"
+            android:authorities="io.github.wi_wissen.goldfish.home"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
         <receiver
             android:name=".setup.FinishReceiver"
             android:exported="true"

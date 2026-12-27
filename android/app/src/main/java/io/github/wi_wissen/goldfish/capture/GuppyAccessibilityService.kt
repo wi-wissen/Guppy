@@ -37,7 +37,8 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class GuppyAccessibilityService : AccessibilityService() {
     val injector = InputInjector(this)
-    val topStrip = TopStrip(this)
+    var topPanel: TopPanel? = null
+        private set
     private var overlay: ClassroomOverlay? = null
     private val settingsPackage by lazy { graph.catalog.settingsPackage() }
     private var quietUntil = 0L
@@ -57,6 +58,7 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         overlay = overlay ?: ClassroomOverlay(this, graph)
+        topPanel = topPanel ?: TopPanel(this, graph)
         guarding = guarding ?: scope.launch { homeGuard.run() }
         current.value = this
     }
@@ -67,6 +69,7 @@ class GuppyAccessibilityService : AccessibilityService() {
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         rememberApp(event)
+        topPanel?.windowsChanged()
         homeGuard.onEvent(event)
         rememberPage(event)
         if (choosesPictures(event)) closePictures(event.packageName.toString())
@@ -233,7 +236,8 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         current.compareAndSet(this, null)
-        topStrip.hide()
+        topPanel?.end()
+        topPanel = null
         overlay?.close()
         overlay = null
         scope.cancel()

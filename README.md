@@ -36,7 +36,7 @@ bytes with a school server, 2900 without), the page leaves it out and says so.
 
 ## What closing the quick settings costs
 
-On pupil tablets Android's quick settings and notifications are closed, otherwise a pupil could switch the Wi-Fi
+On every tablet Android's quick settings and notifications are closed, otherwise a pupil could switch the Wi-Fi
 off. Sound, brightness and rotation are in Guppy's own settings instead. Seen on emulators with Android 11 and 16:
 
 - No notifications: LocalSend is only noticed while it is open. After a download Brave and
@@ -63,7 +63,7 @@ such as in Firefox, cannot be seen by Guppy: schools with a proxy should block t
 
 ## Notifications
 
-The status bar of pupil tablets is closed, so Guppy shows notifications itself: only those of the apps with
+Android's status bar is closed, so Guppy shows notifications itself: only those of the apps with
 `"notifications": true` in `android.json`, as a card at the top with a short sound. LocalSend receives only while it is
 open, and says nothing about a waiting request ([why](docs/LOCALSEND.md)).
 

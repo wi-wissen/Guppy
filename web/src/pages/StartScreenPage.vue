@@ -5,6 +5,8 @@ import FilesCard, { type LoadedRow } from "../components/install/FilesCard.vue";
 import StartScreenEditor from "../components/layout/StartScreenEditor.vue";
 import SiteFooter from "../components/SiteFooter.vue";
 import SiteHeader from "../components/SiteHeader.vue";
+import { demoTablets } from "../installer/demo";
+import type { TabletConnector } from "../tablet/tablet";
 import { checkFile, checkPackage, type InputFile, sortFiles } from "../config/package";
 
 type Used = "android.json" | "desktop.json";
@@ -18,8 +20,13 @@ export default defineComponent({
     loaded: {} as Partial<Record<Used, InputFile>>,
     notes: [] as string[],
     unsaved: false,
+    usb: null as TabletConnector | null,
   }),
   computed: {
+    demo: () => new URLSearchParams(location.search).has("demo"),
+    connector(): (() => Promise<TabletConnector>) | null {
+      return this.demo || ("usb" in navigator && window.isSecureContext) ? this.connect : null;
+    },
     rows(): LoadedRow[] {
       const files = new Map(Object.entries(this.loaded).map(([key, file]) => [key as Used, file.bytes]));
       // Only what both files say together: the others are not here, nor is the picture.
@@ -39,6 +46,10 @@ export default defineComponent({
     window.removeEventListener("beforeunload", this.beforeUnload);
   },
   methods: {
+    async connect(): Promise<TabletConnector> {
+      this.usb ??= markRaw(this.demo ? demoTablets() : new (await import("../tablet/webusb")).WebUsbConnector(navigator.usb));
+      return this.usb;
+    },
     beforeUnload(event: BeforeUnloadEvent): void {
       if (this.unsaved) event.preventDefault();
     },
@@ -90,7 +101,7 @@ export default defineComponent({
     </div>
     <div class="wrap-page mt-6 grid grid-cols-1 gap-4">
       <FilesCard :rows="rows" :notes="notes" :hint="$t.layout.filesHint" @add="addFiles" @remove="removeFile" />
-      <StartScreenEditor :android="loaded['android.json']?.bytes ?? null" :desktop="loaded['desktop.json']?.bytes ?? null" @change="changed" />
+      <StartScreenEditor :android="loaded['android.json']?.bytes ?? null" :desktop="loaded['desktop.json']?.bytes ?? null" :connector="connector" @change="changed" />
       <section class="card flex flex-wrap items-center gap-4" :aria-label="$t.layout.save">
         <button type="button" class="btn-filled" :disabled="!ready" data-testid="save" @click="save"><AppIcon name="download" />{{ $t.layout.save }}</button>
         <p class="grow basis-60 text-on-surface-variant">{{ $t.layout.saveHint }}
