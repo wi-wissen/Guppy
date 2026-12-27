@@ -23,21 +23,30 @@ import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.config.Problem
 import io.github.wi_wissen.goldfish.devicetest.TestItem
+import io.github.wi_wissen.goldfish.look.AppIcons
+import io.github.wi_wissen.goldfish.look.letterPicture
 import io.github.wi_wissen.goldfish.server.Peer
 import io.github.wi_wissen.goldfish.server.ServerException
 import io.github.wi_wissen.goldfish.server.text
 import io.github.wi_wissen.goldfish.store.AdminAuth
+import io.github.wi_wissen.goldfish.store.Arranged
 import io.github.wi_wissen.goldfish.ui.AdminActions
 import io.github.wi_wissen.goldfish.ui.AdminScreen
 import io.github.wi_wissen.goldfish.ui.AdminState
 import io.github.wi_wissen.goldfish.ui.AppRow
+import io.github.wi_wissen.goldfish.ui.ArrangeActions
+import io.github.wi_wissen.goldfish.ui.ArrangeScreen
+import io.github.wi_wissen.goldfish.ui.ArrangeState
 import io.github.wi_wissen.goldfish.ui.KioskChoice
 import io.github.wi_wissen.goldfish.ui.LoginMessage
 import io.github.wi_wissen.goldfish.ui.LoginScreen
 import io.github.wi_wissen.goldfish.ui.MissingRight
 import io.github.wi_wissen.goldfish.ui.ServerView
+import io.github.wi_wissen.goldfish.ui.StartTile
+import io.github.wi_wissen.goldfish.ui.beginning
 import io.github.wi_wissen.goldfish.ui.clockTime
 import io.github.wi_wissen.goldfish.ui.dateAndTime
 import io.github.wi_wissen.goldfish.ui.rememberAction
@@ -57,6 +66,11 @@ class AdminActivity : ComponentActivity() {
     private val reload = MutableStateFlow(0)
     private var testing = false
 
+    private val arranging = MutableStateFlow<ArrangeState?>(null)
+
+    /** What is not finished when somebody else takes over the screen. */
+    private var unfinished: HomeLayout? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
@@ -72,7 +86,14 @@ class AdminActivity : ComponentActivity() {
             SchoolTheme {
                 val isOpen by open.collectAsStateWithLifecycle()
                 val current by state.collectAsStateWithLifecycle()
-                if (isOpen) AdminScreen(current, actions) else Login()
+                val arranged by arranging.collectAsStateWithLifecycle()
+                when {
+                    !isOpen -> Login()
+                    else -> {
+                        val held = arranged
+                        if (held == null) AdminScreen(current, actions) else Arrange(held)
+                    }
+                }
             }
         }
     }
@@ -94,8 +115,72 @@ class AdminActivity : ComponentActivity() {
         // The device test and the lock page put another window in front for a moment.
         if (!testing && !isChangingConfigurations) {
             open.value = false
+            // The classroom locks the tablet, or the screen goes off: kept for the next time, but not in force.
+            val layout = unfinished
+            unfinished = null
+            arranging.value = null
+            if (layout != null) graph.scope.launch(Dispatchers.IO) { graph.config.arrange(Arranged.DRAFT, layout) }
             finish()
         }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun Arrange(held: ArrangeState) {
+        val look by graph.look.current.collectAsStateWithLifecycle()
+        val run = rememberAction()
+        fun end(change: () -> Unit) {
+            unfinished = null
+            run {
+                withContext(Dispatchers.IO) {
+                    change()
+                    graph.config.arrange(Arranged.DRAFT, null)
+                }
+                arranging.value = null
+                reload.update { it + 1 }
+            }
+        }
+        ArrangeScreen(
+            held.with(backdrop(look), look.themedIcons),
+            object : ArrangeActions {
+                override fun changed(layout: HomeLayout) {
+                    unfinished = layout
+                }
+
+                override fun done(layout: HomeLayout) = end {
+                    graph.config.arrange(Arranged.IN_FORCE, layout.takeIf { it != graph.config.schoolHome() })
+                    graph.applySettings()
+                }
+
+                override fun discard() = end { }
+
+                override fun backToSchool() = end {
+                    graph.config.arrange(Arranged.IN_FORCE, null)
+                    graph.applySettings()
+                }
+            },
+        )
+    }
+
+    private suspend fun arrangement(): ArrangeState? = withContext(Dispatchers.IO) {
+        val settings = graph.config.settings() ?: return@withContext null
+        val listed = settings.android.apps.map { it.packageName }
+        val maker = AppIcons(applicationContext)
+        val apps = graph.catalog.startApps(listed, only = false).map { StartTile(it.packageName, it.label, maker.of(it.packageName, it.icon)) }
+        val pages = settings.desktop?.bookmarks.orEmpty().map { page ->
+            val host = Uri.parse(page.url).host.orEmpty()
+            StartTile(page.url, page.title, maker.of(host, letterPicture(resources, page.title, host)))
+        }
+        val draft = graph.config.arranged(Arranged.DRAFT)
+        ArrangeState(
+            begun = draft ?: settings.android.home ?: beginning(apps, apps.count { it.id in listed }, pages, graph.catalog.browsers().firstOrNull()),
+            tiles = apps + pages,
+            fixed = listOfNotNull(
+                StartTile(getString(R.string.classroom), R.drawable.ic_tablet).takeIf { graph.teacher.isAvailable },
+                StartTile(getString(R.string.files_title), R.drawable.ic_folder).takeIf { graph.files.services.isNotEmpty() },
+            ),
+            byHand = graph.config.arranged(Arranged.IN_FORCE) != null,
+            isDraft = draft != null,
+        )
     }
 
     @androidx.compose.runtime.Composable
@@ -163,7 +248,7 @@ class AdminActivity : ComponentActivity() {
                     updates.results[app.packageName],
                 )
             },
-            homeWithout = settings?.android?.home?.missing(labels.keys, settings.desktop?.bookmarks.orEmpty().map { it.url }).orEmpty(),
+            homeWithout = graph.config.schoolHome()?.missing(labels.keys, settings?.desktop?.bookmarks.orEmpty().map { it.url }).orEmpty(),
             updating = updates.running,
             selfUpdate = updates.results[packageName],
             kioskEnabled = kiosk?.enabled ?: false,
@@ -224,6 +309,10 @@ class AdminActivity : ComponentActivity() {
 
         override fun checkUpdates() {
             graph.scope.launch { graph.updater.run() }
+        }
+
+        override fun arrange() {
+            lifecycleScope.launch { arranging.value = arrangement() }
         }
 
         override fun startKiosk(packages: Set<String>) {

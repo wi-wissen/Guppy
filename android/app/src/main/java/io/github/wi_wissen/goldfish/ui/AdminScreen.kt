@@ -157,6 +157,7 @@ interface AdminActions {
     suspend fun saveWifi(ssid: String, password: String?, hidden: Boolean): String? = null
     fun checkUpdates() = Unit
     suspend fun saveKiosk(enabled: Boolean, packages: Set<String>): String? = null
+    fun arrange() = Unit
     fun startKiosk(packages: Set<String>) = Unit
     fun stopKiosk() = Unit
     fun setUsbOpen(open: Boolean) = Unit
@@ -420,6 +421,7 @@ private fun AppsPage(state: AdminState, actions: AdminActions) {
         Button(actions::checkUpdates, enabled = !state.updating) {
             Text(stringResource(if (state.updating) R.string.apps_checking else R.string.apps_check))
         }
+        OutlinedButton(actions::arrange) { Text(stringResource(R.string.arrange_title)) }
         if (state.updating) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
     }
     Group {

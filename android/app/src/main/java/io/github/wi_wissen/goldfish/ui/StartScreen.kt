@@ -574,7 +574,7 @@ private val NOTICE = 88.dp
 private const val AWAY = 0.03f
 
 /** Beside "Klassenraum" and "Meine Dateien". */
-private const val DOCK_APPS = 3
+internal const val DOCK_APPS = 3
 
 @Composable
 internal fun Dots(pager: PagerState, ink: Color, veil: Color) = Row(
@@ -591,7 +591,7 @@ internal fun Dots(pager: PagerState, ink: Color, veil: Color) = Row(
 }
 
 /** A veil behind a text without an edge, so that it does not look like a box. Full strength under the text itself. */
-private fun Modifier.softVeil(color: Color): Modifier = if (color.alpha == 0f) this else drawBehind {
+internal fun Modifier.softVeil(color: Color): Modifier = if (color.alpha == 0f) this else drawBehind {
     val blur = 8.dp.toPx()
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color.toArgb()
