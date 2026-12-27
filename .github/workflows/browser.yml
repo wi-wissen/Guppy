@@ -57,7 +57,7 @@ jobs:
         sudo udevadm trigger --name-match=kvm
 
         '
-    - run: ./tmp/a17_boot.sh 'system-images;android-37.0;google_apis;x86_64' 4096 swiftshader_indirect '-feature GLDirectMem'
+    - run: ./tmp/a17_boot.sh 'system-images;android-37.0;google_apis;x86_64' 4096 swiftshader_indirect
   emulator:
     name: App on Android 17
     needs:
@@ -119,7 +119,8 @@ jobs:
         ram-size: 4096M
         disk-size: 8G
         force-avd-creation: true
-        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -feature GLDirectMem
+        emulator-build: '17302827'
+        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
         disable-animations: true
         script: './android/e2e/run.sh || touch "$GUPPY_OUT/failed"
 

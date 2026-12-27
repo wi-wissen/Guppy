@@ -5,6 +5,8 @@ SDK=$ANDROID_HOME; SM=$SDK/cmdline-tools/latest/bin
 export PATH="$SDK/platform-tools:$PATH" ANDROID_AVD_HOME="$HOME/avds"; mkdir -p "$ANDROID_AVD_HOME"
 echo "IMAGE $IMAGE RAM $RAM GPU $GPU; host: $(nproc) cores, $(free -g | awk '/Mem/{print $2}') GB"
 yes | $SM/sdkmanager --licenses >/dev/null 2>&1; $SM/sdkmanager --install emulator platform-tools "$IMAGE" >/dev/null 2>&1 || { echo "cannot install"; exit 0; }
+curl -sSfo /tmp/e.zip https://dl.google.com/android/repository/emulator-linux_x64-17302827.zip || exit 1
+sudo rm -rf "$SDK/emulator"; unzip -q /tmp/e.zip -d "$SDK"; "$SDK/emulator/emulator" -version 2>/dev/null | grep -m1 version
 echo no | $SM/avdmanager create avd --force -n t --package "$IMAGE" --device pixel_tablet 2>&1 | tail -3
 printf 'hw.cpu.ncore=4\nhw.ramSize=%sM\ndisk.dataPartition.size=8G\n' "$RAM" >> "$ANDROID_AVD_HOME/t.avd/config.ini" || exit 1
 $SDK/emulator/emulator -avd t -no-window -gpu "$GPU" -no-snapshot -noaudio -no-boot-anim -camera-back none $MORE > /tmp/emu.log 2>&1 &
