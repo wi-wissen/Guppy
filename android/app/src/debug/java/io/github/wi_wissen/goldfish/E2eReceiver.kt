@@ -59,6 +59,16 @@ class E2eReceiver : BroadcastReceiver() {
                 android.content.ComponentName(graph.context, io.github.wi_wissen.goldfish.admin.AdminReceiver::class.java),
                 intent.getBooleanExtra("closed", true),
             ).toString()
+            "mic" -> {
+                microphone?.release()
+                microphone = null
+                if (!intent.getBooleanExtra("on", true)) return "closed"
+                val size = android.media.AudioRecord.getMinBufferSize(16000, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT)
+                val record = android.media.AudioRecord(android.media.MediaRecorder.AudioSource.MIC, 16000, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, size * 4)
+                microphone = record
+                record.startRecording()
+                return "state ${record.recordingState} (3: recording)"
+            }
             "camera" -> {
                 camera?.close()
                 camera = null
@@ -175,6 +185,7 @@ class E2eReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        private var microphone: android.media.AudioRecord? = null
         private var camera: android.hardware.camera2.CameraDevice? = null
 
         fun prefs(context: Context): SharedPreferences =
