@@ -16,48 +16,35 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -112,54 +99,19 @@ class AppearanceState(
 data class Aids(val fontScale: Float = 1f, val magnification: Boolean = false)
 
 /** Light or dark, colour and wallpaper. Everything applies at once, so the page itself is the preview too. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppearanceScreen(
+fun AppearancePane(
     state: AppearanceState,
-    onClose: () -> Unit,
-    messages: SnackbarHostState = remember { SnackbarHostState() },
     thumbnail: suspend (Picture, Boolean) -> ImageBitmap? = { _, _ -> null },
     setAids: (Aids) -> Unit = {},
     change: ((Choice) -> Choice) -> Unit,
-) {
-    Scaffold(
-        snackbarHost = { SnackbarHost(messages) },
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.look_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMediumEmphasized) },
-                navigationIcon = {
-                    val label = stringResource(R.string.close)
-                    IconButton(onClose, Modifier.semantics { contentDescription = label }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
-                },
-            )
-        },
-    ) { inner ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(inner)) {
-            val options: @Composable () -> Unit = {
-                Styles(state.choice.account.style) { style -> change { it.with(style) } }
-                Colors(state, change)
-                state.aids?.let { Reading(it, setAids) }
-                Pictures(state, thumbnail) { id -> change { it.withWallpaper(id) } }
-                Text(stringResource(state.lasts), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-            }
-            if (maxWidth >= 840.dp) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                    Preview(state.backdrop, Modifier.weight(0.42f).padding(top = 8.dp))
-                    Column(Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 24.dp), Arrangement.spacedBy(20.dp)) { options() }
-                }
-            } else {
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
-                    Arrangement.spacedBy(20.dp),
-                    Alignment.CenterHorizontally,
-                ) {
-                    Preview(state.backdrop, Modifier.widthIn(max = 400.dp))
-                    options()
-                }
-            }
-        }
-    }
+) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp), Alignment.CenterHorizontally) {
+    Preview(state.backdrop, Modifier.widthIn(max = 380.dp))
+    Styles(state.choice.account.style) { style -> change { it.with(style) } }
+    Colors(state, change)
+    state.aids?.let { Reading(it, setAids) }
+    Pictures(state, thumbnail) { id -> change { it.withWallpaper(id) } }
+    Text(stringResource(state.lasts), Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 }
 
 /** A small tablet in the colours of now. */

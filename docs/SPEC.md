@@ -241,7 +241,8 @@ Die Anmeldung verbindet Laufwerke in der laufenden Gastsitzung. Das Konto auf de
 - **Passwort:** bleibt nur im Arbeitsspeicher und wird nach einem Fehler nicht an weiteren Laufwerken probiert.
 - **Abmelden:** wartet laufende Übertragungen ab, trennt die Laufwerke und bietet das Zurücksetzen des Tablets an. Ein Neustart meldet immer ab.
 - **Darstellung:** Hell oder dunkel, Akzentfarbe und Hintergrundbild kommen aus `.goldfish.json` im persönlichen Laufwerk, mit denselben Prüfregeln wie in Goldfish OS. Was es nur auf Android gibt (eigene Hintergründe, freie Farbe, Farbe aus dem Bild), steht daneben in `.guppy.json`. Es gilt zuerst `.guppy.json`, dann `.goldfish.json`, dann `desktop.json` der Schule.
-- **Seite „Darstellung“:** vom Startbildschirm aus. Die Wahl eines Gastes gilt bis zum Zurücksetzen, die eines Lehrertablets bleibt auf dem Gerät.
+- **Einstellungen:** ein Icon unter den Apps öffnet die Seite für alle: Konto, Darstellung, Desktop, Zurücksetzen, Über dieses Tablet und, mit Admin-Passwort, die Geräte-Einrichtung. Im Kiosk fehlt das Icon; dort führt die Marke „Kiosk“ zu Zurücksetzen und Geräte-Einrichtung.
+- **Darstellung:** in den Einstellungen. Die Wahl eines Gastes gilt bis zum Zurücksetzen, die eines Lehrertablets bleibt auf dem Gerät.
 
 ## Desktop-Modus
 
