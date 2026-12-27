@@ -105,6 +105,7 @@ open class HomeActivity : ComponentActivity() {
                 launch(Dispatchers.Default) { graph.look.onAndroidChanged() }
                 launch(Dispatchers.Default) { graph.settingsGuard.close() } // an admin may have opened them
                 graph.stopWaitingForHelp()
+                graph.rights.refresh() // a screen lock may have been set
                 graph.switches.check()
                 // The way back may be so short that the page has never stopped, for example from setting the screen lock.
                 launch { if (graph.reset.status.value is ResetState.Idle && page.value is Page.Start) page.value = load() }
@@ -119,7 +120,7 @@ open class HomeActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.server.teacherPass, graph.switches.missing, graph.icons.version), changes()) { reset, _, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.rights.teacher, graph.server.teacherPass, graph.switches.missing, graph.icons.version), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest {
                         if (graph.state.finished && !isHome && !onMonitor) {
                             graph.showHome()
