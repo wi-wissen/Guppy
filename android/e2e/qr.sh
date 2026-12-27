@@ -25,12 +25,15 @@ except ValueError: print("?")' "$(state)" "$1"; }
 top() { sh_ dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity:' | head -1; }
 on_top() { top | grep -q "$1"; }
 # The app locks USB debugging after the setup and at every start; the hook in the debug build opens it again.
+answers() { [ -n "$(state)" ]; }
+# After a start an answer may come before the lock, and then the connection still breaks: ask whether it is over.
+locked_since_start() { [[ "$(field usb)" == "boot=$(field boot) "* ]]; }
+# reconnect [condition] [seconds]
 reconnect() {
-    answers() { [ -n "$(state)" ]; }
     sleep 12
     local try
     for try in 1 2 3; do
-        if until_ 25 answers; then
+        if until_ "${2:-25}" "${1:-answers}"; then
             timeout 30 adb root >/dev/null 2>&1; sleep 2; timeout 60 adb wait-for-device
             return
         fi
@@ -169,7 +172,7 @@ timeout 60 adb reboot
 sleep 15; timeout 300 adb wait-for-device
 booted() { [ "$(sh_ getprop sys.boot_completed)" = 1 ]; }
 until_ 240 booted
-reconnect
+reconnect locked_since_start 60
 if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
 has "Guppy repaired its rights" "$(field missing_rights)" '^\[\]$'
 helped
