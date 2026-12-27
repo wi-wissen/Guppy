@@ -15,14 +15,14 @@ class ArrangementTest {
     private fun text(node: Node?) = (node as Node.Str).value
     private fun texts(node: Node?) = (node as Node.Arr).items.map(::text)
     private fun names(node: Node?) = (node as Node.Obj).entries.mapValues { (_, name) -> text(name) }
+    private fun entries(node: Node?) = (node as Node.Arr).items.map {
+        if (it is Node.Obj) HomeEntry.Folder(text(it.entries["folder"]), texts(it.entries["items"])) else HomeEntry.Item(text(it))
+    }
     private fun layout(node: Node?) = (node as? Node.Obj)?.entries?.let { home ->
-        HomeLayout(
-            texts(home["dock"]),
-            (home.getValue("grid") as Node.Arr).items.map {
-                if (it is Node.Obj) HomeEntry.Folder(text(it.entries["folder"]), texts(it.entries["items"])) else HomeEntry.Item(text(it))
-            },
-            (home["all_apps"] as Node.Bool).value,
-        )
+        val allApps = (home["all_apps"] as Node.Bool).value
+        val pages = home["pages"] as Node.Arr?
+        if (pages == null) HomeLayout(texts(home["dock"]), entries(home["grid"]), allApps)
+        else HomeLayout(texts(home["dock"]), pages.items.map(::entries), allApps, hasPages = true)
     }
 
     private fun read(json: String) =
