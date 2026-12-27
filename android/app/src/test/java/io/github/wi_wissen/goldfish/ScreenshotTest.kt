@@ -33,6 +33,8 @@ import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.devicetest.TestItem
 import io.github.wi_wissen.goldfish.devicetest.TestResult
 import io.github.wi_wissen.goldfish.devicetest.TestVerdict
+import io.github.wi_wissen.goldfish.drives.DriveProblem
+import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.look.Picture
 import io.github.wi_wissen.goldfish.look.Pictures
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -53,6 +55,7 @@ import io.github.wi_wissen.goldfish.ui.LoginScreen
 import io.github.wi_wissen.goldfish.ui.MissingRight
 import io.github.wi_wissen.goldfish.ui.NewPasswordScreen
 import io.github.wi_wissen.goldfish.ui.RebootNotice
+import io.github.wi_wissen.goldfish.ui.ResetDialog
 import io.github.wi_wissen.goldfish.ui.ServerView
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
 import io.github.wi_wissen.goldfish.ui.ShownScreen
@@ -203,6 +206,32 @@ class ScreenshotTest {
         compose.onNodeWithText("Abbrechen").performClick()
         assertEquals(0, resets)
     }
+
+    private val refused = Unsaved(2, listOf("Aufsatz.odt", "Bild.png", "Messung.csv", "Plakat.pdf"), DriveProblem.UNREACHABLE)
+
+    @Test fun startUnsaved() = shot("start-unsaved") { StartScreen(start.copy(unsaved = refused).here(), StartActions()) }
+
+    @Test fun startWaiting() = shot("start-unsaved-waiting") { StartScreen(start.copy(unsaved = Unsaved(waiting = 3)).here(), StartActions()) }
+
+    @Test fun startLost() = shot("start-unsaved-lost") { StartScreen(start.copy(lost = true, user = null).here(), StartActions()) }
+
+    @Test fun desktopUnsaved() = shot("desktop-unsaved") { DesktopScreen(desktop.copy(unsaved = refused).here(), StartActions()) }
+
+    @Test
+    fun resetSaysWhatIsNotSaved() {
+        shot("reset-unsaved") { ResetDialog(3, {}, {}) }
+        compose.onNodeWithText("3 Dateien sind noch nicht auf dem Netzlaufwerk", substring = true).assertExists()
+    }
+
+    @Test
+    fun saveAgain() {
+        var again = 0
+        compose.setContent { GuppyTheme { StartScreen(start.copy(unsaved = refused), StartActions(saveAgain = { again++ })) } }
+        compose.onNodeWithText("Erneut versuchen").performClick()
+        assertEquals(1, again)
+    }
+
+    @Test fun coverSaving() = shot("cover-saving") { CoverScreen(ResetState.Running(null, 0, 7), saving = true) }
 
     @Test fun cover() = shot("cover") { CoverScreen(ResetState.Running(ResetStepId.STORAGE, 1, 7)) }
 

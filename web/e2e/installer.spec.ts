@@ -21,7 +21,7 @@ const withoutUsb = (page: Page) => page.addInitScript(() => delete (Navigator.pr
 
 test.describe("start page", () => {
   test("has both languages, and links that exist", async ({ page, request, baseURL }) => {
-    for (const path of ["", "de/", "install/", "de/install/", "qr/", "de/qr/"]) {
+    for (const path of ["", "de/", "install/", "de/install/", "qr/", "de/qr/", "start-screen/", "de/start-screen/"]) {
       const seen = watch(page);
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -49,7 +49,7 @@ test.describe("start page", () => {
 
   test("does not scroll sideways on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
-    for (const path of ["de/", "de/install/?demo&delay=5", "de/install/", "de/qr/"]) {
+    for (const path of ["de/", "de/install/?demo&delay=5", "de/install/", "de/qr/", "de/start-screen/"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);

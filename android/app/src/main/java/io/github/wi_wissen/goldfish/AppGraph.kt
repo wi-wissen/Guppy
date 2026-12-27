@@ -3,7 +3,6 @@ package io.github.wi_wissen.goldfish
 import android.Manifest
 import android.app.ActivityManager
 import android.app.ActivityOptions
-import android.app.AppOpsManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -20,6 +19,7 @@ import android.view.Display
 import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
 import io.github.wi_wissen.goldfish.admin.AppSettings
 import io.github.wi_wissen.goldfish.admin.DeviceControl
+import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.admin.SchoolBrowser
@@ -62,9 +62,6 @@ import io.github.wi_wissen.goldfish.store.ConfigEditor
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import io.github.wi_wissen.goldfish.store.SecretBox
-import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.random.Random
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,12 +69,18 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.random.Random
 
 /** Builds the parts of the app once per process and connects them. */
 class AppGraph(
@@ -154,10 +157,9 @@ class AppGraph(
 
     /** What one person needs for reading does not stay for the next. */
     fun resetAids() {
-        if (!control.canSetAids) return
         try {
-            if (control.fontScale != 1f) control.setFontScale(1f)
-            if (control.isMagnificationOn) control.setMagnification(false)
+            if (control.fontScale != 1f && (control.canSetAids || control.holds(OwnRight.SETTINGS))) control.setFontScale(1f)
+            if (control.canSetAids && control.isMagnificationOn) control.setMagnification(false)
         } catch (e: RuntimeException) {
             Log.w(TAG, "aids not reset: ${e.javaClass.simpleName}")
         }
@@ -200,15 +202,15 @@ class AppGraph(
         runner = ResetRunner(resetSteps.all()),
         bootCount = ::bootCount,
         prepare = {
+            // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
+            showHome() // covers everything, then there is time for the last files
+            files.leave()
             browser.showListed()
-            files.end()
             look.forget()
             resetAids()
             controls.forget()
             desktop.choose(null)
             kiosk.forgetOpened()
-            // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
-            showHome()
         },
         afterwards = {
             newSession.value = true
@@ -353,12 +355,32 @@ class AppGraph(
     }
 
     /**
-     * The setup with a QR code has a store of its own. ADB gives two of the rights, so this way they may be
-     * missing: no screen pictures and no remote control then.
+     * The setup with a QR code has a store of its own. Guppy gives itself what it can ([OwnRight]), a person switches
+     * the accessibility service on. What is missing then does not stop the setup, except the access to all files.
      */
     fun qrSetup(sealed: String): QrSetupFlow {
         val finisher = SetupFinisher(qrStore, config, state, { rights().copy(projectMedia = true, secureSettings = true) })
-        return QrSetupFlow(sealed, qrStore, finisher, Environment::isExternalStorageManager, ::afterQrSetup)
+        return QrSetupFlow(sealed, qrStore, finisher, QrTablet(), ::afterQrSetup)
+    }
+
+    private inner class QrTablet : QrSetupFlow.Tablet {
+        override fun grantOwnRights() {
+            policies.grantOwnRights()
+        }
+
+        override val hasAllFiles get() = control.holds(OwnRight.FILES)
+        override val helps get() = GuppyAccessibilityService.instance.value != null
+    }
+
+    private var waitingForHelp: Job? = null
+
+    /** An admin is on Android's page for the accessibility service: back to the start screen as soon as it runs. */
+    fun returnWhenHelpIsOn() {
+        waitingForHelp?.cancel()
+        waitingForHelp = scope.launch {
+            withTimeoutOrNull(SettingsGuard.OPEN_MINUTES * 60_000L) { GuppyAccessibilityService.instance.first { it != null } } ?: return@launch
+            showHome()
+        }
     }
 
     /**
@@ -393,6 +415,11 @@ class AppGraph(
         started.set(false)
     }
 
+    /** Somebody is back without having switched it on: later the start screen must not jump to the front. */
+    fun stopWaitingForHelp() {
+        waitingForHelp?.cancel()
+    }
+
     private fun setSetupOpen(open: Boolean) {
         val wanted = if (open) {
             PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
@@ -409,15 +436,10 @@ class AppGraph(
     }
 
     fun rights(): SetupRights {
-        val ops = context.getSystemService(AppOpsManager::class.java)
         return SetupRights(
             deviceOwner = control.isDeviceOwner,
-            projectMedia = ops.unsafeCheckOpNoThrow(
-                "android:project_media",
-                android.os.Process.myUid(),
-                context.packageName,
-            ) == AppOpsManager.MODE_ALLOWED,
-            allFiles = Environment.isExternalStorageManager(),
+            projectMedia = control.holds(OwnRight.PICTURE),
+            allFiles = control.holds(OwnRight.FILES),
             secureSettings = context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) ==
                 PackageManager.PERMISSION_GRANTED,
         )
@@ -435,7 +457,12 @@ class AppGraph(
         // The lock page and the cover belong on every screen. Usually the accessibility service puts them there, see
         // ClassroomOverlay.
         val covers = kiosk.screen.value.held || reset.status.value !is ResetState.Idle
-        if (covers && GuppyAccessibilityService.instance.value == null) desktop.showOnMonitor()
+        if (covers && GuppyAccessibilityService.instance.value == null) desktop.showOnMonitor(cover = true)
+    }
+
+    /** Returns when neither a lock page nor a reset covers the screens any more. */
+    suspend fun uncovered() {
+        combine(kiosk.screen, reset.status) { screen, status -> screen.held || screen.covered || status !is ResetState.Idle }.first { !it }
     }
 
     /** For some minutes. If the same apps are allowed already, nobody is taken out of what they are doing. */

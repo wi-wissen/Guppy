@@ -13,6 +13,7 @@ import os
 import pathlib
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -20,11 +21,15 @@ import threading
 import time
 import urllib.parse
 
+import tablet
+
 APP = "io.github.wi_wissen.goldfish"
 PORT = 8765
 USER, PASSWORD = "mia", "drive-password"
 ROOT = pathlib.Path(tempfile.mkdtemp(prefix="guppy-dav-"))
 signed_in = 0
+away = False        # connections break while a file is sent
+slow = 0            # seconds until a file is taken
 root = "0:"
 
 
@@ -59,7 +64,11 @@ class Dav(http.server.BaseHTTPRequestHandler):
             return self.answer(401, WWW_Authenticate='Basic realm="e2e"')
         signed_in += 1
         path = self.path_of(self.path)
+        if self.command == "PUT" and away:
+            self.close_connection = True
+            return self.connection.shutdown(socket.SHUT_RDWR)
         if self.command == "PUT":
+            time.sleep(slow)
             if self.headers.get("If-None-Match") == "*" and path.exists():
                 return self.answer(412)
             match = self.headers.get("If-Match")
@@ -196,7 +205,65 @@ if check("sign-in", answer == "ok", answer):
     answer = hook("sign_in", f"--es user {USER} --es password {PASSWORD}")
     text = shell(f"content read --uri '{document('Aufsatz.txt')}'")
     check("the old address stays closed after the next sign-in", answer == "ok" and "vom Tablet" not in text, answer + text)
-    hook("sign_out")
-    left = shell(f"grep -rl 'vom Tablet\\|{PASSWORD}' /data/data/{APP} /data/user_de/0/{APP} /sdcard 2>/dev/null")
+    # A drive that is away, slow and back again.
+    essay = ROOT / "Aufsatz.txt"
+    root = (re.search(r"document_id=([^,\s]*)", shell(ROADS)) or [None, "0:"])[1]
+
+    def write(text):
+        shell(f"echo '{text}' | content write --uri '{document('Aufsatz.txt')}'")
+
+    def says(*words):
+        return tablet.sees(*words, seconds=30)
+
+    def unsaved(wanted, seconds=40):
+        return until(lambda: hook("unsaved") == wanted, seconds)
+
+    shell("input keyevent HOME")
+    away = True
+    write("im Funkloch")
+    check("a file the drive did not take is known", unsaved("0 [Aufsatz.txt] UNREACHABLE lost=false"), hook("unsaved"))
+    text = shell(f"content read --uri '{document('Aufsatz.txt')}'")
+    check("and is not lost", text == "im Funkloch\n" and essay.read_text() == "vom Tablet\n", text)
+    check("the start screen names it", says("Try again", "Erneut versuchen") and says("Aufsatz.txt"), tablet.said())
+    tablet.shot("06-files-not-saved")
+    answer = hook("sign_out")
+    check("no sign-out that loses it", answer == "busy", answer)
+    away, slow = False, 6
+    again = "Try again" if tablet.find("Try again") else "Erneut versuchen"
+    tablet.tap(again)
+    check("sent again to a slow drive", unsaved("1 [] null lost=false", 5), hook("unsaved"))
+    check("and stored", unsaved("0 [] null lost=false") and essay.read_text() == "im Funkloch\n", essay.read_text())
+    check("the sign is gone", until(lambda: tablet.find("Meine Dateien", "My files") and not tablet.find(again), 20), tablet.said())
+
+    def reset():
+        """Seconds until the tablet is ready, and whether nobody saw anything but the cover meanwhile."""
+        start = time.monotonic()
+        hook("reset")
+        time.sleep(1.5)
+        covered = tablet.on_top("HomeActivity")
+        until(tablet.reset_done, 120)
+        return time.monotonic() - start, covered
+
+    write("kurz vor dem Reset")
+    took, covered = reset()
+    check("a reset waits for a slow drive", essay.read_text() == "kurz vor dem Reset\n" and hook("unsaved") == "0 [] null lost=false",
+          f"{took:.0f} s {essay.read_text()} {hook('unsaved')}")
+    check("behind the cover", covered)
+    slow = 0
+    answer = hook("sign_in", f"--es user {USER} --es password {PASSWORD}")
+    root = (re.search(r"document_id=([^,\s]*)", shell(ROADS)) or [None, "0:"])[1]
+    slow = 90
+    write("zu lange")
+    took, covered = reset()
+    check("but not for ever", answer == "ok" and 30 <= took < 75, f"{answer} {took:.0f} s")
+    check("the next one is told, without a name", hook("unsaved") == "0 [] null lost=true", hook("unsaved"))
+    check("the sign-in is offered", until(lambda: tablet.on_top("FilesActivity"), 30))
+    time.sleep(5)  # the page counts as seen
+    shell("input keyevent HOME")
+    check("on the start screen", says("Got it", "Verstanden") and not tablet.find("Aufsatz.txt"), tablet.said())
+    tablet.shot("06-files-lost")
+    tablet.tap("Got it" if tablet.find("Got it") else "Verstanden")
+    check("until it was read", hook("unsaved") == "0 [] null lost=false", hook("unsaved"))
+    left = shell(f"grep -rl 'vom Tablet\\|im Funkloch\\|kurz vor dem\\|zu lange\\|{PASSWORD}' /data/data/{APP} /data/user_de/0/{APP} /sdcard 2>/dev/null")
     check("nothing of it is left on the tablet", left.strip() == "", left)
 shutil.rmtree(ROOT)

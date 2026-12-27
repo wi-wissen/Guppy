@@ -81,6 +81,7 @@ class AdminActivity : ComponentActivity() {
         // Before anything is drawn. FLAG_SECURE is no way: on Android 16 every later recording stays black.
         graph.pupil.setPrivate(true)
         graph.adminInFront = true
+        graph.stopWaitingForHelp()
         // Back from the test of the lock page, in which the start screen has closed them.
         if (open.value) graph.scope.launch { graph.settingsGuard.open() }
         super.onStart()
@@ -173,6 +174,7 @@ class AdminActivity : ComponentActivity() {
             rules = RULES.map { (key, text) -> text to graph.policies.isActive(key) },
             recovery = graph.policies.factoryResetProtection,
             settingsGaps = graph.settingsGaps().takeUnless { settings?.device?.role == DeviceRole.TEACHER },
+            unsaved = graph.files.uploads.unsaved.value.count,
             usbOpen = graph.policies.usbOpen,
             lastReset = report?.let { done ->
                 val failures = done.steps.filterNot { it.ok }.joinToString { "${it.step.name} (${it.failures.joinToString()})" }
@@ -264,6 +266,8 @@ class AdminActivity : ComponentActivity() {
 
         /** Opens the page of Android on which the admin can give the right. */
         override fun askRight(right: MissingRight) {
+            graph.openSettingsForAdmin()
+            if (right == MissingRight.INPUT) graph.returnWhenHelpIsOn()
             startActivity(
                 when (right) {
                     MissingRight.FILES -> Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", packageName, null))

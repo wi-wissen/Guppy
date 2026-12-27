@@ -39,4 +39,5 @@
     <string name="settings_desktop_text">With a keyboard, a mouse or a monitor the tablet works like a small computer. The start menu leads back to the tablet view.</string>
     <string name="settings_reset">Delete everything on this tablet</string>
     <string name="settings_about">About this tablet</string>
+    <string name="qr_help_text">%1$s is almost ready. With this switch the teacher can watch and help on the tablet. The tablet always shows when someone is watching.</string>
 </resources>

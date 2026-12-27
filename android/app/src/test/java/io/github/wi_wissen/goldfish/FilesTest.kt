@@ -24,7 +24,9 @@ import io.github.wi_wissen.goldfish.drives.DrivePath
 import io.github.wi_wissen.goldfish.drives.DriveProblem
 import io.github.wi_wissen.goldfish.files.DriveDocumentsProvider
 import io.github.wi_wissen.goldfish.files.SignInAnswer
+import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.files.Uploads
+import io.github.wi_wissen.goldfish.files.settled
 import io.github.wi_wissen.goldfish.ui.FileRow
 import io.github.wi_wissen.goldfish.ui.FolderActions
 import io.github.wi_wissen.goldfish.ui.FolderScreen
@@ -351,6 +353,14 @@ class FilesTest {
         closeArrives()
         assertTrue(runBlocking { graph.files.uploads.awaitAll(5_000) })
         assertEquals("the person is told", listOf("Aufsatz.txt"), notices())
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        val page = CoroutineScope(Dispatchers.Default).launch { graph.files.uploads.unsaved.settled().collect {} }
+        until("the page is open") { graph.files.uploads.isShown }
+        graph.files.uploads.retry()
+        until("refused again") { unsaved.failed.isNotEmpty() }
+        assertTrue(runBlocking { graph.files.uploads.awaitAll(5_000) })
+        assertEquals("the page says it", emptyList<String>(), notices())
+        runBlocking { page.cancelAndJoin() }
         val gate = CountDownLatch(1)
         app.server.beforeWrite = { gate.await(); throw DriveException(DriveProblem.CLOSED) }
         save("zu spät")
@@ -362,6 +372,102 @@ class FilesTest {
         assertEquals("and none comes later", emptyList<String>(), notices())
     }
 
+    private fun until(what: String, condition: () -> Boolean) {
+        val end = System.nanoTime() + 10_000_000_000
+        while (!condition()) { assertTrue(what, System.nanoTime() < end); Thread.sleep(10) }
+    }
+
+    private val unsaved get() = graph.files.uploads.unsaved.value
+
+    private fun read(path: String) =
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(provider.openDocument(id(path), "r", null)).use { it.readBytes().decodeToString() }
+
+    @Test
+    fun `a file the drive did not take is kept, shown and sent again`() {
+        setUp()
+        assertNull(signIn())
+        app.server.beforeWrite = { throw DriveException(DriveProblem.UNREACHABLE) }
+        save("eins")
+        closeArrives()
+        until("refused") { unsaved.failed.isNotEmpty() }
+        assertEquals(Unsaved(0, listOf("Aufsatz.txt"), DriveProblem.UNREACHABLE), unsaved)
+        assertEquals("the app sees what it saved", "eins", read("Aufsatz.txt"))
+        assertTrue("no sign-out that loses it", !runBlocking { graph.files.signOut() })
+        assertEquals("mia", graph.files.session.value?.user)
+
+        val gate = CountDownLatch(1)
+        app.server.beforeWrite = { gate.await() } // back, but slow
+        graph.files.uploads.retry()
+        assertEquals(Unsaved(waiting = 1), unsaved)
+        gate.countDown()
+        until("stored") { unsaved == Unsaved() }
+        assertEquals("eins", app.server.files["$own/Aufsatz.txt"]!!.decodeToString())
+        assertTrue("no copy", "$own/Aufsatz (2).txt" !in app.server.files)
+
+        app.server.beforeWrite = { throw DriveException(DriveProblem.UNREACHABLE) }
+        save("zwei")
+        closeArrives()
+        until("refused again") { unsaved.failed.isNotEmpty() }
+        app.server.beforeWrite = {}
+        save("drei") // newer than what waits
+        closeArrives()
+        until("the newer one replaces it") { unsaved == Unsaved() }
+        assertEquals("drei", app.server.files["$own/Aufsatz.txt"]!!.decodeToString())
+        assertTrue("nothing is left on the tablet", File(app.noBackupFilesDir, "drives").walk().none { it.isFile })
+        assertTrue(runBlocking { graph.files.signOut() })
+        assertTrue(!graph.files.uploads.lost.value)
+    }
+
+    @Test
+    fun `a page that was closed keeps what it could not store`() {
+        setUp()
+        assertNull(signIn())
+        val session = graph.files.session.value!!
+        app.server.beforeWrite = { throw DriveException(DriveProblem.FULL) }
+        fun add(name: String, unseen: Boolean) = assertThrows(DriveException::class.java) {
+            graph.files.uploads.add(session, "0", DrivePath.ROOT, name, { unseen }) { it.writeText("x") }
+        }
+        add("gesehen.txt", unseen = false)
+        assertEquals("the page says it itself", Unsaved(), unsaved)
+        add("Bild.png", unseen = true)
+        assertEquals(listOf("Bild.png"), unsaved.failed)
+        app.server.beforeWrite = {}
+        graph.files.uploads.retry()
+        until("stored") { unsaved == Unsaved() }
+        assertEquals("x", app.server.files["$own/Bild.png"]!!.decodeToString())
+    }
+
+    @Test
+    fun `a reset gives waiting files one more chance and then goes on`() {
+        setUp()
+        assertNull(signIn())
+        app.server.beforeWrite = { throw DriveException(DriveProblem.UNREACHABLE) }
+        save("eins")
+        closeArrives()
+        until("refused") { unsaved.failed.isNotEmpty() }
+        app.server.beforeWrite = {}
+        runBlocking { graph.files.leave() }
+        assertEquals("eins", app.server.files["$own/Aufsatz.txt"]!!.decodeToString())
+        assertNull(graph.files.session.value)
+        assertTrue("nothing was lost", !graph.files.uploads.lost.value)
+
+        assertNull(signIn())
+        val never = CountDownLatch(1)
+        app.server.beforeWrite = { never.await() }
+        graph.files.waitMs = 300
+        save("zu spät")
+        closeArrives()
+        until("on its way") { unsaved.waiting == 1 }
+        runBlocking { graph.files.leave() }
+        assertNull(graph.files.session.value)
+        assertTrue("the next start screen says it", graph.files.uploads.lost.value)
+        assertEquals("without a name", Unsaved(), unsaved)
+        assertNull(signIn())
+        never.countDown()
+        Thread.sleep(200)
+        assertEquals("nor to the next person", Unsaved(), unsaved)
+    }
+
     @Test
     fun `what a crash left behind`() {
         shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -370,7 +476,13 @@ class FilesTest {
         val uploads = Uploads(app, graph.files, dir, graph.scope)
         leave("4")
         uploads.clearLeftovers(5)
-        assertEquals("another person sits there after a restart", emptyList<String>(), notices())
+        assertTrue("only opened, perhaps never changed", !uploads.lost.value)
+        File(dir, "4/x.saved").apply { parentFile!!.mkdirs() }.writeText("geheim")
+        uploads.clearLeftovers(5)
+        assertTrue("the start screen says it after a restart", uploads.lost.value)
+        assertEquals("another person sits there, perhaps in some app", emptyList<String>(), notices())
+        uploads.lostSeen()
+        assertTrue(!uploads.lost.value)
         leave("5")
         uploads.clearLeftovers(5)
         assertEquals(listOf(app.getString(R.string.files_lost)), notices())
@@ -441,6 +553,13 @@ class FilesTest {
     @Test fun folder() = shot("files-folder") {
         FolderScreen(
             FolderState("Eigene Dateien", "mia.muster", listOf(FileRow("a", "Physik", true, "18.12.2026, 10:12"), FileRow("b", "Aufsatz.odt", false, "24 kB · 20.12.2026, 09:30"), FileRow("c", "Plakat.pdf", false, "1,8 MB · 21.12.2026, 11:05"))),
+            object : FolderActions {},
+        )
+    }
+
+    @Test fun folderUnsaved() = shot("files-unsaved") {
+        FolderScreen(
+            FolderState("Eigene Dateien", "mia.muster", listOf(FileRow("b", "Aufsatz.odt", false, "24 kB · 20.12.2026, 09:30")), unsaved = Unsaved(1, listOf("Aufsatz.odt"), DriveProblem.UNREACHABLE)),
             object : FolderActions {},
         )
     }
