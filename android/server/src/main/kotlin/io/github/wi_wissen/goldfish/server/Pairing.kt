@@ -59,6 +59,8 @@ public class ServerState internal constructor(
     internal val etag: String?,
     /** File name to the hash of what was applied last. */
     internal val applied: Map<String, String>,
+    /** The caches the server named last: they still help when it is off itself. */
+    public val caches: List<KnownCache> = emptyList(),
 ) {
     /**
      * The server has an admin password this tablet cannot take over: the one it had before still counts. For a
@@ -68,11 +70,13 @@ public class ServerState internal constructor(
 
     /** After the app has applied [update]. */
     public fun applied(update: SettingsUpdate): ServerState =
-        if (pairing?.fingerprint != update.fingerprint) this else ServerState(pairing, update.etag, update.hashes)
+        if (pairing?.fingerprint != update.fingerprint) this else ServerState(pairing, update.etag, update.hashes, caches)
+
+    public fun withCaches(caches: List<KnownCache>): ServerState = ServerState(pairing, etag, applied, caches)
 
     internal fun with(pairing: Pairing): ServerState =
         // The ETag of another server means nothing; what is applied stays applied.
-        ServerState(pairing, etag.takeIf { pairing.fingerprint == this.pairing?.fingerprint }, applied)
+        ServerState(pairing, etag.takeIf { pairing.fingerprint == this.pairing?.fingerprint }, applied, caches)
 
     public fun toBytes(): ByteArray = jsonOf(
         "version" to 1,
@@ -82,6 +86,7 @@ public class ServerState internal constructor(
         "token" to pairing?.token,
         "etag" to etag,
         "applied" to applied,
+        "caches" to caches.map { mapOf("name" to it.name, "address" to it.address, "fingerprint" to it.fingerprint, "room" to it.room) },
     ).bytes()
 
     override fun toString(): String = "ServerState($pairing)"
@@ -102,6 +107,7 @@ public class ServerState internal constructor(
             return ServerState(
                 Pairing(address, fingerprint, data.text("name").orEmpty(), token), data.text("etag"),
                 applied.orEmpty().keys.mapNotNull { key -> applied?.text(key)?.let { key to it } }.toMap(),
+                data.objects("caches").mapNotNull(SchoolApps::cache),
             )
         }
     }

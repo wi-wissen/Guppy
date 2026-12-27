@@ -293,7 +293,7 @@ public class ServerSync(
         val TOKEN = Regex("[A-Za-z0-9_-]{16,200}")
         val ADDRESS = Regex("[A-Za-z0-9][A-Za-z0-9.:]{0,252}")
 
-        /** What of the server's settings means something on a tablet. "android" is not sent by any server yet. */
+        /** What of the server's settings means something on a tablet. Older servers do not send "android". */
         val DISTRIBUTED = listOf(
             ConfigFile.ADMIN, ConfigFile.NETWORK, ConfigFile.CLASSROOM, ConfigFile.NETDRIVES, ConfigFile.DESKTOP, ConfigFile.ANDROID,
         )

@@ -97,6 +97,9 @@ class HostileServerTest {
         assertTrue(asked > 1)
         val before = asked
         assertEquals(ServerProblem.UNREACHABLE, problem { SchoolAccount(state().pairing!!, Connections(none)).signIn("a", "b".toCharArray()) })
+        val apps = SchoolApps(state().pairing!!, Connections(none)) { emptyList() }
+        assertEquals(ServerProblem.UNREACHABLE, problem { apps.caches() })
+        assertEquals(emptyList<AppCache>(), apps.reach(listOf(KnownCache("x-1", ADDRESS, "0".repeat(64), "x")), "x"))
         assertTrue(asked > before)
         assertEquals(emptyList<String>(), requests)
     }
