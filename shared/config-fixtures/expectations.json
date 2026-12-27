@@ -1553,8 +1553,8 @@
         {
           "line": 33,
           "code": "unknown_key",
-          "en": "unknown key \"name\" (allowed: package, source, signer).",
-          "de": "unbekannter Schlüssel \"name\" (erlaubt: package, source, signer)."
+          "en": "unknown key \"name\" (allowed: package, source, signer, settings).",
+          "de": "unbekannter Schlüssel \"name\" (erlaubt: package, source, signer, settings)."
         },
         {
           "line": 31,
@@ -2031,6 +2031,107 @@
         }
       ],
       "goldfish": "stricter"
+    },
+    {
+      "file": "valid/android-brave.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-settings.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 9,
+          "code": "type",
+          "en": "\"Fraction\" must be true, false, a whole number, a text or a list of texts.",
+          "de": "\"Fraction\" muss true, false, eine ganze Zahl, ein Text oder eine Liste von Texten sein."
+        },
+        {
+          "line": 10,
+          "code": "type",
+          "en": "\"Exponent\" must be true, false, a whole number, a text or a list of texts.",
+          "de": "\"Exponent\" muss true, false, eine ganze Zahl, ein Text oder eine Liste von Texten sein."
+        },
+        {
+          "line": 11,
+          "code": "type",
+          "en": "\"TooLarge\" must be true, false, a whole number, a text or a list of texts.",
+          "de": "\"TooLarge\" muss true, false, eine ganze Zahl, ein Text oder eine Liste von Texten sein."
+        },
+        {
+          "line": 12,
+          "code": "type",
+          "en": "\"Nothing\" must be true, false, a whole number, a text or a list of texts.",
+          "de": "\"Nothing\" muss true, false, eine ganze Zahl, ein Text oder eine Liste von Texten sein."
+        },
+        {
+          "line": 13,
+          "code": "type",
+          "en": "\"Nested\" must be true, false, a whole number, a text or a list of texts.",
+          "de": "\"Nested\" muss true, false, eine ganze Zahl, ein Text oder eine Liste von Texten sein."
+        },
+        {
+          "line": 14,
+          "code": "type",
+          "en": "\"1\" must be a text in quotation marks.",
+          "de": "\"1\" muss ein Text in Anführungszeichen sein."
+        },
+        {
+          "line": 22,
+          "code": "type",
+          "en": "\"settings\" must be an object { ... }.",
+          "de": "\"settings\" muss ein Objekt { ... } sein."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-settings-limits.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 2,
+          "code": "value",
+          "en": "\"settings\" are for apps of the school, not for parts of Android.",
+          "de": "\"settings\" sind für Apps der Schule, nicht für Teile von Android."
+        },
+        {
+          "line": 3,
+          "code": "value",
+          "en": "an app can have at most 100 settings.",
+          "de": "eine App kann höchstens 100 Einstellungen haben."
+        },
+        {
+          "line": 4,
+          "code": "value",
+          "en": "\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn…\" is too long: at most 200 characters for the name, 10000 for a text and 1000 entries in a list.",
+          "de": "\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn…\" ist zu lang: höchstens 200 Zeichen für den Namen, 10000 für einen Text und 1000 Einträge in einer Liste."
+        },
+        {
+          "line": 5,
+          "code": "value",
+          "en": "\"T\" is too long: at most 200 characters for the name, 10000 for a text and 1000 entries in a list.",
+          "de": "\"T\" ist zu lang: höchstens 200 Zeichen für den Namen, 10000 für einen Text und 1000 Einträge in einer Liste."
+        },
+        {
+          "line": 6,
+          "code": "value",
+          "en": "\"L\" is too long: at most 200 characters for the name, 10000 for a text and 1000 entries in a list.",
+          "de": "\"L\" ist zu lang: höchstens 200 Zeichen für den Namen, 10000 für einen Text und 1000 Einträge in einer Liste."
+        },
+        {
+          "line": 7,
+          "code": "value",
+          "en": "\"\" is too long: at most 200 characters for the name, 10000 for a text and 1000 entries in a list.",
+          "de": "\"\" ist zu lang: höchstens 200 Zeichen für den Namen, 10000 für einen Text und 1000 Einträge in einer Liste."
+        }
+      ],
+      "goldfish": "none"
     }
   ],
   "packages": [
