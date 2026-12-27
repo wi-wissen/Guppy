@@ -47,5 +47,27 @@ if [ "$ROLE" = teacher ]; then
     # Are the two halves of the edge two things? What a swipe from the top edge of a teacher's tablet opens.
     for x in 400 2200; do sh_ input swipe $x 2 $x 900 400; sleep 2; shot "swipe-$x"; sh_ cmd statusbar collapse; sleep 1; done
 fi
+m() { sh_ am broadcast -n $APP/.E2eMarksReceiver --es do "$1" "${@:2}" | grep -oE 'data=.*' | cut -c1-900; }
+if [ "$ROLE" = pupil ]; then
+    say "own signs beside the clock"
+    sh_ input keyevent HOME; sleep 2; m show; sleep 1; shot marks-home; m show --ez pill false >/dev/null; sleep 1; shot marks-home-grey
+    m show >/dev/null; sh_ "$FILES" >/dev/null; sleep 4; m measure; shot marks-app-light
+    do_ choose_color --es color e62d42 >/dev/null; sh_ am broadcast -n $APP/.E2eNightReceiver >/dev/null 2>&1
+    sh_ am start -n com.android.chrome/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d 'data:text/html,<body style=background:black>' >/dev/null; sleep 6; m measure; shot marks-chrome
+    say "full screen: the lock page hides the bars"
+    do_ lock >/dev/null; sleep 4; m measure; shot marks-full; m show; do_ unlock >/dev/null; sleep 3; m measure
+    say "an app that hides the bars: the camera"
+    sh_ am start -a android.media.action.STILL_IMAGE_CAMERA >/dev/null; sleep 8; m measure; shot marks-camera; sh_ input keyevent HOME; sleep 2
+    say "only certain apps"
+    do_ kiosk --es package com.android.chrome --ei minutes 5 >/dev/null; sleep 6; m measure; shot marks-kiosk; do_ kiosk_end >/dev/null; sleep 3
+    for cut in tall corner; do
+        sh_ cmd overlay enable-exclusive --category "com.android.internal.display.cutout.emulation.$cut"; sleep 5; sh_ input keyevent HOME; sleep 2; say "cutout $cut"; m show; sleep 1; shot "marks-$cut"
+        sh_ cmd window user-rotation lock 1; sleep 5; m measure; m show; sleep 1; shot "marks-$cut-turned"; sh_ cmd window user-rotation lock 0; sleep 4
+    done
+    sh_ cmd overlay disable com.android.internal.display.cutout.emulation.corner; sleep 4
+    say "touch goes through, and a clean picture"
+    sh_ input keyevent HOME; sleep 1; m show >/dev/null; m hide; shot marks-gone
+    say "after a crash of Guppy"; m show >/dev/null; sh_ "kill -9 \$(pidof $APP)"; sleep 15; m measure; shot marks-crash
+fi
 sh_ dumpsys notification --noredact | grep -E 'guppy-[12]' | head -4
 exit 0
