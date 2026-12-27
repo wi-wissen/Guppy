@@ -204,7 +204,9 @@ jobs:
       - run: ./gradlew --continue lintDebug test -x :config:test -x :drives:test
         working-directory: android
       # They are compiled against a JDK, so neither the compiler nor lint sees what the oldest Android does not have.
-      - run: ../scripts/check-android-api.py 30 {classroom,config,drives,server}/build/classes/kotlin/main
+      - run: |
+          ./gradlew :classroom:classes :config:classes :drives:classes :server:classes
+          ../scripts/check-android-api.py 30 {classroom,config,drives,server}/build/classes/kotlin/main
         working-directory: android
       # For the emulators: shrunk by R8 like the release, because R8 can remove what is only missing at run time,
       # with the test receiver and a debug signature. The second is the same app with a higher version code.
