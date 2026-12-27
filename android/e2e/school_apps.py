@@ -44,7 +44,10 @@ def start_school():
     school = subprocess.Popen(
         [os.environ.get("GUPPY_PYTHON", sys.executable), str(HERE.parent / "server/src/test/python/school_server.py"), str(GOLDFISH), str(folder),
          "127.0.0.1", "", "", "r12-01"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(web.work / "school.log", "wb"), env=environment)
-    ready = json.loads(school.stdout.readline())
+    line = school.stdout.readline()
+    if not line:
+        print("the school server has ended:\n" + (web.work / "school.log").read_text(errors="replace")[-3000:], flush=True)
+    ready = json.loads(line)
 
 
 def page(command, **more):
