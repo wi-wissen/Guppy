@@ -130,6 +130,7 @@ data class AndroidApp(val packageName: String, val source: AppSource, val signer
 sealed interface AppSource { data object FDroid; data object SchoolServer; data class Https(val url: String) }
 data class Kiosk(val enabled: Boolean, val packages: List<String>)
 data class HomeLayout(val dock: List<String>, val grid: List<HomeEntry>, val allApps: Boolean)
+//   items: everything in it as one list, dock first, folders at their place
 sealed interface HomeEntry { data class Item(val item: String); data class Folder(val name: String, val items: List<String>) }
 data class AppSet(val name: String, val items: List<String>)
 //   an item is a package name or, with "://", the address of a bookmark: compare with WebAddress.key(url)
