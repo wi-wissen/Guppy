@@ -33,7 +33,7 @@ class Site(http.server.BaseHTTPRequestHandler):
             body += "".join(f'<script src="{u}" onload="fetch(\'/report?{k}=loaded\')" onerror="fetch(\'/report?{k}=blocked\')"></script>' for k, u in AD.items())
         self.send_response(200); self.send_header("Content-Type", "text/html"); self.send_header("Set-Cookie", "pupil=mia; Max-Age=99999"); self.end_headers(); self.wfile.write(body.encode())
 threading.Thread(target=http.server.ThreadingHTTPServer(("0.0.0.0", 8800), Site).serve_forever, daemon=True).start()
-HOST = "http://10.0.2.2:8800"
+HOST = "http://localhost:8800"
 def restrict(package, values):
     say("restrict", package, sh(f"am broadcast -n {APP}/.E2eAppsReceiver --es do restrict --es package {package} --es values {base64.b64encode(json.dumps(values).encode()).decode()}").strip()[-60:])
 def texts(only_enabled=False):
@@ -98,33 +98,40 @@ def fetch(package):
 def middle():
     w, h = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1]); sh(f"input tap {w // 2} {h * 6 // 10}"); time.sleep(5)
 def questions():
-    for _ in range(6):
-        if not tap(r'text="(?i:ok|accept|agree|got it|continue|allow|skip|next|close|start|while using the app|only this time|done|cancel|no thanks)"'): return
+    last = None
+    for _ in range(25):
+        now = texts()[:12]
+        if now != last: say("    asks:", now)
+        last = now
+        if not tap(r' (?:text|content-desc)="(?i:http://|done|finish|ok|accept|agree|got it|continue|allow|skip|next|close|start|while using the app|only this time|done|cancel|no thanks)"'): return
 def quiet(package):
     for p in re.findall(r"(android\.permission\.\S+): granted=false", sh(f"dumpsys package {package}")): sh(f"pm grant {package} {p}")
 def block(package, name, values):
     sh(f"am force-stop {package}"); restrict(package, values); go(package, f"/allowed-{name}", 12); questions(); open_ = go(package, f"/allowed-{name}2", 8)
     got = go(package, f"/blocked-{name}", 8); say(f"  {name}: allowed page opens {open_}, blocked page reaches the server: {got}; shows", texts()[:8]); return got
 def small(package):
-    path, code, size = fetch(package)
+    path, code, size = fetch(package) if package in WEBVIEW else (os.environ["BRAVE_APK"], 0, os.path.getsize(os.environ["BRAVE_APK"])) if package == BRAVE else ("/tmp/c.apk", 0, 0)
+    if package == CHROME: adb("pull", sh(f"pm path {CHROME}").split("package:")[1].strip(), path)
     b = subprocess.run([AAPT, "dump", "badging", path], capture_output=True, text=True).stdout
     say(f"\n===== {package} {code}, {size} bytes,", re.findall(r"(?:targetSdkVersion|minSdkVersion):'(\d+)'", b), "permissions:", [p.split(".")[-1] for p in re.findall(r"uses-permission: name='([^']+)'", b)])
-    say("  installs:", adb("install", "-r", path).strip()[-60:]); say("  own managed settings:", keys(package) or "none")
+    say("  installs:", "part of the image" if package == CHROME else adb("install", "-r", path).strip()[-60:]); say("  own managed settings:", len(keys(package))); quiet(package)
+    OWN = package in (BRAVE, CHROME); pre = "" if OWN else "com.android.browser:"
+    if OWN: restrict(package, {"TosDialogBehavior": 2, "IncognitoModeAvailability": 1, "BraveAIChatEnabled": False})
     sh(f"logcat -c; monkey -p {package} -c android.intent.category.LAUNCHER 1"); time.sleep(12); say("  first start:", top(), texts()[:30]); questions(); quiet(package)
-    bad = [f"10.0.2.2:8800/blocked-{n}" for n in ("text", "list", "plain")]
+    bad = [f"localhost:8800/blocked-{n}" for n in ("text", "list", "plain")]
     block(package, "none", {})
     block(package, "text", {"com.android.browser:URLBlocklist": json.dumps(bad)})
     block(package, "list", {"com.android.browser:URLBlocklist": bad})
     block(package, "plain", {"URLBlocklist": json.dumps(bad)})
     # everything blocked but one address
-    sh(f"am force-stop {package}"); restrict(package, {"com.android.browser:URLBlocklist": '["*"]', "com.android.browser:URLAllowlist": '["10.0.2.2:8800/allowed-only"]'})
+    sh(f"am force-stop {package}"); restrict(package, {pre + "URLBlocklist": '["*"]', pre + "URLAllowlist": '["localhost:8800/allowed-only"]'})
     say("  only one address allowed: it opens", go(package, "/allowed-only", 12), "another opens", go(package, "/other", 8)); restrict(package, {}); sh(f"am force-stop {package}")
     ads.clear(); go(package, f"/ads{int(time.time())}", 20); say("  ads as delivered:", dict(ads))
     n = len(hits); go(package, "/upload", 8); middle(); questions(); say("  file dialog:", top(), texts()[:8]); sh("input keyevent BACK"); time.sleep(1)
     before = sh("ls /sdcard/Download"); go(package, "/save", 8); middle(); say("  download asks:", texts()[:10]); questions(); time.sleep(5)
-    say("  download: loaded", "/paper.pdf" in hits[n:], "files", sh("ls /sdcard/Download /sdcard/Android/data/%s/files/Download 2>/dev/null; content query --uri content://media/external/downloads --projection _display_name | tail -3" % package).split())
-    ads.clear(); go(package, "/camera", 8); questions(); time.sleep(4); say("  camera and microphone (http page):", dict(ads))
-    ads.clear(); go(package, "/print", 8); middle(); say("  print from the page:", dict(ads), top()); sh("input keyevent BACK")
+    say("  download: loaded", "/paper.pdf" in hits[n:], "files", sh("ls /sdcard/Download /sdcard/Android/data/%s/files/Download 2>/dev/null; content query --uri content://media/external/downloads --projection _display_name | tail -3; find /sdcard /data/data/%s -name '*paper*' 2>/dev/null | head" % (package, package)).split())
+    ads.clear(); go(package, "/camera", 8); questions(); time.sleep(4); say("  camera and microphone:", dict(ads))
+    ads.clear(); go(package, "/print", 8); middle(); time.sleep(4); say("  print from the page:", dict(ads), top(), texts()[:12]); sh("input keyevent BACK")
     go(package, "/allowed-menu", 8)
     x = sh("uiautomator dump /sdcard/u.xml; cat /sdcard/u.xml"); say("  buttons:", sorted(set(re.findall(r'resource-id="[^"]*:id/([^"]+)"', x)))[:60])
     for p in (r'content-desc="(?i:more options|menu|more)[^"]*"', r'resource-id="[^"]*(?i:more|menu|overflow)[^"]*"'):
@@ -137,7 +144,8 @@ for _ in range(20):
     if "Success" in o: break
     time.sleep(3)
 say("owner", o.strip()[:120]); say(sh("dumpsys webviewupdate | head -30"))
-for p in WEBVIEW:
+adb("reverse", "tcp:8800", "tcp:8800")
+for p in WEBVIEW + [BRAVE, CHROME]:
     try: small(p)
     except Exception as e: say("trial stopped:", repr(e))
 say("END")
