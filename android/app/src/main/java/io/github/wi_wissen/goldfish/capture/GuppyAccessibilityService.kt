@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish.capture
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.view.Display
@@ -14,9 +15,17 @@ import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.desktop.monitors
 import io.github.wi_wissen.goldfish.graph
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Remote control, single pictures of the screen, and the note "Fernansicht aktiv" above every app. It asks for
@@ -27,6 +36,17 @@ class GuppyAccessibilityService : AccessibilityService() {
     private var overlay: ClassroomOverlay? = null
     private val settingsPackage by lazy { graph.catalog.settingsPackage() }
     private var quietUntil = 0L
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** A window has changed. */
+    private val changes = Channel<Unit>(Channel.CONFLATED)
+
+    override fun onCreate() {
+        super.onCreate()
+        scope.launch {
+            for (change in changes) if (graph.settingsGuard.isClosed) closePermissionPage()
+        }
+    }
 
     override fun onServiceConnected() {
         overlay = overlay ?: ClassroomOverlay(this, graph)
@@ -38,15 +58,47 @@ class GuppyAccessibilityService : AccessibilityService() {
      * of the app and, for the pages of the app for permissions, the title is looked at, and nothing is kept.
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        rememberApp(event)
         val guard = graph.settingsGuard
         if (!guard.isClosed) return
         val isSettings = guard.leadsAway && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             event.packageName == settingsPackage
-        if (!isSettings && !showsPermissionPage()) return
-        val now = SystemClock.uptimeMillis()
-        if (now < quietUntil) return
-        quietUntil = now + QUIET_MS // the page reports itself several times while it closes
-        Log.i("Guppy", "led away from ${if (isSettings) "the settings" else "a page for permissions"}")
+        if (!isSettings) {
+            changes.trySend(Unit)
+        } else if (SystemClock.uptimeMillis() >= quietUntil) { // the page reports itself several times while it closes
+            leadAway("the settings")
+        }
+    }
+
+    /** The app whose page came last on each display. In memory only, and nothing but its name. */
+    private val newest = ConcurrentHashMap<Int, String>()
+
+    private fun rememberApp(event: AccessibilityEvent) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        newest[event.displayId] = event.packageName?.toString() ?: return
+    }
+
+    /**
+     * An app from the start screen came last there. Known at once and without a question. Android's own windows do not
+     * count: behind them there may be nothing, and then the monitor would stay empty.
+     */
+    fun showedApp(display: Int): Boolean = newest[display]?.let(graph.catalog::isOffered) == true
+
+    private suspend fun closePermissionPage() {
+        // Without an answer the page may be there, and perhaps nothing changes any more.
+        repeat(TRIES) {
+            delay(maxOf(0, quietUntil - SystemClock.uptimeMillis()))
+            when (Questions.ask { showsPermissionPage() }) {
+                true -> leadAway("a page for permissions")
+                false -> return
+                null -> delay(QUIET_MS)
+            }
+        }
+    }
+
+    private fun leadAway(from: String) {
+        quietUntil = SystemClock.uptimeMillis() + QUIET_MS
+        Log.i("Guppy", "led away from $from")
         performGlobalAction(GLOBAL_ACTION_HOME)
         Toast.makeText(this, R.string.settings_closed, Toast.LENGTH_LONG).show()
     }
@@ -63,39 +115,49 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
-    /** The display somebody is working on: the one with the window in use. */
-    fun displayInUse(): Int {
-        val all = windowsOnAllDisplays
-        for (at in 0 until all.size()) {
-            if (all.valueAt(at).any { it.isFocused }) return all.keyAt(at)
-        }
-        return Display.DEFAULT_DISPLAY
-    }
+    @Volatile
+    private var lastInUse = Display.DEFAULT_DISPLAY
 
-    /** Connected monitors on which something else than this overlay is open, so they do not just repeat the tablet. */
-    fun monitorsWithWindows(): Map<Int, Display> {
+    /** The display somebody is working on: the one with the window in use. Without an answer the one before. */
+    suspend fun displayInUse(): Int = Questions.ask {
+        val all = windowsOnAllDisplays
+        (0 until all.size()).firstOrNull { at -> all.valueAt(at).any { it.isFocused } }?.let(all::keyAt) ?: Display.DEFAULT_DISPLAY
+    }?.also { lastInUse = it } ?: lastInUse
+
+    /**
+     * Connected monitors on which something else than this overlay is open, so they do not just repeat the tablet.
+     * Null: Android does not tell.
+     */
+    suspend fun monitorsWithWindows(): Map<Int, Display>? {
         val monitors = getSystemService(DisplayManager::class.java).monitors()
         if (monitors.isEmpty()) return emptyMap()
-        val all = windowsOnAllDisplays
-        return monitors.associateBy { it.displayId }
-            .filterKeys { id -> all.get(id).orEmpty().any { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY } }
+        return Questions.ask {
+            val all = windowsOnAllDisplays
+            monitors.associateBy { it.displayId }
+                .filterKeys { id -> all.get(id).orEmpty().any { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY } }
+        }
     }
 
-    /** An app somebody has opened there: not this one, and not a start screen Android puts on every monitor. */
-    fun isAppOpenOn(display: Int): Boolean {
+    /**
+     * An app somebody has opened there: not this one, and not a start screen Android puts on every monitor. Null:
+     * Android does not tell.
+     */
+    suspend fun isAppOpenOn(display: Int): Boolean? = Questions.ask(PATIENT_MS) {
         val own = graph.catalog.homeScreens() + packageName
-        return windowsOnAllDisplays.get(display).orEmpty().any { window ->
+        windowsOnAllDisplays.get(display).orEmpty().any { window ->
             window.type == AccessibilityWindowInfo.TYPE_APPLICATION && window.root?.packageName?.toString().let { it != null && it !in own }
         }
     }
 
-    /** The package of the window in use, null if Android does not tell. */
-    fun appInFront(): String? = rootInActiveWindow?.packageName?.toString()
+    /** The package of the window in use, null if Android does not tell. Soon, because the lock page waits for it. */
+    suspend fun appInFront(): String? = Questions.ask(SOON_MS) { rootInActiveWindow?.packageName?.toString() }
 
     override fun onDestroy() {
         current.compareAndSet(this, null)
         overlay?.close()
         overlay = null
+        scope.cancel()
+        injector.close()
         super.onDestroy()
     }
 
@@ -140,6 +202,9 @@ class GuppyAccessibilityService : AccessibilityService() {
     companion object {
         private const val QUIET_MS = 400L
         private const val ANSWER_MS = 3_000L // a picture takes some tenths of a second
+        private const val TRIES = 10
+        private const val SOON_MS = 500L
+        private const val PATIENT_MS = 6_000L // longer than Android itself waits
         private val current = MutableStateFlow<GuppyAccessibilityService?>(null)
 
         /** Not null while Android has the service connected. */

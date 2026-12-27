@@ -83,7 +83,7 @@ class ClassroomScreenTest {
         device(3) { copy(platform = "goldfish", features = Feature.LEGACY, user = "Mia Muster") },
         device(4) { copy(locked = true, blocks = setOf(Block.INTERNET, Block.LOCALSEND)) }, device(5) { copy(mark = Mark.RESTARTED) },
         device(6) { copy(picture = PictureState.OFF) }, device(7) { copy(connection = Connection.CONNECTING, picture = PictureState.STARTING) },
-        device(8) { copy(kiosk = listOf("org.geogebra")) }, device(9) { copy(sign = Sign.DONE, signOrder = 2) },
+        device(8) { copy(features = android - Feature.CONTROL, picture = PictureState.NONE, kiosk = listOf("org.geogebra")) }, device(9) { copy(sign = Sign.DONE, signOrder = 2) },
         device(10) { copy(connection = Connection.GONE, canWake = true, platform = "goldfish", features = Feature.LEGACY) },
     )
     private val room = ClassroomState(

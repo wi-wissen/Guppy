@@ -69,7 +69,7 @@ class ScreenFeed(private val context: Context, private val capture: ScreenCaptur
         GuppyAccessibilityService.instance.value?.injector?.display = Display.DEFAULT_DISPLAY
     }
 
-    private fun monitorInUse(): Int? =
+    private suspend fun monitorInUse(): Int? =
         GuppyAccessibilityService.instance.value?.displayInUse()?.takeIf { it != Display.DEFAULT_DISPLAY }
 
     /** Android records only its own screen without a question, so a monitor comes as single pictures. */

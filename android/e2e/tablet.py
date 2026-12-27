@@ -24,7 +24,7 @@ def say(text):
 
 def check(name, good, detail=""):
     counts[bool(good)] += 1
-    print(f"ok    {name}" if good else f"FAIL  {name}" + (f"\n      {str(detail)[:1500]}" if detail else ""), flush=True)
+    print(f"ok    {name}" if good else f"FAIL  {name}" + (f"\n      {str(detail)[:2500]}" if detail else ""), flush=True)
     return bool(good)
 
 
