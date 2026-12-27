@@ -144,6 +144,7 @@ class ClassroomTest {
             view.scroll(5, 6, 0, 1)
             view.key(0xff1b, true)
             view.key(0xff1b, false)
+            assertEquals("Press(x=100, y=50)", pupil.device.next())
             assertEquals("Tap(x=100, y=50)", pupil.device.next())
             assertEquals("Grüße €😀", (1..8).joinToString("") { pupil.device.next().removePrefix("Text(text=").removeSuffix(")") })
             assertEquals(listOf("ENTER", "Scroll(x=5, y=6, dx=0, dy=1)", "BACK"), List(3) { pupil.device.next().replace(Regex("Key\\(key=([A-Z]+).*"), "$1") })
