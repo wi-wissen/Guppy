@@ -36,6 +36,26 @@
       }
     },
     {
+      "name": "text is no switch",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"themed_icons\": \"true\"}",
+      "look": {}
+    },
+    {
+      "name": "icons as they are",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"themed_icons\": false}",
+      "look": {}
+    },
+    {
+      "name": "icons in the colour",
+      "file": ".guppy.json",
+      "text": "{\"version\": 1, \"themed_icons\": true}",
+      "look": {
+        "themed_icons": true
+      }
+    },
+    {
       "name": "nothing chosen",
       "file": ".guppy.json",
       "text": "{\"version\": 1}",

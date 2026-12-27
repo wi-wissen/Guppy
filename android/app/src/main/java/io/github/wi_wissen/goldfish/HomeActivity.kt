@@ -20,9 +20,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -33,6 +31,8 @@ import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.kiosk.isPinned
+import io.github.wi_wissen.goldfish.look.AppIcon
+import io.github.wi_wissen.goldfish.look.AppIcons
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
@@ -173,7 +173,7 @@ open class HomeActivity : ComponentActivity() {
                     val desktop by graph.desktop.state.collectAsStateWithLifecycle()
                     val look by graph.look.current.collectAsStateWithLifecycle()
                     val backdrop = backdrop(look)
-                    val state = shown.state.copy(desktop = desktop.allowed, backdrop = backdrop)
+                    val state = shown.state.copy(desktop = desktop.allowed, backdrop = backdrop, themedIcons = look.themedIcons)
                     if (onMonitor || desktop.active) {
                         DesktopScreen(state, actions)
                     } else {
@@ -274,7 +274,10 @@ open class HomeActivity : ComponentActivity() {
                 teacher = teacher,
                 time = clockTime(this@HomeActivity),
                 date = longDate(),
-                apps = apps.map { app -> StartTile(app.packageName, app.label, icon(app.packageName) { app.icon.toBitmap(ICON, ICON) }) },
+                apps = apps.map { app ->
+                    val icon = icons.getOrPut(app.packageName) { maker.of(app.packageName, app.icon) }
+                    StartTile(app.packageName, app.label, icon.icon.asImageBitmap(), icon.mark?.asImageBitmap())
+                },
                 bookmarks = if (kiosk != null) emptyList() else settings.desktop?.bookmarks.orEmpty().map { StartTile(it.url, it.title, null) },
                 kiosk = kiosk != null,
                 kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
@@ -289,13 +292,10 @@ open class HomeActivity : ComponentActivity() {
         )
     }
 
-    private val icons = mutableMapOf<String, ImageBitmap>()
-
-    private fun icon(name: String, draw: () -> android.graphics.Bitmap): ImageBitmap =
-        icons.getOrPut(name) { draw().asImageBitmap() }
+    private val maker by lazy { AppIcons(applicationContext) }
+    private val icons = mutableMapOf<String, AppIcon>()
 
     private companion object {
-        const val ICON = 192
         const val REPAIR_MS = 10_000L
         val NOTHING = MutableStateFlow<ShownPicture?>(null)
     }

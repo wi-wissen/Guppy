@@ -50,4 +50,6 @@
     <string name="look_magnify">Magnify by tapping three times</string>
     <string name="look_magnify_text">Tap three times anywhere, then move with two fingers. Tap three times again to go back.</string>
     <string name="look_percent">%1$d %%</string>
+    <string name="look_icons">Icons in this colour</string>
+    <string name="look_icons_text">App icons become line drawings. An app without a drawing keeps its own icon.</string>
 </resources>

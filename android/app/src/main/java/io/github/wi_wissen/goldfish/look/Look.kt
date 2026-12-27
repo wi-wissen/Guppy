@@ -61,6 +61,8 @@ data class Choice(val account: AccountLook = AccountLook(), val guppy: GuppyLook
     /** The accent colour stays as it is on the computers. */
     fun with(color: LookColor) = copy(guppy = guppy.copy(color = color))
 
+    fun withThemedIcons(on: Boolean) = copy(guppy = guppy.copy(themedIcons = on))
+
     fun withWallpaper(id: String) =
         if (id in Wallpapers.OWN) copy(guppy = guppy.copy(wallpaper = id)) else Choice(account.copy(wallpaper = id), guppy.copy(wallpaper = null))
 }
@@ -74,6 +76,7 @@ data class Look(
     val picture: Picture = Picture.Collection(Wallpapers.DEFAULT),
     /** The colour the scheme is computed from, 0xRRGGBB. Null as for [color], or while the picture is still being looked at. */
     val seed: Int? = null,
+    val themedIcons: Boolean = false,
 ) {
     companion object {
         /** First the person, then the school ([appearance], or [own]: its own picture), then the default. */
@@ -84,6 +87,7 @@ data class Look(
                 color = color,
                 picture = choice.wallpaper?.takeIf { it in Wallpapers.IDS }?.let(Picture::Collection) ?: ofSchool(appearance, own),
                 seed = (color as? LookColor.Seed)?.rgb,
+                themedIcons = choice.guppy.themedIcons,
             )
         }
 

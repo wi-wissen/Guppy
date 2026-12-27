@@ -23,6 +23,7 @@ class LookFixturesTest {
     private fun plain(node: Node): Any = when (node) {
         is Node.Str -> node.value
         is Node.Num -> node.value
+        is Node.Bool -> node.value
         else -> error("not expected in the fixtures")
     }
 
@@ -42,6 +43,7 @@ class LookFixturesTest {
             LookColor.Picture -> "color" to "wallpaper"
             is LookColor.Seed -> "color" to "#%06x".format(color.rgb)
         },
+        ("themed_icons" to true).takeIf { look.themedIcons },
     ).toMap()
 
     @Suppress("UNCHECKED_CAST")

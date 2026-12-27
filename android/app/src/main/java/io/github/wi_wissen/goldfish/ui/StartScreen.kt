@@ -77,7 +77,8 @@ import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.look.Backdrop
 
-class StartTile(val id: String, val label: String, val icon: ImageBitmap?)
+/** [mark]: the drawing of the icon in one colour. */
+class StartTile(val id: String, val label: String, val icon: ImageBitmap?, val mark: ImageBitmap? = null)
 
 data class StartState(
     val deviceName: String,
@@ -102,6 +103,7 @@ data class StartState(
     val backdrop: Backdrop? = null,
     /** "Darstellung" can be chosen. */
     val appearance: Boolean = false,
+    val themedIcons: Boolean = false,
 )
 
 class StartActions(
@@ -249,7 +251,7 @@ private fun Tiles(state: StartState, actions: StartActions) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(state.apps, key = { "app " + it.id }) { Tile(it) { actions.openApp(it.id) } }
+            items(state.apps, key = { "app " + it.id }) { Tile(it, state.themedIcons) { actions.openApp(it.id) } }
             if (state.bookmarks.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
@@ -259,14 +261,14 @@ private fun Tiles(state: StartState, actions: StartActions) {
                         style = MaterialTheme.typography.titleMediumEmphasized,
                     )
                 }
-                items(state.bookmarks) { Tile(it) { actions.openPage(it.id) } }
+                items(state.bookmarks) { Tile(it, false) { actions.openPage(it.id) } }
             }
         }
     }
 }
 
 @Composable
-private fun Tile(tile: StartTile, onClick: () -> Unit) {
+private fun Tile(tile: StartTile, themed: Boolean, onClick: () -> Unit) {
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
     // The icon gives way under the finger and springs back.
@@ -280,9 +282,9 @@ private fun Tile(tile: StartTile, onClick: () -> Unit) {
             scaleY = size
         }
         if (tile.icon != null) {
-            Image(tile.icon, null, icon)
+            AppIconView(tile, themed, icon)
         } else {
-            Box(icon.background(MaterialTheme.colorScheme.secondaryContainer, CookieShape()), contentAlignment = Alignment.Center) {
+            Box(icon.background(MaterialTheme.colorScheme.secondaryContainer, IconShape), contentAlignment = Alignment.Center) {
                 Icon(painterResource(R.drawable.ic_web), null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
             }
         }

@@ -50,4 +50,6 @@
     <string name="look_magnify">Vergrößern durch dreimaliges Tippen</string>
     <string name="look_magnify_text">Irgendwo dreimal tippen, dann mit zwei Fingern verschieben. Dreimal tippen führt zurück.</string>
     <string name="look_percent">%1$d %%</string>
+    <string name="look_icons">Icons in der Farbe</string>
+    <string name="look_icons_text">App-Icons werden zu Zeichnungen in dieser Farbe. Wo es keine Zeichnung gibt, bleibt das eigene Icon.</string>
 </resources>

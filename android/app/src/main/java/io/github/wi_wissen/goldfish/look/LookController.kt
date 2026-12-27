@@ -200,6 +200,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
             val next = GuppyLook(
                 wallpaper = if (a.wallpaper == b.wallpaper) there.wallpaper else b.wallpaper,
                 color = if (a.color == b.color) there.color else b.color,
+                themedIcons = if (a.themedIcons == b.themedIcons) there.themedIcons else b.themedIcons,
             )
             if (next == there) null else next.toBytes()
         }

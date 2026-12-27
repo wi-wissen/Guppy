@@ -266,6 +266,7 @@ private fun Colors(state: AppearanceState, change: ((Choice) -> Choice) -> Unit)
         AnimatedVisibility(guppy is LookColor.Seed) {
             FreeColor((guppy as? LookColor.Seed)?.rgb ?: state.look.seed ?: 0) { rgb -> change { it.with(LookColor.Seed(rgb)) } }
         }
+        SwitchRow(stringResource(R.string.look_icons), stringResource(R.string.look_icons_text), state.look.themedIcons) { on -> change { it.withThemedIcons(on) } }
     }
 }
 
@@ -357,18 +358,21 @@ private fun Reading(aids: Aids, set: (Aids) -> Unit) = Section(stringResource(R.
                 steps = FONT_SCALES.size - 2,
                 onValueChangeFinished = { set(aids.copy(fontScale = FONT_SCALES[step.roundToInt()])) },
             )
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(aids.magnification, role = Role.Switch) { set(aids.copy(magnification = it)) },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f).padding(end = 16.dp)) {
-                    Text(stringResource(R.string.look_magnify), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.look_magnify_text), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                }
-                Switch(aids.magnification, null)
-            }
+            SwitchRow(stringResource(R.string.look_magnify), stringResource(R.string.look_magnify_text), aids.magnification) { set(aids.copy(magnification = it)) }
         }
     }
+}
+
+@Composable
+private fun SwitchRow(title: String, text: String, on: Boolean, change: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch, onValueChange = change),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f).padding(end = 16.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    }
+    Switch(on, null)
 }
 
 private class Item(val id: String, val name: String, val picture: Picture)

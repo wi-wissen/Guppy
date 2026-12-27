@@ -105,7 +105,7 @@ private fun DesktopIcon(tile: StartTile, onClick: () -> Unit) {
         Modifier.width(120.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.secondaryContainer, CookieShape()), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.secondaryContainer, IconShape), contentAlignment = Alignment.Center) {
             Icon(painterResource(R.drawable.ic_web), null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
         }
         Text(
@@ -138,7 +138,7 @@ private fun Taskbar(state: StartState, actions: StartActions, onMenu: () -> Unit
                 }
             }
             state.apps.take(state.pinned).forEach { app ->
-                BarItem(app.label, { actions.openApp(app.id) }) { app.icon?.let { Image(it, null, Modifier.size(32.dp)) } }
+                BarItem(app.label, { actions.openApp(app.id) }) { AppIconView(app, state.themedIcons, Modifier.size(32.dp)) }
             }
             Spacer(Modifier.weight(1f))
             state.blocks.sorted().forEach {
@@ -205,7 +205,7 @@ private fun StartMenu(state: StartState, actions: StartActions, modifier: Modifi
                         Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { open(app.id) }.padding(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        app.icon?.let { Image(it, null, Modifier.size(44.dp)) }
+                        AppIconView(app, state.themedIcons, Modifier.size(44.dp))
                         Text(app.label, Modifier.padding(top = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                     }
                 }
