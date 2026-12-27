@@ -2,15 +2,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Prints what the workflow "CI" has to do, as lines for $GITHUB_OUTPUT.
 #
-#   ci-parts.sh EVENT DRAFT [OFTEN [TESTS]]      (in a checkout of the merge commit of a pull request with its first parent)
+#   ci-parts.sh EVENT DRAFT [OFTEN [TESTS [TIMES]]]      (in a checkout of the merge commit of a pull request with its first parent)
 #
 # Only a pull request leaves something out, and only for paths that are known to be harmless: everything else, also a
 # file nobody has thought of, runs all.
 #
-# OFTEN (true or false) and TESTS (names, with spaces or commas) come from a run by hand: every emulator test several
-# times as at night, or only the named ones, five times each. The others run once in any case.
+# The rest comes from a run by hand. OFTEN (true or false): every emulator test several times, as at night. TESTS (names,
+# with spaces or commas): only these, TIMES times each (3 to 5, default 3); the others run once.
 set -euo pipefail
-event=$1 draft=${2:-false} often=${3:-false} tests=${4:-}
+event=$1 draft=${2:-false} often=${3:-false} tests=${4:-} named=${5:-3}
 app=true e2e=true apis='[30, 36]'
 
 if [ "$event" = pull_request ]; then
@@ -30,10 +30,11 @@ for name in "${!night[@]}"; do
   times[$name]=1
   if [ "$event" = schedule ] || [ "$often" = true ]; then times[$name]=${night[$name]}; fi
 done
+[[ "$named" =~ ^[3-5]$ ]] || { echo "3 to 5 times, not \"$named\"" >&2; exit 1; }
 for name in ${tests//,/ }; do
-  # A wrong name must not look like five good runs.
+  # A wrong name must not look like several good runs.
   if [ -z "${night[$name]:-}" ]; then echo "no test \"$name\"; there are: $(printf '%s\n' "${!night[@]}" | sort | xargs)" >&2; exit 1; fi
-  times[$name]=5
+  if [ "$named" -gt "${times[$name]}" ]; then times[$name]=$named; fi
 done
 count() { seq -s, "$1" | sed 's/.*/[&]/'; }
 # The job "pupil" has two tests: it counts as far as the one that runs more often, and leaves out the rest of the other.

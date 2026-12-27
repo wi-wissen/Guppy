@@ -17,14 +17,18 @@ on:
         description: The emulator tests several times, as at night
         type: boolean
         default: false
-      # Before the merge of a big change. What touches the reset, the start screen, the kiosk or the classroom repeats at
-      # least "emulator pupil blocks", besides the tests it changes itself.
+      # Before a merge: the tests the change concerns and those that were red lately.
       tests:
         description: >-
-          Or only these five times, the others once: emulator, pupil, blocks, teacher, finding.
-          Reset, start screen, kiosk or classroom touched: at least "emulator pupil blocks"
+          Or only these several times, the others once: emulator, pupil, blocks, teacher, finding.
+          Name what the change concerns and what was red lately
         type: string
         default: ""
+      times:
+        description: How often the named tests run
+        type: choice
+        options: ["3", "4", "5"]
+        default: "3"
 
 permissions:
   contents: read
@@ -211,7 +215,8 @@ jobs:
           DRAFT: ${{ github.event.pull_request.draft }}
           OFTEN: ${{ inputs.often }}
           TESTS: ${{ inputs.tests }}
-        run: scripts/ci-parts.sh "$EVENT" "$DRAFT" "$OFTEN" "$TESTS" | tee -a "$GITHUB_OUTPUT"
+          TIMES: ${{ inputs.times }}
+        run: scripts/ci-parts.sh "$EVENT" "$DRAFT" "$OFTEN" "$TESTS" "$TIMES" | tee -a "$GITHUB_OUTPUT"
 
   # The emulators wait for this job only, not for the tests of the next one.
   app:
@@ -355,7 +360,7 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           # Once with animations, as on a real tablet: Android shows some of its windows only then.
-          disable-animations: ${{ matrix.try != 5 }}
+          disable-animations: ${{ matrix.try != 3 }}
           # Each line runs in a shell of its own; the second test also runs if the first one fails.
           script: |
             ./android/e2e/run.sh || touch "$GUPPY_OUT/failed"

@@ -93,10 +93,14 @@ class PartsTest(unittest.TestCase):
     def test_by_hand_only_the_named_tests_repeat(self):
         once = {"emulator": 1, "finding": 1, "teacher": 1, "blocks": 1, "pupil": 1}
         self.assertEqual(self.tries("workflow_dispatch", "", "false", ""), once)
-        self.assertEqual(self.tries("workflow_dispatch", "", "false", "emulator pupil blocks"), {**once, "emulator": 5, "pupil": 5, "blocks": 5})
-        self.assertEqual(self.tries("workflow_dispatch", "", "false", "pupil, teacher"), {**once, "pupil": 5, "teacher": 5})
+        self.assertEqual(self.tries("workflow_dispatch", "", "false", "emulator pupil blocks"), {**once, "emulator": 3, "pupil": 3, "blocks": 3})
+        self.assertEqual(self.tries("workflow_dispatch", "", "false", "pupil, teacher", "5"), {**once, "pupil": 5, "teacher": 5})
         self.assertEqual(self.tries("workflow_dispatch", "", "false", "blocks")["pupil"], 1)
-        self.assertEqual(self.tries("workflow_dispatch", "", "true", "finding")["finding"], 5)
+        night = self.tries("schedule", "")
+        self.assertEqual(self.tries("workflow_dispatch", "", "true", "finding emulator", "4"), {**night, "finding": 4})  # never less than at night
+        for times in ("2", "6", "30", "x"):
+            said = subprocess.run([SCRIPT, "workflow_dispatch", "", "false", "pupil", times], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+            self.assertEqual((said.returncode, said.stdout), (1, ""), times)
 
     def test_an_unknown_name_is_refused(self):
         said = subprocess.run([SCRIPT, "workflow_dispatch", "", "false", "emulator pupill"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
