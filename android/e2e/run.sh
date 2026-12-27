@@ -298,7 +298,10 @@ check "a pupil may change the brightness" tap_desc 'Display brightness'
 sleep 1; hasnot "and it changes" "$(sh_ settings get system screen_brightness)" "^$before\$"
 sh_ cmd statusbar collapse; sh_ input keyevent HOME; sleep 1
 for scale in 0.85 1.15 1.3 1.5 1.8 2.0; do has "font size $scale" "$(do_ aids --es scale $scale --ez magnify true)" "^true $scale true$"; done
-has "Android uses it" "$(sh_ dumpsys activity activities | grep -m1 -oE '\{2\.0 [0-9?]')" '2.0'
+# The change reaches the pages a moment later.
+scales() { sh_ "dumpsys activity activities | grep -oE '[{ ][0-9.]+ [0-9?]+mcc' | sort | uniq -c"; }
+large() { [[ $(scales) == *2.0* ]]; }
+until_ 15 large; has "Android uses it" "$(scales)" '2\.0'
 sh_ locksettings set-pin 2468 >/dev/null
 no_lock() { [ "$(field "$(state)" screen_lock)" = False ]; }
 check "a PIN does not last" until_ 20 no_lock
