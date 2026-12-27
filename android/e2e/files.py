@@ -109,7 +109,9 @@ if check("sign-in", answer == "ok", answer):
     def leave_traces():
         shell(f"mkdir -p /data/data/{VIEWER}/files; echo x > /data/data/{VIEWER}/files/of-mia; echo x > /sdcard/Download/of-mia.txt")
         shell(f"monkey -p {VIEWER} -c android.intent.category.LAUNCHER 1")
-        return until(lambda: tablet.on_top(VIEWER), 20) and "yes" in shell(f"test -e /data/data/{VIEWER}/files/of-mia && echo yes")
+        there = until(lambda: tablet.on_top(VIEWER), 20)
+        time.sleep(6)  # emptied, it opens a second page of its own a moment later, in front of whatever is there then
+        return there and "yes" in shell(f"test -e /data/data/{VIEWER}/files/of-mia && echo yes")
 
     def is_clean():
         return "yes" not in shell(f"test -e /data/data/{VIEWER}/files/of-mia -o -e /sdcard/Download/of-mia.txt && echo yes")
@@ -144,7 +146,8 @@ if check("sign-in", answer == "ok", answer):
     text = shell(f"content read --uri '{document('Aufsatz.txt')}'")
     check("the old address stays closed after the next sign-in", answer == "ok" and "vom Tablet" not in text, answer + text)
     old = shell(f"pidof {APP}").split()[:1]
-    check("an app keeps something again", leave_traces() and ask_to_leave())
+    check("an app keeps something again", leave_traces() and ask_to_leave(),
+          shell("logcat -d -v time -s ActivityTaskManager:I Guppy:V | grep -E 'START u0|Displayed|Guppy' | tail -20"))
     tablet.tap(button)
     until(lambda: tablet.state().get("resetting"), 10)
     shell(f"kill -9 {' '.join(old)}")

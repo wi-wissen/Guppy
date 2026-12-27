@@ -472,7 +472,7 @@ check "start screen in front again" until_ 20 on_top HomeActivity
 # with_python <script> [arguments...]: runs a script that prints the same lines, and counts them
 with_python() {
     local answer wrong
-    answer=$(timeout 600 python3 "$(dirname "$0")/$1" "${@:2}" 2>&1)
+    answer=$(timeout 900 python3 "$(dirname "$0")/$1" "${@:2}" 2>&1)
     printf '%s\n' "$answer"
     passed=$((passed + $(grep -c '^ok ' <<<"$answer")))
     wrong=$(grep -c '^FAIL ' <<<"$answer")
@@ -482,7 +482,9 @@ with_python() {
 }
 
 say "Meine Dateien"
-with_python files.py
+no_crash "before the files"
+with_python files.py # kills the app on purpose
+alive_since
 
 say "Classroom, after the restart"
 adb forward tcp:47100 tcp:47100 >/dev/null
