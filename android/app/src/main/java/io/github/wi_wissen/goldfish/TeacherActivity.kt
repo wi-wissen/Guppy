@@ -30,6 +30,7 @@ import io.github.wi_wissen.goldfish.classroom.ViewMode
 import io.github.wi_wissen.goldfish.classroom.WebfilterSettings
 import io.github.wi_wissen.goldfish.ui.ClassroomActions
 import io.github.wi_wissen.goldfish.ui.ClassroomScreen
+import io.github.wi_wissen.goldfish.ui.text
 import io.github.wi_wissen.goldfish.ui.LargeView
 import io.github.wi_wissen.goldfish.ui.LargeViewActions
 import io.github.wi_wissen.goldfish.ui.LargeViewState
@@ -100,6 +101,7 @@ class TeacherActivity : ComponentActivity() {
                             resources.getString(R.string.event_sign, event.seat, if (german) event.sign.de else event.sign.en)
                         is ClassroomEvent.Reapplied ->
                             resources.getString(if (event.switches.isEmpty()) R.string.event_restricted else R.string.event_reapplied, event.name)
+                        is ClassroomEvent.Incomplete -> resources.getString(R.string.event_incomplete, event.name, event.gaps.text(resources))
                         is ClassroomEvent.WebfilterEvaded -> resources.getString(R.string.event_evaded, event.name)
                     },
                 )

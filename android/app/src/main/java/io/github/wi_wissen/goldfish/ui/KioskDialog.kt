@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.wi_wissen.goldfish.BuildConfig
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.ClassroomDevice
 import io.github.wi_wissen.goldfish.classroom.KIOSK_ICON_SIZE
@@ -95,6 +96,13 @@ fun KioskDialog(devices: List<ClassroomDevice>, icons: Map<String, IntArray>, cl
                             Text(item.label)
                         }
                     }
+                }
+                // Said where it is decided. A tablet without "Meine Dateien" among its offers knows no such rule.
+                if (wanted == null && items.any { it.key == BuildConfig.APPLICATION_ID } && BuildConfig.APPLICATION_ID !in chosen) {
+                    Text(
+                        stringResource(R.string.kiosk_no_files), Modifier.padding(top = 8.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+                    )
                 }
                 Text(stringResource(R.string.kiosk_duration), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

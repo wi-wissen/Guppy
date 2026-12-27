@@ -23,6 +23,7 @@ import io.github.wi_wissen.goldfish.classroom.ClassroomState
 import io.github.wi_wissen.goldfish.classroom.Connection
 import io.github.wi_wissen.goldfish.classroom.Feature
 import io.github.wi_wissen.goldfish.classroom.Frame
+import io.github.wi_wissen.goldfish.classroom.Gap
 import io.github.wi_wissen.goldfish.classroom.KIOSK_ICON_SIZE
 import io.github.wi_wissen.goldfish.classroom.KioskApp
 import io.github.wi_wissen.goldfish.classroom.KioskOffers
@@ -90,7 +91,7 @@ class ClassroomScreenTest {
         device(3) { copy(platform = "goldfish", features = Feature.LEGACY, user = "Mia Muster") },
         device(4) { copy(locked = true, blocks = setOf(Block.INTERNET, Block.LOCALSEND)) }, device(5) { copy(mark = Mark.RESTARTED) },
         device(6) { copy(picture = PictureState.OFF) }, device(7) { copy(connection = Connection.CONNECTING, picture = PictureState.STARTING) },
-        device(8) { copy(features = android - Feature.CONTROL, picture = PictureState.NONE, kiosk = Restriction(listOf("org.geogebra"), set = "Klassenarbeit")) }, device(9) { copy(sign = Sign.DONE, signOrder = 2) },
+        device(8) { copy(features = android - Feature.CONTROL, picture = PictureState.NONE, kiosk = Restriction(listOf("org.geogebra"), set = "Klassenarbeit"), gaps = setOf(Gap.FILES)) }, device(9) { copy(sign = Sign.DONE, signOrder = 2) },
         device(10) { copy(connection = Connection.GONE, canWake = true, platform = "goldfish", features = Feature.LEGACY) },
     )
     private val room = ClassroomState(
@@ -176,6 +177,16 @@ class ClassroomScreenTest {
         compose.setContent { GuppyTheme { KioskDialog(devices, mapOf("org.geogebra" to icon, "https://anton.app/" to icon), {}) { _, _ -> } } }
         compose.onNodeWithText("Eigene Auswahl").performClick()
         save("teacher-kiosk")
+    }
+
+    @Test
+    fun withoutTheFilesTheDialogSaysSo() {
+        val hint = "Ohne „Meine Dateien“ können die Apps keine Dateien öffnen oder speichern."
+        val files = devices.take(1).map { it.copy(kioskApps = it.kioskApps + KioskApp("io.github.wi_wissen.goldfish", "Meine Dateien"), kioskOffers = KioskOffers()) }
+        compose.setContent { GuppyTheme { KioskDialog(files, emptyMap(), {}) { _, _ -> } } }
+        compose.onNodeWithText(hint).assertExists()
+        compose.onNodeWithText("Meine Dateien").performClick()
+        compose.onNodeWithText(hint).assertDoesNotExist()
     }
 
     @Test

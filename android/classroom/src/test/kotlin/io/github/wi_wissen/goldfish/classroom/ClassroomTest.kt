@@ -133,6 +133,22 @@ class ClassroomTest {
     }
 
     @Test
+    fun `a tablet that cannot enforce a block says so`() {
+        val pupil = Pupil("01")
+        val teacher = teacher()
+        assertEquals(emptySet<Gap>(), teacher.device(pupil.name).gaps)
+        pupil.service.setGap(Gap.FILES, true)
+        teacher.device(pupil.name, "the warning") { it.gaps == setOf(Gap.FILES) }
+        eventually("the message") { events.firstOrNull { it == ClassroomEvent.Incomplete(pupil.name, setOf(Gap.FILES)) } }
+        pupil.service.setGap(Gap.FILES, false)
+        teacher.device(pupil.name, "the end") { it.gaps.isEmpty() }
+        assertEquals(1, events.count { it is ClassroomEvent.Incomplete })
+        // What a newer tablet knows is a warning, too. An older one says nothing.
+        assertEquals(setOf(Gap.FILES, Gap.OTHER), Gap.read(listOf("files", "new", "newer", 5)))
+        for (nothing in listOf(null, 5, "files", emptyList<Any>())) assertEquals(emptySet<Gap>(), Gap.read(nothing))
+    }
+
+    @Test
     fun `a restriction comes back after a restart for the time that is left`() {
         fun Pupil.restarted(boot: String): Pupil {
             close()

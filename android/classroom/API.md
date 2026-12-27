@@ -343,6 +343,7 @@ Both directions stay compatible: an unknown key or command is ignored, a missing
 | `state` | `"icons": true` in `kiosk_offers`: the tablet answers the question for icons |
 | command | `{"cmd": "kiosk-icons", "packages": ["…"], "addresses": ["…"]}`: a new question replaces the one before |
 | message | `{"type": "icon", "package": "…"}` or `"address"`, with 64 x 64 pixels of 4 bytes (red, green, blue, opacity); nothing for an item without an icon |
+| `state` | `"incomplete": ["files"]`: a block in force does not hold completely, and why (`PupilService.setGap`); a word that is not known is a warning, too |
 | `state` | `"kiosk_addresses": […]`, `"kiosk_set": "Klassenarbeit"`, `"kiosk_home": true`: in force, beside `kiosk` |
 | command | `{"cmd": "kiosk", "home": true}`, `{"cmd": "kiosk", "set": "Klassenarbeit"}`, or `"addresses": […]` beside `packages` |
 
