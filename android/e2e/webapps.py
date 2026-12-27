@@ -33,11 +33,16 @@ asked = []       # (host, method, path, cookie, body)
 lock = threading.Lock()
 
 
+looked = {}      # the last look, with what it says about the windows
+
+
 def nodes():
     """The screen as an accessibility service reads it, such as TalkBack: this also proves that WebView tells it."""
     text = shell(f"am broadcast -n {APP}/.E2eWebReceiver --ez read true")
     found = re.search(r'data="([^"]*)"', text)
-    return [Node(it) for it in json.loads(base64.b64decode(found.group(1)))] if found else []
+    global looked
+    looked = json.loads(base64.b64decode(found.group(1))) if found else {"error": text}
+    return [Node(it) for it in looked.get("nodes", [])]
 
 
 tablet.nodes = nodes
@@ -67,9 +72,9 @@ START = f"""
 <form method=post action={FOREIGN}/post style=display:inline><button>Foreign form</button></form>
 <form method=post action=/post-on style=display:inline><button>Form redirect</button></form>
 <a href=/file>Download</a> <a href=/files>Files</a> <a href=/secret>Secret</a> <a href=/frames>Frames</a> <a href=/long>Long</a>
-<button onclick="let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['x']));a.download='x.txt';a.click()">Made here</button>
+<button onclick="let a=document.createElement('a');a.href=window.URL.createObjectURL(new Blob(['x']));a.download='x.txt';a.click()">Made here</button>
 <p id=out>not signed in</p>
-<script>onmessage=e=>{{if(e.origin=='{LISTED}')document.getElementById('out').textContent='signed in by '+e.data}}</script>"""
+<script>onmessage=e=>{{if(e.origin=='{LISTED}'){{document.getElementById('out').textContent='signed in by '+e.data;fetch('/told')}}}}</script>"""
 
 
 class Web(http.server.BaseHTTPRequestHandler):
@@ -218,7 +223,7 @@ say("A window of its own")
 main = pid()
 check("a tap opens it", open_start(), shell("dumpsys activity activities | grep ResumedActivity"))
 check("the page is loaded", arrives("/start"), asked)
-if not check("and shown", sees("Inside", seconds=30), said()):
+if not check("and shown", sees("Inside", seconds=30), str(looked)):
     end()  # nothing below could work
 shot("webapps-window")
 check("the status bar has the colour of the website", close(Picture().at(5, 5), (0x20, 0x40, 0x60), 12), Picture().at(5, 5))
@@ -281,8 +286,9 @@ shell("input keyevent KEYCODE_BACK")
 check("and back closes it", sees("Foreign link", seconds=10), said())
 tap("Popup")
 check("a window to sign in opens", arrives("/popup", "login.localhost") and sees("Finish", seconds=10), said())
+time.sleep(1)
 tap("Finish")
-check("and tells the page that opened it", sees("signed in by the popup", seconds=10), said())
+check("and tells the page that opened it", arrives("/told", seconds=10) and sees("signed in by the popup", seconds=10), said())
 fresh_start()
 forget()
 tap("Frames")
@@ -305,8 +311,9 @@ def upload(name):
     tap("Files")
     if not arrives("/files"):
         return check(name, False, asked)
-    sees("No file chosen")
-    tap("No file chosen")
+    # The button of the page; WebView names it by its label or by its content.
+    until(lambda: find("Choose", "No file chosen"), 15)
+    tap("Choose" if find("Choose") else "No file chosen")
     if not until(lambda: on_top("documentsui"), 15):
         return check(name, False, shell("dumpsys activity activities | grep ResumedActivity") + str(said()))
     if not sees("aufgabe.txt", seconds=8):
