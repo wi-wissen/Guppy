@@ -123,6 +123,7 @@ class BlocksTest {
     fun `an internet block that falls away is not claimed and comes back`() {
         val blocks = blocks()
         assertTrue(blocks.set(Block.INTERNET, true, null))
+        Thread.sleep(300) // the guard has looked once and pauses
         device.blockFails = true
         device.loseInternetBlock()
         assertFalse("at once", Block.INTERNET in blocks.active.value)
@@ -147,6 +148,7 @@ class BlocksTest {
     fun `after a crash of the app the internet block is proven before it is claimed`() {
         blocks().set(Block.INTERNET, true, null)
         device.blockFails = true
+        device.internetBlocked = false // it went down with the app
         val next = blocks()
         next.restore()
         assertFalse(Block.INTERNET in next.active.value)

@@ -282,7 +282,8 @@ jobs:
           disk-size: 8G
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
+          # Once with animations, as on a real tablet: Android shows some of its windows only then.
+          disable-animations: ${{ matrix.try != 5 }}
           script: ./android/e2e/run.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
