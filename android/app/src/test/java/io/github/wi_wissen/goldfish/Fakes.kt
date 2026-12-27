@@ -113,6 +113,7 @@ class FakeDevice : DeviceControl {
     var internetBlocked = false
     val suspended = mutableSetOf<String>()
     val notSuspendable = mutableSetOf<String>()
+    val refusesPolicy = mutableSetOf<String>()
     val appPolicies = mutableMapOf<String, Map<String, Any>>()
     /** Android sets the block up, but it does not take effect. */
     var blockFails = false
@@ -133,7 +134,18 @@ class FakeDevice : DeviceControl {
         return packages.filter { it in notSuspendable }
     }
     override fun setAppPolicy(packageName: String, values: Map<String, Any>) {
+        check(packageName !in refusesPolicy) { "refused" }
         appPolicies[packageName] = values
+    }
+    /** Android's rule: who is alone becomes the default and stays it. */
+    val browsers = mutableListOf<String>()
+    val hidden = mutableSetOf<String>()
+    var browser: String? = null
+    override fun defaultBrowser() = browser
+    override fun setHidden(packages: List<String>, hidden: Boolean) {
+        call("hidden $hidden")
+        if (hidden) this.hidden += packages else this.hidden -= packages.toSet()
+        browsers.filter { it !in this.hidden }.singleOrNull()?.let { browser = it }
     }
     override fun setUsbDebugging(active: Boolean) = call("usb $active")
     override fun reboot() = call("reboot")

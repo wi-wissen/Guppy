@@ -62,6 +62,11 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27, corrections of the maintainer: teachers' tablets of a school are shared devices too, so signing out, a restart and a new day empty them
   like a pupils' tablet (A). Guppy's own shade comes down over every app: allowed notifications on the left, our quick settings on the right, active
   blocks beside the clock; Android's own stays closed (D, with F's filter).
+- 2026-12-27: Miracast depends on the maker, an app cannot add it: [MIRACAST.md](MIRACAST.md) (#101). The button for teachers is draft #104, never tried
+  with a projector. What sleep does to a tablet: [SLEEP.md](SLEEP.md) (#99); #100 and #102 are the drafts for it.
+- 2026-12-27: The first search for apps after a setup was never repeated when there was no connection; #97 cures it.
+- 2026-12-27: Brave set up by the school (#51) and its bookmarks (#72) are on `main`. Merged with one red check on Android 11, the first search for apps
+  without a connection (#97); the last merge changed only one line of wiring, so the run on `main` is its test. The Brave tests run at night and by hand.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet

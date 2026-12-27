@@ -5,14 +5,20 @@ import io.github.wi_wissen.goldfish.config.ProblemCode.DUPLICATE
 import io.github.wi_wissen.goldfish.config.ProblemCode.EMPTY
 import io.github.wi_wissen.goldfish.config.ProblemCode.EXAMPLE
 import io.github.wi_wissen.goldfish.config.ProblemCode.MISSING_KEY
+import io.github.wi_wissen.goldfish.config.ProblemCode.TYPE
 import io.github.wi_wissen.goldfish.config.ProblemCode.VALUE
 
 // android.json, the one file Goldfish OS does not have. The rules are listed in android/config/API.md.
 
 private const val OWN_PACKAGE = "io.github.wi_wissen.goldfish"
 private const val MAX_PACKAGE_NAME = 223
+private const val MAX_SETTINGS = 100
+private const val MAX_SETTING_NAME = 200
+private const val MAX_SETTING_TEXT = 10000
+private const val MAX_SETTING_LIST = 1000
 private val PACKAGE_NAME = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
 private val FINGERPRINT = Regex("[0-9A-Fa-f]{64}|([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}")
+private val WHOLE_NUMBER = Regex("-?[0-9]+")
 private val HOST = Regex("[a-z0-9]([a-z0-9.-]*[a-z0-9])?")
 
 // Google's IDs have 21 digits today. The documentation only says "integer string", so leave room.
@@ -37,7 +43,7 @@ internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
 
 private fun checkApp(c: Checker, index: Int, item: Node, packages: MutableSet<String>): AndroidApp? {
     val app = c.asObject(index.toString(), item) ?: return null
-    c.keys(app, listOf("package", "source", "signer", "notifications"), required = listOf("package", "source"))
+    c.keys(app, listOf("package", "source", "signer", "settings", "notifications"), required = listOf("package", "source"))
     val name = c.text(app, "package")
     if (name != null) {
         val node = app.entries.getValue("package")
@@ -67,7 +73,55 @@ private fun checkApp(c: Checker, index: Int, item: Node, packages: MutableSet<St
             "\"signer\" fehlt (nur Apps von \"fdroid\" brauchen es nicht).",
         )
     }
-    return AndroidApp(name.orEmpty(), source ?: AppSource.FDroid, signer?.replace(":", "")?.lowercase(), c.bool(app, "notifications") ?: false)
+    val settings = c.obj(app, "settings")?.let { checkSettings(c, it, name.orEmpty()) }.orEmpty()
+    return AndroidApp(name.orEmpty(), source ?: AppSource.FDroid, signer?.replace(":", "")?.lowercase(), settings, c.bool(app, "notifications") ?: false)
+}
+
+/** The kinds of values Android can hand to an app. Which names an app knows is up to the app. */
+private fun checkSettings(c: Checker, node: Node.Obj, packageName: String): Map<String, Any> {
+    if (packageName.startsWith("com.android.") && packageName != "com.android.chrome") {
+        c.add(
+            node, VALUE,
+            "\"settings\" are for apps of the school, not for parts of Android.",
+            "\"settings\" sind für Apps der Schule, nicht für Teile von Android.",
+        )
+    }
+    if (node.entries.size > MAX_SETTINGS) {
+        c.add(
+            node, VALUE,
+            "an app can have at most $MAX_SETTINGS settings.", "eine App kann höchstens $MAX_SETTINGS Einstellungen haben.",
+        )
+    }
+    return buildMap { for ((key, value) in node.entries) checkSetting(c, key, value)?.let { put(key, it) } }
+}
+
+private fun checkSetting(c: Checker, key: String, node: Node): Any? {
+    val value: Any? = when (node) {
+        is Node.Bool -> node.value
+        is Node.Str -> node.value
+        is Node.Num -> node.raw.takeIf(WHOLE_NUMBER::matches)?.toIntOrNull()
+        is Node.Arr -> node.items.mapIndexedNotNull { index, item -> c.asText(index.toString(), item) }
+        else -> null
+    }
+    val name = echo(key)
+    if (value == null) {
+        c.add(
+            node, TYPE,
+            "\"$name\" must be true, false, a whole number, a text or a list of texts.",
+            "\"$name\" muss true, false, eine ganze Zahl, ein Text oder eine Liste von Texten sein.",
+        )
+    }
+    val texts = (value as? List<*>)?.filterIsInstance<String>() ?: listOfNotNull(value as? String)
+    if (key.length !in 1..MAX_SETTING_NAME || texts.size > MAX_SETTING_LIST || texts.any { it.length > MAX_SETTING_TEXT }) {
+        c.add(
+            node, VALUE,
+            "\"$name\" is too long: at most $MAX_SETTING_NAME characters for the name, $MAX_SETTING_TEXT for a text " +
+                "and $MAX_SETTING_LIST entries in a list.",
+            "\"$name\" ist zu lang: höchstens $MAX_SETTING_NAME Zeichen für den Namen, $MAX_SETTING_TEXT für einen Text " +
+                "und $MAX_SETTING_LIST Einträge in einer Liste.",
+        )
+    }
+    return value
 }
 
 /** Whether [name] is a package name that was not listed before. */
