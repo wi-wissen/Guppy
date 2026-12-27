@@ -22,15 +22,15 @@ object Schemes {
 
     /**
      * The orange fish in navy water. The surfaces are those of Goldfish OS. White on the orange is hard to read, so in
-     * the light theme navy does the work and orange fills the containers.
+     * the light theme navy does the work. The containers are pale blue: whole rows of icons in orange would be too loud.
      */
     private fun goldfish(dark: Boolean): ColorScheme {
         val fish = roles(SchemeVibrant(hct(Brand.Orange.toArgb()), dark, 0.0, SPEC, DynamicScheme.Platform.PHONE))
         val water = roles(SchemeTonalSpot(hct(Brand.Navy.toArgb()), dark, 0.0, SPEC, DynamicScheme.Platform.PHONE)).copy(
             primary = if (dark) fish.primary else Brand.Navy,
             onPrimary = if (dark) fish.onPrimary else Color.White,
-            primaryContainer = fish.primaryContainer,
-            onPrimaryContainer = fish.onPrimaryContainer,
+            primaryContainer = if (dark) Color(0xFF33456C) else Color(0xFFCFDBF5),
+            onPrimaryContainer = if (dark) Color(0xFFDCE4F8) else Brand.Navy,
             surfaceTint = if (dark) fish.surfaceTint else Brand.Navy,
         )
         return if (dark) {
