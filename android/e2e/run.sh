@@ -161,7 +161,6 @@ answer=$(status)
 for file in device admin network android classroom netdrives; do has "$file.json is accepted" "$answer" "\"$file.json\":\{\"ok\":true"; done
 sh_ am start -n $APP/.HomeActivity >/dev/null; sleep 4; shot 01-setup
 
-people() { sh_ "content query --uri content://call_log/calls --projection number; content query --uri content://com.android.contacts/raw_contacts --projection starred --where deleted=0" | tr '\n' ' '; }
 traces() {
     adb shell "echo secret > /sdcard/Download/e2e.txt; mkdir -p /sdcard/Pictures/e2e; echo x > /sdcard/Pictures/e2e/a.jpg; echo x > /sdcard/Documents/b.txt"
     # As many as a pupil may leave, so that deleting takes a moment.
@@ -169,12 +168,9 @@ traces() {
     adb shell "mkdir -p /data/data/$VICTIM/files; echo secret > /data/data/$VICTIM/files/e2e-marker"
     adb shell "settings put system screen_brightness 3"
     check "traces are there" adb shell "test -f /sdcard/Download/e2e.txt && test -f /data/data/$VICTIM/files/e2e-marker"
-    sh_ "content insert --uri content://call_log/calls --bind number:s:5550199 --bind type:i:2 --bind date:l:1; content insert --uri content://com.android.contacts/raw_contacts --bind starred:i:1" >/dev/null
-    has "a call and a contact are there" "$(people)" '5550199.*starred=1'
 }
 traces_gone() {
     has "$1: files are gone" "$(sh_ "find /sdcard/Download /sdcard/Pictures /sdcard/Documents /sdcard/DCIM -type f 2>/dev/null | grep -v /.thumbnails/")" '^$' 
-    hasnot "$1: calls and contacts are gone" "$(people)" '5550199|starred='
     check "$1: app data are gone" adb shell "! test -e /data/data/$VICTIM/files/e2e-marker"
     hasnot "$1: brightness is back" "$(sh_ settings get system screen_brightness)" '^3$'
     local s; s=$(state)

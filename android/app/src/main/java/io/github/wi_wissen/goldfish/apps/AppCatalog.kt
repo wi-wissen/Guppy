@@ -7,9 +7,12 @@ import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
+import android.provider.BlockedNumberContract
+import android.provider.CalendarContract
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.provider.Settings
+import android.provider.UserDictionary
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
 import java.text.Collator
@@ -41,13 +44,12 @@ class AppCatalog(private val context: Context) {
 
     /**
      * What the start screen offers is what a pupil can leave something in, so the reset empties
-     * the same list, and every browser. Contacts and the call list are not in the apps that show them, but in stores of
-     * their own.
+     * the same list, and every browser. Some things are not in the apps that show them, see [STORES].
      */
     fun emptiedPackages(): List<String> = (browsers() + offered() + stores()).distinct()
 
-    private fun stores(): List<String> = listOf(ContactsContract.AUTHORITY, CallLog.AUTHORITY)
-        .mapNotNull { packages.resolveContentProvider(it, 0)?.packageName }
+    private fun stores(): List<String> = STORES.mapNotNull { packages.resolveContentProvider(it, 0)?.packageName } +
+        query(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"))
 
     fun browsers(): List<String> = query(
         Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")).addCategory(Intent.CATEGORY_BROWSABLE),
@@ -107,5 +109,16 @@ class AppCatalog(private val context: Context) {
     } catch (e: SecurityException) {
         Log.w("Guppy", "app not opened: ${e.javaClass.simpleName}")
         false
+    }
+
+    private companion object {
+        /**
+         * What several apps share, by the name of the content provider. Not the store of pictures and files: its entries
+         * go with the files. Not the one for text messages: it also holds the way into the mobile network.
+         */
+        val STORES = listOf(
+            ContactsContract.AUTHORITY, CallLog.AUTHORITY, CalendarContract.AUTHORITY, UserDictionary.AUTHORITY,
+            BlockedNumberContract.AUTHORITY, "downloads",
+        )
     }
 }

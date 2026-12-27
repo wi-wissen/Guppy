@@ -78,6 +78,40 @@ def networks():
     return sorted({line.split()[1] for line in shell("cmd wifi list-networks").splitlines()[1:] if len(line.split()) > 1 and line.split()[0].isdigit()})
 
 
+MARK = "e2espur"
+CALENDAR = "content://com.android.calendar/calendars"
+# What several apps share lies outside of them: how to leave a trace there, and how to look for it. The tests run as root.
+STORES = {
+    "contacts": ("content insert --uri content://com.android.contacts/raw_contacts --bind sync1:s:" + MARK,
+                 "content query --uri content://com.android.contacts/raw_contacts --projection sync1"),
+    "the call list": (f"content insert --uri content://call_log/calls --bind number:s:5550199 --bind name:s:{MARK} --bind type:i:2 --bind date:l:1",
+                      "content query --uri content://call_log/calls --projection name"),
+    "the calendar": (f"content insert --uri '{CALENDAR}?caller_is_syncadapter=true&account_name={MARK}&account_type=LOCAL' --bind account_name:s:{MARK} "
+                     f"--bind account_type:s:LOCAL --bind name:s:{MARK} --bind calendar_displayName:s:{MARK} --bind ownerAccount:s:{MARK} "
+                     "--bind calendar_access_level:i:700 --bind visible:i:1 --bind sync_events:i:1",
+                     f"content query --uri {CALENDAR} --projection name"),
+    "the dictionary": (f"content insert --uri content://user_dictionary/words --bind word:s:{MARK} --bind frequency:i:250 --bind appid:i:0",
+                       "content query --uri content://user_dictionary/words --projection word"),
+    "blocked numbers": ("content insert --uri content://com.android.blockednumber/blocked --bind original_number:s:5550198",
+                        "content query --uri content://com.android.blockednumber/blocked --projection original_number"),
+    "the list of downloads": (f"content insert --uri content://downloads/all_downloads --bind uri:s:http://10.0.2.2:1/{MARK} --bind title:s:{MARK} "
+                              "--bind destination:i:2 --bind visibility:i:2 --bind control:i:1",
+                              "content query --uri content://downloads/all_downloads --projection title"),
+    "the list of pictures": (f"echo x > /sdcard/Pictures/{MARK}.jpg; content call --uri content://media --method scan_volume --arg external_primary",
+                             "content query --uri content://media/external/file --projection _display_name"),
+}
+
+
+def finds(store):
+    """Whether the trace is there, and what the store says."""
+    said = shell(STORES[store][1])
+    return MARK in said or "5550198" in said, said
+
+
+def files_app():
+    return next((name for name in ("com.google.android.documentsui", "com.android.documentsui") if name in shell("pm list packages documentsui")), None)
+
+
 set_up(FILES, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180), state())
 check("every step of it worked", state().get("reset_failures") == [], state().get("reset_failures"))
@@ -103,10 +137,32 @@ check("a network of their own", "Hotspot" in networks(), networks())
 hook("admin")
 shell("svc wifi disable")
 check("the Wi-Fi is off", until(lambda: "Wifi is disabled" in shell("cmd wifi status"), 15), shell("cmd wifi status")[:300])
+left = []
+for store, (leave, look) in STORES.items():
+    answer = shell(leave)
+    there, said_ = finds(store)
+    if there:
+        left.append(store)
+    elif "Could not find provider" in said_ or "No result" not in said_ and "Error" in said_:
+        print(f"note  {store}: not on this version: {(answer + said_).strip()[:200]}")
+    else:
+        check(f"a trace in {store}", False, answer + said_)
+print(f"      traces in: {', '.join(left)}")
+check("the stores every Android has are among them", {"contacts", "the calendar", "the dictionary", "the list of pictures"} <= set(left), left)
+documents = files_app()
+shell(f"mkdir -p /data/data/{documents}/files; echo x > /data/data/{documents}/files/{MARK}; pm grant {CHROME} android.permission.CAMERA")
+granted = "android.permission.CAMERA: granted=true"
+check("a permission for an app", granted in shell(f"dumpsys package {CHROME}"))
 last = state().get("reset_time")
 hook("reset")
 check("the reset ran", until(lambda: state().get("reset_time") != last and reset_done(), 180), state())
 check("the history of the browser is gone", in_browser() == 0, shell(f"grep -rl {SECRET} /data/data/{CHROME}"))
+for store in left:
+    there, said_ = finds(store)
+    check(f"{store}: gone", not there, said_)
+check("what the file dialog remembers is gone", MARK not in shell(f"ls /data/data/{documents}/files 2>/dev/null"))
+check("the permission is gone", granted not in shell(f"dumpsys package {CHROME}"))
+check("every step of the reset worked", state().get("reset_failures") == [], state().get("reset_failures"))
 check("the wallpaper is the one from before", wallpaper() == before[0], (wallpaper(), before))
 check("the volume too", volume() == before[1], (volume(), before))
 check("only the Wi-Fi of the school is left", networks() == ["AndroidWifi"], networks())
