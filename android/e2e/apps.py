@@ -369,7 +369,9 @@ def tests():
     results({good: ("CURRENT", 1, "fixed address: the same version stays"), free: ("CURRENT", 2, "F-Droid: the same version stays")})
     answers = [code for address, code in log if address == f"{HOST}/{good}.apk"]
     check("and is not loaded again", answers == [304], answers)
-    check("nor from F-Droid", not [it for it in log if it[0].startswith("https://f-droid.org/repo/")], log)
+    # Of the build for another processor the app reads the table of contents each time (206), not the file.
+    whole = [it for it in log if it[0].startswith("https://f-droid.org/repo/") and it[1] == 200]
+    check("nor from F-Droid", not whole, whole)
 
     print("\n== New versions", flush=True)
     files[f"{HOST}/{good}.apk"] = app(good, 2, maker)
