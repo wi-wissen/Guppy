@@ -55,6 +55,9 @@ Nothing has been tested on a real tablet yet.
   teachers' tablets first (G, finding); an admin arranges the start page on a tablet and the school's configuration takes it over (D and B); active
   blocks in the status bar, swiping down on the left opens notifications, on the right quick settings (D, pictures first). No local users beside
   Guppy's: every right, block and the classroom would have to be set up again for each of them.
+- 2026-12-27, battery (track I, measured in the emulator only): locks and blocks survive deep idle. Decided: on battery a pupils' tablet disconnects
+  when its screen goes off and the teacher sees "asleep"; on the charger it stays connected; the recording ends with the screen in both cases. Found
+  on the way: a lock lifted while a tablet was away stays on it (to be cured first), and new settings are looked for only when the app starts.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
