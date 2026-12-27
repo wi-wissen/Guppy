@@ -149,6 +149,13 @@
       "goldfish": "none"
     },
     {
+      "file": "valid/android-web-apps.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
       "file": "valid/android-defaults.json",
       "as": "android.json",
       "ok": true,
@@ -1498,6 +1505,20 @@
       "goldfish": "same"
     },
     {
+      "file": "invalid/android-notifications.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 7,
+          "code": "type",
+          "en": "\"notifications\" must be true or false.",
+          "de": "\"notifications\" muss true oder false sein."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
       "file": "invalid/android-apps.json",
       "as": "android.json",
       "ok": false,
@@ -1553,8 +1574,8 @@
         {
           "line": 33,
           "code": "unknown_key",
-          "en": "unknown key \"name\" (allowed: package, source, signer, settings).",
-          "de": "unbekannter Schlüssel \"name\" (erlaubt: package, source, signer, settings)."
+          "en": "unknown key \"name\" (allowed: package, source, signer, settings, notifications).",
+          "de": "unbekannter Schlüssel \"name\" (erlaubt: package, source, signer, settings, notifications)."
         },
         {
           "line": 31,
@@ -1587,6 +1608,20 @@
     },
     {
       "file": "invalid/android-kiosk-no-packages.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "empty",
+          "en": "the kiosk is enabled, but \"packages\" names no app.",
+          "de": "der Kiosk ist eingeschaltet, aber \"packages\" nennt keine App."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-kiosk-no-web-apps.json",
       "as": "android.json",
       "ok": false,
       "problems": [
@@ -1633,6 +1668,116 @@
           "code": "type",
           "en": "\"desktop_mode\" must be true or false.",
           "de": "\"desktop_mode\" muss true oder false sein."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-web-apps.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 5,
+          "code": "duplicate",
+          "en": "\"https://Anton.app:443\" is listed twice.",
+          "de": "\"https://Anton.app:443\" steht doppelt in der Liste."
+        },
+        {
+          "line": 6,
+          "code": "value",
+          "en": "\"ftp://example.org/\" is not an http:// or https:// address without a user name.",
+          "de": "\"ftp://example.org/\" ist keine http://- oder https://-Adresse ohne Benutzernamen."
+        },
+        {
+          "line": 7,
+          "code": "value",
+          "en": "\"https://…@example.org/\" is not an http:// or https:// address without a user name.",
+          "de": "\"https://…@example.org/\" ist keine http://- oder https://-Adresse ohne Benutzernamen."
+        },
+        {
+          "line": 8,
+          "code": "value",
+          "en": "\"https:///path\" is not an http:// or https:// address without a user name.",
+          "de": "\"https:///path\" ist keine http://- oder https://-Adresse ohne Benutzernamen."
+        },
+        {
+          "line": 9,
+          "code": "missing_key",
+          "en": "\"url\" is missing.",
+          "de": "\"url\" fehlt."
+        },
+        {
+          "line": 10,
+          "code": "empty",
+          "en": "\"name\" is empty.",
+          "de": "\"name\" ist leer."
+        },
+        {
+          "line": 11,
+          "code": "value",
+          "en": "\"https://b.example.org\" is not the name of a website (for example login.example.org, without https:// and without a path).",
+          "de": "\"https://b.example.org\" ist kein Name einer Website (zum Beispiel login.example.org, ohne https:// und ohne Pfad)."
+        },
+        {
+          "line": 12,
+          "code": "value",
+          "en": "\"*\" is not the name of a website (for example login.example.org, without https:// and without a path).",
+          "de": "\"*\" ist kein Name einer Website (zum Beispiel login.example.org, ohne https:// und ohne Pfad)."
+        },
+        {
+          "line": 13,
+          "code": "value",
+          "en": "\"example\" is not the name of a website (for example login.example.org, without https:// and without a path).",
+          "de": "\"example\" ist kein Name einer Website (zum Beispiel login.example.org, ohne https:// und ohne Pfad)."
+        },
+        {
+          "line": 14,
+          "code": "value",
+          "en": "\"c.example.org/path\" is not the name of a website (for example login.example.org, without https:// and without a path).",
+          "de": "\"c.example.org/path\" ist kein Name einer Website (zum Beispiel login.example.org, ohne https:// und ohne Pfad)."
+        },
+        {
+          "line": 15,
+          "code": "type",
+          "en": "\"4\" must be a text in quotation marks.",
+          "de": "\"4\" muss ein Text in Anführungszeichen sein."
+        },
+        {
+          "line": 16,
+          "code": "value",
+          "en": "\"open\" is \"window\" or \"browser\", not \"tab\".",
+          "de": "\"open\" ist \"window\" oder \"browser\", nicht \"tab\"."
+        },
+        {
+          "line": 18,
+          "code": "unknown_key",
+          "en": "unknown key \"kiosk\" (allowed: url, name, hosts, open).",
+          "de": "unbekannter Schlüssel \"kiosk\" (erlaubt: url, name, hosts, open)."
+        },
+        {
+          "line": 19,
+          "code": "type",
+          "en": "\"10\" must be an object { ... }.",
+          "de": "\"10\" muss ein Objekt { ... } sein."
+        },
+        {
+          "line": 25,
+          "code": "duplicate",
+          "en": "\"https://anton.app/\" is listed twice.",
+          "de": "\"https://anton.app/\" steht doppelt in der Liste."
+        },
+        {
+          "line": 26,
+          "code": "value",
+          "en": "\"https://e.example.org\" opens in the browser: name the browser in \"packages\" instead.",
+          "de": "\"https://e.example.org\" öffnet sich im Browser: Nennen Sie stattdessen den Browser in \"packages\"."
+        },
+        {
+          "line": 27,
+          "code": "value",
+          "en": "\"anton.app\" is not an http:// or https:// address without a user name.",
+          "de": "\"anton.app\" ist keine http://- oder https://-Adresse ohne Benutzernamen."
         }
       ],
       "goldfish": "none"
@@ -2386,6 +2531,50 @@
           "de": "ein Tablet braucht das Admin-Passwort selbst, nicht den Hash. Es speichert davon nur einen eigenen Hash."
         }
       ]
+    },
+    {
+      "dir": "packages/kiosk-website",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "desktop.json": "desktop.json",
+        "android.json": "android.json"
+      },
+      "wallpaper": null,
+      "ok": true,
+      "problems": []
+    },
+    {
+      "dir": "packages/kiosk-website-unknown",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "desktop.json": "desktop.json",
+        "android.json": "android.json"
+      },
+      "wallpaper": null,
+      "ok": false,
+      "problems": [
+        {
+          "file": "android.json",
+          "line": 5,
+          "code": "empty",
+          "en": "the kiosk is enabled with websites only, and none of them is a bookmark of the school: nothing could be opened.",
+          "de": "der Kiosk ist nur mit Websites eingeschaltet, und keine davon ist ein Lesezeichen der Schule: Nichts ließe sich öffnen."
+        }
+      ]
+    },
+    {
+      "dir": "packages/kiosk-website-server",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "server.json": "server.json",
+        "android.json": "android.json"
+      },
+      "wallpaper": null,
+      "ok": true,
+      "problems": []
     }
   ]
 }

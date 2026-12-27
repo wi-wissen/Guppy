@@ -18,6 +18,8 @@ private const val MAX_SETTING_TEXT = 10000
 private const val MAX_SETTING_LIST = 1000
 private val PACKAGE_NAME = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
 private val FINGERPRINT = Regex("[0-9A-Fa-f]{64}|([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}")
+private const val MAX_HOST = 253
+private val WEBSITE = Regex("([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\\.)+[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?")
 private val WHOLE_NUMBER = Regex("-?[0-9]+")
 private val HOST = Regex("[a-z0-9]([a-z0-9.-]*[a-z0-9])?")
 
@@ -25,25 +27,36 @@ private val HOST = Regex("[a-z0-9]([a-z0-9.-]*[a-z0-9])?")
 private val ACCOUNT_ID = Regex("[0-9]{10,30}")
 
 internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
-    c.keys(root, listOf("version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode", "home", "app_sets"))
+    c.keys(root, listOf("version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode", "web_apps", "home", "app_sets"))
     val packages = HashSet<String>()
     val apps = c.list(root, "apps")?.items.orEmpty().mapIndexedNotNull { index, item ->
         checkApp(c, index, item, packages)
     }
-    val kiosk = c.obj(root, "kiosk")?.let { checkKiosk(c, it) } ?: Kiosk()
+    val addresses = HashSet<String>()
+    val webApps = c.list(root, "web_apps")?.items.orEmpty().mapIndexedNotNull { index, item -> checkWebApp(c, index, item, addresses) }
+    val inBrowser = webApps.filter { it.open == OpenIn.BROWSER }.mapTo(HashSet()) { WebAddress.key(it.url) }
+    val kiosk = c.obj(root, "kiosk")?.let { checkKiosk(c, it, inBrowser) } ?: Kiosk()
     val seen = HashSet<String>()
     val accounts = c.list(root, "factory_reset_accounts")?.items.orEmpty().mapIndexedNotNull { index, item ->
         c.asText(index.toString(), item)?.also { checkAccount(c, item, it, seen) }
     }
-    val desktopMode = c.bool(root, "desktop_mode") ?: true
     val home = c.obj(root, "home")?.let { checkHome(c, it) }
     val appSets = c.list(root, "app_sets")?.let { checkAppSets(c, it) }.orEmpty()
-    return AndroidConfig(apps, kiosk, accounts, desktopMode, home, appSets, "apps" in root.entries)
+    return AndroidConfig(
+        apps = apps,
+        kiosk = kiosk,
+        factoryResetAccounts = accounts,
+        desktopMode = c.bool(root, "desktop_mode") ?: true,
+        webApps = webApps,
+        home = home,
+        appSets = appSets,
+        namesApps = "apps" in root.entries,
+    )
 }
 
 private fun checkApp(c: Checker, index: Int, item: Node, packages: MutableSet<String>): AndroidApp? {
     val app = c.asObject(index.toString(), item) ?: return null
-    c.keys(app, listOf("package", "source", "signer", "settings"), required = listOf("package", "source"))
+    c.keys(app, listOf("package", "source", "signer", "settings", "notifications"), required = listOf("package", "source"))
     val name = c.text(app, "package")
     if (name != null) {
         val node = app.entries.getValue("package")
@@ -74,7 +87,7 @@ private fun checkApp(c: Checker, index: Int, item: Node, packages: MutableSet<St
         )
     }
     val settings = c.obj(app, "settings")?.let { checkSettings(c, it, name.orEmpty()) }.orEmpty()
-    return AndroidApp(name.orEmpty(), source ?: AppSource.FDroid, signer?.replace(":", "")?.lowercase(), settings)
+    return AndroidApp(name.orEmpty(), source ?: AppSource.FDroid, signer?.replace(":", "")?.lowercase(), settings, c.bool(app, "notifications") ?: false)
 }
 
 /** The kinds of values Android can hand to an app. Which names an app knows is up to the app. */
@@ -161,23 +174,79 @@ private fun checkSource(c: Checker, node: Node, source: String): AppSource? {
     return null
 }
 
-private fun checkKiosk(c: Checker, node: Node.Obj): Kiosk {
-    c.keys(node, listOf("enabled", "packages"), required = listOf("enabled"))
+private fun checkWebApp(c: Checker, index: Int, item: Node, addresses: MutableSet<String>): WebApp? {
+    val app = c.asObject(index.toString(), item) ?: return null
+    c.keys(app, listOf("url", "name", "hosts", "open"), required = listOf("url"))
+    val url = c.text(app, "url")
+    if (url != null) checkWebsite(c, app.entries.getValue("url"), url, addresses)
+    val name = c.text(app, "name")
+    val hosts = c.list(app, "hosts")?.items.orEmpty().mapIndexedNotNull { at, node ->
+        val host = c.asText(at.toString(), node) ?: return@mapIndexedNotNull null
+        if (host.length > MAX_HOST || !WEBSITE.matches(host)) {
+            val shown = echo(redactAddress(host))
+            c.add(
+                node, VALUE,
+                "\"$shown\" is not the name of a website (for example login.example.org, without https:// and " +
+                    "without a path).",
+                "\"$shown\" ist kein Name einer Website (zum Beispiel login.example.org, ohne https:// und ohne Pfad).",
+            )
+        }
+        host.lowercase()
+    }
+    val open = when (c.oneOfTwo(app, "open", "window", "browser")) {
+        "window" -> OpenIn.WINDOW
+        "browser" -> OpenIn.BROWSER
+        else -> null
+    }
+    return WebApp(url.orEmpty(), name, hosts, open)
+}
+
+private fun checkWebsite(c: Checker, node: Node, url: String, seen: MutableSet<String>) {
+    val address = if (isWebAddress(url)) Address.split(url) else null
+    val shown = echo(redactAddress(url))
+    if (address?.host == null || !address.portOk || '@' in address.authority) {
+        c.add(
+            node, VALUE,
+            "\"$shown\" is not an http:// or https:// address without a user name.",
+            "\"$shown\" ist keine http://- oder https://-Adresse ohne Benutzernamen.",
+        )
+    } else if (!seen.add(WebAddress.key(url))) {
+        c.add(node, DUPLICATE, "\"$shown\" is listed twice.", "\"$shown\" steht doppelt in der Liste.")
+    }
+}
+
+private fun checkKiosk(c: Checker, node: Node.Obj, inBrowser: Set<String>): Kiosk {
+    c.keys(node, listOf("enabled", "packages", "web_apps"), required = listOf("enabled"))
     val enabled = c.bool(node, "enabled") ?: false
     val seen = HashSet<String>()
     val list = c.list(node, "packages")
     val packages = list?.items.orEmpty().mapIndexedNotNull { index, item ->
         c.asText(index.toString(), item)?.also { checkPackageName(c, item, it, seen) }
     }
+    val addresses = HashSet<String>()
+    val websites = c.list(node, "web_apps")
+    val webApps = websites?.items.orEmpty().mapIndexedNotNull { index, item ->
+        val url = c.asText(index.toString(), item) ?: return@mapIndexedNotNull null
+        checkWebsite(c, item, url, addresses)
+        if (WebAddress.key(url) in inBrowser) {
+            val shown = echo(redactAddress(url))
+            c.add(
+                item, VALUE,
+                "\"$shown\" opens in the browser: name the browser in \"packages\" instead.",
+                "\"$shown\" öffnet sich im Browser: Nennen Sie stattdessen den Browser in \"packages\".",
+            )
+        }
+        url
+    }
     val missing = "packages" !in node.entries
-    if (enabled && (missing || list?.items?.isEmpty() == true)) {
+    if (enabled && websites?.items.isNullOrEmpty() && (missing || list?.items?.isEmpty() == true)) {
         c.add(
             list ?: node, EMPTY,
             "the kiosk is enabled, but \"packages\" names no app.",
             "der Kiosk ist eingeschaltet, aber \"packages\" nennt keine App.",
         )
     }
-    return Kiosk(enabled, packages)
+    return Kiosk(enabled, packages, webApps)
 }
 
 private fun checkAccount(c: Checker, node: Node, account: String, seen: MutableSet<String>) {

@@ -291,20 +291,28 @@ def installed(package):
     return int(found[1]) if found else None
 
 
-def results(expected, seconds=180):
-    """Waits for the end of the search. [expected]: package → result, installed version."""
+def results(expected, seconds=180, first=False):
+    """Waits for the end of the search. [expected]: package → result, installed version. [first]: right after the setup, when
+    the network still changes and the app repeats what it could not reach."""
     state = {}
 
     def done():
         state.clear()
         state.update(asked("E2eAppsReceiver", "state"))
-        return state.get("running") is False and set(expected) <= set(state["results"])
+        if state.get("running") is not False or not set(expected) <= set(state["results"]):
+            return False
+        return not first or all(state["results"][it] != "NO_CONNECTION" for it, wanted in expected.items() if wanted[0] != "NO_CONNECTION")
 
     if not check("the search for updates ends", until(done, seconds), state):
         return
+    as_expected = True
     for package, (result, version, meaning) in expected.items():
         now = state["results"].get(package), installed(package)
-        check(meaning, now == (result, version), f"{package}: {now}, expected {(result, version)}")
+        good = check(meaning, now == (result, version), f"{package}: {now}, expected {(result, version)}")
+        as_expected = as_expected and good
+    if not as_expected:  # later the log is too long: was it the app, or did the network change meanwhile?
+        lines = shell("logcat -d -v time -s Guppy:* ConnectivityService:* WifiService:* WifiClientModeImpl:* NetworkMonitor:* | tail -60")
+        print("".join(f"      > {line[:220]}\n" for line in lines.splitlines()), flush=True)
 
 
 def search():
@@ -359,7 +367,7 @@ def set_up(apps, room="apps", **more):
         return False
     for right in ("PROJECT_MEDIA", "MANAGE_EXTERNAL_STORAGE"):
         shell(f"cmd appops set {APP} {right} allow")
-    shell(f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS")
+    shell(f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS; cmd notification allow_listener {APP}/.notices.NoticeListener")
     authorities = base64.b64encode((work / "trusted.crt").read_bytes()).decode()
     answer = hook("E2eAppsReceiver", "trust", certificate=authorities)
     check("the test build accepts the test server", answer == "ok", answer)
@@ -396,7 +404,7 @@ def tests():
         unknown: ("NO_CONNECTION", None, "nothing is loaded from a server with an unknown certificate"),
         free: ("UPDATED", 2, "F-Droid: the newest version for this processor is installed"),
         APP: ("CURRENT", 1, "no version of Guppy is released: nothing happens"),
-    }, 300)
+    }, 300, first=True)
     top = shell("dumpsys activity activities | grep -E 'ResumedActivity' | head -3")
     check("without a question on the screen", APP in top and "packageinstaller" not in top, top)
 

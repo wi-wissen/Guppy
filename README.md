@@ -25,7 +25,7 @@ Edge (or an Android device with Chrome), and a USB cable that carries data.
 
 The files are those of Goldfish OS (`device.json`, `admin.json`, `network.json`, `classroom.json`,
 `netdrives.json`, `desktop.json`, `server.json`), made with its
-[configuration editor](https://goldfish-os.de/config/), plus `android.json` for apps, kiosk and reset
+[configuration editor](https://goldfish-os.de/config/), plus `android.json` for apps, kiosk, websites and reset
 protection ([rules](android/config/API.md#androidjson), [example with Brave](web/public/android.json)). They stay in the browser tab and leave it only
 through the cable. The installer has a demo that needs no tablet.
 
@@ -34,12 +34,24 @@ keyboard, and makes the app sets for lessons. The result is an `android.json` fo
 server. A start screen of 40 apps adds about 220 bytes to the QR code. If the code gets too fine with it (over 1500
 bytes with a school server, 2900 without), the page leaves it out and says so.
 
+## Bookmarks
+
+A bookmark opens like an app, in a window of its own without an address bar. Pupils can use the website and get no
+further into the web. The page "Websites as apps" of the web installer says what works there, and writes the rules
+for websites that sign in elsewhere or need the browser.
+
 ## What "Block internet" covers
 
 Every public address, for all apps. Private addresses stay open, so that the classroom and the school's
 servers keep working. A web proxy with a private address would therefore lead around the block. If Android
 gives such a proxy to the apps, the tablet does not report itself as blocked. A proxy entered in an app itself,
 such as in Firefox, cannot be seen by Guppy: schools with a proxy should block the internet there.
+
+## Notifications
+
+The status bar of pupil tablets is closed, so Guppy shows notifications itself: only those of the apps with
+`"notifications": true` in `android.json`, as a card at the top with a short sound. LocalSend receives only while it is
+open, and says nothing about a waiting request ([why](docs/LOCALSEND.md)).
 
 ## Building
 

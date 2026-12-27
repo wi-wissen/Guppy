@@ -44,7 +44,10 @@ def start_school():
     school = subprocess.Popen(
         [os.environ.get("GUPPY_PYTHON", sys.executable), str(HERE.parent / "server/src/test/python/school_server.py"), str(GOLDFISH), str(folder),
          "127.0.0.1", "", "", "r12-01"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(web.work / "school.log", "wb"), env=environment)
-    ready = json.loads(school.stdout.readline())
+    line = school.stdout.readline()
+    if not line:
+        print("the school server has ended:\n" + (web.work / "school.log").read_text(errors="replace")[-3000:], flush=True)
+    ready = json.loads(line)
 
 
 def page(command, **more):
@@ -121,7 +124,7 @@ def one_download(others):
 def tests():
     if not web.set_up([], room="tab", home={"dock": ["org.example.e2e.setup"]}):
         return
-    web.results({APP: ("CURRENT", 1, "a tablet without any app")})
+    web.results({APP: ("CURRENT", 1, "a tablet without any app")}, first=True)
     answer = hook("E2eServerReceiver", "code", address=HERE_IS)
     check("shows the code of the school server", answer == ready["code"], answer)
     hook("E2eServerReceiver", "pair", address=HERE_IS, password=ready["admin_password"])

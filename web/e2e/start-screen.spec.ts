@@ -156,6 +156,49 @@ test("switches all apps off and makes sets for lessons", async ({ page }) => {
   });
 });
 
+test("a single website can be the kiosk, but only one of the school", async ({ page }) => {
+  const kiosk = page.getByTestId("kiosk");
+  const on = page.getByTestId("kiosk-on");
+  await expect(on).toBeDisabled();
+  await expect(kiosk).toContainText("The normal browser stays closed");
+  // No way to files, unless somebody ticks it.
+  await expect(kiosk.getByLabel("My files")).not.toBeChecked();
+  await expect(kiosk).toContainText("Files can be looked at there");
+  await kiosk.getByLabel("Moodle").check();
+  await on.check();
+  // Without it nothing could be opened.
+  await expect(kiosk.getByLabel("Moodle")).toBeDisabled();
+  expect(await save(page)).toEqual({ ...APPS, kiosk: { enabled: true, packages: [], web_apps: ["https://moodle.example.org"] } });
+
+  await kiosk.getByLabel("My files").check();
+  expect((await save(page)).kiosk).toEqual({ enabled: true, packages: ["io.github.wi_wissen.goldfish"], web_apps: ["https://moodle.example.org"] });
+  // It is no tile to arrange.
+  await expect(page.getByTestId("store").getByRole("button", { name: /My files/ })).toHaveCount(0);
+  await kiosk.getByLabel("My files").uncheck();
+
+  // Another website, which is no bookmark.
+  await page.getByLabel("Another app or website").fill("https://other.example.org");
+  await page.getByLabel("Another app or website").press("Enter");
+  await expect(kiosk.getByLabel("other.example.org")).toBeDisabled();
+  await expect(kiosk).toContainText("No bookmark of the school");
+
+  // Without the bookmarks the same file is refused.
+  await page.getByRole("button", { name: "Remove desktop.json" }).click();
+  await expect(kiosk.getByRole("alert")).toContainText("None of these is a bookmark");
+  await expect(page.getByTestId("file-android.json")).toContainText("none of them is a bookmark of the school");
+  await expect(page.getByTestId("save")).toBeDisabled();
+});
+
+test("allows notifications per app, off for every app at first", async ({ page }) => {
+  const ticks = page.getByTestId("notifications").getByRole("checkbox");
+  await expect(ticks).toHaveCount(IDS.length);
+  for (const tick of await ticks.all()) await expect(tick).not.toBeChecked();
+  await page.getByTestId("notifications").getByLabel("Krita").check();
+  expect(await save(page)).toEqual({ ...APPS, apps: APPS.apps.map((it) => (it.package === "org.krita" ? { ...it, notifications: true } : it)) });
+  await page.getByTestId("undo").click();
+  await expect(page.getByTestId("notifications").getByLabel("Krita")).not.toBeChecked();
+});
+
 test("takes another app by its ID, and refuses what is none", async ({ page }) => {
   const field = page.getByLabel("Another app or website");
   await field.fill("no app");

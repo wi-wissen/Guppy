@@ -55,7 +55,7 @@ class PolicyTest {
             ConfigFile.ANDROID to """{"version": 1, "factory_reset_accounts": ["1234567890123"]}""",
         )
         assertEquals(emptyList<String>(), policies.apply(config.settings()!!))
-        assertEquals(PolicyManager.ALL.toSet(), device.restrictions)
+        assertEquals((PolicyManager.ALL + PolicyManager.PUPIL).toSet(), device.restrictions)
         listOf(
             UserManager.DISALLOW_FACTORY_RESET, UserManager.DISALLOW_SAFE_BOOT, UserManager.DISALLOW_ADD_USER,
             UserManager.DISALLOW_MODIFY_ACCOUNTS, UserManager.DISALLOW_DEBUGGING_FEATURES,
@@ -70,11 +70,13 @@ class PolicyTest {
     }
 
     @Test
-    fun `teacher tablet keeps its screen lock`() {
+    fun `teacher tablet keeps its screen lock, and calls`() {
+        device.restrictions += PolicyManager.PUPIL // it was one of a pupil before
         config.fill(ConfigFile.DEVICE to TEACHER_JSON)
         policies.apply(config.settings()!!)
         assertTrue("screen_lock_required true" in device.calls && "keyguard_disabled false" in device.calls)
         assertFalse("token_registered" in device.calls)
+        assertEquals(PolicyManager.ALL.toSet(), device.restrictions)
     }
 
     @Test
@@ -102,7 +104,7 @@ class PolicyTest {
         config.fill(ConfigFile.DEVICE to DEVICE_JSON)
         device.broken += "restriction ${UserManager.DISALLOW_SAFE_BOOT}"
         assertEquals(listOf(UserManager.DISALLOW_SAFE_BOOT), policies.apply(config.settings()!!))
-        assertEquals(PolicyManager.ALL.toSet() - UserManager.DISALLOW_SAFE_BOOT, device.restrictions)
+        assertEquals((PolicyManager.ALL + PolicyManager.PUPIL).toSet() - UserManager.DISALLOW_SAFE_BOOT, device.restrictions)
         assertEquals(listOf(UserManager.DISALLOW_SAFE_BOOT), state.policyFailures)
     }
 
@@ -202,9 +204,39 @@ class PolicyTest {
     }
 
     @Test
+    fun `a website can be the only thing in the kiosk`() = runTest {
+        val kiosk = kiosk()
+        kiosk.setPermanent(Kiosk(true, listOf("org.a"), listOf("https://anton.app/")))
+        assertEquals(setOf("org.a", "https://anton.app/"), kiosk.screen.value.kiosk)
+        assertEquals("Android gets packages only", setOf("own", "org.a"), device.lockTask.first)
+        kiosk.setPermanent(Kiosk(true, emptyList(), listOf("https://anton.app/")))
+        assertTrue(kiosk.screen.value.pinned)
+        assertEquals(setOf("own"), device.lockTask.first)
+        kiosk.startTemporary(listOf("https://school.example/"), 60)
+        assertEquals("also after the app was started again", setOf("https://school.example/"), kiosk().apply { setPermanent(Kiosk()) }.screen.value.kiosk)
+        kiosk.stop()
+        advanceUntilIdle()
+    }
+
+    @Test
     fun `a kiosk without any installed app is refused`() = runTest {
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("com.missing", "own"), 60) }
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 0) }
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 100_000) }
+    }
+
+    @Test
+    fun `only allowed apps and clocks may notify pupils, teachers decide themselves`() {
+        val android = """{"version": 1, "apps": [{"package": "org.chat", "source": "fdroid", "notifications": true}, {"package": "org.game", "source": "fdroid"}]}"""
+        config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to android)
+        val apps = listOf("org.chat", "org.game", "org.clock", "org.preinstalled")
+        device.broken += "may_notify org.game" // one that fails does not stop the others
+        policies.applyNotifications(config.settings()!!, apps, setOf("org.clock"))
+        assertEquals(mapOf("org.chat" to true, "org.clock" to true, "org.preinstalled" to false), device.mayNotify)
+        config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r1", "number": "01", "role": "teacher"}""", ConfigFile.ANDROID to android)
+        device.mayNotify.clear()
+        device.broken.clear()
+        policies.applyNotifications(config.settings()!!, apps, setOf("org.clock"))
+        assertEquals(apps.associateWith { null }, device.mayNotify)
     }
 }
