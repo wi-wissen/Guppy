@@ -34,7 +34,9 @@ export default defineConfig({
     assetsInlineLimit: 0,
     rolldownOptions: {
       input: [page("index.html"), page("de/index.html"), page("install/index.html"), page("de/install/index.html"),
-        page("qr/index.html"), page("de/qr/index.html"), page("websites/index.html"), page("de/websites/index.html")],
+        page("qr/index.html"), page("de/qr/index.html"),
+        page("start-screen/index.html"), page("de/start-screen/index.html"),
+        page("websites/index.html"), page("de/websites/index.html")],
     },
   },
   test: { include: ["tests/**/*.test.ts"] },

@@ -19,7 +19,9 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: No session of an earlier day goes on. Pupil tablets sign out and reset after a night, at the latest before the screen shows
   anything. No setting. The laptops get the same rule as a draft in `goldfish-os`. Teacher tablets are never emptied. Planned.
 - 2026-12-27: Teachers restrict a class to chosen apps: the start screen, a set prepared by the school, or their own choice. Planned.
-- 2026-12-27: Pupils get notifications only from apps the school allows. How is on trial.
+- 2026-12-27: Pupils get notifications only from apps the school allows. Tablets set up over USB follow changes and removals exactly, the
+  others let entries expire. Planned.
+- 2026-12-27: Pupils never make real settings. Android's settings and quick settings stay closed on pupil tablets, without a choice.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
