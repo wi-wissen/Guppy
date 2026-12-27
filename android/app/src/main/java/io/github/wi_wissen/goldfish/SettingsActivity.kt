@@ -15,7 +15,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.files.text
 import io.github.wi_wissen.goldfish.ui.AppearancePane
@@ -154,7 +153,6 @@ class SettingsActivity : ComponentActivity() {
         val lasts = when {
             open != null && open.drives.any { it.personal && it.problem == null } -> R.string.look_lasts_person
             open != null -> R.string.look_lasts_session
-            graph.config.settings()?.device?.role == DeviceRole.TEACHER -> R.string.look_lasts_teacher
             else -> R.string.look_lasts_guest
         }
         val pictures = graph.look.pictures

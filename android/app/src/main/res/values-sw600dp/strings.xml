@@ -32,7 +32,6 @@
     <string name="server_bad_settings">The settings of the school server are not valid. The tablet keeps its own.</string>
     <string name="sign_out_text">Your drives are disconnected. Then you can also reset the tablet.</string>
     <string name="look_lasts_guest">Lasts until the next reset of the tablet.</string>
-    <string name="look_lasts_teacher">Stays on this tablet.</string>
     <string name="qr_title">Set up tablet</string>
     <string name="qr_code_text">Enter the setup code and the number of this tablet. The code is on the page that shows the QR code.</string>
     <string name="qr_name_title">This tablet is called %1$s</string>
