@@ -315,8 +315,7 @@ class ScreenshotTest {
 
     private fun above(content: @Composable () -> Unit): @Composable () -> Unit = {
         Box {
-            // Few apps: names under the open menu would count as unreadable.
-            StartScreen(start.copy(apps = start.apps.take(3), bookmarks = emptyList(), blocks = setOf(Block.INTERNET, Block.WEBFILTER, Block.LOCALSEND)), StartActions())
+            StartScreen(start.copy(blocks = setOf(Block.INTERNET, Block.WEBFILTER, Block.LOCALSEND)), StartActions())
             Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) { content() }
         }
     }

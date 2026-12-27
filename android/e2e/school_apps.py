@@ -93,6 +93,9 @@ def room_of_nine():
     return [pool.submit(lambda: (classmate(GOOD), classmate(INDEX) and classmate(BUILD))) for _ in range(9)]
 
 
+REST = 61     # seconds after a failure in which the cache does not ask the publisher again: PAUSE in goldfish_android_cache.py, and one
+
+
 def later():
     """Ten minutes later: the cache asks again whether something has changed."""
     for kept in (folder / "cache/android").glob("*.json"):
@@ -128,7 +131,6 @@ def tests():
     answer = hook("E2eServerReceiver", "code", address=HERE_IS)
     check("shows the code of the school server", answer == ready["code"], answer)
     hook("E2eServerReceiver", "pair", address=HERE_IS, password=ready["admin_password"])
-    time.sleep(13)      # new rules: USB debugging is locked again
     if not web.reconnected():
         return
 
@@ -137,7 +139,6 @@ def tests():
     def start_screen(name, wanted):
         """The school server is asked again, and what then stands at the bottom and in the sets."""
         hook("E2eServerReceiver", "run")
-        time.sleep(13)
         if not web.reconnected():
             return False
         found = asked("E2eServerReceiver", "status").get("start_screen")
@@ -195,6 +196,7 @@ def tests():
         own: ("UPDATED", 2, "the app of the school is updated"),
     }, 240)
     web.offline.clear()
+    internet_back = time.monotonic()
 
     print("\n== The cache hangs", flush=True)
     web.files[GOOD] = web.app(good, 4, maker)
@@ -206,7 +208,6 @@ def tests():
     print("\n== The list changes", flush=True)
     hand_out(free, own)
     hook("E2eServerReceiver", "run")
-    time.sleep(13)
     if not web.reconnected():
         return
     web.search()
@@ -225,11 +226,12 @@ def tests():
     print("\n== Guppy itself through the cache", flush=True)
     following = pathlib.Path(NEXT).read_bytes()
     web.offer(following)
+    # What the cache could not load while the internet was off it does not ask for again so soon.
+    time.sleep(max(0, internet_back + REST - time.monotonic()))
     later()
     web.agents.clear()
     web.search()
     check("the new version runs", until(lambda: asked("E2eReceiver", "state").get("version") == 2, 180), asked("E2eReceiver", "state"))
-    time.sleep(13)
     if not web.reconnected():
         return
     address = f"{web.BASE}/guppy.apk"

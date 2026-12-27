@@ -218,6 +218,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("swiped", E2eFieldActivity.swiped)
             .put("shown_pixel", graph.pupil.service.value?.shown?.value?.frame?.let { "%08x".format(it.pixels[it.pixels.size / 2]) })
             .put("usb", prefs(graph.context).getString("usb_evidence", ""))
+            .put("usb_opened", BuildHooks.usbOpened)
             .toString()
     }
 

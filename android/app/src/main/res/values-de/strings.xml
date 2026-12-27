@@ -370,6 +370,8 @@
     <string name="control_off">Fernsteuerung aus</string>
 
     <!-- Websites in eigenen Fenstern -->
+    <string name="kiosk_idle">Nichts davon lässt sich auf diesem Gerät öffnen, deshalb gilt es im Moment nicht.</string>
+    <string name="kiosk_no_page">%1$s – keine Website der Schule, öffnet sich nicht</string>
     <string name="web_again">Erneut versuchen</string>
     <string name="web_not_part">%1$s gehört nicht zu %2$s.</string>
     <string name="web_no_page">Dieser Link führt zu einer anderen App und öffnet sich hier nicht.</string>
@@ -383,6 +385,7 @@
     <string name="web_foreign_text">Die Website führt zu einer Adresse, die in diesem Fenster nicht erlaubt ist.</string>
     <string name="web_dangerous">Android warnt vor dieser Seite, deshalb öffnet sie sich nicht.</string>
     <string name="web_no_camera">Kamera und Mikrofon funktionieren hier nicht.</string>
+    <string name="web_no_files">Dateien sind gerade gesperrt.</string>
     <string name="web_sign_in">Anmelden</string>
     <string name="web_sign_in_text">%1$s fragt nach Benutzername und Passwort.</string>
     <string name="web_downloading">Datei wird geladen …</string>

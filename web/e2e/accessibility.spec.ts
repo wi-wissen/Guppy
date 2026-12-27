@@ -34,6 +34,11 @@ const states: { name: string; path: string; act?: (page: Page) => Promise<unknow
     await setUp(page);
     await expect(page.getByTestId("failure")).toBeVisible();
   } },
+  { name: "installer, rights to add", path: "de/install/?demo&delay=5", act: async (page) => {
+    await page.locator("select").selectOption("rights");
+    await page.getByTestId("connect").click();
+    await expect(page.getByTestId("rights")).toBeVisible();
+  } },
   { name: "installer, done", path: "install/?demo&delay=5", act: async (page) => {
     await setUp(page);
     await expect(page.getByTestId("done")).toBeVisible({ timeout: 15_000 });

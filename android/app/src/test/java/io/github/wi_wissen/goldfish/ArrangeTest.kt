@@ -91,7 +91,7 @@ class ArrangeTest {
 
     private fun show(layout: HomeLayout = begun, dark: Boolean = false, draft: Boolean = false) {
         now = layout
-        val state = StartState("r204-07", date = "Dienstag, 1. September", apps = apps, bookmarks = samples.pages, files = true, settings = true, backdrop = pictures.backdrop(Look().picture, dark), home = layout)
+        val state = StartState("r204-07", date = "Montag, 28. Dezember", apps = apps, bookmarks = samples.pages, files = true, settings = true, backdrop = pictures.backdrop(Look().picture, dark), home = layout)
         compose.setContent {
             GuppyTheme(dark = dark) {
                 val scope = rememberCoroutineScope()
@@ -225,12 +225,12 @@ class ArrangeTest {
     fun `into the row at the bottom, and no fifth one`() {
         show()
         val dock = place("LocalSend").icon
-        drag(place("Kiwix").icon, dock + Offset(60f, 0f))
+        drag(place("Kiwix").icon, dock + Offset(110f, 0f))
         assertEquals(listOf(id("LocalSend"), id("Kiwix")), now.dock)
         drag(place("Kiwix").icon, place("LocalSend").icon + Offset(-50f, 0f))
         assertEquals(listOf(id("Kiwix"), id("LocalSend")), now.dock)
-        drag(place("Wikipedia").icon, place("LocalSend").icon + Offset(60f, 0f))
-        drag(place("LernSax").icon, place("Wikipedia").icon + Offset(60f, 0f))
+        drag(place("Wikipedia").icon, place("LocalSend").icon + Offset(110f, 0f))
+        drag(place("LernSax").icon, place("Wikipedia").icon + Offset(110f, 0f))
         assertEquals(4, now.dock.size)
         tile("Mathe").performClick()
         compose.waitForIdle()
@@ -327,8 +327,9 @@ class ArrangeTest {
         compose.waitForIdle()
         repeat(layout.pages.size - 1) { finger { swipeRight(startX = width * 0.1f, endX = width * 0.9f) }; compose.waitForIdle() }
         assertEquals(arranged, seen(layout))
-        val first = arranged.getValue("0 ${tiles.first { it.id == (layout.pages[0][0] as HomeEntry.Item).item }.label}")
-        assertTrue("the first one stands at the top: $first", first.top < 200)
+        val last = arranged.filterKeys { it.startsWith("0 ") || it == "Einstellungen" }.values.maxOf { it.bottom }
+        val row = arranged.getValue("the row").top
+        assertTrue("the icons end above the row: $last, $row", last in row - 80..row)
     }
 
     @Test fun `a pupil finds each icon where it was put, on one page`() = sameForPupils(HomeLayout(listOf(id("LocalSend")), begun.pages.take(1)))

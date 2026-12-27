@@ -142,7 +142,7 @@ class PolicyTest {
         assertEquals("give_up", device.calls.last())
     }
 
-    private fun TestScope.kiosk() = KioskController(device, state, "own", { boot }, { currentTime }, this) { it.startsWith("org.") }
+    private fun TestScope.kiosk() = KioskController(device, state, "own", { boot }, { currentTime }, this) { it.startsWith("org.") || it in setOf("https://school.example/", "https://anton.app/") }
 
     @Test
     fun `kiosk, lock page and cover`() = runTest {
@@ -253,8 +253,21 @@ class PolicyTest {
     }
 
     @Test
+    fun `a kiosk with nothing that could be opened does not hold`() = runTest {
+        val kiosk = kiosk()
+        kiosk.setPermanent(Kiosk(true, listOf("com.missing"), listOf("https://unknown.example/")))
+        assertNull(kiosk.screen.value.kiosk)
+        assertFalse(kiosk.screen.value.pinned)
+        kiosk.setPermanent(Kiosk(true, listOf("com.missing", "org.a")))
+        assertTrue("as soon as one is there", kiosk.screen.value.pinned)
+        kiosk.stop()
+        advanceUntilIdle()
+    }
+
+    @Test
     fun `a kiosk without any installed app is refused`() = runTest {
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("com.missing", "own"), 60) }
+        assertThrows("no website of the school", IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("https://unknown.example/"), 60) }
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 0) }
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 100_000) }
     }

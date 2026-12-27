@@ -28,12 +28,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Icons in rows from the top left, each row as high as its highest icon with its name. While somebody arranges, they glide
- * to their new places, and the page says where its places are.
+ * Icons in rows from the left, each row as high as its highest icon with its name. While somebody arranges, they glide
+ * to their new places, and the page says where its places are. [fromBottom]: the last row ends at the lower edge.
  */
 @Composable
 internal fun CellPage(
-    places: List<Place>, columns: Int, gap: Dp, modifier: Modifier = Modifier, centered: Boolean = false, rowHeight: Dp? = null,
+    places: List<Place>, columns: Int, gap: Dp, modifier: Modifier = Modifier, centered: Boolean = false, rowHeight: Dp? = null, fromBottom: Boolean = false,
     /** With so many icons in front that belong to another list. Null: not the page of it that counts now. */
     list: HomeList? = null, skip: Int? = 0,
     tile: @Composable (Place) -> Unit,
@@ -59,10 +59,13 @@ internal fun CellPage(
             tops += bottom
             bottom += (rowHeight?.toPx() ?: row.maxOf { it.height }.toFloat()) + gap.toPx()
         }
+        val height = bottom.roundToInt().coerceIn(constraints.minHeight, constraints.maxHeight)
+        val above = if (fromBottom) (height - bottom).coerceAtLeast(0f) else 0f
+        tops.replaceAll { it + above }
         measured.rows = tops
-        measured.bottom = bottom
+        measured.bottom = bottom + above
         measured.icon = ICON_SIZE.toPx()
-        layout(constraints.maxWidth, bottom.roundToInt().coerceIn(constraints.minHeight, constraints.maxHeight)) {
+        layout(constraints.maxWidth, height) {
             if (arranger != null) glides.keys.retainAll(keys.toSet())
             tiles.forEachIndexed { at, placed ->
                 val inRow = (tiles.size - at / columns * columns).coerceAtMost(columns)

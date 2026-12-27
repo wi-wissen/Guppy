@@ -46,7 +46,7 @@ describe("the file", () => {
     expect(json(withoutLayout(after))).toEqual(json(after));
     const all = choices(after, desktop, { ...emptyLayout(), grid: ["https://other.example.org"] });
     expect(all.map((it) => [it.label, inKiosk(it)])).toEqual([
-      ["GeoGebra Graphing Calculator", true], ["ANTON", true], ["meet.example.org", false], ["Plan", true], ["other.example.org", false],
+      ["GeoGebra Graphing Calculator", true], ["ANTON", true], ["meet.example.org", true], ["Plan", true], ["other.example.org", false],
     ]);
   });
 

@@ -34,8 +34,7 @@ internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
     }
     val addresses = HashSet<String>()
     val webApps = c.list(root, "web_apps")?.items.orEmpty().mapIndexedNotNull { index, item -> checkWebApp(c, index, item, addresses) }
-    val inBrowser = webApps.filter { it.open == OpenIn.BROWSER }.mapTo(HashSet()) { WebAddress.key(it.url) }
-    val kiosk = c.obj(root, "kiosk")?.let { checkKiosk(c, it, inBrowser) } ?: Kiosk()
+    val kiosk = c.obj(root, "kiosk")?.let { checkKiosk(c, it) } ?: Kiosk()
     val seen = HashSet<String>()
     val accounts = c.list(root, "factory_reset_accounts")?.items.orEmpty().mapIndexedNotNull { index, item ->
         c.asText(index.toString(), item)?.also { checkAccount(c, item, it, seen) }
@@ -215,7 +214,7 @@ private fun checkWebsite(c: Checker, node: Node, url: String, seen: MutableSet<S
     }
 }
 
-private fun checkKiosk(c: Checker, node: Node.Obj, inBrowser: Set<String>): Kiosk {
+private fun checkKiosk(c: Checker, node: Node.Obj): Kiosk {
     c.keys(node, listOf("enabled", "packages", "web_apps"), required = listOf("enabled"))
     val enabled = c.bool(node, "enabled") ?: false
     val seen = HashSet<String>()
@@ -228,14 +227,6 @@ private fun checkKiosk(c: Checker, node: Node.Obj, inBrowser: Set<String>): Kios
     val webApps = websites?.items.orEmpty().mapIndexedNotNull { index, item ->
         val url = c.asText(index.toString(), item) ?: return@mapIndexedNotNull null
         checkWebsite(c, item, url, addresses)
-        if (WebAddress.key(url) in inBrowser) {
-            val shown = echo(redactAddress(url))
-            c.add(
-                item, VALUE,
-                "\"$shown\" opens in the browser: name the browser in \"packages\" instead.",
-                "\"$shown\" öffnet sich im Browser: Nennen Sie stattdessen den Browser in \"packages\".",
-            )
-        }
         url
     }
     val missing = "packages" !in node.entries

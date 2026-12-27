@@ -372,7 +372,7 @@ export default defineComponent({
       const t = this.$t.layout;
       const ticked = this.kioskKeys.includes(itemKey(choice.item));
       // What does not belong there can always be taken out.
-      if (!inKiosk(choice)) return ticked ? "" : choice.inBrowser ? t.kioskInBrowser : t.kioskNoBookmark;
+      if (!inKiosk(choice)) return ticked ? "" : t.kioskNoBookmark;
       return ticked && this.layout.kiosk.enabled && this.kioskCount === 1 ? t.kioskLast : "";
     },
     setNotifying(id: string, event: Event): void {
@@ -666,7 +666,7 @@ export default defineComponent({
         <div class="lg:col-span-2">
           <div class="flex flex-col rounded-3xl border-8 border-navy bg-linear-to-br from-[#e6eaf2] to-[#dbe5f6] p-2 text-navy sm:p-3 [&_:focus-visible]:outline-navy">
             <ul
-              class="grid min-h-88 grow grid-cols-4 content-start gap-1 rounded-2xl sm:grid-cols-6" :class="{ 'ring-2 ring-navy': isTarget(pageList) }"
+              class="grid min-h-88 grow grid-cols-4 content-end gap-1 rounded-2xl sm:grid-cols-6" :class="{ 'ring-2 ring-navy': isTarget(pageList) }"
               :aria-label="$t.layout.grid" :data-list="pageList" data-testid="grid"
             >
               <li v-for="entry in pages[page]?.entries ?? []" :key="keyOf(entry)" class="min-w-0"><ItemTile v-bind="tileProps(entry)" preview /></li>
@@ -776,7 +776,7 @@ export default defineComponent({
       <fieldset v-if="all.length" class="mt-6 border-t border-outline-variant pt-5" data-testid="kiosk">
         <legend class="float-left w-full text-lg font-semibold">{{ $t.layout.kiosk }}</legend>
         <p class="clear-both mb-2 text-sm text-on-surface-variant">{{ $t.layout.kioskHint }}</p>
-        <ChoiceList :choices="pickable" :model-value="kioskKeys" :refusal="kioskRefusal" :disabled="still" @update:model-value="setKioskItems" />
+        <ChoiceList :choices="pickable" :model-value="kioskKeys" :note="(it) => (it.inBrowser ? $t.layout.kioskInBrowser : '')" :refusal="kioskRefusal" :disabled="still" @update:model-value="setKioskItems" />
         <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.websiteHint }}</p>
         <label class="mt-3 flex min-h-12 items-center gap-3 font-semibold">
           <input

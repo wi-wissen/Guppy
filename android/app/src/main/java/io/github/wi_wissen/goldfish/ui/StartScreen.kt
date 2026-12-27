@@ -533,16 +533,9 @@ private fun Grid(arranged: Arranged, settings: Place?, state: StartState, action
         // The few apps of a kiosk stand in the middle.
         val few = state.kiosk && arranged.pages.sumOf { it.size } < columns
         val none = arranger == null && state.apps.isEmpty() && state.bookmarks.isEmpty()
-        // All others begin at the top, on every page and also while somebody arranges them: nothing moves because of an icon
-        // more, and a pupil finds each where the school has put it. What has to be put right stands below them.
+        // All others stand at the bottom, within reach: on every page, and while somebody arranges them just as for pupils.
         val fills = !few && !none
-        Column(Modifier.fillMaxSize(), if (few) Arrangement.Center else Arrangement.Top, Alignment.CenterHorizontally) {
-            HorizontalPager(pager, (if (fills) Modifier.weight(1f) else Modifier).fillMaxWidth(), userScrollEnabled = arranger?.drag == null, verticalAlignment = Alignment.Top) { at ->
-                val skip = if (at == 0) arranged.overflow else 0
-                CellPage(pages[at], columns, gap, if (fills) Modifier.fillMaxSize() else Modifier.fillMaxWidth(), few, list = HomeList.Page(at), skip = skip) { place ->
-                    Tile(place, state.themedIcons, inkColor(state), veil(state, Ink::labels), Modifier, actions, if (pages[at].indexOf(place) < skip) HomeList.Dock else HomeList.Page(at))
-                }
-            }
+        Column(Modifier.fillMaxSize(), if (few) Arrangement.Center else Arrangement.Bottom, Alignment.CenterHorizontally) {
             if (none) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Text(
@@ -555,6 +548,12 @@ private fun Grid(arranged: Arranged, settings: Place?, state: StartState, action
                 }
             }
             Notices(state, actions, Modifier.padding(bottom = 8.dp))
+            HorizontalPager(pager, (if (fills) Modifier.weight(1f) else Modifier).fillMaxWidth(), userScrollEnabled = arranger?.drag == null) { at ->
+                val skip = if (at == 0) arranged.overflow else 0
+                CellPage(pages[at], columns, gap, if (fills) Modifier.fillMaxSize() else Modifier.fillMaxWidth(), few, fromBottom = true, list = HomeList.Page(at), skip = skip) { place ->
+                    Tile(place, state.themedIcons, inkColor(state), veil(state, Ink::labels), Modifier, actions, if (pages[at].indexOf(place) < skip) HomeList.Dock else HomeList.Page(at))
+                }
+            }
             if (helped && state.hasDrawer) Handle(pager, state, showAll) else Box(Modifier.height(DOTS), contentAlignment = Alignment.Center) { Dots(pager, inkColor(state), veil(state, Ink::labels)) }
         }
     }
