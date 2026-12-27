@@ -23,8 +23,8 @@ bad() { failed=$((failed + 1)); printf 'FAIL  %s\n' "$1"; [ -z "${2:-}" ] || pri
 check() { local name=$1; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else bad "$name" "$*"; explain; fi; }
 # What was in front and what the app wrote, because nobody can look at the emulator afterwards.
 explain() {
-    sh_ dumpsys activity activities | grep -E 'ResumedActivity|mLockTask|LockTaskController|mFocusedApp' | head -8 | sed 's/^ */      | /'
-    sh_ "logcat -d -v time -s Guppy:* GuppyE2e:* AndroidRuntime:E ActivityTaskManager:W LockTaskController:* MediaProjectionManagerService:* MediaProjectionPermissionActivity:* WifiConfigManager:E" | tail -25 | cut -c1-260 | sed 's/^/      > /'
+    sh_ dumpsys activity activities | grep -E -A2 'ResumedActivity|LockTaskController|mLockTaskModeTasks' | grep -v rootWasReset | head -14 | sed 's/^ */      | /'
+    sh_ "logcat -d -v time -s Guppy:* GuppyE2e:* AndroidRuntime:E ActivityTaskManager:E LockTaskController:* MediaProjectionManagerService:* MediaProjectionPermissionActivity:* WifiConfigManager:E" | tail -25 | cut -c1-260 | sed 's/^/      > /'
 }
 # has <name> <text> <regular expression>
 has() { if grep -Eq -- "$3" <<<"$2"; then ok "$1"; else bad "$1" "no match for /$3/ in: $(head -c 600 <<<"$2")"; fi; }
@@ -295,6 +295,7 @@ timeout 60 adb push "$GUPPY_APK_NEXT" /sdcard/Download/next.apk >/dev/null 2>&1
 do_ install --es file /sdcard/Download/next.apk >/dev/null
 updated() { [ "$(field "$(state)" version)" = 2 ]; }
 check "the app updated itself without a question" until_ 120 updated
+sleep 5; until_ 60 answers # the new version may just be starting
 s=$(state)
 echo "      $s"
 has "still device owner" "$(field "$s" owner)" True

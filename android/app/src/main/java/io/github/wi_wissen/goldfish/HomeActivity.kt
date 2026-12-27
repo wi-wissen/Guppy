@@ -80,11 +80,18 @@ open class HomeActivity : ComponentActivity() {
         val clear = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(clear, clear)
         onBackPressedDispatcher.addCallback(this) { } // there is nothing behind the home screen
-        if (!onMonitor) followScreenRule()
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.files.look, graph.server.teacherPass), changes()) { reset, _, _, _, _ -> reset }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.files.look, graph.server.teacherPass), changes()) { reset, _, _, _, _ -> reset }
-                    .collectLatest { if (it is ResetState.Idle) page.value = load() }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.files.look), changes()) { reset, _, _, _, _ -> reset }
+                    .collectLatest {
+                        if (graph.state.finished && !isHome && !onMonitor) {
+                            graph.showHome()
+                            finishAndRemoveTask()
+                        } else if (it is ResetState.Idle) {
+                            page.value = load()
+                        }
+                    }
             }
         }
         if (!onMonitor) lifecycleScope.launch {
@@ -140,6 +147,9 @@ open class HomeActivity : ComponentActivity() {
             }
         }
     }
+
+    /** Opened by hand from the app list before the setup, it is an ordinary window and gives way afterwards. */
+    private val isHome get() = intent.hasCategory(Intent.CATEGORY_HOME)
 
     override fun onStart() {
         super.onStart()
