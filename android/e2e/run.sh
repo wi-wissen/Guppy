@@ -31,6 +31,23 @@ explain() {
 has() { if grep -Eq -- "$3" <<<"$2"; then ok "$1"; else bad "$1" "no match for /$3/ in: $(head -c 600 <<<"$2")"; fi; }
 hasnot() { if grep -Eq -- "$3" <<<"$2"; then bad "$1" "found /$3/ in: $(head -c 600 <<<"$2")"; else ok "$1"; fi; }
 
+pip3 install --quiet --break-system-packages pillow >/dev/null 2>&1 || pip3 install --quiet pillow
+# The log is all that can be read afterwards, so small pictures go into it.
+picture() { # name, left top right bottom in thousandths, width
+    timeout 30 adb exec-out screencap -p > "$OUT/$1.png"
+    python3 - "$OUT/$1.png" "$1" "$2" "$3" "$4" "$5" "$6" <<'PY'
+import base64, io, sys
+from PIL import Image
+image = Image.open(sys.argv[1]).convert("RGB")
+l, t, r, b, width = map(int, sys.argv[3:])
+image = image.crop((image.width * l // 1000, image.height * t // 1000, image.width * r // 1000, image.height * b // 1000))
+if image.width > width: image = image.resize((width, max(1, image.height * width // image.width)))
+out = io.BytesIO(); image.save(out, "JPEG", quality=55)
+text = base64.b64encode(out.getvalue()).decode()
+for at in range(0, len(text), 3000): print(f"PIC {sys.argv[2]} {text[at:at + 3000]}")
+PY
+}
+
 sh_() { timeout 60 adb shell "$@" 2>&1 | tr -d '\r'; }
 shot() { timeout 30 adb exec-out screencap -p > "$OUT/$1.png" || true; }
 # do_ <command> [am extras...]: asks the receiver of the debug build and prints its answer
@@ -299,16 +316,16 @@ own_panel() { words | grep -q 'Dark theme'; }
 all_apps() { words | grep -q 'Search apps'; }
 no_panel() { ! own_panel; }
 no_all_apps() { ! all_apps; }
-do_ desktop --ez on false >/dev/null; sleep 2; shot 03-home
+do_ desktop --ez on false >/dev/null; sleep 2; picture home 0 0 1000 1000 1100
 sh_ input swipe 1900 3 1900 900 300
 check "a swipe from the edge opens Guppy's quick settings" until_ 10 own_panel
-shot 03-quick; sh_ input keyevent HOME; check "home closes them" until_ 10 no_panel
+picture quick 0 0 1000 1000 1100; sh_ input keyevent HOME; check "home closes them" until_ 10 no_panel
 sh_ input tap 1900 10; check "a touch on the status bar opens them too" until_ 10 own_panel
 sh_ input keyevent BACK; check "back closes them" until_ 10 no_panel
 sh_ input swipe 1280 700 1280 200 300; check "a swipe up shows all apps" until_ 10 all_apps
-shot 03-all-apps; sh_ input keyevent HOME; check "home closes them" until_ 10 no_all_apps
+picture allapps 0 0 1000 1000 1100; sh_ input keyevent HOME; check "home closes them" until_ 10 no_all_apps
 do_ desktop --ez on true >/dev/null; sleep 1
-sh_ am start -n $APP/.SettingsActivity >/dev/null; sleep 3; shot 03-controls
+sh_ am start -n $APP/.SettingsActivity >/dev/null; sleep 3; picture controls 0 0 1000 1000 1100
 before=$(sh_ settings get system screen_brightness)
 check "a pupil may change the brightness" tap_desc 'Helligkeit|Brightness'
 sleep 1; hasnot "and it changes" "$(sh_ settings get system screen_brightness)" "^$before\$"
@@ -369,6 +386,7 @@ check "lifted" until_ 20 unlocked
 has "lock task mode ended" "$(field "$(state)" lock_task)" '^0$'
 sleep 1; no_shade "the quick settings are closed after the lock page"
 
+if [ "${GUPPY_TRIAL:-}" = home ]; then complete=yes; exit; fi
 say "Lock while an app is open"
 sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null
 until_ 20 on_top "$VICTIM"; sleep 2
