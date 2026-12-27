@@ -356,8 +356,8 @@ private fun DevicePage(state: AdminState, actions: AdminActions, messages: Snack
     if (!state.teacher) MissingRights(state.missing.filter { it == MissingRight.INPUT || it == MissingRight.NOTICES }, actions)
     Group {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            OutlinedTextField(room, { room = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.device_room)) }, singleLine = true)
-            OutlinedTextField(number, { number = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.device_number)) }, singleLine = true)
+            OutlinedTextField(room, { room = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.device_room)) }, singleLine = true, keyboardOptions = ExactName)
+            OutlinedTextField(number, { number = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.device_number)) }, singleLine = true, keyboardOptions = ExactName)
         }
         SwitchRow(stringResource(R.string.device_teacher), stringResource(R.string.device_teacher_hint), teacher) { teacher = it }
         SaveRow(room != state.room || number != state.number || teacher != state.teacher, messages) {
@@ -391,7 +391,7 @@ private fun WifiPage(state: AdminState, actions: AdminActions, messages: Snackba
     Text(stringResource(R.string.wifi_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
     Group {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(ssid, { ssid = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.wifi_name)) }, singleLine = true)
+            OutlinedTextField(ssid, { ssid = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.wifi_name)) }, singleLine = true, keyboardOptions = ExactName)
             PasswordField(
                 password,
                 { password = it },

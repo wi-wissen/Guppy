@@ -154,7 +154,7 @@ fun SignInScreen(state: SignInState, onLater: () -> Unit, onSignIn: (Int, String
                     label = { Text(stringResource(R.string.files_user)) },
                     singleLine = true,
                     enabled = !state.busy && !state.locked,
-                    keyboardOptions = UserName,
+                    keyboardOptions = ExactName,
                 )
                 PasswordField(
                     password,
