@@ -6,10 +6,11 @@ import { addressKey, redactAddress, splitWebAddress } from "./address";
 import { checkPackageName, echo, type Checker } from "./checks";
 import { strip, type Json, type JsonObject, type Path } from "./json";
 
+/** So many fit on the screen. The other limits only guard against broken files. */
 const MAX_DOCK = 4;
 const MAX_GRID = 200;
-const MAX_ITEMS = 60;
-const MAX_SETS = 20;
+const MAX_ITEMS = 200;
+const MAX_SETS = 100;
 const MAX_NAME = 40;
 
 export function checkHome(c: Checker, home: JsonObject): void {
