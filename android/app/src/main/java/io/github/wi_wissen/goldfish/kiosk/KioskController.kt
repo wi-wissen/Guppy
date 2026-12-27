@@ -45,6 +45,7 @@ class KioskController(
     private val bootCount: () -> Int,
     private val now: () -> Long,
     private val scope: CoroutineScope,
+    private val trial: () -> String? = { null },
     private val isInstalled: (String) -> Boolean,
 ) {
     private val rule = MutableStateFlow(ScreenRule())
@@ -112,6 +113,7 @@ class KioskController(
         // This app always stays on the list: Android closes the screens of an app it takes off.
         val packages = next.kiosk.orEmpty() + ownPackage
         val features = when {
+            next.covered && trial() == "feature" -> DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD
             next.held || next.covered -> DevicePolicyManager.LOCK_TASK_FEATURE_NONE
             else -> KIOSK_FEATURES
         }

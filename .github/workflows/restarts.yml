@@ -32,7 +32,7 @@ jobs:
           path: ${{ runner.temp }}/apk
           retention-days: 3
   restarts:
-    name: Restarts (${{ matrix.try }})
+    name: Restarts (${{ matrix.trial }} ${{ matrix.try }})
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -40,9 +40,11 @@ jobs:
       fail-fast: false
       matrix:
         api: [36]
-        try: [1, 2, 3, 4]
+        try: [1, 2]
+        trial: [feature, dismiss]
     env:
       GUPPY_API: 36
+      GUPPY_TRIAL: ${{ matrix.trial }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
       GUPPY_APK_NEXT: ${{ github.workspace }}/apk/guppy-next.apk
       GUPPY_OUT: ${{ github.workspace }}/e2e-out

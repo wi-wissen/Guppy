@@ -218,12 +218,16 @@ trace() {
     sh_ dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|isKeyguardShowing|showing=|mAwake|mDreaming' | sort -u | head -12 | cut -c1-200 | sed 's/^/   | /'
 }
 good=0 offers=0 homes=0
+sh_ settings put global guppy_trial "$GUPPY_TRIAL"; echo "TRIAL $(sh_ settings get global guppy_trial)"
+keyguards=0
 for round in $(seq 1 14); do
     say "Restart $round"
     timeout 60 adb reboot; sleep 15
     timeout 300 adb wait-for-device; until_ 240 booted; until_ 120 answers
     wait_after_lock "restart"
     until_ 240 reset_done
+    sleep 6; if sh_ dumpsys window | grep -q "isKeyguardShowing=true"; then keyguards=$((keyguards + 1)); echo "keyguard is up"; fi
+    sh_ "logcat -d -s GuppyE2e" | grep -c "away with it" | sed "s/^/dismissed: /"
     if until_ 30 on_top FilesActivity; then
         good=$((good + 1)); [ $round -gt 1 ] || trace "GOOD for comparison" 70
         sh_ input tap 20 400; sleep 1; sh_ input keyevent HOME
@@ -233,5 +237,5 @@ for round in $(seq 1 14); do
         sh_ input keyevent HOME; sleep 4; echo "after HOME: $(top)"; trace "after HOME" 12
     fi
 done
-echo "RESULT $good offered, $offers not offered, home did not come $homes"
+echo "RESULT $good offered, $offers not offered, home did not come $homes, keyguard $keyguards, trial $GUPPY_TRIAL"
 complete=yes

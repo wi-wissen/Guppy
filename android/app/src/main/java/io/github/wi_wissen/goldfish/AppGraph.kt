@@ -57,6 +57,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
@@ -85,7 +86,7 @@ class AppGraph(
     val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
     val policies = PolicyManager(control, state, box, context.packageName, ::bootCount)
     val catalog = AppCatalog(context)
-    val kiosk = KioskController(control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope) {
+    val kiosk = KioskController(control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope, { android.provider.Settings.Global.getString(context.contentResolver, "guppy_trial") }) {
         catalog.isInstalled(it)
     }
 
@@ -143,6 +144,19 @@ class AppGraph(
         // The cover and the lock page must not be left, so both change what Android allows.
         scope.launch {
             reset.status.map { it !is ResetState.Idle }.distinctUntilChanged().collect(kiosk::setCovered)
+        }
+        if (android.provider.Settings.Global.getString(context.contentResolver, "guppy_trial") == "dismiss") scope.launch {
+            val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
+            reset.status.map { it !is ResetState.Idle }.distinctUntilChanged().collectLatest { covered ->
+                if (covered) return@collectLatest
+                repeat(60) {
+                    if (keyguard.isKeyguardLocked) {
+                        android.util.Log.i("GuppyE2e", "T keyguard is up, away with it")
+                        runCatching { control.setKeyguardDisabled(true) }.onFailure { e -> android.util.Log.i("GuppyE2e", "T $e") }
+                    }
+                    kotlinx.coroutines.delay(250)
+                }
+            }
         }
         onUnlocked()
         desktop.start()
