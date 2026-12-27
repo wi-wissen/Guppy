@@ -9,8 +9,8 @@ import android.view.WindowManager.LayoutParams
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -18,27 +18,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.savedstate.SavedStateRegistry
-import androidx.savedstate.SavedStateRegistryController
-import androidx.savedstate.SavedStateRegistryOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.capture.OverlayOwner
+import io.github.wi_wissen.goldfish.capture.overlayView
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.CoverScreen
-import io.github.wi_wissen.goldfish.isDark
-import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.LockScreen
+import io.github.wi_wissen.goldfish.ui.NoticeActions
+import io.github.wi_wissen.goldfish.ui.NoticeCard
 import io.github.wi_wissen.goldfish.ui.RebootNotice
 import io.github.wi_wissen.goldfish.ui.ShownScreen
 import io.github.wi_wissen.goldfish.ui.ShownWindow
 import io.github.wi_wissen.goldfish.ui.SignMenu
 import io.github.wi_wissen.goldfish.ui.ViewedPill
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -53,7 +48,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /**
  * What stands above every app: "Fernansicht aktiv" with "Melden", the notice before a restart, and the window
@@ -68,8 +62,8 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
     private val tablet = Screen(service, isMonitor = false)
     private val monitors = mutableMapOf<Int, Screen>()
 
-    private data class Wanted(val note: Boolean, val window: Boolean, val cover: Boolean) {
-        val any get() = note || window || cover
+    private data class Wanted(val note: Boolean, val window: Boolean, val cover: Boolean, val card: Boolean) {
+        val any get() = note || window || cover || card
     }
 
     init {
@@ -78,7 +72,7 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
         val window = graph.pupil.service.flatMapLatest { it?.shown ?: flowOf(null) }.map { it?.mode == ShowMode.WINDOW }
         val cover = graph.kiosk.screen.map { it.held || it.covered }
         scope.launch {
-            combine(note, window, cover, ::Wanted).distinctUntilChanged().collectLatest { wanted ->
+            combine(note, window, cover, graph.notices.card.map { it != null }, ::Wanted).distinctUntilChanged().collectLatest { wanted ->
                 tablet.show(wanted)
                 do {
                     followMonitors(wanted)
@@ -114,15 +108,17 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
         private val pill = Window { Pill() }
         private val shown: Window = Window { Shown { x, y -> moveShown(x, y) } }
         private val cover = Window { Cover() }
+        private val card = Window { Card() }
 
         /** False: Android does not take windows for this display. */
         fun show(wanted: Wanted): Boolean = try {
             if (isMonitor) {
                 // The newest window lies above the others, and nothing may hide the note.
-                if (wanted.cover && !cover.isThere) listOf(shown, pill).forEach { it.show(false, ::pillPlace) }
+                if (wanted.cover && !cover.isThere) listOf(shown, card, pill).forEach { it.show(false, ::pillPlace) }
                 cover.show(wanted.cover, ::coverPlace)
             }
             shown.show(wanted.window, ::windowPlace)
+            card.show(wanted.card, ::cardPlace)
             pill.show(wanted.note, ::pillPlace)
             true
         } catch (e: RuntimeException) {
@@ -132,7 +128,7 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
         }
 
         fun close() {
-            listOf(pill, shown, cover).forEach { window -> runCatching { window.show(false, ::pillPlace) } }
+            listOf(pill, card, shown, cover).forEach { window -> runCatching { window.show(false, ::pillPlace) } }
         }
 
         private fun moveShown(x: Float, y: Float) = shown.move(x, y)
@@ -143,6 +139,9 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
         private fun pillPlace() = place(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, BESIDE).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         }
+
+        /** Below the note, which must stay readable. */
+        private fun cardPlace() = pillPlace().apply { y = (48 * context.resources.displayMetrics.density).roundToInt() }
 
         /** Takes the touches and the keyboard as well. */
         private fun coverPlace() = place(
@@ -162,7 +161,7 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
         /** A Compose view in a window of its own, which needs what an activity otherwise provides. */
         private inner class Window(private val content: @Composable () -> Unit) {
             private var view: ComposeView? = null
-            private var owner: Owner? = null
+            private var owner: OverlayOwner? = null
             val isThere get() = view != null
 
             fun show(visible: Boolean, place: () -> LayoutParams) {
@@ -175,15 +174,7 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
                     manager.removeView(old)
                     return
                 }
-                val owner = Owner()
-                val view = ComposeView(context).apply {
-                    setViewTreeLifecycleOwner(owner)
-                    setViewTreeSavedStateRegistryOwner(owner)
-                    setContent {
-                        val look by graph.look.current.collectAsState()
-                        GuppyTheme(look.isDark(), look.seed) { content() }
-                    }
-                }
+                val (view, owner) = overlayView(context, graph, content)
                 manager.addView(view, place())
                 this.owner = owner
                 this.view = view
@@ -231,6 +222,17 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
         }
     }
 
+    /** What an app the school allows wants to say. */
+    @Composable
+    private fun Card() {
+        val current by graph.notices.card.collectAsStateWithLifecycle()
+        val notice = current ?: return
+        val app = remember(notice.app) { graph.catalog.noticeApp(notice.app) }
+        key(notice.key) {
+            NoticeCard(notice, app, NoticeActions(graph.notices::open, graph.notices::press) { graph.notices.hide(it.key) })
+        }
+    }
+
     /** The same pages as on the home screen. The way out of a tablet that is stuck is there, not here. */
     @Composable
     private fun Cover() {
@@ -257,21 +259,5 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
 
         /** Whoever can be seen must know it: also in a large view without an overview, and until the recording has ended. */
         fun showsNote(pupil: PupilState?, recording: Boolean): Boolean = recording || pupil?.viewed == true || pupil?.sign != null
-    }
-
-    private class Owner : LifecycleOwner, SavedStateRegistryOwner {
-        private val registry = LifecycleRegistry(this)
-        private val saved = SavedStateRegistryController.create(this)
-        override val lifecycle: Lifecycle get() = registry
-        override val savedStateRegistry: SavedStateRegistry get() = saved.savedStateRegistry
-
-        init {
-            saved.performRestore(null)
-            registry.currentState = Lifecycle.State.RESUMED
-        }
-
-        fun end() {
-            registry.currentState = Lifecycle.State.DESTROYED
-        }
     }
 }

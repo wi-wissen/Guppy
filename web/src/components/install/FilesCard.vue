@@ -109,5 +109,7 @@ export default defineComponent({
       <p v-for="note in notes" :key="note" class="mt-3 flex items-start gap-2 text-sm text-on-surface-variant"><AppIcon name="info" class="size-5" />{{ note }}</p>
     </div>
     <p class="mt-4 text-sm"><a class="link" :href="$t.install.editorUrl" target="_blank" rel="noopener">{{ $t.install.editor }}</a></p>
+    <p class="mt-3 text-sm"><a class="link" :href="$lang === 'de' ? '../../android.json' : '../android.json'" download="android.json">{{ $t.install.example }}</a></p>
+    <p class="mt-1 text-sm text-on-surface-variant">{{ $t.install.exampleHint }}</p>
   </section>
 </template>

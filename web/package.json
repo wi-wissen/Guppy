@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:emulator": "vitest run --config vitest.emulator.config.ts emulator/adb.test.ts",
     "test:setup": "vitest run --config vitest.emulator.config.ts emulator/setup.test.ts",
+    "test:arrange": "vitest run --config vitest.emulator.config.ts emulator/arrangement.test.ts",
     "e2e": "playwright test --trace off",
     "screenshots": "node scripts/screenshots.mjs"
   },

@@ -44,6 +44,11 @@ const states: { name: string; path: string; act?: (page: Page) => Promise<unknow
     await page.getByTestId("suggest").click();
     await expect(page.getByTestId("proposal")).toBeVisible();
   } },
+  { name: "start screen, the arrangement of a tablet", path: "de/start-screen/", act: async (page) => {
+    await page.getByTestId("files").setInputFiles([APPS]);
+    await page.getByTestId("take-file").setInputFiles([json("guppy-startseite.json", { version: 1, home: { grid: ["org.krita", "com.android.camera2"], all_apps: false } })]);
+    await expect(page.getByTestId("strangers")).toBeVisible();
+  } },
   { name: "start screen, a folder and a set open", path: "de/start-screen/", act: async (page) => {
     await page.getByTestId("files").setInputFiles([APPS]);
     await page.getByTestId("suggest").click();
@@ -53,6 +58,11 @@ const states: { name: string; path: string; act?: (page: Page) => Promise<unknow
     await page.getByTestId("new-set").click();
   } },
   { name: "QR code, no release", path: "de/qr/" },
+  { name: "websites", path: "de/websites/", act: async (page) => {
+    await page.getByTestId("files").setInputFiles([json("desktop.json", { version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }] })]);
+    await page.getByTestId("add").click();
+    await expect(page.getByRole("alert")).toBeVisible();
+  } },
   { name: "QR code, made", path: "qr/", act: async (page) => {
     await page.getByLabel("Room", { exact: true }).fill("r7");
     await page.getByTestId("files").setInputFiles([ADMIN, NETWORK]);

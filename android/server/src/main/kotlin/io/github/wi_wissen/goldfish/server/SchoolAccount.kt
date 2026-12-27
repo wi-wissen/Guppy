@@ -50,15 +50,15 @@ public data class Pupil(val id: String, val displayName: String, val username: S
 public data class NewPassword(val displayName: String, val password: String, val expires: String)
 
 /** Sign-in of persons at the paired school server. */
-public class SchoolAccount(private val pairing: Pairing) {
+public class SchoolAccount(private val pairing: Pairing, private val connections: Connections = Connections()) {
     /** One attempt. Overwrites [password]. */
     public fun signIn(username: String, password: CharArray): SignIn {
         try {
-            val answer = Channel(pairing.address, pairing.fingerprint, pairing.token)
+            val answer = Channel(pairing.address, pairing.fingerprint, pairing.token, connections = connections)
                 .post("/v1/account/signin", jsonOf("username" to username.trim().take(100), "password" to String(password)))
             return when (answer.status) {
                 200 -> {
-                    val session = SchoolSession(pairing, answer.json)
+                    val session = SchoolSession(pairing, connections, answer.json)
                     if (answer.json.text("state") == "change") SignIn.PasswordDue(session) else SignIn.Active(session)
                 }
                 403 -> SignIn.Wrong
@@ -77,7 +77,7 @@ public class SchoolAccount(private val pairing: Pairing) {
 private fun Answer.seconds(): Int = ((json["seconds"] as? JsonPrimitive)?.intOrNull ?: 300).coerceIn(1, 3600)
 
 /** A signed-in person. In memory only; ends at midnight at the latest. */
-public class SchoolSession internal constructor(private val pairing: Pairing, signedIn: JsonObject) {
+public class SchoolSession internal constructor(private val pairing: Pairing, private val connections: Connections, signedIn: JsonObject) {
     private val token = signedIn.text("session") ?: throw ServerException(ServerProblem.BAD_ANSWER, "no session")
 
     public val person: Person = Person(
@@ -90,7 +90,7 @@ public class SchoolSession internal constructor(private val pairing: Pairing, si
     )
 
     private fun call(path: String, vararg fields: Pair<String, Any?>): Answer {
-        val answer = Channel(pairing.address, pairing.fingerprint, pairing.token).post(path, jsonOf("session" to token, *fields))
+        val answer = Channel(pairing.address, pairing.fingerprint, pairing.token, connections = connections).post(path, jsonOf("session" to token, *fields))
         if (answer.status == 401) throw ServerException(ServerProblem.SIGNED_OUT)
         return answer
     }

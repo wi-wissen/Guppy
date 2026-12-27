@@ -31,6 +31,9 @@ interface DeviceControl {
     /** From Android 13 on an app needs a permission for that. */
     fun allowOwnNotifications()
 
+    /** Whether an app may notify, from Android 13 on; null leaves it to the person. Nobody can change it otherwise. */
+    fun setMayNotify(packageName: String, allowed: Boolean?)
+
     fun setAsHome(active: Boolean)
     fun setKeyguardDisabled(disabled: Boolean)
 
@@ -49,14 +52,23 @@ interface DeviceControl {
     fun setBrightness(percent: Int)
     fun setVolume(percent: Int)
 
-    /** Null brings back the picture of the manufacturer. */
-    fun setWallpaper(picture: File?)
+    /** 0 to 255 as Android counts, chosen by a person. */
+    fun setBrightnessValue(value: Int)
+
+    /** Null: the one the maker has chosen. */
+    fun setWallpaper(picture: File?, where: Wall = Wall.BOTH)
 
     /** Makes [wifi] the only saved network and turns Wi-Fi on. */
     fun setOnlyWifi(wifi: Wifi)
 
     /** From Android 13 on nobody else can on a pupil tablet. Does nothing if it is on. */
     fun turnOnWifi()
+
+    /**
+     * Android's notifications and quick settings, everywhere. Lifted by Android itself in lock task mode, which has its
+     * own rules, and in force again afterwards; survives a restart.
+     */
+    fun setStatusBarClosed(closed: Boolean)
 
     /** Prepares [removeScreenLock]. Works at once while no screen lock is set. */
     fun isScreenLockTokenActive(): Boolean
@@ -71,6 +83,15 @@ interface DeviceControl {
      * after a setup with a QR code.
      */
     val canSetAids: Boolean
+
+    /** Android's own dark theme, which all other apps follow. */
+    val isNight: Boolean
+
+    /** False after a setup with a QR code. Then the tablet has no dark design at all. */
+    val canSetNight: Boolean
+
+    /** Returns whether it holds, which all apps then show at once. */
+    fun setNight(on: Boolean): Boolean
 
     /** 1.0 is Android's default. */
     val fontScale: Float
@@ -100,8 +121,14 @@ interface DeviceControl {
     /** Pauses apps or lets them go on. Returns the installed ones for which Android refused. */
     fun setSuspended(packages: List<String>, suspended: Boolean): List<String>
 
-    /** The managed configuration of an app: Boolean, Int, String or a list of String. */
+    /** The managed configuration of an app: Boolean, Int, String or a list of String. Throws if Android does not keep it. */
     fun setAppPolicy(packageName: String, values: Map<String, Any>)
+
+    /** The app that opens web addresses without a question; null if Android would ask. */
+    fun defaultBrowser(): String?
+
+    /** Hidden apps are as good as not installed, but keep their data. This app and the WebView of Android stay. */
+    fun setHidden(packages: List<String>, hidden: Boolean)
 
     fun setUsbDebugging(active: Boolean)
     fun reboot()
@@ -111,3 +138,6 @@ interface DeviceControl {
 }
 
 enum class FactoryResetProtection { ACTIVE, NO_ACCOUNTS, UNSUPPORTED }
+
+/** Android keeps a picture for its home screen and one for its lock screen. */
+enum class Wall { BOTH, HOME, LOCK }

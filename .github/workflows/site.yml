@@ -1,0 +1,79 @@
+# Publishes the web installer with the released apps on GitHub Pages: after a change on main and after a
+# release. Needs Settings -> Pages -> Source: "GitHub Actions"; until then it only builds.
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", "scripts/site_releases.py", "scripts/release_version.py", ".github/workflows/site.yml"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+  pages: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build the website
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      pages: ${{ steps.pages.outputs.pages }}
+    steps:
+      # From main even after a release: the tag may be older than the last change of the site.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - run: npm ci
+        working-directory: web
+      - run: npm test
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - name: Add the released apps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The app loads its updates from here, so the address must be the real one (custom domain).
+          url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url 2>/dev/null) ||
+            url="https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/"
+          url=${url/#http:/https:} # the app takes nothing else
+          python3 -B scripts/site_releases.py --repo "$GITHUB_REPOSITORY" --site web/dist --url "$url"
+      - id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pages=false
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_pages)" = true ]; then pages=true
+          else echo "::notice::GitHub Pages is off, nothing is published (docs/RELEASING.md)"; fi
+          echo "pages=$pages" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: web/dist
+
+  deploy:
+    name: Publish the website
+    needs: build
+    if: needs.build.outputs.pages == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

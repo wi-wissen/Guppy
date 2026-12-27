@@ -10,7 +10,7 @@ Stand 27. Dezember 2026: `main` (f8a232b) mit den offenen Pull Requests #16 und 
 | ≠ | anders als beschrieben, mit Grund |
 | ✗ | fehlt |
 
-Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.py`, `blocks.py`, `pupil.py`, `qr.sh`, `school.py` laufen im Emulator mit Android 11 und 16
+Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.py`, `two_networks.py`, `blocks.py`, `pupil.py`, `qr.sh`, `school.py` laufen im Emulator mit Android 11 und 16
 (`android/e2e`). Namen auf `Test` sind Tests ohne Android oder mit nachgebildetem Android.
 
 ## Was fehlt oder offen ist, nach Wichtigkeit
@@ -23,8 +23,8 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 3. ✗ **Hinweis „Fernansicht aktiv“ am Monitor.** Er steht nur auf dem Tablet, auch wenn der Monitor beobachtet wird. An Strang A gemeldet.
 4. ○ **Desktop-Modus.** Kein Test auf Android, auch nicht für Sperre und Abdeckung am Monitor. Mit `desktop_mode: false` fehlt
    dort die Sperre. An Strang A gemeldet.
-5. ✗ **Apps vom Schulserver.** Die Quelle `server` meldet „kein Server“. Goldfish OS hat keinen Teil, der APKs ausgibt; er müsste
-   zuerst dort entstehen.
+5. ○ **Apps aus dem Schulnetz.** Zwischenspeicher, eigene APKs und `android.json` vom Schulserver sind fertig und im Emulator gegen den
+   Entwurf goldfish-os#8 getestet. Bis zu dessen Übernahme meldet die Quelle `server` „kein Server“, und alles kommt aus dem Internet.
 6. ○ **Protokoll in Goldfish OS.** `platform`, `features`, `reset` und `kiosk` liegen im Entwurf goldfish-os#7. Bis zur Übernahme
    kann ein Goldfish-Lehrerrechner Tablets sehen, steuern und sperren, aber weder zurücksetzen noch in den Kiosk schicken.
 7. ○ **Echtes F-Droid.** Installation und Update aus F-Droid und von fester Adresse belegt `apps.py` im Emulator, aber mit
@@ -64,7 +64,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Kiosk dauerhaft aus `android.json` | ✓ | `pupil.py`, auch nach einem Neustart |
 | Apps aus F-Droid und von fester Adresse, Signatur | ✓ | `apps.py` mit nachgestellten Servern |
 | Zufällige Wartezeit vor dem Laden | ○ | `UpdaterTest` durchläuft sie, prüft aber nicht, dass gewartet wird |
-| Apps vom Schulserver | ✗ | siehe oben, Nr. 5 |
+| Apps vom Schulserver | ○ | `school_apps.py`, `SchoolAppsTest`, `UpdaterTest`; siehe oben, Nr. 5 |
 | „Geräte-Einrichtung“ mit Passwort und allen genannten Seiten | ✓ | `StoreTest` (auch Bremse gegen Raten), Bilder aller Seiten; Ändern im Emulator nicht bedient |
 | Aus der Verwaltung entfernen | ✓ | `run.sh` „Remove from management“ |
 | Alle acht Konfigurationsdateien | ✓ | `shared/config-fixtures`, von App, Webseite und Goldfish OS gleich beurteilt |
@@ -95,6 +95,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Anforderung | | Beleg oder Grund |
 | --- | --- | --- |
 | Finden, Verbindung, Anmeldung, Ausweis, Kanäle | ✓ | `finding.py`: Avahi findet das Tablet im Emulator, auch nach einem Netzausfall; `AvahiTest`, `MdnsTest`, `SshTest`, `LinkInteropTest`. Ob ein echter Access Point Multicast durchlässt, zeigt erst der Gerätetest |
+| Schulnetz ohne Internet, daneben Mobilfunk | ✓ | zusätzlich, weil Android sonst alles über den Mobilfunk schickt; `two_networks.py` für Klassenraum und Netzlaufwerk (WebDAV), auch mit einem Namen, den nur das Schulnetz kennt. Im Emulator sind WLAN und Mobilfunk vertauscht. SMB und Schulserver nur in Tests ohne Android |
 | Felder und Befehle in Goldfish OS | ○ | Entwurf goldfish-os#7 mit Tests, nicht übernommen |
 | Aufnahme ohne Abfrage, keine ohne Lehrergerät | ✓ | `run.sh`, `classroom.py` „the recording has ended“ |
 | Ersatz durch Einzelbilder der Bedienungshilfe | ✓ | `pupil.py` „pictures come from the accessibility service“, ohne Frage an Schüler |
@@ -104,7 +105,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Wischen, langes Drücken | ✓ | `pupil.py`, `InputTranslatorTest` |
 | „Geräte-Einrichtung“ bleibt für Lehrergeräte unsichtbar | ≠ | zusätzlich, wegen des Admin-Passworts; `classroom.py` |
 | Bildschirm sperren | ✓ | `run.sh` „Lock page“, `classroom.py` |
-| Internet sperren, Schulnetz bleibt | ✓ | `classroom.py`, `internet_block.py`. Stirbt der Sperrprozess, ist das Netz bis zu 5 s offen; ein Web-Proxy im Schulnetz gilt als „nicht gesperrt“ |
+| Internet sperren, Schulnetz bleibt | ✓ | `classroom.py`, `internet_block.py`; `two_networks.py`: keine App umgeht die Sperre, indem sie sich an ein Netz bindet. Stirbt der Sperrprozess, ist das Netz bis zu 5 s offen; ein Web-Proxy im Schulnetz gilt als „nicht gesperrt“ |
 | Webfilter in Chrome, kein Inkognito | ✓ | `blocks.py`: Sperrliste und Erlaubnisliste wirken nach wenigen Sekunden; andere Browser pausieren so lange, weil sie die Liste nicht kennen. Inkognito ○, nur `BlocksTest` |
 | LocalSend sperren | ✓ | `blocks.py` mit einer Ersatz-App: wird geschlossen und öffnet nicht mehr |
 | USB-Speicher und Mediengeräte sperren | ✓ | `blocks.py` mit simuliertem Stick. Steckt schon einer, gilt die Sperre erst, wenn er weg ist, und das Tablet meldet es so. Mediengeräte ○ |
@@ -142,7 +143,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Lehreransicht im Fenster wie am Rechner | ○ | Bild der breiten Ansicht |
 | Kopplung, Lehreranmeldung, Einstellungen vom Server | ✓ | `school.py` und `SchoolServerTest` gegen den Server von Goldfish OS |
 | Einrichtung per QR-Code | ≠ | `qr.sh`: Bildschirmbild und Dateizugriff erteilt sich Guppy selbst, für die Fernsteuerung schaltet jemand die Bedienungshilfe ein (3 Tipps). Androids Assistent ○ |
-| APK-Verteilung im Schulnetz | ✗ | siehe oben, Nr. 5 |
+| APK-Verteilung im Schulnetz | ○ | `school_apps.py`: zehn Tablets, eine Anfrage ins Internet; siehe oben, Nr. 5 |
 | Geräteliste | ✓ | `school.py` „is in the server's list of devices“, `inventory.csv` |
 
 ## Arbeitsregeln

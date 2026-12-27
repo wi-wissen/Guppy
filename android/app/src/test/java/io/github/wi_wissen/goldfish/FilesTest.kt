@@ -3,7 +3,6 @@ package io.github.wi_wissen.goldfish
 import android.app.NotificationManager
 import android.database.Cursor
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
 import androidx.compose.runtime.Composable
@@ -12,7 +11,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.config.ConfigFile
@@ -38,6 +36,9 @@ import io.github.wi_wissen.goldfish.ui.ServiceChoice
 import io.github.wi_wissen.goldfish.ui.SignInScreen
 import io.github.wi_wissen.goldfish.ui.SignInState
 import io.github.wi_wissen.goldfish.ui.SignedOutDialog
+import java.io.File
+import java.io.FileNotFoundException
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -56,9 +57,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import java.io.FileNotFoundException
-import java.util.concurrent.CountDownLatch
 
 /** A server in memory: address without scheme -> path -> content; null is a folder. */
 class FakeServer : DriveFactory {
@@ -421,6 +419,80 @@ class FilesTest {
     }
 
     @Test
+    fun `the tablet tries again by itself`() {
+        setUp()
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val uploads = graph.files.uploads
+        val connectivity = shadowOf(app.getSystemService(android.net.ConnectivityManager::class.java))
+        val seen = java.util.Collections.synchronizedList(mutableListOf<Unsaved>())
+        val page = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) { uploads.unsaved.collect(seen::add) }
+        assertNull(signIn())
+        uploads.firstPauseMs = 20
+        val tries = java.util.concurrent.atomic.AtomicInteger()
+        app.server.beforeWrite = { if (tries.incrementAndGet() < 4) throw DriveException(DriveProblem.UNREACHABLE) }
+        save("eins")
+        closeArrives()
+        until("stored without a touch") { app.server.files["$own/Aufsatz.txt"]!!.decodeToString() == "eins" && unsaved == Unsaved() }
+        assertEquals(4, tries.get())
+        assertEquals("the sign stays until then", 1, seen.count { it.failed.isNotEmpty() })
+        runBlocking { page.cancelAndJoin() }
+
+        app.server.beforeWrite = { tries.incrementAndGet(); throw DriveException(DriveProblem.UNREACHABLE) }
+        save("zwei")
+        closeArrives()
+        until("several tries") { tries.get() > 7 }
+        assertEquals("told once", listOf("Aufsatz.txt"), notices())
+        app.server.beforeWrite = {}
+        uploads.retry()
+        until("by hand it goes on at once") { unsaved == Unsaved() }
+        until("the round of tries has ended") { connectivity.networkCallbacks.isEmpty() }
+
+        tries.set(0)
+        uploads.firstPauseMs = 60_000
+        app.server.beforeWrite = { if (tries.incrementAndGet() == 1) throw DriveException(DriveProblem.UNREACHABLE) }
+        save("drei")
+        closeArrives()
+        until("refused") { unsaved.failed.isNotEmpty() }
+        until("the tablet watches the network") { connectivity.networkCallbacks.isNotEmpty() }
+        val network = org.robolectric.shadows.ShadowNetwork.newInstance(7)
+        connectivity.networkCallbacks.forEach { it.onLost(network); it.onAvailable(network) }
+        until("sent as soon as the network is back") { unsaved == Unsaved() }
+        assertEquals("drei", app.server.files["$own/Aufsatz.txt"]!!.decodeToString())
+        until("nobody watches any more") { connectivity.networkCallbacks.isEmpty() }
+
+        tries.set(0)
+        uploads.firstPauseMs = 20
+        app.server.beforeWrite = { tries.incrementAndGet(); throw DriveException(DriveProblem.SIGN_IN) }
+        save("vier")
+        closeArrives()
+        until("refused") { unsaved.failed.isNotEmpty() }
+        Thread.sleep(200)
+        assertEquals("a refused password is not tried again and again", 1, tries.get())
+
+        app.server.beforeWrite = { tries.incrementAndGet(); throw DriveException(DriveProblem.UNREACHABLE) }
+        uploads.retry()
+        until("tried again") { tries.get() > 3 }
+        graph.files.end()
+        assertTrue(runBlocking { uploads.awaitAll(5_000) })
+        val last = tries.get()
+        Thread.sleep(300)
+        assertEquals("nothing after the person has left", last, tries.get())
+
+        assertNull(signIn())
+        uploads.firstPauseMs = 60_000
+        save("fünf")
+        closeArrives()
+        until("refused") { unsaved.failed.isNotEmpty() }
+        graph.files.end() // while the tablet waits for its next try
+        assertNull(signIn())
+        uploads.firstPauseMs = 20
+        tries.set(0)
+        save("sechs")
+        closeArrives()
+        until("the next person is helped as well") { tries.get() > 3 }
+    }
+
+    @Test
     fun `a page that was closed keeps what it could not store`() {
         setUp()
         assertNull(signIn())
@@ -533,11 +605,7 @@ class FilesTest {
         assertEquals("x.pdf", DriveDocumentsProvider.named("x.pdf", "application/pdf"))
     }
 
-    private fun shot(name: String, content: @Composable () -> Unit) {
-        compose.setContent { GuppyTheme(content = content) }
-        compose.waitForIdle()
-        captureScreenRoboImage("build/outputs/screenshots/$name.png")
-    }
+    private fun shot(name: String, content: @Composable () -> Unit) = compose.bothLooks(name.removeSuffix("-dark"), content)
 
     private val services = listOf(ServiceChoice("Schulserver", false), ServiceChoice("LernSax", true))
 

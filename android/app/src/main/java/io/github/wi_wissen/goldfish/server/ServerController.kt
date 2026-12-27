@@ -7,6 +7,7 @@ import android.util.Log
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.BuildConfig
 import io.github.wi_wissen.goldfish.R
+import io.github.wi_wissen.goldfish.apps.SchoolNetwork
 import io.github.wi_wissen.goldfish.classroom.DeviceKey
 import io.github.wi_wissen.goldfish.classroom.SchoolServerFinder
 import io.github.wi_wissen.goldfish.config.ConfigFile
@@ -22,7 +23,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.IOException
+import java.security.MessageDigest
 import java.time.Duration
 import java.time.Instant
 
@@ -73,7 +77,7 @@ class ServerController(private val context: Context, private val graph: AppGraph
 
     private fun sync(): ServerSync {
         val name = checkNotNull(graph.config.settings()).device.name
-        return ServerSync(DeviceIdentity(graph.state.deviceId, name), ::find)
+        return ServerSync(DeviceIdentity(graph.state.deviceId, name), graph.schoolConnections, ::find)
     }
 
     private fun show(problem: ServerProblem? = null) {
@@ -96,7 +100,7 @@ class ServerController(private val context: Context, private val graph: AppGraph
                 stored = result.state
                 channel = result.updates
                 result.settings?.let { update ->
-                    graph.config.take(update.files, update.wallpaper, update.adminPasswordHash)
+                    graph.config.take(withOwnRules(update.files), update.wallpaper, update.adminPasswordHash)
                     stored = result.state.applied(update)
                     graph.applySettings()
                 }
@@ -110,6 +114,13 @@ class ServerController(private val context: Context, private val graph: AppGraph
         }
     }
 
+    private fun withOwnRules(files: Map<ConfigFile, ByteArray>): Map<ConfigFile, ByteArray> {
+        val sent = files[ConfigFile.ANDROID] ?: return files
+        val (merged, note) = keepRules(sent, graph.config.raw(ConfigFile.ANDROID), graph.config.secret(OWN_RULES))
+        graph.config.putSecret(OWN_RULES, note)
+        return files + (ConfigFile.ANDROID to merged)
+    }
+
     private fun inventory(): Inventory {
         val device = checkNotNull(graph.config.settings()).device
         return Inventory(
@@ -121,6 +132,27 @@ class ServerController(private val context: Context, private val graph: AppGraph
             version = "Guppy ${BuildConfig.VERSION_NAME}",
             updates = channel ?: if (device.updates == "testing") "testing" else "stable",
         )
+    }
+
+    // --- Apps
+
+    /** Caches and uploaded apps of the school, as far as they answer now. Empty without a pairing. */
+    suspend fun appSources(): SchoolNetwork = withContext(Dispatchers.IO) {
+        val paired = pairing ?: return@withContext SchoolNetwork()
+        val apps = SchoolApps(paired, graph.schoolConnections, ::find)
+        val room = checkNotNull(graph.config.settings()).device.room
+        try {
+            val caches = apps.caches()
+            mutex.withLock { if (pairing?.fingerprint == paired.fingerprint && stored.caches != caches) stored = stored.withCaches(caches) }
+        } catch (_: ServerException) {
+            // The server is off: the caches it named last may be on.
+        }
+        val uploaded = try {
+            apps.uploaded()
+        } catch (_: ServerException) {
+            null
+        }
+        SchoolNetwork(apps.reach(stored.caches, room), uploaded, apps::load)
     }
 
     // --- Pairing by hand
@@ -207,7 +239,37 @@ class ServerController(private val context: Context, private val graph: AppGraph
 
     private companion object {
         const val STATE = "server-state"
+        const val OWN_RULES = "own-rules"
     }
+}
+
+/** What the setup says about a tablet stays until the server's android.json says something about it. */
+private val OWN_RULES_KEYS = listOf("factory_reset_accounts", "desktop_mode", "home", "app_sets")
+
+/**
+ * The server decides about the apps, the kiosk and everything else its android.json mentions. What it does not
+ * mention, or not any more, is as the setup has left it. So the file of the setup is kept beside the one in use.
+ *
+ * [sent] was checked before, [here] is the file in use and [note] what the last call returned second. Other rules
+ * in use than the ones from here are those of a new setup; the kiosk may have been changed on the tablet itself.
+ */
+internal fun keepRules(sent: ByteArray, here: ByteArray?, note: ByteArray?): Pair<ByteArray, ByteArray> {
+    val last = note?.let { JSONObject(it.decodeToString()) }
+    val inUse = JSONObject(here?.decodeToString() ?: "{}")
+    val before = fingerprint(inUse)
+    val taken = last?.getJSONArray("taken")
+    val stillOurs = taken != null && (0 until taken.length()).any { taken.getString(it) == before }
+    val own = if (stillOurs) last.getJSONObject("own") else inUse
+    val result = JSONObject(sent.decodeToString())
+    OWN_RULES_KEYS.filter { !result.has(it) && own.has(it) }.forEach { result.put(it, own.get(it)) }
+    // Both: the tablet may be switched off before the new one is stored.
+    val files = JSONArray(listOf(before, fingerprint(result)).drop(if (stillOurs) 0 else 1))
+    return result.toString().toByteArray() to JSONObject().put("own", own).put("taken", files).toString().toByteArray()
+}
+
+private fun fingerprint(file: JSONObject): String {
+    val rules = OWN_RULES_KEYS.joinToString("\n") { file.opt(it)?.toString().orEmpty() }
+    return MessageDigest.getInstance("SHA-256").digest(rules.toByteArray()).joinToString("") { "%02x".format(it) }
 }
 
 /** A sentence for "Geräte-Einrichtung" and the sign-in. */

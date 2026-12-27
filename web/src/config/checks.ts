@@ -7,7 +7,7 @@
 import {
   type Document, type Json, type JsonObject, type Path, type Problem, type ProblemCode, HAS_SPACE, strip,
 } from "./json";
-import { redactAddress, splitAddress } from "./address";
+import { addressKey, redactAddress, splitAddress, splitWebAddress } from "./address";
 import { checkAppSets, checkHome } from "./home";
 import { KeyFormatError, parseSchoolKey } from "./school-key";
 
@@ -28,7 +28,8 @@ const BOOT_HASH = /^grub\.pbkdf2\.sha512\.[0-9]{1,7}\.[0-9A-F]{16,256}\.[0-9A-F]
 const DOMAIN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
 const ACCENTS = ["blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "slate"];
-const APP = "io.github.wi_wissen.goldfish";
+/** In "packages" of the kiosk and in a set it stands for "Meine Dateien". */
+export const APP = "io.github.wi_wissen.goldfish";
 
 const TYPE_NAMES = {
   string: ["a text in quotation marks", "ein Text in Anführungszeichen"],
@@ -410,8 +411,13 @@ function isAppSource(source: string): boolean {
     (parts.host.includes(":") || /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(parts.host));
 }
 
+const MAX_SETTINGS = 100;
+const MAX_SETTING_NAME = 200;
+const MAX_SETTING_TEXT = 10000;
+const MAX_SETTING_LIST = 1000;
+
 function checkApp(c: Checker, path: Path, app: JsonObject, names: Set<string>): void {
-  c.keys(path, app, ["package", "source", "signer"], ["package", "source"]);
+  c.keys(path, app, ["package", "source", "signer", "settings"], ["package", "source"]);
   const name = c.text(path, app, "package");
   if (name !== null && checkPackageName(c, [...path, "package"], name, names) && name === APP) {
     c.add([...path, "package"], "value", 'Guppy updates itself; leave it out of "apps".',
@@ -435,10 +441,78 @@ function checkApp(c: Checker, path: Path, app: JsonObject, names: Set<string>): 
     c.add(path, "missing_key", '"signer" is missing (only apps from "fdroid" do without it).',
       '"signer" fehlt (nur Apps von "fdroid" brauchen es nicht).');
   }
+  const settings = app.has("settings") ? c.object([...path, "settings"], app.get("settings")) : null;
+  if (settings) checkSettings(c, [...path, "settings"], settings, name ?? "");
 }
 
-function checkKiosk(c: Checker, kiosk: JsonObject): void {
-  c.keys(["kiosk"], kiosk, ["enabled", "packages"], ["enabled"]);
+/** The kinds of values Android can hand to an app. Which names an app knows is up to the app. */
+function checkSettings(c: Checker, path: Path, settings: JsonObject, packageName: string): void {
+  if (packageName.startsWith("com.android.") && packageName !== "com.android.chrome") {
+    c.add(path, "value", '"settings" are for apps of the school, not for parts of Android.',
+      '"settings" sind für Apps der Schule, nicht für Teile von Android.');
+  }
+  if (settings.size > MAX_SETTINGS) {
+    c.add(path, "value", `an app can have at most ${MAX_SETTINGS} settings.`,
+      `eine App kann höchstens ${MAX_SETTINGS} Einstellungen haben.`);
+  }
+  for (const [key, value] of settings) checkSetting(c, [...path, key], key, value);
+}
+
+function checkSetting(c: Checker, path: Path, key: string, value: Json): void {
+  const name = echo(key);
+  let texts: string[] = [];
+  if (Array.isArray(value)) texts = value.map((item, index) => c.string([...path, index], item)).filter((it) => it !== null);
+  else if (typeof value === "string") texts = [value];
+  else if (typeof value === "number" ? !isInt32(c.doc.numberText(path)) : typeof value !== "boolean") {
+    c.add(path, "type", `"${name}" must be true, false, a whole number, a text or a list of texts.`,
+      `"${name}" muss true, false, eine ganze Zahl, ein Text oder eine Liste von Texten sein.`);
+  }
+  if (key.length < 1 || key.length > MAX_SETTING_NAME || texts.length > MAX_SETTING_LIST || texts.some((it) => it.length > MAX_SETTING_TEXT)) {
+    c.add(path, "value",
+      `"${name}" is too long: at most ${MAX_SETTING_NAME} characters for the name, ${MAX_SETTING_TEXT} for a text and ${MAX_SETTING_LIST} entries in a list.`,
+      `"${name}" ist zu lang: höchstens ${MAX_SETTING_NAME} Zeichen für den Namen, ${MAX_SETTING_TEXT} für einen Text und ${MAX_SETTING_LIST} Einträge in einer Liste.`);
+  }
+}
+
+/** A whole number as Android's settings hold it: 32 bits, written without a point or an exponent. */
+function isInt32(text: string): boolean {
+  return /^-?[0-9]+$/.test(text) && Number(text) === (Number(text) | 0);
+}
+
+const WEBSITE = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]*[a-z0-9])?$/i;
+
+function checkWebsite(c: Checker, path: Path, url: string, seen: Set<string>): void {
+  const address = splitWebAddress(url);
+  const shown = echo(redactAddress(url));
+  if (!address?.host || !address.portOk || address.authority.includes("@")) {
+    c.add(path, "value", `"${shown}" is not an http:// or https:// address without a user name.`,
+      `"${shown}" ist keine http://- oder https://-Adresse ohne Benutzernamen.`);
+  } else if (seen.has(addressKey(url))) {
+    c.add(path, "duplicate", `"${shown}" is listed twice.`, `"${shown}" steht doppelt in der Liste.`);
+  } else seen.add(addressKey(url));
+}
+
+/** Returns the address if it opens in the browser. */
+function checkWebApp(c: Checker, path: Path, app: JsonObject, addresses: Set<string>): string | null {
+  c.keys(path, app, ["url", "name", "hosts", "open"], ["url"]);
+  const url = c.text(path, app, "url");
+  if (url !== null) checkWebsite(c, [...path, "url"], url, addresses);
+  c.text(path, app, "name");
+  const hosts = app.has("hosts") ? c.list([...path, "hosts"], app.get("hosts")) : null;
+  hosts?.forEach((entry, index) => {
+    const host = c.string([...path, "hosts", index], entry);
+    if (host === null || (host.length <= 253 && WEBSITE.test(host))) return;
+    const shown = echo(redactAddress(host));
+    c.add([...path, "hosts", index], "value",
+      `"${shown}" is not the name of a website (for example login.example.org, without https:// and without a path).`,
+      `"${shown}" ist kein Name einer Website (zum Beispiel login.example.org, ohne https:// und ohne Pfad).`);
+  });
+  c.choice(path, app, "open", ["window", "browser"], '"window" or "browser"', '"window" oder "browser"');
+  return url !== null && app.get("open") === "browser" ? addressKey(url) : null;
+}
+
+function checkKiosk(c: Checker, kiosk: JsonObject, inBrowser: Set<string>): void {
+  c.keys(["kiosk"], kiosk, ["enabled", "packages", "web_apps"], ["enabled"]);
   const enabled = c.flag(["kiosk"], kiosk, "enabled");
   const list = kiosk.has("packages") ? c.list(["kiosk", "packages"], kiosk.get("packages")) : null;
   const seen = new Set<string>();
@@ -447,7 +521,20 @@ function checkKiosk(c: Checker, kiosk: JsonObject): void {
     const name = c.string(path, entry);
     if (name !== null) checkPackageName(c, path, name, seen);
   });
-  if (enabled && (!kiosk.has("packages") || list?.length === 0)) {
+  const websites = kiosk.has("web_apps") ? c.list(["kiosk", "web_apps"], kiosk.get("web_apps")) : null;
+  const addresses = new Set<string>();
+  websites?.forEach((entry, index) => {
+    const path = ["kiosk", "web_apps", index];
+    const url = c.string(path, entry);
+    if (url === null) return;
+    checkWebsite(c, path, url, addresses);
+    if (inBrowser.has(addressKey(url))) {
+      const shown = echo(redactAddress(url));
+      c.add(path, "value", `"${shown}" opens in the browser: name the browser in "packages" instead.`,
+        `"${shown}" öffnet sich im Browser: Nennen Sie stattdessen den Browser in "packages".`);
+    }
+  });
+  if (enabled && !websites?.length && (!kiosk.has("packages") || list?.length === 0)) {
     c.add(list ? ["kiosk", "packages"] : ["kiosk"], "empty", 'the kiosk is enabled, but "packages" names no app.',
       'der Kiosk ist eingeschaltet, aber "packages" nennt keine App.');
   }
@@ -471,15 +558,23 @@ function checkAccount(c: Checker, path: Path, account: string, seen: Set<string>
 }
 
 function checkAndroid(c: Checker, obj: JsonObject): void {
-  c.keys([], obj, ["version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode", "home", "app_sets"]);
+  c.keys([], obj, ["version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode", "web_apps", "home", "app_sets"]);
   const names = new Set<string>();
   const apps = obj.has("apps") ? c.list(["apps"], obj.get("apps")) : null;
   apps?.forEach((entry, index) => {
     const app = c.object(["apps", index], entry);
     if (app) checkApp(c, ["apps", index], app, names);
   });
+  const addresses = new Set<string>();
+  const inBrowser = new Set<string>();
+  const webApps = obj.has("web_apps") ? c.list(["web_apps"], obj.get("web_apps")) : null;
+  webApps?.forEach((entry, index) => {
+    const app = c.object(["web_apps", index], entry);
+    const address = app && checkWebApp(c, ["web_apps", index], app, addresses);
+    if (address) inBrowser.add(address);
+  });
   const kiosk = obj.has("kiosk") ? c.object(["kiosk"], obj.get("kiosk")) : null;
-  if (kiosk) checkKiosk(c, kiosk);
+  if (kiosk) checkKiosk(c, kiosk, inBrowser);
   const accounts = obj.has("factory_reset_accounts")
     ? c.list(["factory_reset_accounts"], obj.get("factory_reset_accounts")) : null;
   const seen = new Set<string>();

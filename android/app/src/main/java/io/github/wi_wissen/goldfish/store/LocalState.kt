@@ -39,6 +39,14 @@ class LocalState(context: Context) {
         get() = prefs.getInt("last_reset_boot", -1)
         set(value) = prefs.edit(commit = true) { putInt("last_reset_boot", value) }
 
+    /** The boot and the `elapsedRealtime` at which the session began, see NewDay. */
+    var sessionBegan: Pair<Int, Long>?
+        get() = prefs.getInt("session_boot", -1).takeIf { it >= 0 }?.let { it to prefs.getLong("session_began", 0) }
+        set(value) = prefs.edit(commit = true) {
+            putInt("session_boot", value?.first ?: -1)
+            putLong("session_began", value?.second ?: 0)
+        }
+
     /** So that an app that crashes in the reset does not crash for ever. */
     var resetAttempts: ResetAttempts?
         get() = prefs.getInt("reset_attempts", 0).takeIf { it > 0 }
@@ -57,6 +65,11 @@ class LocalState(context: Context) {
         get() = prefs.getString("temporary_kiosk", null)?.let(TemporaryKiosk::parse)
         set(value) = prefs.edit(commit = true) { putString("temporary_kiosk", value?.toString()) }
 
+    /** The boot and the apps of the kiosk whose only app has opened by itself. */
+    var openedKiosk: Pair<Int, Set<String>>?
+        get() = prefs.getString("opened_kiosk", null)?.split(' ')?.let { parts -> parts[0].toIntOrNull()?.let { it to parts.drop(1).toSet() } }
+        set(value) = prefs.edit(commit = true) { putString("opened_kiosk", value?.let { (boot, apps) -> "$boot ${apps.joinToString(" ")}" }) }
+
     /** Names this installation to the school server. Random, so it says nothing about the tablet. */
     val deviceId: String
         get() = prefs.getString("device_id", null) ?: java.util.UUID.randomUUID().toString().replace("-", "")
@@ -70,6 +83,26 @@ class LocalState(context: Context) {
         set(value) = prefs.edit(commit = true) {
             putString("blocks", value?.let { (listOf(it.first) + it.second).joinToString(" ") })
         }
+
+    /** The settings of the web filter while one is set. */
+    var webfilter: String?
+        get() = prefs.getString("webfilter", null)
+        set(value) = prefs.edit(commit = true) { putString("webfilter", value) }
+
+    /** The browsers that SchoolBrowser has hidden. */
+    var hiddenApps: Set<String>
+        get() = prefs.getStringSet("hidden_apps", null)?.toSet().orEmpty()
+        set(value) = prefs.edit(commit = true) { putStringSet("hidden_apps", value) }
+
+    /** The apps that SchoolHome has paused. */
+    var pausedApps: Set<String>
+        get() = prefs.getStringSet("paused_apps", null)?.toSet().orEmpty()
+        set(value) = prefs.edit(commit = true) { putStringSet("paused_apps", value) }
+
+    /** The apps that have managed settings from here. */
+    var settledApps: Set<String>
+        get() = prefs.getStringSet("settled_apps", null)?.toSet().orEmpty()
+        set(value) = prefs.edit(commit = true) { putStringSet("settled_apps", value) }
 
     var screenLockToken: String?
         get() = prefs.getString("screen_lock_token", null)
@@ -104,6 +137,11 @@ class LocalState(context: Context) {
             putString("look_goldfish", value?.first)
             putString("look_guppy", value?.second)
         }
+
+    /** What Android's dark theme was last set to from here. Null: never. */
+    var night: Boolean?
+        get() = if (prefs.contains("night")) prefs.getBoolean("night", false) else null
+        set(value) = prefs.edit(commit = true) { if (value == null) remove("night") else putBoolean("night", value) }
 
     /** Which picture Android has as its wallpaper, so that it is not set again for nothing. */
     var systemWallpaper: String?

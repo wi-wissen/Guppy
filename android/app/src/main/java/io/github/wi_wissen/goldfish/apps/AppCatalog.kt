@@ -3,13 +3,18 @@ package io.github.wi_wissen.goldfish.apps
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
+import android.provider.AlarmClock
 import android.provider.Settings
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.ui.graphics.asImageBitmap
+import io.github.wi_wissen.goldfish.look.AppIcons
+import io.github.wi_wissen.goldfish.ui.NoticeApp
 import java.text.Collator
 
 /** One app on the start screen. */
@@ -49,7 +54,8 @@ class AppCatalog(private val context: Context) {
 
     fun isOffered(packageName: String): Boolean = packageName in offered()
 
-    private fun offered(): List<String> =
+    /** What anybody finds on a start screen without a layout of the school. */
+    fun offered(): List<String> =
         query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it !in hidden() }
 
     /** The settings, the app store and the keyboard are not for pupils and must not be emptied. */
@@ -90,10 +96,31 @@ class AppCatalog(private val context: Context) {
         null
     }
 
+    /** The app a notification comes from. */
+    fun noticeApp(packageName: String): NoticeApp = load(packageName)
+        ?.let { NoticeApp(it.label, AppIcons(context, NOTICE_ICON).of(it.packageName, it.icon).icon.asImageBitmap()) } ?: NoticeApp(packageName, null)
+
+    /** Whoever can set an alarm or a timer: without the right to notify they would stay silent. */
+    fun clocks(): Set<String> = listOf(AlarmClock.ACTION_SET_ALARM, AlarmClock.ACTION_SET_TIMER).flatMap { query(Intent(it)) }.toSet()
+
+    /** The telephone, a clock of the maker. */
+    fun isPartOfAndroid(packageName: String): Boolean = try {
+        packages.getApplicationInfo(packageName, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    /** Every app that has a start page, also those that are not offered. */
+    fun allApps(): List<String> = query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it != context.packageName }
+
     fun open(packageName: String, options: Bundle? = null): Boolean =
         packages.getLaunchIntentForPackage(packageName)?.let { start(it, options) } ?: false
 
     fun openPage(url: String, options: Bundle? = null): Boolean = start(Intent(Intent.ACTION_VIEW, Uri.parse(url)), options)
+
+    private companion object {
+        const val NOTICE_ICON = 96
+    }
 
     private fun start(intent: Intent, options: Bundle?): Boolean = try {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options)

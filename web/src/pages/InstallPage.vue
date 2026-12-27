@@ -13,7 +13,7 @@ import type { ConfigFileName } from "../config/checks";
 import type { Problem } from "../config/json";
 import {
   checkPackage, type DeviceIdentity, deviceFile, deviceName, identityFrom, type InputFile,
-  isDeviceNameShort, isNamePart, openDrives, sortFiles, templateProblems, wallpaperName,
+  isDeviceNameShort, isNamePart, appsWithoutSigner, openDrives, sortFiles, templateProblems, wallpaperName,
 } from "../config/package";
 import { demoApk, demoConnector, demoFiles, type Scenario, SCENARIOS } from "../installer/demo";
 import { addEntry, type InventoryEntry, nextNumber } from "../installer/inventory";
@@ -97,6 +97,10 @@ export default defineComponent({
       if (this.picture) rows.push({ key: "picture", name: this.picture.name, target: null, problems: [] });
       return rows;
     },
+    appsWithoutSigner(): string[] {
+      const file = this.loaded["android.json"];
+      return file ? appsWithoutSigner(file.bytes) : [];
+    },
     openDrives(): string[] {
       const file = this.loaded["netdrives.json"];
       return file ? openDrives(file.bytes) : [];
@@ -107,6 +111,7 @@ export default defineComponent({
         ...(this.rows.length && !this.loaded["admin.json"] ? [t.adminMissing] : []),
         ...(this.picture && this.loaded["desktop.json"] && !this.pictureName ? [t.pictureUnused] : []),
         ...(this.picture && !this.loaded["desktop.json"] ? [t.pictureUnused] : []),
+        ...(this.appsWithoutSigner.length ? [this.$t.install.noSigner(this.appsWithoutSigner)] : []),
         ...(this.openDrives.length ? [this.$t.install.openDrives(this.openDrives)] : []),
         ...this.notes,
       ];
@@ -477,6 +482,7 @@ export default defineComponent({
       <LayoutCard :android="loaded['android.json']?.bytes ?? null" :desktop="loaded['desktop.json']?.bytes ?? null" :disabled="locked" @change="arrange" />
       <InventoryCard v-if="!demo || inventory.length" :entries="inventory" @saved="unsaved = false" @load="loadInventory" />
       <p v-if="!demo" class="px-2 text-on-surface-variant">{{ $t.install.manyTablets }} <a class="link" href="../qr/">{{ $t.qr.title }}</a></p>
+      <p class="px-2 text-on-surface-variant">{{ $t.install.bookmarks }} <a class="link" href="../websites/">{{ $t.websites.title }}</a></p>
     </div>
   </main>
   <SiteFooter />

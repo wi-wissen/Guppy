@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish
 
 import io.github.wi_wissen.goldfish.admin.DeviceControl
+import io.github.wi_wissen.goldfish.admin.Wall
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.config.ConfigFile
@@ -12,7 +13,7 @@ import javax.crypto.spec.SecretKeySpec
 
 /** A tablet that remembers what was asked of it. */
 class FakeDevice : DeviceControl {
-    val calls = mutableListOf<String>()
+    val calls: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
     val restrictions = mutableSetOf<String>()
     val broken = mutableSetOf<String>()
     var lockTask: Pair<Set<String>, Int> = emptySet<String>() to 0
@@ -49,6 +50,11 @@ class FakeDevice : DeviceControl {
         return if (accounts.isEmpty()) FactoryResetProtection.NO_ACCOUNTS else FactoryResetProtection.ACTIVE
     }
     override fun allowOwnNotifications() = call("notifications")
+    val mayNotify = mutableMapOf<String, Boolean?>()
+    override fun setMayNotify(packageName: String, allowed: Boolean?) {
+        call("may_notify $packageName")
+        mayNotify[packageName] = allowed
+    }
     override fun setAsHome(active: Boolean) = call("home $active")
     override fun setKeyguardDisabled(disabled: Boolean) = call("keyguard_disabled $disabled")
     override fun setScreenLockRequired(required: Boolean) = call("screen_lock_required $required")
@@ -63,8 +69,23 @@ class FakeDevice : DeviceControl {
         return packageName !in notClearable
     }
     override fun setBrightness(percent: Int) = call("brightness $percent")
+    var statusBarOff = false
+    override fun setStatusBarClosed(closed: Boolean) {
+        call("status_bar $closed")
+        statusBarOff = closed
+    }
     override fun setVolume(percent: Int) = call("volume $percent")
-    override fun setWallpaper(picture: File?) = call("wallpaper ${picture?.name}")
+    override fun setBrightnessValue(value: Int) = call("brightness value $value")
+    /** Android has the picture but does not answer, as while nothing of it is on the screen. */
+    @Volatile
+    var wallpaperUnanswered = false
+    override fun setWallpaper(picture: File?, where: Wall) {
+        call("wallpaper ${picture?.name}" + if (where == Wall.BOTH) "" else " $where")
+        if (wallpaperUnanswered) try {
+            Thread.sleep(30_000)
+        } catch (_: InterruptedException) { // as WallpaperManager does it
+        }
+    }
     override fun setOnlyWifi(wifi: Wifi) = call("wifi ${wifi.ssid}")
     override fun turnOnWifi() = call("wifi_on")
     override fun isScreenLockTokenActive() = tokenActive
@@ -90,6 +111,16 @@ class FakeDevice : DeviceControl {
     override fun hasRemovableStorage() = removableStorage
     override fun onStorageChanged(action: () -> Unit) { onStorage = action }
     override var canSetAids = true
+    override var isNight = false
+    override var canSetNight = true
+    var nightWorks = true
+    var whileSwitching = { }
+    override fun setNight(on: Boolean): Boolean {
+        whileSwitching()
+        if (nightWorks) isNight = on
+        call("night $on")
+        return isNight == on
+    }
     private var scale = 1f
     override val fontScale get() = scale
     override fun setFontScale(scale: Float) {
@@ -108,6 +139,7 @@ class FakeDevice : DeviceControl {
     var internetBlocked = false
     val suspended = mutableSetOf<String>()
     val notSuspendable = mutableSetOf<String>()
+    val refusesPolicy = mutableSetOf<String>()
     val appPolicies = mutableMapOf<String, Map<String, Any>>()
     /** Android sets the block up, but it does not take effect. */
     var blockFails = false
@@ -128,7 +160,18 @@ class FakeDevice : DeviceControl {
         return packages.filter { it in notSuspendable }
     }
     override fun setAppPolicy(packageName: String, values: Map<String, Any>) {
+        check(packageName !in refusesPolicy) { "refused" }
         appPolicies[packageName] = values
+    }
+    /** Android's rule: who is alone becomes the default and stays it. */
+    val browsers = mutableListOf<String>()
+    val hidden = mutableSetOf<String>()
+    var browser: String? = null
+    override fun defaultBrowser() = browser
+    override fun setHidden(packages: List<String>, hidden: Boolean) {
+        call("hidden $hidden")
+        if (hidden) this.hidden += packages else this.hidden -= packages.toSet()
+        browsers.filter { it !in this.hidden }.singleOrNull()?.let { browser = it }
     }
     override fun setUsbDebugging(active: Boolean) = call("usb $active")
     override fun reboot() = call("reboot")

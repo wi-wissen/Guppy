@@ -1,13 +1,16 @@
 package io.github.wi_wissen.goldfish.ui
 
-import android.content.res.Configuration
 import android.graphics.BlurMaskFilter
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,62 +30,57 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -91,13 +89,22 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.wi_wissen.goldfish.R
+import io.github.wi_wissen.goldfish.apps.Shortcut
+import io.github.wi_wissen.goldfish.capture.Side
 import io.github.wi_wissen.goldfish.classroom.Block
+import io.github.wi_wissen.goldfish.config.HomeEntry
+import io.github.wi_wissen.goldfish.config.HomeLayout
+import io.github.wi_wissen.goldfish.config.WebAddress
+import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.look.AppIcon
 import io.github.wi_wissen.goldfish.look.Backdrop
@@ -105,10 +112,20 @@ import io.github.wi_wissen.goldfish.look.Ink
 import java.text.Collator
 import kotlin.math.abs
 
-/** With an [icon] in the common shape, see AppIcons, and its drawing in one colour, or with a [symbol] of Guppy. */
-class StartTile private constructor(val id: String, val label: String, val icon: ImageBitmap?, val mark: ImageBitmap?, val symbol: Int?) {
-    constructor(id: String, label: String, icon: AppIcon) : this(id, label, icon.icon.asImageBitmap(), icon.mark?.asImageBitmap(), null)
+/** With an [icon] in the common shape, see AppIcons, and its drawing in one colour, or with a [symbol] of Guppy, or a folder. */
+class StartTile private constructor(
+    val id: String,
+    val label: String,
+    val icon: ImageBitmap?,
+    val mark: ImageBitmap?,
+    val symbol: Int?,
+    val shortcuts: List<Shortcut> = emptyList(),
+    /** Of a folder. */
+    val inside: List<StartTile> = emptyList(),
+) {
+    constructor(id: String, label: String, icon: AppIcon, shortcuts: List<Shortcut> = emptyList()) : this(id, label, icon.icon.asImageBitmap(), icon.mark?.asImageBitmap(), null, shortcuts)
     constructor(label: String, symbol: Int) : this("", label, null, null, symbol)
+    constructor(label: String, inside: List<StartTile>) : this("", label, null, null, null, inside = inside)
 }
 
 /** First the school's apps in its order, then apps and pages together by name. True: a page, which looks no different. */
@@ -130,6 +147,8 @@ data class StartState(
     val lockMissing: Boolean = false,
     /** The accessibility service was on once and is off now. */
     val helpMissing: Boolean = false,
+    /** Apps may notify, but Guppy does not hear of it. */
+    val noticesMissing: Boolean = false,
     val classroom: Boolean = false,
     /** "Meine Dateien" is set up. */
     val files: Boolean = false,
@@ -148,14 +167,30 @@ data class StartState(
     val themedIcons: Boolean = false,
     /** The first installed browser of the school, for the dock. */
     val browser: String? = null,
+    val controls: ControlsState = ControlsState(),
+    /** Android's quick settings are closed, so Guppy's own come from the top. */
+    val ownQuickSettings: Boolean = false,
+    /** See [AppearanceState.canBeDark]. */
+    val canBeDark: Boolean = true,
+    /** What the school has put where. Null: Guppy arranges it. */
+    val home: HomeLayout? = null,
+    /** False: there is nothing but the start screen. */
+    val allApps: Boolean = true,
+    /** The kiosk comes from a teacher in the classroom, for now. */
+    val byTeacher: Boolean = false,
+    /** The marks of the blocks stand beside Android's clock already. */
+    val marksAbove: Boolean = false,
     val unsaved: Unsaved = Unsaved(),
     /** Files of the session before were lost. */
     val lost: Boolean = false,
-)
+) {
+    val hasDrawer get() = allApps && !kiosk
+}
 
 class StartActions(
     val openApp: (String) -> Unit = {},
     val openPage: (String) -> Unit = {},
+    val openShortcut: (Shortcut) -> Unit = {},
     val reset: () -> Unit = {},
     val admin: () -> Unit = {},
     val setLock: () -> Unit = {},
@@ -164,7 +199,14 @@ class StartActions(
     val desktop: (Boolean) -> Unit = {},
     val settings: () -> Unit = {},
     val openSettings: (SettingsSection) -> Unit = {},
-    val androidShade: () -> Unit = {},
+    val controls: ControlsActions = ControlsActions(),
+    val dark: (Boolean) -> Unit = {},
+    /** Asks first. */
+    val signOut: () -> Unit = {},
+    /** The left half opens the notifications, the right one the quick settings. */
+    val androidShade: (Boolean) -> Unit = {},
+    /** Guppy's own instead. False: nobody can draw it now. */
+    val panel: (Side) -> Boolean = { false },
     val saveAgain: () -> Unit = {},
     val lostSeen: () -> Unit = {},
 )
@@ -175,17 +217,68 @@ class StartActions(
  * the grid "6_by_5" for tablets in Launcher3, res/xml/device_profiles.xml. The time is in Android's status bar.
  */
 @Composable
-fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, allAppsOpen: Boolean = false) {
+fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, allAppsOpen: Boolean = false, quickOpen: Boolean = false, helped: Boolean = rememberHelped()) {
     var asking by rememberSaveable { mutableStateOf(false) }
-    var allApps by rememberSaveable { mutableStateOf(allAppsOpen) }
-    LaunchedEffect(homePressed) { if (homePressed > 0) allApps = false }
-    val up = { if (!state.kiosk) allApps = true }
-    val down = { if (!state.kiosk) actions.androidShade() }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).verticalSwipes(up, down)) {
-        if (state.backdrop != null) Image(state.backdrop.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Home(state, actions, up) { asking = true }
+    val drawer = rememberDrawer(allAppsOpen)
+    var quick by rememberSaveable { mutableStateOf(quickOpen) }
+    var pressed by remember { mutableStateOf<IntOffset?>(null) }
+    var folder by remember { mutableStateOf<Pair<Place, Rect>?>(null) }
+    var folderCloses by remember { mutableStateOf(false) }
+    val origin = LocalOrigin.current
+    val touched = remember { arrayOf(Rect.Zero) }
+    val openFolder = { place: Place ->
+        folderCloses = false
+        folder = place to touched[0]
     }
-    if (allApps && !state.kiosk) AllApps(state, actions) { allApps = false }
+    LaunchedEffect(homePressed) {
+        if (homePressed == 0) return@LaunchedEffect
+        drawer.close()
+        quick = false
+        folderCloses = true
+        pressed = null
+    }
+    // An app has grown out of all apps. Nobody comes back to them, as in Launcher3.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        drawer.shut()
+        folder = null
+    }
+    // As at the upper edge: on the left the notifications, on the right the quick settings.
+    val down = { left: Boolean ->
+        when {
+            !state.ownQuickSettings -> if (!state.kiosk) actions.androidShade(left)
+            actions.panel(if (left) Side.NOTICES else Side.CONTROLS) -> Unit
+            !state.kiosk -> quick = true // without the service that draws the panel
+        }
+    }
+    val haptic = LocalHapticFeedback.current
+    CompositionLocalProvider(LocalHomePressed provides homePressed, LocalOrigin provides { touched[0] = it; origin(it) }) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+            val height = constraints.maxHeight.toFloat()
+            val middle = constraints.maxWidth / 2f
+            val swipes = Modifier.verticalSwipes(drawer.takeIf { state.hasDrawer && !quick }, height, { quick = false }) { x -> down(x < middle) }
+            val presses = if (!state.settings) Modifier else Modifier.pointerInput(Unit) {
+                detectTapGestures(onLongPress = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    pressed = it.round()
+                })
+            }
+            if (state.backdrop != null) Image(state.backdrop.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            val aside = if (!drawer.isThere && folder == null && !quick) Modifier else Modifier.clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
+            Box(
+                Modifier.fillMaxSize().then(swipes).then(presses).then(aside).graphicsLayer {
+                    scaleX = 1 - AWAY * drawer.part
+                    scaleY = scaleX
+                },
+            ) { Home(state, actions, drawer::open, openFolder, helped) { asking = true } }
+            if (state.hasDrawer) AllApps(drawer, state, arrange(state, actions, 6, openFolder).all, actions, height)
+            folder?.let { (place, from) -> OpenFolder(place, from, folderCloses, state, actions, helped, { folderCloses = true }) { folder = null } }
+            QuickPanel(quick, state, actions) { quick = false }
+            pressed?.let { finger ->
+                val look = PressEntry(stringResource(R.string.start_style), painterResource(R.drawable.ic_palette), tinted = true) { actions.openSettings(SettingsSection.LOOK) }
+                PressMenu(listOf(look), remember(finger) { AtFinger(finger) }) { pressed = null }
+            }
+        }
+    }
     if (asking) {
         ResetDialog(state.unsaved.count, onDismiss = { asking = false }) {
             asking = false
@@ -194,21 +287,32 @@ fun StartScreen(state: StartState, actions: StartActions, homePressed: Int = 0, 
     }
 }
 
-/** Once for each swipe, as soon as the finger has gone far enough. The pages keep the sideways ones. */
-private fun Modifier.verticalSwipes(up: () -> Unit, down: () -> Unit) = composed {
+/** Counts how often somebody has pressed home, which closes what is open. */
+private val LocalHomePressed = staticCompositionLocalOf { 0 }
+
+/**
+ * Upwards the [drawer] follows the finger. Downwards, or without a drawer, the direction counts once the finger has gone
+ * far enough. The pages keep the sideways ones.
+ */
+private fun Modifier.verticalSwipes(drawer: Drawer?, height: Float, up: () -> Unit, down: (Float) -> Unit) = composed {
     val onUp by rememberUpdatedState(up)
     val onDown by rememberUpdatedState(down)
-    pointerInput(Unit) {
-        var way = 0f
-        var done = false
-        detectVerticalDragGestures(onDragStart = { way = 0f; done = false }) { _, step ->
-            way += step
-            if (!done && abs(way) > SWIPE.toPx()) {
-                done = true
-                if (way < 0) onUp() else onDown()
-            }
+    val moved by rememberUpdatedState(drawer)
+    var way by remember { mutableFloatStateOf(0f) }
+    var done by remember { mutableStateOf(false) }
+    var from by remember { mutableFloatStateOf(0f) }
+    val far = with(LocalDensity.current) { SWIPE.toPx() }
+    val drag = rememberDraggableState { step ->
+        way += step
+        val now = moved
+        if (now != null && (way < 0 || now.part > 0f)) {
+            now.move(-step / height)
+        } else if (!done && abs(way) > far) {
+            done = true
+            if (way < 0) onUp() else onDown(from)
         }
     }
+    draggable(drag, Orientation.Vertical, onDragStarted = { way = 0f; done = false; from = it.x }, onDragStopped = { speed -> moved?.takeIf { it.part > 0f || way < 0 }?.release(-speed / height) })
 }
 
 @Composable
@@ -226,7 +330,7 @@ private fun veil(state: StartState, strength: (Ink) -> Float): Color {
 private class Arranged(val dock: List<Place>, val grid: List<Place>, val all: List<Place>)
 
 @Composable
-private fun arrange(state: StartState, actions: StartActions, columns: Int): Arranged {
+private fun arrange(state: StartState, actions: StartActions, columns: Int, openFolder: (Place) -> Unit): Arranged {
     val files = Place(stringResource(R.string.files_title), R.drawable.ic_folder, actions.files).takeIf { state.files }
     val classroom = Place(stringResource(R.string.classroom), R.drawable.ic_tablet, actions.classroom).takeIf { state.classroom }
     val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
@@ -234,16 +338,31 @@ private fun arrange(state: StartState, actions: StartActions, columns: Int): Arr
     val pages = state.bookmarks.map { page -> Place(page) { actions.openPage(page.id) } }
     val collator = Collator.getInstance()
     val byName = Comparator<Place> { a, b -> collator.compare(a.tile.label, b.tile.label) }
+    val all = (listOfNotNull(classroom, files, settings) + apps + pages).sortedWith(byName)
+    state.home?.let { home ->
+        val known = apps.associateBy { it.tile.id } + pages.associateBy { WebAddress.key(it.tile.id) }
+        fun find(item: String) = known[WebAddress.key(item)]
+        val dock = listOfNotNull(classroom, files) + home.dock.mapNotNull(::find)
+        val grid = home.grid.mapNotNull { entry ->
+            when (entry) {
+                is HomeEntry.Item -> find(entry.item)
+                is HomeEntry.Folder -> entry.items.mapNotNull(::find).takeIf { it.isNotEmpty() }?.let { Place(entry.name, it, openFolder) }
+            }
+        }
+        return Arranged(dock.take(columns), dock.drop(columns) + grid, all)
+    }
     // The school's order, otherwise the browser and then the first ones. A kiosk has few apps, they keep their names.
     val own = apps.take(state.first.coerceAtMost(apps.size))
     val favourites = (own.ifEmpty { apps.filter { it.tile.id == state.browser } } + apps).distinct()
     val dock = if (state.kiosk) emptyList() else (listOfNotNull(classroom, files) + favourites.take(DOCK_APPS)).take(columns)
-    val others = (listOfNotNull(classroom, files) + own + ((apps - own.toSet()) + pages).sortedWith(byName)) - dock.toSet()
-    return Arranged(dock, others, (listOfNotNull(classroom, files, settings) + apps + pages).sortedWith(byName))
+    // A single app stands alone. The way to one's files is the name at the top.
+    val ownPages = listOfNotNull(classroom, files.takeUnless { state.kiosk && apps.size + pages.size == 1 })
+    val others = (ownPages + own + ((apps - own.toSet()) + pages).sortedWith(byName)) - dock.toSet()
+    return Arranged(dock, others, all)
 }
 
 @Composable
-private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, reset: () -> Unit) {
+private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, openFolder: (Place) -> Unit, helped: Boolean, reset: () -> Unit) {
     val insets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > maxHeight
@@ -252,8 +371,11 @@ private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, 
             else -> if (maxWidth >= 700.dp) 54.dp else 16.dp
         }
         // Larger text needs wider places, or long names break in the middle of a word.
-        val columns = ((maxWidth - margin * 2) / (100.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f))).toInt().coerceIn(3, 6)
-        val arranged = arrange(state, actions, columns)
+        val scale = LocalDensity.current.fontScale
+        val phone = isPhone()
+        val cell = if (phone) 80.dp * scale.coerceIn(1f, 1.9f) else 100.dp * scale.coerceIn(1f, 1.5f)
+        val columns = ((maxWidth - margin * 2) / cell).toInt().coerceIn(if (phone) 2 else 3, 6)
+        val arranged = arrange(state, actions, columns, openFolder)
         val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
         Column(Modifier.fillMaxSize()) {
             Glance(state, actions, margin, reset)
@@ -261,14 +383,14 @@ private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, 
                 val sign = Modifier.widthIn(max = 640.dp).padding(bottom = 12.dp)
                 if (state.lost) LostSign(actions.lostSeen, sign)
                 UnsavedSign(state.unsaved, actions.saveAgain, sign)
-                Grid(arranged.grid, settings, state, actions, columns, if (wide) 16.dp else 40.dp, showAll, Modifier.weight(1f))
+                Grid(arranged.grid, settings, state, actions, columns, if (wide) 16.dp else if (phone) 24.dp else 40.dp, showAll, helped, Modifier.weight(1f))
                 if (arranged.dock.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth().padding(bottom = if (wide) 24.dp else 48.dp), Arrangement.Center) {
+                    Row(Modifier.fillMaxWidth().padding(bottom = if (wide) 24.dp else if (phone) 32.dp else 48.dp), Arrangement.Center) {
                         val beside = (columns - arranged.dock.size) / 2f / columns
                         if (beside > 0) Spacer(Modifier.weight(beside))
                         arranged.dock.forEach { place ->
                             Box(Modifier.weight(1f / columns), contentAlignment = Alignment.Center) {
-                                AppTile(place.tile, state.themedIcons, ICON_SIZE, place.open)
+                                Pressable(place, actions) { AppTile(place.tile, state.themedIcons, ICON_SIZE, place.open, onLongPress = it) }
                             }
                         }
                         if (beside > 0) Spacer(Modifier.weight(beside))
@@ -303,8 +425,8 @@ private fun Glance(state: StartState, actions: StartActions, margin: Dp, reset: 
                 FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val who = state.user ?: stringResource(if (state.teacher) R.string.start_teacher else R.string.start_guest)
                     Text(stringResource(R.string.start_who_where, who, state.deviceName), color = color, style = MaterialTheme.typography.bodyLarge)
-                    if (state.kiosk) KioskMark(state.kioskUntil, actions, reset)
-                    BlockMarks(state.blocks, color)
+                    if (state.kiosk) KioskMark(state.byTeacher, state.kioskUntil, actions, reset)
+                    if (!state.marksAbove) BlockMarks(state.blocks, color)
                 }
             }
         }
@@ -313,7 +435,7 @@ private fun Glance(state: StartState, actions: StartActions, margin: Dp, reset: 
 
 /** In the kiosk there are no settings. What an admin needs is behind this mark. */
 @Composable
-private fun KioskMark(until: String?, actions: StartActions, reset: () -> Unit) {
+private fun KioskMark(byTeacher: Boolean, until: String?, actions: StartActions, reset: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         Surface(
@@ -325,7 +447,12 @@ private fun KioskMark(until: String?, actions: StartActions, reset: () -> Unit) 
             Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Lock, null, Modifier.size(16.dp))
                 Text(
-                    if (until == null) stringResource(R.string.start_kiosk) else stringResource(R.string.start_kiosk_until, until),
+                    when {
+                        byTeacher && until != null -> stringResource(R.string.start_limited_until, until)
+                        byTeacher -> stringResource(R.string.start_limited)
+                        until != null -> stringResource(R.string.start_kiosk_until, until)
+                        else -> stringResource(R.string.start_kiosk)
+                    },
                     Modifier.padding(start = 6.dp),
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -350,9 +477,10 @@ private fun KioskMark(until: String?, actions: StartActions, reset: () -> Unit) 
 internal fun Notices(state: StartState, actions: StartActions, modifier: Modifier) {
     if (state.lockMissing) Notice(R.string.start_lock_required, R.string.start_lock_set, actions.setLock, modifier)
     if (state.helpMissing) Notice(R.string.start_help_missing, R.string.admin_title, actions.admin, modifier)
+    if (state.noticesMissing) Notice(R.string.start_notices_missing, R.string.admin_title, actions.admin, modifier)
 }
 
-private val StartState.notices get() = listOf(lockMissing, helpMissing).count { it }
+private val StartState.notices get() = listOf(lockMissing, helpMissing, noticesMissing).count { it }
 
 @Composable
 private fun Notice(@StringRes text: Int, @StringRes button: Int, onClick: () -> Unit, modifier: Modifier) {
@@ -369,20 +497,25 @@ private fun Notice(@StringRes text: Int, @StringRes button: Int, onClick: () -> 
     }
 }
 
-/** One icon: an app, a page of the school, or "Meine Dateien". */
-private class Place(val tile: StartTile, val open: () -> Unit) {
-    constructor(label: String, symbol: Int, open: () -> Unit) : this(StartTile(label, symbol), open)
+/** One icon: an app, a page of the school, "Meine Dateien", or a folder with what is [inside]. */
+internal class Place(val tile: StartTile, val inside: List<Place> = emptyList(), action: (Place) -> Unit) {
+    constructor(label: String, symbol: Int, open: () -> Unit) : this(StartTile(label, symbol), action = { open() })
+    constructor(label: String, inside: List<Place>, open: (Place) -> Unit) : this(StartTile(label, inside.map { it.tile }), inside, open)
+
+    val open: () -> Unit = { action(this) }
 }
 
 @Composable
-private fun Grid(places: List<Place>, settings: Place?, state: StartState, actions: StartActions, columns: Int, gap: Dp, showAll: () -> Unit, modifier: Modifier) {
+private fun Grid(places: List<Place>, settings: Place?, state: StartState, actions: StartActions, columns: Int, gap: Dp, showAll: () -> Unit, helped: Boolean, modifier: Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val lines = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() } * 2
-        val rows = ((maxHeight - HANDLE - NOTICE * state.notices) / (ICON_SIZE + 8.dp + lines + gap)).toInt().coerceAtLeast(1)
+        val rows = ((maxHeight - (if (helped) HANDLE else DOTS) - NOTICE * state.notices) / (ICON_SIZE + 8.dp + lines + gap)).toInt().coerceAtLeast(1)
         val pages = withSettings(places, settings, columns * rows)
         val pager = rememberPagerState { pages.size }
-        // A few stand at the bottom, within reach. Full pages all begin at the same height.
-        Column(Modifier.fillMaxSize(), Arrangement.Bottom, Alignment.CenterHorizontally) {
+        // The few apps of a kiosk stand in the middle.
+        val few = state.kiosk && places.size < columns
+        // Others stand at the bottom, within reach. Full pages all begin at the same height.
+        Column(Modifier.fillMaxSize(), if (few) Arrangement.Center else Arrangement.Bottom, Alignment.CenterHorizontally) {
             if (state.apps.isEmpty() && state.bookmarks.isEmpty()) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Text(
@@ -399,83 +532,30 @@ private fun Grid(places: List<Place>, settings: Place?, state: StartState, actio
                 Column(if (pages.size > 1) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
                     pages[at].chunked(columns).forEach { row ->
                         Row(Modifier.fillMaxWidth().padding(bottom = gap)) {
-                            row.forEach { Tile(it, state.themedIcons, inkColor(state), veil(state, Ink::labels), Modifier.weight(1f)) }
-                            if (row.size < columns) Spacer(Modifier.weight((columns - row.size).toFloat()))
+                            val beside = if (few) (columns - row.size) / 2f else 0f
+                            if (beside > 0) Spacer(Modifier.weight(beside))
+                            row.forEach { Tile(it, state.themedIcons, inkColor(state), veil(state, Ink::labels), Modifier.weight(1f), actions) }
+                            if (row.size < columns) Spacer(Modifier.weight(columns - row.size - beside))
                         }
                     }
                 }
             }
-            Handle(pager, state, showAll)
+            if (helped && state.hasDrawer) Handle(pager, state, showAll) else Box(Modifier.height(DOTS), contentAlignment = Alignment.Center) { Dots(pager, inkColor(state), veil(state, Ink::labels)) }
         }
     }
 }
 
-/**
- * The dots of the pages, and below them an arrow to all apps for whoever cannot swipe or does not know that one can.
- * Android's launcher shows the same arrow when an aid for operation is on.
- */
+/** The dots, and below them an arrow to all apps for whoever cannot swipe. Launcher3 has it for the same people. */
 @Composable
 private fun Handle(pager: PagerState, state: StartState, showAll: () -> Unit) {
     val label = stringResource(R.string.start_all_apps)
     Column(
-        Modifier.height(HANDLE).widthIn(min = 96.dp).clip(CircleShape)
-            .then(if (state.kiosk) Modifier else Modifier.clickable(role = Role.Button, onClick = showAll).semantics { contentDescription = label }),
+        Modifier.height(HANDLE).widthIn(min = 96.dp).clip(CircleShape).clickable(role = Role.Button, onClick = showAll).semantics { contentDescription = label },
         Arrangement.Center,
         Alignment.CenterHorizontally,
     ) {
-        Dots(pager, state, Modifier)
-        if (!state.kiosk) Icon(Icons.Filled.KeyboardArrowUp, null, Modifier.softVeil(veil(state, Ink::labels)).size(24.dp), tint = inkColor(state))
-    }
-}
-
-/** Everything by name, below a search which also finds the pages of the school and those of "Einstellungen". */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AllApps(state: StartState, actions: StartActions, close: () -> Unit) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var search by rememberSaveable { mutableStateOf("") }
-    val focus = remember { FocusRequester() }
-    val keyboard = LocalConfiguration.current.keyboard == Configuration.KEYBOARD_QWERTY
-    LaunchedEffect(Unit) { if (keyboard) focus.requestFocus() }
-    fun opening(place: Place) = Place(place.tile) {
-        close()
-        place.open()
-    }
-    val all = arrange(state, actions, 6).all
-    val pages = SettingsSection.entries.filter { it.isThere(state.files, state.desktop) }
-        .map { section -> Place(stringResource(section.title), section.icon) { actions.openSettings(section) } }
-    val wanted = search.trim()
-    val found = if (wanted.isEmpty()) all else (all + pages.filter { state.settings }).filter { it.tile.label.contains(wanted, ignoreCase = true) }
-    ModalBottomSheet(close, sheetState = sheet, sheetMaxWidth = 1104.dp, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            TextField(
-                search,
-                { search = it },
-                Modifier.padding(horizontal = 24.dp).widthIn(max = 480.dp).fillMaxWidth().focusRequester(focus),
-                placeholder = { Text(stringResource(R.string.desktop_search)) },
-                leadingIcon = { Icon(Icons.Filled.Search, null) },
-                singleLine = true,
-                shape = CircleShape,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { if (wanted.isNotEmpty()) found.firstOrNull()?.let { opening(it).open() } }),
-            )
-            if (found.isEmpty()) Text(stringResource(R.string.start_nothing_found), Modifier.padding(32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val width = 126.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.4f)
-            LazyVerticalGrid(
-                GridCells.Adaptive(width),
-                Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                items(found) { Tile(opening(it), state.themedIcons, MaterialTheme.colorScheme.onSurface, Color.Transparent, Modifier) }
-            }
-        }
+        Dots(pager, inkColor(state), veil(state, Ink::labels))
+        Icon(Icons.Filled.KeyboardArrowUp, null, Modifier.softVeil(veil(state, Ink::labels)).size(24.dp), tint = inkColor(state))
     }
 }
 
@@ -489,28 +569,32 @@ private fun withSettings(places: List<Place>, settings: Place?, perPage: Int): L
 
 private val ICON_SIZE = 60.dp
 private val HANDLE = 48.dp
+private val DOTS = 24.dp
 private val SWIPE = 48.dp
 private val NOTICE = 88.dp
 
+/** Launcher3's workspace_content_scale is 0.97. */
+private const val AWAY = 0.03f
+
 /** Beside "Klassenraum" and "Meine Dateien". */
-private const val DOCK_APPS = 3
+internal const val DOCK_APPS = 3
 
 @Composable
-private fun Dots(pager: PagerState, state: StartState, modifier: Modifier) = Row(
-    modifier.clearAndSetSemantics { },
-    Arrangement.spacedBy(8.dp),
+internal fun Dots(pager: PagerState, ink: Color, veil: Color) = Row(
+    Modifier.clearAndSetSemantics { },
+    Arrangement.spacedBy(6.dp),
     Alignment.CenterVertically,
 ) {
     if (pager.pageCount < 2) return@Row
     repeat(pager.pageCount) {
         val here = pager.currentPage == it
-        val width by animateDpAsState(if (here) 24.dp else 8.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "dot")
-        Box(Modifier.softVeil(veil(state, Ink::labels)).size(width.coerceAtLeast(8.dp), 8.dp).background(inkColor(state).copy(alpha = if (here) 1f else 0.6f), CircleShape))
+        val width by animateDpAsState(if (here) 18.dp else 6.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "dot")
+        Box(Modifier.softVeil(veil).size(width.coerceAtLeast(6.dp), 6.dp).background(ink.copy(alpha = if (here) 1f else 0.5f), CircleShape))
     }
 }
 
 /** A veil behind a text without an edge, so that it does not look like a box. Full strength under the text itself. */
-private fun Modifier.softVeil(color: Color): Modifier = if (color.alpha == 0f) this else drawBehind {
+internal fun Modifier.softVeil(color: Color): Modifier = if (color.alpha == 0f) this else drawBehind {
     val blur = 8.dp.toPx()
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color.toArgb()
@@ -520,16 +604,33 @@ private fun Modifier.softVeil(color: Color): Modifier = if (color.alpha == 0f) t
 }
 
 @Composable
-private fun Tile(place: Place, themed: Boolean, ink: Color, veil: Color, modifier: Modifier) = AppTile(place.tile, themed, ICON_SIZE, place.open, modifier, PaddingValues(horizontal = 4.dp)) {
-    Text(
-        place.tile.label,
-        Modifier.padding(top = 8.dp).softVeil(veil),
-        color = ink,
-        style = MaterialTheme.typography.labelLarge,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        textAlign = TextAlign.Center,
-    )
+internal fun Tile(place: Place, themed: Boolean, ink: Color, veil: Color, modifier: Modifier, actions: StartActions) = Pressable(place, actions, modifier) { press ->
+    AppTile(place.tile, themed, ICON_SIZE, place.open, Modifier.fillMaxWidth(), PaddingValues(horizontal = if (isPhone()) 1.dp else 4.dp), press) {
+        Text(
+            place.tile.label,
+            Modifier.padding(top = 8.dp).softVeil(veil),
+            color = ink,
+            style = if (isPhone()) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** A long press shows what the app itself offers. An icon without shortcuts has no long press. */
+@Composable
+private fun Pressable(place: Place, actions: StartActions, modifier: Modifier = Modifier, icon: @Composable ((() -> Unit)?) -> Unit) {
+    val home = LocalHomePressed.current
+    var open by remember(home) { mutableStateOf(false) }
+    val shortcuts = place.tile.shortcuts
+    Box(modifier) {
+        icon(if (shortcuts.isEmpty()) null else ({ open = true }))
+        if (open) {
+            val entries = shortcuts.map { shortcut -> PressEntry(shortcut.label, shortcut.icon?.let { BitmapPainter(it.asImageBitmap()) }) { actions.openShortcut(shortcut) } }
+            PressMenu(entries, AboveIcon) { open = false }
+        }
+    }
 }
 
 @Composable
