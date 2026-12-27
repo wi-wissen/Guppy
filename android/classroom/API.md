@@ -22,7 +22,7 @@ PupilService                                Classroom
 ```kotlin
 /** Call once, before the first PupilService or Classroom (Application.onCreate). Android's own provider "BC"
  *  is a cut-down one without Ed25519; this puts the complete Bouncy Castle in its place, in this process. */
-object ClassroomCrypto { fun install() }
+object ClassroomCrypto { fun install(home: File? = null) }   // Android: filesDir, because it has no home folder
 
 /** Ed25519 key of this tablet. Pupil: the SSH host key. Make it once, keep `seed` encrypted (Android Keystore). */
 class DeviceKey(seed: ByteArray) {            // 32 bytes

@@ -11,6 +11,11 @@ import kotlinx.coroutines.launch
  * test asked for it, the lock is written to the log and lifted again after some seconds.
  */
 object BuildHooks {
+    /** Not in a release: a message could quote a value. */
+    fun onFailure(e: Throwable) {
+        Log.e("GuppyE2e", "failure", e)
+    }
+
     fun onUsbLocked(graph: AppGraph) {
         val prefs = E2eReceiver.prefs(graph.context)
         if (!prefs.getBoolean("keep_usb", false)) return
