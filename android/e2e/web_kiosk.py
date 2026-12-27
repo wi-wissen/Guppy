@@ -121,9 +121,8 @@ never_a_browser("text")
 begin()
 tap("Files")
 if check("the page for files opens", arrives("/files"), asked):
-    until(lambda: tablet.find("Choose", "No file chosen"), 15)
     shell("logcat -b events -c")
-    tap("Choose" if tablet.find("Choose") else "No file chosen")
+    tap("Choose")
     check("the file dialog opens", until(lambda: on_top("documentsui"), 15), said())
     offered = said()
     check("it offers no other app", not {"Share", "Open with", "Chrome"} & set(offered), offered)
@@ -134,17 +133,15 @@ if check("the page for files opens", arrives("/files"), asked):
     begin()
     tap("Files")
     arrives("/files")
-    until(lambda: tablet.find("Choose", "No file chosen"), 15)
-    choose = "Choose" if tablet.find("Choose") else "No file chosen"
     file_app = next(it for it in ("com.google.android.documentsui", "com.android.documentsui") if "package:" in shell(f"pm path {it}"))
     suspend = f"am broadcast -n {APP}/.E2eWebReceiver --es suspend {file_app} --ez on "
     answer = shell(suspend + "true")
     if check("the file app can be suspended", "done" in answer, answer):
-        tap(choose)
+        tap("Choose")
         check("then the page stays and a note says it", until(lambda: "Files are closed at the moment." in said(), 4) and on_top(WINDOW), said())
         shell(suspend + "false")
         time.sleep(4)
-        tap(choose)
+        tap("Choose")
         check("and the page can ask again", until(lambda: on_top("documentsui"), 15), said())
 
 say("Closed and crashed")
