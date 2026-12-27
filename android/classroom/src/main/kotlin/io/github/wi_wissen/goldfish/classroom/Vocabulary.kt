@@ -98,6 +98,9 @@ public enum class PictureState(internal val id: String) {
     STARTING("starting"),
     NONE("none"),
     PAUSED("paused"),
+
+    /** The device setup is open on the tablet: a neutral picture, and no input. */
+    PRIVATE("private"),
     ;
 
     internal companion object {
