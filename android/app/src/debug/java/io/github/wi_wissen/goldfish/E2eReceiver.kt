@@ -105,6 +105,14 @@ class E2eReceiver : BroadcastReceiver() {
                 intent.getStringExtra("user")!!,
                 intent.getStringExtra("password")!!.toCharArray(),
             ).let { if (it is SignInAnswer.Refused) graph.context.resources.getResourceEntryName(it.text) else null }
+            // Trial, not for main: through the product's own way.
+            "file_app" -> {
+                val how = intent.getStringExtra("how")
+                val opened = if (how == "local") graph.fileApp.openTablet() else graph.fileApp.openDrive(intent.getIntExtra("drive", 0).toString())
+                return "$opened ${graph.fileApp.packageName} ${graph.fileApp.label}"
+            }
+            "block_drives" -> graph.blocks.set(io.github.wi_wissen.goldfish.classroom.Block.DRIVES, intent.getBooleanExtra("on", true), null).let {}
+            "start_apps" -> return graph.catalog.startApps(emptyList(), false).joinToString { it.packageName }
             "sign_out" -> return if (graph.files.signOut()) null else "busy"
             "unsaved" -> return graph.files.uploads.unsaved.value.let { "${it.waiting} ${it.failed} ${it.problem} lost=${graph.files.uploads.lost.value}" }
             "look" -> return graph.files.look.value?.let { "${it.account.style} ${it.wallpaper}" }
