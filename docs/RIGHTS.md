@@ -12,7 +12,7 @@ Guppy read more of pupils than today.
 
 ## Result
 
-1. **Most of what was asked for needs no further right.** As device owner Guppy may already turn on "do not disturb", mute the tablet and pause music.
+1. **Most of what was asked for needs no further right.** As device owner Guppy may already turn on "do not disturb", mute the tablet (still to be heard on a real one) and pause music.
 2. **Worth having: the access to notifications**, already decided. The installer can switch it on over USB with one command; with a QR code a person does it.
 3. **Worth changing: magnification by way of the accessibility service.** It needs no right beyond the switch that is required anyway, and it would then also
    work after a QR setup.
@@ -26,8 +26,8 @@ Guppy read more of pupils than today.
 | Right | How | What it would give | Risk | Recommendation |
 | --- | --- | --- | --- | --- |
 | Do not disturb | **nothing to do**: the device owner has it **[C]** **[M]**; only the permission `ACCESS_NOTIFICATION_POLICY` in the manifest | silence for notifications and calls, for example during a test | an alarm or a timer of a pupil may stay silent, depending on the level | only when the classroom gets such a command |
-| Mute the tablet | **nothing to do**: `setMasterVolumeMuted`, a public call for device owners **[C]** **[M]** | "silence" from the classroom that holds: Android also sets a rule against unmuting | also silences TalkBack; has to be lifted at the end of the lesson, with a restart and in the reset | **yes, as the way to a "silence" command** |
-| Pause running media | **nothing to do**: the media key "pause", which any app may send **[M]**. It reaches the app that played last | "pause" from the classroom | works only for apps with a media session. A web page or a game may go on; muting is the safe way | **yes**, together with muting |
+| Mute the tablet | **nothing to do**: `setMasterVolumeMuted`, a public call for device owners **[C]**, Android then reports "muted" **[M]**. **Not heard yet**, see "Limits" | "silence" from the classroom that holds: Android also sets a rule against unmuting | also silences TalkBack; has to be lifted at the end of the lesson, with a restart and in the reset | **yes, as the way to a "silence" command**, once it has been heard on a tablet |
+| Pause running media | **nothing to do**: the media key "pause", which any app may send **[M]**. It reaches the app that played last | "pause" from the classroom | works only for apps with a media session. A web page or a game may go on; muting does not depend on the app | **yes**, together with muting |
 | Access to notifications | USB: `cmd notification allow_listener` **[M]**. QR: hand. The owner cannot do it itself, and writing the setting has no effect **[M]** | what #52 lost: downloads, LocalSend, a finished timer. Also the *list* of running media with a pause button for each | **Guppy could read every notification.** So: show them, never store, log or send them | **yes, decided.** The media list comes with it |
 | `WRITE_SECURE_SETTINGS` | USB only: `pm grant`. The owner cannot give it to itself (measured for #50) | switching the accessibility service on again; magnification; hiding Android's full-screen notice | can change nearly every setting | **keep for USB**, nothing new on it |
 | Dark theme for all apps | open, track D is measuring it | Android's own dark theme | – | wait for D |
@@ -76,5 +76,7 @@ A service can hardly get lost on a pupil tablet: the settings are closed for pup
 
 ## Limits of the measurement
 
-So far only Android 16; the same measurement on Android 11 is still running. Emulators with Google's images, no real tablet. Manufacturers may refuse single app-ops. That the mute rule cannot be lifted with the volume keys follows
-from Android's code; the measurement only shows that Android reports the tablet as muted.
+Android 11 and 16 with the same results. Emulators with Google's images, no real tablet. Manufacturers may refuse single app-ops. **Whether the tablet is really silent is not
+measured:** the emulators have no sound. Android's audio service reported "muted" on both versions, its sound mixer said "off" in the same moment; the
+muting may happen in the sound driver, which would explain that **[?]**. The music app itself plays on, unheard. It has to be heard on a real tablet
+before anybody relies on it.
