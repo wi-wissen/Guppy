@@ -24,6 +24,11 @@ class LocalState(context: Context) {
         get() = prefs.getBoolean("policies_pending", false)
         set(value) = prefs.edit(commit = true) { putBoolean("policies_pending", value) }
 
+    /** Set at the finish, cleared when everything a person has to switch on was on once. */
+    var switchesPending: Boolean
+        get() = prefs.getBoolean("switches_pending", false)
+        set(value) = prefs.edit(commit = true) { putBoolean("switches_pending", value) }
+
     /** Pupil tablets are emptied at every start, teacher tablets are not. */
     var resetsAtBoot: Boolean
         get() = prefs.getBoolean("resets_at_boot", false)
@@ -91,6 +96,19 @@ class LocalState(context: Context) {
             putLong("login_wait_since", value?.since ?: 0)
             putLong("login_wait_ms", value?.ms ?: 0)
         }
+
+    /** "Darstellung" of a guest or of a teacher tablet: the contents of `.goldfish.json` and `.guppy.json`. */
+    var look: Pair<String, String>?
+        get() = prefs.getString("look_goldfish", null)?.let { it to prefs.getString("look_guppy", null).orEmpty() }
+        set(value) = prefs.edit(commit = true) {
+            putString("look_goldfish", value?.first)
+            putString("look_guppy", value?.second)
+        }
+
+    /** Which picture Android has as its wallpaper, so that it is not set again for nothing. */
+    var systemWallpaper: String?
+        get() = prefs.getString("system_wallpaper", null)
+        set(value) = prefs.edit(commit = true) { putString("system_wallpaper", value) }
 
     var deviceTest: String?
         get() = prefs.getString("device_test", null)

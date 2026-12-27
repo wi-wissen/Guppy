@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.setup.FinishOutcome
+import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.setup.SetupFinisher
 import io.github.wi_wissen.goldfish.setup.SetupRights
 import io.github.wi_wissen.goldfish.setup.SetupStatus
@@ -41,6 +42,7 @@ class SetupTest {
         send("network.json", NETWORK_JSON)
         assertEquals(FinishOutcome.Accepted, finisher.finish())
         assertEquals("""{"ok":true}""", FinishOutcome.Accepted.toJson())
+        assertEquals("""{"ok":true,"missing_switches":["remote_control"]}""", FinishOutcome.Accepted.toJson(listOf(GuidedSwitch.REMOTE_CONTROL)))
         assertTrue(state.finished && state.resetsAtBoot && state.policiesPending)
         assertEquals("r204-07", config.settings()!!.device.name)
         assertTrue(PasswordHash.verify("correct horse", config.passwordHash()!!))

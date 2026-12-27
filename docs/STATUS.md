@@ -30,6 +30,13 @@ Nothing has been tested on a real tablet yet.
   teacher's device that is missing. The teacher's device puts the switches of the room back as soon as it sees the device again.
 - 2026-12-27: Set-up by QR code without a computer (#50) is on `main`; one switch is left for a person. Google's approval is still missing, Play Protect
   can warn until then.
+- 2026-12-27: The new look (#47) is on `main`: icons in one shape for apps and bookmarks, tinted if the school wants it, the chosen colour, a start
+  page with a sheet for all apps. Five-fold run 45 of 45 jobs, full run after merging `main` 21 of 21.
+- 2026-12-27: The switches of the set-up are required (#67): without them the tablet shows "Almost done" instead of the start screen, after the
+  QR code and over USB. A switch lost later does not lock anybody out.
+- 2026-12-27: Android's own file app is to show the drives, Guppy's page is the way out where it is missing. Not Material Files: its FTP server
+  gave files away without a password, and an account of one's own got past the block.
+- 2026-12-27: The battery and deep sleep were never tested; the emulators are always awake. Being looked into now, together with faster tests.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
@@ -54,7 +61,7 @@ Requirement by requirement: [SPEC-CHECK.md](SPEC-CHECK.md).
 | 0, 1 | built and digitally tested: 78 of 78 emulator checks on API 30 and 36, the web installer's code sets up the real, shrunk app. Once (9d356e1, API 36) a reset left files behind; the cause is unknown. Since then the reset checks and repeats for about 40 s, and the tablet stays closed if anything is left; 12 of 12 runs clean, five runs per version every night. The school Wi-Fi no longer goes missing after the setup on Android 12 and later (#21). Pupils cannot open Android's settings (#49: 291 of 291 checks on API 36, 274 of 274 on API 30, five runs each, 44 of 44 jobs). Open: real tablet; permanent signing key |
 | 2, 3, 4 | on `main`; when a teacher watches or shows a screen, the app in use stays in front, and single pictures no longer fill the memory (#21, 236 of 236 checks on API 36 and 226 of 226 on API 30, five runs each). The classroom is tested on Android on both sides (#43, three runs each on API 30 and 36): teacher tablet 37 of 37 checks, effect of the blocks 44 of 44, traces of a pupil 40 of 40. Tablets are found on the network without being told an address, also after the network was gone (17 of 17 checks, three runs each on API 30 and 36, against Avahi). The pupil tablet passes 135 of 135 emulator checks on API 30 and 36, six runs each; the internet block measured over 400 rounds and 48 crashes of the app. If the block's own process dies, the internet is open for up to 5 s and the teacher sees it. Open: tablets with a second network such as mobile data (#53), choosing a file on a pupil's tablet by remote control (#58), real tablet, a room full of tablets |
 | 5 | built and digitally tested: 182 of 182 emulator checks on API 30 and 36, six runs each; 224 restarts on API 36 without Android's lock screen. Open: real tablet, Windows server, Nextcloud, LernSax, saving from office apps |
-| 6, 7 | on `main`: desktop mode, notes and lock page on a monitor (simulated, API 36; Android 11 hides that monitor from accessibility services), school server, QR setup. After it Guppy gives itself the screen picture and the access to files, a person turns on the switch for remote control (45 of 45 checks of `qr.sh` on API 30 and 36, one run each with the newest page; Google's approval is open, [PLAY-PROTECT.md](PLAY-PROTECT.md)). Open: real tablet, real monitor, Samsung DeX, Android's own QR assistant, updates in the school network |
+| 6, 7 | on `main`: desktop mode, notes and lock page on a monitor (simulated, API 36; Android 11 hides that monitor from accessibility services), school server, QR setup. After it Guppy gives itself the screen picture and the access to files, a person turns on the switch for remote control, without which the setup does not end ([switches](SETUP-PROTOCOL.md#switches)) (45 of 45 checks of `qr.sh` on API 30 and 36, one run each with the newest page; Google's approval is open, [PLAY-PROTECT.md](PLAY-PROTECT.md)). Open: real tablet, real monitor, Samsung DeX, Android's own QR assistant, updates in the school network |
 
 Known problems:
 

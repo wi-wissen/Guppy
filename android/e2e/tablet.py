@@ -25,6 +25,10 @@ def say(text):
 def check(name, good, detail=""):
     counts[bool(good)] += 1
     print(f"ok    {name}" if good else f"FAIL  {name}" + (f"\n      {str(detail)[:2500]}" if detail else ""), flush=True)
+    if not good and counts[False] <= 3:
+        # Everything Android has written down, also which page came when (events), as long as it still has it.
+        with open(os.path.join(OUT, f"failed-{counts[False]}-logcat.txt"), "wb") as f:
+            f.write(adb("logcat", "-d", "-b", "all", "-v", "threadtime", raw=True))
     return bool(good)
 
 

@@ -9,12 +9,16 @@ import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.config.AccountLook
+import io.github.wi_wissen.goldfish.config.GuppyLook
 import io.github.wi_wissen.goldfish.config.NetdriveService
 import io.github.wi_wissen.goldfish.drives.DriveException
 import io.github.wi_wissen.goldfish.drives.DriveFactory
 import io.github.wi_wissen.goldfish.drives.DrivePath
 import io.github.wi_wissen.goldfish.drives.DriveProblem
 import io.github.wi_wissen.goldfish.drives.DriveSession
+import io.github.wi_wissen.goldfish.look.Choice
+import io.github.wi_wissen.goldfish.look.Wallpapers
+import io.github.wi_wissen.goldfish.look.readAtMost
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.server.PasswordChange
 import io.github.wi_wissen.goldfish.server.SchoolAccount
@@ -50,10 +54,13 @@ class FilesController(
     /** Null: nobody is signed in, "Gast". */
     val session: StateFlow<DriveSession?> = current.asStateFlow()
 
-    private val personalLook = MutableStateFlow<AccountLook?>(null)
+    private val personalLook = MutableStateFlow<Choice?>(null)
 
-    /** "Darstellung" from the person's own drive. */
-    val look: StateFlow<AccountLook?> = personalLook.asStateFlow()
+    /** "Darstellung" from the person's own drive. Null: nobody is signed in. */
+    val look: StateFlow<Choice?> = personalLook.asStateFlow()
+
+    /** A choice of the person who is signed in. LookController stores it. */
+    fun setLook(choice: Choice) = synchronized(lock) { if (current.value != null) personalLook.value = choice }
 
     /** Files that apps have written and that are on their way to a drive. */
     val uploads = Uploads(context, this, File(context.noBackupFilesDir, "drives"), graph.scope)
@@ -207,6 +214,7 @@ class FilesController(
             return true
         }
         val work = graph.scope.async(Dispatchers.IO) {
+            graph.look.flush(waitMs)
             uploads.retry()
             (uploads.awaitAll(waitMs) && uploads.unsaved.value.count == 0 && open.signOut(waitMs)).also { if (it) end(open) }
         }
@@ -269,24 +277,19 @@ class FilesController(
         graph.pupil.service.value?.setUser(next?.user.orEmpty())
     }
 
-    /** The file is written by pupils: read little, and take only what the check lets through. */
-    private fun readLook(session: DriveSession): AccountLook? {
-        val drive = session.drives.find { it.personal && it.problem == null } ?: return null
-        return try {
-            session.open(drive.id, DrivePath.ROOT.child(AccountLook.FILE_NAME)).use { file ->
-                val buffer = ByteArray(AccountLook.MAX_BYTES + 1)
-                var length = 0
-                while (length < buffer.size) {
-                    val count = file.read(length.toLong(), buffer, length, buffer.size - length)
-                    if (count <= 0) break
-                    length += count
-                }
-                AccountLook.parse(buffer.copyOf(length), Wallpapers.IDS)
-            }
+    /** The files are written by pupils: read little, and take only what the check lets through. */
+    private fun readLook(session: DriveSession): Choice {
+        val drive = session.drives.find { it.personal && it.problem == null } ?: return Choice()
+        fun read(name: String, limit: Int): ByteArray = try {
+            session.open(drive.id, DrivePath.ROOT.child(name)).use { it.readAtMost(limit + 1) }
         } catch (e: DriveException) {
             if (e.problem != DriveProblem.NOT_FOUND) Log.w("Guppy", "appearance not read: ${e.problem}")
-            null
+            ByteArray(0)
         }
+        return Choice(
+            AccountLook.parse(read(AccountLook.FILE_NAME, AccountLook.MAX_BYTES), Wallpapers.GOLDFISH.toSet()),
+            GuppyLook.parse(read(GuppyLook.FILE_NAME, GuppyLook.MAX_BYTES), Wallpapers.OWN.toSet()),
+        )
     }
 }
 
@@ -304,9 +307,4 @@ sealed interface SignInAnswer {
 
     /** [text] is a sentence for people, with [detail] in it. */
     data class Refused(val text: Int, val detail: String = "") : SignInAnswer
-}
-
-/** The pictures of Goldfish OS that a person or the school can choose. */
-object Wallpapers {
-    val IDS = setOf("beach", "elephant", "flowers", "jellyfish", "kitten", "mountains-stars", "mountains-sunset")
 }

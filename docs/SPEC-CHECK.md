@@ -129,7 +129,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | „In Meine Dateien speichern“ im Teilen-Menü | ○ | `FilesTest` |
 | Passwort nur im Speicher, kein zweiter Versuch | ✓ | `school.py` „the password is nowhere on the tablet“, `FilesTest` „signing in and out“ |
 | Abmelden wartet, trennt, bietet Zurücksetzen an | ✓ | `FilesTest`, `files.py` |
-| Darstellung aus `.goldfish.json` | ✓ | `files.py`, `FilesTest` |
+| Darstellung aus `.goldfish.json` und `.guppy.json`, Seite „Darstellung“ | ✓ | `files.py`, `LookTest`, `LookFixturesTest`, `LookScreenshotTest` |
 | Laufwerke ohne Verschlüsselung (`dav:`) | ≠ | erlaubt wie in Goldfish OS, mit Warnung auf der Webseite und bei der Anmeldung |
 
 ## Desktop-Modus, Schulserver, große Zahl

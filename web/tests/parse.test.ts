@@ -78,8 +78,12 @@ describe("answers of the app", () => {
     expect(findJsonObject("nothing {")).toBeNull();
   });
   it("reads the broadcast result", () => {
-    expect(parseBroadcast('Broadcast completed: result=1, data="{"ok":true}"')).toEqual({ code: 1, problems: [] });
-    expect(parseBroadcast("Error")).toEqual({ code: null, problems: [] });
+    expect(parseBroadcast('Broadcast completed: result=1, data="{"ok":true}"')).toEqual({ code: 1, problems: [], missingSwitches: [] });
+    const open = (value: string) => parseBroadcast(`Broadcast completed: result=1, data="{"ok":true,"missing_switches":${value}}"`).missingSwitches;
+    expect(open('["remote_control","new_one"]')).toEqual(["remote_control", "new_one"]);
+    expect(open('[1,null,"remote_control"]')).toEqual(["remote_control"]);
+    expect(open('"remote_control"')).toEqual([]);
+    expect(parseBroadcast("Error")).toEqual({ code: null, problems: [], missingSwitches: [] });
     const refused = 'Broadcast completed: result=2, data="{"ok":false,"problems":[{"code":"missing_file","file":"admin.json","line":0,"en":"a","de":"b"}]}"';
     expect(parseBroadcast(refused).problems).toEqual([{ code: "missing_file", file: "admin.json", line: 0, en: "a", de: "b" }]);
   });
