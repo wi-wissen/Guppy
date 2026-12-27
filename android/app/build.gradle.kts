@@ -61,6 +61,14 @@ android {
         }
     }
 
+    packaging {
+        resources {
+            // The same names in several libraries. Nobody reads them on a tablet; licences: see README.
+            excludes += setOf("META-INF/DEPENDENCIES", "META-INF/INDEX.LIST", "META-INF/*.kotlin_module", "META-INF/versions/9/OSGI-INF/**")
+            pickFirsts += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
