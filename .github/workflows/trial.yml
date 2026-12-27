@@ -3,7 +3,7 @@ on:
   push:
     branches: [claude/browser-trial]
 concurrency:
-  group: browser-trial
+  group: browser-trial-${{ github.sha }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [30, 36]
-        test: [own_bar]
+        test: [own_view]
         try: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1]' || '[1]') }}
     env:
       GUPPY_API: ${{ matrix.api }}
