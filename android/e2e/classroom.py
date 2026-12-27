@@ -302,6 +302,7 @@ shown = show(45)
 if check("the teacher's screen covers this one", until(held, 20), control.state):
     if not check("with the right picture", until(lambda: max(abs(a - b) for a, b in zip(middle_pixel(), (0xF5, 0x82, 0x1F))) < 12, 15), middle_pixel()):
         print(f"      state {control.state}, sender {'alive' if shown.poll() is None else 'ended'}")
+        print(f"      the frame the app shows: {inside('shown_pixel')}")
         for line in shell("dumpsys power | grep -E 'mWakefulness=|mScreenOffTimeout'; dumpsys window | grep -E 'mCurrentFocus|mObscuringWindow';"
                           "dumpsys SurfaceFlinger --list | grep -iE 'goldfish|settings' | head; uiautomator dump /sdcard/ui.xml >/dev/null;"
                           "grep -oE '(text|content-desc)=\"[^\"]+\"' /sdcard/ui.xml | head -12; rm -f /sdcard/ui.xml").splitlines():

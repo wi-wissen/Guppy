@@ -236,16 +236,22 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         // it the school network would be cut off as well.
         dpm.setAlwaysOnVpnPackage(admin, if (blocked) context.packageName else null, false)
         if (!blocked) context.stopService(Intent(context, InternetBlockService::class.java))
-        runBlocking {
+        val done = runBlocking {
             withTimeoutOrNull(VPN_TIMEOUT_MS) {
                 InternetBlockService.isActive.first { it == blocked }
                 // Its rules count a moment later. Only then may a teacher read "blocked".
                 while (blocked && !leadsThroughVpn()) delay(50)
-            } ?: Log.w("Guppy", "the internet block took longer than expected")
+                true
+            } ?: false
         }
-        val active = InternetBlockService.isActive.value
-        if (blocked && !active) dpm.setAlwaysOnVpnPackage(admin, null, false)
-        return active
+        if (!blocked) return InternetBlockService.isActive.value
+        if (!done) {
+            // Never "blocked" without being sure of it.
+            Log.w("Guppy", "the internet block does not take effect")
+            dpm.setAlwaysOnVpnPackage(admin, null, false)
+            context.stopService(Intent(context, InternetBlockService::class.java))
+        }
+        return done
     }
 
     private fun leadsThroughVpn(): Boolean {
