@@ -271,6 +271,12 @@ def monitor():
     if not check("a monitor is there", until(displays), shell("dumpsys display | grep DisplayInfo")):
         return
     number = max(displays(), key=int)
+    if '"allowed":true' in shell(f"am broadcast -n {APP}/.E2eDesktopReceiver --es do state"):
+        # On a busy computer it comes only after five seconds, and would then lie above the app opened below.
+        def desktop_page():
+            return any(re.search(rf"mDisplayId={number}\b", window) and "DesktopActivity" in window.splitlines()[0]
+                       for window in re.split(r"(?m)^  Window #", shell("dumpsys window windows"))[1:])
+        check("taskbar and start menu come first", until(desktop_page, 40), overlays())
     time.sleep(3)
     shell(f"am start --display {number} -a android.settings.SETTINGS")
     check("an app is open on it", until(light, 30), seen)
