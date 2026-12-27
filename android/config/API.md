@@ -156,7 +156,7 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `apps[].source` | `"fdroid"`, `"server"` (the school server; needs `server.json`) or an `https://` address without user name and `#` |
 | `apps[].signer` | SHA-256 of the signing certificate, 64 hex digits, with or without colons. Required unless the source is `fdroid` |
 | `kiosk.enabled` | `true` needs at least one entry in `kiosk.packages` |
-| `kiosk.packages` | application IDs, not twice; they need not be in `apps` (preinstalled apps are fine). `io.github.wi_wissen.goldfish` stands for "Meine Dateien": without it a kiosk has no way to files |
+| `kiosk.packages` | application IDs, not twice; they need not be in `apps` (preinstalled apps are fine). `io.github.wi_wissen.goldfish` stands for "Meine Dateien": without it a kiosk has no way to files, also not through the file dialog of an allowed app |
 | `factory_reset_accounts` | Google account IDs (digits only), **not** e-mail addresses, not twice |
 | `desktop_mode` | `true` or `false` |
 | `home.dock` | at most 4 items. "Klassenraum" and "Meine Dateien" stand in front of them by themselves |

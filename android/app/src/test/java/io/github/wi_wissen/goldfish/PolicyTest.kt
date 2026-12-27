@@ -9,9 +9,11 @@ import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.Kiosk
+import io.github.wi_wissen.goldfish.kiosk.FileGuard
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -184,6 +186,36 @@ class PolicyTest {
         kiosk.setPermanent(Kiosk(false, listOf("own", "org.a")))
         assertTrue(kiosk.filesAllowed)
         assertEquals("not over the lock page", setOf("own"), device.lockTask.first)
+    }
+
+    @Test
+    fun `an app in an exam gets no file dialog of Android either`() = runTest {
+        val kiosk = kiosk()
+        val guard = FileGuard(device, "own") { "files" }
+        backgroundScope.launch { guard.follow(kiosk.screen) }
+        runCurrent()
+        assertEquals(emptySet<String>(), device.suspended)
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertEquals(setOf("files"), device.suspended)
+        assertEquals("a dialog that is open already", listOf("files"), device.cleared)
+        kiosk.setScreenLocked(true)
+        kiosk.setScreenLocked(false)
+        runCurrent()
+        assertEquals("once for each kiosk", 1, device.cleared.size)
+        kiosk.startTemporary(listOf("org.b", "own"), 5)
+        runCurrent()
+        assertEquals("with files", emptySet<String>(), device.suspended)
+        kiosk.endTemporary()
+        runCurrent()
+        assertEquals(setOf("files"), device.suspended)
+        kiosk.setPermanent(Kiosk(true, listOf("org.a", "files")))
+        runCurrent()
+        assertEquals("the school names the file app itself", emptySet<String>(), device.suspended)
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        guard.open()
+        assertEquals(emptySet<String>(), device.suspended)
     }
 
     @Test

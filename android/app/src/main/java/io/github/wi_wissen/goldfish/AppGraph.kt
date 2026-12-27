@@ -41,6 +41,7 @@ import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.drives.DriveFactory
 import io.github.wi_wissen.goldfish.files.FileApp
 import io.github.wi_wissen.goldfish.files.FilesController
+import io.github.wi_wissen.goldfish.kiosk.FileGuard
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.look.LookController
 import io.github.wi_wissen.goldfish.reset.ResetController
@@ -107,6 +108,8 @@ class AppGraph(
     }
 
     val fileApp = FileApp(context)
+    private val fileGuard = FileGuard(control, context.packageName) { fileApp.packageName }
+    private var guarding: Job? = null
 
     /** Android's file app, if "Meine Dateien" is there to open it. */
     private fun fileAppBehind(): String? = if (files.services.isEmpty()) null else fileApp.packageName
@@ -265,6 +268,8 @@ class AppGraph(
         reset.ensureBootReset()
         if (!started.compareAndSet(false, true)) return
         keepAccessibility()
+        guarding?.cancel()
+        guarding = scope.launch { fileGuard.follow(kiosk.screen) }
         scope.launch {
             blocks.restore()
             val afterSetup = state.policiesPending
@@ -370,6 +375,8 @@ class AppGraph(
         files.end()
         blocks.liftAll()
         kiosk.stop()
+        guarding?.cancel()
+        fileGuard.open()
         settingsGuard.open()
         reset.forget()
         policies.removeManagement()

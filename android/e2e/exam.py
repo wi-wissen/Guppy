@@ -86,6 +86,8 @@ def front():
 
 
 def ask(how):
+    """Afresh: a dialog that is still open would answer for the next one."""
+    shell(f"am force-stop {EXAM}")
     shell(f"am start -n {EXAM}/.Main --es how {how}")
 
 
@@ -116,11 +118,16 @@ shell("input keyevent HOME")
 check('"Meine Dateien" is there', sees("My files", "Meine Dateien"), said())
 ask("open")
 check("the app opens Android's file dialog", files_open(20), front())
-shell("input keyevent HOME")
+# It stays open.
 
 say("An exam with one app")
 kiosk(EXAM)
 check("the kiosk is on", state().get("lock_task") == 1, state())
+shell(f"am start -n {EXAM}/.Main")
+check("a file dialog from before is gone", not files_open(), front())
+shot("exam-before")
+shell("input keyevent HOME")
+time.sleep(1)
 check('no "Meine Dateien"', not find("My files", "Meine Dateien"), said())
 shot("exam-start")
 for how in ("open", "create", "tree", "content", "drive"):
@@ -153,6 +160,9 @@ if check("with the files of the tablet", tablet_files, said()):
     check("in Android's file app", files_open(20), front())
     shot("exam-with-files")
 hook("kiosk_end")
+time.sleep(3)
+ask("open")
+check("afterwards the file dialog is back", files_open(20), front())
 crash = shell("logcat -d -b crash -v brief")
 check("the app has not crashed", "wi_wissen" not in crash, crash[-600:])
 end()
