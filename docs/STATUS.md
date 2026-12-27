@@ -98,6 +98,8 @@ Nothing has been tested on a real tablet yet.
   #115 is judged by the run of `main`.
 - 2026-12-27: The editor knows a kiosk of apps and websites, also of a single website (#91); the tablet's side is #93. Every job green on Android 11 and 16 but
   two checks on 16: Google's launcher in front after a crash (#119).
+- 2026-12-27: The job "Emulator" runs in three parts side by side: rules, lessons, setups (#94). The longest takes about 13 instead of 18 minutes. Each part three
+  times on Android 11 and 16: 17 of 18 green, the red one is the known "the app comes back" (#128).
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
