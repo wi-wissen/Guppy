@@ -92,8 +92,8 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
      * Only monitors with a picture of their own. The others repeat the tablet and its notes, and a window there would
      * end that.
      */
-    private fun followMonitors(wanted: Wanted) {
-        val used = if (wanted.any) service.monitorsWithWindows() else emptyMap()
+    private suspend fun followMonitors(wanted: Wanted) {
+        val used = if (wanted.any) service.monitorsWithWindows() ?: return else emptyMap()
         monitors.keys.filter { it !in used }.forEach { monitors.remove(it)?.close() }
         used.forEach { (id, display) ->
             val screen = monitors.getOrPut(id) { Screen(service.createDisplayContext(display), isMonitor = true) }
