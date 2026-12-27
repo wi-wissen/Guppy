@@ -68,6 +68,7 @@ type_into() {
         sh_ input text "$2"; sleep 1
         if shows "$2"; then return; fi
         echo "note  \"$1\" does not hold what was typed, once more"; on_screen
+        sh_ "logcat -d -v time | grep 'Timeout waiting for IME' | tail -3"
         sh_ "input keyevent KEYCODE_MOVE_END; input keyevent $(printf 'KEYCODE_DEL %.0s' $(seq 20))"
     done
 }
@@ -107,6 +108,8 @@ type_into "Setup code" ABCDE-12345
 type_into "Number" 03
 shot qr-1-code
 sh_ input keyevent ENTER
+if until_ 40 shows "This tablet is called qr-03"; then ok "shows the name before it is taken"; else bad "shows the name before it is taken" "$(top)"; on_screen; shot qr-1-name; exit 1; fi
+tap "Correct"
 if until_ 40 shows "Open setting"; then ok "asks for the access to all files"; else bad "asks for the access to all files" "$(top)"; on_screen; shot qr-2; exit 1; fi
 has "not finished without it" "$(field finished)" False
 shot qr-2-files

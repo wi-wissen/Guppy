@@ -12,6 +12,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -118,11 +119,14 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
         if (running.value) return true
         val granted = isGranted()
         if (!granted && !mayAsk) return false
-        // An app that opens in the same moment covers the page before it could ask, so it gets a second try.
-        for (attempt in 1..if (granted) 2 else 1) {
-            ask(granted)?.let { return it }
+        if (!granted) return ask(false) ?: false
+        // An app that opens in the same moment covers the page. Then Android does not answer at all or says no, although
+        // Guppy has the right. So neither is taken for an answer.
+        for (attempt in 1..ATTEMPTS) {
+            if (ask(true) == true) return true
+            delay(AGAIN_MS)
         }
-        Log.w("Guppy", "screen capture: Android did not answer, it may be asking the user")
+        Log.w("Guppy", "screen capture: Android gave no recording in $ATTEMPTS tries")
         false
     }
 
@@ -196,6 +200,8 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
     }
 
     private companion object {
+        const val ATTEMPTS = 3
+        const val AGAIN_MS = 500L
         const val START_TIMEOUT_MS = 5_000L
         const val ASK_TIMEOUT_MS = 60_000L // somebody has to read and touch
         const val FRAME_TIMEOUT_MS = 5_000L
