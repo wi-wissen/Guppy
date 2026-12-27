@@ -700,5 +700,7 @@ for _ in range(30):
 used.append(memory())
 print(f"note  memory of the app before and after 30 single pictures: {used[0]} MB, {used[1]} MB")
 check("30 single pictures do not stay in memory", all(single) and shell(f"pidof {APP}").strip() == before and used[1] - used[0] < 48, (used, single, before, shell(f"pidof {APP}")))
+troubles = shell("logcat -d -v time | grep -E '(classroom|pictures) ended:'").strip()
+check("neither the connection nor the pictures broke off in between", not troubles, troubles)
 check("nobody watches: the recording has ended", "CaptureService" not in shell(f"dumpsys activity services {APP}"))
 os.unlink(known.name)
