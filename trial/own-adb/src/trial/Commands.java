@@ -69,6 +69,10 @@ public class Commands extends BroadcastReceiver {
                 dpm.setPackagesSuspended(me, settings, false);
                 return "could not suspend: " + java.util.Arrays.toString(failed);
             }
+            case "font": // text size, a setting of its own app-op
+                Settings.System.putFloat(c.getContentResolver(), Settings.System.FONT_SCALE, 1.3f);
+                return "may write=" + Settings.System.canWrite(c) + " font="
+                    + Settings.System.getFloat(c.getContentResolver(), Settings.System.FONT_SCALE, 1f);
             case "capture": return Capture.result;
             case "find": return find(c, intent.getStringExtra("type"));
             case "connect": return "loopback=" + open(port);

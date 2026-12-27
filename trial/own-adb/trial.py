@@ -97,6 +97,10 @@ sh("echo x > /sdcard/Download/before.txt")
 say("not own file   ", do("files", name="before.txt"))
 say("project media  ", do("appop", name="android:project_media"))
 say("all files      ", do("appop", name="android:manage_external_storage"))
+say("text size      ", do("font"))
+say("write settings ", do("appop", name="android:write_settings"))
+say("text size      ", do("font"), "| ADB sees", sh("settings get system font_scale"))
+sh("settings put system font_scale 1.0")
 say("seen from ADB  ", sh(f"cmd appops get {APP}").splitlines())
 say("not own file   ", do("files", name="before.txt"))
 sh(f"am start -n {APP}/trial.Ask"); time.sleep(8)
@@ -161,6 +165,8 @@ for _ in range(60):
 time.sleep(20)
 say("after restart  ", do("state"), "| listens on", repr(sh("getprop service.adb.tls.port")))
 say("appops kept    ", sh(f"cmd appops get {APP}").splitlines())
+sh(f"am start -n {APP}/trial.Ask"); time.sleep(8)
+say("capture again  ", do("capture"), "| on the screen:", texts()[:4])
 found = do("find", type="_adb-tls-connect._tcp"); say("over mDNS      ", found)
 again = int(sh("getprop service.adb.tls.port") or 0) or int((re.search(r"port=(\d+)", found) or [0, 0])[1] or 0)
 if not again:
@@ -178,15 +184,32 @@ for _ in range(4):
     run("adb", "kill-server"); run("adb", "start-server"); time.sleep(4)
 say(answer)
 
-say("\n== Without ADB: the accessibility service, switched on by hand")
-sh("settings delete secure enabled_accessibility_services"); time.sleep(1); taps = 0
-settings("android.settings.ACCESSIBILITY_SETTINGS", "Accessibility"); shot("6-accessibility")
-say("  shows        ", texts()[:20])
-tap("Trial tablet service", scroll=6) or tap("Downloaded apps", scroll=4) and tap("Trial tablet service", scroll=4)
-shot("7-service"); say("  shows        ", texts()[:20])
-tap("Use Trial tablet service", scroll=1); time.sleep(1); shot("8-question")
-say("  shows        ", texts()[:20])
-tap("Allow", scroll=1); time.sleep(2)
-say("state          ", do("state"), "| taps", taps)
+
+
+def by_hand(name):
+    """The switch in Android's settings, as a person finds it."""
+    global taps
+    say(f"\n== Without ADB: the accessibility service, switched on by hand, {name}")
+    say("restricted op  ", sh(f"cmd appops get {APP} ACCESS_RESTRICTED_SETTINGS").splitlines(), "| source",
+        [l.strip() for l in sh(f"dumpsys package {APP}").splitlines() if re.search("installerPackageName|packageSource|initiating", l)])
+    sh("settings delete secure enabled_accessibility_services"); time.sleep(1); taps = 0
+    settings("android.settings.ACCESSIBILITY_SETTINGS", "Accessibility"); shot("6-accessibility")
+    say("  shows        ", texts()[:20])
+    tap("Trial tablet service", scroll=6) or tap("Downloaded apps", scroll=4) and tap("Trial tablet service", scroll=4)
+    shot("7-service"); say("  shows        ", texts()[:20])
+    tap("Use Trial tablet service", scroll=1); time.sleep(1); shot("8-question")
+    say("  shows        ", texts()[:20])
+    tap("Allow", scroll=1); time.sleep(2)
+    say("state          ", do("state"), "| taps", taps)
+
+
+by_hand("installed over ADB")
 say("pictures       ", do("pictures"))
+if API not in ("30", "31", "32"):
+    # Android 13 and later: an app from a file is held back. What about one that Android's assistant installed?
+    sh("rm -f /data/local/tmp/t.apk"); adb("push", sys.argv[1], "/data/local/tmp/t.apk")
+    for name, options in (("as a file from the browser", "--package-source 4"),
+                          ("as by Android's assistant", "-i com.android.managedprovisioning --package-source 0")):
+        say("install        ", sh(f"pm install -r {options} /data/local/tmp/t.apk", wait=90)[-300:])
+        by_hand(name)
 log.close()
