@@ -110,6 +110,7 @@ roborazzi {
 
 dependencies {
     implementation(project(":classroom"))
+    runtimeOnly(libs.slf4j.jdk14)
     implementation(project(":config"))
     implementation(project(":drives"))
     implementation(project(":server"))

@@ -130,7 +130,7 @@ def announced_and_there():
 if not check("the device has a tile", until(announced_and_there, 40), said()):
     shot("teacher-no-tile")
     print(shell("cat /proc/net/igmp /proc/net/udp /proc/net/udp6 | cut -c1-110; ip rule; ip route show table all | head -40"))
-    print(shell(f"logcat -d -v time --pid=$(pidof {APP}) | tail -80"))
+    print(shell(f"logcat -d -v time --pid=$(pidof {APP}) | grep -vE "HWUI|A11yInput|AssetManager2" | tail -80"))
     end()
 
 
