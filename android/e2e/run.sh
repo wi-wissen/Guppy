@@ -244,6 +244,14 @@ again() { local now; now=$(pid); [ -n "$now" ] && [ "$now" != "$before" ] && on_
 crash
 check "comes back after a crash" until_ 60 again
 
+say "Start screen"
+do_ desktop --ez on false >/dev/null; sleep 2; shot 03-home
+words() { sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml"; }
+all_apps() { words | grep -q 'Search apps'; }
+no_all_apps() { ! all_apps; }
+sh_ input swipe 1280 700 1280 200 300; check "a swipe up shows all apps" until_ 10 all_apps
+shot 03-all-apps; sh_ input keyevent HOME; check "home closes them" until_ 10 no_all_apps
+do_ desktop --ez on true >/dev/null; sleep 1
 say "Android's settings are not for pupils"
 # tap_desc <beginning of a description>: touches the middle of that element
 tap_desc() {

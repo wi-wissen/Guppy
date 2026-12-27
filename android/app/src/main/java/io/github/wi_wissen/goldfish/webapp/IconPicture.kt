@@ -13,6 +13,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import io.github.wi_wissen.goldfish.look.iconOutline
 import android.graphics.Typeface
 import android.os.Binder
 import android.os.IBinder
@@ -33,7 +34,6 @@ object IconPicture {
     /** Smaller ones would only be a blur. */
     private const val MIN = 48
     private const val MAX = 4096
-    private const val ROUND = 0.28f
     private val COLOURS = intArrayOf(0xFF1B6E8C.toInt(), 0xFF3D5A98.toInt(), 0xFF6B4C9A.toInt(), 0xFF9A3F6B.toInt(), 0xFFA8481C.toInt(), 0xFF7A5400.toInt(), 0xFF3F6F2A.toInt(), 0xFF1E7463.toInt())
 
     /** Null for what is no usable picture. Runs in [IconDecoder] only. */
@@ -71,7 +71,7 @@ object IconPicture {
     /** Whether dark signs can be read better on [color]. */
     fun isLight(color: Int): Boolean = Color.luminance(color) > 0.36f
 
-    /** On white where the picture is clear, with round corners. */
+    /** On white where the picture is clear, in the shape of every app icon. */
     fun rounded(picture: Bitmap): Bitmap {
         val content = square { canvas ->
             canvas.drawColor(Color.WHITE)
@@ -81,7 +81,7 @@ object IconPicture {
         }
         return square { canvas ->
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(content, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
-            canvas.drawRoundRect(0f, 0f, SIZE.toFloat(), SIZE.toFloat(), SIZE * ROUND, SIZE * ROUND, paint)
+            canvas.drawPath(iconOutline(SIZE.toFloat()), paint)
         }
     }
 

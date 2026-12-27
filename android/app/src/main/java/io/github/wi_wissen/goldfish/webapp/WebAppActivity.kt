@@ -154,7 +154,7 @@ class WebAppActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = light
                 }
             }
-            GuppyTheme(dark ?: isSystemInDarkTheme()) {
+            GuppyTheme(dark ?: isSystemInDarkTheme(), intent.getIntExtra(SEED, -1).takeIf { it >= 0 }) {
                 WebAppScreen(state, actions, messages) { modifier -> AndroidView({ frame }, modifier) }
             }
         }
@@ -622,6 +622,9 @@ class WebAppActivity : ComponentActivity() {
         const val NAME = "name"
         const val HOSTS = "hosts"
         const val DARK = "dark"
+
+        /** The colour of the theme, 0xRRGGBB. */
+        const val SEED = "seed"
         private const val GOOGLE = "accounts.google.com"
 
         /** Only asks the page, like the developer tools of a browser would; nothing of this app is reachable from it. */

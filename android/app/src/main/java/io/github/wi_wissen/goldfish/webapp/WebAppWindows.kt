@@ -20,7 +20,7 @@ import java.security.MessageDigest
 class WebAppWindows(private val context: Context) {
     private val activities = context.getSystemService(ActivityManager::class.java)
 
-    fun intent(page: StartPage, dark: Boolean?): Intent = Intent(context, WebAppActivity::class.java)
+    fun intent(page: StartPage, dark: Boolean?, seed: Int? = null): Intent = Intent(context, WebAppActivity::class.java)
         // Each website is a window of its own among the recent apps. The address itself could hold a secret.
         .setData(Uri.fromParts("guppy-web", id(page.key), null))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
@@ -28,6 +28,7 @@ class WebAppWindows(private val context: Context) {
         .putExtra(WebAppActivity.NAME, page.name)
         .putExtra(WebAppActivity.HOSTS, page.hosts.toTypedArray())
         .apply { if (dark != null) putExtra(WebAppActivity.DARK, dark) }
+        .apply { if (seed != null) putExtra(WebAppActivity.SEED, seed) }
 
     private fun tasks() = activities.appTasks.filter {
         it.taskInfo?.baseIntent?.component?.className == WebAppActivity::class.java.name
