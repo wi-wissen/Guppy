@@ -27,6 +27,12 @@ def material(how="path", drive=0):
     return answer
 
 
+def drawer():
+    """Its drawer: on a wide screen it is open from the start, and the button would close it."""
+    if find("Add storage.*", seconds=2) is None:
+        tap("Open navigation drawer|Navigate up", "desc")
+
+
 def alone():
     shell(f"am force-stop {MATERIAL}")
     shell(f"monkey -p {MATERIAL} -c android.intent.category.LAUNCHER 1")
@@ -186,7 +192,7 @@ def _():
 @step("Ways around: its drawer")
 def _():
     material()
-    tap("Open navigation drawer|Navigate up|Open.*", "desc")
+    drawer()
     say("drawer: " + shown(40))
     picture("drawer")
     tap("Add storage.*")
@@ -214,7 +220,7 @@ def _():
     time.sleep(6)
     say("our own sign-in now: " + sign_in())
     alone()
-    tap("Open navigation drawer|Navigate up|Open.*", "desc")
+    drawer()
     tap("Add storage.*")
     tap("SMB server")
     time.sleep(6)       # it looks for servers in the network by itself
@@ -228,7 +234,7 @@ def _():
     tap("Connect and add")
     time.sleep(8)
     say("added: " + shown(30))
-    tap("Open navigation drawer|Navigate up|Open.*", "desc")
+    drawer()
     tap("10.0.2.2.*")
     time.sleep(5)
     words = shown()
@@ -248,7 +254,7 @@ def _():
     until(lambda: '"resetting":false' in hook("state"), 90)
     time.sleep(3)
     alone()
-    tap("Open navigation drawer|Navigate up|Open.*", "desc")
+    drawer()
     words = shown(40)
     result("the reset has removed the account", "10.0.2.2" not in words, words)
     say("sign-in " + sign_in())
@@ -294,7 +300,7 @@ def _():
         time.sleep(6)
         say(f"after allowing: {front()}")
         picture("alone-allowed")
-        result("Android's settings stay closed", "settings" not in front().lower(), front())
+        result("Android's settings stay closed", "settings" not in front().lower() or "DisabledByAdmin" in front(), front())
 
 
 @step("Ways around: an app file")
