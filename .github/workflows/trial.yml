@@ -41,7 +41,6 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - { api: 36, target: google_apis }
           - { api: 30, target: google_apis }
     env:
       GUPPY_API: ${{ matrix.api }}

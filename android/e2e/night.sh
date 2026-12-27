@@ -36,11 +36,20 @@ both() { # <name>: what stands there before, in the dark and light again
     night secure --ez on false; night car; sleep 5; echo "  light: $(texts)"; shot "$1-2"
     sh_ "logcat -b events -d" | grep -E 'relaunch' | grep -v launcher | cut -c1-160 | head -4
 }
+node() { sh_ uiautomator dump /sdcard/ui.xml >/dev/null; sh_ cat /sdcard/ui.xml | grep -oE '<node [^>]*>' | grep -iE "$1" | head -1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'; }
+type_it() { # touches the field until the text stands in it
+    local at n
+    for n in 1 2 3 4 5; do
+        at=$(node 'text="cancel"'); [ -z "$at" ] || { sh_ input tap $at; sleep 3; }
+        at=$(node 'class="android.widget.EditText"[^>]*bounds="\[[0-9]+,(2[2-9][0-9]|[3-9][0-9][0-9])' ); [ -n "$at" ] || at=$1
+        sh_ input tap $at; sleep 3; sh_ input text Halbfertig; sleep 3
+        texts | grep -q Halbfertig && { echo "  typed at $at"; return; }
+    done; echo "  NOT TYPED"
+}
 echo "== a page with a half-typed text"
-sh_ am start -n com.android.chrome/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d "http://10.0.2.2:8099/dark.html" >/dev/null; sleep 14
-sh_ input tap 500 330; sleep 1; sh_ input text Halbfertig; sleep 2; both page
+sh_ am start -n com.android.chrome/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d "http://10.0.2.2:8099/dark.html" >/dev/null; sleep 20
+type_it "500 640"; both page
 echo "== a new contact with a half-typed name"
 sh_ am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact >/dev/null; sleep 8; shot contact-start
-at=$(sh_ uiautomator dump /sdcard/ui.xml >/dev/null; sh_ cat /sdcard/ui.xml | grep -oE '<node [^>]*EditText[^>]*>' | head -1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
-echo "  field at: $at"; [ -z "$at" ] || sh_ input tap $at; sleep 1; sh_ input text Halbfertig; sleep 2; both contact
+type_it "1300 400"; both contact
 exit 0
