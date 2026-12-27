@@ -3,10 +3,11 @@ import { defineComponent, markRaw, type PropType } from "vue";
 import AppIcon from "../AppIcon.vue";
 import ItemTile from "./ItemTile.vue";
 import SetEditor from "./SetEditor.vue";
+import { MAX_NAME } from "../../config/home";
 import type { Problem } from "../../config/json";
 import {
   type AppSet, choices, type Choice, combine, dissolve, emptyLayout, type Entry, type Folder, folderAt, isFolder,
-  itemKey, itemProblems, keyOf, type Layout, type ListKey, listOf, MAX_NAME, newFolder, place, placedKeys, positionOf,
+  itemKey, itemProblems, keyOf, type Layout, type ListKey, listOf, newFolder, place, placedKeys, positionOf,
   readLayout, remove, renameFolder, shift, suggestFolders, writeLayout,
 } from "../../layout/model";
 
@@ -45,7 +46,7 @@ export default defineComponent({
   },
   emits: { change: (_android: Uint8Array) => true },
   data: () => ({
-    maxName: MAX_NAME,
+    maxName:
     layout: emptyLayout() as Layout,
     readable: true,
     /** What this editor made itself: no reason to start over. */

@@ -3,6 +3,7 @@
  * to change it. No function changes its argument, so that a step can be undone.
  */
 import { addressKey, splitWebAddress } from "../config/address";
+import { MAX_DOCK, MAX_GRID, MAX_ITEMS, MAX_NAME } from "../config/home";
 import { checkFile } from "../config/package";
 import { type Json, parseDocument, type Problem, strip } from "../config/json";
 import { appCategory, appName, CATEGORIES, type Category, siteCategory, siteName } from "./catalog";
@@ -31,11 +32,6 @@ export interface Target {
   before: string | null;
 }
 
-export const MAX_DOCK = 4;
-export const MAX_GRID = 200;
-export const MAX_ITEMS = 60;
-export const MAX_SETS = 20;
-export const MAX_NAME = 40;
 
 export const emptyLayout = (): Layout => ({ dock: [], grid: [], allApps: true, sets: [] });
 

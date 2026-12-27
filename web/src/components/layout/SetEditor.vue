@@ -1,6 +1,7 @@
 <script lang="ts">
 import { defineComponent, type PropType } from "vue";
-import { type AppSet, type Choice, freeName, isGoodName, itemKey, MAX_ITEMS, MAX_NAME, MAX_SETS } from "../../layout/model";
+import { MAX_ITEMS, MAX_NAME, MAX_SETS } from "../../config/home";
+import { type AppSet, type Choice, freeName, isGoodName, itemKey } from "../../layout/model";
 import AppIcon from "../AppIcon.vue";
 
 /** The sets of apps that a teacher switches on from the classroom. */
