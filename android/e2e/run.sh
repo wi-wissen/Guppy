@@ -299,19 +299,29 @@ has "a picture of the screen without a question" "$taken" '^true$'
 sleep 2
 check "start screen in front again" until_ 20 on_top HomeActivity
 
+# with_python <script> [arguments...]: runs a script that prints the same lines, and counts them
+with_python() {
+    local answer wrong
+    answer=$(timeout 600 python3 "$(dirname "$0")/$1" "${@:2}" 2>&1)
+    printf '%s\n' "$answer"
+    passed=$((passed + $(grep -c '^ok ' <<<"$answer")))
+    wrong=$(grep -c '^FAIL ' <<<"$answer")
+    if grep -q '^Traceback' <<<"$answer"; then wrong=$((wrong + 1)); fi
+    failed=$((failed + wrong))
+    [ "$wrong" -eq 0 ] || explain
+}
+
 say "Classroom, after the restart"
 adb forward tcp:47100 tcp:47100 >/dev/null
-answer=$(timeout 600 python3 "$(dirname "$0")/classroom.py" "$KEYS/school" e2e-01 "$VICTIM" 2>&1)
-printf '%s\n' "$answer"
-passed=$((passed + $(grep -c '^ok ' <<<"$answer")))
-wrong=$(grep -c '^FAIL ' <<<"$answer")
-if grep -q '^Traceback' <<<"$answer"; then wrong=$((wrong + 1)); fi
-failed=$((failed + wrong))
-[ "$wrong" -eq 0 ] || explain
+with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM"
 shot 07-after-classroom
 until_ 60 reset_done
 
 no_crash "after the restart"
+
+say "The app dies while the internet is blocked"
+with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" crash
+until_ 60 answers
 
 say "Update without data loss"
 timeout 60 adb push "$GUPPY_APK_NEXT" /sdcard/Download/next.apk >/dev/null 2>&1
