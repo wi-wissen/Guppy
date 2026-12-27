@@ -91,7 +91,7 @@ class BlocksTest {
         Block.entries.forEach { assertFalse(it.id, blocks.set(it, false, null)) }
         assertTrue(blocks.active.value.isEmpty() && device.suspended.isEmpty() && device.restrictions.isEmpty())
         assertFalse(device.internetBlocked)
-        assertTrue(device.appPolicies.getValue(CHROME).isEmpty())
+        assertTrue(device.appPolicies.getValue(CHROME).isEmpty() && device.appPolicies.getValue("own").isEmpty())
     }
 
     @Test
@@ -103,6 +103,9 @@ class BlocksTest {
         assertTrue(policy["URLAllowlist"].toString().contains("example.org"))
         assertEquals("a Chrome before 86 knows only the old names", policy["URLBlocklist"], policy["URLBlacklist"])
         assertEquals(policy["URLAllowlist"], policy["URLWhitelist"])
+        val windows = device.appPolicies.getValue("own")
+        assertEquals("the windows of websites follow the same lists", policy["URLBlocklist"], windows["com.android.browser:URLBlocklist"])
+        assertEquals(policy["URLAllowlist"], windows["com.android.browser:URLAllowlist"])
     }
 
     @Test
@@ -129,7 +132,7 @@ class BlocksTest {
         assertTrue(blocks.set(Block.WEBFILTER, true, WebfilterSettings(WebfilterSettings.Mode.ALLOW, emptySet(), emptyList(), listOf("example.com"))))
         assertEquals("only what the teacher allows", listOf("example.com"), device.appPolicies.getValue(BRAVE)["URLAllowlist"])
         assertFalse(blocks.set(Block.WEBFILTER, false, null))
-        assertEquals(before, device.appPolicies)
+        assertEquals("nothing is left for the windows of websites either", before + ("own" to emptyMap()), device.appPolicies)
         assertTrue(device.suspended.isEmpty())
     }
 
@@ -175,7 +178,7 @@ class BlocksTest {
         apps = settings()
         blocks(apps).restore()
         apps.apply()
-        assertEquals(before, device.appPolicies)
+        assertEquals("nothing is left for the windows of websites either", before + ("own" to emptyMap()), device.appPolicies)
         assertTrue(device.suspended.isEmpty())
 
         // It ended while it was setting the filter: nobody was told that it is in force.
