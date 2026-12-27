@@ -9,6 +9,18 @@
     "server.json": "{\n  \"version\": 1,\n  \"key\": \"ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=\"\n}\n",
     "android.json": "{\n  \"version\": 1,\n  \"apps\": [\n    {\n      \"package\": \"org.example.a\",\n      \"source\": \"server\",\n      \"signer\": \"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\n    }\n  ]\n}\n"
   },
-  "code": "TDYNH-YA79X",
-  "sealed": "1.op6fEyPrSXCefUSWF0_mtQ.iS9kjYTeMBe1zFmN.FJmxFnxY7KREAnGs_U_etXBo-wU3qRuBnztXXLk5ORpB1q3A9eQxWsszzEzWlncbENCTCS3A-fIRm0z9d1qXkY-TFeVGF5MmxNAGr0qYOlItw3Sqgy8VciZv-Z-DgPXHOEZt83potfiM6cC-YS2YUxNckXkVPAdQdCMrdVc2-EVfi6ZjGlOLzoH4Yrk2RNhiP3fVjs4JIKOBb8R1xijtdep_iYNCZ7b75NexrDvLDZFTnwwa7Zt1xszkhObRbQ0OI-nA2oojWeYT1WpCENGFPBtCWbgBL-EUkg3J8aqKdBUSuIRLjkidEUX9Q9PB21pJ05qtnQJm54I_FyDQZMaJQjPDeSyAFyjwhjfrdwAPOPopAs3uJML-Mo8VwSMfVcSC0iq0oQcK4a7SUkaAAdbwvdkwp7Vb7mzaq8DerFxMnHmYNCyPmJ2a9CAdvxU1vK4kJojKP7WkcdBjiPvOO7Bi9VVCcuMLToGnzkqOE9490d2PhJxoRmkEahQkcQCpBg69lk_lMBIBNOcuXEdOqW9vJd8j3SoTE6IvIz5mtCDV-pQDyBgC93Jh-NVLE0i8CI3paeRfYJEMkgHbXPoElaXAWfbFZ5P9CymTtRMe2KVSsai4cqGLzJwxDRIjt2BbsfxJts6Rrdsy2_-IYV0uOiEvvvUmAf_awP1cXCEAAaWT4rZjvUXTens4XQrtxtpIbJTD1S9wgywkUloTguU97f6dw0VfCFQd_utuWB_AoQl6ldUfe3FXfdw4P_RZo7RqDGuGSNgw3Q4kfeTY-LD-lx9gLKvwEXG44bAyR_JMgrg9N2JmSBEO0s5WN8DBlekJjyMR"
+  "tablets": [
+    [
+      "r204",
+      "09",
+      "i2ABZw1FByM"
+    ],
+    [
+      "r205",
+      "a1",
+      "8TpVxA"
+    ]
+  ],
+  "code": "VQ7A0-A3J6Y",
+  "sealed": "1.0K98tRseylmG_YWW_dAHhw.VdpUAdGA-TmKwlDa.69HAsGULut3mnOtxaz5qoKWp1Pb4uKvgicJMbI7yXGmib56RyyokmJM0j_trDffkukEAMEsczyuCUcXtU95IpY9afgOdv0tdtitcHVylwlrwra8yoDjN9WgUG2wrJ8GOYlSJYv5VqQmhE9RDiu8F24V2r3CEH3S2rB4FUl2hfFjchje63tFKh9PWIWBAV8hH6CEY-xMuGct6q8Y8gm0LPCJllAU2IxdjENqeEUQddbKgOSyPAHuWKXJ2c1sQfJBoFXT512VsePLbvgzBNMX5QJRRqEE9ruRQ_IFaUHyRLkygHXDuIruFrKMC2W2AAF2FHvQIF8rTrBSFvXreJWt4y7PSbHZ-NXiSozE7V_6LuuHKP1c_gRW2sheby5uBzLtu21WQAGmdNQ8WLWRpy3VeRW028bcrpk83YkxYqV9UrSzPL9FpRdpurvNot9wluCexuo3_67Int6hGIeQKbfeQOlfXL0aK0NmEcL5QqJEk0UV68JsmjH3I8CrZYvDHCyA4IDTgFhXeMfCqpioCDhiRuoPYRBRD4GA7ksK0IhwmmJMGgZbwwEVfhdbjMJKj3vSkdEL6_JyOx_SArOS2yv9w5vYuKC8euXJr1DEyfSYJD-ytWyiQr-nuQN7XZzwJiYjZpUEvyGKEz4EDiUxcRHB-pYmtpVEFQz6zqsg94JYmbcGnLBkf85YmIF4LQtSyDzBzmgzSSAj3IuCLmgs5l3HgMLJI_hnkbMcMnBTibmMmzghNpc-Gk-iYsPCQqr3A9H13b_y-dJeCkWU8NJXf786mB-8VLIpWbmokhzhDlnlSnlTDqMlXyTskSakLoajkw4oxqaG8LgOVqfiZ7mev0gsT3JTujsykK-h0IJcG2zYqPebGBofqMUH7RBVX_g"
 }

@@ -209,6 +209,33 @@ test.describe("QR code", () => {
     await expect(page.getByTestId("qr")).toHaveCount(0);
   });
 
+  test("takes a list of tablets, and only one room of it", async ({ page }) => {
+    await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { stable: release, signer: "ab".repeat(32) } }));
+    await page.goto("de/qr/");
+    await page.getByTestId("files").setInputFiles([ADMIN, NETWORK]);
+    await page.getByLabel("Raum", { exact: true }).fill("r1");
+    const csv = (rows: string[]) => ({ name: "tablets.csv", mimeType: "text/csv", buffer: Buffer.from(["Name;Seriennummer", ...rows].join("\r\n")) });
+    const tablets = page.getByTestId("tablets");
+    await tablets.setInputFiles(csv([]));
+    await expect(page.getByText("In dieser Datei fehlen die Spalten")).toBeVisible();
+    await tablets.setInputFiles(csv(["r1-01;A", "r1-02;a"]));
+    await expect(page.getByTestId("tablets-problems")).toHaveText("Zeile 3: Die Seriennummer steht schon in Zeile 2.");
+    await expect(page.getByTestId("make")).toBeDisabled();
+
+    const room = (name: string) => Array.from({ length: 200 }, (_, at) => `${name}-${at + 1};${name}S${at}`);
+    await tablets.setInputFiles(csv([...room("r1"), ...room("r2"), ...room("r3")]));
+    await expect(page.getByTestId("tablets-count")).toHaveText("600 Tablets in 3 Räumen");
+    await page.getByTestId("make").click();
+    await expect(page.getByTestId("too-large")).toContainText("nur die Tablets eines Raums");
+    await page.getByLabel("Tablets im QR-Code").selectOption("r2");
+    await expect(page.getByTestId("too-large")).toHaveCount(0);
+    await page.getByTestId("make").click();
+    await expect(page.getByTestId("qr")).toBeVisible();
+    await page.getByRole("button", { name: "Liste entfernen" }).click();
+    await expect(page.getByTestId("qr")).toHaveCount(0);
+    await expect(page.getByTestId("make")).toBeEnabled();
+  });
+
   test("says when the configuration is too large, or names a picture", async ({ page }) => {
     await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { testing: release, signer: "ab".repeat(32) } }));
     await page.goto("qr/");

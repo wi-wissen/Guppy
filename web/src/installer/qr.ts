@@ -5,6 +5,7 @@
 import type { ConfigFileName } from "../config/checks";
 import type { Role } from "../config/package";
 import { APP } from "../tablet/parse";
+import type { TabletRun } from "./known";
 
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const CODE_LENGTH = 10;
@@ -20,6 +21,8 @@ export interface QrContent {
   role: Role;
   /** Without device.json, which each tablet makes itself. */
   files: ReadonlyMap<ConfigFileName, Uint8Array>;
+  /** The tablets that find their number by their serial number. */
+  tablets?: readonly TabletRun[];
 }
 
 export interface WifiForQr {
@@ -47,7 +50,7 @@ export async function seal(
   salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)),
 ): Promise<string> {
   const files = Object.fromEntries([...content.files].map(([name, bytes]) => [name, new TextDecoder().decode(bytes)]));
-  const text = JSON.stringify({ room: content.room, role: content.role, files });
+  const text = JSON.stringify({ room: content.room, role: content.role, files, ...(content.tablets?.length ? { tablets: content.tablets } : {}) });
   const password = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(code.toUpperCase().replace(/[\s-]/g, "")), "PBKDF2", false, ["deriveKey"]);
   const key = await crypto.subtle.deriveKey(

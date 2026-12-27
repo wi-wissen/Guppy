@@ -4,11 +4,13 @@ import { defineComponent, markRaw } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import AdviceBox from "../components/install/AdviceBox.vue";
 import FilesCard, { type LoadedRow } from "../components/install/FilesCard.vue";
+import TabletsCard from "../components/install/TabletsCard.vue";
 import SiteFooter from "../components/SiteFooter.vue";
 import SiteHeader from "../components/SiteHeader.vue";
 import type { ConfigFileName } from "../config/checks";
 import type { Problem } from "../config/json";
 import { checkPackage, deviceFile, identityFrom, type InputFile, isNamePart, openDrives, type Role, sortFiles, wallpaperName, wifiOf } from "../config/package";
+import { type KnownTablet, MAX_TABLETS, type TabletList, tabletRuns } from "../installer/known";
 import { EASY_QR_BYTES, MAX_QR_BYTES, newSetupCode, qrText, seal } from "../installer/qr";
 import { loadReleases, type ReleaseList } from "../installer/release";
 
@@ -19,13 +21,16 @@ function squares(data: boolean[][]): string {
 
 export default defineComponent({
   name: "QrPage",
-  components: { AdviceBox, AppIcon, FilesCard, SiteFooter, SiteHeader },
+  components: { AdviceBox, AppIcon, FilesCard, SiteFooter, SiteHeader, TabletsCard },
   data: () => ({
     roles: ["pupil", "teacher"] as const,
     loaded: {} as Partial<Record<ConfigFileName, InputFile>>,
     notes: [] as string[],
     room: "",
     role: "pupil" as Role,
+    known: null as TabletList | null,
+    /** Only the tablets of this room; empty: all. */
+    knownRoom: "",
     list: null as ReleaseList | null,
     releaseFailed: false,
     making: false,
@@ -70,11 +75,18 @@ export default defineComponent({
       const network = this.loaded["network.json"];
       return network ? wifiOf(network.bytes) : null;
     },
+    tablets(): KnownTablet[] {
+      return this.known?.tablets.filter((it) => !this.knownRoom || it.room === this.knownRoom) ?? [];
+    },
+    /** Choosing one room makes the code smaller. */
+    manyRooms(): boolean {
+      return new Set(this.tablets.map((it) => it.room)).size > 1;
+    },
     released(): boolean {
       return this.list !== null && this.list.signer !== "" && Object.keys(this.list.releases).length > 0;
     },
     ready(): boolean {
-      return this.released && !this.problems.length && isNamePart(this.room);
+      return this.released && !this.problems.length && isNamePart(this.room) && !this.known?.problems.length && this.tablets.length <= MAX_TABLETS;
     },
     dense(): boolean {
       return this.made !== null && this.made.bytes > EASY_QR_BYTES;
@@ -87,6 +99,8 @@ export default defineComponent({
     room: "forget",
     role: "forget",
     loaded: "forget",
+    known: "forget",
+    knownRoom: "forget",
   },
   async mounted() {
     try {
@@ -96,6 +110,10 @@ export default defineComponent({
     }
   },
   methods: {
+    setKnown(list: TabletList | null): void {
+      this.known = list && markRaw(list);
+      this.knownRoom = "";
+    },
     forget(): void {
       this.made = null;
       this.tooLarge = false;
@@ -128,7 +146,7 @@ export default defineComponent({
         const channel = this.list!.releases.stable ? "stable" : "testing";
         const text = qrText(
           new URL(`apk/guppy-${channel}.apk`, this.root), this.list!.signer, this.wifi,
-          await seal({ room: this.room.trim().toLowerCase(), role: this.role, files }, code));
+          await seal({ room: this.room.trim().toLowerCase(), role: this.role, files, tablets: await tabletRuns(this.tablets) }, code));
         const bytes = new TextEncoder().encode(text);
         if (bytes.length > MAX_QR_BYTES) {
           this.tooLarge = true;
@@ -188,6 +206,7 @@ export default defineComponent({
               </label>
             </fieldset>
           </section>
+          <TabletsCard :list="known" :room="knownRoom" :disabled="making" @list="setKnown" @room="knownRoom = $event" />
         </div>
 
         <section class="card print:p-0" :aria-label="$t.qr.make">
@@ -197,7 +216,7 @@ export default defineComponent({
               <path :d="made.path" fill="#000" />
             </svg>
             <div class="print:hidden">
-              <p v-if="dense" class="mt-3 flex items-start gap-2 text-sm"><AppIcon name="info" class="size-5" />{{ $t.qr.dense }}</p>
+              <p v-if="dense" class="mt-3 flex items-start gap-2 text-sm"><AppIcon name="info" class="size-5" />{{ $t.qr.dense }} {{ manyRooms ? $t.qr.oneRoom : "" }}</p>
               <div ref="code" tabindex="-1" class="mt-5">
                 <p class="text-sm font-semibold">{{ $t.qr.code }}</p>
                 <p class="font-mono text-4xl font-bold tracking-wider" data-testid="code">{{ made.code }}</p>
@@ -208,7 +227,7 @@ export default defineComponent({
             </div>
           </template>
           <template v-else>
-            <AdviceBox v-if="tooLarge" class="mb-4" :advice="[$t.qr.tooLarge, '']" data-testid="too-large" />
+            <AdviceBox v-if="tooLarge" class="mb-4" :advice="[tablets.length ? $t.qr.tooLargeList : $t.qr.tooLarge, manyRooms ? $t.qr.oneRoom : '']" data-testid="too-large" />
             <button type="button" class="btn-filled" :disabled="!ready || making" data-testid="make" @click="make">{{ making ? $t.qr.making : $t.qr.make }}</button>
             <p v-if="!ready && released" class="mt-3 text-sm text-on-surface-variant">{{ $t.qr.missing }}</p>
           </template>

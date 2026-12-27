@@ -40,6 +40,11 @@ const shots = [
       ["network.json", { version: 1, wifi: { ssid: "Schule", password: "demo-password" } }],
       ["android.json", { version: 1, apps: [{ package: "org.localsend.localsend_app", source: "fdroid" }] }],
     ].map(([name, data]) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) })));
+    const rows = Array.from({ length: 30 }, (_, at) => `r204-${String(at + 1).padStart(2, "0")};DEMO${at}`);
+    await page.getByTestId("tablets").setInputFiles({
+      name: "inventory.csv", mimeType: "text/csv", buffer: Buffer.from(["Name;Seriennummer", ...rows].join("\n")),
+    });
+    await page.getByTestId("tablets-count").waitFor();
     await page.getByTestId("make").click();
     await page.getByTestId("qr").waitFor();
   } },

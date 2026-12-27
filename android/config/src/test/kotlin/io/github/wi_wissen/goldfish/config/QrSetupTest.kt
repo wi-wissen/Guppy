@@ -37,6 +37,8 @@ class QrSetupTest {
         val config = GoldfishConfig.parsePackage(setup.files + (ConfigFile.DEVICE to setup.deviceFile(" 07 "))).getOrNull()
         assertEquals(DeviceConfig("r204", "07", DeviceRole.TEACHER), config?.device)
         assertFalse("example-secret" in setup.toString())
+        val found = listOf("EXAMPLE09", " example10 ", "EXAMPLEA1", "EXAMPLE11").map(setup::find)
+        assertEquals(listOf(QrSetup.Tablet("r204", "09"), QrSetup.Tablet("r204", "10"), QrSetup.Tablet("r205", "a1"), null), found)
     }
 
     @Test
