@@ -18,6 +18,7 @@ import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
 import io.github.wi_wissen.goldfish.admin.AppSettings
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.PolicyManager
+import io.github.wi_wissen.goldfish.admin.SchoolBrowser
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
@@ -29,6 +30,7 @@ import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.config.AccountLook
+import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.desktop.DesktopController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.drives.DriveFactory
@@ -94,8 +96,9 @@ class AppGraph(
         catalog.isInstalled(it)
     }
 
-    val appSettings = AppSettings(
-        control, state, { config.settings()?.android?.apps.orEmpty() }, catalog::isInstalled, catalog::browsers,
+    val appSettings = AppSettings(control, state, { config.settings()?.android?.apps.orEmpty() }, catalog::isInstalled)
+    private val browser = SchoolBrowser(
+        control, state, ::browserRules, catalog::isInstalled, catalog::browsers,
         mayHide = { reset.status.value is ResetState.Idle },
     )
     val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
@@ -119,7 +122,7 @@ class AppGraph(
         runner = ResetRunner(resetSteps.all()),
         bootCount = ::bootCount,
         prepare = {
-            appSettings.showBrowsers()
+            browser.showListed()
             files.end()
             desktop.choose(null)
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
@@ -206,10 +209,16 @@ class AppGraph(
         scope.launch { chooseBrowser() }
     }
 
+    private fun browserRules(): SchoolBrowser.Rules {
+        val settings = config.settings()
+        val android = settings?.android
+        return SchoolBrowser.Rules(settings?.device?.role == DeviceRole.PUPIL, android?.apps?.map { it.packageName }.orEmpty(), android?.kiosk?.packages.orEmpty())
+    }
+
     private suspend fun chooseBrowser() {
         reset.status.first { it is ResetState.Idle }
-        appSettings.chooseBrowser()
-        blocks.onInstalled() // while they were hidden, Android could not pause them
+        browser.apply()
+        blocks.onInstalled() // while one was hidden, Android could not pause it
     }
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */
@@ -259,6 +268,7 @@ class AppGraph(
         files.end()
         blocks.liftAll()
         appSettings.clear()
+        browser.showAll()
         kiosk.stop()
         reset.forget()
         policies.removeManagement()

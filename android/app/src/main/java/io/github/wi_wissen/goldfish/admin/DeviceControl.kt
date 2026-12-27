@@ -80,7 +80,7 @@ interface DeviceControl {
     /** The app that opens web addresses without a question; null if Android would ask. */
     fun defaultBrowser(): String?
 
-    /** Hidden apps are as good as not installed, but keep their data. */
+    /** Hidden apps are as good as not installed, but keep their data. This app and the WebView of Android stay. */
     fun setHidden(packages: List<String>, hidden: Boolean)
 
     fun setUsbDebugging(active: Boolean)
