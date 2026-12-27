@@ -5,12 +5,15 @@ import android.os.UserManager
 import android.util.Log
 
 /**
- * Pupils do not get into Android's settings. Up to Android 13 a device owner may suspend that app. Newer versions
- * refuse it: there the most important pages are closed one by one, and the accessibility service leads back to the
- * start screen. Hiding the app would work as well, but a tablet on Android 11 did not start again with it.
+ * Pupils do not get into Android's settings. Up to Android 14 a device owner may suspend that app; it survives a
+ * restart. Android 15 and newer refuse it: there the most important pages are closed one by one, and the accessibility
+ * service leads back to the start screen.
  *
- * A suspension outlives a restart, so it is lifted before one and set again only in a session that has begun: whatever
- * goes wrong while starting, the settings are not what keeps the tablet closed.
+ * Never hide the app: until the first unlock after a restart, Android's stand-in for the start screen is part of it.
+ * Without it Android 11, 14 and 15 do not finish starting ("No home screen found").
+ *
+ * The suspension is lifted before a restart and set again only in a session that has begun: whatever goes wrong while
+ * starting, the settings are not what keeps the tablet closed.
  */
 class SettingsGuard(
     private val control: DeviceControl,
