@@ -5,110 +5,20 @@
 
 Prints "ok" and "FAIL" lines as run.sh does. Only the standard library is needed.
 """
-import base64
-import email.utils
 import hashlib
-import http.server
-import os
-import pathlib
 import re
 import shutil
-import socket
 import subprocess
 import sys
-import tempfile
-import threading
 import time
 import urllib.parse
 
+import dav
 import tablet
+from dav import PASSWORD, ROOT, USER
 
 APP = "io.github.wi_wissen.goldfish"
-PORT = 8765
-USER, PASSWORD = "mia", "drive-password"
-ROOT = pathlib.Path(tempfile.mkdtemp(prefix="guppy-dav-"))
-signed_in = 0
-away = False        # connections break while a file is sent
-slow = 0            # seconds until a file is taken
 root = "0:"
-
-
-class Dav(http.server.BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.1"
-
-    def log_message(self, *_):
-        pass
-
-    def path_of(self, address):
-        names = [n for n in urllib.parse.unquote(urllib.parse.urlsplit(address).path).split("/") if n]
-        assert ".." not in names
-        return ROOT.joinpath(*names)
-
-    def answer(self, code, body=b"", **headers):
-        self.send_response(code)
-        for name, value in headers.items():
-            self.send_header(name.replace("_", "-"), value)
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        if self.command != "HEAD":
-            self.wfile.write(body)
-
-    def tag(self, path):
-        return '"' + hashlib.sha256(path.read_bytes()).hexdigest()[:16] + '"'
-
-    def handle_one(self):
-        global signed_in
-        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        wanted = "Basic " + base64.b64encode(f"{USER}:{PASSWORD}".encode()).decode()
-        if self.headers.get("Authorization") != wanted:
-            return self.answer(401, WWW_Authenticate='Basic realm="e2e"')
-        signed_in += 1
-        path = self.path_of(self.path)
-        if self.command == "PUT" and away:
-            self.close_connection = True
-            return self.connection.shutdown(socket.SHUT_RDWR)
-        if self.command == "PUT":
-            time.sleep(slow)
-            if self.headers.get("If-None-Match") == "*" and path.exists():
-                return self.answer(412)
-            match = self.headers.get("If-Match")
-            if match and (not path.exists() or match != self.tag(path)):
-                return self.answer(412)
-            path.write_bytes(body)
-            return self.answer(201)
-        if self.command == "MKCOL":
-            path.mkdir()
-            return self.answer(201)
-        if not path.exists():
-            return self.answer(404)
-        if self.command == "PROPFIND":
-            shown = [path] + (sorted(path.iterdir()) if path.is_dir() and self.headers.get("Depth") == "1" else [])
-            return self.answer(207, ('<?xml version="1.0"?><multistatus xmlns="DAV:">' + "".join(map(self.entry, shown)) + "</multistatus>").encode(),
-                               Content_Type="application/xml")
-        if self.command == "GET":
-            data, start = path.read_bytes(), 0
-            wanted_range = self.headers.get("Range", "")
-            if wanted_range.startswith("bytes="):
-                start = int(wanted_range[6:].split("-")[0])
-                return self.answer(206, data[start:], Content_Range=f"bytes {start}-{len(data) - 1}/{len(data)}", ETag=self.tag(path))
-            return self.answer(200, data, ETag=self.tag(path))
-        if self.command == "DELETE":
-            shutil.rmtree(path) if path.is_dir() else path.unlink()
-            return self.answer(204)
-        if self.command == "MOVE":
-            path.rename(self.path_of(self.headers["Destination"]))
-            return self.answer(201)
-        return self.answer(405)
-
-    do_GET = do_PUT = do_PROPFIND = do_MKCOL = do_DELETE = do_MOVE = handle_one
-
-    def entry(self, path):
-        href = "/" + urllib.parse.quote(str(path.relative_to(ROOT)).removeprefix("."))
-        date = email.utils.formatdate(path.stat().st_mtime, usegmt=True)
-        kind = "<resourcetype><collection/></resourcetype>" if path.is_dir() else \
-            f"<resourcetype/><getcontentlength>{path.stat().st_size}</getcontentlength><getetag>{self.tag(path)}</getetag>"
-        return (f"<response><href>{href}</href><propstat><prop>{kind}<getlastmodified>{date}</getlastmodified></prop>"
-                "<status>HTTP/1.1 200 OK</status></propstat></response>")
 
 
 def check(name, good, detail=""):
@@ -146,7 +56,7 @@ big = bytes(range(256)) * 12_000                  # 3 MB, read in pieces
 (ROOT / "Physik").mkdir()
 (ROOT / "Physik" / "Bild.bin").write_bytes(big)
 (ROOT / ".goldfish.json").write_text('{"style": "dark", "wallpaper": "beach"}')
-threading.Thread(target=http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Dav).serve_forever, daemon=True).start()
+dav.start()
 
 check("nobody is signed in, no drive is shown", "No result" in shell(ROADS), shell(ROADS))
 answer = hook("sign_in", f"--es user {USER} --es password wrong")
@@ -193,8 +103,39 @@ if check("sign-in", answer == "ok", answer):
               before + " -> " + hook("theme") + "\n" + shell("logcat -d -v time -s ThemeOverlayController:V | tail -12"))
         print("note  other apps got the colours " + ("at once" if at_once else "not before the screen was off, or not at all"), flush=True)
     shell("input keyevent HOME")
-    answer = hook("sign_out")
-    check("sign-out", answer == "ok", answer)
+    # As a person does it, with an app in between that keeps something.
+    VIEWER = "com.android.chrome"
+
+    def leave_traces():
+        shell(f"mkdir -p /data/data/{VIEWER}/files; echo x > /data/data/{VIEWER}/files/of-mia; echo x > /sdcard/Download/of-mia.txt")
+        shell(f"monkey -p {VIEWER} -c android.intent.category.LAUNCHER 1")
+        return until(lambda: tablet.on_top(VIEWER), 20) and "yes" in shell(f"test -e /data/data/{VIEWER}/files/of-mia && echo yes")
+
+    def is_clean():
+        return "yes" not in shell(f"test -e /data/data/{VIEWER}/files/of-mia -o -e /sdcard/Download/of-mia.txt && echo yes")
+
+    def ask_to_leave():
+        """Up to the one question."""
+        shell(f"am start -n {APP}/.FilesActivity")
+        tablet.tap("Sign out" if tablet.sees("Sign out", seconds=20) else "Abmelden")
+        return tablet.sees("Sign out?", "Abmelden?", seconds=10)
+
+    def fresh():
+        """The new session has begun and somebody has seen the sign-in."""
+        done = until(tablet.reset_done, 150) and until(lambda: tablet.on_top("FilesActivity"), 40)
+        time.sleep(5)
+        shell("input keyevent HOME")
+        return done
+
+    check("an app keeps something", leave_traces())
+    check("the page asks once", ask_to_leave(), tablet.said())
+    tablet.shot("06-sign-out")
+    before = tablet.state().get("reset_time")
+    button = "Sign out" if tablet.find("Sign out") else "Abmelden"
+    tablet.tap(button)
+    check("then the reset begins at once", until(lambda: tablet.state().get("resetting") or tablet.state().get("reset_time") != before, 10), tablet.state())
+    check("nobody is asked again", not tablet.find("Do not reset", "Nicht zurücksetzen"), tablet.said())
+    check("and nothing is left of the person", fresh() and is_clean(), tablet.state())
     check("the picture goes with the person", until(lambda: "lilies" not in hook("theme")), hook("theme"))
     check("the drive is gone", "No result" in shell(ROADS), shell(ROADS))
     text = shell(f"content read --uri '{document('Aufsatz.txt')}'")
@@ -202,6 +143,19 @@ if check("sign-in", answer == "ok", answer):
     answer = hook("sign_in", f"--es user {USER} --es password {PASSWORD}")
     text = shell(f"content read --uri '{document('Aufsatz.txt')}'")
     check("the old address stays closed after the next sign-in", answer == "ok" and "vom Tablet" not in text, answer + text)
+    old = shell(f"pidof {APP}").split()[:1]
+    check("an app keeps something again", leave_traces() and ask_to_leave())
+    tablet.tap(button)
+    until(lambda: tablet.state().get("resetting"), 10)
+    shell(f"kill -9 {' '.join(old)}")
+    time.sleep(15)  # the app closes USB debugging when it starts
+    if not until(lambda: tablet.state().get("finished"), 40):
+        tablet.adb("kill-server")
+        until(lambda: tablet.state().get("finished"), 60)
+    tablet.root()
+    check("the app dies in the middle, and the tablet is emptied all the same", fresh() and is_clean(), tablet.state())
+    answer = hook("sign_in", f"--es user {USER} --es password {PASSWORD}")
+    check("the next one signs in", answer == "ok", answer)
     # A drive that is away, slow and back again.
     essay = ROOT / "Aufsatz.txt"
     root = (re.search(r"document_id=([^,\s]*)", shell(ROADS)) or [None, "0:"])[1]
@@ -216,7 +170,7 @@ if check("sign-in", answer == "ok", answer):
         return until(lambda: hook("unsaved") == wanted, seconds)
 
     shell("input keyevent HOME")
-    away = True
+    dav.away = True
     write("im Funkloch")
     check("a file the drive did not take is known", unsaved("0 [Aufsatz.txt] UNREACHABLE lost=false"), hook("unsaved"))
     text = shell(f"content read --uri '{document('Aufsatz.txt')}'")
@@ -225,19 +179,19 @@ if check("sign-in", answer == "ok", answer):
     tablet.shot("06-files-not-saved")
     answer = hook("sign_out")
     check("no sign-out that loses it", answer == "busy", answer)
-    away, slow = False, 20  # so slow that the tablet, which tries again by itself, is not faster than the tap
+    dav.away, dav.slow = False, 20  # so slow that the tablet, which tries again by itself, is not faster than the tap
     again = "Try again" if tablet.find("Try again") else "Erneut versuchen"
     tablet.tap(again)
     check("sent again to a slow drive", unsaved("1 [] null lost=false", 5), hook("unsaved"))
     check("and stored", unsaved("0 [] null lost=false") and essay.read_text() == "im Funkloch\n", essay.read_text())
-    slow, away = 0, True
+    dav.slow, dav.away = 0, True
     write("diesmal von selbst")  # longer than the text before: "content write" does not shorten a file
     check("away once more", unsaved("0 [Aufsatz.txt] UNREACHABLE lost=false"), hook("unsaved"))
     time.sleep(20)  # several tries
     check("the sign stays while the tablet tries again", hook("unsaved") == "0 [Aufsatz.txt] UNREACHABLE lost=false", hook("unsaved"))
-    away = False
+    dav.away = False
     check("stored without a touch", unsaved("0 [] null lost=false", 75) and essay.read_text() == "diesmal von selbst\n", essay.read_text())
-    slow = 6
+    dav.slow = 6
     check("the sign is gone", until(lambda: tablet.find("Meine Dateien", "My files") and not tablet.find(again), 20), tablet.said())
 
     def reset():
@@ -254,10 +208,10 @@ if check("sign-in", answer == "ok", answer):
     check("a reset waits for a slow drive", essay.read_text() == "kurz vor dem Reset\n" and hook("unsaved") == "0 [] null lost=false",
           f"{took:.0f} s {essay.read_text()} {hook('unsaved')}")
     check("behind the cover", covered)
-    slow = 0
+    dav.slow = 0
     answer = hook("sign_in", f"--es user {USER} --es password {PASSWORD}")
     root = (re.search(r"document_id=([^,\s]*)", shell(ROADS)) or [None, "0:"])[1]
-    slow = 90
+    dav.slow = 90
     write("zu lange")
     took, covered = reset()
     check("but not for ever", answer == "ok" and 30 <= took < 75, f"{answer} {took:.0f} s")
@@ -271,10 +225,10 @@ if check("sign-in", answer == "ok", answer):
     check("until it was read", hook("unsaved") == "0 [] null lost=false", hook("unsaved"))
 
     # The app dies in the middle of a session.
-    slow = 0
+    dav.slow = 0
     answer = hook("sign_in", f"--es user {USER} --es password {PASSWORD}")
     root = (re.search(r"document_id=([^,\s]*)", shell(ROADS)) or [None, "0:"])[1]
-    away = True
+    dav.away = True
     write("beim Absturz unterwegs")
     unsaved("0 [Aufsatz.txt] UNREACHABLE lost=false")
     other = "com.android.chrome"

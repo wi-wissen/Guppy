@@ -14,8 +14,9 @@ import subprocess
 import tempfile
 import time
 
-from tablet import (APP, OUT, Picture, Teacher, check, close, end, find, give_up, hook, nodes, on_top, own_address, reset_done, said, say, school_key,
-                    sees, set_up, shell, shot, tap, until)
+import dav
+from tablet import (APP, OUT, Picture, Teacher, adb, boot_count, check, close, end, find, give_up, hook, nodes, on_top, own_address, reconnect, reset_done, said, say, school_key,
+                    sees, set_up, shell, shot, state, tap, until)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCREEN = "/run/goldfish-test"
@@ -90,6 +91,7 @@ set_up({
     "device.json": {"room": "r900", "number": "99", "role": "teacher"},
     "admin.json": {"password": "e2e-password"},
     "classroom.json": {"private_key": private},
+    "netdrives.json": {"services": [{"name": "E2E", "drives": [{"name": "E2E", "url": "dav://10.0.2.2:8765/", "personal": True}]}]},
 }, os.environ["GUPPY_APK"])
 until(reset_done, 60)
 shell("input keyevent HOME")
@@ -242,7 +244,76 @@ tap("Stop showing")
 check("the showing ends", device.becomes("shown", ""), device.state)
 check("and with it the recording", until(lambda: "CaptureService" not in shell(f"dumpsys activity services {APP}"), 15))
 
+say("The next teacher finds nothing of this one")
+(dav.ROOT / "Notiz.txt").write_text("x")
+dav.start()
+KEEPER = "com.android.chrome"
+PIN = 2580
+
+
+def unlock():
+    """The lock of the school, which only teachers know."""
+    shell("input keyevent WAKEUP; wm dismiss-keyguard")
+    time.sleep(2)
+    shell(f"input text {PIN}; input keyevent ENTER")
+    return until(lambda: "isKeyguardShowing=true" not in shell("dumpsys window | grep -o 'isKeyguardShowing=[a-z]*'"), 20)
+
+
+def use():
+    """Something of a person in an app and in the shared folder."""
+    shell(f"mkdir -p /data/data/{KEEPER}/files; echo x > /data/data/{KEEPER}/files/of-mia; echo x > /sdcard/Download/of-mia.txt")
+    return "yes" in shell(f"test -e /data/data/{KEEPER}/files/of-mia && echo yes")
+
+
+def is_clean():
+    return "yes" not in shell(f"test -e /data/data/{KEEPER}/files/of-mia -o -e /sdcard/Download/of-mia.txt && echo yes")
+
+
+def works_again(when):
+    """The page for the sign-in comes first and can be skipped, as on every tablet."""
+    check(f"{when}: nothing of the person is left", until(reset_done, 180) and is_clean(), state())
+    check(f"{when}: the lock of the school stays", state().get("screen_lock") is True, state())
+    until(lambda: on_top("FilesActivity"), 40)
+    time.sleep(5)
+    shell("input keyevent HOME")
+    check(f"{when}: the classroom opens and finds the device", tap("Classroom") and sees("r900-07", seconds=60), said())
+    shot("teacher-7-" + when.replace(" ", "-"))
+    tap("Close")
+
+
+tap("Close")
+shell("input keyevent HOME")
+answer = hook("sign_in", f"--es user {dav.USER} --es password {dav.PASSWORD}")
+check("a teacher signs in and leaves something", answer == "ok" and use(), answer)
+answer = hook("sign_out")
+check("signs out", answer == "ok", answer)
+works_again("after signing out")
+
+check("somebody leaves something", use())
+hook("day_before")
+shell("input keyevent SLEEP")
+time.sleep(2)
+shell("input keyevent WAKEUP")
+until(lambda: state().get("resetting"), 20)
+unlock()
+works_again("on a new day")
+
+check("somebody leaves something", use())
+boot = boot_count()
+adb("reboot")
+time.sleep(20)
+adb("wait-for-device")
+until(lambda: shell("getprop sys.boot_completed").strip() == "1" and boot_count() > boot, 240)
+time.sleep(5)
+check("the lock of the school opens", unlock())
+reconnect(boot + 1)
+shell("svc wifi disable")
+until(own_address, 30)
+works_again("after a restart")
+
 say("The end")
+tap("Classroom")
+sees("r900-07", seconds=60)
 # The connections that stand have processes of their own.
 subprocess.run(["sudo", "-n", "pkill", "-f", "sshd.*goldfish-test-sshd_config"], check=False)
 subprocess.run(["sudo", "-n", "pkill", "-f", "sshd.*goldfish-classroom"], check=False)

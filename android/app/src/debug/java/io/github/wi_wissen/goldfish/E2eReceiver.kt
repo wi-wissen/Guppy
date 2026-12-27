@@ -113,7 +113,7 @@ class E2eReceiver : BroadcastReceiver() {
                 intent.getStringExtra("user")!!,
                 intent.getStringExtra("password")!!.toCharArray(),
             ).let { if (it is SignInAnswer.Refused) graph.context.resources.getResourceEntryName(it.text) else null }
-            "sign_out" -> return if (graph.files.signOut()) null else "busy"
+            "sign_out" -> return if (graph.signOut()) null else "busy"
             "unsaved" -> return graph.files.uploads.unsaved.value.let { "${it.waiting} ${it.failed} ${it.problem} lost=${graph.files.uploads.lost.value}" }
             "look" -> return graph.files.look.value?.let { "${it.account.style} ${it.wallpaper}" }
             "settings" -> graph.context.startActivity(Intent(graph.context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

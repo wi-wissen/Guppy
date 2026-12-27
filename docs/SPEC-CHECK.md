@@ -116,7 +116,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Sperren enden beim Neustart | ✓ | `blocks.py` „A restart ends everything“ |
 | Lehrertablet: Übersicht, große Ansicht, alle Schalter, Bild zeigen | ○ | `teacher.py`, `ClassroomTest`, `GoldfishDeviceTest`; siehe oben, Nr. 2 |
 | Zertifikat bis Mitternacht für andere Tablets | ✓ | `school.py`, `ClassroomTest`; die Klassenraum-Seite bleibt danach offen, an Strang A gemeldet |
-| Lehrertablet verlangt Bildschirmsperre, wird nicht geleert | ✓ | `teacher.py` „the screen lock cannot be taken away“, `PupilTest`, `SetupTest`, `ResetTest` |
+| Lehrertablet verlangt Bildschirmsperre, wird geleert wie jedes andere | ✓ | `teacher.py` „the lock of the school stays“, `PupilTest`, `FilesTest`, `ResetTest` |
 
 ## Meine Dateien
 
