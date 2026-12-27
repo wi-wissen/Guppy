@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 
@@ -57,13 +58,13 @@ class ServerController(private val context: Context, private val graph: AppGraph
     var channel: String? = null
         private set
 
-    private var stored: ServerState = ServerState.EMPTY
-        get() {
-            if (field === ServerState.EMPTY) field = graph.config.secret(STATE)?.let(ServerState::parse) ?: ServerState.EMPTY
-            return field
-        }
+    @Volatile
+    private var known: ServerState? = null
+    private var stored: ServerState
+        get() = known ?: (graph.config.secret(STATE)?.let(ServerState::parse) ?: ServerState.EMPTY).also { known = it }
         set(value) {
-            field = value
+            if (!graph.state.finished) return // given back while the server was answering
+            known = value
             graph.config.putSecret(STATE, value.toBytes())
         }
 
@@ -90,12 +91,19 @@ class ServerController(private val context: Context, private val graph: AppGraph
                 show(e.problem)
                 return@withContext
             }
-            stored = result.state
-            channel = result.updates
-            result.settings?.let { update ->
-                graph.config.take(update.files, update.wallpaper, update.adminPasswordHash)
-                stored = result.state.applied(update)
-                graph.applySettings()
+            if (!graph.state.finished) return@withContext
+            try {
+                stored = result.state
+                channel = result.updates
+                result.settings?.let { update ->
+                    graph.config.take(update.files, update.wallpaper, update.adminPasswordHash)
+                    stored = result.state.applied(update)
+                    graph.applySettings()
+                }
+            } catch (e: IOException) {
+                Log.w("Guppy", "settings of the school server not stored: ${e.javaClass.simpleName}")
+                show(ServerProblem.BAD_SETTINGS)
+                return@withContext
             }
             result.problem?.let { Log.w("Guppy", "school server: ${it.problem}") }
             show(result.problem?.problem)
@@ -127,11 +135,23 @@ class ServerController(private val context: Context, private val graph: AppGraph
         run()
     }
 
+    /** Also takes `server.json` away, otherwise the next start would pair again. */
     suspend fun unpair() = mutex.withLock {
         endSession()
         channel = null
-        stored = ServerState.EMPTY
+        withContext(Dispatchers.IO) {
+            graph.config.remove(ConfigFile.SERVER)
+            stored = ServerState.EMPTY
+        }
         show()
+    }
+
+    /** The tablet is given back: its files are deleted, and nothing may write them again from memory. */
+    fun forget() {
+        endSession()
+        channel = null
+        known = null
+        status.value = ServerStatus()
     }
 
     /** Before anybody asks: what is stored. */

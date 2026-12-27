@@ -2,8 +2,10 @@ package io.github.wi_wissen.goldfish.capture
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
+import android.hardware.display.DisplayManager
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.graph
@@ -37,6 +39,16 @@ class GuppyAccessibilityService : AccessibilityService() {
             if (all.valueAt(at).any { it.isFocused }) return all.keyAt(at)
         }
         return Display.DEFAULT_DISPLAY
+    }
+
+    /** Connected monitors on which something else than this overlay is open, so they do not just repeat the tablet. */
+    fun monitorsWithWindows(): Map<Int, Display> {
+        val monitors = getSystemService(DisplayManager::class.java).getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
+            .filter { it.displayId != Display.DEFAULT_DISPLAY }
+        if (monitors.isEmpty()) return emptyMap()
+        val all = windowsOnAllDisplays
+        return monitors.associateBy { it.displayId }
+            .filterKeys { id -> all.get(id).orEmpty().any { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY } }
     }
 
     /** The package of the window in use, null if Android does not tell. */

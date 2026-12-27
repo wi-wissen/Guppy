@@ -118,6 +118,11 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
         cached = null
     }
 
+    fun remove(file: ConfigFile) = synchronized(lock) {
+        AtomicFile(sealedFile(file)).delete()
+        cached = null
+    }
+
     /** One checked file, null when it is missing or damaged. */
     fun model(file: ConfigFile): ConfigModel? = synchronized(lock) {
         val sealed = AtomicFile(sealedFile(file)).readOrNull() ?: return null

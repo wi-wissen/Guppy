@@ -19,7 +19,7 @@ class ScreenFeed(private val context: Context, private val capture: ScreenCaptur
         if (demand == CaptureDemand.NONE) {
             // Teachers change the size of their window more often than Android should start a recording.
             delay(LINGER_MS)
-            capture.stop()
+            capture.release(pupil)
             return
         }
         // The accessibility service shows the note "Fernansicht aktiv". Without it nobody looks at this screen.
@@ -27,7 +27,7 @@ class ScreenFeed(private val context: Context, private val capture: ScreenCaptur
             if (canTell) {
                 record(demand)
             } else {
-                capture.stop()
+                capture.release(pupil)
                 pupil.setPicture(PictureState.NONE)
             }
         }
@@ -36,8 +36,7 @@ class ScreenFeed(private val context: Context, private val capture: ScreenCaptur
     private suspend fun record(demand: CaptureDemand) {
         val interval = if (demand == CaptureDemand.FULL) FULL_MS else OVERVIEW_MS
         if (!isScreenOn()) pupil.setPicture(PictureState.OFF)
-        capture.minimumMs = interval
-        capture.consumer = pupil::offerFrame
+        capture.use(pupil, interval, pupil::offerFrame)
         try {
             while (true) {
                 val monitor = monitorInUse()
@@ -45,7 +44,7 @@ class ScreenFeed(private val context: Context, private val capture: ScreenCaptur
                     monitorPictures(monitor, interval)
                 } else if (capture.start()) {
                     onTablet()
-                    capture.repeat() // the screen may not change for a long time
+                    capture.repeat(pupil) // the screen may not change for a long time
                     waitForStop()
                 } else {
                     onTablet()
@@ -53,7 +52,7 @@ class ScreenFeed(private val context: Context, private val capture: ScreenCaptur
                 }
             }
         } finally {
-            capture.consumer = null
+            capture.use(pupil, interval, null) // the next demand usually follows at once
         }
     }
 
@@ -75,7 +74,7 @@ class ScreenFeed(private val context: Context, private val capture: ScreenCaptur
 
     /** Android records only its own screen without a question, so a monitor comes as single pictures. */
     private suspend fun monitorPictures(monitor: Int, interval: Long) {
-        capture.consumer = null
+        capture.use(pupil, interval, null)
         try {
             while (monitorInUse() == monitor) {
                 val service = GuppyAccessibilityService.instance.value ?: return
@@ -84,7 +83,7 @@ class ScreenFeed(private val context: Context, private val capture: ScreenCaptur
                 delay(maxOf(interval, SCREENSHOT_MS))
             }
         } finally {
-            capture.consumer = pupil::offerFrame
+            capture.use(pupil, interval, pupil::offerFrame)
         }
     }
 
