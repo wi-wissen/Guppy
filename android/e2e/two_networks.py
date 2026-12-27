@@ -168,10 +168,13 @@ ways_in()
 
 def drive():
     """files.py is a server and the checks of a drive in one."""
-    done = subprocess.run([sys.executable, f"{HERE}/files.py"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900,
-                          env={**os.environ, "GUPPY_AFTER_START": "school_is_mobile"}).stdout
-    bad = [line for line in done.splitlines() if line.startswith("FAIL") or "Error" in line]
-    return done.count("\nok  ") > 10 and not bad, done[-1500:]
+    run = subprocess.run([sys.executable, f"{HERE}/files.py"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900,
+                         env={**os.environ, "GUPPY_AFTER_START": "school_is_mobile"})
+    lines = run.stdout.splitlines()
+    good = run.returncode == 0 and sum(line.startswith("ok  ") for line in lines) > 10 and not any(line.startswith("FAIL") for line in lines)
+    if not good:  # all of it, but not as results of this test
+        print("\n".join("      | " + line for line in [f"files.py ended with {run.returncode}", *lines]), flush=True)
+    return good, "see above\n"
 
 
 def reaches_internet():
