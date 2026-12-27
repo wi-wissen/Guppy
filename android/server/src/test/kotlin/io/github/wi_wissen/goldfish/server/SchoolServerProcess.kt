@@ -22,6 +22,12 @@ internal class SchoolServerProcess(
     private val ready: JsonObject = requireNotNull(process.inputStream.bufferedReader().readLine()?.let { parseObject(it.toByteArray()) }) {
         File(directory, "server.log").readText()
     }
+
+    init {
+        // It took long to answer: where it hung, for the log of the build server.
+        if ("Timeout (" in log) System.err.println("slow start of the school server:\n$log")
+    }
+
     val fingerprint = requireNotNull(ready.text("fingerprint"))
     val code = requireNotNull(ready.text("code"))
     val adminPassword = requireNotNull(ready.text("admin_password"))

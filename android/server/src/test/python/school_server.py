@@ -11,6 +11,7 @@ settings are the files in DIRECTORY/config, the switches DIRECTORY/state/setting
 """
 
 import errno
+import faulthandler
 import importlib.machinery
 import importlib.util
 import json
@@ -20,6 +21,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 from unittest import mock
 
 goldfish, directory, address, pairing_key, school_key_file, name = sys.argv[1:]
@@ -37,7 +39,9 @@ import goldfish_update as gu  # noqa: E402
 
 ADMIN_PASSWORD = "example-admin 'ä'"
 state, configuration = root / "state", root / "config"
-for folder in (state, configuration, root / "run"):
+# "avahi" too: the server would create it itself, but another of its threads sets the umask of the whole process to 0177
+# for a moment. A folder created just then cannot be entered. That is no matter for root, but it is here.
+for folder in (state, configuration, root / "run", root / "avahi"):
     folder.mkdir(parents=True, exist_ok=True)
 
 for key, value in {
@@ -115,14 +119,30 @@ service.Server, service.Server4 = no_ipv6, OneAddress
 service.log = gsa.log = gsc.log = lambda text: print(text, file=sys.stderr, flush=True)
 socket_name = mock.patch.object(service.socket, "gethostname", lambda: name)
 socket_name.start()
+
+
+def serve():
+    try:
+        service.serve()
+    except BaseException:  # noqa: BLE001 - the port stays open without anybody behind it, so the end must be loud
+        traceback.print_exc()
+        os._exit(1)
+
+
+# The server listens before it answers: one connection that waits. If it takes long, server.log says where it hangs.
+faulthandler.dump_traceback_later(10, repeat=True)
 with mock.patch.object(service.signal, "signal"):
-    threading.Thread(target=service.serve, daemon=True).start()
-    for _ in range(100):
+    threading.Thread(target=serve, daemon=True).start()
+    end = time.monotonic() + 120
+    while True:
         try:
-            gs.fetch_certificate(address, timeout=1)
+            gs.fetch_certificate(address, timeout=60)
             break
-        except gs.ServerError:
+        except gs.ServerError as error:
+            if time.monotonic() > end:
+                sys.exit(f"The server does not answer: {error}")
             time.sleep(0.1)
+faulthandler.cancel_dump_traceback_later()
 fingerprint = (state / "fingerprint").read_text().strip()
 print(json.dumps({"fingerprint": fingerprint, "code": gs.short_code(fingerprint), "admin_password": ADMIN_PASSWORD,
                   "people": people}), flush=True)
