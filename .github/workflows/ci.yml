@@ -5,10 +5,18 @@ on:
   push:
     branches: [main]
   pull_request:
-  # At night and by hand the emulator test runs five times on each Android version: some faults depend on timing.
+    # "Ready for review" starts everything that a draft leaves out, see the job "parts".
+    types: [opened, synchronize, reopened, ready_for_review]
+  # At night the emulator tests run several times on each Android version: some faults depend on timing.
   schedule:
     - cron: "47 1 * * *"
+  # By hand, for example for a draft: everything once.
   workflow_dispatch:
+    inputs:
+      often:
+        description: The emulator tests several times, as at night
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -54,7 +62,8 @@ jobs:
 
   config:
     name: Configuration module
-    needs: wrapper
+    needs: [wrapper, parts]
+    if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -92,7 +101,8 @@ jobs:
   # Network drives against a real Samba and WebDAV server on the runner.
   drives:
     name: Network drives
-    needs: wrapper
+    needs: [wrapper, parts]
+    if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -127,7 +137,8 @@ jobs:
   # The tablet's side of the school server against the original server of Goldfish OS.
   server:
     name: School server
-    needs: wrapper
+    needs: [wrapper, parts]
+    if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -163,30 +174,67 @@ jobs:
           path: android/server/build/reports/tests
           retention-days: 7
 
-  # The app is built by another work track. Its jobs start as soon as its tests are there.
+  # What this run needs. GitHub runs 20 jobs at a time for all of us, and one run with every emulator takes most of them.
+  #   app   the app and the installer can have changed: not for documentation only
+  #   e2e   the app itself can have changed: not for the website only
+  #   apis  a draft is tried on the newest Android only; before a merge, "ready for review" tries both
   parts:
-    name: What is there
+    name: What is needed
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       app: ${{ steps.look.outputs.app }}
       e2e: ${{ steps.look.outputs.e2e }}
+      apis: ${{ steps.look.outputs.apis }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - id: look
-        run: |
-          app=false e2e=false
-          if [ -n "$(find android/app/src/test -name '*.kt' 2>/dev/null)" ]; then app=true; fi
-          if [ "$app" = true ] && [ -x android/e2e/run.sh ]; then e2e=true; fi
-          echo "app=$app" | tee -a "$GITHUB_OUTPUT"
-          echo "e2e=$e2e" | tee -a "$GITHUB_OUTPUT"
+        env:
+          EVENT: ${{ github.event_name }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: scripts/ci-parts.sh "$EVENT" "$DRAFT" | tee -a "$GITHUB_OUTPUT"
 
+  # The emulators wait for this job only, not for the tests of the next one.
   app:
-    name: App
+    name: App for the emulators
     needs: [wrapper, parts]
     if: needs.parts.outputs.app == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
+      # For the emulators: shrunk by R8 like the release, because R8 can remove what is only missing at run time,
+      # with the test receiver and a debug signature. The second is the same app with a higher version code.
+      - name: Build the app twice
+        working-directory: android
+        run: |
+          mkdir -p "$RUNNER_TEMP/apk"
+          ./gradlew :app:assembleE2e -PguppyVersionCode=1 -PguppyVersionName=0.1.0-e2e.1
+          cp app/build/outputs/apk/e2e/app-e2e.apk "$RUNNER_TEMP/apk/guppy.apk"
+          ./gradlew :app:assembleE2e -PguppyVersionCode=2 -PguppyVersionName=0.1.0-e2e.2
+          cp app/build/outputs/apk/e2e/app-e2e.apk "$RUNNER_TEMP/apk/guppy-next.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk-e2e
+          path: ${{ runner.temp }}/apk
+          retention-days: 7
+
+  app_tests:
+    name: App
+    needs: [wrapper, parts]
+    if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -208,24 +256,11 @@ jobs:
           ./gradlew :classroom:classes :config:classes :drives:classes :server:classes
           ../scripts/check-android-api.py 30 {classroom,config,drives,server}/build/classes/kotlin/main
         working-directory: android
-      # For the emulators: shrunk by R8 like the release, because R8 can remove what is only missing at run time,
-      # with the test receiver and a debug signature. The second is the same app with a higher version code.
-      - name: Build the app twice
+      # R8 removes what looks unused; a release that does not build is found here. The app for the emulators is shrunk
+      # the same way, so a draft can do without.
+      - if: github.event.pull_request.draft != true
+        run: ./gradlew :app:assembleRelease
         working-directory: android
-        run: |
-          mkdir -p "$RUNNER_TEMP/apk"
-          ./gradlew :app:assembleE2e -PguppyVersionCode=1 -PguppyVersionName=0.1.0-e2e.1
-          cp app/build/outputs/apk/e2e/app-e2e.apk "$RUNNER_TEMP/apk/guppy.apk"
-          ./gradlew :app:assembleE2e -PguppyVersionCode=2 -PguppyVersionName=0.1.0-e2e.2
-          cp app/build/outputs/apk/e2e/app-e2e.apk "$RUNNER_TEMP/apk/guppy-next.apk"
-      # R8 removes what looks unused; a release that does not build is found here.
-      - run: ./gradlew :app:assembleRelease
-        working-directory: android
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: apk-e2e
-          path: ${{ runner.temp }}/apk
-          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -254,8 +289,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 36]
-        try: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1, 2, 3, 4, 5]' || '[1]') }}
+        api: ${{ fromJSON(needs.parts.outputs.apis) }}
+        try: ${{ fromJSON((github.event_name == 'schedule' || inputs.often) && '[1, 2, 3, 4, 5]' || '[1]') }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -331,8 +366,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 36]
-        try: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1, 2, 3]' || '[1]') }}
+        api: ${{ fromJSON(needs.parts.outputs.apis) }}
+        try: ${{ fromJSON((github.event_name == 'schedule' || inputs.often) && '[1, 2, 3]' || '[1]') }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -388,8 +423,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 36]
-        try: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1, 2, 3]' || '[1]') }}
+        api: ${{ fromJSON(needs.parts.outputs.apis) }}
+        try: ${{ fromJSON((github.event_name == 'schedule' || inputs.often) && '[1, 2, 3]' || '[1]') }}
     env:
       GOLDFISH_OS: ${{ github.workspace }}/goldfish-os
       GUPPY_API: ${{ matrix.api }}
@@ -452,9 +487,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 36]
+        api: ${{ fromJSON(needs.parts.outputs.apis) }}
         test: [blocks, pupil]
-        try: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1, 2, 3]' || '[1]') }}
+        try: ${{ fromJSON((github.event_name == 'schedule' || inputs.often) && '[1, 2, 3]' || '[1]') }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -505,8 +540,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 36]
-        try: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1, 2, 3, 4, 5]' || '[1]') }}
+        api: ${{ fromJSON(needs.parts.outputs.apis) }}
+        try: ${{ fromJSON((github.event_name == 'schedule' || inputs.often) && '[1, 2, 3, 4, 5]' || '[1]') }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -549,6 +584,8 @@ jobs:
 
   web:
     name: Web installer
+    needs: parts
+    if: needs.parts.outputs.app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -579,13 +616,13 @@ jobs:
   # The installer against real Android systems: first its ADB code alone, then every step with the app.
   adb:
     name: Installer (API ${{ matrix.api }})
-    needs: [web, app]
+    needs: [parts, web, app]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 36]
+        api: ${{ fromJSON(needs.parts.outputs.apis) }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
