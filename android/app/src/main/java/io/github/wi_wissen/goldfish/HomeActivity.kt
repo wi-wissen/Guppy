@@ -102,8 +102,9 @@ open class HomeActivity : ComponentActivity() {
                 graph.reset.status.first { it is ResetState.Idle }
                 runCatching { getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
                 // A new session begins as in Goldfish OS: with the sign-in, which can be skipped.
-                if (graph.files.services.isNotEmpty() && !graph.kiosk.screen.value.pinned) {
-                    delay(300)
+                val rule = graph.kiosk.screen.first { !it.covered }
+                if (graph.files.services.isNotEmpty() && !rule.pinned) {
+                    delay(300) // lock task mode ends first
                     startActivity(Intent(this@HomeActivity, FilesActivity::class.java))
                 }
             }

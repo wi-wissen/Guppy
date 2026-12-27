@@ -29,6 +29,7 @@ import io.github.wi_wissen.goldfish.files.DriveDocumentsProvider
 import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.files.mimeType
 import io.github.wi_wissen.goldfish.files.text
+import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.ui.FileRow
 import io.github.wi_wissen.goldfish.ui.FolderActions
 import io.github.wi_wissen.goldfish.ui.FolderScreen
@@ -65,6 +66,7 @@ open class FilesActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        followScreenRule()
         if (graph.files.services.isEmpty()) {
             android.widget.Toast.makeText(this, R.string.files_none, android.widget.Toast.LENGTH_LONG).show()
             finish()
