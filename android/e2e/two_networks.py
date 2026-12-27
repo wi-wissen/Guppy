@@ -114,7 +114,7 @@ def drive():
 
 def reaches_internet():
     """As an ordinary user: the block does not hold for root. 3003 is the group "inet"."""
-    return "HTTP" in shell("printf 'GET / HTTP/1.0\\r\\n\\r\\n' | timeout 8 su 2000,2000,3003 toybox nc -w 3 1.1.1.1 80 | head -c 4")
+    return "HTTP" in shell("(printf 'GET / HTTP/1.0\\r\\n\\r\\n'; sleep 3) | timeout 8 su 2000,2000,3003 toybox nc -w 3 1.1.1.1 80 | head -c 4")
 
 
 check("the internet is there", until(reaches_internet, 20))

@@ -73,7 +73,7 @@ class ServerController(private val context: Context, private val graph: AppGraph
 
     private fun sync(): ServerSync {
         val name = checkNotNull(graph.config.settings()).device.name
-        return ServerSync(DeviceIdentity(graph.state.deviceId, name), ::find)
+        return ServerSync(DeviceIdentity(graph.state.deviceId, name), graph.schoolSockets, ::find)
     }
 
     private fun show(problem: ServerProblem? = null) {

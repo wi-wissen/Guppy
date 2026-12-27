@@ -10,6 +10,7 @@ import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
+import java.net.Proxy
 import java.net.Socket
 import java.net.SocketAddress
 import java.net.SocketException
@@ -87,7 +88,7 @@ class SchoolSockets(context: Context) : SocketFactory() {
         } ?: throw e
     }
 
-    private inner class Choosing : Socket() {
+    private inner class Choosing : Socket(Proxy.NO_PROXY) {
         override fun connect(endpoint: SocketAddress, timeout: Int) {
             (endpoint as? InetSocketAddress)?.address?.let { choose(this, it) }
             super.connect(endpoint, timeout)
