@@ -5,7 +5,6 @@
 #   part.sh rules|lessons     the two parts of run.sh
 #   part.sh setups            installing apps, the setup with a QR code, the school server
 set -uo pipefail
-export PYTHONUNBUFFERED=1 # every line at once, so the log tells how long each check took
 here=$(dirname "$0")
 case "${1:-}" in
     rules | lessons) GUPPY_PART=$1 exec "$here/run.sh" ;;
