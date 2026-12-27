@@ -116,21 +116,17 @@ time.sleep(3)
 shell("input keyevent HOME")
 
 say("Find the device")
-packet = base64.b64encode(announcement("r900-07", "r900", "07", "10.0.2.2", 47100)).decode()
 if not tap("Classroom"):
     shot("teacher-no-classroom")
     end()
 
 
-def announced_and_there():
-    print("note  announced: " + hook("mdns", f"--es packet {packet}"), flush=True)
-    return sees("r900-07", seconds=4)
-
-
-if not check("the device has a tile", until(announced_and_there, 40), said()):
+print("      " + shell("ip -4 -o addr show | cut -c1-90"))
+if not check("the device has a tile", sees("r900-07", seconds=40), said()):
     shot("teacher-no-tile")
-    print(shell("cat /proc/net/igmp /proc/net/udp /proc/net/udp6 | cut -c1-110; ip rule; ip route show table all | head -40"))
-    print(shell(f"logcat -d -v time --pid=$(pidof {APP}) | grep -vE "HWUI|A11yInput|AssetManager2" | tail -80"))
+    print(shell("grep -E 'sl|14E9' /proc/net/udp /proc/net/udp6 | cut -c1-110; which tcpdump"))
+    print(shell(f"logcat -d -v time --pid=$(pidof {APP}) | grep -vE 'HWUI|A11yInput|AssetManager2|InsetsController|ImeTracker|Choreographer' | tail -80"))
+    print(subprocess.run("ip -o addr; avahi-browse -rpt _goldfish-classroom._tcp; sudo cat /var/log/dnsmasq-guppy.log", shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout)
     end()
 
 
