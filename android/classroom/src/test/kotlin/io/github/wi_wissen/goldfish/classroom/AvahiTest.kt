@@ -2,7 +2,6 @@
 package io.github.wi_wissen.goldfish.classroom
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -15,26 +14,24 @@ class AvahiTest {
     @Before
     fun avahi() {
         val runs = Goldfish.has("avahi-browse") &&
-            ProcessBuilder("avahi-browse", "-apt").redirectErrorStream(true).start().run { inputStream.readBytes(); waitFor() == 0 }
+            ProcessBuilder("timeout", "10", "avahi-browse", "-pt", "_goldfish-classroom._tcp").redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start().waitFor() == 0
         Goldfish.need(runs, "a running avahi-daemon and avahi-utils")
     }
 
+    /** Its complaints have to go somewhere: with the hundreds of names of the load test they fill the pipe, and it never ends. */
     private fun browse(): List<String> =
-        ProcessBuilder("avahi-browse", "-rpt", "_goldfish-classroom._tcp").start().inputStream.bufferedReader().readLines()
+        ProcessBuilder("timeout", "4", "avahi-browse", "-rpt", "_goldfish-classroom._tcp").redirectError(ProcessBuilder.Redirect.DISCARD).start().inputStream.bufferedReader().readLines()
             .filter { it.startsWith("=") }
 
     @Test
     fun `Avahi finds a tablet and notices when it leaves`() {
         val announcer = Announcer("av1-07", "av1", "07", "42", 47100, loopback = true)
         announcer.start()
-        Thread.sleep(1200)
-        val line = browse().firstOrNull { ";av1-07;" in it }
-        assertNotNull("Avahi does not see the tablet", line)
-        assertTrue(line, ";av1-07.local;127.0.0.1;47100;" in line!!)
+        val line = eventually("Avahi sees the tablet", 10) { browse().firstOrNull { ";av1-07;" in it } }
+        assertTrue(line, ";av1-07.local;127.0.0.1;47100;" in line)
         for (entry in listOf("room=av1", "seat=07", "boot=42", "v=1")) assertTrue(line, "\"$entry\"" in line)
         announcer.close()
-        Thread.sleep(1500)
-        assertNull(browse().firstOrNull { ";av1-07;" in it })
+        eventually("Avahi has forgotten the tablet", 10) { browse().none { ";av1-07;" in it }.takeIf { it } }
     }
 
     @Test

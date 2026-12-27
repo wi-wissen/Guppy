@@ -67,6 +67,9 @@ class MdnsTest {
         val data = message.encode()
         val read = DnsMessage.decode(data, data.size)!!
         assertEquals(message.answers.map { it.data }, read.answers.map { it.data })
+        assertEquals(message.answers.map { it.name }, read.answers.map { it.name })
+        // Names are written once: "_goldfish-classroom" is there a single time.
+        assertEquals(2, String(data, Charsets.ISO_8859_1).split("_goldfish-classroom").size)
         assertEquals(listOf(true, true, 7), listOf(read.questions[0].unicast, read.answers[1].flush, read.id))
         // Damaged in every way: null or a message, never an exception or a hang.
         val random = Random(1)
