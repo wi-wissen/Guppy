@@ -241,6 +241,18 @@ again() { local now; now=$(pid); [ -n "$now" ] && [ "$now" != "$before" ] && on_
 crash
 check "comes back after a crash" until_ 60 again
 
+if [ "${GUPPY_TRIAL:-}" = memory ]; then
+    for leak in off on; do
+        sh_ setprop debug.guppy.leak $leak
+        before=$(do_ memory); was=$(pid); n=0
+        for _ in $(seq 30); do [ -n "$(do_ display_pixel --ei display 0)" ] && n=$((n + 1)); sleep 1.2; done
+        echo "note  kept: $leak; $n of 30 pictures; memory $before -> $(do_ memory) MB; process $was -> $(pid)"
+        sh_ "logcat -d -v time" | grep -E "OutOfMemory|picture skipped" | tail -3 | cut -c1-200 | sed 's/^/      > /'
+    done
+    complete=yes
+    exit
+fi
+
 say "Lock page"
 do_ lock >/dev/null
 locked() { [ "$(field "$(state)" locked_page)" = True ] && on_top HomeActivity; }
