@@ -1,6 +1,9 @@
 package io.github.wi_wissen.goldfish
 
 import android.graphics.BitmapFactory
+import com.materialkolor.hct.Hct
+import com.materialkolor.score.Score
+import kotlin.math.abs
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -95,9 +98,14 @@ class LookTest {
     @Test
     fun `other apps take the chosen colour, not that of the photo`() {
         val pictures = Pictures(app)
-        fun color(seed: Int?) = BitmapFactory.decodeFile(pictures.colorFile(seed)!!.path).getPixel(20, 20)
-        assertEquals(0xffe62d42.toInt(), color(0xe62d42))
-        assertEquals("without a choice that of Goldfish", 0xff1b2b4b.toInt(), color(null))
+        fun hue(rgb: Int) = Hct.fromInt(rgb or (0xff shl 24)).hue
+        for (dark in listOf(false, true)) for (seed in Accent.entries.map { it.rgb } + listOf(0x1b2b4b, 0xf5821f, null)) {
+            val color = BitmapFactory.decodeFile(pictures.colorFile(seed, dark)!!.path).getPixel(20, 20)
+            // As Android does it, which falls back to its own blue if a colour is too grey.
+            val found = Score.score(mapOf(color to 4096), 1, null, true).single()
+            val off = abs((hue(found) - hue(seed ?: 0x1b2b4b) + 540) % 360 - 180)
+            assertTrue("%06x dark=$dark: $off".format(seed ?: 0), off < 8)
+        }
     }
 
     @Test

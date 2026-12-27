@@ -12,7 +12,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import com.materialkolor.quantize.QuantizerCelebi
 import com.materialkolor.score.Score
-import io.github.wi_wissen.goldfish.ui.Brand
+import io.github.wi_wissen.goldfish.ui.Schemes
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -134,10 +134,13 @@ class Pictures(private val context: Context) {
         }
     }
 
-    /** A picture of one colour. Null before Android 12, which takes no colours from a picture. */
-    fun colorFile(seed: Int?): File? = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) null else try {
+    /**
+     * A picture of one calm tone, from which Android takes the hue. The colour itself would be too loud: Android 12 lets
+     * the picture shine through for a moment when an app closes. Null before Android 12, which takes no colours from it.
+     */
+    fun colorFile(seed: Int?, dark: Boolean): File? = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) null else try {
         File(context.cacheDir, "color.png").also { file ->
-            val bitmap = createBitmap(PLAIN, PLAIN).apply { eraseColor(seed?.let { it or (0xff shl 24) } ?: Brand.Navy.toArgb()) }
+            val bitmap = createBitmap(PLAIN, PLAIN).apply { eraseColor(Schemes.of(seed, dark).primaryContainer.toArgb()) }
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     } catch (_: IOException) {

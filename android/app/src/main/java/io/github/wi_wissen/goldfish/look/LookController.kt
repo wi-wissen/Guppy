@@ -107,7 +107,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         val look = Look.of(Choice(), appearance, schoolPicture()).asAndroid()
         val shown = Shown(look, look.style == Style.DARK)
         graph.state.systemWallpaper = shown.stamp
-        graph.control.setWallpaper(pictures.file(shown.picture, shown.dark, shown.seed), pictures.colorFile(shown.seed))
+        graph.control.setWallpaper(pictures.file(shown.picture, shown.dark, shown.seed), pictures.colorFile(shown.seed, shown.dark))
     }
 
     /** Android's dark theme was switched outside of Guppy, or came with a restart. */
@@ -149,7 +149,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
 
     /**
      * From Android 12 on other apps take their colours from Android's own wallpaper. Nobody sees that behind Guppy's start
-     * screen, so it is nothing but the chosen colour. The lock screen shows the picture.
+     * screen, so it is nothing but a tone of the chosen colour. The lock screen shows the picture.
      */
     private suspend fun showBehindApps(shown: Shown) {
         if (!graph.state.finished) return
@@ -158,7 +158,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         followNight(shown.dark)
         if (graph.state.systemWallpaper == shown.stamp) return
         try {
-            graph.control.setWallpaper(pictures.file(shown.picture, shown.dark, shown.seed) ?: return, pictures.colorFile(shown.seed))
+            graph.control.setWallpaper(pictures.file(shown.picture, shown.dark, shown.seed) ?: return, pictures.colorFile(shown.seed, shown.dark))
             graph.state.systemWallpaper = shown.stamp
         } catch (e: RuntimeException) {
             Log.w("Guppy", "wallpaper refused: ${e.javaClass.simpleName}")
