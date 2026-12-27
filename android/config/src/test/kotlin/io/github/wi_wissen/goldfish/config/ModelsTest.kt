@@ -89,7 +89,8 @@ class ModelsTest {
             ),
             home.items,
         )
-        assertEquals(listOf("Klassenarbeit", "Lesezeit"), config.appSets.map { it.name })
+        assertEquals(listOf("Klassenarbeit", "Lesezeit", "Nur Übungsseiten"), config.appSets.map { it.name })
+        assertEquals("websites alone are a list too", listOf("https://anton.app/", "https://mathe.example.org"), config.appSets.last().items)
         assertEquals(false, valid<AndroidConfig>("android-home-only.json").home?.allApps)
         assertEquals(HomeLayout(), valid<AndroidConfig>("android-home-empty.json").home)
         assertEquals(null, AndroidConfig().home)
@@ -130,6 +131,17 @@ class ModelsTest {
         assertFalse(config.desktopMode)
         assertEquals(AndroidConfig(), valid<AndroidConfig>("android-defaults.json"))
         assertTrue(AndroidConfig().desktopMode)
+    }
+
+    /** The example with Brave: what the app hands to Android. */
+    @Test
+    fun appSettings() {
+        val (localSend, brave) = valid<AndroidConfig>("android-brave.json").apps
+        assertTrue(localSend.settings.isEmpty())
+        assertEquals(false, brave.settings["BraveAIChatEnabled"])
+        assertEquals(2, brave.settings["TosDialogBehavior"])
+        assertEquals(listOf("chrome://flags"), brave.settings["URLBlocklist"])
+        assertTrue("URLBlocklist" in brave.toString() && "chrome://flags" !in brave.toString())
     }
 
     @Test

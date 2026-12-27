@@ -35,7 +35,12 @@ internal class Answer(val status: Int, val etag: String?, val body: ByteArray) {
  * Requests to the one server with [fingerprint]. The handshake ends before a request is sent if the server
  * shows any other certificate; it proves with the handshake that it holds the key of this one.
  */
-internal class Channel(private val address: String, private val fingerprint: String, private val token: String? = null) {
+internal class Channel(
+    private val address: String,
+    private val fingerprint: String,
+    private val token: String? = null,
+    private val port: Int = PORT,
+) {
     private val client: OkHttpClient by lazy {
         val trust = Pinned(fingerprint)
         val context = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), SecureRandom()) }
@@ -57,13 +62,43 @@ internal class Channel(private val address: String, private val fingerprint: Str
 
     fun post(path: String, body: JsonObject): Answer = send("POST", path, body.bytes(), null, MAX_ANSWER)
 
-    private fun send(method: String, path: String, body: ByteArray?, etag: String?, limit: Long): Answer {
-        val url = try {
-            HttpUrl.Builder().scheme("https").host(address.removeSurrounding("[", "]")).port(PORT).encodedPath(path).build()
-        } catch (error: IllegalArgumentException) {
-            throw ServerException(ServerProblem.UNREACHABLE, "address", error)
+    private fun url(path: String): HttpUrl = try {
+        HttpUrl.Builder().scheme("https").host(address.removeSurrounding("[", "]")).port(port).encodedPath(path).build()
+    } catch (error: IllegalArgumentException) {
+        throw ServerException(ServerProblem.UNREACHABLE, "address", error)
+    }
+
+    /** A large answer, read by [use] while it arrives. Takes as long as it takes, but never waits long for the next piece. */
+    fun <T> open(path: String, etag: String?, range: String?, use: (SentFile) -> T): T {
+        val request = Request.Builder().url(url(path))
+            .header("Connection", "close")
+            .header("Accept-Encoding", "identity")
+            .apply { token?.let { header("Authorization", "Bearer $it") } }
+            .apply { if (!etag.isNullOrEmpty()) header("If-None-Match", etag) }
+            .apply { range?.let { header("Range", it) } }
+            .build()
+        val patient = client.newBuilder().readTimeout(Duration.ofSeconds(40)).callTimeout(Duration.ZERO).build()
+        try {
+            patient.newCall(request).execute().use { response ->
+                return use(
+                    SentFile(
+                        response.code, response.header("ETag").orEmpty().take(200), response.header("Content-Range").orEmpty().take(100),
+                        response.header("Retry-After")?.toLongOrNull()?.coerceIn(1, 30) ?: 5,
+                        response.body.contentLength(), response.body.byteStream(),
+                    ),
+                )
+            }
+        } catch (error: IllegalArgumentException) { // an ETag with characters no header may have
+            throw ServerException(ServerProblem.BAD_ANSWER, "header", error)
+        } catch (error: IOException) {
+            throw translate(error)
+        } finally {
+            client.connectionPool.evictAll()
         }
-        val request = Request.Builder().url(url)
+    }
+
+    private fun send(method: String, path: String, body: ByteArray?, etag: String?, limit: Long): Answer {
+        val request = Request.Builder().url(url(path))
             .method(method, body?.toRequestBody(JSON))
             .header("Connection", "close")
             .header("Accept-Encoding", "identity")
