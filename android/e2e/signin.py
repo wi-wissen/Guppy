@@ -63,24 +63,27 @@ from webpages import turn
 API = 36
 fresh_start(); tap("Download"); time.sleep(5)
 bad = {}
-for n in range(32):
+for n in range(36):
     turn[0] = n
-    way = ("upload, at once", "at once", "upload, slowly", "upload, new process, at once")[n % 4]
-    fresh_start()
-    if "upload" in way: print("   upload", upload("a file"), flush=True)
-    if "new process" in way: shell(f"kill -9 $(pidof {APP}:web)"); time.sleep(1)
+    way = ("keyboard as new", "keyboard and Google as new", "keyboard ended")[n % 3]
+    ime = shell("settings get secure default_input_method").strip().split("/")[0]
+    if "as new" in way: shell(f"pm clear {ime}")
+    if "Google" in way: shell("pm clear com.google.android.gms")
+    if "ended" in way: shell(f"am force-stop {ime}")
+    if n < 3: print("   ime", ime, shell("settings get secure default_input_method").strip(), flush=True)
+    time.sleep(2)
     fresh_start(); signed_in.clear(); shell("logcat -c"); tap("Secret")
     came = sees("10.0.2.2 asks for a username and a password.", seconds=15)
-    write("mia")
-    if "slowly" in way: time.sleep(2)
-    shell("input keyevent KEYCODE_ENTER"); write("geheim", "\u2022" * 6)
-    if "slowly" in way: time.sleep(2)
+    write("mia"); one = said()
+    pass
+    shell("input keyevent KEYCODE_ENTER"); write("geheim", "\u2022" * 6); two = said()
+    pass
     shell("input keyevent KEYCODE_ENTER")
     good = sees("Secret page", seconds=12); bad[way] = bad.get(way, 0) + (not good)
     got = [it and base64.b64decode(it.split()[1]).decode(errors="replace") if it else None for it in signed_in]
     print("TURN", n, way, "asked", bool(came), "GOOD" if good else "BAD", "server got", got, flush=True)
     if not good:
-        print("   now", said(), flush=True)
+        print("   after name", one, "after password", two, "now", said(), flush=True)
         print(shell("logcat -d | grep -iE 'Guppy|chromium|LatinIme|autofill|FATAL|ANR|KEYCODE' | tail -20"), flush=True)
         if find("Cancel"): tap("Cancel")
 print("TURNS bad:", bad); end()
