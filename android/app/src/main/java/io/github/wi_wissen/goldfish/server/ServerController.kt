@@ -7,8 +7,10 @@ import android.util.Log
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.BuildConfig
 import io.github.wi_wissen.goldfish.R
+import io.github.wi_wissen.goldfish.apps.SchoolNetwork
 import io.github.wi_wissen.goldfish.classroom.DeviceKey
 import io.github.wi_wissen.goldfish.classroom.SchoolServerFinder
+import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.ServerConfig
@@ -22,6 +24,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
@@ -96,7 +100,7 @@ class ServerController(private val context: Context, private val graph: AppGraph
                 stored = result.state
                 channel = result.updates
                 result.settings?.let { update ->
-                    graph.config.take(update.files, update.wallpaper, update.adminPasswordHash)
+                    graph.config.take(withOwnRules(update.files), update.wallpaper, update.adminPasswordHash)
                     stored = result.state.applied(update)
                     graph.applySettings()
                 }
@@ -110,6 +114,16 @@ class ServerController(private val context: Context, private val graph: AppGraph
         }
     }
 
+    /**
+     * The server decides about apps and kiosk. What its android.json does not mention at all, the accounts of the
+     * factory reset protection and the desktop mode, stays as the setup has left it.
+     */
+    private fun withOwnRules(files: Map<ConfigFile, ByteArray>): Map<ConfigFile, ByteArray> {
+        val sent = files[ConfigFile.ANDROID] ?: return files
+        val here = graph.config.model(ConfigFile.ANDROID) as? AndroidConfig ?: return files
+        return files + (ConfigFile.ANDROID to keepRules(sent, here))
+    }
+
     private fun inventory(): Inventory {
         val device = checkNotNull(graph.config.settings()).device
         return Inventory(
@@ -121,6 +135,27 @@ class ServerController(private val context: Context, private val graph: AppGraph
             version = "Guppy ${BuildConfig.VERSION_NAME}",
             updates = channel ?: if (device.updates == "testing") "testing" else "stable",
         )
+    }
+
+    // --- Apps
+
+    /** Caches and uploaded apps of the school, as far as they answer now. Empty without a pairing. */
+    suspend fun appSources(): SchoolNetwork = withContext(Dispatchers.IO) {
+        val paired = pairing ?: return@withContext SchoolNetwork()
+        val apps = SchoolApps(paired, ::find)
+        val room = checkNotNull(graph.config.settings()).device.room
+        try {
+            val caches = apps.caches()
+            mutex.withLock { if (pairing?.fingerprint == paired.fingerprint && stored.caches != caches) stored = stored.withCaches(caches) }
+        } catch (_: ServerException) {
+            // The server is off: the caches it named last may be on.
+        }
+        val uploaded = try {
+            apps.uploaded()
+        } catch (_: ServerException) {
+            null
+        }
+        SchoolNetwork(apps.reach(stored.caches, room), uploaded, apps::load)
     }
 
     // --- Pairing by hand
@@ -208,6 +243,14 @@ class ServerController(private val context: Context, private val graph: AppGraph
     private companion object {
         const val STATE = "server-state"
     }
+}
+
+/** [sent], checked before, with the rules only [here] mentions. */
+internal fun keepRules(sent: ByteArray, here: AndroidConfig): ByteArray {
+    val result = JSONObject(sent.decodeToString())
+    if (!result.has("factory_reset_accounts")) result.put("factory_reset_accounts", JSONArray(here.factoryResetAccounts))
+    if (!result.has("desktop_mode")) result.put("desktop_mode", here.desktopMode)
+    return result.toString().toByteArray()
 }
 
 /** A sentence for "Geräte-Einrichtung" and the sign-in. */

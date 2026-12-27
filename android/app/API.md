@@ -16,6 +16,17 @@ GitHub limits requests per address and a whole school shares one.
 `scripts/site_releases.py` writes these files. The app loads the APK only if `version_code` is higher than its own, checks the hash and installs it only
 if the signature is the one it already has.
 
+## Apps by way of the school
+
+With a pairing the updater asks the caches of the school first (`apps.SchoolDownloads`), then the internet. If the result is
+anything but good and something came from a cache, it does everything once more without. An app from F-Droid without `signer`
+that is not installed yet is compared with the signature block on f-droid.org (`apps.SigningBlock`); without internet it
+waits. The source `server` is an APK the school has uploaded to its server.
+
+`android.json` can come from the school server. It decides about apps and kiosk; `factory_reset_accounts` and `desktop_mode`
+stay as the setup left them unless the server's file names them. An app Guppy has installed and that is no longer listed is
+removed. `android/e2e/school_apps.py` tests all this against the original code of goldfish-os.
+
 ## Emulator test
 
 `android/e2e/run.sh` needs two builds with version code 1 and 2 of the build type `e2e`

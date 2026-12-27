@@ -22,6 +22,7 @@ import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.NetworkWait
+import io.github.wi_wissen.goldfish.apps.SchoolDownloads
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
@@ -121,9 +122,10 @@ class AppGraph(
         afterwards = { newSession.value = true },
     )
     val packages = AndroidPackages(context, policies)
+    private val downloads = SchoolDownloads(HttpDownloads(), look = { server.appSources() })
     val updater = AppUpdater(
         packages = packages,
-        downloads = HttpDownloads(),
+        downloads = downloads,
         network = NetworkWait(context),
         cache = File(context.cacheDir, "apk"),
         settings = config::settings,
@@ -131,6 +133,7 @@ class AppGraph(
         ownVersion = BuildConfig.VERSION_CODE.toLong(),
         updateBase = BuildConfig.UPDATE_BASE,
         channel = { server.channel },
+        school = downloads,
     )
     val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)

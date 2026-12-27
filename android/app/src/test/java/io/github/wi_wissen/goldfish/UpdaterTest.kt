@@ -11,12 +11,25 @@ import io.github.wi_wissen.goldfish.apps.FDroid
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.HttpStatusException
 import io.github.wi_wissen.goldfish.apps.InstallException
+import io.github.wi_wissen.goldfish.apps.NetworkGate
 import io.github.wi_wissen.goldfish.apps.PackageFacts
 import io.github.wi_wissen.goldfish.apps.Packages
+import io.github.wi_wissen.goldfish.apps.SchoolDownloads
+import io.github.wi_wissen.goldfish.apps.SchoolNetwork
+import io.github.wi_wissen.goldfish.apps.SigningBlock
+import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.server.AppCache
+import io.github.wi_wissen.goldfish.server.SentFile
+import io.github.wi_wissen.goldfish.server.ServerException
+import io.github.wi_wissen.goldfish.server.ServerProblem
+import io.github.wi_wissen.goldfish.server.UploadedApp
+import io.github.wi_wissen.goldfish.server.keepRules
 import io.github.wi_wissen.goldfish.store.ConfigStore
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,7 +41,10 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.net.InetSocketAddress
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.random.Random
@@ -51,6 +67,14 @@ class UpdaterTest {
             if (refuse) throw InstallException(1)
             installs += "${facts.packageName} ${facts.versionCode}"
             present[facts.packageName] = facts
+            ours += facts.packageName
+        }
+        val ours = mutableSetOf<String>()
+        override fun installedByUs() = ours.toSet()
+        override suspend fun remove(packageName: String) {
+            if (refuse) throw InstallException(1)
+            ours -= packageName
+            present -= packageName
         }
     }
 
@@ -79,6 +103,203 @@ class UpdaterTest {
             packages, web, {}, folder.root.resolve("apk"), config::settings, "own", 5, "https://example.org/guppy",
             FDroid(web, listOf("arm64-v8a")), Random(1),
         )
+    }
+
+    /** A cache that has loaded [files] from the internet, or something else. */
+    private class FakeCache(val files: MutableMap<String, String>) : AppCache {
+        override val name = "r1-1"
+        val asked = mutableListOf<String>()
+        var loading = 0
+        override fun <T> get(url: String, etag: String?, range: String?, use: (SentFile) -> T): T {
+            asked += url
+            val content = files[url]
+            val status = when {
+                loading-- > 0 -> 503
+                content == null -> 404
+                etag == "mark $content" -> 304
+                else -> 200
+            }
+            val bytes = if (status == 200) content!!.toByteArray() else ByteArray(0)
+            return use(SentFile(status, "mark $content", "", 5, bytes.size.toLong(), bytes.inputStream()))
+        }
+    }
+
+    private fun throughSchool(android: String, network: SchoolNetwork, gate: NetworkGate = NetworkGate {}): AppUpdater {
+        val config = ConfigStore(folder.root.resolve("config"), testBox())
+        config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to """{"version": 1, "apps": [$android]}""")
+        val school = SchoolDownloads(web, { network })
+        return AppUpdater(
+            packages, school, gate, folder.root.resolve("apk"), config::settings, "own", 5, "https://example.org/guppy",
+            FDroid(school, listOf("arm64-v8a")), Random(1), school = school,
+        )
+    }
+
+    private fun throughCache(android: String, cache: FakeCache) = throughSchool(android, SchoolNetwork(listOf(cache)))
+
+    @Test
+    fun `loads from the cache, not from the internet`() = runTest {
+        val cache = FakeCache(mutableMapOf(url to "org.example.app 1 $SIGNER"))
+        cache.loading = 3 // it hears "still loading" and asks again
+        val updater = throughCache(listed, cache)
+        updater.run()
+        assertEquals(AppResult.UPDATED, updater.result())
+        assertTrue(web.loaded.isEmpty())
+        assertEquals(4, cache.asked.count { it == url })
+        updater.run()
+        assertEquals(AppResult.CURRENT, updater.result())
+        // The mark is the publisher's own, so it counts without the cache too.
+        web.files[url] = "org.example.app 1 $SIGNER"
+        cache.files.clear()
+        updater.run()
+        assertEquals(AppResult.CURRENT, updater.result())
+        assertTrue(web.loaded.isEmpty())
+    }
+
+    @Test
+    fun `whatever is wrong with the cache, the internet is asked`() = runTest {
+        for (wrong in listOf("rubbish", "org.example.app 7 ${"cd".repeat(32)}", "org.example.other 1 $SIGNER", null)) {
+            packages.present.clear()
+            web.loaded.clear()
+            web.files[url] = "org.example.app 1 $SIGNER"
+            val updater = throughCache(listed, FakeCache(if (wrong == null) mutableMapOf() else mutableMapOf(url to wrong)))
+            updater.run()
+            assertEquals(wrong, AppResult.UPDATED, updater.result())
+            assertEquals(wrong, 1L, packages.present["org.example.app"]?.versionCode)
+            assertEquals(wrong, listOf(url), web.loaded)
+        }
+    }
+
+    @Test
+    fun `a silent cache is asked once`() = runTest {
+        var asked = 0
+        val silent = object : AppCache {
+            override val name = "r1-1"
+            override fun <T> get(url: String, etag: String?, range: String?, use: (SentFile) -> T): T {
+                asked++
+                throw ServerException(ServerProblem.UNREACHABLE)
+            }
+        }
+        web.files[url] = "org.example.app 1 $SIGNER"
+        val updater = throughSchool(listed, SchoolNetwork(listOf(silent)))
+        updater.run()
+        assertEquals(AppResult.UPDATED, updater.result())
+        assertEquals(1, asked)
+        updater.run()
+        assertEquals(2, asked)
+    }
+
+    @Test
+    fun `without internet the reason names what the cache sent`() = runTest {
+        val offline = object : Downloads {
+            override suspend fun text(url: String) = throw IOException()
+            override suspend fun file(url: String, target: File, etag: String?) = throw IOException()
+            override suspend fun range(url: String, from: Long?, count: Int) = throw IOException()
+        }
+        val config = ConfigStore(folder.root.resolve("config"), testBox())
+        config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to """{"version": 1, "apps": [$listed]}""")
+        val school = SchoolDownloads(offline, { SchoolNetwork(listOf(FakeCache(mutableMapOf(url to "org.example.app 1 ${"cd".repeat(32)}")))) })
+        val updater = AppUpdater(
+            packages, school, { awaitCancellation() }, folder.root.resolve("apk"), config::settings, "own", 5, "", FDroid(school, emptyList()),
+            school = school,
+        )
+        updater.runAtStart(immediately = true) // starts although the internet never comes
+        assertEquals(AppResult.WRONG_SIGNER, updater.result())
+        assertTrue(packages.installs.isEmpty())
+    }
+
+    @Test
+    fun `a new app without signer must be the publisher's`() = runTest {
+        val name = "org.example.free"
+        val index = "https://f-droid.org/api/v1/packages/$name"
+        val file = "https://f-droid.org/repo/${name}_3.apk"
+        val answer = """{"suggestedVersionCode": 3, "packages": [{"versionCode": 3, "versionName": "3"}]}"""
+        web.files[index] = answer
+        web.files[file] = "$name 3 $SIGNER"
+        // The cache sends another signer. Nothing in android.json could tell, but the file is not F-Droid's.
+        val updater = throughCache("""{"package": "$name", "source": "fdroid"}""", FakeCache(mutableMapOf(index to answer, file to "$name 3 ${"cd".repeat(32)}")))
+        updater.run()
+        assertEquals(setOf(SIGNER), packages.present[name]?.signers)
+        // Installed: from now on its signer counts, and the cache is enough.
+        web.loaded.clear()
+        packages.present[name] = PackageFacts(name, 2, "2", setOf(SIGNER))
+        throughCache("""{"package": "$name", "source": "fdroid"}""", FakeCache(mutableMapOf(index to answer, file to "$name 3 $SIGNER"))).run()
+        assertEquals(3L, packages.present[name]?.versionCode)
+        assertTrue(web.loaded.isEmpty())
+    }
+
+    @Test
+    fun `installs what the school has uploaded`() = runTest {
+        val own = """{"package": "org.example.app", "source": "server", "signer": "$SIGNER"}"""
+        suspend fun check(expected: AppResult, vararg apps: UploadedApp, content: String = "") {
+            val updater = throughSchool(own, SchoolNetwork(uploaded = apps.toList(), load = { _, file -> file.writeText(content) }))
+            updater.run()
+            assertEquals(expected, updater.result())
+        }
+        fun app(version: Long) = UploadedApp("org.example.app", version, 1, "")
+        folder.root.resolve("apk").mkdirs()
+        check(AppResult.NOT_FOUND)
+        check(AppResult.WRONG_SIGNER, app(1), content = "org.example.app 1 ${"cd".repeat(32)}")
+        check(AppResult.UPDATED, app(1), content = "org.example.app 1 $SIGNER")
+        check(AppResult.CURRENT, app(1))
+        check(AppResult.UPDATED, app(2), content = "org.example.app 2 $SIGNER")
+        check(AppResult.OLDER, app(1))
+        val without = throughSchool(own, SchoolNetwork())
+        without.run()
+        assertEquals(AppResult.NO_SERVER, without.result())
+    }
+
+    @Test
+    fun `removes what it installed and nobody lists any more`() = runTest {
+        web.files[url] = "org.example.app 1 $SIGNER"
+        updater(listed).run()
+        packages.present["com.android.chrome"] = PackageFacts("com.android.chrome", 1, "1", setOf(SIGNER))
+        packages.ours += "own"
+        updater("").run()
+        assertEquals(setOf("com.android.chrome"), packages.present.keys)
+        assertEquals(setOf("own"), packages.ours)
+    }
+
+    @Test
+    fun `finds the signature block of an APK`() = runTest {
+        fun apk(id: Int, contents: Byte = 1): ByteArray {
+            val block = ByteBuffer.allocate(8 + 8 + 4 + 40 + 24).order(ByteOrder.LITTLE_ENDIAN)
+            val length = block.capacity() - 8L
+            block.putLong(length).putLong(44).putInt(id).position(60)
+            block.putLong(length).put("APK Sig Block 42".toByteArray())
+            val end = ByteBuffer.allocate(22).order(ByteOrder.LITTLE_ENDIAN).putInt(0x06054b50)
+            end.putInt(16, 100 + block.capacity())
+            return ByteArray(100) { contents } + block.array() + ByteArray(30) + end.array()
+        }
+        val file = folder.newFile("a.apk")
+        fun publisher(data: ByteArray) = object : Downloads by web {
+            override suspend fun range(url: String, from: Long?, count: Int) =
+                Downloads.Part(from!!, data.size.toLong(), data.copyOfRange(from.toInt(), from.toInt() + count))
+        }
+        val good = apk(0x7109871a)
+        file.writeBytes(good)
+        assertEquals(100L, SigningBlock.of(file)?.start)
+        assertTrue(SigningBlock.isPublishers(file, publisher(good), url))
+        assertFalse(SigningBlock.isPublishers(file, publisher(good + 0), url))
+        assertFalse(SigningBlock.isPublishers(file, publisher(good.copyOf().also { it[130] = 9 }), url))
+        assertFalse("no answer in parts", SigningBlock.isPublishers(file, web, url))
+        file.writeBytes(apk(0x42726577)) // only padding: Android would believe the old signature
+        assertNull(SigningBlock.of(file))
+        for (size in good.indices) {
+            file.writeBytes(good.copyOf(size))
+            assertNull(SigningBlock.of(file))
+        }
+    }
+
+    @Test
+    fun `the server decides about apps and kiosk only`() {
+        val here = AndroidConfig(factoryResetAccounts = listOf("123456789012345678901"), desktopMode = false)
+        fun merged(sent: String) = JSONObject(keepRules(sent.toByteArray(), here).decodeToString())
+        val kept = merged("""{"version": 1, "apps": []}""")
+        assertEquals("123456789012345678901", kept.getJSONArray("factory_reset_accounts").getString(0))
+        assertFalse(kept.getBoolean("desktop_mode"))
+        val said = merged("""{"version": 1, "factory_reset_accounts": [], "desktop_mode": true}""")
+        assertEquals(0, said.getJSONArray("factory_reset_accounts").length())
+        assertTrue(said.getBoolean("desktop_mode"))
     }
 
     private val listed = """{"package": "org.example.app", "source": "$url", "signer": "$SIGNER"}"""
