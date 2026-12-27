@@ -70,6 +70,7 @@ class SettingsGuardTest {
         val talkback = "com.google.android.marvin.talkback"
         val pages = SystemPages(isPartOfAndroid = { it != "org.example.reader" }, isOnStartScreen = { it == "com.android.chrome" }, aids = { setOf(talkback) })
         assertTrue(pages.isSetting(gms, "$gms.autofill.ui.settings.AutofillModernSettingsActivity"))
+        assertTrue(pages.isSetting(gms, "$gms.update.SystemUpdateActivity"))
         assertTrue(pages.isSetting(gms, "$gms.auth.uiflows.addaccount.AccountIntroActivity"))
         assertTrue(pages.isSetting("com.google.android.inputmethod.latin", "com.google.android.apps.inputmethod.latin.preference.SettingsActivity"))
         assertTrue(pages.isSetting("com.android.storagemanager", "com.android.storagemanager.deletionhelper.DeletionHelperActivity"))

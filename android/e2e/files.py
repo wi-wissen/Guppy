@@ -165,8 +165,37 @@ if check("sign-in", answer == "ok", answer):
     shell(f"echo 'vom Tablet' | content write --uri '{document('Aufsatz.txt')}'")
     check("the change is on the drive", until(lambda: (ROOT / "Aufsatz.txt").read_text() == "vom Tablet\n"), (ROOT / "Aufsatz.txt").read_text())
     check("appearance of the person", hook("look") == "DARK beach", hook("look"))
+    until(lambda: "beach" in hook("theme"))
+    before = hook("theme")
+    check("the picture of the person is behind the apps too", "beach" in before, before)
+    # Chosen on the tablet: a picture that Goldfish OS does not know.
+    # On the page itself, as people do: Android takes over the colours at once only from the app in front.
+    hook("settings")
+    in_front = r"dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'"
+    check("the page of the settings is open", until(lambda: "SettingsActivity" in shell(in_front)), shell(in_front))
+    hook("choose_picture", "--es id lilies")
+    look = ROOT / ".guppy.json"
+    check("a choice is stored on the drive", until(lambda: look.exists() and '"lilies"' in look.read_text()), sorted(p.name for p in ROOT.iterdir()))
+    check("and not in the file of Goldfish OS", "lilies" not in (ROOT / ".goldfish.json").read_text(), (ROOT / ".goldfish.json").read_text())
+    check("Android has the new picture", until(lambda: "lilies" in hook("theme")), hook("theme"))
+    if int(shell("getprop ro.build.version.sdk")) >= 31:
+        # Android's ThemeOverlayController takes the colours at once if it has heard before that they come from the app
+        # in front. The two messages race, and otherwise it keeps the colours until the screen goes off.
+        def followed():
+            return hook("theme").split()[-1] != before.split()[-1]
+
+        at_once = until(followed)
+        if not at_once:
+            shell("input keyevent SLEEP")
+            time.sleep(5)
+            shell("input keyevent WAKEUP")
+        check("other apps get the colours of the picture, at the latest when the screen was off", at_once or until(followed),
+              before + " -> " + hook("theme") + "\n" + shell("logcat -d -v time -s ThemeOverlayController:V | tail -12"))
+        print("note  other apps got the colours " + ("at once" if at_once else "not before the screen was off, or not at all"), flush=True)
+    shell("input keyevent HOME")
     answer = hook("sign_out")
     check("sign-out", answer == "ok", answer)
+    check("the picture goes with the person", until(lambda: "lilies" not in hook("theme")), hook("theme"))
     check("the drive is gone", "No result" in shell(ROADS), shell(ROADS))
     text = shell(f"content read --uri '{document('Aufsatz.txt')}'")
     check("and its files are closed", "vom Tablet" not in text, text)
@@ -196,11 +225,19 @@ if check("sign-in", answer == "ok", answer):
     tablet.shot("06-files-not-saved")
     answer = hook("sign_out")
     check("no sign-out that loses it", answer == "busy", answer)
-    away, slow = False, 6
+    away, slow = False, 20  # so slow that the tablet, which tries again by itself, is not faster than the tap
     again = "Try again" if tablet.find("Try again") else "Erneut versuchen"
     tablet.tap(again)
     check("sent again to a slow drive", unsaved("1 [] null lost=false", 5), hook("unsaved"))
     check("and stored", unsaved("0 [] null lost=false") and essay.read_text() == "im Funkloch\n", essay.read_text())
+    slow, away = 0, True
+    write("diesmal von selbst")  # longer than the text before: "content write" does not shorten a file
+    check("away once more", unsaved("0 [Aufsatz.txt] UNREACHABLE lost=false"), hook("unsaved"))
+    time.sleep(20)  # several tries
+    check("the sign stays while the tablet tries again", hook("unsaved") == "0 [Aufsatz.txt] UNREACHABLE lost=false", hook("unsaved"))
+    away = False
+    check("stored without a touch", unsaved("0 [] null lost=false", 75) and essay.read_text() == "diesmal von selbst\n", essay.read_text())
+    slow = 6
     check("the sign is gone", until(lambda: tablet.find("Meine Dateien", "My files") and not tablet.find(again), 20), tablet.said())
 
     def reset():
@@ -232,6 +269,6 @@ if check("sign-in", answer == "ok", answer):
     tablet.shot("06-files-lost")
     tablet.tap("Got it" if tablet.find("Got it") else "Verstanden")
     check("until it was read", hook("unsaved") == "0 [] null lost=false", hook("unsaved"))
-    left = shell(f"grep -rl 'vom Tablet\\|im Funkloch\\|kurz vor dem\\|zu lange\\|{PASSWORD}' /data/data/{APP} /data/user_de/0/{APP} /sdcard 2>/dev/null")
+    left = shell(f"grep -rl 'vom Tablet\\|im Funkloch\\|von selbst\\|kurz vor dem\\|zu lange\\|{PASSWORD}' /data/data/{APP} /data/user_de/0/{APP} /sdcard 2>/dev/null")
     check("nothing of it is left on the tablet", left.strip() == "", left)
 shutil.rmtree(ROOT)
