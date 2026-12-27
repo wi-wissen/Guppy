@@ -143,9 +143,7 @@ def upload(name):
     tap("Files")
     if not arrives("/files"):
         return check(name, False, asked)
-    # The button of the page; WebView names it by its label or by its content.
-    until(lambda: find("Choose", "No file chosen"), 15)
-    tap("Choose" if find("Choose") else "No file chosen")
+    tap("Choose")  # the page knows its place, also when WebView tells nothing but the title
     if not until(lambda: on_top("documentsui"), 15):
         return check(name, False, shell("dumpsys activity activities | grep ResumedActivity") + str(said()))
     if not sees("aufgabe.txt", seconds=8):
