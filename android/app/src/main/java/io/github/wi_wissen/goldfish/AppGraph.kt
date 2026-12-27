@@ -360,9 +360,7 @@ class AppGraph(
         look.start()
         reset.ensureBootReset()
         if (!started.compareAndSet(false, true)) return
-        keepAccessibility()
-        guarding?.cancel()
-        guarding = scope.launch { fileGuard.follow(kiosk.screen) }
+        keepWatch()
         scope.launch {
             blocks.restore()
             val afterSetup = state.policiesPending
@@ -375,6 +373,13 @@ class AppGraph(
             server.run()
             updater.runAtStart(immediately = afterSetup)
         }
+    }
+
+    /** What has to hold as long as this process lives, from a start of the tablet or from the setup on. */
+    private fun keepWatch() {
+        keepAccessibility()
+        guarding?.cancel()
+        guarding = scope.launch { fileGuard.follow(kiosk.screen) }
     }
 
     /** In the settings of Android everybody could switch the accessibility service off, and with it the note about the view. */
@@ -404,7 +409,7 @@ class AppGraph(
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */
     fun afterSetup() {
-        if (!started.getAndSet(true)) keepAccessibility()
+        if (!started.getAndSet(true)) keepWatch()
         setSetupOpen(false)
         switches.check()
         qrStore.clear() // of a setup with a QR code that was broken off
