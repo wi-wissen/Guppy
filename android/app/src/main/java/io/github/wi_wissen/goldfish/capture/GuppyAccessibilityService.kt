@@ -35,11 +35,20 @@ class GuppyAccessibilityService : AccessibilityService() {
             packageNames = if (filter == "off") null else arrayOf(graph.catalog.settingsPackage(), "com.google.android.permissioncontroller", "com.android.permissioncontroller")
         }
         current.value = this
+        for (name in listOf("com.google.android.permissioncontroller", "com.android.permissioncontroller")) try {
+            val info = packageManager.getPackageInfo(name, android.content.pm.PackageManager.GET_ACTIVITIES)
+            info.activities?.forEach { android.util.Log.w("GuppyTrial", "label ${it.name} = ${it.loadLabel(packageManager)}") }
+            val r = packageManager.getResourcesForApplication(name)
+            for (key in listOf("safety_center_dashboard_page_title", "default_apps", "app_permission_manager", "app_permissions", "app_name", "privacy_dashboard_title", "permission_history_title", "unused_apps", "special_app_access")) {
+                val id = r.getIdentifier(key, "string", "com.android.permissioncontroller").takeIf { it != 0 } ?: r.getIdentifier(key, "string", name)
+                android.util.Log.w("GuppyTrial", "string $key = ${if (id == 0) null else r.getString(id)}")
+            }
+        } catch (e: Exception) { android.util.Log.w("GuppyTrial", "$name: $e") }
     }
 
     /** Only the settings of Android are reported here, see `res/xml/accessibility_service.xml`. */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        android.util.Log.w("GuppyTrial", "event ${AccessibilityEvent.eventTypeToString(event.eventType)} ${event.packageName} ${event.className} leads=${graph.settingsGuard.leadsAway} active=${rootInActiveWindow?.packageName} windows=${windows.map { "${it.type}:${it.title}:${it.isActive}" }}")
+        android.util.Log.w("GuppyTrial", "event ${AccessibilityEvent.eventTypeToString(event.eventType)} ${event.packageName} ${event.className} leads=${graph.settingsGuard.leadsAway} active=${rootInActiveWindow?.packageName} windows=${windows.map { w -> val r = android.graphics.Rect(); w.getBoundsInScreen(r); "${w.type}:${w.title}:${w.isActive}:${r.toShortString()}:${w.root?.packageName}" }}")
         if (!graph.settingsGuard.leadsAway || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val name = event.className?.toString().orEmpty()
         // The app for permissions is needed by other apps; only its overview of the security belongs to the settings.

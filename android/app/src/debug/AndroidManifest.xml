@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
     <application android:networkSecurityConfig="@xml/e2e_network">
         <!-- For android/e2e/run.sh. Not part of any release. -->
         <receiver
