@@ -5,7 +5,7 @@
     ANDROID_HOME   the Android SDK, for two apps that notify
     GUPPY_OUT      directory for screenshots and logs (default: e2e-out)
 
-For a fresh emulator. The listener is allowed by adb, as the installer does it.
+For a fresh emulator. The listener is allowed in set_up, as the installer does it.
 """
 import glob
 import os
@@ -106,9 +106,11 @@ for package, label in ((CHAT, "Chat"), (GAME, "Game")):
 allowed = {"apps": [{"package": CHAT, "source": "fdroid", "notifications": True}, {"package": GAME, "source": "fdroid"}]}
 set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}, "android.json": allowed}, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180), state())
+shell(f"cmd notification disallow_listener {LISTENER}")
+check("the access is gone for now", until(lambda: "bound=false" in there(), 20), there())
 post("early")
 time.sleep(3)
-check("without the access of the installer there is nothing", there() == "card=null list=[] bound=false", there())
+check("without the access there is nothing", there() == "card=null list=[] bound=false", there())
 shell(f"cmd notification allow_listener {LISTENER}")
 check("Android connects the service", until(lambda: "bound=true" in there(), 20), there())
 check("what was there already is in the list, without a card", until(lambda: listed("early"), 10) and card("null"), there())

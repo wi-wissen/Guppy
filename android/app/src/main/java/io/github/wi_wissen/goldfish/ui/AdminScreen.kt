@@ -142,6 +142,7 @@ data class AdminState(
 enum class MissingRight(val title: Int, val hint: Int, val canAsk: Boolean) {
     FILES(R.string.right_files, R.string.right_files_hint, true),
     INPUT(R.string.right_input, R.string.right_input_hint, true),
+    NOTICES(R.string.right_notices, R.string.right_notices_hint, true),
     CAPTURE(R.string.right_capture, R.string.right_capture_hint, false),
 }
 
@@ -352,7 +353,7 @@ private fun DevicePage(state: AdminState, actions: AdminActions, messages: Snack
     var room by rememberSaveable(state.room) { mutableStateOf(state.room) }
     var number by rememberSaveable(state.number) { mutableStateOf(state.number) }
     var teacher by rememberSaveable(state.teacher) { mutableStateOf(state.teacher) }
-    if (!state.teacher) MissingRights(state.missing.filter { it == MissingRight.INPUT }, actions)
+    if (!state.teacher) MissingRights(state.missing.filter { it == MissingRight.INPUT || it == MissingRight.NOTICES }, actions)
     Group {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             OutlinedTextField(room, { room = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.device_room)) }, singleLine = true)

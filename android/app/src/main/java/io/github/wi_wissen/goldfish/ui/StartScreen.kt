@@ -77,6 +77,8 @@ data class StartState(
     val lockMissing: Boolean = false,
     /** The accessibility service was on once and is off now. */
     val helpMissing: Boolean = false,
+    /** Apps may notify, but Guppy does not hear of it. */
+    val noticesMissing: Boolean = false,
     val classroom: Boolean = false,
     /** "Meine Dateien" is set up. */
     val files: Boolean = false,
@@ -119,6 +121,7 @@ fun StartScreen(state: StartState, actions: StartActions) {
             Head(state)
             if (state.lockMissing) Notice(R.string.start_lock_required, R.string.start_lock_set, actions.setLock)
             if (state.helpMissing) Notice(R.string.start_help_missing, R.string.admin_title, actions.admin)
+            if (state.noticesMissing) Notice(R.string.start_notices_missing, R.string.admin_title, actions.admin)
             if (state.lost) LostSign(actions.lostSeen, Modifier.padding(top = 20.dp))
             UnsavedSign(state.unsaved, actions.saveAgain, Modifier.padding(top = 20.dp))
             if (state.classroom) ClassroomButton(actions.classroom)

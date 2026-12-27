@@ -82,10 +82,11 @@ fun DesktopScreen(state: StartState, actions: StartActions, menuOpen: Boolean = 
                 UnsavedSign(state.unsaved, actions.saveAgain)
                 state.bookmarks.take(MAX_BOOKMARKS).forEach { DesktopIcon(it) { actions.openPage(it.id) } }
             }
-            if (state.lockMissing || state.helpMissing) {
+            if (state.lockMissing || state.helpMissing || state.noticesMissing) {
                 Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
                     if (state.lockMissing) Notice(R.string.start_lock_required, R.string.start_lock_set, actions.setLock)
                     if (state.helpMissing) Notice(R.string.start_help_missing, R.string.admin_title, actions.admin)
+                    if (state.noticesMissing) Notice(R.string.start_notices_missing, R.string.admin_title, actions.admin)
                 }
             }
             Taskbar(state, actions, { menu = !menu })

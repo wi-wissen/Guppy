@@ -237,6 +237,8 @@ class ScreenshotTest {
 
     @Test fun desktopHelpMissing() = shot("desktop-help-missing") { DesktopScreen(start.copy(helpMissing = true), StartActions()) }
 
+    @Test fun startNoticesMissing() = shot("start-notices-missing") { StartScreen(start.copy(noticesMissing = true), StartActions()) }
+
     @Test fun startHelpMissing() = shot("start-help-missing") { StartScreen(start.copy(helpMissing = true), StartActions()) }
 
     @Test fun setupNeeded() = shot("setup-needed") { SetupNeededScreen("0.1.0", false) }

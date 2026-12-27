@@ -111,19 +111,22 @@ class AppGraph(
         state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil()
     }
 
-    val switches = GuidedSwitches(state, ::isOn) {
+    val switches = GuidedSwitches(state, ::isOn) { complete ->
         scope.launch {
-            settingsGuard.close()
-            applyKiosk()
-            showHome()
+            if (complete) {
+                settingsGuard.close()
+                applyKiosk()
+            }
+            showHome() // Android's page stays open otherwise
         }
     }
 
     private fun isOn(switch: GuidedSwitch) = when (switch) {
         GuidedSwitch.REMOTE_CONTROL -> GuppyAccessibilityService.instance.value != null
+        GuidedSwitch.NOTIFICATIONS -> NoticeListener.isAccessGranted(context)
     }
 
-    /** Over USB Guppy has the right to switch them on itself. Waits until they run and returns those that do not. */
+    /** Over USB Guppy may switch the first one on itself, the installer the other. Waits until they run and returns those that do not. */
     fun turnOnSwitches(): List<GuidedSwitch> {
         try {
             control.enableAccessibility()
@@ -288,6 +291,7 @@ class AppGraph(
             IntentFilter(Intent.ACTION_SCREEN_ON),
         )
         scope.launch { GuppyAccessibilityService.instance.collect { switches.check() } }
+        scope.launch { NoticeListener.instance.collect { switches.check() } }
         onUnlocked()
         desktop.start()
     }
@@ -378,11 +382,15 @@ class AppGraph(
 
     private var waitingForHelp: Job? = null
 
-    /** An admin is on Android's page for the accessibility service: back to the start screen as soon as it runs. */
-    fun returnWhenHelpIsOn() {
+    /** An admin is on Android's page for one of the services: back to the start screen as soon as it runs. */
+    fun returnWhenOn(switch: GuidedSwitch) {
+        val service = when (switch) {
+            GuidedSwitch.REMOTE_CONTROL -> GuppyAccessibilityService.instance
+            GuidedSwitch.NOTIFICATIONS -> NoticeListener.instance
+        }
         waitingForHelp?.cancel()
         waitingForHelp = scope.launch {
-            withTimeoutOrNull(SettingsGuard.OPEN_MINUTES * 60_000L) { GuppyAccessibilityService.instance.first { it != null } } ?: return@launch
+            withTimeoutOrNull(SettingsGuard.OPEN_MINUTES * 60_000L) { service.first { it != null } } ?: return@launch
             showHome()
         }
     }

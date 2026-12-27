@@ -31,6 +31,8 @@ private val GuidedSwitch.texts
     get() = when (this) {
         GuidedSwitch.REMOTE_CONTROL ->
             SwitchTexts(R.string.switch_remote_control, R.string.switch_remote_control_text, R.string.switch_remote_control_how)
+        GuidedSwitch.NOTIFICATIONS ->
+            SwitchTexts(R.string.switch_notifications, R.string.switch_notifications_text, R.string.switch_notifications_how)
     }
 
 /** The last step of every setup. There is no way past it but the switches, or an admin who gives the setup up. */

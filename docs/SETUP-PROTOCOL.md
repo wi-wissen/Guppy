@@ -64,6 +64,7 @@ There is no shell in this setup, so the app takes the rights itself:
 | --- | --- |
 | `PROJECT_MEDIA`, `MANAGE_EXTERNAL_STORAGE`, `WRITE_SETTINGS` | The device owner sets these app-ops for itself with `AppOpsManager.setMode(String, …)`, reads them back, and does so again at every start and in the device test. Nothing but these three, only for its own package |
 | accessibility service | A person: the app opens Android's list, there "Guppy: remote control", the switch, "Allow". The app comes back by itself. Required, see [Switches](#switches) |
+| access to notifications | A person: the app opens Android's page for it, there "Allow notification access" and "Allow". Required too |
 | `WRITE_SECURE_SETTINGS` | Not available: `setPermissionGrantState` refuses it. Guppy therefore cannot turn its accessibility service on again after somebody has turned it off |
 
 `setMode` is a system API: not in the SDK, but on Google's list of interfaces any app may call (`sdk,system-api` for
@@ -84,16 +85,17 @@ would need 3,400 to 3,800 bytes, and it holds 2,900 (measured; 30 tablets: 1,400
 
 What only a person can switch on is required, on pupil and teacher tablets, over USB as with a QR code. After the finish the
 home screen shows nothing but the page "Almost done" with the missing switch until it is on. Back, home and a restart lead to
-the same page, no kiosk is in force, and Android's settings are open for it. When the last switch is on, the app comes
-back by itself and the start screen appears. "Device setup" with the admin password stays reachable from the page, for the
+the same page, no kiosk is in force, and Android's settings are open for it. After each switch the app comes back by itself, and
+after the last one the start screen appears. "Device setup" with the admin password stays reachable from the page, for the
 Wi-Fi and for removing the management: a tablet whose maker refuses a switch can be given back, not used.
 
 | Name in `missing_switches` | Switch |
 | --- | --- |
 | `remote_control` | accessibility service "Guppy: remote control". Over USB the app switches it on itself |
+| `notifications` | access to notifications. Over USB the installer switches it on before the finish: `cmd notification allow_listener APP/.notices.NoticeListener`. The app cannot do it itself |
 
 This holds only for the setup. If a switch is lost later, the tablet goes on working and says so on the start screen; the
-teacher sees "Remote control off", and "Device setup" leads to the switch. Tablets that were set up before this rule
+teacher sees "Remote control off", and "Device setup" leads to the switch. The start screen names missing notifications only where the school allows an app to notify. Tablets that were set up before this rule
 are not asked. A further switch is one entry in `GuidedSwitch`; every tablet set up from then on asks for it.
 
 ## Status

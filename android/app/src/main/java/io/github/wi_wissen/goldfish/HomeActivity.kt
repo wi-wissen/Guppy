@@ -37,6 +37,8 @@ import io.github.wi_wissen.goldfish.files.settled
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.kiosk.isPinned
+import io.github.wi_wissen.goldfish.notices.NoticeListener
+import io.github.wi_wissen.goldfish.notices.Notices
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
@@ -245,7 +247,7 @@ open class HomeActivity : ComponentActivity() {
     /** The service itself says when it runs, and that brings this page back, see [AppGraph.switches]. */
     private fun openSwitch(switch: GuidedSwitch) {
         graph.settingsGuard.open()
-        startActivity(Intent(switch.page))
+        startActivity(switch.open(this))
     }
 
     private fun openAdmin() = startActivity(Intent(this, AdminActivity::class.java))
@@ -300,6 +302,7 @@ open class HomeActivity : ComponentActivity() {
                 kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
                 lockMissing = teacher && !graph.control.isScreenLockSet,
                 helpMissing = !graph.control.isAccessibilityEnabled(),
+                noticesMissing = Notices.allowedApps(settings).isNotEmpty() && !NoticeListener.isAccessGranted(this@HomeActivity),
                 classroom = graph.teacher.isAvailable,
                 files = graph.files.services.isNotEmpty(),
                 user = graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,
