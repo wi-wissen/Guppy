@@ -112,6 +112,7 @@ shot("teacher-1-no-lock")
 shell("am start -a android.settings.SETTINGS")
 until(lambda: on_top("settings"))
 print("      " + shell("locksettings set-pin 2580").strip())
+time.sleep(3)
 shell("input keyevent HOME")
 
 say("Find the device")

@@ -64,8 +64,12 @@ def wallpaper():
     return shell("md5sum /data/system/users/0/wallpaper_orig 2>/dev/null").split(" ")[0]
 
 
+def loudness(command):
+    return shell(f"cmd media_session volume --stream 3 {command} 2>&1 || media volume --stream 3 {command}")
+
+
 def volume():
-    found = re.search(r"volume is (\d+)", shell("cmd media_session volume --stream 3 --get"))
+    found = re.search(r"volume is (\d+)", loudness("--get"))
     return int(found.group(1)) if found else None
 
 
@@ -75,7 +79,8 @@ def networks():
 
 set_up(FILES, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180), state())
-time.sleep(3)
+check("every step of it worked", state().get("reset_failures") == [], state().get("reset_failures"))
+check("the Wi-Fi of the school is stored", until(lambda: networks() == ["AndroidWifi"], 20), shell("cmd wifi list-networks; cmd wifi status"))
 
 say("What a pupil leaves")
 before = wallpaper(), volume(), networks()
@@ -89,8 +94,8 @@ shell("input keyevent HOME")  # then Chrome writes everything down
 check("Chrome remembers a page", until(lambda: in_browser() > 0, 60))
 hook("wallpaper")
 check("another wallpaper", until(lambda: wallpaper() not in ("", before[0])), wallpaper())
-shell("cmd media_session volume --stream 3 --set 15")
-check("louder", volume() == 15, volume())
+loudness("--set 15")
+check("louder", volume() == 15, loudness("--get"))
 shell("cmd wifi add-network Hotspot open")
 check("a network of their own", "Hotspot" in networks(), networks())
 shell("svc wifi disable")
@@ -117,17 +122,34 @@ density = int(re.findall(r"\d+", shell("wm density"))[-1]) / 160
 shot("pupil-1-note")
 
 
+def overlays():
+    """The windows of the app above everything: left, top, right, bottom."""
+    found = []
+    for block in shell("dumpsys window windows").split("Window #")[1:]:
+        if "ty=ACCESSIBILITY_OVERLAY" in block or "ty=2032" in block:
+            frame = re.search(r"\bm?[fF]rame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", block)
+            if frame:
+                found.append(tuple(map(int, frame.groups())))
+    return found
+
+
 def touch(x, y):
     shell(f"input tap {int(x)} {int(y)}")
     time.sleep(1)
 
 
-touch(screen.width / 2, 26 * density)  # the note, at the top in the middle
+print(f"      {overlays()}")
+if overlays():
+    left, top, right, bottom = overlays()[0]
+    touch((left + right) / 2, (top + bottom) / 2)  # the note
 shot("pupil-2-signs")
-y = 90
-while not teacher.state.get("sign") and y < 260:
-    touch(screen.width / 2, y * density)
-    y += 24
+print(f"      {overlays()}")
+if overlays():
+    left, top, right, bottom = overlays()[0]
+    y = top + 70 * density
+    while not teacher.state.get("sign") and y < bottom:
+        touch((left + right) / 2, y)
+        y += 24 * density
 if check("a touch on the note, then on a sign: the teacher sees it", teacher.state.get("sign"), teacher.state):
     print(f"      {teacher.state['sign']}")
     teacher.send(cmd="clear-sign")
@@ -229,8 +251,10 @@ if check("the window is there", until(orange, 20)):
     check("on the right, and beside it the tablet stays free", left > width * .4 and right > width * .9, (left, right, width))
     shot("pupil-3-window")
     check("the tablet is not locked", not state().get("locked_page"))
+    print(f"      {overlays()}")
     # The cross in the bar above the picture, at its right end.
-    touch(right - 12 * density, 56 * density + 24 * density)
+    window = max(overlays(), key=lambda it: it[2] - it[0], default=(0, 0, 0, 0))
+    touch(window[2] - 24 * density, window[1] + 24 * density)
     if not check("the pupil can close it", teacher.becomes("shown", "", 10), teacher.state):
         shot("pupil-4-window-stays")
         teacher.send(cmd="show", mode="off")

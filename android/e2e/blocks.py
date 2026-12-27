@@ -192,7 +192,7 @@ if has_chrome:
         check("a blocked website is not asked any more", in_force(lambda: not arrives(BLOCKED, 4)) and not arrives(BLOCKED, 8), Web.asked[-6:])
         if find("No thanks"):  # Chrome asks about notifications
             tap("No thanks")
-        check("Chrome says why", any("ERR_BLOCKED" in word or "blocked" in word.lower() for word in said()), said())
+        check("Chrome says why", until(lambda: any("ERR_BLOCKED" in word for word in said()), 10), said())
         shot("blocks-2-webfilter")
         check("another one is", arrives(FREE))
         block("webfilter", True, settings={"mode": "allow", "categories": [], "block": [], "allow": [BLOCKED]})
@@ -225,8 +225,9 @@ now = teacher.state
 check("the tablet says that nothing is blocked", now and not any(now.get(name) for name in ("locked", "internet", "localsend", "storage", "media", "webfilter", "drives")), now)
 check("no lock page", not state().get("locked_page"), state())
 check("LocalSend opens", opens_localsend(), shell("dumpsys activity activities | grep ResumedActivity"))
-rules = shell("dumpsys device_policy")
-check("no rule for USB is left", "no_physical_media" not in rules and "no_usb_file_transfer" not in rules, [line for line in rules.splitlines() if "no_" in line][:20])
+rules = shell("dumpsys user | grep -A40 'Effective restrictions'")
+check("the rules can be read", "no_factory_reset" in rules, rules)
+check("no rule for USB is left", "no_physical_media" not in rules and "no_usb_file_transfer" not in rules, rules)
 check("no VPN is left", "tun0" not in shell("ip -o link show"), shell("ip -o link show"))
 check("no browser pauses", all("suspended=true" not in shell(f"dumpsys package {name} | grep -m1 'suspended='") for name in others))
 if has_chrome:
