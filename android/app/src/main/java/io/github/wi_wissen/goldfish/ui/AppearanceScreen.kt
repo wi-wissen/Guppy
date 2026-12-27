@@ -357,7 +357,7 @@ private fun Cards(items: List<Item>, chosen: Picture, thumbnail: suspend (Pictur
 private fun Card(item: Item, selected: Boolean, modifier: Modifier, thumbnail: suspend (Picture, Boolean) -> ImageBitmap?, choose: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val dark = colors.surface.luminance() < 0.5f
-    val picture by produceState<ImageBitmap?>(null, item.picture, dark) { value = thumbnail(item.picture, dark) }
+    val picture by produceState<ImageBitmap?>(null, item.picture, dark, colors.primaryContainer) { value = thumbnail(item.picture, dark) }
     val corner by animateFloatAsState(if (selected) 32f else 16f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "card")
     val shape = RoundedCornerShape(corner.coerceAtLeast(0f).dp)
     Column(
@@ -407,6 +407,7 @@ private fun Accent.text(): Int = when (this) {
 }
 
 private fun wallpaperName(id: String): Int = when (id) {
+    "tones" -> R.string.wallpaper_tones
     "goldfish" -> R.string.wallpaper_goldfish
     "reef" -> R.string.wallpaper_reef
     "waves" -> R.string.wallpaper_waves

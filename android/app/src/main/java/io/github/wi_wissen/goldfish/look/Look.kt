@@ -11,17 +11,22 @@ import java.io.File
 /** The pictures a person or the school can choose. The files are in assets/wallpapers. */
 object Wallpapers {
     /** Guppy's own collection, drawn by scripts/wallpapers.py. Each has a second file for the dark theme. */
-    val OWN = listOf("goldfish", "reef", "waves", "bubbles", "shapes", "seabed", "lilies", "scales")
+    val OWN = listOf(TONES, "goldfish", "reef", "waves", "bubbles", "shapes", "seabed", "lilies", "scales")
 
     /** The selection of Goldfish OS. Only these ids can stand in `.goldfish.json`. */
     val GOLDFISH = listOf("beach", "mountains-sunset", "elephant", "kitten", "mountains-stars", "flowers", "jellyfish")
     val IDS = (OWN + GOLDFISH).toSet()
-    const val DEFAULT = "goldfish"
+
+    /** No file: [tones] draws it in the colours of the theme. */
+    const val TONES = "tones"
+    const val DEFAULT = TONES
 }
 
 /** A picture for the start screen. */
 sealed interface Picture {
     data class Collection(val id: String) : Picture {
+        val isDrawn get() = id == Wallpapers.TONES
+
         fun asset(dark: Boolean) = "wallpapers/$id${if (dark && id in Wallpapers.OWN) "-dark" else ""}.webp"
     }
 

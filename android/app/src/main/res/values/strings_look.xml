@@ -30,6 +30,7 @@
     <string name="accent_pink">Pink</string>
     <string name="accent_purple">Purple</string>
     <string name="accent_slate">Slate</string>
+    <string name="wallpaper_tones">Tones</string>
     <string name="wallpaper_goldfish">Goldfish</string>
     <string name="wallpaper_reef">Reef</string>
     <string name="wallpaper_waves">Waves</string>
@@ -52,4 +53,7 @@
     <string name="look_percent">%1$d %%</string>
     <string name="look_icons">Icons in this colour</string>
     <string name="look_icons_text">App icons become line drawings. An app without a drawing keeps its own icon.</string>
+    <string name="start_all_apps">All apps</string>
+    <string name="start_nothing_found">Nothing found</string>
+    <string name="start_who_where">%1$s · %2$s</string>
 </resources>

@@ -1,10 +1,13 @@
 package io.github.wi_wissen.goldfish
 
 import android.app.ActivityManager
+import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.os.Build
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
@@ -13,11 +16,11 @@ import io.github.wi_wissen.goldfish.files.SignInAnswer
 import io.github.wi_wissen.goldfish.reset.ResetAttempts
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetState
+import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 
 /** Lets android/e2e/run.sh look inside and do what the classroom will do later. Debug build only. */
 class E2eReceiver : BroadcastReceiver() {
@@ -40,7 +43,14 @@ class E2eReceiver : BroadcastReceiver() {
             "keep_usb" -> prefs(graph.context).edit().putBoolean("keep_usb", true).commit()
             "state" -> return state(graph)
             "open_usb" -> return graph.policies.openUsb().toString() // stays open when the app starts again
+            "last_picture" -> return graph.capture.last?.let { frame -> // in eighths, as screen.py writes down what arrives
+                listOf(1, 4, 7).flatMap { x -> listOf(1, 4, 7).map { y -> x to y } }.joinToString { (x, y) ->
+                    "$x,$y=%06x".format(frame.pixels[frame.height * y / 8 * frame.width + frame.width * x / 8] and 0xffffff)
+                }
+            } ?: "nothing"
             "network" -> return NetworkCheck.run()
+            "wallpaper" -> WallpaperManager.getInstance(graph.context) // as an app of a pupil could
+                .setBitmap(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) })
             "capture" -> return graph.capture.probe().toString()
             "windows" -> return GuppyAccessibilityService.instance.value?.run {
                 val all = windowsOnAllDisplays
@@ -50,6 +60,7 @@ class E2eReceiver : BroadcastReceiver() {
             }
             "display_pixel" -> return GuppyAccessibilityService.instance.value?.takePicture(intent.getIntExtra("display", 0))
                 ?.let { "%08x".format(it.pixels[it.height / 2 * it.width + it.width / 8]) }
+            "desktop" -> graph.desktop.choose(intent.getBooleanExtra("on", true)) // an emulator has a keyboard
             "memory" -> { // in MB, after a cleanup of its own
                 repeat(2) {
                     Runtime.getRuntime().gc()
@@ -123,6 +134,8 @@ class E2eReceiver : BroadcastReceiver() {
             .put("recorded", graph.capture.received)
             .put("sent", E2eFieldActivity.sent)
             .put("clicks", E2eFieldActivity.clicks)
+            .put("holds", E2eFieldActivity.holds)
+            .put("swiped", E2eFieldActivity.swiped)
             .put("shown_pixel", graph.pupil.service.value?.shown?.value?.frame?.let { "%08x".format(it.pixels[it.pixels.size / 2]) })
             .put("usb", prefs(graph.context).getString("usb_evidence", ""))
             .toString()

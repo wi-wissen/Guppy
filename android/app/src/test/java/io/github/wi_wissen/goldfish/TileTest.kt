@@ -52,9 +52,12 @@ class TileTest {
         apps = samples.tiles + samples.oldTiles, bookmarks = samples.pages, backdrop = backdrop, first = 2,
     )
 
-    private fun Bitmap.mask(): List<Boolean> = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }.map { pixel ->
-        listOf(16, 8, 0).sumOf { abs((pixel shr it and 0xff) - (magenta shr it and 0xff)) } > 150
-    }
+    /** Null: whatever stands in the corner. */
+    private var ground: Int? = magenta
+
+    private fun Bitmap.mask(): List<Boolean> = (ground ?: getPixel(0, 0)).let { magenta -> IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }.map { pixel ->
+        listOf(16, 8, 0).sumOf { abs((pixel shr it and 0xff) - (magenta shr it and 0xff)) } > if (ground == null) 6 else 150
+    } }
 
     /** How many places are filled although they should not be, or the other way round. The edge itself is soft. */
     private fun wrong(picture: Bitmap): Int {
@@ -68,12 +71,13 @@ class TileTest {
         return picture.mask().withIndex().count { (at, filled) -> if (filled) !outer[at] else inner[at] }
     }
 
-    private fun compareAll(count: Int) {
+    private fun compareAll(count: Int, ground: Int? = magenta) {
+        this.ground = ground
         compose.waitForIdle()
         val icons = compose.onAllNodesWithTag(ICON, useUnmergedTree = true)
         val pictures = icons.fetchSemanticsNodes().indices.map { icons[it].captureToImage().asAndroidBitmap() }
         assertEquals("all of them are there", count, pictures.size)
-        pictures.forEachIndexed { at, picture -> assertTrue("icon $at: ${wrong(picture)} places differ", wrong(picture) <= picture.width / 10) }
+        pictures.forEachIndexed { at, picture -> assertTrue("icon $at: ${wrong(picture)} places differ", wrong(picture) <= picture.width / if (ground == null) 3 else 10) }
         assertEquals("one size", 1, pictures.map { it.width }.distinct().size)
     }
 
@@ -99,6 +103,16 @@ class TileTest {
     fun `the pages on the desktop`() {
         compose.setContent { GuppyTheme { DesktopScreen(everything.copy(apps = emptyList(), files = false, classroom = false), StartActions()) } }
         compareAll(everything.bookmarks.size)
+    }
+
+    /** Its places are more than fit without scrolling, so a few of each kind. */
+    @Test
+    fun `all apps`() {
+        val some = everything.copy(backdrop = null)
+        compose.setContent { GuppyTheme(true) { StartScreen(some, StartActions(), allAppsOpen = true) } } // dark: a white icon stands out
+        val home = some.apps.size + some.bookmarks.size + 3
+        // Here the surface of the page is around the icons.
+        compareAll(home * 2, ground = null)
     }
 
     /** The test itself: it would have seen the circles. */

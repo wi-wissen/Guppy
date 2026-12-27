@@ -63,6 +63,13 @@ enum class SettingsSection(val title: Int, val icon: Int) {
     RESET(R.string.start_reset, R.drawable.ic_reset),
     ABOUT(R.string.settings_about, R.drawable.ic_info),
     ADMIN(R.string.admin_title, R.drawable.ic_admin),
+    ;
+
+    fun isThere(files: Boolean, desktop: Boolean) = when (this) {
+        ACCOUNT -> files
+        DESKTOP -> desktop
+        else -> true
+    }
 }
 
 data class SettingsState(
@@ -98,7 +105,7 @@ fun SettingsScreen(
     start: SettingsSection? = null,
     look: @Composable () -> Unit,
 ) {
-    var chosen by rememberSaveable { mutableStateOf(start) }
+    var chosen by rememberSaveable(start) { mutableStateOf(start) }
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
         val wide = maxWidth >= 840.dp
         val open = chosen ?: SettingsSection.LOOK.takeIf { wide }

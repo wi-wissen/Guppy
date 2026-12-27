@@ -111,7 +111,7 @@ public class ScreenShow internal constructor(
                     val stalled = current.pump()
                     if (stalled.isNotEmpty()) classroom.post { carriers.values.filter { it.receiver in stalled }.forEach { it.connection?.close() } }
                     if (state.value.receivers != current.count) classroom.post(::publish)
-                } catch (error: Exception) {
+                } catch (error: Throwable) { // the timer would swallow it, and the picture would stand still
                     org.slf4j.LoggerFactory.getLogger(ScreenShow::class.java).warn("show", error)
                 }
             }, 0, PUMP_MILLIS, java.util.concurrent.TimeUnit.MILLISECONDS)

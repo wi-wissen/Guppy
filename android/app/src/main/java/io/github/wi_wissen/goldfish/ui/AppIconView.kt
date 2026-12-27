@@ -52,8 +52,11 @@ fun AppIconView(tile: StartTile, themed: Boolean, modifier: Modifier) {
     val mark = tile.mark
     val shaped = modifier.testTag(ICON)
     when {
-        tile.symbol != null -> BoxWithConstraints(shaped.background(MaterialTheme.colorScheme.primaryContainer, IconShape), contentAlignment = Alignment.Center) {
-            Icon(painterResource(tile.symbol), null, Modifier.size(maxWidth / 2), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+        tile.symbol != null -> {
+            val ground = if (themed) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary
+            BoxWithConstraints(shaped.background(ground, IconShape), contentAlignment = Alignment.Center) {
+                Icon(painterResource(tile.symbol), null, Modifier.size(maxWidth / 2), tint = if (themed) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimary)
+            }
         }
         themed && mark != null -> Box(shaped.background(MaterialTheme.colorScheme.primaryContainer, IconShape)) {
             Image(mark, null, Modifier.fillMaxSize(), colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimaryContainer))
