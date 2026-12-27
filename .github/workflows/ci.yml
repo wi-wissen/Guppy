@@ -20,7 +20,7 @@ on:
       # Before a merge: the tests the change concerns and those that were red lately.
       tests:
         description: >-
-          Or only these several times, the others once: rules, lessons, setups (all three: emulator), pupil, blocks, tap, teacher, finding, school_apps, notices, websites.
+          Or only these several times, the others once: rules, lessons, setups (all three: emulator), pupil, blocks, tap, arrange, teacher, finding, school_apps, notices, websites.
           Name what the change concerns and what was red lately
         type: string
         default: ""
@@ -607,7 +607,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
-        test: [blocks, pupil, notices, tap]
+        test: [blocks, pupil, notices, tap, arrange]
         try: ${{ fromJSON(needs.parts.outputs.try_pupil) }}
         exclude: ${{ fromJSON(needs.parts.outputs.pupil_leaves_out) }}
     env:
@@ -785,6 +785,7 @@ jobs:
           script: |
             npm --prefix web run test:emulator
             npm --prefix web run test:setup
+            npm --prefix web run test:arrange
 
   # android/e2e/school_apps.py: apps from the cache and the school server of goldfish-os, on an emulator of its own.
   school-apps:
