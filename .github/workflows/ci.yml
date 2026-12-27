@@ -22,9 +22,10 @@ permissions:
   contents: read
 
 concurrency:
-  # Only a pull request replaces its older run. Every commit on main has a group of its own: within a group GitHub
-  # keeps one waiting run and cancels the others, so a commit could stay untested.
-  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  # A pull request replaces its older run. On main the run under way ends, and of those that wait only the newest stays:
+  # every pull request had its full run against main before, and the night runs everything. So a commit on main can stay
+  # without a run of its own; if main is red, the merges since the last green run are tried one by one, by hand.
+  group: ci-${{ github.event.pull_request.number || (github.event_name == 'push' && 'main') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -174,7 +175,8 @@ jobs:
           path: android/server/build/reports/tests
           retention-days: 7
 
-  # What this run needs. GitHub runs 20 jobs at a time for all of us, and one run with every emulator takes most of them.
+  # What this run needs. GitHub runs 40 jobs at a time for all repositories of the owner (measured on
+  # 2026-12-27), and one run with every emulator takes half of them.
   #   app   the app and the installer can have changed: not for documentation only
   #   e2e   the app itself can have changed: not for the website only
   #   apis  a draft is tried on the newest Android only; before a merge, "ready for review" tries both
