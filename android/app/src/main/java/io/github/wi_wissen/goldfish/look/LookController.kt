@@ -323,11 +323,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         }
     }
 
-    /** The reset: the choice of a guest ends, a teacher tablet keeps its own. */
-    fun forget() {
-        if (graph.config.settings()?.device?.role != DeviceRole.TEACHER) forgetAll()
-    }
-
+    /** The reset, on every tablet: a teacher tablet is shared too. */
     fun forgetAll() {
         synchronized(this) {
             saving?.cancel()

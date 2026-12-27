@@ -68,6 +68,7 @@ import io.github.wi_wissen.goldfish.ui.AdminState
 import io.github.wi_wissen.goldfish.ui.AppRow
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
+import io.github.wi_wissen.goldfish.ui.CutOffScreen
 import io.github.wi_wissen.goldfish.ui.DesktopScreen
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.KioskChoice
@@ -236,6 +237,10 @@ class ScreenshotTest {
     @Test fun startWaiting() = shot("start-unsaved-waiting") { StartScreen(start.copy(unsaved = Unsaved(waiting = 3)).here(), StartActions()) }
 
     @Test fun startLost() = shot("start-unsaved-lost") { StartScreen(start.copy(lost = true, user = null).here(), StartActions()) }
+
+    @Test fun startCutOff() = shot("start-cut-off") { StartScreen(start.copy(cutOff = true, user = null).here(), StartActions()) }
+
+    @Test fun cutOff() = shot("cut-off") { CutOffScreen({}, {}) }
 
     @Test fun desktopUnsaved() = shot("desktop-unsaved") { DesktopScreen(desktop.copy(unsaved = refused).here(), StartActions()) }
 

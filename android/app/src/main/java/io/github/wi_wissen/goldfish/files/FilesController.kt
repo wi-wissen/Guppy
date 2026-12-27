@@ -91,15 +91,30 @@ class FilesController(
 
     val isLocked: Boolean get() = Block.DRIVES in graph.blocks.active.value
 
+    private val cutOffNow = MutableStateFlow(false)
+
+    /** Somebody is no longer signed in without having wanted it: this app died, or a teacher locked the drives. */
+    val cutOff: StateFlow<Boolean> = cutOffNow.asStateFlow()
+
     init {
         uploads.clearLeftovers(graph.bootCount())
+        cutOffNow.value = graph.state.hasOwner
         graph.scope.launch {
-            graph.blocks.active.collect { if (Block.DRIVES in it) endAndTell() }
+            graph.blocks.active.collect {
+                if (Block.DRIVES !in it) return@collect
+                if (current.value != null) cutOffNow.value = true
+                endAndTell()
+            }
         }
     }
 
     /** The array is overwritten. */
     suspend fun signIn(service: FilesService, user: String, password: CharArray): SignInAnswer = attempt(password) {
+        if (graph.state.hasOwner && !graph.state.isOwner(person(user))) {
+            // What the person before has left in the apps is not for this one.
+            graph.reset.start()
+            return@attempt SignInAnswer.Refused(R.string.files_other_person)
+        }
         end()
         val ticket = synchronized(lock) { endings }
         val drives = service.drives
@@ -148,6 +163,7 @@ class FilesController(
         } catch (e: DriveException) {
             // Without the drives a teacher can still lead the room.
             stays = graph.server.teacherPass.value != null
+            if (stays) graph.state.setOwner(person(user))
             if (stays) return SignInAnswer.Refused(R.string.signed_in_without_drives, context.getString(e.problem.text()))
             throw e
         } finally {
@@ -155,6 +171,9 @@ class FilesController(
             if (!stays || isOver(ticket)) graph.server.endSession()
         }
     }
+
+    /** The same person, however they type the name: "SCHULE\\Mia", "mia@schule" or "mia". */
+    private fun person(typed: String) = typed.trim().substringAfterLast('\\').substringBefore('@').lowercase()
 
     /** Everything was ended since the sign-in began. */
     private fun isOver(ticket: Int) = synchronized(lock) { ticket != endings || graph.reset.status.value !is ResetState.Idle }
@@ -242,6 +261,8 @@ class FilesController(
             uploads.awaitSent(waitMs)
         }
         endAndTell()
+        cutOffNow.value = false // the next person has never been signed in
+        graph.state.setOwner(null)
     }
 
     /** The next start screen says it if files were lost. */
@@ -279,6 +300,10 @@ class FilesController(
 
     private fun change(next: DriveSession?) {
         current.value = next
+        if (next != null) {
+            graph.state.setOwner(person(next.user))
+            cutOffNow.value = false
+        }
         // The file dialogs of Android show the new drives, or none.
         context.contentResolver.notifyChange(DocumentsContract.buildRootsUri(DriveDocumentsProvider.AUTHORITY), null)
         graph.pupil.service.value?.setUser(next?.user.orEmpty())

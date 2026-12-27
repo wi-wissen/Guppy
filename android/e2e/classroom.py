@@ -455,8 +455,12 @@ def crash_while_blocked():
         adb("kill-server")
         until(again, 60)
     adb("forward", "tcp:47100", "tcp:47100")
-    time.sleep(12)  # it closes USB debugging, and the test opens it again
-    until(again, 60)
+
+    def opened():
+        """It closes USB debugging when it starts, and the test build opens it again."""
+        return again() and bool(re.search(r'"usb_opened":[1-9]', shell(f"am broadcast -n {APP}/.E2eReceiver --es do state")))
+
+    until(opened, 60)
     adb("root")
     time.sleep(3)
     adb("wait-for-device")

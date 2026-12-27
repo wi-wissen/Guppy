@@ -69,7 +69,6 @@ class ResetTest {
     @Test
     fun `every start is handled once`() = runTest {
         state.finished = true
-        state.resetsAtBoot = true
         var runs = 0
         val gate = CompletableDeferred<Unit>()
         val controller = ResetController(
@@ -100,11 +99,44 @@ class ResetTest {
     }
 
     @Test
-    fun `teacher tablets and tablets without setup are not emptied`() = runTest {
-        val controller = ResetController(this, state, ResetRunner(emptyList()), { boot })
-        assertFalse(controller.isBootResetDue())
+    fun `a tablet without setup is not emptied, one on which somebody was signing out is`() = runTest {
+        var runs = 0
+        val runner = ResetRunner(listOf(ResetStep(ResetStepId.APPS, 60_000) { runs++; emptyList() }))
+        fun again() = ResetController(this, state, runner, { boot })
+        assertFalse(again().isBootResetDue())
         state.finished = true
-        assertFalse(controller.isBootResetDue())
+        state.lastResetBoot = boot
+        again().ensureBootReset()
+        advanceUntilIdle()
+        assertEquals(0, runs)
+
+        val controller = again()
+        controller.announce()
+        controller.withdraw() // "Abbrechen"
+        controller.ensureBootReset()
+        advanceUntilIdle()
+        assertEquals(0, runs)
+
+        controller.announce()
+        again().ensureBootReset() // the app has died before the reset began
+        advanceUntilIdle()
+        assertEquals(1, runs)
+        assertFalse(again().isBootResetDue())
+    }
+
+    @Test
+    fun `the update does not empty a teacher tablet that is in use`() {
+        val prefs = ApplicationProvider.getApplicationContext<Context>().createDeviceProtectedStorageContext().getSharedPreferences("state", Context.MODE_PRIVATE)
+        state.finished = true
+        prefs.edit().putBoolean("resets_at_boot", false).commit()
+        state.takeOver(boot)
+        assertEquals(boot, state.lastResetBoot)
+        state.takeOver(boot + 1)
+        assertEquals("only once, from then on it is emptied like every other", boot, state.lastResetBoot)
+        state.lastResetBoot = -1
+        prefs.edit().putBoolean("resets_at_boot", true).commit()
+        state.takeOver(boot)
+        assertEquals("a pupil tablet has always been emptied", -1, state.lastResetBoot)
     }
 
     /** A process that dies in its reset, or a tablet that is switched off. */
@@ -124,7 +156,6 @@ class ResetTest {
     @Test
     fun `switching off in the middle never opens the tablet`() = runTest {
         state.finished = true
-        state.resetsAtBoot = true
         repeat(5) {
             interrupted()
             boot++
@@ -142,7 +173,6 @@ class ResetTest {
     @Test
     fun `after three crashes in one boot the tablet stays closed until a reset works`() = runTest {
         state.finished = true
-        state.resetsAtBoot = true
         repeat(ResetController.MAX_ATTEMPTS) { interrupted() }
         var runs = 0
         fun controller() =
@@ -173,7 +203,6 @@ class ResetTest {
     @Test
     fun `a tablet that is no longer managed is not closed`() = runTest {
         state.finished = true
-        state.resetsAtBoot = true
         repeat(ResetController.MAX_ATTEMPTS) { interrupted() }
         val controller = ResetController(this, state, ResetRunner(emptyList()), { boot })
         controller.ensureBootReset()
@@ -185,7 +214,6 @@ class ResetTest {
     @Test
     fun `files that stay keep the tablet closed, an app that stays does not`() = runTest {
         state.finished = true
-        state.resetsAtBoot = true
         var left = listOf("2 files")
         val steps = listOf(ResetStep(ResetStepId.APPS, 1) { listOf("org.example.one") }, ResetStep(ResetStepId.STORAGE, 1) { left })
         val controller = ResetController(this, state, ResetRunner(steps), { boot })
