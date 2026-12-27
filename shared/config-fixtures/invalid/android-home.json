@@ -9,7 +9,7 @@
       "https://example-secret:x@anton.app/",
       7
     ],
-    "grid": [
+    "pages": [[
       "org.example.a",
       "https://ANTON.app:443/",
       "ftp://anton.app/",
@@ -20,7 +20,7 @@
       { "folder": "Ein Name, der für ein Icon viel zu lang ist", "items": "org.example.e" },
       { "folder": "Zwei\nZeilen", "items": ["org.example.b"] },
       ["org.example.f"]
-    ],
+    ]],
     "all_apps": "no",
     "rows": 2
   }

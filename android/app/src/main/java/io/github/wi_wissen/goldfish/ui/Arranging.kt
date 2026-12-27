@@ -23,7 +23,7 @@ internal val HomeEntry.piece: Piece
         is HomeEntry.Folder -> Piece(name, isFolder = true)
     }
 
-internal fun HomeLayout.folder(name: String): HomeEntry.Folder? = grid.filterIsInstance<HomeEntry.Folder>().find { it.name.equals(name, ignoreCase = true) }
+internal fun HomeLayout.folder(name: String): HomeEntry.Folder? = entries.filterIsInstance<HomeEntry.Folder>().find { it.name.equals(name, ignoreCase = true) }
 
 /** The pieces of a list, also those that this tablet does not have. */
 internal fun HomeLayout.pieces(list: HomeList): List<Piece> = when (list) {
@@ -127,5 +127,5 @@ internal fun beginning(apps: List<StartTile>, first: Int, pages: List<StartTile>
     val own = apps.take(first)
     val dock = (own.ifEmpty { apps.filter { it.id == browser } } + apps).distinctBy { it.id }.take(DOCK_APPS)
     val grid = own + (apps.drop(first) + pages).sortedWith { a, b -> collator.compare(a.label, b.label) }
-    return HomeLayout(dock.map { it.id }, (grid - dock.toSet()).map { HomeEntry.Item(it.id) })
+    return HomeLayout(dock.map { it.id }, listOf((grid - dock.toSet()).map { HomeEntry.Item(it.id) }).filter { it.isNotEmpty() })
 }

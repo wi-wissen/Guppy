@@ -68,10 +68,10 @@ class HomeProviderTest {
     fun `an app that is not here is named beside it`() {
         graph.policies.openUsb()
         val page = "https://moodle.example.org/"
-        graph.config.arrange(Arranged.IN_FORCE, HomeLayout(listOf("org.example.gone"), listOf(HomeEntry.Folder("A", listOf("org.example.here", "org.example.other")), HomeEntry.Item(page), HomeEntry.Item(app.packageName))))
+        graph.config.arrange(Arranged.IN_FORCE, HomeLayout(listOf("org.example.gone"), listOf(listOf(HomeEntry.Folder("A", listOf("org.example.here", "org.example.other")), HomeEntry.Item(page), HomeEntry.Item(app.packageName)))))
         val file = JSONObject(read())
         assertEquals("[]", file.getJSONObject("home").getJSONArray("dock").toString())
-        assertEquals("""[{"folder":"A","items":["org.example.here"]},"$page"]""", file.getJSONObject("home").getJSONArray("grid").toString().replace("\\/", "/"))
+        assertEquals("""[[{"folder":"A","items":["org.example.here"]},"$page"]]""", file.getJSONObject("home").getJSONArray("pages").toString().replace("\\/", "/"))
         assertEquals(listOf("org.example.here"), file.getJSONObject("names").keys().asSequence().toList())
         assertEquals("""["org.example.gone","org.example.other"]""", file.getJSONArray("not_installed").toString())
     }

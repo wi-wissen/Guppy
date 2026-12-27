@@ -135,7 +135,7 @@ class Arranger(
         firstRoom = first.coerceAtLeast(1)
         this.room = room.coerceAtLeast(1)
         val pages = layout.onScreen(this.room, firstRoom, ::isHere).filter { it.isNotEmpty() }
-        if (pages != layout.pages) layout = layout.copy(pages = pages, hasPages = layout.hasPages || pages.size > 1)
+        if (pages != layout.pages) layout = layout.copy(pages = pages)
     }
 
     internal fun change(next: HomeLayout?): Boolean {

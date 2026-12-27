@@ -23,8 +23,8 @@ private fun <T> List<T>.with(entry: T, at: Int): List<T> = toMutableList().apply
 /** Where [item] stands, and at which place of the list. */
 public fun HomeLayout.find(item: String): Pair<HomeList, Int>? {
     dock.indexOfFirst { same(it, item) }.let { if (it >= 0) return HomeList.Dock to it }
-    pages.forEachIndexed { page, entries ->
-        entries.forEachIndexed { at, entry ->
+    pages.forEachIndexed { page, there ->
+        there.forEachIndexed { at, entry ->
             if (entry.isItem(item)) return HomeList.Page(page) to at
             if (entry is HomeEntry.Folder) entry.items.indexOfFirst { same(it, item) }.let { if (it >= 0) return HomeList.Folder(entry.name) to it }
         }
@@ -32,11 +32,11 @@ public fun HomeLayout.find(item: String): Pair<HomeList, Int>? {
     return null
 }
 
-/** Without empty pages, and only as pages if there is more than the one that a list is too. */
+/** Without empty pages. */
 private fun HomeLayout.on(pages: List<List<HomeEntry>>): HomeLayout? {
     val filled = pages.filter { it.isNotEmpty() }
-    if (filled.size > MAX_PAGES || filled.sumOf { it.size } > MAX_GRID) return null
-    return copy(pages = filled, hasPages = filled.isNotEmpty() && (hasPages || filled.size > 1))
+    if (filled.size > MAX_PAGES || filled.sumOf { it.size } > MAX_ENTRIES) return null
+    return copy(pages = filled)
 }
 
 private fun HomeLayout.change(change: (HomeEntry) -> List<HomeEntry>) = pages.map { it.flatMap(change) }
@@ -54,7 +54,7 @@ private fun HomeLayout.taken(item: String): HomeLayout = copy(
 
 private fun HomeLayout.putOn(page: Int, entry: HomeEntry, at: Int): HomeLayout? {
     if (page !in 0..pages.size) return null
-    return on(if (page == pages.size) pages + listOf(listOf(entry)) else pages.mapIndexed { here, entries -> if (here == page) entries.with(entry, at) else entries })
+    return on(if (page == pages.size) pages + listOf(listOf(entry)) else pages.mapIndexed { here, there -> if (here == page) there.with(entry, at) else there })
 }
 
 /** Takes [item] off the start screen. A folder or a page that is empty then goes with it. */
@@ -63,13 +63,13 @@ public fun HomeLayout.without(item: String): HomeLayout = taken(item).let { it.o
 /** Moves [item], or adds it if it is new. [at] counts without the item itself; more than there are is the end. */
 public fun HomeLayout.place(item: String, list: HomeList, at: Int = Int.MAX_VALUE): HomeLayout? {
     // In a folder that has nothing else it already stands, and taking it out would end the folder.
-    if (list is HomeList.Folder && grid.any { it.isFolder(list.name) && (it as HomeEntry.Folder).items.all { one -> same(one, item) } }) return this
+    if (list is HomeList.Folder && entries.any { it.isFolder(list.name) && (it as HomeEntry.Folder).items.all { one -> same(one, item) } }) return this
     val rest = taken(item)
     return when (list) {
         HomeList.Dock -> if (rest.dock.size < MAX_DOCK) rest.copy(dock = rest.dock.with(item, at)).let { it.on(it.pages) } else null
         is HomeList.Page -> rest.putOn(list.at, HomeEntry.Item(item), at)
         is HomeList.Folder -> {
-            val folder = rest.grid.find { it.isFolder(list.name) } as HomeEntry.Folder? ?: return null
+            val folder = rest.entries.find { it.isFolder(list.name) } as HomeEntry.Folder? ?: return null
             if (folder.items.size >= MAX_ITEMS) return null
             rest.on(rest.change { listOf(if (it === folder) folder.copy(items = folder.items.with(item, at)) else it) })
         }
@@ -78,20 +78,20 @@ public fun HomeLayout.place(item: String, list: HomeList, at: Int = Int.MAX_VALU
 
 /** Moves a folder on the pages. [at] counts without the folder itself. */
 public fun HomeLayout.placeFolder(name: String, page: Int, at: Int): HomeLayout? {
-    val folder = grid.find { it.isFolder(name) } ?: return null
+    val folder = entries.find { it.isFolder(name) } ?: return null
     return copy(pages = change { if (it === folder) emptyList() else listOf(it) }).putOn(page, folder, at)
 }
 
 /** Puts [item] onto [onto], which stands on the pages: both in a new folder there, called [name] or with a number behind it. */
 public fun HomeLayout.combine(item: String, onto: String, name: String): HomeLayout? {
-    if (same(item, onto) || grid.none { it.isItem(onto) }) return null
+    if (same(item, onto) || entries.none { it.isItem(onto) }) return null
     val rest = taken(item)
     return rest.on(rest.change { listOf(if (it.isItem(onto)) HomeEntry.Folder(rest.freeName(name), listOf((it as HomeEntry.Item).item, item)) else it) })
 }
 
 /** A new folder with [item] alone: at its place on the pages, otherwise at the end of the last page. */
 public fun HomeLayout.newFolder(item: String, name: String): HomeLayout? {
-    if (grid.any { it.isItem(item) }) return on(change { listOf(if (it.isItem(item)) HomeEntry.Folder(freeName(name), listOf(item)) else it) })
+    if (entries.any { it.isItem(item) }) return on(change { listOf(if (it.isItem(item)) HomeEntry.Folder(freeName(name), listOf(item)) else it) })
     val rest = without(item)
     return rest.putOn((rest.pages.size - 1).coerceAtLeast(0), HomeEntry.Folder(rest.freeName(name), listOf(item)), Int.MAX_VALUE)
 }
@@ -100,13 +100,13 @@ public fun HomeLayout.newFolder(item: String, name: String): HomeLayout? {
 public fun HomeLayout.renameFolder(old: String, new: String): HomeLayout? {
     val name = new.pyStrip()
     if (name.isEmpty() || name.length > MAX_NAME || name.any(Char::isISOControl)) return null
-    if (grid.none { it.isFolder(old) } || grid.any { it.isFolder(name) && !it.isFolder(old) }) return null
+    if (entries.none { it.isFolder(old) } || entries.any { it.isFolder(name) && !it.isFolder(old) }) return null
     return on(change { listOf(if (it.isFolder(old)) (it as HomeEntry.Folder).copy(name = name) else it) })
 }
 
 /** What is in the folder takes its place. */
 public fun HomeLayout.dissolve(name: String): HomeLayout? {
-    val folder = grid.find { it.isFolder(name) } as HomeEntry.Folder? ?: return null
+    val folder = entries.find { it.isFolder(name) } as HomeEntry.Folder? ?: return null
     return on(change { if (it === folder) folder.items.map(HomeEntry::Item) else listOf(it) })
 }
 
@@ -136,4 +136,4 @@ public fun HomeLayout.onScreen(room: Int, first: Int = room, counts: (HomeEntry)
 }
 
 private fun HomeLayout.freeName(name: String): String =
-    generateSequence(1) { it + 1 }.map { if (it == 1) name else "$name $it" }.first { free -> grid.none { it.isFolder(free) } }
+    generateSequence(1) { it + 1 }.map { if (it == 1) name else "$name $it" }.first { free -> entries.none { it.isFolder(free) } }

@@ -79,7 +79,7 @@ class StoreTest {
         fun android(home: String) = """{"version": 1, "apps": [{"package": "a.b", "source": "fdroid"}]$home}"""
         fun home() = ConfigStore(folder.root.resolve("config"), testBox()).settings()!!.android.home
         val school = HomeLayout(listOf("a.b"))
-        val own = HomeLayout(emptyList(), listOf(HomeEntry.Folder("Übung \"7b\"", listOf("c.d", "https://example.org/")), HomeEntry.Item("a.b")), allApps = false)
+        val own = HomeLayout(emptyList(), listOf(listOf(HomeEntry.Folder("Übung \"7b\"", listOf("c.d", "https://example.org/")), HomeEntry.Item("a.b"))), allApps = false)
         store.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to android(""", "home": {"dock": ["a.b"]}"""))
         assertEquals(school, store.settings()!!.android.home)
 

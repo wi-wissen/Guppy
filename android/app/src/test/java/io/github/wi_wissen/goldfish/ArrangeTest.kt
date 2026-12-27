@@ -75,7 +75,6 @@ class ArrangeTest {
             listOf(item("Kiwix"), HomeEntry.Item("org.example.gone"), HomeEntry.Folder("Mathe", listOf(id("phyphox"), id("AnkiDroid"))), item("Wikipedia"), item("LernSax")),
             listOf(item("Old round"), item("Old square")),
         ),
-        allApps = true, hasPages = true,
     )
     private var now: HomeLayout = begun
     private var end: String? = null
@@ -304,7 +303,7 @@ class ArrangeTest {
     @Test
     fun `the pages are as high as without arranging`() {
         // Seven of them: more than a row.
-        val many = HomeLayout(grid = apps.drop(1).map { HomeEntry.Item(it.id) })
+        val many = HomeLayout(pages = listOf(apps.drop(1).map { HomeEntry.Item(it.id) }))
         show(many)
         val here = apps.drop(1).associate { it.label to place(it.label) }
         arranger.let { assertEquals(many.items, it.layout.items) }
@@ -325,7 +324,7 @@ class ArrangeTest {
 
     @Test
     fun `what is seen keeps its numbers until the finger lets go`() {
-        val home = HomeLayout(listOf("d.d"), listOf(listOf(HomeEntry.Item("a.a")), listOf(HomeEntry.Item("b.b"), HomeEntry.Item("c.c"))), allApps = true, hasPages = true)
+        val home = HomeLayout(listOf("d.d"), listOf(listOf(HomeEntry.Item("a.a")), listOf(HomeEntry.Item("b.b"), HomeEntry.Item("c.c"))), allApps = true)
         val a = Piece("a.a")
         val to = Drop.Into(HomeList.Page(1), Piece("c.c"))
         assertEquals(listOf(0, 3), home.preview(a, to).pages.map { it.size })
@@ -341,7 +340,7 @@ class ArrangeTest {
         val (a, b, c, d, e) = samples.tiles // LocalSend, Kiwix, phyphox, AnkiDroid, VLC
         val home = beginning(listOf(a, b, d, c, e), first = 1, samples.pages, browser = e.id)
         assertEquals(listOf(a.id, b.id, d.id), home.dock)
-        assertEquals("the rest by name, with the pages", listOf(samples.pages[1].id, c.id, samples.pages[0].id, e.id), home.grid.map { (it as HomeEntry.Item).item })
+        assertEquals("the rest by name, with the pages", listOf(samples.pages[1].id, c.id, samples.pages[0].id, e.id), home.entries.map { (it as HomeEntry.Item).item })
         assertEquals("without an app of the school the browser stands first", listOf(e.id, a.id, b.id), beginning(listOf(a, b, c, e), 0, emptyList(), e.id).dock)
     }
 

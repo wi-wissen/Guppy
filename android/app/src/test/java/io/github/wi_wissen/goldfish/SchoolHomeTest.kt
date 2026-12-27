@@ -16,7 +16,7 @@ class SchoolHomeTest {
     private val state = LocalState(ApplicationProvider.getApplicationContext<Context>())
     private val device = FakeDevice()
     private var offered = listOf("a.dock", "a.folder", "a.game", "a.chat", "a.browser")
-    private var layout: HomeLayout? = HomeLayout(listOf("a.dock"), listOf(HomeEntry.Folder("Mathe", listOf("a.folder"))), allApps = false)
+    private var layout: HomeLayout? = HomeLayout(listOf("a.dock"), listOf(listOf(HomeEntry.Folder("Mathe", listOf("a.folder")))), allApps = false)
     private var kiosk = emptySet<String>()
     private var blocked = emptySet<String>()
     private val home = SchoolHome(device, state, { layout }, { offered }, { listOf("a.browser") }, { kiosk }, { blocked })
@@ -35,7 +35,7 @@ class SchoolHomeTest {
 
     @Test
     fun `a website brings its browser`() {
-        layout = HomeLayout(grid = listOf(HomeEntry.Item("https://anton.app")), allApps = false)
+        layout = HomeLayout(pages = listOf(listOf(HomeEntry.Item("https://anton.app"))), allApps = false)
         home.apply()
         assertEquals(setOf("a.dock", "a.folder", "a.game", "a.chat"), device.suspended)
     }
