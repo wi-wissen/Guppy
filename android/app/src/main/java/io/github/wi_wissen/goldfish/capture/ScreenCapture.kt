@@ -63,7 +63,13 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
     @Volatile
     private var last: Frame? = null
 
+    /** How many pictures Android has sent since the app started, to tell on which side a still picture hangs. */
+    @Volatile
+    internal var received = 0
+        private set
+
     internal fun deliver(frame: Frame) {
+        received++
         last = frame
         changes.tryEmit(Unit)
         val now = System.nanoTime() / 1_000_000

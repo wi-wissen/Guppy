@@ -53,7 +53,6 @@ top() { sh_ dumpsys activity activities | grep -E 'topResumedActivity|mResumedAc
 until_() { local end=$((SECONDS + $1)); shift; while ! "$@"; do [ $SECONDS -lt $end ] || return 1; sleep 2; done; }
 
 on_top() { top | grep -q "$1"; }
-has_focus() { sh_ dumpsys window | grep -E "mCurrentFocus=.*$1" >/dev/null; }
 answers() { [ -n "$(state)" ]; }
 reset_done() {
     local s; s=$(state)
@@ -182,14 +181,16 @@ traces_gone() {
 # A new session begins with the sign-in of "Meine Dateien".
 to_start_screen() {
     check "the sign-in is offered" until_ 30 on_top FilesActivity
-    until_ 20 has_focus FilesActivity # before that a touch is lost on a slow emulator
-    sh_ input tap 20 400 # somebody is there; without a touch it would open again shortly after the start
+    # Somebody is there; without a touch it would open again shortly after the start. A page that is not drawn yet gets
+    # no touch, which takes a while on a slow emulator.
+    check "a touch counts" until_ 20 touched
     sleep 1
     sh_ input keyevent HOME
     check "start screen in front" until_ 30 on_top HomeActivity
     # Android's own lock screen may come late; it would stand between the pupil and the tablet.
     check "no lock screen of Android" no_keyguard
 }
+touched() { sh_ input tap 20 400; sleep 1; [ "$(field "$(state)" new_session)" = False ]; }
 no_keyguard() {
     local said; said=$(sh_ "dumpsys window; dumpsys activity activities" | grep -oE '(is|m)KeyguardShowing=[a-z]+' | sort -u)
     [ -n "$said" ] && ! grep -q '=true' <<<"$said"
@@ -389,6 +390,10 @@ until_ 60 reset_done
 say "A monitor"
 with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" monitor
 shot 08-after-monitor
+until_ 60 reset_done
+
+say "Desktop mode, and a monitor that repeats the tablet"
+with_python desktop.py "$KEYS/school" e2e-01 "$VICTIM"
 until_ 60 reset_done
 
 no_crash "after the restart"
