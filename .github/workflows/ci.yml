@@ -20,7 +20,7 @@ on:
       # Before a merge: the tests the change concerns and those that were red lately.
       tests:
         description: >-
-          Or only these several times, the others once: emulator, pupil, blocks, teacher, finding, school_apps.
+          Or only these several times, the others once: rules, lessons, setups (all three: emulator), pupil, blocks, teacher, finding, school_apps.
           Name what the change concerns and what was red lately
         type: string
         default: ""
@@ -211,6 +211,7 @@ jobs:
       e2e: ${{ steps.look.outputs.e2e }}
       apis: ${{ steps.look.outputs.apis }}
       try_emulator: ${{ steps.look.outputs.try_emulator }}
+      emulator_leaves_out: ${{ steps.look.outputs.emulator_leaves_out }}
       try_finding: ${{ steps.look.outputs.try_finding }}
       try_school_apps: ${{ steps.look.outputs.try_school_apps }}
       try_teacher: ${{ steps.look.outputs.try_teacher }}
@@ -316,22 +317,25 @@ jobs:
           path: android/*/build/reports
           retention-days: 7
 
-  # android/e2e/run.sh, apps.py, qr.sh and school.py on an emulator without Google accounts, as a real device owner. The scripts
-  # find the emulator with adb and get:
+  # android/e2e/part.sh on an emulator without Google accounts, as a real device owner: run.sh in two parts, then apps.py,
+  # qr.sh and school.py, side by side. Each starts with a cold start of a fresh Android. The scripts find the emulator
+  # with adb and get:
   #   GUPPY_APK, GUPPY_APK_NEXT  the shrunk app and its update (same signature, higher version code)
   #   GUPPY_API                  30 or 36
   #   GUPPY_OUT                  a directory for logs and screenshots, kept as an artifact
   emulator:
-    name: Emulator (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
+    name: Emulator, ${{ matrix.test }} (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
     needs: [parts, app]
     if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
+        test: [rules, lessons, setups]
         try: ${{ fromJSON(needs.parts.outputs.try_emulator) }}
+        exclude: ${{ fromJSON(needs.parts.outputs.emulator_leaves_out) }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -357,6 +361,7 @@ jobs:
           name: apk-e2e
           path: apk
       - name: Install Samba for the drives of the school server
+        if: matrix.test == 'setups'
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy samba
@@ -383,17 +388,11 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           # Once with animations, as on a real tablet: Android shows some of its windows only then.
           disable-animations: ${{ matrix.try != 3 }}
-          # Each line runs in a shell of its own; the second test also runs if the first one fails.
-          script: |
-            ./android/e2e/run.sh || touch "$GUPPY_OUT/failed"
-            ./android/e2e/apps.py || touch "$GUPPY_OUT/failed"
-            ./android/e2e/qr.sh || touch "$GUPPY_OUT/failed"
-            ./android/e2e/school.py || touch "$GUPPY_OUT/failed"
-            test ! -e "$GUPPY_OUT/failed"
+          script: ./android/e2e/part.sh ${{ matrix.test }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: emulator-${{ matrix.api }}-${{ matrix.try }}
+          name: emulator-${{ matrix.test }}-${{ matrix.api }}-${{ matrix.try }}
           path: e2e-out
           if-no-files-found: ignore
           retention-days: 14
