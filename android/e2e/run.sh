@@ -284,6 +284,17 @@ for action in com.google.android.gms.autofill.ACTION_SETTINGS com.android.settin
     sleep 2; check "and stays closed" no_other
     sh_ input keyevent HOME; sleep 1
 done
+# Nobody is thrown out of an app, neither from its pages nor by the notice that something is blocked.
+led() { sh_ "logcat -d -s Guppy:I | grep -c 'led away'"; }
+before=$(led); sh_ monkey -p com.android.chrome -c android.intent.category.LAUNCHER 1 >/dev/null
+check "Chrome opens" until_ 20 on_top com.android.chrome
+sleep 6; check "and stays" on_top com.android.chrome
+sh_ am start -a android.settings.SHOW_ADMIN_SUPPORT_DETAILS >/dev/null
+check "a notice of the admin opens" until_ 10 on_top ActionDisabledByAdminDialog
+sleep 4; check "and stays" on_top ActionDisabledByAdminDialog
+sh_ input keyevent BACK; check "Chrome comes back" until_ 10 on_top com.android.chrome
+has "nobody was led away" "$(($(led) - before))" '^0$'
+sh_ input keyevent HOME; sleep 1
 # The app for permissions also asks a pupil, and that must go on.
 sh_ am start -n $APP/.E2eFieldActivity --ez ask true >/dev/null
 question() { top | grep -q GrantPermissionsActivity; }

@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish
 
 import android.os.UserManager
+import io.github.wi_wissen.goldfish.admin.AdminNotice
 import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.admin.SystemPages
@@ -85,6 +86,17 @@ class SettingsGuardTest {
     }
 
     @Test
+    fun `a notice of the admin throws nobody out of an app, the pages behind it do`() {
+        val notice = AdminNotice()
+        val dialog = "androidx.appcompat.app.AlertDialog"
+        assertFalse("a dialog of a page", notice.isIt(dialog))
+        assertTrue(notice.isIt("com.android.settings.enterprise.ActionDisabledByAdminDialog"))
+        assertTrue(notice.isIt(dialog))
+        assertFalse("\"Learn more\"", notice.isIt("com.android.settings.applications.specialaccess.deviceadmin.DeviceAdminAdd"))
+        assertFalse(notice.isIt(dialog))
+    }
+
+    @Test
     fun `pages of the app for permissions are told from its questions and from other apps`() {
         val permissions = PermissionPages.PACKAGES.first()
         val texts = mapOf(
@@ -93,7 +105,6 @@ class SettingsGuardTest {
             "default_apps" to "Default apps",
             "unused_apps" to "Permission controller",
         )
-        assertEquals(setOf("Security & privacy", "Default apps", "Quick"), PermissionPages(texts::get) { setOf("Quick", "Permission controller") }.titles())
         val pages = PermissionPages(texts::get)
         assertEquals(setOf("Security & privacy", "Default apps"), pages.titles())
         assertTrue("Android hides its content", pages.isPage("Security & privacy") { null })

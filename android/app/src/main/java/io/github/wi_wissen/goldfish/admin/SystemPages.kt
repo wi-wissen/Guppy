@@ -43,3 +43,17 @@ class SystemPages(
         )
     }
 }
+
+/**
+ * "Blocked by your IT admin" belongs to Android's settings, but it is only a notice above the app somebody works in,
+ * for example when Google Drive asks for an account. Leading away from it would throw them out of that app.
+ */
+class AdminNotice {
+    private var isLast = false
+
+    /** For each page and window of the settings, in their order. The dialog reports itself a second time under a general name. */
+    fun isIt(page: String): Boolean {
+        isLast = page.endsWith(".ActionDisabledByAdminDialog") || isLast && page.endsWith("AlertDialog")
+        return isLast
+    }
+}

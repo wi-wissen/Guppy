@@ -67,6 +67,12 @@ Derselbe Ablauf startet auch ohne Neustart: über „Zurücksetzen“ auf dem St
 | USB-Debugging | nach der Einrichtung durch `DISALLOW_DEBUGGING_FEATURES` gesperrt |
 | Apps installieren oder entfernen | nur durch die App selbst |
 | App beenden | `setUserControlDisabledPackages` |
+| Android-Einstellungen auf Schülertablets | bis Android 14 angehalten, ab Android 15 führt der Bedienungshilfen-Dienst zurück zum Startbildschirm; dazu die Seiten für Standard-Apps, Berechtigungen, Konten, Speicher, Tastatur und Updates, die nicht zur Einstellungs-App gehören. Helligkeit, Lautstärke und Bedienungshilfen wie TalkBack bleiben frei |
+
+Zwei Wege bleiben offen:
+
+- Die kleine Seite „Sicherheit und Datenschutz“ aus den Schnelleinstellungen von Android 16 lässt sich nicht erkennen, Android verbirgt sie vor Bedienungshilfen.
+- Wählt jemand für einen Link oder eine Datei eine App mit „Immer“, übersteht diese Wahl das Zurücksetzen. Android gibt einem Geräteverwalter keinen Weg, sie zu löschen. Rückgängig macht sie ein Admin in den Android-Einstellungen der gewählten App unter „Standardmäßig öffnen“.
 
 ### Kiosk
 
