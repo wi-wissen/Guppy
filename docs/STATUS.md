@@ -23,6 +23,9 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Pupils never make real settings. Android's settings and quick settings stay closed on pupil tablets, without a choice.
 - 2026-12-27: The set-up ends only when every switch is set. Before that nobody reaches the start screen, also after a restart. Planned
   for both switches: remote view and access to notifications. One way only for notifications, a listener service.
+- 2026-12-27: Phones become a target, mainly without a SIM card: instead of pocket calculators, with only GeoGebra open in maths. Nothing
+  of it is tested yet.
+- 2026-12-27: The same basic apps on every device whatever the maker, set as default. Candidates are the Fossify apps. Planned.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
