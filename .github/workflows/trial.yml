@@ -15,10 +15,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          gh run download 52082186551 --repo "$GITHUB_REPOSITORY" --name teacher-30-1 --dir out
+          gh run download 52105313045 --repo "$GITHUB_REPOSITORY" --name emulator-30-5 --dir out
           ls -l out
-          grep -v firewall-cmd out/goldfish-classroomd.log
-          echo "=== sshd"; tail -150 out/goldfish-sshd.log
-          echo "=== device"; tail -20 out/device.log
+          echo "=== live"; grep -v "ActivityTaskManager" out/logcat-live.txt | tail -400 | cut -c1-220
+          echo "=== vpn"; grep -iE "vpn|InternetBlock|tun0|internet block|proxy|NetworkAgent.*VPN" out/logcat-end.txt | tail -200 | cut -c1-260
         env:
           GH_TOKEN: ${{ github.token }}
