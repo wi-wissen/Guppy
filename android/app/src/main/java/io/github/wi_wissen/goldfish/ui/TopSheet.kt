@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,18 +23,26 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -76,27 +85,40 @@ internal fun NoNotices() = Text(
     style = MaterialTheme.typography.bodyLarge,
 )
 
-/** What the teacher has set, and what that means. It cannot be put away, so it is no notification. */
+/**
+ * What the teacher has set, and what that means. It cannot be put away, so it is no notification. Many of them would push
+ * the controls out of sight, so then only their names stand there until somebody touches them.
+ */
 @Composable
 private fun BlockNotes(blocks: Set<Block>) {
     if (blocks.isEmpty()) return
+    var open by rememberSaveable { mutableStateOf(false) }
+    val short = blocks.size >= MANY && !open
+    val touch = if (blocks.size < MANY) Modifier else {
+        Modifier.clickable(onClickLabel = stringResource(if (open) R.string.panel_less else R.string.panel_more), role = Role.Button) { open = !open }
+    }
     Surface(Modifier.fillMaxWidth().padding(bottom = 4.dp), color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(24.dp)) {
-        Column(Modifier.padding(16.dp).semantics(mergeDescendants = true) { }, Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.panel_by_teacher), style = MaterialTheme.typography.labelMedium)
+        Column(touch.padding(16.dp).semantics(mergeDescendants = true) { }, Arrangement.spacedBy(if (short) 4.dp else 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.panel_by_teacher), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                if (blocks.size >= MANY) Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, Modifier.size(20.dp))
+            }
             blocks.sorted().forEach { block ->
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(block.icon()), null, Modifier.size(22.dp))
+                    Icon(painterResource(block.icon()), null, Modifier.size(if (short) 18.dp else 22.dp))
                     Column {
                         // Without the internet no website opens, so the filter means nothing more.
                         val also = block == Block.WEBFILTER && Block.INTERNET in blocks
-                        Text(stringResource(if (also) R.string.panel_webfilter_also else block.text()), style = MaterialTheme.typography.titleSmall)
-                        if (!also) Text(stringResource(block.meaning()), style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(if (also) R.string.panel_webfilter_also else block.text()), style = if (short) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleSmall)
+                        if (!also && !short) Text(stringResource(block.meaning()), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
         }
     }
 }
+
+private const val MANY = 3
 
 private fun Block.meaning(): Int = when (this) {
     Block.INTERNET -> R.string.panel_internet

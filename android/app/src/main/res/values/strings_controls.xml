@@ -31,4 +31,6 @@
     <string name="panel_localsend">LocalSend neither sends nor receives.</string>
     <string name="panel_storage">Storage that is plugged in cannot be opened.</string>
     <string name="panel_media">No files can be transferred over the USB cable.</string>
+    <string name="panel_more">Explain</string>
+    <string name="panel_less">Less</string>
 </resources>

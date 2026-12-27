@@ -31,4 +31,6 @@
     <string name="panel_localsend">LocalSend sendet und empfängt nichts.</string>
     <string name="panel_storage">Angesteckte Speicher lassen sich nicht öffnen.</string>
     <string name="panel_media">Über das USB-Kabel lassen sich keine Dateien übertragen.</string>
+    <string name="panel_more">Erklären</string>
+    <string name="panel_less">Weniger</string>
 </resources>

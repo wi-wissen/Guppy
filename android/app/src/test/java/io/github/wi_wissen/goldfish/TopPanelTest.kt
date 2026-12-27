@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -55,6 +56,17 @@ class TopPanelTest {
 
     @Test @Config(qualifiers = "de-w360dp-h640dp-port-mdpi")
     fun onAPhone() = compose.bothLooks("panel-controls-phone") { Page(Side.CONTROLS, state.copy(blocks = Block.entries.toSet())) }
+
+    @Test @Config(qualifiers = "de-w360dp-h640dp-port-mdpi")
+    fun `many blocks leave the controls in sight, and explain themselves when touched`() {
+        compose.setContent { GuppyTheme { Page(Side.CONTROLS, state.copy(blocks = Block.entries.toSet())) } }
+        for (control in listOf("Helligkeit", "Ton")) compose.onNodeWithContentDescription(control).assertIsDisplayed()
+        compose.onNodeWithText("Verbunden", useUnmergedTree = true).assertIsDisplayed()
+        val sentence = "LocalSend sendet und empfängt nichts."
+        compose.onNodeWithText(sentence, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("LocalSend gesperrt", useUnmergedTree = true).performClick()
+        compose.onNodeWithText(sentence, useUnmergedTree = true).assertExists()
+    }
 
     @Test
     fun `without the internet the filter says nothing that is not true`() {
