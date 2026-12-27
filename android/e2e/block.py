@@ -48,19 +48,31 @@ shell("rm -f /data/local/tmp/stop")
 with open("/tmp/probe-loop.sh", "w") as f:
     f.write(loop + "\n")
 adb("push", "/tmp/probe-loop.sh", "/data/local/tmp/probe-loop.sh")
-for number in range(8):
-    subprocess.Popen(["adb", "shell", f"su 2000,2000,3003 sh /data/local/tmp/probe-loop.sh {number}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+loops = {}
+
+
+def keep_asking():
+    """Starts the loops, and again the ones that have ended."""
+    ended = [number for number in range(8) if number not in loops or loops[number].poll() is not None]
+    for number in ended:
+        loops[number] = subprocess.Popen(["adb", "shell", f"su 2000,2000,3003 sh /data/local/tmp/probe-loop.sh {number}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return len(ended)
+
+
+keep_asking()
 
 
 def connect():
     end = time.monotonic() + 60
     while time.monotonic() < end:
         one = Watched()
-        if until(lambda: one.state, 5):
+        wait = time.monotonic() + 5
+        while time.monotonic() < wait and not one.state and one.process.poll() is None:
+            time.sleep(0.02)
+        if one.state:
             return one
         one.process.kill()
-        adb("forward", "tcp:47100", "tcp:47100")
-        time.sleep(0.5)
+        time.sleep(0.1)
     raise SystemExit("no connection")
 
 
@@ -120,27 +132,34 @@ for number in range(5):
     control.becomes("internet", False, 15)
     until(lambda c=len(hits): len(hits) > c + 5, 20)
 
-for number in range(5):
+for number in range(6):
+    print(f"block KILL {number}: {keep_asking()} loops started again", flush=True)
+    if not until(lambda c=len(hits): len(hits) > c + 20, 30):
+        print("block KILL: the loops do not reach the address, not measured")
+        continue
     control.send(cmd="internet", on=True)
-    control.becomes("internet", True, 15)
+    blocked = control.becomes("internet", True, 15)
     time.sleep(2)
-    start, seen = time.monotonic(), len(states)
-    shell(f"kill -9 $(pidof {APP})")
-    until(lambda: control.ended, 10)
-    back = connect()
+    quiet = len(hits)
+    time.sleep(1)
+    before, start = shell(f"pidof {APP}").strip(), time.monotonic()
+    quiet = len(hits) - quiet
+    shell(f"kill -9 {before}")
+    control.process.kill()
+    seen = len(states)
+    states.append((start, "connection ended"))
+    control = connect()
     connected = time.monotonic()
-    states.append((connected, back.state.get("internet")))
-    time.sleep(15)
-    end = time.monotonic()
-    every = leaks(start, end)
-    print(f"block KILL {number}: {len(every)} requests, first {every[:1]}, last {every[-1:]} ms; connected again after {round((connected - start) * 1000)} ms "
-          f"with internet={back.state.get('internet')}; requests while \"blocked\": {len([x for x in every if x > (connected - start) * 1000 and back.state.get('internet')])}, "
-          f"states {[(round((t - start) * 1000), on) for t, on in states[seen:]]}", flush=True)
-    vpn = shell("dumpsys connectivity | grep -c 'type: VPN\\|ransports: VPN\\|VPN CONNECTED'").strip()
-    print(f"      VPN lines {vpn}; " + shell("logcat -d -v time -s Guppy:W | tail -3").replace("\n", " | ")[:400], flush=True)
-    control = back
+    time.sleep(25)
+    every, told = leaks(start, time.monotonic()), [(round((t - start) * 1000), on) for t, on in states[seen + 1:]]
+    wrong = []
+    for at in every:
+        so_far = [on for when, on in told if when <= at]
+        if so_far and so_far[-1] is True:
+            wrong.append(at)
+    print(f"block KILL {number}: blocked {blocked}, {quiet} requests just before, process {before} -> {shell(f'pidof {APP}').strip()}; "
+          f"open: {len(every)} requests from {every[:1]} to {every[-1:]} ms; the tablet said {told}; {len(wrong)} requests while it said blocked, last {wrong[-1:]} ms", flush=True)
     control.send(cmd="internet", on=False)
     control.becomes("internet", False, 15)
-    until(lambda c=len(hits): len(hits) > c + 5, 20)
 shell("touch /data/local/tmp/stop")
 os._exit(0)
