@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Pupils do not get into Android's settings. Up to Android 14 a device owner may suspend that app; it survives a
  * restart. Android 15 and newer refuse it: there the most important pages are closed one by one, and the accessibility
- * service leads back to the start screen.
+ * service leads back to the start screen. Android's notifications and quick settings go with them.
  *
  * Never hide the app: until the first unlock after a restart, Android's stand-in for the start screen is part of it.
  * Without it Android 11, 14 and 15 do not finish starting ("No home screen found").
@@ -21,8 +21,6 @@ import kotlinx.coroutines.flow.asStateFlow
 class SettingsGuard(
     private val control: DeviceControl,
     private val settingsPackage: () -> String,
-    /** Android's notifications and quick settings go with them, unless the school wants to keep those. */
-    private val closesStatusBar: () -> Boolean = { true },
     /** On a pupil tablet, after the reset that begins the session. */
     private val mayClose: () -> Boolean,
 ) {
@@ -49,9 +47,8 @@ class SettingsGuard(
     @Synchronized
     fun close() {
         if (!mayClose()) return open()
-        val wanted = closesStatusBar()
-        statusBarRefused = attempt("status bar") { control.setStatusBarClosed(wanted) } == null
-        statusBar.value = wanted && !statusBarRefused
+        statusBarRefused = attempt("status bar") { control.setStatusBarClosed(true) } == null
+        statusBar.value = !statusBarRefused
         if (isClosed) return
         rules().forEach { attempt(it) { control.setRestriction(it, true) } }
         val suspended = attempt("suspend") { control.setSuspended(listOf(settingsPackage()), true).isEmpty() } == true
