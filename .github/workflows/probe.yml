@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: probe-block
+  group: probe-block-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   probe:

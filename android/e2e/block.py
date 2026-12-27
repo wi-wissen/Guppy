@@ -139,8 +139,10 @@ for number in range(5):
 
 # Otherwise the app closes USB debugging at its next start, and the loops end with the connection.
 print("block usb: " + shell(f"am broadcast -n {APP}/.E2eReceiver --es do open_usb").replace("\n", " ")[-120:])
-for number in range(6):
-    print(f"block KILL {number}: {keep_asking()} loops started again", flush=True)
+for number in range(12):
+    # First the app, then the process of the block itself.
+    victim = APP if number < 6 else APP + ":block"
+    print(f"block KILL {number} {victim[len(APP):] or 'app'}: {keep_asking()} loops started again", flush=True)
     if not until(lambda c=len(hits): len(hits) > c + 20, 30):
         print("block KILL: the loops do not reach the address, not measured")
         continue
@@ -149,22 +151,23 @@ for number in range(6):
     time.sleep(2)
     quiet = len(hits)
     time.sleep(1)
-    before, start = shell(f"pidof {APP}").strip(), time.monotonic()
+    before, start = shell(f"pidof {victim}").strip(), time.monotonic()
     quiet = len(hits) - quiet
+    seen = len(states) - 1      # "blocked", which counts until the tablet says something else
     shell(f"kill -9 {before}")
-    control.process.kill()
-    seen = len(states)
-    states.append((start, "connection ended"))
-    control = connect()
-    connected = time.monotonic()
+    if victim == APP:
+        control.process.kill()
+        states.append((time.monotonic(), "connection ended"))
+        seen = len(states)
+        control = connect()
     time.sleep(25)
-    every, told = leaks(start, time.monotonic()), [(round((t - start) * 1000), on) for t, on in states[seen + 1:]]
+    every, told = leaks(start, time.monotonic()), [(round((t - start) * 1000), on) for t, on in states[seen:]]
     wrong = []
     for at in every:
         so_far = [on for when, on in told if when <= at]
         if so_far and so_far[-1] is True:
             wrong.append(at)
-    print(f"block KILL {number}: blocked {blocked}, {quiet} requests just before, process {before} -> {shell(f'pidof {APP}').strip()}; "
+    print(f"block KILL {number}: blocked {blocked}, {quiet} requests just before, process {before} -> {shell(f'pidof {victim}').strip()}; "
           f"open: {len(every)} requests from {every[:1]} to {every[-1:]} ms; the tablet said {told}; {len(wrong)} requests while it said blocked, last {wrong[-1:]} ms", flush=True)
     control.send(cmd="internet", on=False)
     control.becomes("internet", False, 15)
