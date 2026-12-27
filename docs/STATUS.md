@@ -73,6 +73,8 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: The run of `main` after #82 had one red check, "internet back again" on Android 11 once more; #53 corrects that check.
 - 2026-12-27: Notifications only of the apps the school allows, with the switch at the setup and in the web installer (#81 with #78, #79, #80).
   Every job green on Android 11 and 16; together with #53 only the run of `main` judges it.
+- 2026-12-27, decision of the maintainer: one user interface for everybody, as in Goldfish OS. Whoever is recognised as a teacher, by signing in or because
+  the device is set up that way, only has more rights. So Android's shade and settings will be closed on teachers' tablets too. Not built yet (track A, D).
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
