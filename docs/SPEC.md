@@ -84,6 +84,7 @@ Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzel
 - Quellen sind F-Droid, eine feste Adresse des Herstellers oder der Schulserver.
 - Installation und Updates laufen still. Eine APK mit anderer Signatur wird abgelehnt.
 - Updates starten nach dem Hochfahren mit zufälliger Wartezeit, damit nicht alle Tablets zugleich laden.
+- Zusätzlich sucht jedes Tablet einmal am Tag von selbst nach Einstellungen und Apps: am Ladegerät, in einem WLAN ohne Volumentarif und nur, wenn niemand damit arbeitet. War es eine Woche lang nie lange genug am Ladegerät, sucht es auch im Akkubetrieb, bei mehr als 50 % Ladung.
 
 ### Verwaltung am Gerät
 

@@ -47,6 +47,11 @@ class LocalState(context: Context) {
             putLong("session_began", value?.second ?: 0)
         }
 
+    /** When this tablet last looked for settings and apps with success, by the clock. */
+    var lastLook: Long
+        get() = prefs.getLong("last_look", 0)
+        set(value) = prefs.edit(commit = true) { putLong("last_look", value) }
+
     /** So that an app that crashes in the reset does not crash for ever. */
     var resetAttempts: ResetAttempts?
         get() = prefs.getInt("reset_attempts", 0).takeIf { it > 0 }
