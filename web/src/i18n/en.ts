@@ -273,7 +273,6 @@ const en = {
     allAppsNeeds: "Can be switched off once something is on the start screen.",
     kiosk: "Only certain apps",
     kioskHint: "When this is on, the tablets always show only what is ticked here. One app or website is enough. A teacher can do the same for a lesson with an app set.",
-    kioskFiles: "Without “My files” the apps cannot open or save files.",
     kioskOn: "Allow only these apps",
     kioskNoBookmark: "No bookmark of the school",
     kioskInBrowser: "Opens in the browser",
