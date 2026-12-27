@@ -35,8 +35,9 @@ import io.github.wi_wissen.goldfish.apps.AppUpdater
 import io.github.wi_wissen.goldfish.apps.DroppedApps
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.NetworkWait
-import io.github.wi_wissen.goldfish.apps.Shortcuts
+import io.github.wi_wissen.goldfish.apps.NightlyLook
 import io.github.wi_wissen.goldfish.apps.SchoolDownloads
+import io.github.wi_wissen.goldfish.apps.Shortcuts
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
@@ -351,6 +352,16 @@ class AppGraph(
         },
         school = downloads,
     )
+    val nightlyLook = NightlyLook(context, state)
+
+    /** Settings of the school server first, they may change the list of apps. False: nothing could be reached. */
+    suspend fun lookForNews(): Boolean {
+        server.run()
+        updater.run()
+        applyNotifications() // also for an app that has just come
+        return updater.hasReached
+    }
+
     val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
     val desktop = DesktopController(context, this)
@@ -463,8 +474,10 @@ class AppGraph(
             if (!state.resetsAtBoot && SystemClock.elapsedRealtime() < JUST_STARTED_MS) droppedApps.remove()
             server.load()
             if (!afterSetup && server.isUsed) delay(Random.nextLong(SERVER_WAIT_MS)) // not the whole school at once
+            nightlyLook.plan()
             server.run()
             updater.runAtStart(immediately = afterSetup)
+            if (updater.hasReached) nightlyLook.done()
             applyNotifications()
         }
     }
@@ -555,9 +568,11 @@ class AppGraph(
             state.policiesPending = false
             followPages()
             pupil.refresh()
+            nightlyLook.plan()
             server.run()
             applyNotifications()
             updater.runAtStart(immediately = true)
+            if (updater.hasReached) nightlyLook.done()
             applyNotifications()
         }
     }
@@ -625,6 +640,7 @@ class AppGraph(
         setupStore.clear()
         qrStore.clear()
         state.clear()
+        nightlyLook.forget()
         switches.check()
         server.forget()
         look.forgetAll()
