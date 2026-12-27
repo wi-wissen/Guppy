@@ -94,8 +94,7 @@ STORES = {
                        "content query --uri content://user_dictionary/words --projection word"),
     "blocked numbers": ("content insert --uri content://com.android.blockednumber/blocked --bind original_number:s:5550198",
                         "content query --uri content://com.android.blockednumber/blocked --projection original_number"),
-    "the list of downloads": (f"content insert --uri content://downloads/all_downloads --bind 'uri:s:http\\://10.0.2.2\\:1/{MARK}' --bind title:s:{MARK} "
-                              "--bind destination:i:2 --bind visibility:i:2 --bind control:i:1",
+    "the list of downloads": (lambda: hook("download", f"--es text {MARK}"),  # as an app does it; Android refuses the shell
                               "content query --uri content://downloads/all_downloads --projection title"),
     "the list of pictures": (f"echo x > /sdcard/Pictures/{MARK}.jpg; content call --uri content://media --method scan_volume --arg external_primary",
                              "content query --uri content://media/external/file --projection _display_name"),
@@ -156,7 +155,7 @@ shell("svc wifi disable")
 check("the Wi-Fi is off", until(lambda: "Wifi is disabled" in shell("cmd wifi status"), 15), shell("cmd wifi status")[:300])
 left = []
 for store, (leave, look) in STORES.items():
-    answer = shell(leave)
+    answer = leave() if callable(leave) else shell(leave)
     there, said_ = finds(store)
     if there:
         left.append(store)

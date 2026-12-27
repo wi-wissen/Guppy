@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish
 
 import android.app.ActivityManager
+import android.app.DownloadManager
 import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.ClipData
@@ -10,6 +11,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.Uri
 import android.view.inputmethod.InputMethodManager
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
@@ -89,6 +91,8 @@ class E2eReceiver : BroadcastReceiver() {
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()
+            "download" -> graph.context.getSystemService(DownloadManager::class.java)
+                .enqueue(DownloadManager.Request(Uri.parse("http://10.0.2.2:1/")).setTitle(intent.getStringExtra("text")))
             "copy" -> graph.context.getSystemService(ClipboardManager::class.java)
                 .setPrimaryClip(ClipData.newPlainText(null, intent.getStringExtra("text")))
             // Android tells it only to the app in front.
