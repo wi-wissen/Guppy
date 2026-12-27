@@ -300,9 +300,7 @@ own_panel() { words | grep -q 'Dark theme'; }
 swipe_up() { sh_ input swipe 1280 1000 1280 200 900; }
 all_apps() { words | grep -q 'Search apps'; }
 no_panel() { ! own_panel; }
-no_# As slow as a finger. The tool waits for the app after every step, so a short swipe on a slow emulator has only few.
-swipe_up() { sh_ input swipe 1280 1000 1280 200 900; }
-all_apps() { ! all_apps; }
+no_all_apps() { ! all_apps; }
 do_ desktop --ez on false >/dev/null; sleep 2; shot 03-home
 sh_ input swipe 1900 3 1900 900 300
 check "a swipe from the edge opens Guppy's quick settings" until_ 10 own_panel
