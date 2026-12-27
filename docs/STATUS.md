@@ -40,6 +40,8 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Tablets fetch their apps from the school server or its caches (#46). The server side is a
   draft in goldfish-os (8). A Windows server and Nextcloud are untested.
 - 2026-12-27: A website can be the only allowed app; it opens in Guppy's own window and never lets the browser in (#48, #91, #93).
+- 2026-12-27: Before a merge the tests a change concerns run three times on both versions, all others once; at night everything runs five times
+  (#87). On `main` only the run under way and the newest one are kept (#88).
 - 2026-12-27: Android 17 cannot be tested yet: with software graphics Google's emulator lacks a function every image of it needs.
 - The permanent signing key is created by the maintainer, never by an agent.
 
