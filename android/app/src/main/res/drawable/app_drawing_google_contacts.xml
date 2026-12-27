@@ -1,0 +1,10 @@
+<!-- From Lawnicons, Apache License 2.0. See AppDrawings.kt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+    <path android:pathData="M67 51a29 29 0 1 0 58 0a29 29 0 1 0 -58 0z" android:strokeColor="#000" android:strokeWidth="12" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M126 106a32.007 32.007 0 0 1 22.627 9.373A31.987 31.987 0 0 1 158 138a32.007 32.007 0 0 1-9.373 22.627A31.987 31.987 0 0 1 126 170m-92-32a31.998 31.998 0 0 1 32-32m-6 32a31.998 31.998 0 0 1 32-32m-26 0h60m0 64H46c-6.627 0-12-5.373-12-12v-20" android:strokeColor="#000" android:strokeWidth="12" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M60 138v20c0 6.627 5.373 12 12 12h20" android:strokeColor="#000" android:strokeWidth="12" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

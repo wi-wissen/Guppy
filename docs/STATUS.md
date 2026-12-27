@@ -30,6 +30,8 @@ Nothing has been tested on a real tablet yet.
   teacher's device that is missing. The teacher's device puts the switches of the room back as soon as it sees the device again.
 - 2026-12-27: Set-up by QR code without a computer (#50) is on `main`; one switch is left for a person. Google's approval is still missing, Play Protect
   can warn until then.
+- 2026-12-27: The new look (#47) is on `main`: icons in one shape for apps and bookmarks, tinted if the school wants it, the chosen colour, a start
+  page with a sheet for all apps. Five-fold run 45 of 45 jobs, full run after merging `main` 21 of 21.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
