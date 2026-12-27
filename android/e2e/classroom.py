@@ -428,6 +428,8 @@ control.send(cmd="pictures", on=True)
 check("an overview picture arrives", until(lambda: control.picture[:4] == b"RIFF" and control.picture[8:12] == b"WEBP", 30), control.state)
 check("and the state says so", control.becomes("picture", "ok"), control.state)
 time.sleep(2)
+check("as a recording, not as single pictures", until(lambda: inside("recording"), 25))
+time.sleep(1)
 check("the app stays in front when the teacher starts to watch", on_top(TEST_APP), shell("dumpsys activity activities | grep ResumedActivity"))
 shell("input keyevent HOME")
 until(lambda: on_top("HomeActivity"))
@@ -559,5 +561,13 @@ check("reset", until(lambda: inside("reset_time") != before and not inside("rese
 check("still connected", not control.ended)
 control.process.kill()
 time.sleep(8)
+# A tablet without the right to record, and every monitor, sends single pictures for hours: 20 of them are more than
+# the memory of an app if they are kept.
+before = shell(f"pidof {APP}").strip()
+single = []
+for _ in range(20):
+    single.append("data=" in shell(f"am broadcast -n {APP}/.E2eReceiver --es do display_pixel --ei display 0"))
+    time.sleep(1.2)
+check("20 single pictures do not fill the memory", all(single) and shell(f"pidof {APP}").strip() == before, (single, before, shell(f"pidof {APP}")))
 check("nobody watches: the recording has ended", "CaptureService" not in shell(f"dumpsys activity services {APP}"))
 os.unlink(known.name)
