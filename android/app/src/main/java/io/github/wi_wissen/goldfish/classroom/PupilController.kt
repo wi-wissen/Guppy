@@ -18,6 +18,7 @@ import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -84,6 +85,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
     private suspend fun run(config: PupilConfig) {
         val pupil = PupilService(config, Device(), AndroidJpeg)
         graph.blocks.active.value.forEach { pupil.blockChanged(it, true) }
+        pupil.follow(graph.kiosk.screen.value)
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         val networks = object : ConnectivityManager.NetworkCallback() {
             override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) = pupil.networkChanged()
@@ -110,8 +112,8 @@ class PupilController(private val context: Context, private val graph: AppGraph)
                     }
                 }
                 launch {
-                    // The kiosk ran out or was ended on the tablet itself.
-                    graph.kiosk.screen.map { it.kioskUntil != null }.distinctUntilChanged().collect { if (!it) pupil.kioskEnded() }
+                    // Also what was changed on the tablet itself, and a kiosk that ran out.
+                    graph.kiosk.screen.collect { pupil.follow(it) }
                 }
                 launch {
                     pupil.state.map { it.controlled }.distinctUntilChanged().collect { controlled ->
@@ -130,6 +132,11 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             graph.capture.stop()
             pupil.close()
         }
+    }
+
+    private fun PupilService.follow(rule: ScreenRule) {
+        lockChanged(rule.screenLocked)
+        kioskChanged(if (rule.kioskUntil == null) emptyList() else rule.kiosk.orEmpty().toList())
     }
 
     private suspend fun start(pupil: PupilService) {

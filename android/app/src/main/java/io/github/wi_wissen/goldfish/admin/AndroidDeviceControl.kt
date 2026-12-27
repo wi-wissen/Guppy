@@ -204,7 +204,8 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
 
     override fun removeScreenLock(token: ByteArray): Boolean = dpm.resetPasswordWithToken(admin, "", token, 0)
 
-    override fun isAccessibilityEnabled(): Boolean = SERVICE in enabledServices()
+    override fun isAccessibilityEnabled(): Boolean = SERVICE in enabledServices() &&
+        Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
 
     override fun enableAccessibility(): Boolean {
         val services = enabledServices()

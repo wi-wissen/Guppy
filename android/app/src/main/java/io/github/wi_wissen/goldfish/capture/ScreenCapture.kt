@@ -11,6 +11,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -56,6 +58,7 @@ class ScreenCapture(private val context: Context) {
     }
 
     val isRunning: Boolean get() = running.value
+    val recording: StateFlow<Boolean> = running.asStateFlow()
 
     suspend fun start(): Boolean = mutex.withLock {
         if (running.value) return true

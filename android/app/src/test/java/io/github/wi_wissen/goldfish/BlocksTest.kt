@@ -46,6 +46,12 @@ class BlocksTest {
         listOf("10.0.0.1", "10.255.255.255", "172.16.0.1", "172.31.255.255", "192.168.178.1", "169.254.1.1", "224.0.0.251", "255.255.255.255", "127.0.0.1", "100.64.0.1")
             .forEach { assertFalse(it, covered(it)) }
         assertTrue(PublicRoutes.IPV4.size < 100)
+        fun covered6(address: String) = PublicRoutes.IPV6.any { route ->
+            fun bits(text: String) = InetAddress.getByName(text).address.joinToString("") { (it.toInt() and 255).toString(2).padStart(8, '0') }.take(route.prefix)
+            bits(address) == bits(route.address)
+        }
+        listOf("2606:4700::1111", "3fff::1", "64:ff9b::101:101", "64:ff9b:1::101:101").forEach { assertTrue(it, covered6(it)) }
+        listOf("fe80::1", "fd00::1", "ff02::fb", "::1").forEach { assertFalse(it, covered6(it)) }
     }
 
     @Test
