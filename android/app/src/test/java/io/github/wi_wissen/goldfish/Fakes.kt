@@ -2,6 +2,7 @@ package io.github.wi_wissen.goldfish
 
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
+import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.Wifi
 import io.github.wi_wissen.goldfish.store.AesGcmBox
@@ -32,6 +33,15 @@ class FakeDevice : DeviceControl {
         if (active) restrictions += key else restrictions -= key
     }
     override fun isRestricted(key: String) = key in restrictions
+    val rights = OwnRight.entries.toMutableSet()
+
+    /** Android takes the call and does nothing. */
+    var ignoresRights = false
+    override fun holds(right: OwnRight) = right in rights
+    override fun grantOwn(right: OwnRight) {
+        call("grant ${right.op}")
+        if (!ignoresRights) rights += right
+    }
     override fun setUserControlDisabled(packages: List<String>) = call("user_control $packages")
     override fun setFactoryResetAccounts(accounts: List<String>): FactoryResetProtection {
         call("factory_reset_accounts")
@@ -56,6 +66,7 @@ class FakeDevice : DeviceControl {
     override fun setVolume(percent: Int) = call("volume $percent")
     override fun setWallpaper(picture: File?) = call("wallpaper ${picture?.name}")
     override fun setOnlyWifi(wifi: Wifi) = call("wifi ${wifi.ssid}")
+    override fun turnOnWifi() = call("wifi_on")
     override fun isScreenLockTokenActive() = tokenActive
     override fun registerScreenLockToken(token: ByteArray): Boolean {
         call("token_registered")
@@ -78,12 +89,26 @@ class FakeDevice : DeviceControl {
         }
     override fun hasRemovableStorage() = removableStorage
     override fun onStorageChanged(action: () -> Unit) { onStorage = action }
+    override var canSetAids = true
+    private var scale = 1f
+    override val fontScale get() = scale
+    override fun setFontScale(scale: Float) {
+        call("font_scale")
+        this.scale = scale
+    }
+    private var magnifies = false
+    override val isMagnificationOn get() = magnifies
+    override fun setMagnification(on: Boolean) {
+        call("magnification")
+        magnifies = on
+    }
     override fun hideFullScreenNotice() = call("full_screen_notice")
     var accessibilityOn = true
     override fun isAccessibilityEnabled() = accessibilityOn
     var internetBlocked = false
     val suspended = mutableSetOf<String>()
     val notSuspendable = mutableSetOf<String>()
+    val refusesPolicy = mutableSetOf<String>()
     val appPolicies = mutableMapOf<String, Map<String, Any>>()
     /** Android sets the block up, but it does not take effect. */
     var blockFails = false
@@ -104,7 +129,18 @@ class FakeDevice : DeviceControl {
         return packages.filter { it in notSuspendable }
     }
     override fun setAppPolicy(packageName: String, values: Map<String, Any>) {
+        check(packageName !in refusesPolicy) { "refused" }
         appPolicies[packageName] = values
+    }
+    /** Android's rule: who is alone becomes the default and stays it. */
+    val browsers = mutableListOf<String>()
+    val hidden = mutableSetOf<String>()
+    var browser: String? = null
+    override fun defaultBrowser() = browser
+    override fun setHidden(packages: List<String>, hidden: Boolean) {
+        call("hidden $hidden")
+        if (hidden) this.hidden += packages else this.hidden -= packages.toSet()
+        browsers.filter { it !in this.hidden }.singleOrNull()?.let { browser = it }
     }
     override fun setUsbDebugging(active: Boolean) = call("usb $active")
     override fun reboot() = call("reboot")

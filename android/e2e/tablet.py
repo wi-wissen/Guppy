@@ -1,4 +1,6 @@
 """What the emulator tests in Python have in common: the tablet behind adb, and a teacher with OpenSSH."""
+import functools
+import glob
 import json
 import os
 import re
@@ -22,7 +24,11 @@ def say(text):
 
 def check(name, good, detail=""):
     counts[bool(good)] += 1
-    print(f"ok    {name}" if good else f"FAIL  {name}" + (f"\n      {str(detail)[:1500]}" if detail else ""), flush=True)
+    print(f"ok    {name}" if good else f"FAIL  {name}" + (f"\n      {str(detail)[:2500]}" if detail else ""), flush=True)
+    if not good and counts[False] <= 3:
+        # Everything Android has written down, also which page came when (events), as long as it still has it.
+        with open(os.path.join(OUT, f"failed-{counts[False]}-logcat.txt"), "wb") as f:
+            f.write(adb("logcat", "-d", "-b", "all", "-v", "threadtime", raw=True))
     return bool(good)
 
 
@@ -113,6 +119,30 @@ def own_address():
     """Where the tablet is in the network it shares with this computer (network.sh)."""
     found = re.search(r"inet (10\.0\.2\.\d+)/", shell("ip -4 -o addr show dev eth0"))
     return found and found.group(1)
+
+
+def newest(pattern):
+    """The newest of what the Android SDK has of [pattern], for example "build-tools/*/aapt2"."""
+    return max(glob.glob(f"{os.environ['ANDROID_HOME']}/{pattern}"), key=lambda path: [int(n) for n in re.findall(r"\d+", path)])
+
+
+def build_app(folder, package, manifest, source):
+    """A small app out of the Java files below [source], signed with a key of its own. [manifest]: what is inside <manifest>."""
+    raw, apk, store = (os.path.join(folder, package + end) for end in (".raw.apk", ".apk", ".p12"))
+    with open(os.path.join(folder, "AndroidManifest.xml"), "w", encoding="utf-8") as f:
+        f.write(f'<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}">'
+                f'<uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34" />{manifest}</manifest>')
+    android = newest("platforms/*/android.jar")
+    classes = os.path.join(folder, "classes")
+    run = functools.partial(subprocess.run, check=True, stderr=subprocess.PIPE)
+    run(["javac", "-nowarn", "--release", "11", "-classpath", android, "-d", classes, *glob.glob(source + "/**/*.java", recursive=True)])
+    run([newest("build-tools/*/d8"), "--min-api", "30", "--lib", android, "--output", folder, *glob.glob(classes + "/**/*.class", recursive=True)])
+    run([newest("build-tools/*/aapt2"), "link", "-o", raw, "--manifest", f.name, "-I", android])
+    run(["zip", "-qj", raw, os.path.join(folder, "classes.dex")])
+    run([newest("build-tools/*/zipalign"), "-f", "4", raw, apk])
+    run(["keytool", "-genkeypair", "-keystore", store, "-storepass", "e2e-test", "-alias", "e2e", "-keyalg", "RSA", "-dname", "CN=e2e"])
+    run([newest("build-tools/*/apksigner"), "sign", "--ks", store, "--ks-pass", "pass:e2e-test", apk])
+    return apk
 
 
 def set_up(files, apk):
@@ -206,15 +236,15 @@ def tap(text, seconds=20):
 # --- A teacher with OpenSSH, as Goldfish OS connects
 
 class Teacher:
-    """The connection for commands to [device] at port 47100 of [address]: the newest state."""
+    """The connection for commands to [device] at [port] of [address]: the newest state."""
 
-    def __init__(self, key, device, address="127.0.0.1"):
+    def __init__(self, key, device, address="127.0.0.1", port=47100):
         with tempfile.NamedTemporaryFile("w", suffix=".known_hosts", delete=False) as known, open(key + ".pub", encoding="utf-8") as public:
             known.write("@cert-authority * " + public.read())
         self.state = {}
         self.pictures = 0
         self.process = subprocess.Popen(
-            ["ssh", "-T", "-p", "47100", "-i", key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+            ["ssh", "-T", "-p", str(port), "-i", key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
              "-o", f"HostKeyAlias={device}", "-o", f"UserKnownHostsFile={known.name}", "-o", "GlobalKnownHostsFile=/dev/null",
              "-o", "StrictHostKeyChecking=yes", "-o", "HostKeyAlgorithms=ssh-ed25519-cert-v01@openssh.com",
              f"goldfish-classroom@{address}"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sys.stderr)

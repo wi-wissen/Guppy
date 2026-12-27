@@ -10,7 +10,7 @@ cannot be reached, the tablet goes on with what it has.
 ## Pairing, report and settings
 
 ```kotlin
-val sync = ServerSync(DeviceIdentity(deviceId, "r204-07"), finder)
+val sync = ServerSync(DeviceIdentity(deviceId, "r204-07"), connections, finder) // into the network of the school
 
 // After the start with a random delay, and before looking for updates.
 val result = sync.run(state, serverConfig /* server.json or null */, inventory)
@@ -42,7 +42,7 @@ save(sync.pair(state, peer, adminPasswordOfTheServer))
 ## Sign-in
 
 ```kotlin
-val account = SchoolAccount(state.pairing!!)
+val account = SchoolAccount(state.pairing!!, connections)
 when (val result = account.signIn(name, password /* CharArray, overwritten */)) {
     is SignIn.Active -> result.session
     is SignIn.PasswordDue -> result.session   // first password: ask for an own one, session.setPassword(new)
@@ -64,13 +64,29 @@ A fixed teacher tablet uses the school key and needs none of this.
 
 `ServerProblem.SIGNED_OUT` on any call: the session is over (midnight, password reset). Go back to the guest.
 
+## Apps for the tablets
+
+Needs a goldfish-os with `docs/ANDROID-APPS.md`; an older server has caches for laptops only, and nothing here helps.
+
+```kotlin
+val apps = SchoolApps(state.pairing!!, connections, finder)
+save(state.withCaches(apps.caches()))             // remembered: a cache helps on a day the server is off
+apps.reach(state.caches, room)                    // List<AppCache>: those that answer now, the own room first
+    .first().get(url, etag, range) { sent -> … }  // SentFile: status 200, 206, 304, 404, 502, or 503 (ask again after retrySeconds)
+apps.uploaded()                                   // the APKs of the school itself, null: the server cannot do that
+apps.load(app, file)                              // with its size and hash checked
+```
+
+A cache is not trusted. Its certificate is vouched for by the school server, but what it sends has to be checked like a file
+from anywhere (`:app`, `AppUpdater`). It hears only the SHA-256 of an address, because an address may hold a secret.
+
 ## Decisions
 
 - The tablet trusts exactly one certificate, the one it was paired with, compared by its SHA-256 before a request is
   sent. There is no other check that could be switched off, no redirect and no proxy.
 - With `server.json`, tablet and server prove to each other that they hold the pairing key, bound to the certificate.
   Two servers with the key: paired with neither.
-- Settings: `network`, `desktop`, `netdrives`, `classroom` and, as soon as a server sends it, `android`. A file that is
+- Settings: `network`, `desktop`, `netdrives`, `classroom` and `android` (one for the whole school). A file that is
   not valid stops the whole update; the tablet keeps its settings.
 - `apps` and `rooms` mean nothing on a tablet. `admin` holds only hashes, so it is not among `files`: the password's comes
   as `adminPasswordHash` when it has changed. Store it in place of the own hash and check it with `CryptHash.verify`, off

@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wi_wissen.goldfish.capture.CapturePermissionActivity
 import io.github.wi_wissen.goldfish.capture.Handover
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
+import io.github.wi_wissen.goldfish.capture.handedOver
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import kotlinx.coroutines.CoroutineStart
@@ -114,7 +115,14 @@ class TeacherTest {
                 delay(20)
             }
         }
-        assertEquals(List(2) { CapturePermissionActivity::class.java.name }, pages)
+        capture.onRefused() // an app covers the page: that is no answer to somebody who has the right
+        withTimeout(10_000) {
+            while (pages.size < 3) {
+                shadowOf(app).nextStartedActivity?.let { pages += it.component?.className }
+                delay(20)
+            }
+        }
+        assertEquals(List(3) { CapturePermissionActivity::class.java.name }, pages)
         assertTrue(capture.isAsking)
         capture.onStarted()
         assertTrue(started.await())
@@ -134,6 +142,14 @@ class TeacherTest {
         val left = async(start = CoroutineStart.UNDISPATCHED) { suspendCancellableCoroutine { handover = Handover(it) } }
         left.cancelAndJoin()
         assertTrue(checkNotNull(handover).isEmpty)
+    }
+
+    @Test
+    fun `a picture that Android never hands over holds nobody up`() = runBlocking {
+        var kept: Handover<String?>? = null
+        assertNull(withTimeout(5_000) { handedOver<String>(50) { kept = it } })
+        checkNotNull(kept).give("late")
+        assertEquals("picture", handedOver<String>(5_000) { it.give("picture") })
     }
 
     @Test

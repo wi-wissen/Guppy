@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -156,6 +158,8 @@ private fun ClassroomDevice.stateText(hasPicture: Boolean): Int? = when {
     connection == Connection.ASLEEP -> R.string.device_asleep
     connection == Connection.UNREACHABLE -> R.string.device_unreachable
     connection == Connection.CONNECTING -> R.string.device_connecting
+    // Without the accessibility service of the tablet there is no picture either.
+    Feature.CONTROL !in features -> R.string.control_off
     picture == PictureState.PRIVATE -> R.string.picture_private
     picture == PictureState.OFF -> R.string.picture_off
     picture == PictureState.PAUSED && hasPicture -> null
@@ -209,7 +213,7 @@ fun ClassroomScreen(
                 )
             },
         ) { inner ->
-            Row(Modifier.fillMaxSize().padding(inner)) {
+            Row(Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner).imePadding()) {
                 if (state.devices.isEmpty()) {
                     NoDevices(state, Modifier.weight(1f))
                 } else {

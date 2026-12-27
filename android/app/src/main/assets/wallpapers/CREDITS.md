@@ -1,5 +1,13 @@
 # Wallpaper credits
 
+## Guppy's own collection
+
+`goldfish`, `reef`, `waves`, `bubbles`, `shapes`, `seabed`, `lilies` and `scales`, each with a second file `-dark` for the
+dark theme. Drawn by `scripts/wallpapers.py` for this project, public domain
+([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)).
+
+## Photos
+
 The selection of Goldfish OS (`config/wallpapers/`), scaled down. Photos from Unsplash under the
 [Unsplash License](https://unsplash.com/license), not under the licence of this repository.
 

@@ -2,6 +2,7 @@ package io.github.wi_wissen.goldfish.admin
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AppOpsManager
 import android.app.KeyguardManager
 import android.app.WallpaperManager
 import android.app.admin.DevicePolicyManager
@@ -16,17 +17,20 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.Uri
 import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Process
 import android.os.SystemClock
 import android.os.UserManager
 import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import android.provider.Settings
 import android.util.Log
+import android.webkit.WebView
 import io.github.wi_wissen.goldfish.HomeActivity
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.InternetBlockService
@@ -52,6 +56,21 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
 
     override fun isRestricted(key: String): Boolean =
         context.getSystemService(UserManager::class.java).hasUserRestriction(key)
+
+    override fun holds(right: OwnRight): Boolean = when (right) {
+        OwnRight.PICTURE -> context.getSystemService(AppOpsManager::class.java)
+            .unsafeCheckOpNoThrow(right.op, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
+        OwnRight.FILES -> Environment.isExternalStorageManager()
+        OwnRight.SETTINGS -> Settings.System.canWrite(context)
+    }
+
+    override fun grantOwn(right: OwnRight) {
+        // AppOpsService lets the owner of the device change the app-ops of its user. The method is a system API: not in
+        // the SDK, but on Google's list of interfaces every app may call ("sdk,system-api", Android 11 to 16).
+        AppOpsManager::class.java
+            .getMethod("setMode", String::class.java, Integer.TYPE, String::class.java, Integer.TYPE)
+            .invoke(context.getSystemService(AppOpsManager::class.java), right.op, Process.myUid(), context.packageName, AppOpsManager.MODE_ALLOWED)
+    }
 
     override fun setUserControlDisabled(packages: List<String>) =
         dpm.setUserControlDisabledPackages(admin, packages)
@@ -186,7 +205,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     @SuppressLint("MissingPermission")
     override fun setOnlyWifi(wifi: Wifi) {
         val manager = context.getSystemService(WifiManager::class.java)
-        if (!manager.isWifiEnabled) manager.isWifiEnabled = true
+        turnOnWifi()
         val config = WifiConfiguration().apply {
             SSID = "\"${wifi.ssid}\""
             hiddenSSID = wifi.hidden
@@ -226,6 +245,12 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         manager.enableNetwork(id, false)
     }
 
+    @Suppress("DEPRECATION") // still open to a device owner
+    override fun turnOnWifi() {
+        val manager = context.getSystemService(WifiManager::class.java)
+        if (!manager.isWifiEnabled) manager.isWifiEnabled = true
+    }
+
     override fun isScreenLockTokenActive(): Boolean = dpm.isResetPasswordTokenActive(admin)
 
     override fun registerScreenLockToken(token: ByteArray): Boolean = dpm.setResetPasswordToken(admin, token)
@@ -236,6 +261,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
 
     override fun enableAccessibility(): Boolean {
+        if (isAccessibilityEnabled()) return true // perhaps by hand, without the right to change it
         val services = enabledServices()
         val before = SERVICE in services
         val resolver = context.contentResolver
@@ -248,6 +274,21 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         }
         Settings.Secure.putInt(resolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
         return before
+    }
+
+    override val canSetAids: Boolean
+        get() = context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+
+    override val fontScale: Float get() = Settings.System.getFloat(context.contentResolver, Settings.System.FONT_SCALE, 1f)
+
+    override fun setFontScale(scale: Float) {
+        check(Settings.System.putFloat(context.contentResolver, Settings.System.FONT_SCALE, scale)) { "not stored" }
+    }
+
+    override val isMagnificationOn: Boolean get() = Settings.Secure.getInt(context.contentResolver, MAGNIFICATION, 0) == 1
+
+    override fun setMagnification(on: Boolean) {
+        check(Settings.Secure.putInt(context.contentResolver, MAGNIFICATION, if (on) 1 else 0)) { "not stored" }
     }
 
     override fun hideFullScreenNotice() {
@@ -326,6 +367,20 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
             }
         }
         dpm.setApplicationRestrictions(admin, packageName, bundle)
+        val kept = dpm.getApplicationRestrictions(admin, packageName).keySet()
+        check(kept == values.keys) { "not kept" }
+    }
+
+    override fun defaultBrowser(): String? {
+        val page = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")).addCategory(Intent.CATEGORY_BROWSABLE)
+        // Where Android would ask, this is a window of Android itself.
+        return context.packageManager.resolveActivity(page, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName?.takeIf { it != "android" }
+    }
+
+    override fun setHidden(packages: List<String>, hidden: Boolean) {
+        // From Android 10 on WebView is a package of its own; a manufacturer may still have put it into a browser.
+        val never = setOfNotNull(context.packageName, WebView.getCurrentWebViewPackage()?.packageName)
+        packages.filter { !hidden || it !in never }.forEach { dpm.setApplicationHidden(admin, it, hidden) }
     }
 
     override fun setUsbDebugging(active: Boolean) {
@@ -346,6 +401,9 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     private companion object {
         const val VPN_TIMEOUT_MS = 15_000L
         const val HOLDS_MS = 1_500L
+
+        /** The name is not part of the public API. */
+        const val MAGNIFICATION = "accessibility_display_magnification_enabled"
         const val MAX_NETWORKS = 64
         val HEX_KEY = Regex("[0-9A-Fa-f]{64}")
         val SERVICE: String =

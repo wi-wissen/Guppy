@@ -147,16 +147,57 @@ public data class AndroidConfig(
     /** Google account IDs (digits), for FactoryResetProtectionPolicy. */
     val factoryResetAccounts: List<String> = emptyList(),
     val desktopMode: Boolean = true,
+    /** Null: Guppy arranges the start screen itself. */
+    val home: HomeLayout? = null,
+    /** What a teacher can limit the tablets to. */
+    val appSets: List<AppSet> = emptyList(),
+    /** The file has the key "apps", perhaps with an empty list: it says which apps there are. */
+    val namesApps: Boolean = false,
 ) : ConfigModel {
     override val file: ConfigFile get() = ConfigFile.ANDROID
 }
+
+/**
+ * The school's start screen, the same on every tablet. An item is a package name or the address of a bookmark
+ * (it has "://"; compare with [WebAddress.key]). What is not there or not allowed on a tablet is left out there.
+ */
+public data class HomeLayout(
+    val dock: List<String> = emptyList(),
+    /** In this order; the pages fill by themselves. */
+    val grid: List<HomeEntry> = emptyList(),
+    /** False: only what stands here can be opened. */
+    val allApps: Boolean = true,
+) {
+    /** Everything on the start screen in its order: the dock, then the grid with what is in the folders. */
+    val items: List<String>
+        get() = dock + grid.flatMap {
+            when (it) {
+                is HomeEntry.Item -> listOf(it.item)
+                is HomeEntry.Folder -> it.items
+            }
+        }
+}
+
+public sealed interface HomeEntry {
+    public data class Item(val item: String) : HomeEntry
+
+    public data class Folder(val name: String, val items: List<String>) : HomeEntry
+}
+
+/** Items as in [HomeLayout]. */
+public data class AppSet(val name: String, val items: List<String>)
 
 public data class AndroidApp(
     val packageName: String,
     val source: AppSource,
     /** SHA-256 of the signing certificate, 64 lower-case hex digits; null only for F-Droid. */
     val signer: String?,
-)
+    /** What Android hands to the app as its managed settings: Boolean, Int, String or List<String>. */
+    val settings: Map<String, Any> = emptyMap(),
+) {
+    /** Only the names of the settings: their values may be private to the school. */
+    override fun toString(): String = "AndroidApp($packageName, $source, $signer, settings=${settings.keys})"
+}
 
 public sealed interface AppSource {
     public data object FDroid : AppSource

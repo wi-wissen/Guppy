@@ -88,6 +88,7 @@ export default defineComponent({
       <div class="mt-6 flex flex-wrap items-center gap-3">
         <a href="install/" class="btn-filled">{{ $t.common.install }}<AppIcon name="arrow_forward" /></a>
         <a href="install/?demo" class="btn-tonal">{{ $t.common.demo }}</a>
+        <a href="start-screen/" class="btn-tonal">{{ $t.layout.pageTitle }}</a>
       </div>
     </section>
 

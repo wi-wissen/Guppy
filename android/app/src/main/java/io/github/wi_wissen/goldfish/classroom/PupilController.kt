@@ -86,7 +86,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.e("Guppy", "classroom ended: ${e.javaClass.simpleName}")
+                    Log.e("Guppy", "classroom ended: ${e.where()}")
                 }
                 delay(RETRY_MS)
             }
@@ -136,6 +136,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
         blocks.forEach { pupil.blockChanged(it, true) }
         pupil.follow(graph.kiosk.screen.value)
         pupil.setPrivate(secluded)
+        pupil.setAble(Feature.CONTROL, GuppyAccessibilityService.instance.value != null)
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         val networks = object : ConnectivityManager.NetworkCallback() {
             override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) = pupil.networkChanged()
@@ -159,8 +160,22 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             coroutineScope {
                 launch {
                     pupil.state.map { it.capture }.distinctUntilChanged().collectLatest { demand ->
-                        ScreenFeed(context, graph.capture, pupil).run(demand)
+                        // Trouble with a picture must not end the connection, and with it the lock and the blocks.
+                        while (true) {
+                            try {
+                                ScreenFeed(context, graph.capture, pupil).run(demand)
+                                break
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: RuntimeException) {
+                                Log.e("Guppy", "pictures ended: ${e.where()}")
+                                delay(RETRY_MS)
+                            }
+                        }
                     }
+                }
+                launch {
+                    GuppyAccessibilityService.instance.collect { pupil.setAble(Feature.CONTROL, it != null) }
                 }
                 launch {
                     // A block can fall away and come back without the teacher.
@@ -193,6 +208,9 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             pupil.close()
         }
     }
+
+    /** The kind and the place. The text of an exception may hold names of persons or files. */
+    private fun Exception.where() = "${javaClass.simpleName}, ${stackTrace.firstOrNull()}"
 
     private fun PupilService.follow(rule: ScreenRule) {
         lockChanged(rule.screenLocked)

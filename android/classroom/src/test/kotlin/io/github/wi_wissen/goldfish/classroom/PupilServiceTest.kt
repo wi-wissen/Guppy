@@ -24,7 +24,7 @@ class PupilServiceTest {
     private val school = TestKeys.school()
     private val device = FakeDevice()
     private val service = PupilService(pupilConfig(school), device, Pictures, loopback = true)
-    private val ssh = TeacherSsh(TeacherPermission.WithSchoolKey(school))
+    private val ssh = TeacherSsh(TeacherPermission.WithSchoolKey(school), javax.net.SocketFactory.getDefault())
     private val open = ArrayList<AutoCloseable>()
 
     @Before
@@ -65,6 +65,17 @@ class PupilServiceTest {
 
         fun state(key: String, value: Any?) = message("$key = $value") { it.header["type"] == "state" && it.header[key] == value }.header
         override fun close() = connection.close()
+    }
+
+    @Test
+    fun `remote control is offered only while the tablet is able to`() {
+        val teacher = Teacher()
+        fun offered(state: Map<String, Any?>) = "control" in state["features"] as List<*>
+        assertTrue(offered(teacher.state("type", "state")))
+        service.setAble(Feature.CONTROL, false)
+        teacher.message("without it") { it.header["type"] == "state" && !offered(it.header) }
+        service.setAble(Feature.CONTROL, true)
+        teacher.message("with it") { it.header["type"] == "state" && offered(it.header) }
     }
 
     @Test

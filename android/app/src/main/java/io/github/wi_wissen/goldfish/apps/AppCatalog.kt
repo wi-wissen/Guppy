@@ -47,15 +47,24 @@ class AppCatalog(private val context: Context) {
         Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")).addCategory(Intent.CATEGORY_BROWSABLE),
     ).filter { it !in notOffered }
 
+    fun isOffered(packageName: String): Boolean = packageName in offered()
+
     private fun offered(): List<String> =
         query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it !in hidden() }
 
     /** The settings, the app store and the keyboard are not for pupils and must not be emptied. */
+    fun settingsPackage(): String =
+        packages.resolveActivity(Intent(Settings.ACTION_SETTINGS), 0)?.activityInfo?.packageName ?: "com.android.settings"
+
+    /** Every app that can be a start screen, also only on a monitor. */
+    fun homeScreens(): Set<String> = listOf(Intent.CATEGORY_HOME, Intent.CATEGORY_SECONDARY_HOME)
+        .flatMap { query(Intent(Intent.ACTION_MAIN).addCategory(it)) }.toSet()
+
     private fun hidden(): Set<String> = buildSet {
         addAll(notOffered)
-        packages.resolveActivity(Intent(Settings.ACTION_SETTINGS), 0)?.let { add(it.activityInfo.packageName) }
+        add(settingsPackage())
         context.getSystemService(InputMethodManager::class.java)?.enabledInputMethodList?.forEach { add(it.packageName) }
-        addAll(query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)))
+        addAll(homeScreens())
     }
 
     private val notOffered = setOf(

@@ -7,7 +7,7 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
-import android.os.Looper
+import android.os.HandlerThread
 import android.view.Display
 import android.os.SystemClock
 import android.util.Log
@@ -22,9 +22,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** Carries out what a teacher does who controls the tablet, through the accessibility service. */
 class InputInjector(private val service: AccessibilityService) {
-    private val main = Handler(Looper.getMainLooper())
+    /** Not the main thread: an app in front that does not answer may hold up a question to it for seconds. */
+    private val thread = HandlerThread("remote-input").apply { start() }
+    private val hand = Handler(thread.looper)
 
-    private val order = InputOrder({ millis, action -> main.postDelayed(action, millis) }, SystemClock::uptimeMillis, ::hasField)
+    private val order = InputOrder({ millis, action -> hand.postDelayed(action, millis) }, SystemClock::uptimeMillis, ::hasField)
     private val target = TapTarget(service)
     private val search = Executors.newSingleThreadExecutor { Thread(it, "tap-target").apply { isDaemon = true } }
 
@@ -37,7 +39,7 @@ class InputInjector(private val service: AccessibilityService) {
     var display: Int = Display.DEFAULT_DISPLAY
 
     fun input(event: RemoteInput) {
-        main.post {
+        hand.post {
             when (event) {
                 is RemoteInput.Press -> pressed = look(event.x, event.y)
                 is RemoteInput.Tap -> tap(event.x, event.y, TAP_MS, AccessibilityAction.ACTION_CLICK)
@@ -62,13 +64,13 @@ class InputInjector(private val service: AccessibilityService) {
                 val shown = node.refresh() && node.content().length == length
                 if (shown || SystemClock.uptimeMillis() >= end) {
                     // The app may still have to draw what Enter then sends.
-                    main.postDelayed(step::done, FRAME_MS)
+                    hand.postDelayed(step::done, FRAME_MS)
                 } else {
-                    main.postDelayed(this, FRAME_MS)
+                    hand.postDelayed(this, FRAME_MS)
                 }
             }
         }
-        main.post(look)
+        hand.post(look)
     }
 
     private fun gesture(points: List<Pair<Int, Int>>, durationMs: Long) {
@@ -94,7 +96,7 @@ class InputInjector(private val service: AccessibilityService) {
             override fun onCompleted(description: GestureDescription?) = step.done()
             override fun onCancelled(description: GestureDescription?) = step.done()
         }
-        if (!service.dispatchGesture(gesture, done, main)) step.done()
+        if (!service.dispatchGesture(gesture, done, hand)) step.done()
     }
 
     private fun look(x: Int, y: Int): Pressed {
@@ -120,18 +122,18 @@ class InputInjector(private val service: AccessibilityService) {
                     dispatch(gesture, step)
                 }
             }
-            main.postDelayed(instead, if (action == AccessibilityAction.ACTION_LONG_CLICK) SEARCH_LONG_MS else SEARCH_MS)
+            hand.postDelayed(instead, if (action == AccessibilityAction.ACTION_LONG_CLICK) SEARCH_LONG_MS else SEARCH_MS)
             there.entry.thenAcceptAsync({ entry ->
                 // Meanwhile another page may have come to the front, for example the lock page.
                 if (entry == null || action !in entry.actionList || !target.isStillThere(entry, there.display, x, y)) {
-                    main.removeCallbacks(instead)
-                    main.postAtFrontOfQueue(instead)
+                    hand.removeCallbacks(instead)
+                    hand.postAtFrontOfQueue(instead)
                 } else if (step.current && decided.compareAndSet(false, true)) {
-                    main.removeCallbacks(instead)
+                    hand.removeCallbacks(instead)
                     // No gesture after a refusal: an app that is slow says no as well, and may still do it.
                     entry.performAction(action.id)
                     say("click", action, begin)
-                    main.post(step::done)
+                    hand.post(step::done)
                 }
             }, search)
         }
@@ -232,10 +234,17 @@ class InputInjector(private val service: AccessibilityService) {
 
     /** The teacher has stopped controlling the tablet: what still waits would go to whatever is in front now. */
     fun forget() {
-        main.post {
+        hand.post {
             typed = null
             pressed = null
             order.forget()
+        }
+    }
+
+    fun close() {
+        hand.post {
+            search.shutdown()
+            thread.quitSafely()
         }
     }
 

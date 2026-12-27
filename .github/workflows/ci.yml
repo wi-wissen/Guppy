@@ -5,18 +5,39 @@ on:
   push:
     branches: [main]
   pull_request:
-  # At night and by hand the emulator test runs five times on each Android version: some faults depend on timing.
+    # "Ready for review" starts everything that a draft leaves out, see the job "parts".
+    types: [opened, synchronize, reopened, ready_for_review]
+  # At night the emulator tests run several times on each Android version: some faults depend on timing.
   schedule:
     - cron: "47 1 * * *"
+  # By hand, for example for a draft: everything once.
   workflow_dispatch:
+    inputs:
+      often:
+        description: The emulator tests several times, as at night
+        type: boolean
+        default: false
+      # Before a merge: the tests the change concerns and those that were red lately.
+      tests:
+        description: >-
+          Or only these several times, the others once: emulator, pupil, blocks, tap, teacher, finding, school_apps.
+          Name what the change concerns and what was red lately
+        type: string
+        default: ""
+      times:
+        description: How often the named tests run
+        type: choice
+        options: ["3", "4", "5"]
+        default: "3"
 
 permissions:
   contents: read
 
 concurrency:
-  # Only a pull request replaces its older run. Every commit on main has a group of its own: within a group GitHub
-  # keeps one waiting run and cancels the others, so a commit could stay untested.
-  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  # A pull request replaces its older run. On main the run under way ends, and of those that wait only the newest stays:
+  # every pull request had its full run against main before, and the night runs everything. So a commit on main can stay
+  # without a run of its own; if main is red, the merges since the last green run are tried one by one, by hand.
+  group: ci-${{ github.event.pull_request.number || (github.event_name == 'push' && 'main') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -50,11 +71,13 @@ jobs:
       - run: python3 -B -m unittest discover scripts/tests
       # With a throwaway key. The Android build tools and a JDK are part of the runner.
       - run: scripts/tests/test-signing.sh
+      - run: scripts/tests/test-next-version.sh
       - run: shellcheck scripts/*.sh scripts/tests/*.sh
 
   config:
     name: Configuration module
-    needs: wrapper
+    needs: [wrapper, parts]
+    if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -92,7 +115,8 @@ jobs:
   # Network drives against a real Samba and WebDAV server on the runner.
   drives:
     name: Network drives
-    needs: wrapper
+    needs: [wrapper, parts]
+    if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -127,7 +151,8 @@ jobs:
   # The tablet's side of the school server against the original server of Goldfish OS.
   server:
     name: School server
-    needs: wrapper
+    needs: [wrapper, parts]
+    if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -138,7 +163,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: 89ac67ef43b5bfb50172923366dcccdbea574e5e
+          ref: e0ce90ca9b8c3e023e4117de6a9aab940cb6a50a # draft goldfish-os#8, apps for tablets
           path: goldfish-os
           sparse-checkout: |
             server
@@ -151,6 +176,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
+      - name: Install nginx for the cache
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy nginx-light
+          sudo systemctl stop nginx || true
       - run: ./gradlew :server:test
         working-directory: android
         env:
@@ -163,30 +193,95 @@ jobs:
           path: android/server/build/reports/tests
           retention-days: 7
 
-  # The app is built by another work track. Its jobs start as soon as its tests are there.
+  # What this run needs. GitHub runs 40 jobs at a time for all repositories of the owner (measured on
+  # 2026-12-27), and one run with every emulator takes half of them.
+  #   app   the app and the installer can have changed: not for documentation only
+  #   e2e   the app itself can have changed: not for the website only
+  #   apis  a draft is tried on the newest Android only; before a merge, "ready for review" tries both
+  #   try_  how often each emulator test runs: at night all several times, by hand the ones that are named
   parts:
-    name: What is there
+    name: What is needed
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
+      draft: ${{ steps.look.outputs.draft }}
       app: ${{ steps.look.outputs.app }}
       e2e: ${{ steps.look.outputs.e2e }}
+      apis: ${{ steps.look.outputs.apis }}
+      try_emulator: ${{ steps.look.outputs.try_emulator }}
+      try_finding: ${{ steps.look.outputs.try_finding }}
+      try_school_apps: ${{ steps.look.outputs.try_school_apps }}
+      try_teacher: ${{ steps.look.outputs.try_teacher }}
+      try_pupil: ${{ steps.look.outputs.try_pupil }}
+      pupil_leaves_out: ${{ steps.look.outputs.pupil_leaves_out }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - id: look
+        env:
+          EVENT: ${{ github.event_name }}
+          PULL: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          OFTEN: ${{ inputs.often }}
+          TESTS: ${{ inputs.tests }}
+          TIMES: ${{ inputs.times }}
+        # Is it a draft now? The event only knows what was true when it happened: a push seconds before "ready for review"
+        # may start the later run, which would replace the full one. Without an answer it counts as ready.
         run: |
-          app=false e2e=false
-          if [ -n "$(find android/app/src/test -name '*.kt' 2>/dev/null)" ]; then app=true; fi
-          if [ "$app" = true ] && [ -x android/e2e/run.sh ]; then e2e=true; fi
-          echo "app=$app" | tee -a "$GITHUB_OUTPUT"
-          echo "e2e=$e2e" | tee -a "$GITHUB_OUTPUT"
+          draft=false
+          if [ -n "$PULL" ]; then
+            draft=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL" --jq .draft) || { draft=false; echo "::warning::GitHub did not say whether this is a draft, so everything runs"; }
+          fi
+          scripts/ci-parts.sh "$EVENT" "$draft" "$OFTEN" "$TESTS" "$TIMES" | tee -a "$GITHUB_OUTPUT"
 
+  # The emulators wait for this job only, not for the tests of the next one.
   app:
-    name: App
+    name: App for the emulators
     needs: [wrapper, parts]
     if: needs.parts.outputs.app == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
+      # For the emulators: shrunk by R8 like the release, because R8 can remove what is only missing at run time,
+      # with the test receiver and a debug signature. The second is the same app with a higher version code.
+      # Making it out of the first takes seconds instead of shrinking the app again; at night Gradle builds both.
+      - name: Build the app and its update
+        working-directory: android
+        run: |
+          mkdir -p "$RUNNER_TEMP/apk"
+          ./gradlew :app:assembleE2e -PguppyVersionCode=1 -PguppyVersionName=0.1.0-e2e.1
+          cp app/build/outputs/apk/e2e/app-e2e.apk "$RUNNER_TEMP/apk/guppy.apk"
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            ./gradlew :app:assembleE2e -PguppyVersionCode=2 -PguppyVersionName=0.1.0-e2e.2
+            cp app/build/outputs/apk/e2e/app-e2e.apk "$RUNNER_TEMP/apk/guppy-next.apk"
+          else
+            ../scripts/next-version.py "$RUNNER_TEMP/apk/guppy.apk" "$RUNNER_TEMP/apk/guppy-next.apk" 2
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk-e2e
+          path: ${{ runner.temp }}/apk
+          retention-days: 7
+
+  app_tests:
+    name: App
+    needs: [wrapper, parts]
+    if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -208,24 +303,11 @@ jobs:
           ./gradlew :classroom:classes :config:classes :drives:classes :server:classes
           ../scripts/check-android-api.py 30 {classroom,config,drives,server}/build/classes/kotlin/main
         working-directory: android
-      # For the emulators: shrunk by R8 like the release, because R8 can remove what is only missing at run time,
-      # with the test receiver and a debug signature. The second is the same app with a higher version code.
-      - name: Build the app twice
+      # R8 removes what looks unused; a release that does not build is found here. The app for the emulators is shrunk
+      # the same way, so a draft can do without.
+      - if: needs.parts.outputs.draft != 'true'
+        run: ./gradlew :app:assembleRelease
         working-directory: android
-        run: |
-          mkdir -p "$RUNNER_TEMP/apk"
-          ./gradlew :app:assembleE2e -PguppyVersionCode=1 -PguppyVersionName=0.1.0-e2e.1
-          cp app/build/outputs/apk/e2e/app-e2e.apk "$RUNNER_TEMP/apk/guppy.apk"
-          ./gradlew :app:assembleE2e -PguppyVersionCode=2 -PguppyVersionName=0.1.0-e2e.2
-          cp app/build/outputs/apk/e2e/app-e2e.apk "$RUNNER_TEMP/apk/guppy-next.apk"
-      # R8 removes what looks unused; a release that does not build is found here.
-      - run: ./gradlew :app:assembleRelease
-        working-directory: android
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: apk-e2e
-          path: ${{ runner.temp }}/apk
-          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -254,8 +336,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 36]
-        try: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1, 2, 3, 4, 5]' || '[1]') }}
+        api: ${{ fromJSON(needs.parts.outputs.apis) }}
+        try: ${{ fromJSON(needs.parts.outputs.try_emulator) }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -291,6 +373,8 @@ jobs:
             sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          # adb forwards this port of the classroom. It lies in the range from which Linux takes ports for connections.
+          sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=47100
           mkdir -p "$GUPPY_OUT"
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -304,7 +388,7 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           # Once with animations, as on a real tablet: Android shows some of its windows only then.
-          disable-animations: ${{ matrix.try != 5 }}
+          disable-animations: ${{ matrix.try != 3 }}
           # Each line runs in a shell of its own; the second test also runs if the first one fails.
           script: |
             ./android/e2e/run.sh || touch "$GUPPY_OUT/failed"
@@ -320,6 +404,69 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # Loads the real Brave from GitHub, so only at night and by hand.
+  brave:
+    name: Brave (API ${{ matrix.api }})
+    needs: app
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        api: [36, 30]
+    env:
+      GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
+      GUPPY_OUT: ${{ github.workspace }}/e2e-out
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk-e2e
+          path: apk
+      - name: Load the version of Brave before the current one
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current=$(gh api repos/brave/brave-browser/releases/latest --jq .tag_name)
+          # shellcheck disable=SC2016  # $tag is a word of jq
+          # Nightly versions have the same file name but are another app. "Release" stands in the title of the others.
+          address=$(gh api "repos/brave/brave-browser/releases?per_page=100" --jq '.[] | select((.name // "") | startswith("Release")) | .tag_name as $tag | .assets[] | select(.name == "BraveMonox64.apk") | "\($tag) \(.browser_download_url)"' |
+            sort -V | awk -v current="$current" '$1 == current { exit } { last = $2 } END { print last }')
+          echo "$current after $address"
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/brave.apk" "$address"
+          echo "BRAVE_BEFORE=$RUNNER_TEMP/brave.apk" >> "$GITHUB_ENV"
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p "$GUPPY_OUT"
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          cores: 4
+          ram-size: 4096M
+          disk-size: 8G
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: ./android/e2e/brave.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: brave-${{ matrix.api }}
+          path: e2e-out
+          if-no-files-found: ignore
+          retention-days: 14
+
   # The runner finds the tablet as a teacher's computer would: they share a network that lets multicast through,
   # which the emulator's own does not. Nothing in the test is told an address.
   finding:
@@ -331,8 +478,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 36]
-        try: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1, 2, 3]' || '[1]') }}
+        api: ${{ fromJSON(needs.parts.outputs.apis) }}
+        try: ${{ fromJSON(needs.parts.outputs.try_finding) }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -380,7 +527,7 @@ jobs:
   # The page "Classroom" of a teacher tablet with a pupil device of Goldfish OS on the runner: the real code of
   # goldfish-os behind OpenSSH and Avahi, with a stand-in for its desktop. The tablet has to find it by itself.
   teacher:
-    name: Teacher tablet (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
+    name: Teacher tablet, ${{ matrix.test }} (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
     needs: [parts, app]
     if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
@@ -388,8 +535,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 36]
-        try: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1, 2, 3]' || '[1]') }}
+        api: ${{ fromJSON(needs.parts.outputs.apis) }}
+        test: [teacher, two_networks]
+        try: ${{ fromJSON(needs.parts.outputs.try_teacher) }}
     env:
       GOLDFISH_OS: ${{ github.workspace }}/goldfish-os
       GUPPY_API: ${{ matrix.api }}
@@ -419,7 +567,7 @@ jobs:
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq avahi-daemon dbus dnsmasq-base openssh-server python3-gi python3-pil
-          android/e2e/network.sh
+          android/e2e/${{ matrix.test == 'teacher' && 'network' || matrix.test }}.sh
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -432,11 +580,11 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -net-tap guppy0
           disable-animations: true
-          script: ./android/e2e/teacher.py
+          script: ./android/e2e/${{ matrix.test }}.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: teacher-${{ matrix.api }}-${{ matrix.try }}
+          name: ${{ matrix.test }}-${{ matrix.api }}-${{ matrix.try }}
           path: e2e-out
           if-no-files-found: ignore
           retention-days: 14
@@ -453,9 +601,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 36]
+        api: ${{ fromJSON(needs.parts.outputs.apis) }}
         test: [blocks, pupil, tap]
-        try: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1, 2, 3]' || '[1]') }}
+        try: ${{ fromJSON(needs.parts.outputs.try_pupil) }}
+        exclude: ${{ fromJSON(needs.parts.outputs.pupil_leaves_out) }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -474,6 +623,8 @@ jobs:
             sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          # adb forwards this port of the classroom. It lies in the range from which Linux takes ports for connections.
+          sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=47100
           mkdir -p "$GUPPY_OUT"
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -498,6 +649,8 @@ jobs:
 
   web:
     name: Web installer
+    needs: parts
+    if: needs.parts.outputs.app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -528,13 +681,13 @@ jobs:
   # The installer against real Android systems: first its ADB code alone, then every step with the app.
   adb:
     name: Installer (API ${{ matrix.api }})
-    needs: [web, app]
+    needs: [parts, web, app]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 36]
+        api: ${{ fromJSON(needs.parts.outputs.apis) }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -572,3 +725,73 @@ jobs:
           script: |
             npm --prefix web run test:emulator
             npm --prefix web run test:setup
+
+  # android/e2e/school_apps.py: apps from the cache and the school server of goldfish-os, on an emulator of its own.
+  school-apps:
+    name: Apps by way of the school (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
+    needs: [parts, app]
+    if: needs.parts.outputs.e2e == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ${{ fromJSON(needs.parts.outputs.apis) }}
+        try: ${{ fromJSON(needs.parts.outputs.try_school_apps) }}
+    env:
+      GUPPY_API: ${{ matrix.api }}
+      GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
+      GUPPY_APK_NEXT: ${{ github.workspace }}/apk/guppy-next.apk
+      GUPPY_OUT: ${{ github.workspace }}/e2e-out
+      GOLDFISH_OS: ${{ github.workspace }}/goldfish-os
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: wi-wissen/goldfish-os
+          ref: e0ce90ca9b8c3e023e4117de6a9aab940cb6a50a # draft goldfish-os#8, apps for tablets
+          path: goldfish-os
+          sparse-checkout: |
+            server
+            classroom
+            system/usr/lib/goldfish
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk-e2e
+          path: apk
+      - name: Install nginx for the cache
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy nginx-light
+          sudo systemctl stop nginx || true
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p "$GUPPY_OUT"
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          cores: 4
+          ram-size: 4096M
+          disk-size: 8G
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          # Once with animations, as on a real tablet: Android shows some of its windows only then.
+          disable-animations: ${{ matrix.try != 5 }}
+          script: ./android/e2e/school_apps.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: school-apps-${{ matrix.api }}-${{ matrix.try }}
+          path: e2e-out
+          if-no-files-found: ignore
+          retention-days: 14

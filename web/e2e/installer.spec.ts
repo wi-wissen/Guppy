@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -20,7 +21,7 @@ const withoutUsb = (page: Page) => page.addInitScript(() => delete (Navigator.pr
 
 test.describe("start page", () => {
   test("has both languages, and links that exist", async ({ page, request, baseURL }) => {
-    for (const path of ["", "de/", "install/", "de/install/", "qr/", "de/qr/"]) {
+    for (const path of ["", "de/", "install/", "de/install/", "qr/", "de/qr/", "start-screen/", "de/start-screen/"]) {
       const seen = watch(page);
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -48,7 +49,7 @@ test.describe("start page", () => {
 
   test("does not scroll sideways on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
-    for (const path of ["de/", "de/install/?demo&delay=5", "de/install/", "de/qr/"]) {
+    for (const path of ["de/", "de/install/?demo&delay=5", "de/install/", "de/qr/", "de/start-screen/"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
@@ -81,6 +82,20 @@ test.describe("demo", () => {
     expect(lines).toHaveLength(3);
     expect(lines[2]).toMatch(/^"r204-02","Samsung SM-X210","R52DEMO0002","0\.1\.0","\d{4}-\d\d-\d\d \d\d:\d\d"$/);
     expect(seen.console).toEqual([]);
+  });
+
+  test("does not call a tablet done that waits for a switch, and the next one is not affected", async ({ page }) => {
+    await page.goto("install/?demo&delay=5");
+    await page.locator("select").selectOption("switch");
+    await page.getByTestId("connect").click();
+    await page.getByTestId("start").click();
+    const done = page.getByTestId("done");
+    await expect(done).toContainText("r204-01: go on at the tablet.", { timeout: 15_000 });
+    await expect(done).toContainText("Turn on there: remote control.");
+    await expect(done).not.toContainText("is set up");
+    await expect(page.getByTestId("message")).toContainText("Not finished yet");
+    await page.getByTestId("next").click();
+    await expect(page.getByTestId("connect")).toBeVisible();
   });
 
   test("goes on at the failed step", async ({ page }) => {
@@ -243,6 +258,18 @@ test.describe("without the demo", () => {
     await expect(page.getByTestId("unsupported")).toContainText("Chrome or Edge");
     await expect(page.getByTestId("connect")).toBeDisabled();
   });
+
+  for (const path of ["install/", "de/install/"]) {
+    test(`offers an example of android.json that it accepts: ${path}`, async ({ page }) => {
+      await page.goto(path);
+      const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "android.json" }).click()]);
+      expect(download.suggestedFilename()).toBe("android.json");
+      await page.getByTestId("files").setInputFiles({
+        name: "android.json", mimeType: "application/json", buffer: readFileSync(await download.path()),
+      });
+      await expect(page.getByTestId("file-android.json")).toContainText(path === "install/" ? "in order" : "in Ordnung");
+    });
+  }
 
   test("offers the own APK as long as there is no release", async ({ page }) => {
     await page.goto("install/");

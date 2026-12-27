@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish.capture
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
@@ -11,6 +12,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,8 +24,8 @@ import kotlinx.coroutines.withTimeout
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The recording of the screen with MediaProjection. The installer granted PROJECT_MEDIA, so
- * Android answers the permission intent at once and shows no question. A setup with a QR code cannot give that right.
+ * The recording of the screen with MediaProjection. With the app-op PROJECT_MEDIA, from the installer or taken as device
+ * owner ([io.github.wi_wissen.goldfish.admin.OwnRight]), Android answers the permission intent at once and asks nobody.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ScreenCapture(private val context: Context, private val isGranted: () -> Boolean) {
@@ -118,11 +120,14 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
         if (running.value) return true
         val granted = isGranted()
         if (!granted && !mayAsk) return false
-        // An app that opens in the same moment covers the page before it could ask, so it gets a second try.
-        for (attempt in 1..if (granted) 2 else 1) {
-            ask(granted)?.let { return it }
+        if (!granted) return ask(false) ?: false
+        // An app that opens in the same moment covers the page. Then Android does not answer at all or says no, although
+        // Guppy has the right. So neither is taken for an answer.
+        for (attempt in 1..ATTEMPTS) {
+            if (ask(true) == true) return true
+            delay(AGAIN_MS)
         }
-        Log.w("Guppy", "screen capture: Android did not answer, it may be asking the user")
+        Log.w("Guppy", "screen capture: Android gave no recording in $ATTEMPTS tries")
         false
     }
 
@@ -136,13 +141,29 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
         return try {
             context.startActivity(
                 Intent(context, CapturePermissionActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
             )
             withTimeout(if (granted) START_TIMEOUT_MS else ASK_TIMEOUT_MS) { answer.await() }
         } catch (_: TimeoutCancellationException) {
             null
         } finally {
             starting = null
+            closePages()
+        }
+    }
+
+    /**
+     * Nothing of the asking stays on the screen or behind it, whatever came of it. A page that is left over would also
+     * be brought to the front by the next try, instead of a new one.
+     */
+    private fun closePages() {
+        val page = CapturePermissionActivity::class.java.name
+        context.getSystemService(ActivityManager::class.java).appTasks.forEach { task ->
+            try {
+                if (task.taskInfo?.baseIntent?.component?.className == page) task.finishAndRemoveTask()
+            } catch (_: IllegalArgumentException) {
+                // It has closed by itself in this moment, and Android no longer knows it.
+            }
         }
     }
 
@@ -182,6 +203,8 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
     }
 
     private companion object {
+        const val ATTEMPTS = 3
+        const val AGAIN_MS = 500L
         const val START_TIMEOUT_MS = 5_000L
         const val ASK_TIMEOUT_MS = 60_000L // somebody has to read and touch
         const val FRAME_TIMEOUT_MS = 5_000L
