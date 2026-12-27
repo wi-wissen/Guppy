@@ -42,6 +42,23 @@ internal fun content(file: DriveFile): ByteArray = file.use {
     out.toByteArray()
 }
 
+/** The links of drives/test-servers.sh. */
+class SymbolicLinksTest {
+    @Test
+    fun deletingNeverEmptiesTheTarget() {
+        assumeTrue("no servers", HOST.isNotEmpty())
+        drive("smb://$HOST:1445/tausch").use { drive ->
+            drive.connect()
+            fun path(text: String) = DrivePath.parse(text)
+            for (link in listOf("daneben", "mit Link/tief/fern", "mit Link")) {
+                assertEquals(link, DriveProblem.DENIED, problem { drive.delete(path(link)) })
+                assertEquals(link, 25, drive.stat(path("Ziel/fremd.txt")).size)
+            }
+            assertEquals(25, drive.stat(path("daneben/fremd.txt")).size)
+        }
+    }
+}
+
 /** The same behaviour on both kinds of servers (drives/test-servers.sh). */
 @RunWith(Parameterized::class)
 class ServersTest(private val url: String) {
