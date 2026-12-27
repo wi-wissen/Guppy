@@ -200,6 +200,8 @@ class AppGraph(
             newSession.value = true
             newDay.begin(power.isInteractive)
             settingsGuard.close()
+            // The service leads away from a page that opens. One that was opened during the start is there already.
+            if (settingsGuard.leadsAway && GuppyAccessibilityService.instance.value?.appInFront() == catalog.settingsPackage()) showHome()
             keepWifiOn()
         },
     )
