@@ -15,11 +15,16 @@ import io.github.wi_wissen.goldfish.reset.SharedStorage
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -98,16 +103,85 @@ class ResetTest {
         assertFalse(controller.isBootResetDue())
     }
 
+    /** A process that dies in its reset, or a tablet that is switched off. */
+    private suspend fun interrupted(ask: (ResetController) -> Unit = ResetController::ensureBootReset) = coroutineScope {
+        val life = CoroutineScope(coroutineContext + Job())
+        val never = ResetRunner(listOf(ResetStep(ResetStepId.APPS, 60_000) { awaitCancellation() }))
+        val controller = ResetController(life, state, never, { boot })
+        ask(controller)
+        yield()
+        assertTrue(controller.status.value is ResetState.Running)
+        val left = state.lastResetBoot to state.resetAttempts
+        life.cancel()
+        yield()
+        assertEquals("nothing but the attempt is noted", left, state.lastResetBoot to state.resetAttempts)
+    }
+
     @Test
-    fun `after three crashes the tablet opens with a warning`() = runTest {
+    fun `switching off in the middle never opens the tablet`() = runTest {
         state.finished = true
         state.resetsAtBoot = true
-        state.resetAttempts = ResetController.MAX_ATTEMPTS
-        val controller = ResetController(this, state, ResetRunner(listOf(ResetStep(ResetStepId.APPS, 1) { emptyList() })), { boot })
+        repeat(5) {
+            interrupted()
+            boot++
+        }
+        var runs = 0
+        val controller = ResetController(this, state, ResetRunner(listOf(ResetStep(ResetStepId.APPS, 1) { runs++; emptyList() })), { boot })
         controller.ensureBootReset()
+        advanceUntilIdle()
+        assertEquals(1, runs)
         assertEquals(ResetState.Idle, controller.status.value)
         assertFalse(controller.isBootResetDue())
+        assertTrue(state.resetReport!!.ok)
+    }
+
+    @Test
+    fun `after three crashes in one boot the tablet stays closed until a reset works`() = runTest {
+        state.finished = true
+        state.resetsAtBoot = true
+        repeat(ResetController.MAX_ATTEMPTS) { interrupted() }
+        var runs = 0
+        fun controller() =
+            ResetController(this, state, ResetRunner(listOf(ResetStep(ResetStepId.APPS, 1) { runs++; emptyList() })), { boot })
+        val closed = controller()
+        repeat(2) { closed.ensureBootReset() }
+        advanceUntilIdle()
+        assertEquals(0, runs)
+        assertEquals(ResetState.Stuck, closed.status.value)
+        assertTrue(closed.isBootResetDue())
         assertEquals(listOf("interrupted"), state.resetReport!!.steps.single().failures)
+        assertTrue("from Geräte-Einrichtung", closed.start())
+        advanceUntilIdle()
+        assertEquals(ResetState.Idle, closed.status.value)
+        assertEquals(1, runs)
+        assertFalse(closed.isBootResetDue())
+        assertNull(state.resetAttempts)
+
+        repeat(ResetController.MAX_ATTEMPTS) { interrupted { it.start() } }
+        boot++
+        val next = controller()
+        next.ensureBootReset()
+        advanceUntilIdle()
+        assertEquals("a restart tries again", 2, runs)
+        assertEquals(ResetState.Idle, next.status.value)
+    }
+
+    @Test
+    fun `a tablet that is no longer managed is not closed`() = runTest {
+        state.finished = true
+        state.resetsAtBoot = true
+        repeat(ResetController.MAX_ATTEMPTS) { interrupted() }
+        val controller = ResetController(this, state, ResetRunner(emptyList()), { boot })
+        controller.ensureBootReset()
+        assertEquals(ResetState.Stuck, controller.status.value)
+        controller.forget()
+        assertEquals(ResetState.Idle, controller.status.value)
+    }
+
+    @Test
+    fun `an error of the machine is a failed step`() = runTest {
+        val report = ResetRunner(listOf(ResetStep(ResetStepId.STORAGE, 1000) { throw StackOverflowError() })).run()
+        assertEquals(listOf("StackOverflowError"), report.steps.single().failures)
     }
 
     @Test

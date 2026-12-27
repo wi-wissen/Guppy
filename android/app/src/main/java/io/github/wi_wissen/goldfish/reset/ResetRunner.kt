@@ -21,7 +21,7 @@ class ResetRunner(private val steps: List<ResetStep>, private val now: () -> Lon
                 listOf("timeout")
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) { // also a StackOverflowError: the next step must run
                 // Only the class: a message could quote a file name or a network.
                 listOf(e.javaClass.simpleName)
             }

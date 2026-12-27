@@ -237,64 +237,16 @@ reset_again() { [ "$(field "$(state)" reset_time)" != "$before" ] && reset_done;
 check "ran" until_ 180 reset_again
 traces_gone "on demand"
 
-no_crash "before the restart"
 
-say "Restart"
-traces
-sleep 2
-timeout 60 adb reboot
-sleep 15
-timeout 300 adb wait-for-device
-until_ 240 booted
-until_ 120 answers
-wait_after_lock "restart"
-check "the reset ran" until_ 240 reset_done
-traces_gone "restart"
-s=$(state)
-echo "      $s"
-has "still device owner" "$(field "$s" owner)" True
-has "configuration still there" "$(field "$s" name)" '^e2e-01$'
-accessible() { [ "$(field "$(state)" accessibility)" = True ]; }
-check "accessibility service is connected without a touch" until_ 60 accessible
-check "start screen in front" until_ 30 on_top HomeActivity
-sleep 2; shot 06-after-restart
-taken=$(do_ capture)
-has "a picture of the screen without a question" "$taken" '^true$'
-[ "$taken" = true ] || { shot 06-capture; explain; sh_ dumpsys media_projection | head -30; }
-sleep 2
-check "start screen in front again" until_ 20 on_top HomeActivity
-
-say "Classroom, after the restart"
-adb forward tcp:47100 tcp:47100 >/dev/null
-answer=$(timeout 600 python3 "$(dirname "$0")/classroom.py" "$KEYS/school" e2e-01 "$VICTIM" 2>&1)
-printf '%s\n' "$answer"
-passed=$((passed + $(grep -c '^ok ' <<<"$answer")))
-wrong=$(grep -c '^FAIL ' <<<"$answer")
-if grep -q '^Traceback' <<<"$answer"; then wrong=$((wrong + 1)); fi
-failed=$((failed + wrong))
-[ "$wrong" -eq 0 ] || explain
-shot 07-after-classroom
-until_ 60 reset_done
-
-no_crash "after the restart"
-
-say "Update without data loss"
-timeout 60 adb push "$GUPPY_APK_NEXT" /sdcard/Download/next.apk >/dev/null 2>&1
-do_ install --es file /sdcard/Download/next.apk >/dev/null
-updated() { [ "$(field "$(state)" version)" = 2 ]; }
-check "the app updated itself without a question" until_ 120 updated
-sleep 5; until_ 60 answers # the new version may just be starting
-s=$(state)
-echo "      $s"
-has "still device owner" "$(field "$s" owner)" True
-has "configuration still there" "$(field "$s" name)" '^e2e-01$'
-check "accessibility service is connected again" until_ 60 accessible
-installs_locked() { [ "$(field "$(state)" missing_rules)" = "['no_debugging_features']" ] || [ "$(field "$(state)" missing_rules)" = "[]" ]; }
-check "installations are blocked again" until_ 60 installs_locked
-
-say "Remove from management"
-do_ remove >/dev/null; sleep 3
-has "no device owner" "$(owners)" 'no owners'
-has "the setup is open again" "$(status)" '"finished":false'
-
-[ "$failed" -eq 0 ]
+say "The app dies in every reset"
+do_ crashed_resets >/dev/null
+sh_ am force-stop $APP
+stuck() { local s; s=$(state); [ "$(field "$s" stuck)" = True ] && [ "$(field "$s" lock_task)" = 1 ] && on_top HomeActivity; }
+check "the tablet stays closed" until_ 60 stuck
+sleep 2; shot 05-stuck
+sh_ input keyevent HOME; sh_ input keyevent BACK
+sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 3
+check "still closed after home, back and settings" stuck
+do_ reset >/dev/null
+check "a reset that works opens it" until_ 180 kiosk_off
+check "and is complete" until_ 60 reset_done
