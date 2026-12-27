@@ -60,14 +60,16 @@ const status = async () => parseStatus(allOutput(await tablet.shell(["content", 
 /** After the setup the tablet ends the connection, and the test receiver brings it back some seconds later. */
 async function reopened(ready: () => Promise<boolean>) {
   const end = Date.now() + 150_000;
+  let problem: unknown = "not ready";
   for (;;) {
     try {
       if (await ready()) return;
-    } catch {
+    } catch (error) {
+      problem = error;
       await tablet.close().catch(() => undefined);
       tablet = await openEmulator().catch(() => tablet);
     }
-    if (Date.now() > end) throw new Error("the emulator does not answer again");
+    if (Date.now() > end) throw new Error(`the emulator is not back: ${String(problem)}`);
     await new Promise((resolve) => setTimeout(resolve, 2000));
   }
 }
@@ -112,18 +114,25 @@ it("goes on at the same step after the cable was out, and finishes", async () =>
 }, 300_000);
 
 it("leaves a tablet that is set up, reset and closed", async () => {
-  type State = { finished: boolean; name: string; owner: boolean; resetting: boolean; reset_boot: number; boot: number; reset_failures: string[]; policy_failures: string[] };
+  // First the tablet locks USB debugging, some seconds after the finish. The test receiver notes it and opens it again.
+  type State = { usb: string; finished: boolean; name: string; owner: boolean; resetting: boolean; reset_boot: number; boot: number; reset_failures: string[]; policy_failures: string[] };
   let state = {} as State;
   await reopened(async () => {
     state = JSON.parse(await ask("state")) as State;
-    return state.finished && !state.resetting && state.reset_boot === state.boot;
+    return state.usb.startsWith(`boot=${state.boot} `) && !state.resetting && state.reset_boot === state.boot;
   });
+  expect(state.usb).toContain("restriction=true adb_enabled=0");
   expect(state).toMatchObject({ finished: true, name: "web-01", owner: true, reset_failures: [], policy_failures: [] });
-  // The way in is closed: nothing of the setup answers any more.
-  expect(await status()).toBeNull();
 
+  // The way in is closed: nothing of the setup answers any more, and nobody installs over it.
   const seen = record();
-  const again = new SetupRun(tablet, { apk, files: files({}), wallpaper: null }, seen.onStep);
-  expect(await again.run()).toBe(false);
+  await reopened(async () => {
+    expect(await status()).toBeNull();
+    const again = new SetupRun(tablet, { apk, files: files({}), wallpaper: null }, seen.onStep);
+    if (await again.run()) return true;
+    // The connection ends once more when USB debugging comes back.
+    if (seen.failure?.code === "disconnected") throw new Error("disconnected");
+    return true;
+  });
   expect([seen.events.at(-1), seen.failure?.code], seen.failure?.output).toEqual(["install failed", "installBlocked"]);
 }, 300_000);
