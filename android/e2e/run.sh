@@ -115,7 +115,9 @@ has "status before the rights" "$(status)" '"device_owner":false'
 answer=$(finish)
 has "finish without rights is refused" "$answer" 'result=2'
 has "and names the reasons" "$answer" 'not_device_owner.*missing_right.*missing_file'
-has "device owner" "$(sh_ dpm set-device-owner "$APP/.admin.AdminReceiver")" 'Success'
+# Android 16 speaks of accounts that do not exist until it has looked for them.
+set_owner() { answer=$(sh_ dpm set-device-owner "$APP/.admin.AdminReceiver"); grep -q Success <<<"$answer"; }
+if until_ 40 set_owner; then ok "device owner"; else bad "device owner" "$answer"; exit 1; fi
 sh_ cmd appops set $APP PROJECT_MEDIA allow
 sh_ cmd appops set $APP MANAGE_EXTERNAL_STORAGE allow
 sh_ pm grant $APP android.permission.WRITE_SECURE_SETTINGS

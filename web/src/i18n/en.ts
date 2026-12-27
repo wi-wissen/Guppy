@@ -1,3 +1,4 @@
+import type { SortedFiles } from "../config/package";
 import type { FailureCode, StepName } from "../installer/run";
 import type { ConnectionProblem } from "../tablet/tablet";
 
@@ -133,9 +134,11 @@ const en = {
     },
     picture: "Wallpaper",
     pictureUnused: "A picture is used only if desktop.json names it as “wallpaper”.",
-    ignored: (names: string) => `Not for tablets, left out: ${names}`,
-    unknown: (names: string) => `Not a configuration file: ${names}`,
-    zipBroken: (names: string) => `Cannot be unpacked: ${names}`,
+    sortNotes: ({ goldfish, unknown, brokenZips }: SortedFiles): string[] => [
+      ...(goldfish.length ? [`Not for tablets, left out: ${goldfish.join(", ")}`] : []),
+      ...(unknown.length ? [`Not a configuration file: ${unknown.join(", ")}`] : []),
+      ...(brokenZips.length ? [`Cannot be unpacked: ${brokenZips.join(", ")}`] : []),
+    ],
     device: "Device",
     room: "Room",
     number: "Number",
@@ -177,11 +180,42 @@ const en = {
     doneText: "The tablet resets itself now and then shows the start screen. You can unplug the cable.",
     next: (name: string) => `Next tablet: ${name}`,
     report: "Answer of the tablet",
-    inventory: "Set up in this session",
+    inventory: "List of devices",
     inventoryColumns: ["Name", "Model", "Serial number", "Version", "Time"],
     download: "Download inventory.csv",
     inventoryHint: "The list is gone when the page is closed.",
+    inventoryEmpty: "Every tablet you set up appears here. An earlier inventory.csv can go on.",
+    inventoryLoad: "Load earlier list",
+    inventoryWrong: "This is not a list of this page.",
+    manyTablets: "Many new tablets at once?",
     steps, failures, connection,
+  },
+  qr: {
+    title: "Set up with a QR code",
+    lead: "One QR code sets up all tablets of a room without a cable. The configuration stays in this browser tab.",
+    limits: "Not possible without a cable: screen pictures and remote control in the classroom. For these, set up over USB.",
+    playProtect: "Google may block the installation until Guppy is on its list of approved device managers.",
+    noRelease: "The QR code needs a released version of Guppy. There is none yet.",
+    room: "Room and role",
+    make: "Create QR code",
+    making: "One moment …",
+    missing: "Still missing: a complete configuration and a room.",
+    code: "Setup code",
+    codeHint: "Type it on every tablet, together with its number. It is not part of the QR code: do not print both on the same page.",
+    readable: (ssid: string) => `Name and password of the Wi-Fi “${ssid}” can be read from the QR code. Android needs them that way.`,
+    noWifi: "Without network.json, every tablet asks for the Wi-Fi.",
+    pictureLeftOut: "The wallpaper is too large for a QR code. Remove it from desktop.json, or set up over USB.",
+    tooLarge: "The configuration is too large for a QR code. Shorten the list of apps or bookmarks, or set up over USB.",
+    dense: "This QR code is very fine. Show it large, on a bright screen.",
+    alt: "QR code for the setup",
+    print: "Print QR code",
+    howTitle: "On every tablet",
+    how: [
+      "Reset the tablet, or switch a new one on.",
+      "Tap the same place on the first screen six times until the camera opens.",
+      "Scan the QR code. The tablet connects to the Wi-Fi and loads Guppy.",
+      "Enter setup code and number.",
+    ],
   },
 };
 

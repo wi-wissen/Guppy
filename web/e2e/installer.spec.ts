@@ -20,7 +20,7 @@ const withoutUsb = (page: Page) => page.addInitScript(() => delete (Navigator.pr
 
 test.describe("start page", () => {
   test("has both languages, and links that exist", async ({ page, request, baseURL }) => {
-    for (const path of ["", "de/", "install/", "de/install/"]) {
+    for (const path of ["", "de/", "install/", "de/install/", "qr/", "de/qr/"]) {
       const seen = watch(page);
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -48,7 +48,7 @@ test.describe("start page", () => {
 
   test("does not scroll sideways on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
-    for (const path of ["de/", "de/install/?demo&delay=5", "de/install/"]) {
+    for (const path of ["de/", "de/install/?demo&delay=5", "de/install/", "de/qr/"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
@@ -169,7 +169,67 @@ test.describe("configuration", () => {
   });
 });
 
+test.describe("QR code", () => {
+  const release = { version: "1.0.0", file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) };
+  const NETWORK = file("network.json", { version: 1, wifi: { ssid: "School", password: "example-wifi" } });
+
+  test("needs a release", async ({ page }) => {
+    await page.goto("qr/");
+    await expect(page.getByTestId("no-release")).toBeVisible();
+    await expect(page.getByTestId("make")).toBeDisabled();
+  });
+
+  test("is made of the files, and gone after a change", async ({ page, baseURL }) => {
+    await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { stable: release, signer: "ab".repeat(32) } }));
+    const seen = watch(page);
+    await page.goto("qr/");
+    await page.getByTestId("files").setInputFiles([ADMIN, NETWORK, file("device.json", { version: 1, room: "R7", number: "1", role: "teacher" })]);
+    await expect(page.getByLabel("Room", { exact: true })).toHaveValue("r7");
+    await expect(page.getByRole("radio", { name: /Teacher tablet/ })).toBeChecked();
+    await page.getByTestId("make").click();
+    await expect(page.getByTestId("qr")).toBeVisible();
+    await expect(page.getByTestId("code")).toHaveText(/^[0-9A-Z]{5}-[0-9A-Z]{5}$/);
+    await expect(page.getByText("“School” can be read")).toBeVisible();
+    // What is printed holds the QR code, but not the setup code that opens it.
+    await page.emulateMedia({ media: "print" });
+    await expect(page.getByTestId("qr")).toBeVisible();
+    await expect(page.getByTestId("code")).toBeHidden();
+    await page.emulateMedia({ media: "screen" });
+    expect(await page.content()).not.toContain("example-secret");
+    expect(seen.console).toEqual([]);
+    expect(seen.requests.filter((it) => !it.startsWith(baseURL!))).toEqual([]);
+    await page.getByLabel("Room", { exact: true }).fill("r8");
+    await expect(page.getByTestId("qr")).toHaveCount(0);
+  });
+
+  test("says when the configuration is too large, or names a picture", async ({ page }) => {
+    await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { testing: release, signer: "ab".repeat(32) } }));
+    await page.goto("qr/");
+    await page.getByLabel("Room", { exact: true }).fill("r7");
+    await page.getByTestId("files").setInputFiles([ADMIN, file("desktop.json", { version: 1, wallpaper: "a.png" })]);
+    await expect(page.getByTestId("file-desktop.json")).toContainText("too large for a QR code");
+    await expect(page.getByTestId("make")).toBeDisabled();
+    const bookmarks = Array.from({ length: 80 }, () => ({ title: crypto.randomUUID(), url: `https://example.org/${crypto.randomUUID()}` }));
+    await page.getByTestId("files").setInputFiles(file("desktop.json", { version: 1, bookmarks }));
+    await page.getByTestId("make").click();
+    await expect(page.getByTestId("too-large")).toBeVisible();
+  });
+});
+
 test.describe("without the demo", () => {
+  test("goes on with an earlier list", async ({ page }) => {
+    await page.goto("de/install/");
+    const csv = (body: string) => ({ name: "inventory.csv", mimeType: "text/csv", buffer: Buffer.from(body) });
+    await page.getByTestId("inventory").setInputFiles(csv("something else"));
+    await expect(page.getByText("Das ist keine Liste dieser Seite.")).toBeVisible();
+    await page.getByTestId("inventory").setInputFiles(csv(
+      '\ufeff"Name";"Modell";"Seriennummer";"Version";"Datum"\r\n"r1-01";"Tab";"S1";"1.0";"2026-12-27 09:05"\r\n'));
+    await expect(page.getByRole("cell", { name: "r1-01" })).toBeVisible();
+    await page.getByLabel("Raum").fill("r1");
+    await page.getByLabel("Nummer", { exact: true }).fill("01");
+    await expect(page.getByText("r1-01 heißt schon ein anderes Tablet.")).toBeVisible();
+  });
+
   test("explains a browser without USB", async ({ page }) => {
     await withoutUsb(page);
     await page.goto("install/");

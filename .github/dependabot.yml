@@ -10,6 +10,10 @@ updates:
     schedule: { interval: monthly }
     groups:
       web: { patterns: ["*"] }
+    ignore:
+      # vue-tsc needs the JavaScript version of the compiler; the types follow the Node version in use.
+      - { dependency-name: typescript, update-types: ["version-update:semver-major"] }
+      - { dependency-name: "@types/node", update-types: ["version-update:semver-major"] }
   - package-ecosystem: gradle
     directory: /android
     schedule: { interval: monthly }
