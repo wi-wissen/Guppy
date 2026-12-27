@@ -1,5 +1,7 @@
 package io.github.wi_wissen.goldfish.ui
 
+import android.graphics.BlurMaskFilter
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -8,14 +10,17 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -23,15 +28,13 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -40,11 +43,12 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,13 +58,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -68,14 +74,17 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.look.Backdrop
+import io.github.wi_wissen.goldfish.look.Ink
 
 class StartTile(val id: String, val label: String, val icon: ImageBitmap?)
 
@@ -116,6 +125,10 @@ class StartActions(
     val appearance: () -> Unit = {},
 )
 
+/**
+ * The home screen as Android's launchers have it: icons with their names directly on the picture, in pages. Everything
+ * else is behind one symbol beside the clock.
+ */
 @Composable
 fun StartScreen(state: StartState, actions: StartActions) {
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -123,15 +136,10 @@ fun StartScreen(state: StartState, actions: StartActions) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         if (state.backdrop != null) Image(state.backdrop.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Column(Modifier.fillMaxSize()) {
-            Head(state)
+            Head(state, actions) { asking = true }
             if (state.lockMissing) LockMissing(actions.setLock, Modifier.windowInsetsPadding(sides))
             if (state.classroom) ClassroomButton(actions.classroom, Modifier.windowInsetsPadding(sides))
-            Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(sides).padding(horizontal = 24.dp), contentAlignment = Alignment.BottomCenter) {
-                Tiles(state, actions)
-            }
-            Bar(state, actions, Modifier.align(Alignment.CenterHorizontally).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
-                asking = true
-            }
+            Places(state, actions, Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)))
         }
     }
     if (asking) {
@@ -142,12 +150,22 @@ fun StartScreen(state: StartState, actions: StartActions) {
     }
 }
 
-/** Name and clock on the wallpaper itself. A veil makes them readable where the picture alone does not. */
 @Composable
-private fun Head(state: StartState) {
-    val ink = state.backdrop?.ink
-    val color = if (ink == null) MaterialTheme.colorScheme.onSurface else if (ink.black) Color.Black else Color.White
-    val veil = (if (ink?.black == true) Color.White else Color.Black).copy(alpha = ink?.veil ?: 0f)
+private fun inkColor(state: StartState): Color {
+    val ink = state.backdrop?.ink ?: return MaterialTheme.colorScheme.onSurface
+    return if (ink.black) Color.Black else Color.White
+}
+
+private fun veil(state: StartState, strength: (Ink) -> Float): Color {
+    val ink = state.backdrop?.ink ?: return Color.Transparent
+    return (if (ink.black) Color.White else Color.Black).copy(alpha = strength(ink))
+}
+
+/** Name and clock on the picture itself. A veil makes them readable where the picture alone does not. */
+@Composable
+private fun Head(state: StartState, actions: StartActions, reset: () -> Unit) {
+    val color = inkColor(state)
+    val veil = veil(state, Ink::head)
     // Large text on a narrow screen: the clock goes below the name.
     val stacked = LocalDensity.current.fontScale > 1.3f && LocalWindowInfo.current.containerDpSize.width < 840.dp
     val clock: @Composable () -> Unit = {
@@ -157,26 +175,59 @@ private fun Head(state: StartState) {
     Row(
         Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to veil, 0.6f to veil, 1f to veil.copy(alpha = 0f)))
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
-            .padding(start = 32.dp, end = 32.dp, top = 24.dp, bottom = 64.dp),
+            .padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(72.dp).background(MaterialTheme.colorScheme.secondaryContainer, CookieShape()), contentAlignment = Alignment.Center) {
-            Image(painterResource(if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) R.drawable.mark_dark else R.drawable.mark), null, Modifier.size(48.dp))
-        }
-        Column(Modifier.padding(start = 20.dp).weight(1f)) {
-            Text(
-                state.user ?: stringResource(if (state.teacher) R.string.start_teacher else R.string.start_guest),
-                color = color,
-                style = MaterialTheme.typography.headlineMediumEmphasized,
-            )
-            FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(state.deviceName, color = color, style = MaterialTheme.typography.titleMedium)
-                if (state.kiosk) KioskMark(state.kioskUntil)
-                BlockMarks(state.blocks, color)
+        val hint = stringResource(if (state.user == null) R.string.files_sign_in else R.string.files_title)
+        Row(
+            Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
+                .clickable(state.files, onClickLabel = hint, role = Role.Button, onClick = actions.files).padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(72.dp).background(MaterialTheme.colorScheme.secondaryContainer, CookieShape()), contentAlignment = Alignment.Center) {
+                Image(painterResource(if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) R.drawable.mark_dark else R.drawable.mark), null, Modifier.size(48.dp))
             }
-            if (stacked) clock()
+            Column(Modifier.padding(start = 20.dp)) {
+                Text(
+                    state.user ?: stringResource(if (state.teacher) R.string.start_teacher else R.string.start_guest),
+                    color = color,
+                    style = MaterialTheme.typography.headlineMediumEmphasized,
+                )
+                FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(state.deviceName, color = color, style = MaterialTheme.typography.titleMedium)
+                    if (state.kiosk) KioskMark(state.kioskUntil)
+                    BlockMarks(state.blocks, color)
+                }
+                if (stacked) clock()
+            }
         }
         if (!stacked) Column(horizontalAlignment = Alignment.End) { clock() }
+        More(state, actions, color, reset)
+    }
+}
+
+/** The way to everything that is no app. */
+@Composable
+private fun More(state: StartState, actions: StartActions, color: Color, reset: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val label = stringResource(R.string.start_more)
+    Box(Modifier.padding(start = 12.dp)) {
+        IconButton({ open = true }, IconButtonDefaults.shapes(), Modifier.size(56.dp).semantics { contentDescription = label }) {
+            Icon(Icons.Filled.Settings, null, Modifier.size(28.dp), tint = color)
+        }
+        DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) {
+            @Composable
+            fun entry(icon: Painter, text: Int, onClick: () -> Unit) = DropdownMenuItem(
+                text = { Text(stringResource(text), style = MaterialTheme.typography.bodyLarge) },
+                onClick = { open = false; onClick() },
+                leadingIcon = { Icon(icon, null, Modifier.size(24.dp)) },
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            )
+            if (state.appearance) entry(painterResource(R.drawable.ic_palette), R.string.look_title, actions.appearance)
+            if (state.desktop) entry(painterResource(R.drawable.ic_desktop), R.string.desktop_open) { actions.desktop(true) }
+            entry(rememberVectorPainter(Icons.Filled.Refresh), R.string.start_reset, reset)
+            entry(rememberVectorPainter(Icons.Filled.Settings), R.string.admin_title, actions.admin)
+        }
     }
 }
 
@@ -223,140 +274,112 @@ private fun ClassroomButton(onClick: () -> Unit, modifier: Modifier) {
     }
 }
 
-/** The apps on a sheet of their own, so that every name is readable on every picture. */
+/** One icon: an app, a page of the school, or "Meine Dateien". */
+private class Place(val label: String, val picture: ImageBitmap?, val symbol: Int, val open: () -> Unit)
+
 @Composable
-private fun Tiles(state: StartState, actions: StartActions) {
-    Surface(
-        Modifier.widthIn(max = 1080.dp).padding(vertical = 16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(36.dp),
-    ) {
+private fun Places(state: StartState, actions: StartActions, modifier: Modifier) {
+    val files = stringResource(R.string.files_title)
+    val places = buildList {
+        if (state.files) add(Place(files, null, R.drawable.ic_folder, actions.files))
+        state.apps.forEach { add(Place(it.label, it.icon, R.drawable.ic_apps) { actions.openApp(it.id) }) }
+        state.bookmarks.forEach { add(Place(it.label, it.icon, R.drawable.ic_web) { actions.openPage(it.id) }) }
+    }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val lines = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() } * 2
+            val columns = (maxWidth / 136.dp).toInt().coerceIn(2, 8)
+            val rows = ((maxHeight - DOTS) / (ICON + lines + 32.dp)).toInt().coerceAtLeast(1)
+            val pages = places.chunked(columns * rows)
+            val pager = rememberPagerState { pages.size }
+            Column(Modifier.fillMaxSize()) {
+                HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp)) { at ->
+                    // A few stand at the bottom, within reach and clear of the picture. Full pages all begin at the same height.
+                    Column(Modifier.fillMaxSize(), if (pages.size > 1) Arrangement.Top else Arrangement.Bottom) {
+                        pages[at].chunked(columns).forEach { row ->
+                            Row(Modifier.fillMaxWidth()) {
+                                row.forEach { Tile(it, state, Modifier.weight(1f)) }
+                                if (row.size < columns) Spacer(Modifier.weight((columns - row.size).toFloat()))
+                            }
+                        }
+                    }
+                }
+                Dots(pager, state, Modifier.align(Alignment.CenterHorizontally).height(DOTS))
+            }
+        }
         if (state.apps.isEmpty() && state.bookmarks.isEmpty()) {
             Text(
                 stringResource(R.string.start_no_apps),
-                Modifier.widthIn(max = 480.dp).padding(32.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Modifier.padding(24.dp).widthIn(max = 480.dp).softVeil(veil(state, Ink::labels)),
+                color = inkColor(state),
                 style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center,
             )
-            return@Surface
-        }
-        LazyVerticalGrid(
-            GridCells.Adaptive(128.dp),
-            Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(state.apps, key = { "app " + it.id }) { Tile(it) { actions.openApp(it.id) } }
-            if (state.bookmarks.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(
-                        stringResource(R.string.start_bookmarks),
-                        Modifier.padding(start = 12.dp, top = 8.dp).semantics { heading() },
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.titleMediumEmphasized,
-                    )
-                }
-                items(state.bookmarks) { Tile(it) { actions.openPage(it.id) } }
-            }
         }
     }
 }
 
+private val ICON = 68.dp
+private val DOTS = 40.dp
+
 @Composable
-private fun Tile(tile: StartTile, onClick: () -> Unit) {
+private fun Dots(pager: PagerState, state: StartState, modifier: Modifier) = Row(
+    modifier.clearAndSetSemantics { },
+    Arrangement.spacedBy(8.dp),
+    Alignment.CenterVertically,
+) {
+    if (pager.pageCount < 2) return@Row
+    repeat(pager.pageCount) {
+        val here = pager.currentPage == it
+        val width by animateDpAsState(if (here) 24.dp else 8.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "dot")
+        Box(Modifier.softVeil(veil(state, Ink::labels)).size(width.coerceAtLeast(8.dp), 8.dp).background(inkColor(state).copy(alpha = if (here) 1f else 0.6f), CircleShape))
+    }
+}
+
+/** A veil behind a text without an edge, so that it does not look like a box. Full strength under the text itself. */
+private fun Modifier.softVeil(color: Color): Modifier = if (color.alpha == 0f) this else drawBehind {
+    val blur = 8.dp.toPx()
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color.toArgb()
+        maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL)
+    }
+    drawContext.canvas.nativeCanvas.drawRoundRect(-blur, -blur, size.width + blur, size.height + blur, blur * 2, blur * 2, paint)
+}
+
+@Composable
+private fun Tile(place: Place, state: StartState, modifier: Modifier) {
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
     // The icon gives way under the finger and springs back.
     val size by animateFloatAsState(if (pressed) 0.88f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "tile")
     Column(
-        Modifier.clip(RoundedCornerShape(24.dp)).clickable(touch, ripple(), role = Role.Button, onClick = onClick).padding(8.dp),
+        modifier.clip(RoundedCornerShape(24.dp)).clickable(touch, null, role = Role.Button, onClick = place.open).padding(horizontal = 8.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val icon = Modifier.size(64.dp).graphicsLayer {
+        // Above the veil of its name.
+        val icon = Modifier.zIndex(1f).size(ICON).graphicsLayer {
             scaleX = size
             scaleY = size
         }
-        if (tile.icon != null) {
-            Image(tile.icon, null, icon)
+        if (place.picture != null) {
+            Image(place.picture, null, icon)
         } else {
-            Box(icon.background(MaterialTheme.colorScheme.secondaryContainer, CookieShape()), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_web), null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Box(icon.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
+                Icon(painterResource(place.symbol), null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
-        Text(
-            tile.label,
-            Modifier.padding(top = 8.dp),
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 2,
-            minLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-/** Material's floating toolbar, which must also hold large text and narrow screens, so it can break into rows. */
-@Composable
-private fun Bar(state: StartState, actions: StartActions, modifier: Modifier, reset: () -> Unit) {
-    Surface(
-        modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(36.dp),
-        shadowElevation = 3.dp,
-    ) {
-        FlowRow(
-            Modifier.padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (state.files) {
-                Button(actions.files, ButtonDefaults.shapes(), Modifier.heightIn(min = 56.dp), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)) {
-                    Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(24.dp))
-                    Text(stringResource(if (state.user == null) R.string.files_sign_in else R.string.files_title), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
-                }
-            }
-            if (state.appearance) BarButton(painterResource(R.drawable.ic_palette), stringResource(R.string.look_title), actions.appearance)
-            if (state.desktop) BarButton(painterResource(R.drawable.ic_desktop), stringResource(R.string.desktop_open)) { actions.desktop(true) }
-            More(reset, actions.admin)
+        // Room for two lines, but the veil only as large as the name.
+        Box(Modifier.padding(top = 8.dp).heightIn(min = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() } * 2)) {
+            Text(
+                place.label,
+                Modifier.softVeil(veil(state, Ink::labels)),
+                color = inkColor(state),
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
         }
-    }
-}
-
-/** What is seldom needed. */
-@Composable
-private fun More(reset: () -> Unit, admin: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        BarButton(rememberVectorPainter(Icons.Filled.MoreVert), stringResource(R.string.start_more)) { open = true }
-        DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) {
-            MoreItem(Icons.Filled.Refresh, R.string.start_reset) { open = false; reset() }
-            MoreItem(Icons.Filled.Settings, R.string.admin_title) { open = false; admin() }
-        }
-    }
-}
-
-@Composable
-private fun MoreItem(icon: ImageVector, text: Int, onClick: () -> Unit) = DropdownMenuItem(
-    text = { Text(stringResource(text), style = MaterialTheme.typography.bodyLarge) },
-    onClick = onClick,
-    leadingIcon = { Icon(icon, null) },
-    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-)
-
-@Composable
-private fun BarButton(icon: Painter, text: String, onClick: () -> Unit) {
-    TextButton(
-        onClick,
-        ButtonDefaults.shapes(),
-        Modifier.heightIn(min = 56.dp),
-        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Icon(icon, null, Modifier.size(24.dp))
-        Text(text, Modifier.padding(start = 8.dp))
     }
 }
 

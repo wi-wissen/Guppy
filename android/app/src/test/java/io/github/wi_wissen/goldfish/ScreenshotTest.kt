@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -173,7 +174,7 @@ class ScreenshotTest {
     fun resetAsksFirst() {
         var resets = 0
         compose.setContent { GuppyTheme { StartScreen(start, StartActions(reset = { resets++ })) } }
-        compose.onNodeWithText("Mehr").performClick()
+        compose.onNodeWithContentDescription("Einstellungen und Zurücksetzen").performClick()
         compose.onNodeWithText("Geräte-Einrichtung").assertExists()
         compose.onNodeWithText("Zurücksetzen").performClick()
         compose.onNodeWithText("Tablet zurücksetzen?").assertExists()
