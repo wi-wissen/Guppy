@@ -104,18 +104,6 @@ no_crash() {
     sh_ "logcat -d -v time" | grep -iE 'lowmemorykiller|lmkd|oom|has died|am_kill|libc *\(|DEBUG *\(' | tail -15 | cut -c1-240 | sed 's/^/      + /'
 }
 
-# with_python <script> [arguments...]: runs a script that prints the same lines, and counts them
-with_python() {
-    local answer wrong
-    answer=$(timeout "${LIMIT:-600}" python3 "$(dirname "$0")/$1" "${@:2}" 2>&1)
-    printf '%s\n' "$answer"
-    passed=$((passed + $(grep -c '^ok ' <<<"$answer")))
-    wrong=$(grep -c '^FAIL ' <<<"$answer")
-    if grep -q '^Traceback' <<<"$answer"; then wrong=$((wrong + 1)); fi
-    failed=$((failed + wrong))
-    [ "$wrong" -eq 0 ] || explain
-}
-
 timeout 180 adb wait-for-device
 until_ 180 booted
 API=${GUPPY_API:-$(sh_ getprop ro.build.version.sdk)}
@@ -213,7 +201,7 @@ sleep 3; shot 03-start
 
 if [ "${GUPPY_ONLY:-}" = internet-block ]; then
     say "How tight is the internet block?"
-    LIMIT=2400 with_python internet_block.py "$KEYS/school" e2e-01 "${GUPPY_ROUNDS:-50}"
+    if timeout 2400 python3 "$(dirname "$0")/internet_block.py" "$KEYS/school" e2e-01 "${GUPPY_ROUNDS:-50}"; then ok "all of it"; else bad "all of it"; explain; fi
     complete=yes
     exit
 fi
@@ -320,6 +308,18 @@ has "a picture of the screen without a question" "$taken" '^true$'
 [ "$taken" = true ] || { shot 06-capture; explain; sh_ dumpsys media_projection | head -30; }
 sleep 2
 check "start screen in front again" until_ 20 on_top HomeActivity
+
+# with_python <script> [arguments...]: runs a script that prints the same lines, and counts them
+with_python() {
+    local answer wrong
+    answer=$(timeout 600 python3 "$(dirname "$0")/$1" "${@:2}" 2>&1)
+    printf '%s\n' "$answer"
+    passed=$((passed + $(grep -c '^ok ' <<<"$answer")))
+    wrong=$(grep -c '^FAIL ' <<<"$answer")
+    if grep -q '^Traceback' <<<"$answer"; then wrong=$((wrong + 1)); fi
+    failed=$((failed + wrong))
+    [ "$wrong" -eq 0 ] || explain
+}
 
 say "Classroom, after the restart"
 adb forward tcp:47100 tcp:47100 >/dev/null

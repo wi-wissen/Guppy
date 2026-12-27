@@ -7,7 +7,8 @@ Eight loops on the tablet ask an address outside every private network without a
 to this computer, which writes down when a request arrives, beside the time at which the tablet says "blocked". A
 request that arrives while the tablet says so is a leak: a single check after a moment would not see it.
 
-Prints "ok", "FAIL" and "note" lines as run.sh does. Only the standard library is needed, and "sudo ip".
+Prints "ok", "FAIL" and "note" lines as run.sh does, and ends with 1 after a failure. Needs only the
+standard library, and "sudo ip".
 """
 import http.server
 import json
@@ -25,10 +26,13 @@ BACK_MS = 10_000                # after its own process has died, the block must
 ADMIT_MS = 3_000                # and the tablet must say by then that nothing is blocked
 
 hits = []                       # when a request arrived
+failed = []                     # names of the checks that did not hold
 states = []                     # (when, what the tablet said about the internet block)
 
 
 def check(name, good, detail=""):
+    if not good:
+        failed.append(name)
     print(f"ok    {name}" if good else f"FAIL  {name}" + (f"\n      {str(detail)[:900]}" if detail else ""), flush=True)
 
 
@@ -243,4 +247,5 @@ check("5 times the block itself dies: the tablet says so and blocks again", not 
 shell("touch /data/local/tmp/stop")
 teacher.process.kill()
 os.unlink(known.name)
-os._exit(0)
+sys.stdout.flush()
+os._exit(1 if failed else 0)
