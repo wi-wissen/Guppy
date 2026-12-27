@@ -204,9 +204,11 @@ export function readLayout(android: Uint8Array | null): Layout | null {
   const data = read("android.json", android);
   if (!data) return null;
   const home = mapOf(data.get("home"));
+  // The editor knows no page breaks yet: it shows the entries of all pages in one list, and writes them back as "grid".
+  const pages = listIn(home.get("pages")).flatMap(listIn);
   return {
     dock: texts(home.get("dock")),
-    grid: listIn(home.get("grid")).map((it) =>
+    grid: (pages.length ? pages : listIn(home.get("grid"))).map((it) =>
       it instanceof Map ? { folder: strip(String(it.get("folder"))), items: texts(it.get("items")) } : String(it)),
     allApps: home.get("all_apps") !== false,
     sets: listIn(data.get("app_sets")).map((it) => ({ name: strip(String(mapOf(it).get("name"))), items: texts(mapOf(it).get("items")) })),
