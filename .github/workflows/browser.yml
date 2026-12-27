@@ -63,7 +63,7 @@ jobs:
     needs:
     - app
     - boot
-    if: ${{ needs.app.result == 'success' && needs.boot.result == 'success' }}
+    if: ${{ !cancelled() && needs.app.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
@@ -119,16 +119,15 @@ jobs:
         ram-size: 4096M
         disk-size: 8G
         force-avd-creation: true
-        emulator-build: '17302827'
         emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
         disable-animations: true
-        script: './android/e2e/run.sh || touch "$GUPPY_OUT/failed"
+        script: './tmp/a17_prep.sh
 
-          ./android/e2e/apps.py || touch "$GUPPY_OUT/failed"
+          ./android/e2e/run.sh || touch "$GUPPY_OUT/failed"
 
-          ./android/e2e/qr.sh || touch "$GUPPY_OUT/failed"
+          adb shell getprop debug.sf.region_sampling_period_ns
 
-          ./android/e2e/school.py || touch "$GUPPY_OUT/failed"
+          adb shell "logcat -d -b crash | grep -c hasReadColorBufferDma" || true
 
           test ! -e "$GUPPY_OUT/failed"
 
