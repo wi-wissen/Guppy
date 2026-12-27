@@ -115,6 +115,7 @@ class InputInjector(private val service: AccessibilityService) {
     private fun withoutKeys(event: RemoteInput.Key) {
         when (event.key) {
             SpecialKey.ENTER -> focused()?.let {
+                typed = null
                 if (it.isMultiLine) insert("\n") else it.performAction(AccessibilityAction.ACTION_IME_ENTER.id)
             }
             SpecialKey.BACKSPACE -> editFocused { content, start, end ->
@@ -138,6 +139,17 @@ class InputInjector(private val service: AccessibilityService) {
 
     private fun focused(): AccessibilityNodeInfo? =
         service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable }
+            // Apps made with Compose name the field in use only after somebody has looked at it.
+            ?: find(service.rootInActiveWindow) { it.isFocused && it.isEditable }
+
+    private fun find(node: AccessibilityNodeInfo?, matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+        if (node == null || matches(node)) return node
+        for (index in 0 until node.childCount) find(node.getChild(index), matches)?.let { return it }
+        return null
+    }
+
+    /** What the teacher typed into a password field, which hands out dots instead of its text. */
+    private var typed: Pair<AccessibilityNodeInfo, String>? = null
 
     /** The hint of an empty field is not its content. */
     private fun AccessibilityNodeInfo.content(): String = if (isShowingHintText) "" else text?.toString().orEmpty()
@@ -160,21 +172,20 @@ class InputInjector(private val service: AccessibilityService) {
     /** [edit] gets the text and the selection and returns the new text and the place of the cursor. */
     private fun editFocused(edit: (String, Int, Int) -> Pair<String, Int>) {
         val node = focused() ?: return
-        // A password field hands out dots instead of its text: writing them back would destroy it.
-        if (node.isPassword && node.content().isNotEmpty()) return
+        var content = node.content()
+        if (node.isPassword && content.isNotEmpty()) {
+            // Writing the dots back would destroy what is in there.
+            content = typed?.takeIf { it.first == node && it.second.length == content.length }?.second ?: return
+        }
         val (start, end) = node.selection()
-        val (text, cursor) = edit(node.content(), start, end)
+        val (text, cursor) = edit(content, start, end)
+        typed = if (node.isPassword) node to text else null
         val value = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
         if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value)) node.select(cursor, cursor)
     }
 
     private fun page(action: Int) {
-        fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
-            if (node == null || node.isScrollable) return node
-            for (index in 0 until node.childCount) find(node.getChild(index))?.let { return it }
-            return null
-        }
-        find(service.rootInActiveWindow)?.performAction(action)
+        find(service.rootInActiveWindow) { it.isScrollable }?.performAction(action)
     }
 
     private fun before(text: String, at: Int) = if (at <= 0) 0 else text.offsetByCodePoints(at, -1)
