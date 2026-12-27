@@ -11,4 +11,7 @@ sudo dnsmasq --conf-file=/dev/null --interface=guppy0 --bind-interfaces --port=0
 sudo iptables -I FORWARD -i guppy0 -j DROP
 # The emulator would carry connections out of its Wi-Fi to every address of this computer.
 sudo iptables -I OUTPUT -d 192.168.77.1 -m owner --uid-owner "$USER" -j REJECT
+# Only the address in the network of the school is announced; the others of this computer lead to it over the internet.
+sudo sed -i 's/^#\?allow-interfaces=.*/allow-interfaces=guppy0/' /etc/avahi/avahi-daemon.conf
+grep -q '^allow-interfaces=guppy0' /etc/avahi/avahi-daemon.conf
 sudo systemctl restart avahi-daemon

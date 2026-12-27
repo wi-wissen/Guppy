@@ -70,7 +70,7 @@ join()
 check("the tablet is in the network of the school", in_school(), networks())
 check("and in one with internet, which Android prefers",
       until(lambda: re.search(r"Active default network: \d+", shell("dumpsys connectivity")) and "10.0.2." in shell("ip -4 -o addr show dev wlan0")
-            and "0% packet loss" not in shell("ping -c1 -W2 192.168.77.1"), 60), networks())
+            and " 0% packet loss" not in shell("ping -c1 -W2 192.168.77.1"), 60), networks())
 print(networks())
 
 say("The classroom")
