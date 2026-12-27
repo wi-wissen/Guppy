@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish
 import android.os.UserManager
 import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
+import io.github.wi_wissen.goldfish.admin.SystemPages
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -61,6 +62,19 @@ class SettingsGuardTest {
         val rules = SettingsGuard.rules(36)
         listOf(UserManager.DISALLOW_CONFIG_BRIGHTNESS, UserManager.DISALLOW_ADJUST_VOLUME, UserManager.DISALLOW_CONFIG_SCREEN_TIMEOUT)
             .forEach { assertFalse(it, it in rules) }
+    }
+
+    @Test
+    fun `settings of other parts of Android, but not of the apps on the start screen`() {
+        val gms = "com.google.android.gms"
+        val pages = SystemPages(isPartOfAndroid = { it != "org.example.reader" }, isOnStartScreen = { it == "com.android.chrome" })
+        assertTrue(pages.isSetting(gms, "$gms.autofill.ui.settings.AutofillModernSettingsActivity"))
+        assertTrue(pages.isSetting("com.google.android.inputmethod.latin", "com.google.android.apps.inputmethod.latin.preference.SettingsActivity"))
+        assertTrue(pages.isSetting("com.android.storagemanager", "com.android.storagemanager.deletionhelper.DeletionHelperActivity"))
+        assertFalse("its own, gone after the reset", pages.isSetting("com.android.chrome", "org.chromium.chrome.browser.settings.SettingsActivity"))
+        assertFalse("an app of the school", pages.isSetting("org.example.reader", "org.example.reader.SettingsActivity"))
+        assertFalse("the file dialog", pages.isSetting("com.google.android.documentsui", "com.android.documentsui.picker.PickActivity"))
+        assertFalse("printing", pages.isSetting("com.android.printspooler", "com.android.printspooler.ui.PrintActivity"))
     }
 
     @Test

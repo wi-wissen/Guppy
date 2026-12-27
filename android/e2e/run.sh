@@ -260,14 +260,23 @@ for page in SETTINGS WIFI_SETTINGS ACCESSIBILITY_SETTINGS DATE_SETTINGS APPLICAT
 done
 # These pages belong to the app for permissions.
 no_page() { ! top | grep -q permissioncontroller; }
-for action in android.intent.action.SAFETY_CENTER android.intent.action.MANAGE_PERMISSIONS android.settings.MANAGE_DEFAULT_APPS_SETTINGS android.intent.action.REVIEW_PERMISSION_USAGE android.intent.action.MANAGE_UNUSED_APPS; do
+for action in android.intent.action.SAFETY_CENTER android.intent.action.MANAGE_PERMISSIONS android.settings.MANAGE_DEFAULT_APPS_SETTINGS android.settings.HOME_SETTINGS android.intent.action.REVIEW_PERMISSION_USAGE android.intent.action.MANAGE_UNUSED_APPS; do
     answer=$(sh_ am start -W -a $action)
     if grep -qE 'unable to resolve|Error' <<<"$answer"; then echo "note  ${action##*.}: not on this version"; continue; fi
     sleep 2; check "${action##*.} leads nowhere" until_ 10 no_page
     sleep 2; check "and stays closed" no_page
     sh_ input keyevent HOME; sleep 1
 done
-# The same app asks for permissions, and that must go on.
+# And these to other parts of Android.
+no_other() { ! top | grep -qE 'android\.gms|storagemanager'; }
+for action in com.google.android.gms.autofill.ACTION_SETTINGS com.android.settings.action.EXTRA_SETTINGS android.os.storage.action.MANAGE_STORAGE; do
+    answer=$(sh_ am start -W -a $action)
+    if grep -qE 'unable to resolve|Error' <<<"$answer"; then echo "note  ${action##*.}: not on this version"; continue; fi
+    sleep 2; check "${action##*.} of ${action%.*} leads nowhere" until_ 10 no_other
+    sleep 2; check "and stays closed" no_other
+    sh_ input keyevent HOME; sleep 1
+done
+# The app for permissions also asks a pupil, and that must go on.
 sh_ am start -n $APP/.E2eFieldActivity --ez ask true >/dev/null
 question() { top | grep -q GrantPermissionsActivity; }
 check "an app may ask for the camera" until_ 15 question
