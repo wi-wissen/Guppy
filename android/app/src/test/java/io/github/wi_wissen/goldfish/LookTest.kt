@@ -1,5 +1,9 @@
 package io.github.wi_wissen.goldfish
 
+import android.graphics.BitmapFactory
+import com.materialkolor.hct.Hct
+import com.materialkolor.score.Score
+import kotlin.math.abs
 import android.app.AppOpsManager
 import android.os.Environment
 import android.os.Process
@@ -28,6 +32,7 @@ import io.github.wi_wissen.goldfish.look.Wallpapers
 import io.github.wi_wissen.goldfish.look.rgb
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.Schemes
+import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -95,6 +100,63 @@ class LookTest {
             val behind = place.under(if (ink.black) 1f else 0f, ink.labels)
             assertTrue(contrast(text, Color(behind.red, behind.green, behind.blue)) >= 4.5f)
         }
+    }
+
+    @Test
+    fun `other apps take the chosen colour, not that of the photo`() {
+        val pictures = Pictures(app)
+        fun hue(rgb: Int) = Hct.fromInt(rgb or (0xff shl 24)).hue
+        for (dark in listOf(false, true)) for (seed in Accent.entries.map { it.rgb } + listOf(0x1b2b4b, 0xf5821f, null)) {
+            val color = BitmapFactory.decodeFile(pictures.colorFile(seed, dark)!!.path).getPixel(20, 20)
+            // As Android does it, which falls back to its own blue if a colour is too grey.
+            val found = Score.score(mapOf(color to 4096), 1, null, true).single()
+            val off = abs((hue(found) - hue(seed ?: 0x1b2b4b) + 540) % 360 - 180)
+            assertTrue("%06x dark=$dark: $off".format(seed ?: 0), off < 8)
+        }
+    }
+
+    private fun wallpapers(count: Int): List<String> {
+        val end = System.currentTimeMillis() + 15_000
+        fun all() = app.device.calls.filter { it.startsWith("wallpaper") }
+        while (all().size < count) {
+            check(System.currentTimeMillis() < end) { all() }
+            Thread.sleep(20)
+        }
+        return all()
+    }
+
+    @Test
+    fun `a pupil's tablet has no lock screen, so Android only gets the colour, again if it did not follow`() {
+        graph.state.finished = true
+        setUp()
+        graph.look.change { it.with(Accent.RED).withWallpaper("beach") }
+        assertEquals(listOf("wallpaper color.png", "wallpaper color.png"), wallpapers(2))
+    }
+
+    @Test
+    fun `nothing waits for Android's answer to a picture`() {
+        graph.state.finished = true
+        app.device.wallpaperUnanswered = true // it would come after 30 seconds
+        setUp()
+        val begin = System.currentTimeMillis()
+        graph.look.change { it.with(Accent.RED) }
+        wallpapers(1)
+        graph.look.change { it.with(Accent.GREEN) }
+        wallpapers(2)
+        assertTrue("a newer choice", System.currentTimeMillis() - begin < 3_000)
+        runBlocking { graph.look.resetWallpaper() }
+        assertTrue("the reset", System.currentTimeMillis() - begin < 10_000)
+    }
+
+    @Test
+    fun `the lock screen of a teacher tablet shows the photo`() {
+        graph.state.finished = true
+        graph.config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r204", "number": "00", "role": "teacher"}""")
+        graph.look.start()
+        graph.look.change { it.with(Accent.RED).withWallpaper("beach") }
+        assertEquals(listOf("wallpaper wallpaper.webp LOCK", "wallpaper color.png HOME", "wallpaper color.png HOME"), wallpapers(3))
+        graph.look.change { it.with(Accent.GREEN) }
+        assertEquals("the photo is the same", "wallpaper color.png HOME", wallpapers(4)[3])
     }
 
     @Test
@@ -222,18 +284,112 @@ class LookTest {
         runBlocking { graph.look.flush(5_000) }
         val again = LookController(app, graph).apply { start() }
         assertEquals("the app may start again", Picture.Collection("reef"), again.current.value.picture)
-        graph.look.forget()
+        graph.look.forgetAll()
         assertEquals(Look(), graph.look.current.value)
         assertNull(graph.state.look)
     }
 
+    private fun night(on: Boolean) {
+        val end = System.currentTimeMillis() + 10_000
+        while (graph.state.night != on || graph.control.isNight != on || app.device.calls.lastOrNull { it.startsWith("night") } != "night $on") {
+            check(System.currentTimeMillis() < end) { "night is ${graph.control.isNight}" }
+            Thread.sleep(20)
+        }
+    }
+
     @Test
-    fun `a teacher tablet keeps its choice`() {
+    fun `other apps are dark as long as the person is there`() {
+        graph.state.finished = true
+        setUp("""{"style": "dark"}""")
+        night(false)
+        signIn()
+        night(true)
+        assertTrue(runBlocking { graph.files.signOut() })
+        graph.look.refresh()
+        night(false)
+    }
+
+    @Test
+    fun `all or nothing - without the right Guppy looks as the other apps do`() {
+        graph.state.finished = true
+        app.device.canSetNight = false
+        setUp("""{"style": "dark"}""")
+        signIn()
+        assertEquals("the person wants dark", Style.LIGHT, graph.look.current.value.style)
+        Thread.sleep(1_000)
+        assertTrue(app.device.calls.none { it.startsWith("night") })
+        app.device.isNight = true // by hand, before Guppy came
+        graph.look.onAndroidChanged()
+        assertEquals(Style.DARK, graph.look.current.value.style)
+        app.device.isNight = false
+        app.device.canSetNight = true // by cable, without a new setup
+        graph.look.onAndroidChanged()
+        assertEquals(Style.DARK, graph.look.current.value.style)
+        night(true)
+    }
+
+    @Test
+    fun `if Android refuses, nothing is half dark`() {
+        graph.state.finished = true
+        app.device.nightWorks = false
+        setUp("""{"style": "dark"}""")
+        signIn()
+        val end = System.currentTimeMillis() + 10_000
+        while (graph.look.current.value.style != Style.LIGHT && System.currentTimeMillis() < end) Thread.sleep(20)
+        Thread.sleep(1_500)
+        assertEquals("asked once", 1, app.device.calls.count { it == "night true" })
+        assertEquals(Style.LIGHT, graph.look.current.value.style)
+    }
+
+    @Test
+    fun `Android's own switch counts on a teacher tablet`() {
+        graph.state.finished = true
+        graph.config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r204", "number": "00", "role": "teacher"}""")
+        graph.look.start()
+        night(false)
+        app.device.isNight = true
+        graph.look.onAndroidChanged()
+        assertEquals(Style.DARK, graph.look.current.value.style)
+        graph.look.onAndroidChanged()
+        night(true)
+    }
+
+    @Test
+    fun `a change that Android reports while Guppy switches is nobody's choice`() {
+        graph.state.finished = true
+        graph.config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r204", "number": "00", "role": "teacher"}""")
+        graph.look.start()
+        night(false)
+        val reports = mutableListOf<Thread>()
+        app.device.whileSwitching = {
+            reports += thread { graph.look.onAndroidChanged() }
+            Thread.sleep(300)
+        }
+        graph.look.change { it.with(Style.DARK) }
+        night(true)
+        reports.forEach(Thread::join)
+        assertEquals(1, reports.size)
+        assertEquals(Style.DARK, graph.look.current.value.style)
+    }
+
+    @Test
+    fun `not on that of a pupil`() {
+        graph.state.finished = true
+        setUp()
+        night(false)
+        app.device.isNight = true
+        graph.look.onAndroidChanged()
+        assertEquals(Style.LIGHT, graph.look.current.value.style)
+    }
+
+    @Test
+    fun `a teacher tablet is shared too, so its choice ends as well`() {
         graph.config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r204", "number": "00", "role": "teacher"}""")
         graph.look.start()
         graph.look.change { it.with(Accent.PINK) }
         runBlocking { graph.look.flush(5_000) }
-        graph.look.forget()
         assertEquals(Accent.PINK.rgb, graph.look.current.value.seed)
+        graph.look.forgetAll()
+        assertEquals(Look(), graph.look.current.value)
     }
 }

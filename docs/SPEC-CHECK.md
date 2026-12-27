@@ -73,7 +73,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 
 ### Was außerhalb der Apps liegen bleibt
 
-Einiges speichert Android nicht in der App, die es anzeigt. Geleert wird nur auf Schülertablets, nie auf Lehrertablets. „Spur“ heißt: `pupil.py` hinterlässt vor
+Einiges speichert Android nicht in der App, die es anzeigt. Geleert wird bei jedem Zurücksetzen, auf Lehrertablets ebenso: Auch sie werden geteilt. „Spur“ heißt: `pupil.py` hinterlässt vor
 dem Zurücksetzen etwas und sucht es danach.
 
 | Speicher | Wie geleert | Geprüft |
@@ -142,7 +142,7 @@ Geleert wird bei jedem Zurücksetzen. Weigert sich Android bei einem dieser Spei
 | Sperren enden beim Neustart | ✓ | `blocks.py` „A restart ends everything“ |
 | Lehrertablet: Übersicht, große Ansicht, alle Schalter, Bild zeigen | ○ | `teacher.py`, `ClassroomTest`, `GoldfishDeviceTest`; siehe oben, Nr. 2 |
 | Zertifikat bis Mitternacht für andere Tablets | ✓ | `school.py`, `ClassroomTest`; die Klassenraum-Seite bleibt danach offen, an Strang A gemeldet |
-| Lehrertablet verlangt Bildschirmsperre, wird nicht geleert | ✓ | `teacher.py` „the screen lock cannot be taken away“, `PupilTest`, `SetupTest`, `ResetTest` |
+| Lehrertablet verlangt Bildschirmsperre, wird geleert wie jedes andere | ✓ | `teacher.py` „the lock of the school stays“, `PupilTest`, `FilesTest`, `ResetTest` |
 
 ## Meine Dateien
 

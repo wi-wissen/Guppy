@@ -145,7 +145,7 @@ class PolicyTest {
         assertEquals("give_up", device.calls.last())
     }
 
-    private fun TestScope.kiosk() = KioskController(device, state, "own", { boot }, { currentTime }, this) { it.startsWith("org.") }
+    private fun TestScope.kiosk() = KioskController(device, state, "own", { boot }, { currentTime }, this) { it.startsWith("org.") || it in setOf("https://school.example/", "https://anton.app/") }
 
     @Test
     fun `kiosk, lock page and cover`() = runTest {
@@ -271,6 +271,21 @@ class PolicyTest {
     }
 
     @Test
+    fun `the file app that the school's start screen pauses stays paused after an exam`() = runTest {
+        val kiosk = kiosk()
+        val guard = FileGuard(device, "own", { "files" }, { setOf("pictures") }, pausedElsewhere = { setOf("files") })
+        device.suspended += "files"
+        backgroundScope.launch { guard.follow(kiosk.screen) }
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertEquals("the start screen must not let them go on meanwhile", setOf("files", "pictures"), guard.held)
+        kiosk.setPermanent(null)
+        runCurrent()
+        assertEquals(setOf("files"), device.suspended)
+        assertEquals(emptySet<String>(), guard.held)
+    }
+
+    @Test
     fun `a file app that is still stopped after a restart comes back`() = runTest {
         device.suspended += "files"
         backgroundScope.launch { FileGuard(device, "own", { "files" }).follow(kiosk().screen) }
@@ -337,6 +352,40 @@ class PolicyTest {
     }
 
     @Test
+    fun `the only app of a kiosk opens by itself, but once`() = runTest {
+        val one = setOf("org.a")
+        val kiosk = kiosk()
+        kiosk.setPermanent(Kiosk(false, emptyList()))
+        assertFalse("nothing without a kiosk", kiosk.opensByItself(one))
+        kiosk.startTemporary(one.toList(), 60)
+        assertTrue(kiosk.opensByItself(one))
+        assertFalse("the app has crashed, or somebody pressed home", kiosk.opensByItself(one))
+        kiosk.startTemporary(one.toList(), 30)
+        assertFalse("sent again", kiosk.opensByItself(one))
+        assertFalse("this app was restarted", kiosk().run { setPermanent(Kiosk(false, emptyList())); opensByItself(one) })
+
+        kiosk.startTemporary(listOf("org.b"), 60)
+        assertFalse("the page still knows the apps from before", kiosk.opensByItself(one))
+        assertTrue("another app", kiosk.opensByItself(setOf("org.b")))
+        kiosk.endTemporary()
+        kiosk.startTemporary(listOf("org.b"), 60)
+        assertTrue("a new kiosk", kiosk.opensByItself(setOf("org.b")))
+        kiosk.forgetOpened()
+        assertTrue("the next pupil", kiosk.opensByItself(setOf("org.b")))
+        kiosk.stop()
+    }
+
+    @Test
+    fun `the only app of a permanent kiosk opens after every start of the tablet`() = runTest {
+        val permanent = Kiosk(true, listOf("org.a"))
+        assertTrue(kiosk().run { setPermanent(permanent); opensByItself(setOf("org.a")) })
+        assertFalse(kiosk().run { setPermanent(permanent); opensByItself(setOf("org.a")) })
+        boot++
+        assertTrue(kiosk().run { setPermanent(permanent); opensByItself(setOf("org.a")) })
+        kiosk().stop()
+    }
+
+    @Test
     fun `a website can be the only thing in the kiosk`() = runTest {
         val kiosk = kiosk()
         kiosk.setPermanent(Kiosk(true, listOf("org.a"), listOf("https://anton.app/")))
@@ -352,8 +401,21 @@ class PolicyTest {
     }
 
     @Test
+    fun `a kiosk with nothing that could be opened does not hold`() = runTest {
+        val kiosk = kiosk()
+        kiosk.setPermanent(Kiosk(true, listOf("com.missing"), listOf("https://unknown.example/")))
+        assertNull(kiosk.screen.value.kiosk)
+        assertFalse(kiosk.screen.value.pinned)
+        kiosk.setPermanent(Kiosk(true, listOf("com.missing", "org.a")))
+        assertTrue("as soon as one is there", kiosk.screen.value.pinned)
+        kiosk.stop()
+        advanceUntilIdle()
+    }
+
+    @Test
     fun `a kiosk without any installed app is refused`() = runTest {
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("com.missing", "own"), 60) }
+        assertThrows("no website of the school", IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("https://unknown.example/"), 60) }
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 0) }
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 100_000) }
     }

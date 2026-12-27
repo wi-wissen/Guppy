@@ -228,8 +228,8 @@ export function readLayout(android: Uint8Array | null): Layout | null {
   };
 }
 
-/** Whether a tablet shows it in the kiosk: every app, and the pages of the school that have a window of their own. */
-export const inKiosk = (choice: Choice): boolean => !isAddress(choice.item) || (!choice.loose && !choice.inBrowser);
+/** Whether a tablet shows it in the kiosk: every app, and the pages of the school. Those always have a window of their own there. */
+export const inKiosk = (choice: Choice): boolean => !isAddress(choice.item) || !choice.loose;
 
 /** The apps Guppy installs: only they have settings of their own. */
 export const listedApps = (android: Uint8Array | null): string[] =>

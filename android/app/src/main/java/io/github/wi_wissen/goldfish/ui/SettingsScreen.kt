@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -53,10 +54,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
+import io.github.wi_wissen.goldfish.controls.ControlsState
 
 /** The entries of "Einstellungen". [ADMIN] is no page of this one, it opens "Geräte-Einrichtung". */
 enum class SettingsSection(val title: Int, val icon: Int) {
     ACCOUNT(R.string.settings_account, R.drawable.ic_person),
+    CONTROLS(R.string.controls_title, R.drawable.ic_tune),
     LOOK(R.string.look_title, R.drawable.ic_palette),
     DESKTOP(R.string.desktop_open, R.drawable.ic_desktop),
     RESET(R.string.start_reset, R.drawable.ic_reset),
@@ -83,6 +86,9 @@ data class SettingsState(
     val model: String = "",
     val version: String = "",
     val androidVersion: String = "",
+    val controls: ControlsState = ControlsState(),
+    /** See [AppearanceState.canBeDark]. */
+    val canBeDark: Boolean = true,
     /** So many files are not on the drive yet. */
     val unsaved: Int = 0,
 )
@@ -94,6 +100,7 @@ class SettingsActions(
     val desktop: () -> Unit = {},
     val reset: () -> Unit = {},
     val admin: () -> Unit = {},
+    val controls: ControlsActions = ControlsActions(),
 )
 
 /** A list and beside it the chosen page, as Android's own settings have it; in portrait one after the other. */
@@ -109,7 +116,7 @@ fun SettingsScreen(
     var chosen by rememberSaveable(start) { mutableStateOf(start) }
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
         val wide = maxWidth >= 840.dp
-        val open = chosen ?: SettingsSection.LOOK.takeIf { wide }
+        val open = chosen ?: SettingsSection.CONTROLS.takeIf { wide }
         val back = { if (wide || chosen == null) actions.close() else chosen = null }
         BackHandler(enabled = !wide && chosen != null) { chosen = null }
         Scaffold(
@@ -158,7 +165,7 @@ fun SettingsScreen(
 private fun Entries(state: SettingsState, open: SettingsSection?, modifier: Modifier, choose: (SettingsSection) -> Unit) {
     val groups = listOf(
         listOfNotNull(SettingsSection.ACCOUNT.takeIf { state.files }),
-        listOfNotNull(SettingsSection.LOOK, SettingsSection.DESKTOP.takeIf { state.desktop }),
+        listOfNotNull(SettingsSection.CONTROLS, SettingsSection.LOOK, SettingsSection.DESKTOP.takeIf { state.desktop }),
         listOf(SettingsSection.RESET, SettingsSection.ABOUT, SettingsSection.ADMIN),
     ).filter { it.isNotEmpty() }
     Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(20.dp)) {
@@ -175,7 +182,7 @@ private fun Entries(state: SettingsState, open: SettingsSection?, modifier: Modi
                         ),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                         leadingContent = {
-                            Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.primaryContainer, CookieShape(lobes = 8)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
                                 Icon(painterResource(section.icon), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                             }
                         },
@@ -190,7 +197,8 @@ private fun Entries(state: SettingsState, open: SettingsSection?, modifier: Modi
 @Composable
 private fun hint(section: SettingsSection, state: SettingsState): String = when (section) {
     SettingsSection.ACCOUNT -> state.user ?: stringResource(R.string.settings_account_guest)
-    SettingsSection.LOOK -> stringResource(R.string.settings_look)
+    SettingsSection.CONTROLS -> stringResource(R.string.controls_hint)
+    SettingsSection.LOOK -> stringResource(if (state.canBeDark) R.string.settings_look else R.string.settings_look_light)
     SettingsSection.DESKTOP -> stringResource(R.string.settings_desktop)
     SettingsSection.RESET -> stringResource(R.string.settings_reset)
     SettingsSection.ABOUT -> stringResource(R.string.settings_about_hint)
@@ -212,6 +220,7 @@ private fun Page(section: SettingsSection, state: SettingsState, actions: Settin
                 FilledTonalButton(actions.files, ButtonDefaults.shapes()) { Text(stringResource(R.string.files_title)) }
             }
         }
+        SettingsSection.CONTROLS -> ControlsPane(state.controls, actions.controls)
         SettingsSection.LOOK -> look()
         SettingsSection.DESKTOP -> Simple(stringResource(R.string.settings_desktop_text), stringResource(R.string.settings_desktop_open), actions.desktop)
         SettingsSection.RESET -> {

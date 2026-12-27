@@ -85,6 +85,9 @@ class AppUpdater(
 
     private fun unreached(): Set<String> = progress.value.results.filterValues { it == AppResult.NO_CONNECTION }.keys
 
+    /** The last search is over and has reached something. One address that never answers must not make it count for nothing. */
+    val hasReached: Boolean get() = progress.value.run { !running && results.values.any { it != AppResult.NO_CONNECTION } }
+
     /** Only some apps are searched for again. */
     @Volatile private var repeating = false
 

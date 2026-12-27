@@ -1768,12 +1768,6 @@
           "de": "\"https://anton.app/\" steht doppelt in der Liste."
         },
         {
-          "line": 26,
-          "code": "value",
-          "en": "\"https://e.example.org\" opens in the browser: name the browser in \"packages\" instead.",
-          "de": "\"https://e.example.org\" öffnet sich im Browser: Nennen Sie stattdessen den Browser in \"packages\"."
-        },
-        {
           "line": 27,
           "code": "value",
           "en": "\"anton.app\" is not an http:// or https:// address without a user name.",

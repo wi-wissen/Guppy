@@ -5,12 +5,15 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.wi_wissen.goldfish.kiosk.Pin
 import io.github.wi_wissen.goldfish.kiosk.keepPupilHeld
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
@@ -46,6 +49,27 @@ class KioskStartTest {
         graph.kiosk.setScreenLocked(false)
         advanceTimeBy(5_000)
         assertEquals(0, homes())
+        graph.kiosk.setScreenLocked(true)
+        android.setLockTaskModeState(ActivityManager.LOCK_TASK_MODE_LOCKED)
+        advanceTimeBy(5_000)
+        homes()
+        graph.kiosk.setScreenLocked(false)
+        advanceTimeBy(3_100)
+        assertEquals("Android still holds the pupil, although the lock has ended", 3, homes())
+        android.setLockTaskModeState(ActivityManager.LOCK_TASK_MODE_NONE)
+        advanceTimeBy(5_000)
+        assertEquals(0, homes())
         job.cancel()
+    }
+
+    @Test
+    fun `only the page that began the lock task mode ends it`() {
+        val pin = Pin()
+        assertTrue("after a crash one page may try", pin.mayEnd(7))
+        assertTrue(pin.mayEnd(7))
+        assertFalse("but not the next one that Android opens in its place", pin.mayEnd(8))
+        pin.began(8)
+        assertTrue(pin.mayEnd(8))
+        assertFalse(pin.mayEnd(9))
     }
 }

@@ -40,10 +40,7 @@ import org.robolectric.annotation.GraphicsMode
 class QrScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun shot(name: String, state: QrState) {
-        compose.setContent { GuppyTheme { QrSetupScreen(state, QrActions()) } }
-        save(name)
-    }
+    private fun shot(name: String, state: QrState) = compose.bothLooks(name.removeSuffix("-dark")) { QrSetupScreen(state, QrActions()) }
 
     private fun save(name: String) {
         compose.waitForIdle()
