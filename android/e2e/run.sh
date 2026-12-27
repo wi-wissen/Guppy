@@ -52,6 +52,7 @@ top() { sh_ dumpsys activity activities | grep -E 'topResumedActivity|mResumedAc
 until_() { local end=$((SECONDS + $1)); shift; while ! "$@"; do [ $SECONDS -lt $end ] || return 1; sleep 2; done; }
 
 on_top() { top | grep -q "$1"; }
+has_focus() { sh_ dumpsys window | grep -E "mCurrentFocus=.*$1" >/dev/null; }
 answers() { [ -n "$(state)" ]; }
 reset_done() {
     local s; s=$(state)
@@ -180,6 +181,7 @@ traces_gone() {
 # A new session begins with the sign-in of "Meine Dateien".
 to_start_screen() {
     check "the sign-in is offered" until_ 30 on_top FilesActivity
+    until_ 20 has_focus FilesActivity # before that a touch is lost on a slow emulator
     sh_ input tap 20 400 # somebody is there; without a touch it would open again shortly after the start
     sleep 1
     sh_ input keyevent HOME
