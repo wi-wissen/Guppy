@@ -1,7 +1,7 @@
 # Gerätetest
 
 Dieser Test entscheidet, welches Tabletmodell gekauft wird. Er läuft an **einem** Gerät und dauert etwa eine
-Stunde. Alles davor ist nur an simulierten Tablets und Emulatoren geprüft.
+Stunde. Danach folgt ein zweiter Teil mit den Systemen der Schule. Alles davor ist nur an simulierten Tablets und Emulatoren geprüft.
 
 **Achtung:** Der Test löscht alles auf dem Tablet. Schritt 5 (Recovery-Menü) kann es sperren: nur mit einem
 Google-Konto beginnen, dessen Passwort bekannt ist.
@@ -47,3 +47,30 @@ Auffälligkeiten:
 
 Schlägt das Einrichten fehl, nennt die Seite Ursache und Abhilfe. Unter „Antwort des Tablets“ steht der Text
 für einen Bericht; er enthält keine Kontonamen und keine Konfiguration.
+
+## Mit den Systemen der Schule
+
+Das hat noch niemand geprüft: Die Tests im Projekt kennen nur Samba, Apache und die Serversoftware von Goldfish OS,
+kein echtes Schulnetz. Was die Schule nicht nutzt, entfällt. Die Teile kommen nach und nach in die App; geprüft wird,
+was die installierte Version schon anbietet.
+
+**Nur mit Testkonten und Wegwerf-Ordnern arbeiten, nie mit echten Dateien.**
+
+| Nr. | Prüfen | So geht es | Bestanden, wenn |
+| --- | --- | --- | --- |
+| A | Zurücksetzen, oft | zehnmal: Dateien in Downloads, Bilder und Dokumente legen, neu starten | jedes Mal alles weg ist. Ein Emulator hat einmal vier Dateien behalten |
+| B | Windows-Freigabe | in „Meine Dateien“ anmelden, eine Datei öffnen, ändern, speichern; danach am Computer nachsehen | die Änderung dort steht |
+| C | Falsches Passwort | einmal falsch anmelden, danach richtig | die Anmeldung danach klappt und das Konto nicht gesperrt ist |
+| D | Verknüpfung auf einer Windows-Freigabe | am Computer einen Ordner `Testziel` mit einer Datei anlegen und daneben eine Verknüpfung darauf: `mklink /J Testlink Testziel` (auf dem Server). `Testlink` am Tablet löschen, dann einen Ordner löschen, in dem so eine Verknüpfung liegt | die Datei in `Testziel` noch da ist |
+| E | Ordner löschen | auf der Windows-Freigabe einen gewöhnlichen Ordner mit Inhalt am Tablet löschen | er weg ist. Verweigert das Tablet es, bitte melden |
+| F | Nextcloud oder LernSax | wie B | die Änderung dort steht |
+| G | Schulserver | mit `server.json` einrichten, neu starten; als Lehrkraft anmelden | das Tablet in der Geräteliste des Servers steht und der Klassenraum bis Mitternacht geht |
+| H | Klassenraum im Schul-WLAN | zwei Tablets im selben Raum, dazu ein Lehrergerät | sich die Geräte ohne Eingabe finden. Manche WLANs sperren Geräte voneinander ab |
+| I | Einrichten per QR-Code | ein zurückgesetztes Tablet, sechsmal auf den ersten Bildschirm tippen | der Assistent bis zum Startbildschirm läuft. Hält Google die Installation auf, den Text notieren |
+
+```text
+A Zurücksetzen [ ]   B Windows [ ]   C Passwort [ ]   D Verknüpfung [ ]   E Ordner [ ]
+F Nextcloud    [ ]   G Server  [ ]   H WLAN     [ ]   I QR-Code     [ ]
+```
+
+Fehlt A oder D, darf das Tablet nicht in den Unterricht: Dann bleiben oder verschwinden Dateien anderer.
