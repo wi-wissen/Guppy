@@ -27,6 +27,8 @@ dependencies {
 }
 
 tasks.test {
+    // The report of a failed run cannot be read from everywhere, the log can.
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     // The real server of goldfish-os, see SchoolServerProcess.kt.
     for (name in listOf("GOLDFISH_OS", "GUPPY_PYTHON", "GUPPY_INTEROP")) {
         inputs.property(name, providers.environmentVariable(name).orElse(""))

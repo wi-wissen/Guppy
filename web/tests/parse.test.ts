@@ -66,7 +66,9 @@ describe("refusals", () => {
     expect(parseInstall(out("Success\n"))).toBeNull();
     expect(parseInstall(out("Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: x]", "", 1)))
       .toEqual({ refusal: "signature", code: "INSTALL_FAILED_UPDATE_INCOMPATIBLE" });
-    expect(parseInstall(out("", "nothing", 1))).toEqual({ refusal: "other", code: "" });
+    expect(parseInstall(out("", "nothing", 1))).toEqual({ refusal: "other", code: "nothing" });
+    expect(parseInstall(out("", "Exception occurred while executing 'install':\njava.lang.SecurityException: User restriction prevents installing", 255)))
+      .toMatchObject({ refusal: "blocked", code: expect.stringContaining("User restriction") });
   });
 });
 
