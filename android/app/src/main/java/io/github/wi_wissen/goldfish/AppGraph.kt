@@ -71,6 +71,7 @@ class AppGraph(
     val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
             Log.e(TAG, "background work failed: ${e.javaClass.simpleName}")
+            BuildHooks.onFailure(e)
         },
     )
     val state = LocalState(context)

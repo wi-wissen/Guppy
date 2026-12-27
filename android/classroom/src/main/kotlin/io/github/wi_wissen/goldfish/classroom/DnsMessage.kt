@@ -12,6 +12,8 @@ internal class DnsMessage(
     val answers: List<Record> = emptyList(),
     val authorities: List<Record> = emptyList(),
     val additionals: List<Record> = emptyList(),
+    /** More known answers follow in another message (the TC bit of a query, RFC 6762, 7.2). */
+    val more: Boolean = false,
 ) {
     /** [unicast]: the asker takes an answer to itself alone. */
     class Question(val name: List<String>, val type: Int, val unicast: Boolean = false)
@@ -27,30 +29,40 @@ internal class DnsMessage(
 
     fun encode(): ByteArray {
         val out = Bytes()
-        out.u16(id).u16(if (response) 0x8400 else 0)
+        val names = HashMap<List<String>, Int>()
+        fun name(labels: List<String>) = name(out, names, labels)
+        out.u16(id).u16(if (response) 0x8400 else if (more) 0x0200 else 0)
         out.u16(questions.size).u16(answers.size).u16(authorities.size).u16(additionals.size)
-        for (question in questions) name(out, question.name).u16(question.type).u16(if (question.unicast) 0x8001 else 1)
+        for (question in questions) name(question.name).u16(question.type).u16(if (question.unicast) 0x8001 else 1)
         for (record in answers + authorities + additionals) {
-            name(out, record.name).u16(record.type).u16(if (record.flush) 0x8001 else 1).s32(record.ttl)
-            val data = Bytes()
+            name(record.name).u16(record.type).u16(if (record.flush) 0x8001 else 1).s32(record.ttl)
+            // The length is known once the data is there.
+            val at = out.size()
+            out.u16(0)
             when (val value = record.data) {
-                is Pointer -> name(data, value.target)
-                is Service -> name(data.u16(0).u16(0).u16(value.port), value.host)
-                is Address -> data.raw(value.address.address)
+                is Pointer -> name(value.target)
+                is Service -> name(out.u16(0).u16(0).u16(value.port).let { value.host })
+                is Address -> out.raw(value.address.address)
                 is Text -> {
-                    for ((key, text) in value.entries) "$key=$text".toByteArray().copyOfMax(255).let { data.u8(it.size).raw(it) }
-                    if (value.entries.isEmpty()) data.u8(0)
+                    for ((key, text) in value.entries) "$key=$text".toByteArray().copyOfMax(255).let { out.u8(it.size).raw(it) }
+                    if (value.entries.isEmpty()) out.u8(0)
                 }
             }
-            out.u16(data.size()).raw(data.toByteArray())
+            out.setU16(at, out.size() - at - 2)
         }
         return out.toByteArray()
     }
 
     private fun ByteArray.copyOfMax(size: Int) = if (this.size > size) copyOf(size) else this
 
-    private fun name(out: Bytes, labels: List<String>): Bytes {
-        for (label in labels) label.toByteArray().copyOfMax(63).let { out.u8(it.size).raw(it) }
+    /** A name, or its end as a pointer to where it stands already. */
+    private fun name(out: Bytes, names: HashMap<List<String>, Int>, labels: List<String>): Bytes {
+        for (index in labels.indices) {
+            val rest = labels.subList(index, labels.size)
+            names[rest]?.let { return out.u16(0xc000 or it) }
+            if (out.size() < 0x3fff) names[rest.toList()] = out.size()
+            labels[index].toByteArray().copyOfMax(63).let { out.u8(it.size).raw(it) }
+        }
         return out.u8(0)
     }
 
@@ -92,7 +104,7 @@ internal class DnsMessage(
                 Question(name, type, u16() and 0x8000 != 0)
             }
             val sections = (1..3).map { section -> (0 until counts[section]).mapNotNull { record() } }
-            return DnsMessage(id, flags and 0x8000 != 0, questions, sections[0], sections[1], sections[2])
+            return DnsMessage(id, flags and 0x8000 != 0, questions, sections[0], sections[1], sections[2], flags and 0x0200 != 0)
         }
 
         private fun record(): Record? {

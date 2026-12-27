@@ -74,6 +74,8 @@ internal abstract class Mdns(name: String, private val loopback: Boolean) : Auto
             // Beside another mDNS service of the system.
             if (StandardSocketOptions.SO_REUSEPORT in new.supportedOptions()) new.setOption(StandardSocketOptions.SO_REUSEPORT, true)
             new.setOption(StandardSocketOptions.IP_MULTICAST_TTL, 255)
+            // A whole school answers in the same moment; the system gives what it allows.
+            new.setOption(StandardSocketOptions.SO_RCVBUF, 1 shl 20)
             new.setOption(StandardSocketOptions.IP_MULTICAST_LOOP, true)
             new.bind(InetSocketAddress(PORT))
             networks = found.filter { (network, _) ->
@@ -179,6 +181,9 @@ internal class Announcer(
     private var round = 0
     private var lastSent = 0L
 
+    /** Askers that said that more known answers follow, and whether ours was among them. */
+    private val waiting = HashMap<InetAddress, Boolean>()
+
     private fun pointer(ttl: Int) = Record(SERVICE, DnsMessage.PTR, Pointer(instance), ttl)
     private fun service(ttl: Int) = Record(instance, DnsMessage.SRV, Service(port, host), ttl, flush = true)
     private fun text(ttl: Int) = Record(instance, DnsMessage.TXT, text, ttl, flush = true)
@@ -232,6 +237,19 @@ internal class Announcer(
     }
 
     private fun answer(message: DnsMessage, from: InetSocketAddress) {
+        if (from.address in waiting) {
+            if (known(message)) waiting[from.address] = true
+            if (message.questions.isEmpty()) return
+        }
+        if (message.more && !known(message) && waiting.size < 64 && from.address !in waiting) {
+            waiting[from.address] = false
+            later(MORE_MILLIS) { if (waiting.remove(from.address) == false && established) reply(message, from) }
+            return
+        }
+        reply(message, from)
+    }
+
+    private fun reply(message: DnsMessage, from: InetSocketAddress) {
         val answers = LinkedHashSet<Int>()
         for (question in message.questions.take(MAX_QUESTIONS)) {
             fun asked(type: Int) = question.type == type || question.type == DnsMessage.ANY
@@ -289,13 +307,28 @@ internal class Announcer(
         const val LONG = 4500
         const val SHORT = 120
         const val CONFLICT_MILLIS = 10_000L
+        const val MORE_MILLIS = 450L
         const val MAX_QUESTIONS = 32
     }
 }
 
+/** A service as it is announced: its name, TXT record, address and port. */
+internal data class Found(val name: String, val text: Map<String, String>, val address: InetAddress, val port: Int)
+
 /** Finds the pupil devices. The callbacks come on one background thread. */
-internal class Finder(
-    private val found: (Announced) -> Unit, private val lost: (String) -> Unit, loopback: Boolean = false,
+internal fun Finder(found: (Announced) -> Unit, lost: (String) -> Unit, loopback: Boolean = false): ServiceFinder =
+    ServiceFinder(Mdns.SERVICE, DEVICE_NAME::matches, { service ->
+        val room = service.text["room"].orEmpty().lowercase()
+        val seat = service.text["seat"].orEmpty().lowercase()
+        if (SHORT_NAME.matches(room) && SHORT_NAME.matches(seat)) {
+            found(Announced(service.name, room, seat, cleanText(service.text["boot"], 32), service.address, service.port))
+        }
+    }, lost, loopback)
+
+/** Finds the services of the type [type] whose names [accept] takes. */
+internal class ServiceFinder(
+    private val type: List<String>, private val accept: (String) -> Boolean, private val found: (Found) -> Unit,
+    private val lost: (String) -> Unit, loopback: Boolean = false,
 ) : Mdns("classroom-finder", loopback) {
     private class Entry {
         var seen = false
@@ -303,7 +336,7 @@ internal class Finder(
         var service: Service? = null
         var text: Text? = null
         var asked = 0
-        var reported: Announced? = null
+        var reported: Found? = null
         /** The next complete description is reported, also without a change. */
         var wanted = false
     }
@@ -318,14 +351,19 @@ internal class Finder(
         ask(++round, 1000)
     }
 
-    /** Asks for all devices: at once, then after 1, 3, 9 … seconds, at last every 30 minutes. */
+    /**
+     * Asks for all devices: at once, then after 1, 3, 9 … seconds, at last every 30 minutes, and says which ones it
+     * knows: only the others answer. When a whole school answers at once, some answers get lost.
+     */
     private fun ask(round: Int, next: Long) {
         if (round != this.round) return
         expire()
         val now = now()
-        val known = entries.filterValues { it.seen && it.expires - now > LONG / 2 }.keys.take(MAX_KNOWN)
-            .map { Record(SERVICE, DnsMessage.PTR, Pointer(listOf(it) + SERVICE), (entries.getValue(it).expires - now).toInt()) }
-        send { DnsMessage(questions = listOf(Question(SERVICE, DnsMessage.PTR)), answers = known) }
+        val known = entries.filterValues { it.seen && it.reported != null && it.expires - now > LONG / 2 }
+            .map { (name, entry) -> Record(type, DnsMessage.PTR, Pointer(listOf(name) + type), (entry.expires - now).toInt()) }
+            .chunked(MAX_KNOWN)
+        send { DnsMessage(questions = listOf(Question(type, DnsMessage.PTR)), answers = known.firstOrNull().orEmpty(), more = known.size > 1) }
+        for (index in 1 until known.size) send { DnsMessage(answers = known[index], more = index < known.size - 1) }
         later(next) { ask(round, minOf(next * 3, MAX_INTERVAL)) }
     }
 
@@ -350,7 +388,7 @@ internal class Finder(
 
     private fun details(name: String, entry: Entry) {
         if (entry.asked++ >= 3) return
-        val questions = arrayListOf(Question(listOf(name) + SERVICE, DnsMessage.SRV), Question(listOf(name) + SERVICE, DnsMessage.TXT))
+        val questions = arrayListOf(Question(listOf(name) + type, DnsMessage.SRV), Question(listOf(name) + type, DnsMessage.TXT))
         entry.service?.let { questions += Question(it.host, DnsMessage.A) }
         send { DnsMessage(questions = questions) }
         later(1000) { if (entries[name] === entry && (entry.wanted || entry.reported == null)) details(name, entry) }
@@ -361,7 +399,7 @@ internal class Finder(
         val records = message.answers + message.additionals
         val touched = LinkedHashSet<String>()
         for (record in records) when (val data = record.data) {
-            is Pointer -> if (same(record.name, SERVICE)) {
+            is Pointer -> if (same(record.name, type)) {
                 val name = deviceName(data.target) ?: continue
                 if (record.ttl == 0) {
                     remove(name)
@@ -404,26 +442,25 @@ internal class Finder(
             if (entry.asked == 0) details(name, entry)
             return
         }
-        val room = text["room"].orEmpty().lowercase()
-        val seat = text["seat"].orEmpty().lowercase()
-        if (service.port !in 1..65535 || !SHORT_NAME.matches(room) || !SHORT_NAME.matches(seat)) return
-        val device = Announced(name, room, seat, cleanText(text["boot"], 32), address, service.port)
+        if (service.port !in 1..65535) return
+        val device = Found(name, text, address, service.port)
         if (device == entry.reported && !entry.wanted) return
         entry.reported = device
         entry.wanted = false
         found(device)
     }
 
-    /** The device's name if [instance] is one of our service type; other names could not be in a host certificate. */
+    /** The name if [instance] is one of this service type that counts. */
     private fun deviceName(instance: List<String>): String? =
-        instance.firstOrNull()?.takeIf { instance.size == 4 && same(instance.drop(1), SERVICE) && DEVICE_NAME.matches(it) }
+        instance.firstOrNull()?.takeIf { instance.size == type.size + 1 && same(instance.drop(1), type) && accept(it) }
 
     private fun now() = System.nanoTime() / 1_000_000_000L
 
     private companion object {
         const val LONG = 4500
         const val MAX_DEVICES = 2000
-        const val MAX_KNOWN = 25
+        /** In one message, which then fits into one packet. */
+        const val MAX_KNOWN = 35
         const val MAX_INTERVAL = 30 * 60 * 1000L
     }
 }

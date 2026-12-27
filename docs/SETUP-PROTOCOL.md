@@ -57,7 +57,9 @@ wallpaper. At most 256 KiB unpacked.
 `QrSetup.open` in `:config` reads it; `shared/qr-fixtures/` holds test data for both parts. The app asks for code and
 number in the activity for `ADMIN_POLICY_COMPLIANCE`, makes `device.json` itself, checks everything like a finish over
 USB, and grants what it can: the app-op `PROJECT_MEDIA` and `WRITE_SECURE_SETTINGS` need ADB, so screen pictures and
-remote control may be missing after a QR setup. Google Play Protect blocks apps that are not on Google's list.
+remote control may be missing after a QR setup. The access to all files (`MANAGE_EXTERNAL_STORAGE`) is an app-op too,
+which no app can give itself, not even as device owner: the app has to open Android's page for it before it finishes,
+and must not finish without it, because the reset could not delete downloads and photos. Google Play Protect blocks apps that are not on Google's list.
 
 ## Status
 

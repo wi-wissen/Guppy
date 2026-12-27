@@ -30,7 +30,7 @@ const failures: Record<FailureCode, Advice> = {
   refusedFiles: ["The tablet refused files of the configuration.", "Correct the files, load them again and start over."],
   leftoverFiles: ["Files of an earlier attempt are still on the tablet.", "Add these files as well, or reset the tablet."],
   notStored: ["Files did not arrive on the tablet.", "Unlock the screen and try again."],
-  alreadyFinished: ["This tablet has already been set up.", "Change it in “Device setup” on the tablet. For a new start, remove it from the management there."],
+  alreadyFinished: ["This tablet has already been set up.", "Name, Wi-Fi and kiosk can be changed in “Device setup” on the tablet. For a new start, remove it from the management there."],
   refused: ["The tablet cannot finish the setup.", "The reasons are listed below."],
   internal: ["Something went wrong on this page.", "Try again. If it stays this way, please report it."],
 };
@@ -94,7 +94,7 @@ const en = {
     familyText: "Goldfish OS does the same for the computers of a school. Both use the same configuration files and the same school key. Guppy is being built so that laptops and tablets work together in one classroom.",
     familyLink: "To the website of Goldfish OS",
     roadmapTitle: "Being built",
-    roadmap: ["Classroom: see, control and lock tablets", "Show the teacher's screen", "My files: network drives and school cloud", "Desktop mode with keyboard and monitor"],
+    roadmap: ["Classroom: see, control and lock tablets", "Show the teacher's screen", "My files: network drives and school cloud", "School server: sign-in and settings", "Desktop mode with keyboard and monitor", "Set-up with a QR code"],
     needsTitle: "What you need",
     needs: ["Tablets with Android 11 or later", "A computer with Chrome or Edge, or an Android device with Chrome", "A USB cable that carries data"],
   },
@@ -194,7 +194,9 @@ const en = {
   qr: {
     title: "Set up with a QR code",
     lead: "One QR code sets up all tablets of a room without a cable. The configuration stays in this browser tab.",
+    notYet: "In progress: the app does not accept the QR code yet. Until then, set up over USB.",
     limits: "Not possible without a cable: screen pictures and remote control in the classroom. For these, set up over USB.",
+    filesByHand: "On every tablet, Guppy has to be given access to all files by hand. Without it, a restart does not delete downloads and photos.",
     playProtect: "Google may block the installation until Guppy is on its list of approved device managers.",
     noRelease: "The QR code needs a released version of Guppy. There is none yet.",
     room: "Room and role",

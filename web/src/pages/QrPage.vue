@@ -137,6 +137,9 @@ export default defineComponent({
         // As bytes, so that umlauts stay UTF-8.
         const { data, size } = encode([...bytes], { ecc: "L", border: 4 });
         this.made = markRaw({ path: squares(data), size, bytes: bytes.length, code });
+        // The button is gone. The code is what has to be read next.
+        await this.$nextTick();
+        (this.$refs.code as HTMLElement).focus({ preventScroll: true });
       } finally {
         this.making = false;
       }
@@ -149,66 +152,76 @@ export default defineComponent({
 <template>
   <div class="on-navy bg-navy text-light print:hidden">
     <SiteHeader page="qr" />
-    <div class="wrap-page pt-4 pb-10">
-      <h1 class="mb-2 text-4xl font-extrabold sm:text-5xl">{{ $t.qr.title }}</h1>
-      <p class="flex max-w-3xl items-start gap-2 text-lg text-mist"><AppIcon name="lock" class="mt-0.5" />{{ $t.qr.lead }}</p>
-    </div>
   </div>
 
-  <main id="main" class="wrap-page mt-6 grid grid-cols-1 gap-4">
-    <div class="grid gap-2 rounded-3xl bg-primary-container p-5 text-on-primary-container print:hidden">
-      <p v-for="text in [$t.qr.limits, $t.qr.playProtect]" :key="text" class="flex items-start gap-3"><AppIcon name="info" />{{ text }}</p>
-      <p v-if="list && !released" class="flex items-start gap-3 font-semibold" data-testid="no-release"><AppIcon name="warning" />{{ $t.qr.noRelease }}</p>
-      <p v-if="releaseFailed" class="flex items-start gap-3 font-semibold" role="alert"><AppIcon name="warning" />{{ $t.install.releaseError }}</p>
+  <main id="main">
+    <div class="on-navy bg-navy text-light print:hidden">
+      <div class="wrap-page pt-4 pb-10">
+        <h1 class="mb-2 text-4xl font-extrabold sm:text-5xl">{{ $t.qr.title }}</h1>
+        <p class="flex max-w-3xl items-start gap-2 text-lg text-mist"><AppIcon name="lock" class="mt-0.5" />{{ $t.qr.lead }}</p>
+      </div>
     </div>
 
-    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-      <div class="grid grid-cols-1 gap-4 print:hidden">
-        <FilesCard :rows="rows" :notes="fileNotes" :disabled="making" @add="addFiles" @remove="removeFile" />
-        <section class="card" aria-labelledby="room-title">
-          <h2 id="room-title" class="mb-4 text-xl">{{ $t.qr.room }}</h2>
-          <label for="room" class="mb-1 block text-sm font-semibold">{{ $t.install.room }}</label>
-          <input
-            id="room" v-model="room" class="field" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60" placeholder="r204"
-            :aria-invalid="room !== '' && !/^[a-z0-9]+$/i.test(room.trim())" aria-describedby="room-rule"
-          >
-          <p id="room-rule" class="mt-1 mb-4 text-sm text-on-surface-variant">{{ $t.install.nameRule }}</p>
-          <label v-for="it in roles" :key="it" class="flex min-h-12 cursor-pointer items-center gap-3">
-            <input v-model="role" type="radio" name="role" :value="it" class="size-5 accent-primary">
-            <span><strong>{{ $t.install[it] }}</strong> <span class="text-sm text-on-surface-variant">{{ it === "pupil" ? $t.install.pupilHint : $t.install.teacherHint }}</span></span>
-          </label>
-        </section>
+    <div class="wrap-page mt-6 grid grid-cols-1 gap-4">
+      <div class="grid gap-2 rounded-3xl bg-primary-container p-5 text-on-primary-container print:hidden">
+        <p v-for="text in [$t.qr.notYet, $t.qr.limits, $t.qr.filesByHand, $t.qr.playProtect]" :key="text" class="flex items-start gap-3"><AppIcon name="info" />{{ text }}</p>
+        <p v-if="list && !released" class="flex items-start gap-3 font-semibold" data-testid="no-release"><AppIcon name="warning" />{{ $t.qr.noRelease }}</p>
+        <p v-if="releaseFailed" class="flex items-start gap-3 font-semibold" role="alert"><AppIcon name="warning" />{{ $t.install.releaseError }}</p>
       </div>
 
-      <section class="card print:p-0" aria-live="polite">
-        <template v-if="made">
-          <!-- Always dark on white: cameras need it, also in dark mode. -->
-          <svg :viewBox="`0 0 ${made.size} ${made.size}`" class="w-full rounded-2xl bg-white" role="img" :aria-label="$t.qr.alt" shape-rendering="crispEdges" data-testid="qr">
-            <path :d="made.path" fill="#000" />
-          </svg>
-          <div class="print:hidden">
-            <p v-if="dense" class="mt-3 flex items-start gap-2 text-sm"><AppIcon name="info" class="size-5" />{{ $t.qr.dense }}</p>
-            <p class="mt-5 text-sm font-semibold">{{ $t.qr.code }}</p>
-            <p class="font-mono text-4xl font-bold tracking-wider" data-testid="code">{{ made.code }}</p>
-            <p class="mt-1 text-on-surface-variant">{{ $t.qr.codeHint }}</p>
-            <p v-if="wifi" class="mt-4 flex items-start gap-2 text-sm"><AppIcon name="wifi" class="size-5" />{{ $t.qr.readable(wifi.ssid) }}</p>
-            <button type="button" class="btn-tonal mt-5" @click="print">{{ $t.qr.print }}</button>
-          </div>
-        </template>
-        <template v-else>
-          <AdviceBox v-if="tooLarge" class="mb-4" :advice="[$t.qr.tooLarge, '']" data-testid="too-large" />
-          <button type="button" class="btn-filled" :disabled="!ready || making" data-testid="make" @click="make">{{ making ? $t.qr.making : $t.qr.make }}</button>
-          <p v-if="!ready && released" class="mt-3 text-sm text-on-surface-variant">{{ $t.qr.missing }}</p>
-        </template>
-        <div class="mt-6 border-t border-outline-variant pt-5 print:hidden">
-          <h2 class="mb-3 text-xl">{{ $t.qr.howTitle }}</h2>
-          <ol class="grid gap-2">
-            <li v-for="(step, index) in $t.qr.how" :key="step" class="flex gap-3">
-              <span class="grid size-7 shrink-0 place-items-center rounded-full bg-surface-high text-sm font-semibold" aria-hidden="true">{{ index + 1 }}</span>{{ step }}
-            </li>
-          </ol>
+      <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 print:hidden">
+          <FilesCard :rows="rows" :notes="fileNotes" :disabled="making" @add="addFiles" @remove="removeFile" />
+          <section class="card" aria-labelledby="room-title">
+            <h2 id="room-title" class="mb-4 text-xl">{{ $t.qr.room }}</h2>
+            <label for="room" class="mb-1 block text-sm font-semibold">{{ $t.install.room }}</label>
+            <input
+              id="room" v-model="room" class="field" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60" placeholder="r204"
+              :aria-invalid="room !== '' && !/^[a-z0-9]+$/i.test(room.trim())" aria-describedby="room-rule"
+            >
+            <p id="room-rule" class="mt-1 mb-4 text-sm text-on-surface-variant">{{ $t.install.nameRule }}</p>
+            <fieldset>
+              <legend class="mb-1 text-sm font-semibold">{{ $t.install.role }}</legend>
+              <label v-for="it in roles" :key="it" class="flex min-h-12 cursor-pointer items-center gap-3">
+                <input v-model="role" type="radio" name="role" :value="it" class="size-5 accent-primary">
+                <span><strong>{{ $t.install[it] }}</strong> <span class="text-sm text-on-surface-variant">{{ it === "pupil" ? $t.install.pupilHint : $t.install.teacherHint }}</span></span>
+              </label>
+            </fieldset>
+          </section>
         </div>
-      </section>
+
+        <section class="card print:p-0" :aria-label="$t.qr.make">
+          <template v-if="made">
+            <!-- Always dark on white: cameras need it, also in dark mode. -->
+            <svg :viewBox="`0 0 ${made.size} ${made.size}`" class="w-full rounded-2xl bg-white" role="img" :aria-label="$t.qr.alt" shape-rendering="crispEdges" data-testid="qr">
+              <path :d="made.path" fill="#000" />
+            </svg>
+            <div class="print:hidden">
+              <p v-if="dense" class="mt-3 flex items-start gap-2 text-sm"><AppIcon name="info" class="size-5" />{{ $t.qr.dense }}</p>
+              <div ref="code" tabindex="-1" class="mt-5">
+                <p class="text-sm font-semibold">{{ $t.qr.code }}</p>
+                <p class="font-mono text-4xl font-bold tracking-wider" data-testid="code">{{ made.code }}</p>
+              </div>
+              <p class="mt-1 text-on-surface-variant">{{ $t.qr.codeHint }}</p>
+              <p v-if="wifi" class="mt-4 flex items-start gap-2 text-sm"><AppIcon name="wifi" class="size-5" />{{ $t.qr.readable(wifi.ssid) }}</p>
+              <button type="button" class="btn-tonal mt-5" @click="print">{{ $t.qr.print }}</button>
+            </div>
+          </template>
+          <template v-else>
+            <AdviceBox v-if="tooLarge" class="mb-4" :advice="[$t.qr.tooLarge, '']" data-testid="too-large" />
+            <button type="button" class="btn-filled" :disabled="!ready || making" data-testid="make" @click="make">{{ making ? $t.qr.making : $t.qr.make }}</button>
+            <p v-if="!ready && released" class="mt-3 text-sm text-on-surface-variant">{{ $t.qr.missing }}</p>
+          </template>
+          <div class="mt-6 border-t border-outline-variant pt-5 print:hidden">
+            <h2 class="mb-3 text-xl">{{ $t.qr.howTitle }}</h2>
+            <ol class="grid gap-2">
+              <li v-for="(step, index) in $t.qr.how" :key="step" class="flex gap-3">
+                <span class="grid size-7 shrink-0 place-items-center rounded-full bg-surface-high text-sm font-semibold" aria-hidden="true">{{ index + 1 }}</span>{{ step }}
+              </li>
+            </ol>
+          </div>
+        </section>
+      </div>
     </div>
   </main>
   <SiteFooter class="print:hidden" />

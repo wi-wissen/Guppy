@@ -137,6 +137,14 @@ export default defineComponent({
     nextName(): string {
       return deviceName({ ...this.identity, number: nextNumber(this.identity.number) });
     },
+    /** For screen readers. The visible texts come and go, and a new element is often not read out. */
+    message(): string {
+      const t = this.$t.install;
+      if (this.connecting) return this.phase ? t.phases[this.phase] : "";
+      if (this.running) return "";
+      if (this.doneAs) return `${t.done(this.doneAs)} ${t.doneText}`;
+      return this.tablet && !this.failure ? `${t.connected}: ${this.tablet.info.model}` : "";
+    },
     /** A lost cable needs a new connection before the next try. */
     lostTablet(): boolean {
       return this.run !== null && this.tablet === null && !this.running && this.doneAs === "";
@@ -144,6 +152,10 @@ export default defineComponent({
   },
   watch: {
     identity: { deep: true, handler: "forgetRun" },
+    connecting: "keepFocus",
+    running: "keepFocus",
+    doneAs: "keepFocus",
+    tablet: "keepFocus",
   },
   async mounted() {
     window.addEventListener("beforeunload", this.beforeUnload);
@@ -156,6 +168,14 @@ export default defineComponent({
   methods: {
     beforeUnload(event: BeforeUnloadEvent): void {
       if (this.running || (this.unsaved && !this.demo)) event.preventDefault();
+    },
+
+    /** The button that was pressed gives way to the next one: the keyboard goes on there, not at the top. */
+    async keepFocus(): Promise<void> {
+      await this.$nextTick();
+      if (document.activeElement !== document.body) return;
+      const buttons = (this.$refs.actions as HTMLElement).querySelectorAll<HTMLButtonElement>("button:enabled");
+      buttons[0]?.focus({ preventScroll: true });
     },
 
     // --- Files
@@ -323,112 +343,118 @@ export default defineComponent({
 <template>
   <div class="on-navy bg-navy text-light">
     <SiteHeader page="install" />
-    <div class="wrap-page pt-4 pb-10">
-      <h1 class="mb-2 text-4xl font-extrabold sm:text-5xl">{{ $t.install.title }}</h1>
-      <p class="flex max-w-3xl items-start gap-2 text-lg text-mist"><AppIcon name="lock" class="mt-0.5" />{{ $t.install.lead }}</p>
-    </div>
   </div>
 
-  <main id="main" class="wrap-page mt-6 grid grid-cols-1 gap-4">
-    <div v-if="demo" class="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-3xl bg-primary-container p-4 text-on-primary-container sm:px-6" data-testid="demo">
-      <AppIcon name="science" />
-      <p class="grow basis-60"><strong>{{ $t.install.demoOn }}</strong><br>{{ $t.install.demoText }}</p>
-      <label class="flex flex-wrap items-center gap-2 text-sm font-semibold">{{ $t.install.demoScenario }}
-        <select v-model="scenario" class="min-h-12 max-w-full rounded-lg border border-outline bg-surface-low px-3 text-base font-normal text-on-surface" :disabled="running || connecting !== null" @change="changeScenario">
-          <option v-for="it in scenarios" :key="it" :value="it">{{ $t.install.scenarios[it] }}</option>
-        </select>
-      </label>
-      <a href="./" class="btn border border-current">{{ $t.install.demoEnd }}</a>
-    </div>
-    <div v-else-if="!canUseUsb" class="flex flex-wrap items-center gap-4 rounded-3xl bg-error-container p-5 text-on-error-container" data-testid="unsupported">
-      <AppIcon name="warning" />
-      <p class="grow basis-60">{{ secure ? $t.install.unsupported : $t.install.insecure }}</p>
-      <a href="?demo" class="btn border border-current">{{ $t.common.demo }}</a>
+  <main id="main">
+    <div class="on-navy bg-navy text-light">
+      <div class="wrap-page pt-4 pb-10">
+        <h1 class="mb-2 text-4xl font-extrabold sm:text-5xl">{{ $t.install.title }}</h1>
+        <p class="flex max-w-3xl items-start gap-2 text-lg text-mist"><AppIcon name="lock" class="mt-0.5" />{{ $t.install.lead }}</p>
+      </div>
     </div>
 
-    <details class="card" :open="!demo">
-      <summary class="cursor-pointer text-xl font-semibold">{{ $t.install.prepare }}</summary>
-      <ol class="mt-4 grid gap-2">
-        <li v-for="(step, index) in $t.install.prepareSteps" :key="step" class="flex gap-3">
-          <span class="grid size-7 shrink-0 place-items-center rounded-full bg-surface-high text-sm font-semibold" aria-hidden="true">{{ index + 1 }}</span>{{ step }}
-        </li>
-      </ol>
-    </details>
-
-    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-      <div class="grid grid-cols-1 gap-4">
-        <FilesCard :rows="rows" :notes="fileNotes" :disabled="locked" @add="addFiles" @remove="removeFile" />
-        <DeviceCard v-model="identity" :used="nameUsed" :disabled="locked" />
+    <div class="wrap-page mt-6 grid grid-cols-1 gap-4">
+      <div v-if="demo" class="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-3xl bg-primary-container p-4 text-on-primary-container sm:px-6" data-testid="demo">
+        <AppIcon name="science" />
+        <p class="grow basis-60"><strong>{{ $t.install.demoOn }}</strong><br>{{ $t.install.demoText }}</p>
+        <label class="flex flex-wrap items-center gap-2 text-sm font-semibold">{{ $t.install.demoScenario }}
+          <select v-model="scenario" class="min-h-12 max-w-full rounded-lg border border-outline bg-surface-low px-3 text-base font-normal text-on-surface" :disabled="running || connecting !== null" @change="changeScenario">
+            <option v-for="it in scenarios" :key="it" :value="it">{{ $t.install.scenarios[it] }}</option>
+          </select>
+        </label>
+        <a href="./" class="btn border border-current">{{ $t.install.demoEnd }}</a>
+      </div>
+      <div v-else-if="!canUseUsb" class="flex flex-wrap items-center gap-4 rounded-3xl bg-error-container p-5 text-on-error-container" data-testid="unsupported">
+        <AppIcon name="warning" />
+        <p class="grow basis-60">{{ secure ? $t.install.unsupported : $t.install.insecure }}</p>
+        <a href="?demo" class="btn border border-current">{{ $t.common.demo }}</a>
       </div>
 
-      <section class="card lg:sticky lg:top-4" aria-labelledby="setup-title">
-        <h2 id="setup-title" class="mb-4 text-xl">{{ $t.install.connectAndSetUp }}</h2>
+      <details class="card" :open="!demo">
+        <summary class="cursor-pointer text-xl font-semibold">{{ $t.install.prepare }}</summary>
+        <ol class="mt-4 grid gap-2">
+          <li v-for="(step, index) in $t.install.prepareSteps" :key="step" class="flex gap-3">
+            <span class="grid size-7 shrink-0 place-items-center rounded-full bg-surface-high text-sm font-semibold" aria-hidden="true">{{ index + 1 }}</span>{{ step }}
+          </li>
+        </ol>
+      </details>
 
-        <div v-if="!demo && releasesRead" class="mb-4 border-b border-outline-variant pb-4">
-          <label v-if="channels.length" class="flex flex-wrap items-center gap-3">
-            <span class="font-semibold">{{ $t.install.app }}</span>
-            <select v-model="channel" class="min-h-12 max-w-full rounded-lg border border-outline bg-transparent px-3" :disabled="locked" @change="forgetRun">
-              <option v-for="it in channels" :key="it" :value="it" class="bg-surface-low">{{ releases[it]!.version }} ({{ $t.install.channels[it] }})</option>
-            </select>
-          </label>
-          <template v-else-if="!releaseFailed">
-            <p class="mb-2">{{ $t.install.noRelease }}</p>
-            <label class="btn-tonal has-focus-visible:outline-3 has-focus-visible:outline-primary" :class="{ 'opacity-60': locked }">
-              <AppIcon name="android" />{{ ownApk?.name ?? $t.install.chooseApk }}
-              <input type="file" accept=".apk" class="sr-only" data-testid="apk" :disabled="locked" @change="chooseApk">
+      <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4">
+          <FilesCard :rows="rows" :notes="fileNotes" :disabled="locked" @add="addFiles" @remove="removeFile" />
+          <DeviceCard v-model="identity" :used="nameUsed" :disabled="locked" />
+        </div>
+
+        <section class="card lg:sticky lg:top-4" aria-labelledby="setup-title">
+          <h2 id="setup-title" class="mb-4 text-xl">{{ $t.install.connectAndSetUp }}</h2>
+
+          <div v-if="!demo && releasesRead" class="mb-4 border-b border-outline-variant pb-4">
+            <label v-if="channels.length" class="flex flex-wrap items-center gap-3">
+              <span class="font-semibold">{{ $t.install.app }}</span>
+              <select v-model="channel" class="min-h-12 max-w-full rounded-lg border border-outline bg-transparent px-3" :disabled="locked" @change="forgetRun">
+                <option v-for="it in channels" :key="it" :value="it" class="bg-surface-low">{{ releases[it]!.version }} ({{ $t.install.channels[it] }})</option>
+              </select>
             </label>
-            <p v-if="ownApkWrong" class="mt-2 text-sm text-error">{{ $t.install.notApk }}</p>
-          </template>
-          <p v-if="releaseFailed" class="mt-2 flex flex-wrap items-center gap-3 text-error" role="alert">
-            {{ $t.install.releaseError }}<button type="button" class="btn-tonal" @click="readReleases">{{ $t.install.retry }}</button>
-          </p>
-        </div>
-
-        <div v-if="doneAs" class="mb-4 rounded-2xl bg-success-container p-4 text-on-success-container" role="status" data-testid="done">
-          <p class="flex items-center gap-2 text-lg font-semibold"><AppIcon name="check_circle" />{{ $t.install.done(doneAs) }}</p>
-          <p>{{ $t.install.doneText }}</p>
-        </div>
-        <div v-else-if="tablet" class="mb-4 flex items-center gap-3 rounded-2xl bg-surface p-3" data-testid="tablet">
-          <AppIcon name="tablet_android" class="text-primary" />
-          <div class="min-w-0 grow">
-            <p class="truncate font-semibold">{{ tablet.info.model }}</p>
-            <p class="text-sm text-on-surface-variant">{{ $t.install.android(tablet.info.androidRelease) }} · {{ $t.install.serial }} {{ tablet.info.serial }}</p>
+            <template v-else-if="!releaseFailed">
+              <p class="mb-2">{{ $t.install.noRelease }}</p>
+              <label class="btn-tonal has-focus-visible:outline-3 has-focus-visible:outline-primary" :class="{ 'opacity-60': locked }">
+                <AppIcon name="android" />{{ ownApk?.name ?? $t.install.chooseApk }}
+                <input type="file" accept=".apk" class="sr-only" data-testid="apk" :disabled="locked" @change="chooseApk">
+              </label>
+              <p v-if="ownApkWrong" class="mt-2 text-sm text-error">{{ $t.install.notApk }}</p>
+            </template>
+            <p v-if="releaseFailed" class="mt-2 flex flex-wrap items-center gap-3 text-error" role="alert">
+              {{ $t.install.releaseError }}<button type="button" class="btn-tonal" @click="readReleases">{{ $t.install.retry }}</button>
+            </p>
           </div>
-          <button v-if="!running" type="button" class="btn min-h-12 px-4 text-primary hover:bg-surface-high" @click="disconnect">{{ $t.install.otherTablet }}</button>
-        </div>
 
-        <StepList :rows="steps" />
+          <div v-if="doneAs" class="mb-4 rounded-2xl bg-success-container p-4 text-on-success-container" data-testid="done">
+            <p class="flex items-center gap-2 text-lg font-semibold"><AppIcon name="check_circle" />{{ $t.install.done(doneAs) }}</p>
+            <p>{{ $t.install.doneText }}</p>
+          </div>
+          <div v-else-if="tablet" class="mb-4 flex items-center gap-3 rounded-2xl bg-surface p-3" data-testid="tablet">
+            <AppIcon name="tablet_android" class="text-primary" />
+            <div class="min-w-0 grow">
+              <p class="truncate font-semibold">{{ tablet.info.model }}</p>
+              <p class="text-sm text-on-surface-variant">{{ $t.install.android(tablet.info.androidRelease) }} · {{ $t.install.serial }} {{ tablet.info.serial }}</p>
+            </div>
+            <button v-if="!running" type="button" class="btn min-h-12 px-4 text-primary hover:bg-surface-high" @click="disconnect">{{ $t.install.otherTablet }}</button>
+          </div>
 
-        <AdviceBox
-          v-if="failure" class="mt-4" :advice="$t.install.failures[failure.code]" :problems="failure.problems" :report="failure.output"
-          data-testid="failure" :data-code="failure.code"
-        />
-        <AdviceBox v-if="connectionProblem" class="mt-4" :advice="$t.install.connection[connectionProblem]" data-testid="connection-problem" />
+          <StepList :rows="steps" />
 
-        <div class="mt-5 flex flex-wrap items-center gap-3">
-          <button v-if="doneAs" type="button" class="btn-filled" data-testid="next" @click="next">{{ $t.install.next(nextName) }}<AppIcon name="arrow_forward" /></button>
-          <template v-else-if="connecting">
-            <p class="flex grow items-center gap-3" role="status"><AppIcon :name="phase === 'approval' ? 'touch_app' : 'usb'" class="text-primary" />{{ phase ? $t.install.phases[phase] : "" }}</p>
-            <button type="button" class="btn-outlined" @click="connecting.abort()">{{ $t.install.cancel }}</button>
-          </template>
-          <p v-else-if="running" class="flex items-center gap-2" role="status"><AppIcon name="cable" class="text-primary" />{{ $t.install.running }}</p>
-          <template v-else>
-            <button v-if="!tablet" type="button" class="btn-filled" data-testid="connect" :disabled="!canUseUsb" @click="connect">
-              <AppIcon name="usb" />{{ lostTablet ? $t.install.reconnect : $t.install.connect }}
-            </button>
-            <button v-else type="button" class="btn-filled" data-testid="start" :disabled="missing.length > 0" @click="setUp">
-              <AppIcon :name="failure ? 'refresh' : 'play_arrow'" />{{ failure ? $t.install.retry : $t.install.start }}
-            </button>
-          </template>
-        </div>
-        <p v-if="!locked && !connecting && missing.length" class="mt-3 text-sm text-on-surface-variant" data-testid="missing">
-          {{ $t.install.notReady }} {{ missing.map((it) => $t.install.missing[it]).join(", ") }}
-        </p>
-      </section>
+          <AdviceBox
+            v-if="failure" class="mt-4" :advice="$t.install.failures[failure.code]" :problems="failure.problems" :report="failure.output"
+            data-testid="failure" :data-code="failure.code"
+          />
+          <AdviceBox v-if="connectionProblem" class="mt-4" :advice="$t.install.connection[connectionProblem]" data-testid="connection-problem" />
+
+          <p class="sr-only" role="status" data-testid="message">{{ message }}</p>
+          <div ref="actions" class="mt-5 flex flex-wrap items-center gap-3">
+            <button v-if="doneAs" type="button" class="btn-filled" data-testid="next" @click="next">{{ $t.install.next(nextName) }}<AppIcon name="arrow_forward" /></button>
+            <template v-else-if="connecting">
+              <p class="flex grow items-center gap-3"><AppIcon :name="phase === 'approval' ? 'touch_app' : 'usb'" class="text-primary" />{{ phase ? $t.install.phases[phase] : "" }}</p>
+              <button type="button" class="btn-outlined" @click="connecting.abort()">{{ $t.install.cancel }}</button>
+            </template>
+            <p v-else-if="running" class="flex items-center gap-2"><AppIcon name="cable" class="text-primary" />{{ $t.install.running }}</p>
+            <template v-else>
+              <button v-if="!tablet" type="button" class="btn-filled" data-testid="connect" :disabled="!canUseUsb" @click="connect">
+                <AppIcon name="usb" />{{ lostTablet ? $t.install.reconnect : $t.install.connect }}
+              </button>
+              <button v-else type="button" class="btn-filled" data-testid="start" :disabled="missing.length > 0" @click="setUp">
+                <AppIcon :name="failure ? 'refresh' : 'play_arrow'" />{{ failure ? $t.install.retry : $t.install.start }}
+              </button>
+            </template>
+          </div>
+          <p v-if="!locked && !connecting && missing.length" class="mt-3 text-sm text-on-surface-variant" data-testid="missing">
+            {{ $t.install.notReady }} {{ missing.map((it) => $t.install.missing[it]).join(", ") }}
+          </p>
+        </section>
+      </div>
+
+      <InventoryCard v-if="!demo || inventory.length" :entries="inventory" @saved="unsaved = false" @load="loadInventory" />
+      <p v-if="!demo" class="px-2 text-on-surface-variant">{{ $t.install.manyTablets }} <a class="link" href="../qr/">{{ $t.qr.title }}</a></p>
     </div>
-
-    <InventoryCard v-if="!demo || inventory.length" :entries="inventory" @saved="unsaved = false" @load="loadInventory" />
-    <p v-if="!demo" class="px-2 text-on-surface-variant">{{ $t.install.manyTablets }} <a class="link" href="../qr/">{{ $t.qr.title }}</a></p>
   </main>
   <SiteFooter />
 </template>
