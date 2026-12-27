@@ -78,3 +78,8 @@ Known problems:
   field itself, also while it is still being connected. Measured with injected keys on slow emulators: 7 of 50 times in
   a plain Android text field, 15 to 24 of 50 in ours, never on API 30, once in 160 times after 1.6 s or more. Not seen on a real tablet
   yet. The QR setup therefore shows the name of the tablet before it is taken; passwords can be made visible.
+- Android 11: Chrome opened about five seconds after a reset may close once; opened again it stays. A fault of Android,
+  not of the app: it cleans up behind the emptied Chrome in that moment (`ProcessList.createAppZygoteForProcessIfNeeded`,
+  NullPointerException, "start failure"). Seen in 1 of 60 rounds and once in CI.
+- Android 11 itself restarted in one trial in the emulator (run 52141123068), twice: a `SecurityException` in its permission
+  service the second time, no log of the first. No code of the app is in it. Not seen again in 60 rounds with a full log.
