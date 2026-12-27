@@ -10,18 +10,25 @@ concurrency:
   cancel-in-progress: true
 jobs:
   pupil:
-    name: Pupil (API ${{ matrix.api }})
+    name: ${{ matrix.test }} (API ${{ matrix.api }}, ${{ matrix.try }})
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 3
       matrix:
-        api: [30]
+        include:
+          - {api: 30, test: qr.sh, try: 1}
+          - {api: 30, test: qr.sh, try: 2}
+          - {api: 30, test: qr.sh, try: 3}
+          - {api: 30, test: pupil.py, try: 1}
+          - {api: 36, test: qr.sh, try: 1}
+          - {api: 36, test: pupil.py, try: 1}
     env:
       API: ${{ matrix.api }}
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/guppy.apk
+      GUPPY_APK_NEXT: ${{ github.workspace }}/guppy.apk
       GUPPY_OUT: ${{ github.workspace }}/e2e-out
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,4 +58,4 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: ./android/e2e/pupil.py
+          script: ./android/e2e/${{ matrix.test }}
