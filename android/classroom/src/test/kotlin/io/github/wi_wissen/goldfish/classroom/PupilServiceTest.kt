@@ -68,6 +68,17 @@ class PupilServiceTest {
     }
 
     @Test
+    fun `remote control is offered only while the tablet is able to`() {
+        val teacher = Teacher()
+        fun offered(state: Map<String, Any?>) = "control" in state["features"] as List<*>
+        assertTrue(offered(teacher.state("type", "state")))
+        service.setAble(Feature.CONTROL, false)
+        teacher.message("without it") { it.header["type"] == "state" && !offered(it.header) }
+        service.setAble(Feature.CONTROL, true)
+        teacher.message("with it") { it.header["type"] == "state" && offered(it.header) }
+    }
+
+    @Test
     fun `the first state says what the tablet is`() {
         val state = Teacher().state("type", "state")
         assertEquals("android", state["platform"])
