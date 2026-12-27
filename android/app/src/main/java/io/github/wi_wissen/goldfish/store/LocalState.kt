@@ -65,11 +65,6 @@ class LocalState(context: Context) {
         get() = prefs.getString("temporary_kiosk", null)?.let(TemporaryKiosk::parse)
         set(value) = prefs.edit(commit = true) { putString("temporary_kiosk", value?.toString()) }
 
-    /** The boot and the apps of the kiosk whose only app has opened by itself. */
-    var openedKiosk: Pair<Int, Set<String>>?
-        get() = prefs.getString("opened_kiosk", null)?.split(' ')?.let { parts -> parts[0].toIntOrNull()?.let { it to parts.drop(1).toSet() } }
-        set(value) = prefs.edit(commit = true) { putString("opened_kiosk", value?.let { (boot, apps) -> "$boot ${apps.joinToString(" ")}" }) }
-
     /** Names this installation to the school server. Random, so it says nothing about the tablet. */
     val deviceId: String
         get() = prefs.getString("device_id", null) ?: java.util.UUID.randomUUID().toString().replace("-", "")
@@ -93,11 +88,6 @@ class LocalState(context: Context) {
     var hiddenApps: Set<String>
         get() = prefs.getStringSet("hidden_apps", null)?.toSet().orEmpty()
         set(value) = prefs.edit(commit = true) { putStringSet("hidden_apps", value) }
-
-    /** The apps that SchoolHome has paused. */
-    var pausedApps: Set<String>
-        get() = prefs.getStringSet("paused_apps", null)?.toSet().orEmpty()
-        set(value) = prefs.edit(commit = true) { putStringSet("paused_apps", value) }
 
     /** The apps that have managed settings from here. */
     var settledApps: Set<String>
@@ -137,11 +127,6 @@ class LocalState(context: Context) {
             putString("look_goldfish", value?.first)
             putString("look_guppy", value?.second)
         }
-
-    /** What Android's dark theme was last set to from here. Null: never. */
-    var night: Boolean?
-        get() = if (prefs.contains("night")) prefs.getBoolean("night", false) else null
-        set(value) = prefs.edit(commit = true) { if (value == null) remove("night") else putBoolean("night", value) }
 
     /** Which picture Android has as its wallpaper, so that it is not set again for nothing. */
     var systemWallpaper: String?

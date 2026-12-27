@@ -40,8 +40,6 @@ class SettingsActivityTest {
         graph.look.start()
         assertEquals(SignInAnswer.Done, runBlocking { graph.files.signIn(graph.files.services[0], "mia", "right".toCharArray()) })
         ActivityScenario.launch(SettingsActivity::class.java).use {
-            waitFor("Display")
-            compose.onNodeWithText("Display").performClick()
             waitFor("Dunkel")
             compose.onNodeWithText("Dunkel").performClick()
             assertEquals(Style.DARK, graph.look.current.value.style)

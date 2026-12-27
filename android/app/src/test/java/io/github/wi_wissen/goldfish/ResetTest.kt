@@ -214,7 +214,7 @@ class ResetTest {
                 return packageName == "good" || packageName == "later" && asked.count { it == "later" } == 2
             }
         }
-        val steps = ResetSteps(device, config::settings, { device.setWallpaper(null) }, { listOf("good", "later", "never") }, SharedStorage(folder.root) { true }, { true }, "own")
+        val steps = ResetSteps(device, config::settings, { null }, { listOf("good", "later", "never") }, SharedStorage(folder.root) { true }, { true }, "own")
         assertEquals(listOf("never"), steps.clearApps())
         assertEquals(listOf("good", "later", "never", "later", "never", "never"), asked)
     }
@@ -238,7 +238,7 @@ class ResetTest {
         device.installed = mutableSetOf("org.example.one", "org.example.two", "org.example.browser")
         device.notClearable += "org.example.two"
         val steps = ResetSteps(
-            device, config::settings, { device.setWallpaper(null) },
+            device, config::settings, { null },
             { listOf("org.example.browser", "org.example.one", "own") },
             SharedStorage(folder.newFolder("sdcard")) { true }, { true }, "own",
         )

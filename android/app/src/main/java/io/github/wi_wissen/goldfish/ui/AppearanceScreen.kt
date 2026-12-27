@@ -62,9 +62,9 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -93,8 +93,6 @@ class AppearanceState(
     val backdrop: Backdrop? = null,
     /** Null: this tablet does not let us set them. */
     val aids: Aids? = null,
-    /** False: this tablet has no dark design, and the page does not speak of it. */
-    val canBeDark: Boolean = true,
 )
 
 /** Of the tablet, not of the person: both end with the reset. */
@@ -108,8 +106,8 @@ fun AppearancePane(
     setAids: (Aids) -> Unit = {},
     change: ((Choice) -> Choice) -> Unit,
 ) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp), Alignment.CenterHorizontally) {
-    Preview(state.backdrop, Modifier.widthIn(max = if (isLow()) 300.dp else 380.dp))
-    if (state.canBeDark) Styles(state.look.style) { style -> change { it.with(style) } }
+    Preview(state.backdrop, Modifier.widthIn(max = 380.dp))
+    Styles(state.choice.account.style) { style -> change { it.with(style) } }
     Colors(state, change)
     state.aids?.let { Reading(it, setAids) }
     Pictures(state, thumbnail) { id -> change { it.withWallpaper(id) } }
@@ -165,8 +163,9 @@ private fun Section(title: String, chosen: String? = null, content: @Composable 
 }
 
 @Composable
-private fun Styles(chosen: Style, choose: (Style) -> Unit) = Section(stringResource(R.string.look_style)) {
+private fun Styles(chosen: Style?, choose: (Style?) -> Unit) = Section(stringResource(R.string.look_style)) {
     val options = listOf(
+        Triple(null, R.string.look_auto, R.drawable.ic_auto),
         Triple(Style.LIGHT, R.string.look_light, R.drawable.ic_light),
         Triple(Style.DARK, R.string.look_dark, R.drawable.ic_dark),
     )

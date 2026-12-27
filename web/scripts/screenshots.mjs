@@ -44,28 +44,9 @@ const shots = [
     await start(page);
     await page.getByTestId("failure").waitFor();
   } },
-  { name: "websites", path: "de/websites/", async act(page) {
-    await page.getByTestId("files").setInputFiles([
-      ["desktop.json", { version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }, { title: "Schulwebsite", url: "https://www.schule.example/" }] }],
-      ["android.json", { version: 1, web_apps: [{ url: "https://www.schule.example/", hosts: ["login.example.org"] }] }],
-    ].map(([name, data]) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) })));
-    await page.getByTestId("site").nth(1).waitFor();
-  } },
   { name: "start-screen", path: "de/start-screen/", async act(page) {
     await loadApps(page);
     await page.getByTestId("grid").getByRole("button", { name: /Mathe/ }).click();
-  } },
-  { name: "start-screen-tablet", path: "de/start-screen/", async act(page) {
-    await loadApps(page);
-    await page.getByTestId("take-file").setInputFiles([{ name: "guppy-startseite.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({
-      version: 1, home: {
-        dock: ["com.brave.browser", "https://moodle.example.org", "org.krita"],
-        grid: ["https://plan.example.org", { folder: "Mathe und Natur", items: ["org.geogebra.android", "de.rwth_aachen.phyphox"] }, "com.solocode.anton", "com.android.deskclock"],
-        all_apps: true,
-      },
-      names: { "com.android.deskclock": "Uhr" }, not_installed: ["org.videolan.vlc", "org.scratch"],
-    })) }]);
-    await page.getByTestId("strangers").waitFor();
   } },
   { name: "start-screen-phone", path: "de/start-screen/", options: PHONE, act: loadApps },
   { name: "qr", path: "de/qr/", release: true, async act(page) {

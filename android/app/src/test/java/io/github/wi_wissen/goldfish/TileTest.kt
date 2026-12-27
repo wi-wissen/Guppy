@@ -71,14 +71,14 @@ class TileTest {
         return picture.mask().withIndex().count { (at, filled) -> if (filled) !outer[at] else inner[at] }
     }
 
-    private fun compareAll(count: Int, ground: Int? = magenta, below: Int = 0) {
+    private fun compareAll(count: Int, ground: Int? = magenta) {
         this.ground = ground
         compose.waitForIdle()
         val icons = compose.onAllNodesWithTag(ICON, useUnmergedTree = true)
         val pictures = icons.fetchSemanticsNodes().indices.map { icons[it].captureToImage().asAndroidBitmap() }
         assertEquals("all of them are there", count, pictures.size)
-        pictures.drop(below).forEachIndexed { at, picture -> assertTrue("icon $at: ${wrong(picture)} places differ", wrong(picture) <= picture.width / if (ground == null) 3 else 10) }
-        assertEquals("one size", 1, pictures.drop(below).map { it.width }.distinct().size)
+        pictures.forEachIndexed { at, picture -> assertTrue("icon $at: ${wrong(picture)} places differ", wrong(picture) <= picture.width / if (ground == null) 3 else 10) }
+        assertEquals("one size", 1, pictures.map { it.width }.distinct().size)
     }
 
     @Test
@@ -111,8 +111,8 @@ class TileTest {
         val some = everything.copy(backdrop = null)
         compose.setContent { GuppyTheme(true) { StartScreen(some, StartActions(), allAppsOpen = true) } } // dark: a white icon stands out
         val home = some.apps.size + some.bookmarks.size + 3
-        // Those of the start screen lie below the sheet, the other tests see them. Here the surface of the page is around the icons.
-        compareAll(home * 2, ground = null, below = home)
+        // Here the surface of the page is around the icons.
+        compareAll(home * 2, ground = null)
     }
 
     /** The test itself: it would have seen the circles. */

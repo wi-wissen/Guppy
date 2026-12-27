@@ -59,8 +59,6 @@ Derselbe Ablauf startet auch ohne Neustart: über „Zurücksetzen“ auf dem St
 
 ### Schutz
 
-Schüler nehmen nie echte Einstellungen vor: Sie ändern nur, was ihnen gehört und mit dem Zurücksetzen verschwindet (Lautstärke, Helligkeit, Mitdrehen, Hell oder Dunkel, Farbe, Hintergrund, Schriftgröße); alles andere geben Guppy oder die Schule vor, sichtbar höchstens zum Lesen oder hinter dem Admin-Passwort.
-
 | Schutz | Umsetzung |
 | --- | --- |
 | Zurücksetzen über die Einstellungen | `DISALLOW_FACTORY_RESET` |
@@ -69,19 +67,14 @@ Schüler nehmen nie echte Einstellungen vor: Sie ändern nur, was ihnen gehört 
 | USB-Debugging | nach der Einrichtung durch `DISALLOW_DEBUGGING_FEATURES` gesperrt |
 | Apps installieren oder entfernen | nur durch die App selbst |
 | App beenden | `setUserControlDisabledPackages` |
-| Schnelleinstellungen und Benachrichtigungen | auf Schülertablets durch `setStatusBarDisabled` geschlossen; auf Lehrertablets und solange ein Admin die Einstellungen von Android geöffnet hat offen. |
 
 ### Kiosk
 
 Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzelne App oder eine Auswahl lässt sich dauerhaft in `android.json` oder für eine Stunde aus dem Klassenraum festlegen.
 
-Ist nur eine App erlaubt, öffnet sie sich beim Beginn des Kiosks und für jede neue Sitzung einmal von selbst. „Home“ führt zum Startbildschirm mit Uhrzeit, Ende des Kiosks und diesem einen Icon. Stürzt die App ab oder schickt die Lehrkraft dieselbe Einschränkung noch einmal, öffnet sich nichts von selbst; wer in der App arbeitet, bleibt dort.
-
 ### Startbildschirm der Schule
 
-`home` in `android.json` legt den Startbildschirm für alle Tablets der Schule fest: `dock` für die Leiste unten, `grid` für die Seiten, darin auch Ordner. Ein Eintrag ist eine App oder ein Lesezeichen. Was installiert ist, aber dort fehlt, steht nur in „Alle Apps“. Mit `"all_apps": false` gibt es „Alle Apps“ nicht, und auf Schülertablets lassen sich nur die genannten Apps öffnen, auch nicht über Links. Steht ein Lesezeichen auf dem Startbildschirm, bleibt der Browser dafür offen. Was auf einem Tablet fehlt oder nicht erlaubt ist, entfällt dort und steht in der „Geräte-Einrichtung“.
-
-In der „Geräte-Einrichtung“ lässt sich der Startbildschirm eines Tablets auch von Hand anordnen: ziehen oder über ein Menü ohne Ziehen, mit Ordnern. Das gilt nur auf diesem Tablet und bleibt über das Zurücksetzen. Ändert die Schule ihren eigenen Startbildschirm, gilt wieder der. Wer die Seite verlässt, ohne „Fertig“ anzutippen, oder unterbrochen wird, findet beim nächsten Mal einen Entwurf vor. `android.json` bleibt unverändert. „Für die ganze Schule sichern“ schreibt die Datei `guppy-startseite.json`, die der Editor auf der Website als Vorschlag übernimmt.
+`home` in `android.json` legt den Startbildschirm für alle Tablets der Schule fest: `dock` für die Leiste unten, `grid` für die Seiten, darin auch Ordner. Ein Eintrag ist eine App oder ein Lesezeichen. Was installiert ist, aber dort fehlt, steht nur in „Alle Apps“. Mit `"all_apps": false` gibt es „Alle Apps“ nicht, und nur die genannten Apps lassen sich öffnen. Was auf einem Tablet fehlt oder nicht erlaubt ist, entfällt dort und steht in der „Geräte-Einrichtung“.
 
 `app_sets` nennt Auswahlen wie „Klassenarbeit“, auf die eine Lehrkraft die Tablets aus dem Klassenraum beschränken kann. Die Regeln stehen in `android/config/API.md`.
 
@@ -260,13 +253,11 @@ Die Anmeldung verbindet Laufwerke in der laufenden Gastsitzung. Das Konto auf de
 - **Passwort:** bleibt nur im Arbeitsspeicher und wird nach einem Fehler nicht an weiteren Laufwerken probiert.
 - **Abmelden:** wartet laufende Übertragungen ab, trennt die Laufwerke und bietet das Zurücksetzen des Tablets an. Ein Neustart meldet immer ab.
 - **Noch nicht gespeichert:** Startbildschirm und „Meine Dateien“ zeigen Dateien, die noch unterwegs sind oder die das Laufwerk nicht angenommen hat, mit Name und „Erneut versuchen“. Sie bleiben bis zum Abmelden erhalten, und das Tablet versucht es von selbst wieder, wenn Netz oder Laufwerk zurück sind. Vor jedem Zurücksetzen versucht das Tablet es hinter der Abdeckung noch höchstens 30 Sekunden. Geht etwas verloren, sagt es der nächste Startbildschirm ohne Namen.
-- **Darstellung:** Hell oder dunkel, Akzentfarbe und Hintergrundbild kommen aus `.goldfish.json` im persönlichen Laufwerk, mit denselben Prüfregeln wie in Goldfish OS. Was es nur auf Android gibt (eigene Hintergründe, freie Farbe, Farbe aus dem Bild, Icons in der Farbe), steht daneben in `.guppy.json`. Es gilt zuerst `.guppy.json`, dann `.goldfish.json`, dann `desktop.json` der Schule. Ab Android 12 nehmen auch andere Apps, die Androids eigene Farben nutzen, die gewählte Farbe an: Androids Hintergrundbild hinter dem Startbildschirm ist dafür ein Bild in einem ruhigen Ton dieser Farbe, auf dem Sperrbildschirm steht das gewählte Bild. Android 11 kennt das nicht.
+- **Darstellung:** Hell oder dunkel, Akzentfarbe und Hintergrundbild kommen aus `.goldfish.json` im persönlichen Laufwerk, mit denselben Prüfregeln wie in Goldfish OS. Was es nur auf Android gibt (eigene Hintergründe, freie Farbe, Farbe aus dem Bild, Icons in der Farbe), steht daneben in `.guppy.json`. Es gilt zuerst `.guppy.json`, dann `.goldfish.json`, dann `desktop.json` der Schule.
 - **App-Icons:** die echten Icons der Apps, alle in derselben Form. Auf Wunsch als Zeichnung in der Farbe: zuerst die der App, dann die von Lawnicons, dann eine berechnete, sonst bleibt das Original.
-- **Startbildschirm:** nach dem Vorbild des Pixel Launchers auf einem Tablet: oben links Datum, Person und Gerät, darunter die Icons im Raster, unten ein Dock (Klassenraum auf Lehrertablets, „Meine Dateien“ und die ersten drei Apps der App-Liste, ohne Liste zuerst der Browser). Wischen nach oben zeigt alle Apps, die Bewegung folgt dem Finger; die Suche findet auch Lesezeichen und Seiten der Einstellungen. Ein Pfeil dafür erscheint nur mit TalkBack, Schaltersteuerung oder Tastatur. Langes Drücken auf eine App zeigt ihre eigenen Kurzbefehle, auf eine freie Stelle „Hintergrund und Stil“. Der Vergleich mit dem Pixel Launcher steht in `docs/LAUNCHER.md`. Wischen nach unten öffnet die Schnelleinstellungen, auf Schülertablets die von Guppy. Nichts lässt sich verschieben oder entfernen. Im Kiosk gibt es nur die erlaubten Apps.
-- **Einstellungen:** ein Icon unter den Apps öffnet die Seite für alle: Konto, Ton und Helligkeit, Display, Desktop, Zurücksetzen, Über dieses Tablet und, mit Admin-Passwort, die Geräte-Einrichtung. Im Kiosk fehlt das Icon; dort führt die Marke „Nur bestimmte Apps“ zu Zurücksetzen und Geräte-Einrichtung.
-- **Leiste am oberen Rand:** auf Tablets, deren Statusleiste geschlossen ist, kommt von dort über jeder App eine eigene von Guppy: links die Benachrichtigungen der erlaubten Apps, rechts die Schnelleinstellungen und darüber, was die Lehrkraft eingestellt hat und was es bedeutet. Neben der Uhr stehen die Zeichen dafür. Die App darunter läuft weiter und behält ihren Zustand. Zurück, „Home“, ein Tippen daneben und das Ausschalten des Bildschirms schließen die Leiste. Auf der Sperrseite, unter dem Bild der Lehrkraft, beim Zurücksetzen, bei Fragen von Android und in Apps im Vollbild gibt es sie nicht; mit „Nur bestimmte Apps“ fehlen darin die Einstellungen. Ohne den Bedienungshilfen-Dienst gibt es sie nur auf dem Startbildschirm. Auf Tablets mit offener Statusleiste öffnet das Wischen nach unten links Androids Benachrichtigungen, rechts Androids Schnelleinstellungen.
-- **Ton und Helligkeit:** Lautstärke, Helligkeit und das Mitdrehen des Bildes; WLAN und Akku werden nur angezeigt. Dieselben Regler stehen in den Schnelleinstellungen von Guppy und im Desktop-Modus an der Uhr, dort mit Kacheln für dunkles Design und Abmelden (mit Rückfrage). Das Zurücksetzen stellt alles auf die Vorgabe. Der Schalter für das Mitdrehen fehlt, solange die App die Systemeinstellungen nicht ändern darf.
-- **Display:** Hell oder dunkel, Farbe und Hintergrund, in den Einstellungen. Hell oder dunkel gilt nach der Einrichtung über USB für das ganze Tablet, auch für andere Apps; ohne das Recht dafür, also nach der Einrichtung mit QR-Code, gibt es kein dunkles Design, auch nicht in Guppy: Es sieht aus wie die anderen Apps, und die „Geräte-Einrichtung“ sagt, wie es sich über USB nachrüsten lässt. Vorgabe ist die Wahl der Schule, sonst hell. Die Wahl eines Gastes gilt bis zum Zurücksetzen, die eines Lehrertablets bleibt auf dem Gerät.
+- **Startbildschirm:** nach dem Vorbild des Pixel Launchers auf einem Tablet: oben links Datum, Person und Gerät, darunter die Icons im Raster, unten ein Dock (Klassenraum auf Lehrertablets, „Meine Dateien“ und die ersten drei Apps der App-Liste, ohne Liste zuerst der Browser). Wischen nach oben zeigt alle Apps mit Suche, die auch Lesezeichen und Seiten der Einstellungen findet. Wischen nach unten öffnet die Schnelleinstellungen. Apps und Lesezeichen sehen gleich aus. Nichts lässt sich verschieben oder entfernen. Im Kiosk gibt es nur die erlaubten Apps.
+- **Einstellungen:** ein Icon unter den Apps öffnet die Seite für alle: Konto, Darstellung, Desktop, Zurücksetzen, Über dieses Tablet und, mit Admin-Passwort, die Geräte-Einrichtung. Im Kiosk fehlt das Icon; dort führt die Marke „Kiosk“ zu Zurücksetzen und Geräte-Einrichtung.
+- **Darstellung:** in den Einstellungen. Die Wahl eines Gastes gilt bis zum Zurücksetzen, die eines Lehrertablets bleibt auf dem Gerät.
 
 ## Desktop-Modus
 

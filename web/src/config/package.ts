@@ -2,7 +2,6 @@
  * The set of files a person loads into the page: what each one is, what is
  * wrong with it, and what goes to the tablet.
  */
-import { addressKey } from "./address";
 import { type ConfigFileName, CONFIG_FILES, checkDocument, echo } from "./checks";
 import { ConfigError, decode, type Document, type Problem, parseDocument, strip } from "./json";
 import { readZip } from "./zip";
@@ -95,10 +94,6 @@ export function checkPackage(files: ConfigFiles, picture: Uint8Array | null): Pr
       });
     }
     if (name === "android.json" && !files.has("server.json")) problems.push(...appsWithoutServer(doc));
-    // A school server may bring the bookmarks later.
-    if (name === "android.json" && (files.has("desktop.json") || !files.has("server.json"))) {
-      problems.push(...kioskWithoutBookmark(doc, files.get("desktop.json")));
-    }
   }
   return problems;
 }
@@ -123,27 +118,6 @@ function checkPicture(doc: Document, name: string | null, picture: Uint8Array | 
   return isPicture(picture) ? [] : [{
     ...base, code: "picture",
     en: `"${shown}" is not a JPEG or PNG picture.`, de: `"${shown}" ist kein JPEG- oder PNG-Bild.`,
-  }];
-}
-
-/** The tablet leaves out a website that is no page of the school. Without any other entry the kiosk would be empty. */
-function kioskWithoutBookmark(android: Document, desktop: Uint8Array | undefined): Problem[] {
-  const list = (value: unknown, key: string): unknown[] => {
-    const found = value instanceof Map ? value.get(key) : null;
-    return Array.isArray(found) ? found : [];
-  };
-  const kiosk = android.data instanceof Map ? android.data.get("kiosk") : null;
-  const websites = list(kiosk, "web_apps");
-  if (!(kiosk instanceof Map) || kiosk.get("enabled") !== true || list(kiosk, "packages").length || !websites.length) return [];
-  // With a problem in desktop.json nobody knows its bookmarks.
-  if (desktop && checkFile("desktop.json", desktop).length) return [];
-  const doc = desktop && tryParse("desktop.json", desktop);
-  const known = new Set([...list(doc && "data" in doc ? doc.data : null, "bookmarks"), ...list(android.data, "web_apps")]
-    .map((it) => addressKey(String(it instanceof Map ? it.get("url") : ""))));
-  return websites.some((it) => known.has(addressKey(String(it)))) ? [] : [{
-    file: android.file, line: android.line(["kiosk", "web_apps"]), code: "empty",
-    en: "the kiosk is enabled with websites only, and none of them is a bookmark of the school: nothing could be opened.",
-    de: "der Kiosk ist nur mit Websites eingeschaltet, und keine davon ist ein Lesezeichen der Schule: Nichts ließe sich öffnen.",
   }];
 }
 

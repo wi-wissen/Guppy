@@ -1,21 +1,16 @@
 <script lang="ts">
 import { defineComponent, markRaw, type PropType } from "vue";
 import AppIcon from "../AppIcon.vue";
-import CableReader from "./CableReader.vue";
-import ChoiceList from "./ChoiceList.vue";
 import ItemTile from "./ItemTile.vue";
 import SetEditor from "./SetEditor.vue";
 import TilePicture from "./TilePicture.vue";
 import { MAX_DOCK, MAX_NAME } from "../../config/home";
-import { APP } from "../../config/checks";
 import type { Problem } from "../../config/json";
 import {
-  type AppSet, choices, type Choice, combine, dissolve, emptyLayout, type Entry, type Folder, folderAt, inKiosk, isAddress, isFolder,
-  itemKey, itemProblems, keyOf, type Layout, type ListKey, listOf, newFolder, place, placedKeys, positionOf,
+  type AppSet, choices, type Choice, combine, dissolve, emptyLayout, type Entry, type Folder, folderAt, isAddress, isFolder,
+  itemKey, itemProblems, keyOf, type Layout, listedApps, type ListKey, listOf, newFolder, place, placedKeys, positionOf,
   readLayout, remove, renameFolder, shift, suggestFolders, writeLayout,
 } from "../../layout/model";
-import type { TabletConnector } from "../../tablet/tablet";
-import { type Difference, difference, type Found, isSame, onlyMissing, readArrangement, strangers, takeOver } from "../../layout/takeover";
 
 const PER_PAGE = 24;
 /** Movements up to this are a click. */
@@ -44,13 +39,11 @@ interface Grip {
  */
 export default defineComponent({
   name: "StartScreenEditor",
-  components: { AppIcon, CableReader, ChoiceList, ItemTile, SetEditor, TilePicture },
+  components: { AppIcon, ItemTile, SetEditor, TilePicture },
   props: {
     android: { type: Object as PropType<Uint8Array | null>, default: null },
     desktop: { type: Object as PropType<Uint8Array | null>, default: null },
     disabled: Boolean,
-    /** On the page of its own: how to reach a tablet, null without USB. Elsewhere the page may be busy with one. */
-    connector: { type: Function as PropType<(() => Promise<TabletConnector>) | null>, default: undefined },
   },
   emits: { change: (_android: Uint8Array) => true },
   data: () => ({
@@ -63,12 +56,6 @@ export default defineComponent({
     past: [] as Layout[],
     /** Folders that were proposed and wait for a yes. */
     proposal: null as Layout | null,
-    /** The proposal comes from a tablet. */
-    taken: null as { found: Found; strangers: Choice[]; leaveOut: string[] } | null,
-    takeProblems: [] as Problem[],
-    /** What the last tablet calls its apps: only to show, for apps the files of the school do not list. */
-    tabletNames: new Map() as ReadonlyMap<string, string>,
-    takeNote: "",
     /** Typed by a person, and not placed yet. */
     typed: [] as string[],
     selected: null as string | null,
@@ -95,21 +82,13 @@ export default defineComponent({
       return this.disabled || this.proposal !== null;
     },
     all(): Choice[] {
-      const known = choices(this.android, this.desktop, this.proposal ?? this.layout);
+      const known = choices(this.android, this.desktop, this.layout);
       const keys = new Set(known.map((it) => itemKey(it.item)));
-      return [...known, ...choices(null, null, { ...emptyLayout(), grid: this.typed }).filter((it) => !keys.has(itemKey(it.item)))]
-        .map(this.named);
+      return [...known, ...choices(null, null, { ...emptyLayout(), grid: this.typed }).filter((it) => !keys.has(itemKey(it.item)))];
     },
-    /** What a kiosk or a set can hold: the files of the tablet as well. */
-    pickable(): Choice[] {
-      return [{ item: APP, label: this.$t.layout.myFiles, loose: false }, ...this.all];
-    },
-    kioskKeys(): string[] {
-      return this.layout.kiosk.items.map(itemKey);
-    },
-    /** What the tablets would really show. */
-    kioskCount(): number {
-      return this.pickable.filter((it) => this.kioskKeys.includes(itemKey(it.item)) && inKiosk(it)).length;
+    /** Those with a tick of their own. */
+    listed(): { id: string; label: string }[] {
+      return listedApps(this.android).map((id) => ({ id, label: this.labels.get(id) ?? id }));
     },
     labels(): ReadonlyMap<string, string> {
       return new Map(this.all.map((it) => [itemKey(it.item), it.label]));
@@ -143,29 +122,6 @@ export default defineComponent({
       const chosen = this.chosen;
       return chosen && !isFolder(chosen.entry) ? this.layout.grid.filter(isFolder).filter((it) => keyOf(it) !== chosen.list) : [];
     },
-    /** What the arrangement of the tablet changes, in words. */
-    changes(): { title: string; names: string }[] {
-      if (!this.taken || !this.proposal) return [];
-      const t = this.$t.layout;
-      const it: Difference = difference(this.layout, this.proposal);
-      const names = (keys: string[]) => keys.map((key) => this.labels.get(key) ?? this.oldLabels.get(key) ?? key).join(", ");
-      const stays = onlyMissing(this.layout, this.taken.found);
-      return [
-        { title: t.added, names: names(it.added) }, { title: t.gone, names: names(it.gone) },
-        { title: t.staysMissing, names: names(stays) }, { title: t.moved, names: names(it.moved.filter((key) => !stays.includes(key))) },
-        { title: t.newFolders, names: it.newFolders.join(", ") }, { title: t.goneFolders, names: it.goneFolders.join(", ") },
-        { title: "", names: it.sorted ? t.sorted : "" },
-        { title: "", names: it.allApps ? (this.proposal.allApps ? t.allAppsNowOn : t.allAppsNowOff) : "" },
-      ].filter((line) => line.names);
-    },
-    /** Of what the proposal does not name any more. */
-    oldLabels(): ReadonlyMap<string, string> {
-      return new Map(choices(this.android, this.desktop, this.layout).map(this.named).map((it) => [itemKey(it.item), it.label]));
-    },
-    /** Without a tile and without "all apps" no app could be opened. */
-    proposalEmpty(): boolean {
-      return this.proposal !== null && !this.proposal.dock.length && !this.proposal.grid.length;
-    },
     placed(): number {
       return this.layout.dock.length + this.layout.grid.length;
     },
@@ -179,9 +135,7 @@ export default defineComponent({
         this.readable = layout !== null;
         this.layout = layout ?? emptyLayout();
         this.past = [];
-        this.proposal = this.taken = null;
-        this.takeProblems = [];
-        this.takeNote = "";
+        this.proposal = null;
         this.selected = this.folder = null;
         this.page = 0;
       },
@@ -199,9 +153,6 @@ export default defineComponent({
   },
   methods: {
     keyOf, isAddress, isFolder,
-    named(it: Choice): Choice {
-      return it.loose ? { ...it, label: this.tabletNames.get(it.item) ?? it.label } : it;
-    },
     nameOf(entry: Entry): string {
       return isFolder(entry) ? entry.folder : this.labels.get(itemKey(entry)) ?? entry;
     },
@@ -327,19 +278,9 @@ export default defineComponent({
       const box = event.target as HTMLInputElement;
       if (!this.apply({ ...this.layout, allApps: box.checked })) box.checked = this.layout.allApps;
     },
-    setKiosk(event: Event): void {
-      this.apply({ ...this.layout, kiosk: { ...this.layout.kiosk, enabled: (event.target as HTMLInputElement).checked } });
-    },
-    setKioskItems(keys: string[]): void {
-      const items = this.pickable.filter((it) => keys.includes(itemKey(it.item))).map((it) => it.item);
-      this.apply({ ...this.layout, kiosk: { ...this.layout.kiosk, items } });
-    },
-    kioskRefusal(choice: Choice): string {
-      const t = this.$t.layout;
-      const ticked = this.kioskKeys.includes(itemKey(choice.item));
-      // What does not belong there can always be taken out.
-      if (!inKiosk(choice)) return ticked ? "" : choice.inBrowser ? t.kioskInBrowser : t.kioskNoBookmark;
-      return ticked && this.layout.kiosk.enabled && this.kioskCount === 1 ? t.kioskLast : "";
+    setNotifying(id: string, event: Event): void {
+      const others = this.layout.notifying.filter((it) => it !== id);
+      this.apply({ ...this.layout, notifying: (event.target as HTMLInputElement).checked ? [...others, id] : others });
     },
     setSets(sets: AppSet[]): void {
       this.apply({ ...this.layout, sets });
@@ -361,46 +302,7 @@ export default defineComponent({
 
     // --- The proposal
 
-    /** The file a tablet saved. It never becomes android.json itself. */
-    async take(event: Event): Promise<void> {
-      const input = event.target as HTMLInputElement;
-      const file = input.files?.[0];
-      if (!file) return;
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      // Empty again, so that the same file can be chosen once more.
-      input.value = "";
-      this.arrange(bytes);
-    },
-    arrange(bytes: Uint8Array): void {
-      const found = readArrangement(bytes);
-      this.takeProblems = "problems" in found ? found.problems : [];
-      this.takeNote = "";
-      this.selected = this.folder = null;
-      if ("problems" in found) return;
-      const tablet = found.found;
-      if (!tablet || isSame(difference(this.layout, takeOver(this.layout, tablet)))) {
-        this.takeNote = tablet ? this.$t.layout.takeSame : this.$t.layout.takeNothing;
-        return;
-      }
-      this.page = 0;
-      this.tabletNames = tablet.names;
-      this.taken = { found: tablet, strangers: strangers(tablet.arrangement, this.android, this.desktop, this.layout).map(this.named), leaveOut: [] };
-      this.propose();
-      this.say(this.$t.layout.taken);
-      void this.$nextTick(() => (this.$refs.proposal as HTMLElement).focus());
-    },
-    /** Or in again. */
-    leaveOut(it: Choice): void {
-      const [key, taken] = [itemKey(it.item), this.taken!];
-      taken.leaveOut = taken.leaveOut.includes(key) ? taken.leaveOut.filter((other) => other !== key) : [...taken.leaveOut, key];
-      this.propose();
-    },
-    propose(): void {
-      this.proposal = takeOver(this.layout, this.taken!.found, this.taken!.leaveOut);
-    },
     suggest(): void {
-      this.takeProblems = [];
-      this.takeNote = "";
       const next = suggestFolders(this.layout, this.all.map((it) => it.item), this.$t.layout.categories);
       this.selected = this.folder = null;
       this.page = 0;
@@ -409,10 +311,10 @@ export default defineComponent({
       if (next) void this.$nextTick(() => (this.$refs.accept as HTMLElement).focus({ preventScroll: true }));
     },
     decide(yes: boolean): void {
-      const { proposal: next, taken } = this;
-      this.proposal = this.taken = null;
+      const next = this.proposal;
+      this.proposal = null;
       if (yes && next) this.apply(next);
-      this.say(yes ? (taken ? this.$t.layout.takenDone : this.$t.layout.accepted) : this.$t.layout.discarded);
+      this.say(yes ? this.$t.layout.accepted : this.$t.layout.discarded);
       void this.focusHeading();
     },
 
@@ -585,41 +487,16 @@ export default defineComponent({
       <div class="mb-4 flex flex-wrap gap-2">
         <button type="button" class="btn-tonal" :disabled="still || !all.length" data-testid="suggest" @click="suggest">{{ $t.layout.suggest }}</button>
         <button type="button" class="btn-tonal" :disabled="still || !past.length" data-testid="undo" @click="undo">{{ $t.layout.undo }}</button>
-        <button type="button" class="btn-tonal" :disabled="still" aria-describedby="take-hint" data-testid="take" @click="($refs.takeFile as HTMLInputElement).click()"><AppIcon name="tablet_android" />{{ $t.layout.take }}</button>
-        <input ref="takeFile" type="file" hidden accept=".json" data-testid="take-file" @change="take">
-      </div>
-      <p id="take-hint" class="mb-4 text-sm text-on-surface-variant">{{ $t.layout.takeHint }}</p>
-      <CableReader v-if="connector !== undefined" :connector="connector" :disabled="still" @read="arrange" />
-      <div role="status">
-        <p v-if="takeNote" class="mb-4 flex items-start gap-2 text-sm"><AppIcon name="info" class="size-5" />{{ takeNote }}</p>
-      </div>
-      <div v-if="takeProblems.length" class="mb-4 flex items-start gap-2 text-sm text-error" role="alert" data-testid="take-problems">
-        <AppIcon name="error" class="size-5" />
-        <div><p class="font-semibold">{{ $t.layout.takeProblem }}</p>
-          <ul><li v-for="(it, index) in takeProblems" :key="index"><strong v-if="it.line">{{ $t.install.line(it.line) }}</strong>{{ $lang === "de" ? it.de : it.en }}</li></ul></div>
       </div>
 
       <div v-if="proposal" class="mb-4 rounded-2xl bg-primary-container p-4 text-on-primary-container" data-testid="proposal">
-        <p ref="proposal" tabindex="-1" class="font-semibold">{{ taken ? $t.layout.taken : $t.layout.proposed }}</p>
-        <p class="text-sm">{{ taken ? $t.layout.takenText : $t.layout.proposedText }}</p>
-        <template v-if="taken">
-          <ul class="my-3 grid gap-1 text-sm" data-testid="changes">
-            <li v-for="it in changes" :key="it.title + it.names" class="wrap-anywhere"><strong v-if="it.title">{{ it.title }}: </strong>{{ it.names }}</li>
-          </ul>
-          <fieldset v-if="taken.strangers.length" class="my-3" data-testid="strangers">
-            <legend class="text-sm font-semibold">{{ $t.layout.strangers }}</legend>
-            <p class="text-sm">{{ $t.layout.strangersHint }}</p>
-            <label v-for="it in taken.strangers" :key="it.item" class="flex min-h-12 items-center gap-3 text-sm">
-              <input type="checkbox" class="size-5 shrink-0 accent-primary" :checked="!taken.leaveOut.includes(keyOf(it.item))" @change="leaveOut(it)">
-              <span class="min-w-0 wrap-anywhere">{{ it.label }}<br><span class="text-xs">{{ isAddress(it.item) ? $t.layout.bookmark : $t.layout.app }} · {{ it.item }}</span></span>
-            </label>
-          </fieldset>
-        </template>
-        <ul v-else class="my-3 grid gap-1 text-sm">
+        <p class="font-semibold">{{ $t.layout.proposed }}</p>
+        <p class="text-sm">{{ $t.layout.proposedText }}</p>
+        <ul class="my-3 grid gap-1 text-sm">
           <li v-for="it in proposal.grid.filter(isFolder)" :key="keyOf(it)"><strong>{{ it.folder }}:</strong> {{ it.items.map(nameOf).join(", ") }}</li>
         </ul>
         <div class="flex flex-wrap gap-2">
-          <button ref="accept" type="button" class="btn-filled" :disabled="proposalEmpty" data-testid="accept" @click="decide(true)">{{ $t.layout.accept }}</button>
+          <button ref="accept" type="button" class="btn-filled" data-testid="accept" @click="decide(true)">{{ $t.layout.accept }}</button>
           <button type="button" class="btn border border-current" data-testid="discard" @click="decide(false)">{{ $t.layout.discard }}</button>
         </div>
       </div>
@@ -722,21 +599,19 @@ export default defineComponent({
         <span><strong>{{ $t.layout.allApps }}</strong><br><span class="text-sm text-on-surface-variant">{{ placed ? (layout.allApps ? $t.layout.allAppsOn : $t.layout.allAppsOff) : $t.layout.allAppsNeeds }}</span></span>
       </label>
 
-      <fieldset v-if="all.length" class="mt-6 border-t border-outline-variant pt-5" data-testid="kiosk">
-        <legend class="float-left w-full text-lg font-semibold">{{ $t.layout.kiosk }}</legend>
-        <p class="clear-both mb-2 text-sm text-on-surface-variant">{{ $t.layout.kioskHint }} {{ $t.layout.kioskFiles }}</p>
-        <ChoiceList :choices="pickable" :model-value="kioskKeys" :refusal="kioskRefusal" :disabled="still" @update:model-value="setKioskItems" />
-        <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.websiteHint }}</p>
-        <label class="mt-3 flex min-h-12 items-center gap-3 font-semibold">
-          <input
-            type="checkbox" role="switch" class="size-6 shrink-0 accent-primary" :checked="layout.kiosk.enabled" :disabled="still || (!kioskCount && !layout.kiosk.enabled)"
-            data-testid="kiosk-on" @change="setKiosk"
-          >{{ $t.layout.kioskOn }}
-        </label>
-        <p v-if="layout.kiosk.enabled && !kioskCount" class="flex items-start gap-2 text-sm text-error" role="alert"><AppIcon name="warning" class="size-5" />{{ $t.layout.kioskEmpty }}</p>
+      <fieldset v-if="listed.length" class="mt-6 border-t border-outline-variant pt-5" data-testid="notifications">
+        <legend class="float-left w-full text-lg font-semibold">{{ $t.layout.notifications }}</legend>
+        <p class="clear-both mb-2 text-sm text-on-surface-variant">{{ $t.layout.notificationsHint }}</p>
+        <div class="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
+          <label v-for="it in listed" :key="it.id" class="flex min-h-12 min-w-0 cursor-pointer items-center gap-3">
+            <input type="checkbox" class="size-5 shrink-0 accent-primary" :checked="layout.notifying.includes(it.id)" :disabled="still" @change="setNotifying(it.id, $event)">
+            <TilePicture :items="[{ item: it.id, label: it.label }]" small />
+            <span class="min-w-0 truncate">{{ it.label }}</span>
+          </label>
+        </div>
       </fieldset>
 
-      <SetEditor :sets="layout.sets" :choices="pickable" :disabled="still" @change="setSets" />
+      <SetEditor :sets="layout.sets" :choices="all" :disabled="still" @change="setSets" />
     </template>
 
     <div

@@ -34,7 +34,4 @@ tasks.test {
     val looks = rootProject.layout.projectDirectory.dir("../shared/look-fixtures")
     inputs.dir(looks).withPropertyName("lookFixtures").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("guppy.look.fixtures", looks.asFile.absolutePath)
-    val homes = rootProject.layout.projectDirectory.dir("../shared/home-fixtures")
-    inputs.dir(homes).withPropertyName("homes").withPathSensitivity(PathSensitivity.RELATIVE)
-    systemProperty("guppy.home.fixtures", homes.asFile.absolutePath)
 }

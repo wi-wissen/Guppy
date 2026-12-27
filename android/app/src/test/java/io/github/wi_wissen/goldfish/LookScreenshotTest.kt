@@ -6,12 +6,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.swipe
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -35,15 +32,12 @@ import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.config.Accent
 import io.github.wi_wissen.goldfish.config.LookColor
 import io.github.wi_wissen.goldfish.config.Style
-import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.look.Choice
 import io.github.wi_wissen.goldfish.look.Look
 import io.github.wi_wissen.goldfish.look.Pictures
 import io.github.wi_wissen.goldfish.ui.Aids
 import io.github.wi_wissen.goldfish.ui.AppearancePane
 import io.github.wi_wissen.goldfish.ui.AppearanceState
-import io.github.wi_wissen.goldfish.ui.ControlsActions
-import io.github.wi_wissen.goldfish.ui.ControlsPane
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.SettingsActions
 import io.github.wi_wissen.goldfish.ui.SettingsScreen
@@ -67,7 +61,6 @@ private const val PORTRAIT_DARK = "de-w600dp-h960dp-port-night-mdpi"
 
 private val SETTINGS = SettingsState(
     files = true, user = "mia.muster", desktop = true, deviceName = "r204-07", room = "r204", model = "samsung SM-X210", version = "0.1.0", androidVersion = "16",
-    controls = ControlsState(sound = 6, brightness = 0.7f, rotates = true, wifi = ControlsState.Wifi.INTERNET, battery = 82, charging = true),
 )
 
 /** The start screen and "Darstellung" as a person sees them after a choice. */
@@ -90,7 +83,7 @@ class LookScreenshotTest {
 
     @Composable
     private fun Themed(look: Look, content: @Composable (Boolean) -> Unit) {
-        val dark = look.style == Style.DARK || isSystemInDarkTheme()
+        val dark = look.style?.let { it == Style.DARK } ?: isSystemInDarkTheme()
         GuppyTheme(dark, look.seed) { content(dark) }
     }
 
@@ -107,7 +100,6 @@ class LookScreenshotTest {
 
     private var choice by mutableStateOf(Choice())
     private var aids by mutableStateOf<Aids?>(null)
-    private var canBeDark by mutableStateOf(true)
 
     private fun page(first: Choice = Choice()) {
         choice = first
@@ -116,7 +108,7 @@ class LookScreenshotTest {
             Themed(look) { dark ->
                 SettingsScreen(SETTINGS, SettingsActions(), start = SettingsSection.LOOK) {
                     AppearancePane(
-                        AppearanceState(choice, look, null, R.string.look_lasts_person, pictures.backdrop(look.picture, dark, look.seed), aids, canBeDark),
+                        AppearanceState(choice, look, null, R.string.look_lasts_person, pictures.backdrop(look.picture, dark, look.seed), aids),
                         thumbnail = { picture, dark -> pictures.thumbnail(picture, dark, look.seed) },
                         setAids = { aids = it },
                     ) { choice = it(choice) }
@@ -140,13 +132,9 @@ class LookScreenshotTest {
 
     @Test fun startAllApps() = openedShot("look-start-all-apps") { StartScreen(it, StartActions(), allAppsOpen = true) }
 
-    @Test fun startQuick() = openedShot("look-start-quick") { StartScreen(it, StartActions(), quickOpen = true) }
-
-    @Test @Config(qualifiers = PORTRAIT, fontScale = 2f)
-    fun startQuickLargeText() = openedShot("look-start-quick-large-text") { StartScreen(it, StartActions(), quickOpen = true) }
-
-    private fun openedShot(name: String, content: @Composable (StartState) -> Unit) = compose.bothLooks(name) {
-        content(start.copy(user = "mia.muster", controls = SETTINGS.controls, ownQuickSettings = true, backdrop = pictures.backdrop(Look().picture, isSystemInDarkTheme())))
+    private fun openedShot(name: String, content: @Composable (StartState) -> Unit) {
+        compose.setContent { Themed(Look()) { dark -> content(start.copy(user = "mia.muster", backdrop = pictures.backdrop(Look().picture, dark))) } }
+        save(name)
     }
 
     private val opened = mutableListOf<String>()
@@ -156,9 +144,8 @@ class LookScreenshotTest {
         GuppyTheme {
             StartScreen(
                 state,
-                StartActions({ opened += it }, { opened += it }, files = { opened += "files" }, settings = { opened += "settings" }, openSettings = { opened += it.name }, signOut = { opened += "sign out" }, androidShade = { left -> opened += if (left) "Android left" else "Android right" }),
+                StartActions({ opened += it }, { opened += it }, files = { opened += "files" }, settings = { opened += "settings" }, openSettings = { opened += it.name }, androidShade = { opened += "Android" }),
                 homePressed = home,
-                helped = true,
             )
         }
     }
@@ -173,17 +160,14 @@ class LookScreenshotTest {
         live()
         compose.onNodeWithText("Apps suchen").assertDoesNotExist()
         swipe(up = true)
-        compose.onNodeWithText("Apps suchen").performTextInput("hell")
-        compose.onNodeWithText("Ton und Helligkeit").performClick()
-        home++ // another page came to the front, and home closes the rest
+        compose.onNodeWithText("Apps suchen").performTextInput("darst")
+        compose.onNodeWithText("Darstellung").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Apps suchen").assertDoesNotExist()
         compose.onNodeWithContentDescription("Alle Apps").performClick()
         compose.onNodeWithText("Apps suchen").performTextInput("lern")
         compose.onAllNodesWithText("LernSax").onLast().performClick()
-        home++
-        compose.waitForIdle()
-        assertEquals(listOf("CONTROLS", "https://lernsax.example.org"), opened)
+        assertEquals(listOf("LOOK", "https://lernsax.example.org"), opened)
         swipe(up = true)
         compose.onNodeWithText("Apps suchen").assertExists()
         home++
@@ -192,35 +176,19 @@ class LookScreenshotTest {
     }
 
     @Test
-    fun `swiping down opens the quick settings that hold`() {
-        live(start.copy(user = "mia.muster", ownQuickSettings = true))
-        swipe(up = false)
-        compose.onNodeWithContentDescription("Helligkeit").assertExists()
-        compose.onNodeWithText("Dunkles Design").assertExists()
-        compose.onNodeWithText("Abmelden").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Dunkles Design").assertDoesNotExist()
-        assertEquals(listOf("sign out"), opened)
-    }
-
-    @Test
-    fun `where Android's own are open, those come`() {
+    fun `swiping down opens those of Android`() {
         live()
         swipe(up = false)
-        compose.onRoot().performTouchInput { swipe(Offset(width * 0.2f, height * 0.3f), Offset(width * 0.2f, height * 0.6f)) }
-        compose.waitForIdle()
-        assertEquals("the right half, then the left one", listOf("Android right", "Android left"), opened)
-        compose.onNodeWithText("Dunkles Design").assertDoesNotExist()
+        assertEquals(listOf("Android"), opened)
     }
 
     @Test
     fun `a kiosk has neither`() {
-        live(start.copy(kiosk = true, settings = false, ownQuickSettings = true))
+        live(start.copy(kiosk = true, settings = false))
         swipe(up = true)
         swipe(up = false)
         compose.onNodeWithText("Apps suchen").assertDoesNotExist()
         compose.onNodeWithContentDescription("Alle Apps").assertDoesNotExist()
-        compose.onNodeWithText("Dunkles Design").assertDoesNotExist()
         assertEquals(emptyList<String>(), opened)
         compose.onNodeWithText("Kiwix").assertExists()
     }
@@ -238,7 +206,7 @@ class LookScreenshotTest {
     @Test fun appearance() { page(teal); save("look-appearance-teal") }
 
     @Test @Config(qualifiers = LANDSCAPE_DARK)
-    fun appearanceDark() { page(Choice().with(Style.DARK)); save("look-appearance-dark") }
+    fun appearanceDark() { page(); save("look-appearance-dark") }
 
     @Test @Config(qualifiers = PORTRAIT)
     fun appearancePortrait() { page(Choice().with(LookColor.Seed(0x7b3fc4)).withWallpaper("bubbles")); save("look-appearance-own-portrait") }
@@ -262,37 +230,17 @@ class LookScreenshotTest {
         save("look-appearance-reading")
     }
 
-    private fun settings(name: String, section: SettingsSection?) = compose.bothLooks(name) { SettingsScreen(SETTINGS, SettingsActions(), start = section) { } }
+    private fun settings(name: String, section: SettingsSection?, dark: Boolean = false) {
+        compose.setContent { GuppyTheme(dark) { SettingsScreen(SETTINGS, SettingsActions(), start = section) { } } }
+        save(name)
+    }
 
     @Test @Config(qualifiers = PORTRAIT)
     fun settingsPortrait() = settings("settings-portrait", null)
 
     @Test fun settingsAbout() = settings("settings-about", SettingsSection.ABOUT)
 
-    @Test fun settingsAccount() = settings("settings-account", SettingsSection.ACCOUNT)
-
-    @Test fun controls() = settings("settings-controls", SettingsSection.CONTROLS)
-
-    @Test @Config(qualifiers = PORTRAIT, fontScale = 2f)
-    fun controlsLargeText() = settings("settings-controls-large-text", SettingsSection.CONTROLS)
-
-    @Test
-    fun `setting sound, brightness and rotation`() {
-        val set = mutableListOf<Any>()
-        var state by mutableStateOf(SETTINGS.controls)
-        val actions = ControlsActions({ set += it; state = state.copy(sound = it) }, { set += it }, { set += it })
-        compose.setContent { GuppyTheme { ControlsPane(state, actions) } }
-        compose.onNodeWithContentDescription("Ton").performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
-        compose.onNodeWithContentDescription("Helligkeit").performSemanticsAction(SemanticsActions.SetProgress) { it(0.25f) }
-        compose.onNodeWithText("Automatisch drehen").performClick()
-        assertEquals(listOf<Any>(0, 0.25f, false), set)
-        compose.onNodeWithText("Verbunden").assertExists()
-        state = ControlsState(sound = null, wifi = null)
-        compose.waitForIdle()
-        compose.onNodeWithContentDescription("Ton").assertDoesNotExist()
-        compose.onNodeWithText("Automatisch drehen").assertDoesNotExist()
-        compose.onNodeWithText("Nicht verbunden").assertExists()
-    }
+    @Test fun settingsAccountDark() = settings("settings-account-dark", SettingsSection.ACCOUNT, dark = true)
 
     @Test @Config(qualifiers = PORTRAIT, fontScale = 2f)
     fun settingsLargeText() = settings("settings-large-text", null)
@@ -302,7 +250,7 @@ class LookScreenshotTest {
         val opened = mutableListOf<String>()
         val actions = SettingsActions({ opened += "close" }, { opened += "files" }, { opened += "sign out" }, { opened += "desktop" }, { opened += "reset" }, { opened += "admin" })
         compose.setContent { GuppyTheme { SettingsScreen(SETTINGS, actions) { Text("look") } } }
-        compose.onNodeWithText("Display").performClick()
+        compose.onNodeWithText("Darstellung").performClick()
         compose.onNodeWithText("look").assertExists()
         compose.onNodeWithContentDescription("Einstellungen").performClick()
         compose.onNodeWithText("look").assertDoesNotExist()
@@ -338,25 +286,6 @@ class LookScreenshotTest {
     }
 
     @Test
-    fun `without dark design nothing speaks of it`() {
-        canBeDark = false
-        page()
-        compose.onNodeWithText("Stil").assertDoesNotExist()
-        compose.onNodeWithText("Dunkel").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Lila").assertExists()
-        canBeDark = true // the right has come by cable
-        compose.onNodeWithText("Dunkel").assertExists()
-    }
-
-    @Test
-    fun `nor do the quick settings`() {
-        live(start.copy(ownQuickSettings = true, canBeDark = false))
-        swipe(up = false)
-        compose.onNodeWithContentDescription("Helligkeit").assertExists()
-        compose.onNodeWithText("Dunkles Design").assertDoesNotExist()
-    }
-
-    @Test
     fun choosing() {
         page()
         compose.onNodeWithText("Dunkel").performClick()
@@ -373,8 +302,7 @@ class LookScreenshotTest {
         assertEquals("beach" to null, choice.account.wallpaper to choice.guppy.wallpaper)
         compose.onNodeWithContentDescription("Vorgabe").performScrollTo().performClick()
         assertEquals(null, choice.color)
-        compose.onNodeWithText("Hell").performScrollTo().performClick()
-        assertEquals(Style.LIGHT, choice.account.style)
-        compose.onNodeWithText("Hell").assertIsOn()
+        compose.onNodeWithText("Automatisch").performScrollTo().performClick()
+        assertEquals(null, choice.account.style)
     }
 }

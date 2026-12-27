@@ -89,13 +89,6 @@ class ModelsTest {
             ),
             home.items,
         )
-        assertEquals(
-            listOf("https://mathe.example.org", "de.rwth_aachen.phyphox", "org.kiwix.kiwixmobile"),
-            home.missing(
-                setOf("com.android.chrome", "org.localsend.localsend_app", "org.geogebra.android"),
-                listOf("https://anton.app", "https://lernsax.example.org/start?school=1"),
-            ),
-        )
         assertEquals(listOf("Klassenarbeit", "Lesezeit"), config.appSets.map { it.name })
         assertEquals(false, valid<AndroidConfig>("android-home-only.json").home?.allApps)
         assertEquals(HomeLayout(), valid<AndroidConfig>("android-home-empty.json").home)

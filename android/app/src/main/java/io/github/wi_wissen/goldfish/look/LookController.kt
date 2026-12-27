@@ -1,12 +1,9 @@
 package io.github.wi_wissen.goldfish.look
 
 import android.content.Context
-import android.os.Build
+import android.content.res.Configuration
 import android.util.Log
-import androidx.compose.ui.graphics.toArgb
-import com.materialkolor.hct.Hct
 import io.github.wi_wissen.goldfish.AppGraph
-import io.github.wi_wissen.goldfish.admin.Wall
 import io.github.wi_wissen.goldfish.config.AccountLook
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.GuppyLook
@@ -19,10 +16,6 @@ import io.github.wi_wissen.goldfish.drives.DrivePath
 import io.github.wi_wissen.goldfish.drives.DriveProblem
 import io.github.wi_wissen.goldfish.drives.DriveSession
 import io.github.wi_wissen.goldfish.reset.ResetState
-import io.github.wi_wissen.goldfish.ui.Schemes
-import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -33,8 +26,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * "Darstellung": light or dark, colour and wallpaper. The choice of a signed-in person lies on their own drive, that of a
@@ -63,7 +57,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     private val started = AtomicBoolean(false)
 
     private data class Shown(val picture: Picture, val dark: Boolean, val seed: Int?) {
-        constructor(look: Look, dark: Boolean) : this(look.picture, dark, look.seed)
+        constructor(look: Look, dark: Boolean) : this(look.picture, dark, look.seed.takeIf { (look.picture as? Picture.Collection)?.isDrawn == true })
 
         val stamp get() = "$picture $dark" + (seed?.let { " $it" } ?: "")
     }
@@ -82,14 +76,14 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         graph.scope.launch(Dispatchers.IO) { system.filterNotNull().collectLatest(::showBehindApps) }
     }
 
-    /** The person or the school's settings have changed. */
+    /** The person, the school's settings or Android's theme have changed. */
     @Synchronized
     fun refresh() {
         if (!started.get()) return
         val personal = graph.files.look.value
         if (personal == null) trouble.value = null
         val now = personal ?: kept
-        var look = Look.of(now, graph.config.settings()?.desktop?.appearance, schoolPicture()).asAndroid()
+        var look = Look.of(now, graph.config.settings()?.desktop?.appearance, schoolPicture())
         if (look.color == LookColor.Picture) {
             val seed = pictures.knownSeed(look.picture)
             if (seed == null) graph.scope.launch { if (pictures.seed(look.picture) != null) refresh() }
@@ -97,8 +91,11 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         }
         chosen.value = now
         shown.value = look
-        system.value = Shown(look, look.style == Style.DARK)
+        system.value = Shown(look, isDark(look.style))
     }
+
+    private fun isDark(style: Style?) = style?.let { it == Style.DARK }
+        ?: (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
 
     private fun schoolPicture() = graph.config.wallpaper.takeIf(File::isFile)?.let { Picture.School(it, it.lastModified()) }
 
@@ -109,112 +106,28 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     }
 
     /** For the reset. */
-    suspend fun resetWallpaper() {
+    fun schoolWallpaper(): File? {
         val appearance = graph.config.settings()?.desktop?.appearance
-        val look = Look.of(Choice(), appearance, schoolPicture()).asAndroid()
-        val shown = Shown(look, look.style == Style.DARK)
+        val look = Look.of(Choice(), appearance, schoolPicture())
+        val shown = Shown(look, isDark(look.style))
         graph.state.systemWallpaper = shown.stamp
-        hang(shown, newPicture = true)
+        return pictures.file(shown.picture, shown.dark, shown.seed)
     }
 
-    /** Android's dark theme was switched outside of Guppy, or came with a restart. */
-    fun onAndroidChanged() = synchronized(switching) {
-        val before = graph.state.night
-        val now = graph.control.isNight
-        val isTeacher = graph.config.settings()?.device?.role == DeviceRole.TEACHER
-        if (graph.control.canSetNight && isTeacher && before != null && now != before) {
-            graph.state.night = now // on a teacher tablet that is a choice too
-            change { it.with(if (now) Style.DARK else Style.LIGHT) }
-        } else {
-            refresh() // the right may have come by cable
-        }
-    }
-
-    private fun followNight(dark: Boolean) {
-        if (!graph.control.canSetNight || refused) return
-        val holds = try {
-            // Android reports a change already while it switches. It must not look like the choice of a person.
-            synchronized(switching) {
-                graph.state.night = dark
-                graph.control.setNight(dark)
-            }
-        } catch (e: RuntimeException) {
-            Log.w("Guppy", "dark theme refused: ${e.javaClass.simpleName}")
-            false
-        }
-        if (holds) return
-        refused = true
-        refresh()
-    }
-
-    private val switching = Any()
-
-    /** Until the app starts again, or light and dark would take turns. */
-    @Volatile
-    private var refused = false
-
-    /** All or nothing: where Android's own dark theme cannot be set, Guppy looks as Android and all other apps do. */
-    private fun Look.asAndroid() = when {
-        graph.control.canSetNight && !refused -> this
-        else -> copy(style = if (graph.control.isNight) Style.DARK else Style.LIGHT)
-    }
-
-    /**
-     * From Android 12 on other apps take their colours from Android's own wallpaper. Nobody sees that behind Guppy's start
-     * screen, so it is nothing but a tone of the chosen colour. The lock screen shows the picture.
-     */
+    /** From Android 12 on other apps take their colours from Android's own wallpaper, so they follow. */
     private suspend fun showBehindApps(shown: Shown) {
         if (!graph.state.finished) return
         delay(SETTLE_MS) // somebody is trying one after the other
         graph.reset.status.first { it is ResetState.Idle }
-        followNight(shown.dark)
         if (graph.state.systemWallpaper == shown.stamp) return
         try {
-            val newPicture = graph.state.systemWallpaper?.startsWith("${shown.picture} ${shown.dark}") != true
-            graph.state.systemWallpaper = null // a newer choice may end this halfway, and then nobody knows
-            hang(shown, newPicture)
+            graph.control.setWallpaper(pictures.file(shown.picture, shown.dark, shown.seed) ?: return)
             graph.state.systemWallpaper = shown.stamp
-            delay(FOLLOW_MS)
-            // Android takes new colours only once it has heard that they come from the app in front. The two messages
-            // race. Now it has heard, so the same again works.
-            if (!isFollowed(shown)) pictures.colorFile(shown.seed, shown.dark)?.let { set(it, if (hasLockScreen) Wall.HOME else Wall.BOTH) }
         } catch (e: RuntimeException) {
             Log.w("Guppy", "wallpaper refused: ${e.javaClass.simpleName}")
         } catch (e: java.io.IOException) {
             Log.w("Guppy", "wallpaper not set: ${e.javaClass.simpleName}")
         }
-    }
-
-    /** Only a teacher tablet has the lock screen of Android. */
-    private val hasLockScreen get() = graph.config.settings()?.device?.role == DeviceRole.TEACHER
-
-    private suspend fun hang(shown: Shown, newPicture: Boolean) {
-        val color = pictures.colorFile(shown.seed, shown.dark)
-        if (color == null || !hasLockScreen) {
-            set(color ?: pictures.file(shown.picture, shown.dark, shown.seed))
-            return
-        }
-        if (newPicture) {
-            set(pictures.file(shown.picture, shown.dark, shown.seed), Wall.LOCK)
-            // The colours come from the last one, and Android overhears the second if it follows at once.
-            delay(APART_MS)
-        }
-        set(color, Wall.HOME)
-    }
-
-    /**
-     * Android answers only when the picture was drawn, and waits up to 30 seconds for that. By then the picture has long
-     * been handed over, so neither the reset nor a newer choice waits for the answer: an interrupted call has set it too.
-     */
-    private suspend fun set(picture: File?, where: Wall = Wall.BOTH) {
-        withTimeoutOrNull(ANSWER_MS) { runInterruptible(Dispatchers.IO) { graph.control.setWallpaper(picture, where) } }
-    }
-
-    private fun isFollowed(shown: Shown): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
-        fun hue(argb: Int) = Hct.fromInt(argb).hue
-        val off = hue(context.getColor(android.R.color.system_accent1_500)) - hue(Schemes.of(shown.seed, shown.dark).primaryContainer.toArgb())
-        return abs((off + 540) % 360 - 180) < SAME_HUE
     }
 
     // --- Changes ---------------------------------------------------------------------------------
@@ -341,10 +254,6 @@ class LookController(private val context: Context, private val graph: AppGraph) 
     private companion object {
         const val SAVE_MS = 800L // as in Goldfish OS
         const val SETTLE_MS = 600L
-        const val ANSWER_MS = 3_000L
-        const val APART_MS = 1_000L
-        const val FOLLOW_MS = 3_000L
-        const val SAME_HUE = 20
     }
 }
 

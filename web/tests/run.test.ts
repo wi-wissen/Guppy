@@ -52,12 +52,17 @@ describe("a new tablet", () => {
   });
 
   it("knows what a person still has to switch on", async () => {
-    const { run } = start({ missingSwitches: ["remote_control"] });
+    const { run } = start({ missingSwitches: ["remote_control", "notifications"] });
     expect(await run.run()).toBe(true);
-    expect(run.missingSwitches).toEqual(["remote_control"]);
+    expect(run.missingSwitches).toEqual(["remote_control", "notifications"]);
     const other = start().run;
     await other.run();
     expect(other.missingSwitches).toEqual([]);
+  });
+
+  it("goes on without the access to notifications", async () => {
+    const { run } = start({ override: once("cmd notification", { stderr: "Error: unknown command" }) });
+    expect(await run.run()).toBe(true);
   });
 
   it("uses the commands of the setup protocol in their order", async () => {
@@ -74,6 +79,7 @@ describe("a new tablet", () => {
       `cmd appops set ${APP} PROJECT_MEDIA allow`,
       `cmd appops set ${APP} MANAGE_EXTERNAL_STORAGE allow`,
       `pm grant ${APP} android.permission.WRITE_SECURE_SETTINGS`,
+      `cmd notification allow_listener ${APP}/.notices.NoticeListener`,
       `content read --uri content://${APP}.setup/status`,
       `content delete --uri content://${APP}.setup/files`,
       `content write --uri content://${APP}.setup/device.json`,

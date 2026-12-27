@@ -1,7 +1,6 @@
 package io.github.wi_wissen.goldfish
 
 import android.Manifest
-import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -27,7 +26,6 @@ import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.admin.SchoolBrowser
-import io.github.wi_wissen.goldfish.admin.SchoolHome
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppCatalog
@@ -35,7 +33,6 @@ import io.github.wi_wissen.goldfish.apps.AppUpdater
 import io.github.wi_wissen.goldfish.apps.DroppedApps
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.NetworkWait
-import io.github.wi_wissen.goldfish.apps.Shortcuts
 import io.github.wi_wissen.goldfish.apps.SchoolDownloads
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
@@ -45,7 +42,6 @@ import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
-import io.github.wi_wissen.goldfish.controls.DeviceControls
 import io.github.wi_wissen.goldfish.desktop.DesktopController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.drives.DriveFactory
@@ -89,10 +85,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -123,12 +117,9 @@ class AppGraph(
     val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
     val policies = PolicyManager(control, state, box, context.packageName, ::bootCount)
     val catalog = AppCatalog(context)
-    val shortcuts = Shortcuts(context)
-    val kiosk: KioskController = KioskController(control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope, { schoolHome.apply(alsoOpen = it) }) {
+    val kiosk = KioskController(control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope) {
         catalog.isInstalled(it)
     }
-
-    val controls = DeviceControls(context, control)
 
     /** Closed only in a session that has begun with a reset. */
     val settingsGuard = SettingsGuard(control, catalog::settingsPackage) {
@@ -175,7 +166,6 @@ class AppGraph(
     fun settingsGaps(): List<String> = buildList {
         if (GuppyAccessibilityService.instance.value == null) add("accessibility service")
         addAll(permissionPages.missing())
-        if (settingsGuard.statusBarRefused) add("status bar")
     }
 
     /** On a pupil tablet nobody can switch the Wi-Fi on, so it must not stay off. */
@@ -230,13 +220,6 @@ class AppGraph(
         mayHide = { reset.status.value is ResetState.Idle },
     )
     val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
-    private val schoolHome: SchoolHome = SchoolHome(
-        control, state,
-        { config.settings()?.takeIf { it.device?.role == DeviceRole.PUPIL }?.android?.home },
-        catalog::offered, catalog::browsers,
-        kiosk = { kiosk.screen.value.kiosk.orEmpty() },
-        pausedElsewhere = { blocks.paused() },
-    )
 
     val notices = Notices(kiosk.screen, scope) { scope.launch { NoticeSound.play() } }
 
@@ -260,7 +243,7 @@ class AppGraph(
     private val resetSteps = ResetSteps(
         control = control,
         settings = config::settings,
-        wallpaper = { look.resetWallpaper() },
+        wallpaper = { look.schoolWallpaper() },
         alsoEmptied = catalog::emptiedPackages,
         storage = SharedStorage(Environment.getExternalStorageDirectory()) {
             Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED && Environment.isExternalStorageManager()
@@ -278,16 +261,14 @@ class AppGraph(
         runner = ResetRunner(resetSteps.all()),
         bootCount = ::bootCount,
         prepare = {
+            browser.showListed()
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome() // covers everything, then there is time for the last files
             files.leave()
-            browser.showListed()
             forgetNotices()
             look.forget()
             resetAids()
-            controls.forget()
             desktop.choose(null)
-            kiosk.forgetOpened()
             droppedApps.remove()
         },
         afterwards = {
@@ -318,7 +299,6 @@ class AppGraph(
         onInstalled = {
             appSettings.apply()
             blocks.onInstalled()
-            schoolHome.apply()
             scope.launch { chooseBrowser() }
         },
         school = downloads,
@@ -423,7 +403,6 @@ class AppGraph(
         keepAccessibility()
         scope.launch {
             blocks.restore()
-            launch { merge(blocks.active, kiosk.screen.map { it.kiosk }.distinctUntilChanged()).drop(1).collect { schoolHome.apply() } }
             val afterSetup = state.policiesPending
             applySettings()
             state.policiesPending = false
@@ -454,15 +433,12 @@ class AppGraph(
         val settings = config.settings() ?: return
         policies.apply(settings)
         BuildHooks.onUsbLocked(this)
-        settingsGuard.close() // or open them, for example after the change to a teacher tablet
         appSettings.apply()
+        settingsGuard.close() // or open them, for example after the change to a teacher tablet
         applyKiosk()
-        schoolHome.apply()
         applyNotifications()
         pupil.refresh()
         desktop.refresh()
-        look.start()
-        look.refresh()
         scope.launch { chooseBrowser() }
         look.start()
         look.refresh()
@@ -492,7 +468,6 @@ class AppGraph(
             showHome()
             appSettings.apply()
             applyKiosk()
-            schoolHome.apply()
             reset.start()
             delay(USB_LOCK_DELAY_MS) // the installer still has to read the answer
             policies.lockUsb()
@@ -555,7 +530,6 @@ class AppGraph(
         files.end()
         forgetNotices()
         blocks.liftAll()
-        schoolHome.releaseAll()
         appSettings.clear()
         browser.showAll()
         kiosk.stop()
@@ -621,14 +595,6 @@ class AppGraph(
     /** Returns when neither a lock page nor a reset covers the screens any more. */
     suspend fun uncovered() {
         combine(kiosk.screen, reset.status) { screen, status -> screen.held || screen.covered || status !is ResetState.Idle }.first { !it }
-    }
-
-    /** For some minutes. If the same apps are allowed already, nobody is taken out of what they are doing. */
-    fun startKiosk(packages: List<String>, minutes: Int) {
-        val before = kiosk.screen.value.kiosk
-        kiosk.startTemporary(packages, minutes)
-        val closed = context.getSystemService(ActivityManager::class.java).lockTaskModeState == ActivityManager.LOCK_TASK_MODE_LOCKED
-        if (!closed || kiosk.screen.value.kiosk != before) showHome()
     }
 
     /** On the tablet itself: while somebody works at a monitor, Android would try it there and refuse. */

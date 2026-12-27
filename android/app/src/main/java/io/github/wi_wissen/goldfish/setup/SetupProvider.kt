@@ -10,6 +10,7 @@ import android.util.Log
 import io.github.wi_wissen.goldfish.BuildConfig
 import io.github.wi_wissen.goldfish.graph
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.util.concurrent.Phaser
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -30,7 +31,7 @@ class SetupProvider : ContentProvider() {
         return when (mode) {
             "r" -> {
                 if (name != "status") throw FileNotFoundException("only status can be read")
-                pipe(statusJson().toByteArray())
+                read(statusJson().toByteArray())
             }
             "w", "wt" -> {
                 if (!SetupStore.accepts(name)) throw FileNotFoundException("unknown name")
@@ -57,6 +58,19 @@ class SetupProvider : ContentProvider() {
             graph.state.finished,
             graph.setupStore.problems(),
         )
+    }
+
+    /** A pipe, so that the caller never holds a file of this app and the size stays limited. */
+    private fun read(content: ByteArray): ParcelFileDescriptor {
+        val (source, sink) = ParcelFileDescriptor.createPipe()
+        thread(name = "setup-read") {
+            try {
+                ParcelFileDescriptor.AutoCloseOutputStream(sink).use { it.write(content) }
+            } catch (_: IOException) {
+                // the caller hung up
+            }
+        }
+        return source
     }
 
     private fun write(name: String, store: SetupStore): ParcelFileDescriptor {

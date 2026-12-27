@@ -21,7 +21,7 @@ const withoutUsb = (page: Page) => page.addInitScript(() => delete (Navigator.pr
 
 test.describe("start page", () => {
   test("has both languages, and links that exist", async ({ page, request, baseURL }) => {
-    for (const path of ["", "de/", "install/", "de/install/", "qr/", "de/qr/", "start-screen/", "de/start-screen/", "websites/", "de/websites/"]) {
+    for (const path of ["", "de/", "install/", "de/install/", "qr/", "de/qr/", "start-screen/", "de/start-screen/"]) {
       const seen = watch(page);
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -96,6 +96,23 @@ test.describe("demo", () => {
     await expect(page.getByTestId("message")).toContainText("Not finished yet");
     await page.getByTestId("next").click();
     await expect(page.getByTestId("connect")).toBeVisible();
+  });
+
+  test("adds the missing rights to a tablet that was set up by QR code", async ({ page }) => {
+    await page.goto("install/?demo&delay=5");
+    await page.locator("select").selectOption("rights");
+    await page.getByTestId("connect").press("Enter");
+    const add = page.getByTestId("add-rights");
+    await expect(add).toBeFocused();
+    await expect(page.getByTestId("rights")).toContainText("Android's settings, for the dark design");
+    await expect(page.getByTestId("rights").getByText("missing", { exact: true })).toHaveCount(1);
+    await expect(page.getByTestId("start")).toBeHidden();
+    await expect(page.getByTestId("step-check")).toHaveCount(0);
+    await add.press("Enter");
+    await expect(page.getByTestId("rights-done")).toContainText("Samsung SM-X210 has all rights.");
+    await expect(page.getByTestId("message")).toContainText("closes USB debugging again");
+    // The next tablet can follow at once.
+    await expect(page.getByTestId("connect")).toBeFocused();
   });
 
   test("goes on at the failed step", async ({ page }) => {
@@ -305,29 +322,4 @@ test.describe("without the demo", () => {
     await page.getByTestId("connect").click();
     await expect(page.getByTestId("connection-problem")).toContainText("does not give access");
   });
-});
-
-test("websites: the page writes android.json", async ({ page }) => {
-  const seen = watch(page);
-  await page.goto("websites/");
-  await page.getByTestId("files").setInputFiles([
-    file("desktop.json", { version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }] }),
-    file("android.json", { version: 1, desktop_mode: false }),
-  ]);
-  await expect(page.getByTestId("site")).toHaveCount(1);
-  await page.getByLabel("Also allowed").fill("https://login.example.org/start");
-  await page.getByLabel("Part of “Only certain apps”").check();
-  await page.getByTestId("kiosk").check();
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("save").click()]);
-  expect(download.suggestedFilename()).toBe("android.json");
-  expect(JSON.parse(await readFile(await download.path(), "utf8"))).toEqual({
-    version: 1,
-    desktop_mode: false,
-    web_apps: [{ url: "https://anton.app/", hosts: ["login.example.org"] }],
-    kiosk: { enabled: true, packages: [], web_apps: ["https://anton.app/"] },
-  });
-  await page.getByTestId("add").click();
-  await expect(page.getByRole("alert")).toContainText("is not an http:// or https:// address");
-  await expect(page.getByTestId("save")).toBeDisabled();
-  expect(seen.console).toEqual([]);
 });

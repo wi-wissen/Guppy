@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -25,7 +26,8 @@ fun ComponentActivity.SchoolTheme(content: @Composable () -> Unit) {
     GuppyTheme(dark, look.seed, content)
 }
 
-fun Look.isDark(): Boolean = style == Style.DARK
+@Composable
+fun Look.isDark(): Boolean = style?.let { it == Style.DARK } ?: isSystemInDarkTheme()
 
 fun ComponentActivity.darkSystemIcons(dark: Boolean) = WindowCompat.getInsetsController(window, window.decorView).run {
     isAppearanceLightStatusBars = dark

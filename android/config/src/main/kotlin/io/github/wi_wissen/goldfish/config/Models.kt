@@ -176,12 +176,6 @@ public data class HomeLayout(
                 is HomeEntry.Folder -> it.items
             }
         }
-
-    /** What a tablet with these [packages] and [bookmarks] leaves out. */
-    public fun missing(packages: Set<String>, bookmarks: List<String>): List<String> {
-        val here = packages + bookmarks.map(WebAddress::key)
-        return items.filter { WebAddress.key(it) !in here }
-    }
 }
 
 public sealed interface HomeEntry {

@@ -56,13 +56,6 @@ class Blocks(
         remember()
     }
 
-    /** What pauses for the classroom now. */
-    @Synchronized
-    fun paused(): Set<String> = buildSet {
-        if (Block.LOCALSEND in wanted) add(LOCALSEND)
-        if (Block.WEBFILTER in wanted) addAll(browsers().filter { it !in AppSettings.FILTERED && it != ownPackage })
-    }
-
     /** Returns whether the block is in force afterwards. */
     @Synchronized
     fun set(block: Block, on: Boolean, settings: WebfilterSettings?): Boolean {

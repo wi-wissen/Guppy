@@ -73,9 +73,6 @@ when (val result = QrSetup.open(extras.getString("guppy"), typedCode)) {   // ab
 The format is in `docs/SETUP-PROTOCOL.md`. `AccountLook` and `GuppyLook` read and write the
 appearance of a person, `.goldfish.json` and `.guppy.json`; the formats are in `shared/look-fixtures/README.md`.
 
-`HomeLayout.toJson` writes the value of `home`, and its `fingerprint` changes only with the content. `Arrangement` is what a tablet hands to
-the editor of the website (`docs/SETUP-PROTOCOL.md`), with examples in `shared/home-fixtures`.
-
 ## Models
 
 ```kotlin
@@ -169,7 +166,7 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `home.dock` | at most 4 items. "Klassenraum" and "Meine Dateien" stand in front of them by themselves |
 | `home.grid` | at most 200 items or folders, in the order of the screen; pages fill by themselves |
 | `home.grid[].folder`, `.items` | name of the folder, and 1 to 200 items; no folder in a folder |
-| `home.all_apps` | `true` (default) or `false`: on pupil tablets nothing but `dock` and `grid` can be opened, so they must not both be empty. A bookmark in them keeps the browser open |
+| `home.all_apps` | `true` (default) or `false`: nothing but `dock` and `grid` can be opened, so they must not both be empty |
 | `app_sets` | at most 100 sets for a teacher to choose from |
 | `app_sets[].name`, `.items` | name of the set, and 1 to 200 items |
 

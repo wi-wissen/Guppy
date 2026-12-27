@@ -9,11 +9,11 @@ import io.github.wi_wissen.goldfish.config.ProblemCode.VALUE
 // The rules are listed in android/config/API.md.
 
 /** So many fit on the screen. The other limits only guard against broken files. */
-internal const val MAX_DOCK = 4
-internal const val MAX_GRID = 200
-internal const val MAX_ITEMS = 200
+private const val MAX_DOCK = 4
+private const val MAX_GRID = 200
+private const val MAX_ITEMS = 200
 private const val MAX_SETS = 100
-internal const val MAX_NAME = 40
+private const val MAX_NAME = 40
 
 internal fun checkHome(c: Checker, node: Node.Obj): HomeLayout {
     c.keys(node, listOf("dock", "grid", "all_apps"))

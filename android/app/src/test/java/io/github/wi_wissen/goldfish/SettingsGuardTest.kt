@@ -49,21 +49,6 @@ class SettingsGuardTest {
     }
 
     @Test
-    fun `the quick settings close and open with them`() {
-        guard.close()
-        assertTrue(device.statusBarOff)
-        assertTrue(guard.isStatusBarClosed.value)
-        guard.open()
-        assertFalse(device.statusBarOff)
-        assertFalse(guard.statusBarRefused)
-        device.broken += "status_bar true"
-        guard.close()
-        assertTrue("the admin sees it as a gap", guard.statusBarRefused)
-        assertFalse(guard.isStatusBarClosed.value)
-        assertTrue(guard.isClosed)
-    }
-
-    @Test
     fun `one refused rule does not stop the others`() {
         device.broken += "restriction " + UserManager.DISALLOW_CONFIG_WIFI
         guard.close()

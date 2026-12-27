@@ -3,7 +3,6 @@
  * to change it. No function changes its argument, so that a step can be undone.
  */
 import { addressKey, splitWebAddress } from "../config/address";
-import { APP } from "../config/checks";
 import { MAX_DOCK, MAX_GRID, MAX_ITEMS, MAX_NAME } from "../config/home";
 import { checkFile } from "../config/package";
 import { type Json, parseDocument, type Problem, strip } from "../config/json";
@@ -19,17 +18,13 @@ export interface AppSet {
   name: string;
   items: string[];
 }
-/** The tablets show nothing but these, always. */
-export interface Kiosk {
-  enabled: boolean;
-  items: string[];
-}
 export interface Layout {
   dock: string[];
   grid: Entry[];
   allApps: boolean;
   sets: AppSet[];
-  kiosk: Kiosk;
+  /** The apps of the list whose notifications pupils see and hear. */
+  notifying: string[];
 }
 /** "dock", "grid" or the key of a folder. */
 export type ListKey = string;
@@ -40,7 +35,7 @@ export interface Target {
 }
 
 
-export const emptyLayout = (): Layout => ({ dock: [], grid: [], allApps: true, sets: [], kiosk: { enabled: false, items: [] } });
+export const emptyLayout = (): Layout => ({ dock: [], grid: [], allApps: true, sets: [], notifying: [] });
 
 export const isFolder = (entry: Entry): entry is Folder => typeof entry !== "string";
 export const isAddress = (item: string): boolean => item.includes("://");
@@ -53,8 +48,7 @@ const copyFolder = (it: Folder): Folder => ({ folder: it.folder, items: [...it.i
 /** By hand: structuredClone refuses what Vue watches. */
 const copy = (layout: Layout): Layout => ({
   dock: [...layout.dock], grid: layout.grid.map((it) => (isFolder(it) ? copyFolder(it) : it)), allApps: layout.allApps,
-  sets: layout.sets.map((it) => ({ name: it.name, items: [...it.items] })),
-  kiosk: { enabled: layout.kiosk.enabled, items: [...layout.kiosk.items] },
+  sets: layout.sets.map((it) => ({ name: it.name, items: [...it.items] })), notifying: [...layout.notifying],
 });
 
 const itemsOf = (layout: Layout): string[] =>
@@ -194,10 +188,8 @@ export function isGoodName(name: string, others: readonly string[]): boolean {
 export interface Choice {
   item: string;
   label: string;
-  /** Named by the start screen only: neither an app of the list or the kiosk nor a page of the school. */
+  /** Named by the start screen only: neither an app of the list or the kiosk nor a bookmark. */
   loose: boolean;
-  /** A website that the school lets open in the browser, not in a window of its own. */
-  inBrowser?: boolean;
 }
 
 const mapOf = (value: Json | undefined): ReadonlyMap<string, Json> => (value instanceof Map ? value : new Map());
@@ -214,19 +206,19 @@ export function readLayout(android: Uint8Array | null): Layout | null {
   const data = read("android.json", android);
   if (!data) return null;
   const home = mapOf(data.get("home"));
-  const kiosk = mapOf(data.get("kiosk"));
   return {
     dock: texts(home.get("dock")),
     grid: listIn(home.get("grid")).map((it) =>
       it instanceof Map ? { folder: strip(String(it.get("folder"))), items: texts(it.get("items")) } : String(it)),
     allApps: home.get("all_apps") !== false,
     sets: listIn(data.get("app_sets")).map((it) => ({ name: strip(String(mapOf(it).get("name"))), items: texts(mapOf(it).get("items")) })),
-    kiosk: { enabled: kiosk.get("enabled") === true, items: [...texts(kiosk.get("packages")), ...texts(kiosk.get("web_apps"))] },
+    notifying: listIn(data.get("apps")).map(mapOf).filter((it) => it.get("notifications") === true).map((it) => String(it.get("package"))),
   };
 }
 
-/** Whether a tablet shows it in the kiosk: every app, and the pages of the school that have a window of their own. */
-export const inKiosk = (choice: Choice): boolean => !isAddress(choice.item) || (!choice.loose && !choice.inBrowser);
+/** The apps Guppy installs: only they have settings of their own. */
+export const listedApps = (android: Uint8Array | null): string[] =>
+  listIn(read("android.json", android)?.get("apps")).map((it) => String(mapOf(it).get("package")));
 
 /** The apps and bookmarks of the configuration, then what only the layout names. */
 export function choices(android: Uint8Array | null, desktop: Uint8Array | null, layout: Layout): Choice[] {
@@ -241,14 +233,7 @@ export function choices(android: Uint8Array | null, desktop: Uint8Array | null, 
     const url = String(mapOf(page).get("url"));
     if (splitWebAddress(url)) add(url, strip(String(mapOf(page).get("title"))), false);
   }
-  for (const page of listIn(data.get("web_apps")).map(mapOf)) {
-    const url = String(page.get("url"));
-    add(url, page.has("name") ? strip(String(page.get("name"))) : null, false);
-    if (page.get("open") === "browser") found.get(itemKey(url))!.inBrowser = true;
-  }
-  for (const item of [...itemsOf(layout), ...layout.sets.flatMap((it) => it.items), ...layout.kiosk.items]) add(item, null, true);
-  // "Meine Dateien" is no tile to place: it stands in the dock by itself.
-  found.delete(APP);
+  for (const item of [...itemsOf(layout), ...layout.sets.flatMap((it) => it.items)]) add(item, null, true);
   return [...found.values()];
 }
 
@@ -291,7 +276,7 @@ export function suggestFolders(layout: Layout, available: readonly string[], nam
 
 // --- Back into the file -------------------------------------------------------------
 
-export const plain = (value: Json): unknown =>
+const plain = (value: Json): unknown =>
   value instanceof Map ? Object.fromEntries([...value].map(([key, it]) => [key, plain(it)]))
     : Array.isArray(value) ? value.map(plain) : value;
 
@@ -305,13 +290,14 @@ export function writeLayout(android: Uint8Array | null, layout: Layout): Uint8Ar
     ...(layout.grid.length ? { grid: layout.grid } : {}),
     ...(layout.allApps ? {} : { all_apps: false }),
   };
-  const before = readLayout(android)!.kiosk;
-  const { enabled, items } = layout.kiosk;
-  const websites = items.filter(isAddress);
-  const kiosk = enabled === before.enabled && items.join("\n") === before.items.join("\n") ? {}
-    : { kiosk: { enabled, packages: items.filter((it) => !isAddress(it)), ...(websites.length ? { web_apps: websites } : {}) } };
+  const apps = Array.isArray(rest.apps) ? (rest.apps as Record<string, unknown>[]).map((app) => {
+    const wanted = layout.notifying.includes(String(app.package));
+    if (wanted === (app.notifications === true)) return app;
+    const { notifications: _notifications, ...others } = app;
+    return wanted ? { ...others, notifications: true } : others;
+  }) : null;
   const result = {
-    version: 1, ...rest, ...kiosk,
+    version: 1, ...rest, ...(apps ? { apps } : {}),
     ...(Object.keys(home).length ? { home } : {}),
     ...(layout.sets.length ? { app_sets: layout.sets } : {}),
   };
@@ -328,5 +314,5 @@ export function itemProblems(item: string): Problem[] {
 
 /** For a QR code that would get too dense. */
 export function withoutLayout(android: Uint8Array): Uint8Array {
-  return writeLayout(android, { ...emptyLayout(), kiosk: readLayout(android)!.kiosk });
+  return writeLayout(android, { ...emptyLayout(), notifying: readLayout(android)?.notifying ?? [] });
 }

@@ -172,10 +172,7 @@ class FilesController(
                 }
             }
         }
-        if (current) {
-            graph.look.refresh() // at once, whatever else is going on
-            return SignInAnswer.Done
-        }
+        if (current) return SignInAnswer.Done
         opened.abort()
         return SignInAnswer.Refused(if (isLocked) R.string.files_locked else R.string.drive_closed)
     }

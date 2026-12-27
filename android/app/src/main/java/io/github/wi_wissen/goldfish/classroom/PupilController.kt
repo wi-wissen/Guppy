@@ -251,14 +251,14 @@ class PupilController(private val context: Context, private val graph: AppGraph)
         override fun setKiosk(packages: List<String>, minutes: Int): List<String> {
             if (packages.isEmpty()) {
                 graph.kiosk.endTemporary()
-                graph.showHome()
             } else {
                 try {
-                    graph.startKiosk(packages, minutes)
+                    graph.kiosk.startTemporary(packages, minutes)
                 } catch (_: IllegalArgumentException) {
                     return emptyList() // none of them is installed any more
                 }
             }
+            graph.showHome()
             return packages
         }
 
