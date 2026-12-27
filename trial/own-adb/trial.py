@@ -91,6 +91,16 @@ say("owner", owner.splitlines()[0])
 sh("settings put global development_settings_enabled 0")  # an emulator begins with 1, a tablet with 0
 say("wifi", sh("cmd wifi status").splitlines()[:3])
 
+if os.environ.get("ONLY") == "serial":
+    say("\n== The serial number")
+    number = sh("getprop ro.serialno")
+    for step in ("look", "grant", "look", "default", "look", "grant", "deny", "look", "grant", "onkill", "look"):
+        if step == "onkill" and int(API) < 33: continue
+        say(f"{step:8}", do("serial", step=step, name=number)); time.sleep(3)
+    say("alive   ", sh(f"pidof {APP}") or "no process")
+    sh(f"am kill {APP}"); time.sleep(3)
+    say("killed  ", do("serial", step="look", name=number))
+    sys.exit()
 say("\n== What a device owner can do alone")
 say("begin          ", do("state"))
 say("developer opts ", do("global", name="development_settings_enabled", value="1"))
@@ -107,7 +117,6 @@ say("seen from ADB  ", [l for l in sh(f"cmd appops get {APP}").splitlines() if r
 say("not own file   ", do("files", name="before.txt"))
 sh(f"am start -n {APP}/trial.Ask"); time.sleep(8)
 say("capture        ", do("capture"), "| on the screen:", texts()[:6]); shot("0-capture")
-say("serial         ", do("serial", name=sh("getprop ro.serialno")))
 say("settings app   ", do("suspend"))
 
 def by_hand(name):

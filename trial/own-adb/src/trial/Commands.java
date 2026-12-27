@@ -58,11 +58,20 @@ public class Commands extends BroadcastReceiver {
                 java.io.File file = new java.io.File("/sdcard/Download/" + intent.getStringExtra("name"));
                 return "exists=" + file.exists() + " deleted=" + file.delete();
             }
-            case "serial":
-                dpm.setPermissionGrantState(me, c.getPackageName(), "android.permission.READ_PHONE_STATE",
-                    DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED);
-                return "serial readable=" + !android.os.Build.getSerial().equals("unknown") + " same as adb="
-                    + android.os.Build.getSerial().equals(intent.getStringExtra("name"));
+            case "serial": { // step by step, so that a killed process shows
+                String step = intent.getStringExtra("step");
+                String right = "android.permission.READ_PHONE_STATE", me_ = c.getPackageName();
+                String done = "";
+                if (step.equals("grant")) done = "set=" + dpm.setPermissionGrantState(me, me_, right, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED);
+                if (step.equals("default")) done = "set=" + dpm.setPermissionGrantState(me, me_, right, DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT);
+                if (step.equals("deny")) done = "set=" + dpm.setPermissionGrantState(me, me_, right, DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED);
+                if (step.equals("onkill")) c.getClass().getMethod("revokeSelfPermissionOnKill", String.class).invoke(c, right);
+                String serial;
+                try { serial = android.os.Build.getSerial().equals(intent.getStringExtra("name")) ? "same as adb" : "another"; }
+                catch (SecurityException e) { serial = "refused"; }
+                return done + " granted=" + (c.checkSelfPermission(right) == 0) + " policy=" + dpm.getPermissionGrantState(me, me_, right)
+                    + " serial=" + serial + " pid=" + android.os.Process.myPid();
+            }
             case "suspend": {
                 String[] settings = {"com.android.settings"};
                 String[] failed = dpm.setPackagesSuspended(me, settings, true);
