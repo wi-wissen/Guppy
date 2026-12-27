@@ -164,8 +164,8 @@ class AppGraph(
         setSetupOpen(false)
         scope.launch {
             val settings = config.settings() ?: return@launch
+            policies.apply(settings, lockUsb = false) // from here on this app is the home screen
             showHome()
-            policies.apply(settings, lockUsb = false)
             kiosk.setPermanent(settings.android.kiosk)
             reset.start()
             delay(USB_LOCK_DELAY_MS) // the installer still has to read the answer
@@ -247,11 +247,13 @@ class AppGraph(
     /** Counts the starts of the tablet since its last factory reset. */
     fun bootCount(): Int = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
 
-    /** A device owner may open its screens from the background. */
+    /**
+     * The same way as the home key: only then is it the same start screen. Named directly, Android would open a
+     * second one in a task of its own. A device owner may do this from the background.
+     */
     fun showHome() {
         context.startActivity(
-            Intent(context, HomeActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }
 

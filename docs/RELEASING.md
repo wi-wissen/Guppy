@@ -24,8 +24,10 @@ A second run refuses to make another key.
 
 ## Once: GitHub
 
+Do this **before** the key is stored in step 3: GitHub creates a missing environment by itself, without protection.
+
 1. Settings → Environments: create `stable` and `testing`.
-   - `stable`: required reviewer: you. Deployment branches and tags: only tags `v*`.
+   - `stable`: required reviewer: you. Without one, the workflow stops before it builds. Deployment branches and tags: only tags `v*`.
    - `testing`: only tags `v*`.
 2. Settings → Rules → Rulesets: a tag ruleset for `v*` that lets only you create, move and delete tags.
 3. `scripts/create-signing-key.sh --upload ~/guppy-key` (needs `gh auth login`) stores the key as secrets of
@@ -51,7 +53,8 @@ The workflow *Release*:
 2. for `stable`, waits until you approve the environment;
 3. signs the APK, refuses any key but the one in `android/signer.sha256`, and creates the GitHub release with
    the APK, `SHA256SUMS` and a proof of origin;
-4. publishes the website, which delivers the same APK from its own address.
+4. publishes the website, which delivers the same APK from its own address: to the installer, and with
+   `app/stable.json` and `app/testing.json` to tablets that look for updates.
 
 Check a download with `sha256sum -c SHA256SUMS` or
 `gh attestation verify guppy-0.1.0.apk --repo wi-wissen/guppy`.
