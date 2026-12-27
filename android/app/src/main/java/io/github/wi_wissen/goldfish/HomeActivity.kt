@@ -9,7 +9,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
-import android.net.Uri
 import android.os.Bundle
 import android.view.Display
 import android.view.WindowManager
@@ -27,11 +26,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.core.graphics.drawable.toDrawable
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.config.Style
 import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.files.settled
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
@@ -39,7 +40,6 @@ import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.kiosk.isPinned
 import io.github.wi_wissen.goldfish.look.AppIcon
 import io.github.wi_wissen.goldfish.look.AppIcons
-import io.github.wi_wissen.goldfish.look.letterPicture
 import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.notices.Notices
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -61,6 +61,7 @@ import io.github.wi_wissen.goldfish.ui.clockTime
 import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.longDate
 import io.github.wi_wissen.goldfish.ui.showSystemBars
+import io.github.wi_wissen.goldfish.webapp.SiteRules
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -117,7 +118,7 @@ open class HomeActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.server.teacherPass, graph.switches.missing), changes()) { reset, _, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.server.teacherPass, graph.switches.missing, graph.icons.version), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest {
                         if (graph.state.finished && !isHome && !onMonitor) {
                             graph.showHome()
@@ -230,7 +231,7 @@ open class HomeActivity : ComponentActivity() {
 
     private val actions = StartActions(
         openApp = { if (graph.catalog.open(it, options())) tellAbout(it) else failed() },
-        openPage = { if (!graph.catalog.openPage(it, options())) failed() },
+        openPage = { if (!openPage(it)) failed() },
         reset = { graph.reset.start() },
         admin = ::openAdmin,
         desktop = { graph.desktop.choose(it) },
@@ -246,6 +247,13 @@ open class HomeActivity : ComponentActivity() {
         androidShade = { GuppyAccessibilityService.instance.value?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
     )
+
+    private fun openPage(url: String): Boolean {
+        val page = graph.startPages().find { it.url == url } ?: return false
+        if (page.inBrowser) return graph.catalog.openPage(url, options())
+        startActivity(graph.windows.intent(page, dark = schoolStyle()?.let { it == Style.DARK }, seed = graph.look.current.value.seed), options())
+        return true
+    }
 
     /** A window of its own in the desktop mode, otherwise as always. */
     private fun options(): Bundle? {
@@ -332,9 +340,11 @@ open class HomeActivity : ComponentActivity() {
                     val icon = icons.getOrPut(app.packageName) { maker.of(app.packageName, app.icon) }
                     StartTile(app.packageName, app.label, icon)
                 },
-                bookmarks = if (kiosk != null) emptyList() else settings.desktop?.bookmarks.orEmpty().map { page ->
-                    val host = Uri.parse(page.url).host.orEmpty()
-                    StartTile(page.url, page.title, icons.getOrPut("${page.url} ${page.title}") { maker.of(host, letterPicture(resources, page.title, host)) })
+                bookmarks = graph.startPages().map { page ->
+                    val icon = icons.getOrPut("${page.url} ${page.name} ${graph.icons.version.value}") {
+                        maker.of(SiteRules.hostOf(page.url).orEmpty(), graph.icons.picture(page).toDrawable(resources))
+                    }
+                    StartTile(page.url, page.name, icon)
                 },
                 kiosk = kiosk != null,
                 kioskUntil = rule.kioskUntil?.let { clockTime(this@HomeActivity, inMs = it - android.os.SystemClock.elapsedRealtime()) },
