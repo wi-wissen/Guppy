@@ -61,7 +61,8 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
     internal val minimumMs: Long get() = uses.values.minOfOrNull { it.everyMs } ?: 200
 
     @Volatile
-    private var last: Frame? = null
+    internal var last: Frame? = null
+        private set
 
     internal fun deliver(frame: Frame) {
         last = frame
