@@ -151,7 +151,7 @@ private fun SignInDialog(host: String, actions: WebAppActions) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.web_sign_in_text, host))
-                OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.files_user)) }, singleLine = true, keyboardOptions = KeyboardOptions(autoCorrectEnabled = false))
+                OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.files_user)) }, singleLine = true, keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next))
                 OutlinedTextField(
                     password,
                     { password = it },
