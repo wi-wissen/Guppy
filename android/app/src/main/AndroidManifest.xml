@@ -17,6 +17,10 @@
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
+    <!-- The size of the text. The device owner grants it to itself. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <!-- Switches the accessibility service on. Granted by the installer. -->
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
