@@ -46,7 +46,7 @@ export default defineComponent({
   },
   emits: { change: (_android: Uint8Array) => true },
   data: () => ({
-    maxName:
+    maxName: MAX_NAME,
     layout: emptyLayout() as Layout,
     readable: true,
     /** What this editor made itself: no reason to start over. */
