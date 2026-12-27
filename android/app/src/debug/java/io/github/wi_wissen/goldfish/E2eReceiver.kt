@@ -19,6 +19,7 @@ import org.json.JSONObject
 import java.io.File
 
 /** Lets android/e2e/run.sh look inside and do what the classroom will do later. Debug build only. */
+@android.annotation.SuppressLint("MissingPermission")
 class E2eReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()
@@ -58,6 +59,24 @@ class E2eReceiver : BroadcastReceiver() {
                 android.content.ComponentName(graph.context, io.github.wi_wissen.goldfish.admin.AdminReceiver::class.java),
                 intent.getBooleanExtra("closed", true),
             ).toString()
+            "camera" -> {
+                camera?.close()
+                camera = null
+                if (!intent.getBooleanExtra("on", true)) return "closed"
+                val cameras = graph.context.getSystemService(android.hardware.camera2.CameraManager::class.java)
+                val opened = kotlinx.coroutines.CompletableDeferred<String>()
+                cameras.openCamera(cameras.cameraIdList.first(), object : android.hardware.camera2.CameraDevice.StateCallback() {
+                    override fun onOpened(device: android.hardware.camera2.CameraDevice) {
+                        camera = device
+                        opened.complete("opened")
+                    }
+                    override fun onDisconnected(device: android.hardware.camera2.CameraDevice) = device.close()
+                    override fun onError(device: android.hardware.camera2.CameraDevice, error: Int) {
+                        opened.complete("error $error")
+                    }
+                }, android.os.Handler(android.os.Looper.getMainLooper()))
+                return kotlinx.coroutines.withTimeoutOrNull(8_000) { opened.await() } ?: "no answer"
+            }
             "record" -> if (intent.getBooleanExtra("on", true)) {
                 graph.capture.use("trial", 200) {}
                 return graph.capture.start().toString()
@@ -142,6 +161,8 @@ class E2eReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        private var camera: android.hardware.camera2.CameraDevice? = null
+
         fun prefs(context: Context): SharedPreferences =
             context.createDeviceProtectedStorageContext().getSharedPreferences("e2e", Context.MODE_PRIVATE)
     }
