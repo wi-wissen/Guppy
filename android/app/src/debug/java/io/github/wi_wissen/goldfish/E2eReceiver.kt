@@ -98,6 +98,12 @@ class E2eReceiver : BroadcastReceiver() {
                 graph.kiosk.startTemporary(intent.getStringExtra("package")!!.split(','), intent.getIntExtra("minutes", 5))
                 graph.showHome()
             }
+            "kiosk_always" -> { // as an admin does; without packages it ends
+                val packages = intent.getStringExtra("package")?.split(',').orEmpty()
+                check(graph.editor.setKiosk(packages.isNotEmpty(), packages).isEmpty())
+                graph.applySettings()
+                graph.showHome()
+            }
             "kiosk_end" -> {
                 graph.kiosk.endTemporary()
                 graph.showHome()
@@ -135,6 +141,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("version", BuildConfig.VERSION_CODE)
             .put("owner", graph.control.isDeviceOwner)
             .put("finished", graph.state.finished)
+            .put("missing_switches", JSONArray(graph.switches.check().map { it.id }))
             .put("name", graph.config.settings()?.device?.name)
             .put("boot", graph.bootCount())
             .put("reset_boot", graph.state.lastResetBoot)

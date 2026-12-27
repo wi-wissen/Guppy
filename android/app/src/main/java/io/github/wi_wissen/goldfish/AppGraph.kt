@@ -29,19 +29,24 @@ import io.github.wi_wissen.goldfish.admin.SystemPages
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
+import io.github.wi_wissen.goldfish.apps.DroppedApps
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.NetworkWait
+import io.github.wi_wissen.goldfish.apps.SchoolDownloads
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
+import io.github.wi_wissen.goldfish.config.AndroidConfig
+import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.desktop.DesktopController
 import io.github.wi_wissen.goldfish.devicetest.DeviceTest
 import io.github.wi_wissen.goldfish.drives.DriveFactory
 import io.github.wi_wissen.goldfish.files.FilesController
 import io.github.wi_wissen.goldfish.kiosk.KioskController
+import io.github.wi_wissen.goldfish.kiosk.keepPupilHeld
 import io.github.wi_wissen.goldfish.reset.NewDay
 import io.github.wi_wissen.goldfish.reset.NewDayReceiver
 import io.github.wi_wissen.goldfish.look.LookController
@@ -52,6 +57,8 @@ import io.github.wi_wissen.goldfish.reset.ResetSteps
 import io.github.wi_wissen.goldfish.reset.SharedStorage
 import io.github.wi_wissen.goldfish.server.ServerController
 import io.github.wi_wissen.goldfish.setup.FinishReceiver
+import io.github.wi_wissen.goldfish.setup.GuidedSwitch
+import io.github.wi_wissen.goldfish.setup.GuidedSwitches
 import io.github.wi_wissen.goldfish.setup.SetupFinisher
 import io.github.wi_wissen.goldfish.setup.SetupProvider
 import io.github.wi_wissen.goldfish.setup.SetupRights
@@ -110,7 +117,37 @@ class AppGraph(
 
     /** Closed only in a session that has begun with a reset. */
     val settingsGuard = SettingsGuard(control, catalog::settingsPackage) {
-        state.finished && state.lastResetBoot == bootCount() && isPupil()
+        state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil()
+    }
+
+    val switches = GuidedSwitches(state, ::isOn) {
+        scope.launch {
+            settingsGuard.close()
+            applyKiosk()
+            showHome()
+        }
+    }
+
+    private fun isOn(switch: GuidedSwitch) = when (switch) {
+        GuidedSwitch.REMOTE_CONTROL -> GuppyAccessibilityService.instance.value != null
+    }
+
+    /** Over USB Guppy has the right to switch them on itself. Waits until they run and returns those that do not. */
+    fun turnOnSwitches(): List<GuidedSwitch> {
+        try {
+            control.enableAccessibility()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "accessibility not switched on: ${e.javaClass.simpleName}")
+        }
+        val end = SystemClock.elapsedRealtime() + SWITCH_WAIT_MS
+        while (!GuidedSwitch.entries.all(::isOn) && SystemClock.elapsedRealtime() < end) Thread.sleep(100)
+        return GuidedSwitch.entries.filterNot(::isOn)
+    }
+
+    /** A kiosk would close Android's pages, on which a switch is still missing. */
+    @Synchronized
+    private fun applyKiosk() {
+        kiosk.setPermanent(config.settings()?.android?.kiosk.takeUnless { switches.pending })
     }
 
     val permissionPages = PermissionPages.of(context)
@@ -195,6 +232,7 @@ class AppGraph(
             look.forget()
             resetAids()
             desktop.choose(null)
+            droppedApps.remove()
         },
         afterwards = {
             newSession.value = true
@@ -206,9 +244,16 @@ class AppGraph(
         },
     )
     val packages = AndroidPackages(context, policies)
+    private val droppedApps = DroppedApps(
+        packages = packages,
+        config = { config.model(ConfigFile.ANDROID) as? AndroidConfig },
+        kiosk = { kiosk.screen.value.kiosk.orEmpty() },
+        ownPackage = context.packageName,
+    )
+    private val downloads = SchoolDownloads(HttpDownloads(), look = { server.appSources() })
     val updater = AppUpdater(
         packages = packages,
-        downloads = HttpDownloads(),
+        downloads = downloads,
         network = NetworkWait(context),
         cache = File(context.cacheDir, "apk"),
         settings = config::settings,
@@ -216,6 +261,7 @@ class AppGraph(
         ownVersion = BuildConfig.VERSION_CODE.toLong(),
         updateBase = BuildConfig.UPDATE_BASE,
         channel = { server.channel },
+        school = downloads,
     )
     val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
@@ -233,6 +279,7 @@ class AppGraph(
         scope.launch {
             reset.status.map { it !is ResetState.Idle }.distinctUntilChanged().collect(kiosk::setCovered)
         }
+        scope.launch { keepPupilHeld() }
         context.registerReceiver(
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) = settingsGuard.open()
@@ -254,6 +301,7 @@ class AppGraph(
             },
         )
         waitForMidnight()
+        scope.launch { GuppyAccessibilityService.instance.collect { switches.check() } }
         onUnlocked()
         desktop.start()
     }
@@ -313,6 +361,8 @@ class AppGraph(
             val afterSetup = state.policiesPending
             applySettings()
             state.policiesPending = false
+            // A tablet that is not emptied at the start has no reset to wait for, only the restart.
+            if (!state.resetsAtBoot && SystemClock.elapsedRealtime() < JUST_STARTED_MS) droppedApps.remove()
             server.load()
             if (!afterSetup && server.isUsed) delay(Random.nextLong(SERVER_WAIT_MS)) // not the whole school at once
             server.run()
@@ -338,7 +388,7 @@ class AppGraph(
         policies.apply(settings)
         BuildHooks.onUsbLocked(this)
         settingsGuard.close() // or open them, for example after the change to a teacher tablet
-        kiosk.setPermanent(settings.android.kiosk)
+        applyKiosk()
         pupil.refresh()
         desktop.refresh()
         look.start()
@@ -349,12 +399,13 @@ class AppGraph(
     fun afterSetup() {
         if (!started.getAndSet(true)) keepAccessibility()
         setSetupOpen(false)
+        switches.check()
         qrStore.clear() // of a setup with a QR code that was broken off
         scope.launch {
             val settings = config.settings() ?: return@launch
             policies.apply(settings, lockUsb = false) // from here on this app is the home screen
             showHome()
-            kiosk.setPermanent(settings.android.kiosk)
+            applyKiosk()
             reset.start()
             delay(USB_LOCK_DELAY_MS) // the installer still has to read the answer
             policies.lockUsb()
@@ -367,8 +418,8 @@ class AppGraph(
     }
 
     /**
-     * The setup with a QR code has a store of its own. Guppy gives itself what it can ([OwnRight]), a person switches
-     * the accessibility service on. What is missing then does not stop the setup, except the access to all files.
+     * The setup with a QR code has a store of its own. Guppy gives itself what it can ([OwnRight]); without the access
+     * to all files the configuration is not taken over. What a person has to switch on follows on the home screen.
      */
     fun qrSetup(sealed: String): QrSetupFlow {
         val finisher = SetupFinisher(qrStore, config, state, { rights().copy(projectMedia = true, secureSettings = true) })
@@ -381,7 +432,6 @@ class AppGraph(
         }
 
         override val hasAllFiles get() = control.holds(OwnRight.FILES)
-        override val helps get() = GuppyAccessibilityService.instance.value != null
     }
 
     private var waitingForHelp: Job? = null
@@ -396,11 +446,12 @@ class AppGraph(
     }
 
     /**
-     * Android's assistant is still in front. The reset and the apps follow in [onUnlocked], when it has ended and
-     * the start screen appears.
+     * Android's assistant is still in front. The reset, the apps and the [switches] follow when it has ended and the
+     * home screen appears.
      */
     private fun afterQrSetup() {
         setSetupOpen(false)
+        switches.check()
         applySettings()
     }
 
@@ -418,6 +469,7 @@ class AppGraph(
         setupStore.clear()
         qrStore.clear()
         state.clear()
+        switches.check()
         server.forget()
         look.forgetAll()
         setSetupOpen(true)
@@ -537,7 +589,9 @@ class AppGraph(
 
     companion object {
         const val TAG = "Guppy"
+        private const val SWITCH_WAIT_MS = 8_000L
         private const val SERVER_WAIT_MS = 60_000L
+        private const val JUST_STARTED_MS = 10 * 60_000L
         private const val USB_LOCK_DELAY_MS = 3_000L
         private const val NEW_DAY_MS = 600_000L
     }

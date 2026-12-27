@@ -13,6 +13,7 @@ class SystemPages(
 ) {
     fun isSetting(app: String, page: String): Boolean = when {
         app in WHOLE_APPS -> true
+        app in PermissionPages.PACKAGES -> PERMISSIONS.containsMatchIn(page) // from Android 14 on only their titles are known
         !NAME.containsMatchIn(page) -> false
         else -> isPartOfAndroid(app) && !isOnStartScreen(app) && app !in aids()
     }
@@ -24,6 +25,9 @@ class SystemPages(
         /** Updates of Android are up to the admin. */
         const val UPDATES = "gms\\.update\\."
         val NAME = Regex("settings|preference|$ACCOUNTS|$UPDATES", RegexOption.IGNORE_CASE)
+
+        /** Not the questions of apps, which come from the same app. */
+        val PERMISSIONS = Regex("ManagePermissions|DefaultApp|safetycenter|ReviewPermission|SpecialApp")
 
         /** Storage, wallpaper and other parts of Android with nothing in them for a pupil. */
         val WHOLE_APPS = setOf(

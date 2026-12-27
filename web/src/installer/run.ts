@@ -67,6 +67,8 @@ export interface StepEvent {
 export class SetupRun {
   /** The app's version as the tablet reports it, known after the step "rights". */
   version = "";
+  /** What a person still has to switch on, on the tablet itself. Known after the last step; until then it is not done. */
+  missingSwitches: string[] = [];
   readonly serial: string;
   #next = 0;
   #running = false;
@@ -94,7 +96,7 @@ export class SetupRun {
     return true;
   }
 
-  /** Runs from the first step that is not done. True: the tablet is set up. */
+  /** Runs from the first step that is not done. True: nothing is left to do over the cable. */
   async run(): Promise<boolean> {
     if (this.#running) return false;
     this.#running = true;
@@ -208,8 +210,11 @@ export class SetupRun {
 
     finish: async () => {
       const output = allOutput(await this.#tablet.shell(["am", "broadcast", "-n", `${APP}/.setup.FinishReceiver`], { timeoutMs: LONG }));
-      const { code, problems } = parseBroadcast(output);
-      if (code === 1) return;
+      const { code, problems, missingSwitches } = parseBroadcast(output);
+      if (code === 1) {
+        this.missingSwitches = missingSwitches;
+        return;
+      }
       if (code === 2) throw new StepFailure("refused", problems.map((it) => it.code).join("\n"), problems);
       throw new StepFailure(code === 0 ? "alreadyFinished" : "noAnswer", output);
     },

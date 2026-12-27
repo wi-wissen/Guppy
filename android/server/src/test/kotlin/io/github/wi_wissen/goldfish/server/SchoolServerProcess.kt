@@ -13,13 +13,16 @@ internal class SchoolServerProcess(
     schoolKey: File? = null,
     val name: String = "r12-01",
     val directory: File = Files.createTempDirectory("guppy-server").toFile(),
+    /** Also a cache for the apps of the tablets; [publish] fills its internet. */
+    cache: Boolean = false,
 ) : AutoCloseable {
     private val process = ProcessBuilder(
         System.getenv("GUPPY_PYTHON") ?: "python3", File("src/test/python/school_server.py").absolutePath,
         requireNotNull(goldfish).path, directory.path, address, pairingKey.orEmpty(), schoolKey?.path.orEmpty(), name,
-    ).redirectError(File(directory, "server.log")).start()
+    ).apply { if (cache) environment()["GUPPY_CACHE"] = "files" }.redirectError(File(directory, "server.log")).start()
 
-    private val ready: JsonObject = requireNotNull(process.inputStream.bufferedReader().readLine()?.let { parseObject(it.toByteArray()) }) {
+    private val answers = process.inputStream.bufferedReader()
+    private val ready: JsonObject = requireNotNull(answers.readLine()?.let { parseObject(it.toByteArray()) }) {
         File(directory, "server.log").readText()
     }
 
@@ -42,6 +45,21 @@ internal class SchoolServerProcess(
     /** A setting of the server, as "Geräte-Einrichtung" there writes it. */
     fun config(file: String, text: String) = File(directory, "config/$file").writeText(text)
     fun state(file: String, text: String) = File(directory, "state/$file").writeText(text)
+
+    /** What the cache finds at [url]. */
+    fun publish(url: String, content: ByteArray) = File(directory, "web").run {
+        mkdirs()
+        resolve(sha256(url.toByteArray())).writeBytes(content)
+    }
+
+    /** What the cache has asked the internet for. */
+    val asked: List<String> get() = File(directory, "asked").takeIf(File::exists)?.readLines().orEmpty()
+
+    /** A request of the page "Tablets" of the app "Schulserver". */
+    fun page(request: JsonObject): JsonObject {
+        process.outputStream.apply { write(request.bytes() + '\n'.code.toByte()) }.flush()
+        return requireNotNull(parseObject(answers.readLine().toByteArray()))
+    }
 
     override fun close() {
         process.outputStream.close()

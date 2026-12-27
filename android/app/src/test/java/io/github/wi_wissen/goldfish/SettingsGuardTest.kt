@@ -77,6 +77,9 @@ class SettingsGuardTest {
         assertFalse("an aid", pages.isSetting(talkback, "com.android.talkback.TalkBackPreferencesActivity"))
         assertFalse("its own, gone after the reset", pages.isSetting("com.android.chrome", "org.chromium.chrome.browser.settings.SettingsActivity"))
         assertFalse("an app of the school", pages.isSetting("org.example.reader", "org.example.reader.SettingsActivity"))
+        val permissions = PermissionPages.PACKAGES.first()
+        assertTrue(pages.isSetting(permissions, "com.android.permissioncontroller.permission.ui.ManagePermissionsActivity"))
+        assertFalse("the question of an app", pages.isSetting(permissions, "com.android.permissioncontroller.permission.ui.GrantPermissionsActivity"))
         assertFalse("the file dialog", pages.isSetting("com.google.android.documentsui", "com.android.documentsui.picker.PickActivity"))
         assertFalse("printing", pages.isSetting("com.android.printspooler", "com.android.printspooler.ui.PrintActivity"))
     }
@@ -99,7 +102,7 @@ class SettingsGuardTest {
         assertFalse("another app with the same title", pages.isPage("Default apps") { "org.example" })
         assertFalse(pages.isPage(null) { null })
         assertEquals("the admin is told what stays open", listOf("app_permissions"), pages.missing(36))
-        assertEquals(listOf("default_apps", "app_permissions", "safety_center_dashboard_page_title"), PermissionPages { null }.missing(36))
-        assertEquals("Android 11 has no such page", listOf("default_apps", "app_permissions"), PermissionPages { null }.missing(30))
+        assertEquals(listOf("default_apps", "app_permissions", "safety_center_dashboard_page_title"), PermissionPages({ null }).missing(36))
+        assertEquals("Android 11 has no such page", listOf("default_apps", "app_permissions"), PermissionPages({ null }).missing(30))
     }
 }

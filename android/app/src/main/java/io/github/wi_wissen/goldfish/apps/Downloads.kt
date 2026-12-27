@@ -47,32 +47,17 @@ class HttpDownloads(private val connectMs: Int = 15_000, private val readMs: Int
             val announced = connection.contentLengthLong
             if (announced > MAX_FILE) throw IOException("file too large")
             target.parentFile?.mkdirs()
-            var written = 0L
-            connection.inputStream.use { input ->
-                target.outputStream().use { output ->
-                    val buffer = ByteArray(128 * 1024)
-                    while (true) {
-                        coroutineContext.ensureActive()
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        written += count
-                        if (written > MAX_FILE) throw IOException("file too large")
-                        output.write(buffer, 0, count)
-                    }
-                }
-            }
+            val context = coroutineContext
+            val written = connection.inputStream.use { it.copyAtMost(target) { context.ensureActive() } }
             if (announced >= 0 && written != announced) throw IOException("file incomplete")
             connection.getHeaderField("ETag").orEmpty()
         }
     }
 
     override suspend fun range(url: String, from: Long?, count: Int): Downloads.Part? = withContext(Dispatchers.IO) {
-        val range = if (from == null) "bytes=-$count" else "bytes=$from-${from + count - 1}"
-        open(url, { setRequestProperty("Range", range) }) { connection ->
+        open(url, { setRequestProperty("Range", rangeOf(from, count)) }) { connection ->
             if (connection.responseCode != HttpURLConnection.HTTP_PARTIAL) return@open null
-            val match = CONTENT_RANGE.matchEntire(connection.getHeaderField("Content-Range").orEmpty()) ?: return@open null
-            val bytes = connection.inputStream.use { it.readAtMost(count) }
-            Downloads.Part(match.groupValues[1].toLong(), match.groupValues[2].toLong(), bytes)
+            connection.inputStream.use { part(connection.getHeaderField("Content-Range").orEmpty(), it, count) }
         }
     }
 
@@ -101,15 +86,38 @@ class HttpDownloads(private val connectMs: Int = 15_000, private val readMs: Int
         if (responseCode != code) throw HttpStatusException(responseCode)
     }
 
-    private companion object {
+    internal companion object {
         const val MAX_TEXT = 4 * 1024 * 1024
         const val MAX_FILE = 1024L * 1024 * 1024
-        val CONTENT_RANGE = Regex("bytes (\\d+)-\\d+/(\\d+)")
+        private val CONTENT_RANGE = Regex("bytes (\\d{1,18})-\\d+/(\\d{1,18})")
+
+        fun rangeOf(from: Long?, count: Int): String = if (from == null) "bytes=-$count" else "bytes=$from-${from + count - 1}"
+
+        fun part(contentRange: String, content: InputStream, count: Int): Downloads.Part? {
+            val match = CONTENT_RANGE.matchEntire(contentRange) ?: return null
+            return Downloads.Part(match.groupValues[1].toLong(), match.groupValues[2].toLong(), content.readAtMost(count))
+        }
+    }
+}
+
+/** Returns the number of bytes. [goOn] throws to stop. */
+internal inline fun InputStream.copyAtMost(target: File, limit: Long = HttpDownloads.MAX_FILE, goOn: () -> Unit = {}): Long {
+    var written = 0L
+    target.outputStream().use { output ->
+        val buffer = ByteArray(128 * 1024)
+        while (true) {
+            goOn()
+            val count = read(buffer)
+            if (count < 0) return written
+            written += count
+            if (written > limit) throw IOException("file too large")
+            output.write(buffer, 0, count)
+        }
     }
 }
 
 /** `readNBytes` exists from Android 13 on only. */
-private fun InputStream.readAtMost(count: Int): ByteArray {
+internal fun InputStream.readAtMost(count: Int): ByteArray {
     val result = ByteArrayOutputStream()
     val buffer = ByteArray(32 * 1024)
     while (result.size() < count) {

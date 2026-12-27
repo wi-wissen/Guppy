@@ -27,8 +27,8 @@
     <string name="start_teacher">Lehrertablet</string>
     <string name="start_reset">Zurücksetzen</string>
     <string name="start_no_apps">Noch sind keine Apps installiert. Sie werden geladen, sobald das Tablet online ist.</string>
-    <string name="start_kiosk">Kiosk</string>
-    <string name="start_kiosk_until">Kiosk bis %1$s</string>
+    <string name="start_kiosk">Nur bestimmte Apps</string>
+    <string name="start_kiosk_until">Nur bestimmte Apps bis %1$s</string>
     <string name="start_app_failed">Diese App lässt sich nicht öffnen.</string>
     <string name="start_lock_required">Ein Lehrertablet braucht eine Bildschirmsperre.</string>
     <string name="start_lock_set">Einrichten</string>
@@ -48,7 +48,7 @@
     <string name="section_device">Gerät</string>
     <string name="section_wifi">WLAN</string>
     <string name="section_apps">Apps</string>
-    <string name="section_kiosk">Kiosk</string>
+    <string name="section_kiosk">Nur bestimmte Apps</string>
     <string name="section_protection">Schutz</string>
     <string name="section_test">Gerätetest</string>
     <string name="section_management">Verwaltung</string>
@@ -89,7 +89,7 @@
     <string name="app_no_server">Nicht mit einem Schulserver verbunden</string>
     <string name="app_installed">Installiert</string>
     <string name="app_missing">Nicht installiert</string>
-    <string name="kiosk_on">Kiosk</string>
+    <string name="kiosk_on">Nur bestimmte Apps</string>
     <string name="kiosk_hint">Schüler:innen können nur die gewählten Apps öffnen. Diese Seite bleibt mit dem Admin-Passwort erreichbar.</string>
     <string name="kiosk_choose">Mindestens eine App auswählen.</string>
     <string name="kiosk_temporary">Für eine Stunde</string>
@@ -212,14 +212,14 @@
     <string name="wake_all">Alle Geräte einschalten</string>
     <string name="reboot_all">Alle Geräte neu starten</string>
     <string name="reset_all">Alle Tablets zurücksetzen</string>
-    <string name="kiosk_all">Kiosk für alle Tablets …</string>
+    <string name="kiosk_all">Nur bestimmte Apps auf allen Tablets …</string>
     <string name="poweroff_all">Alle Geräte ausschalten</string>
     <string name="wake">Einschalten</string>
     <string name="poweroff">Ausschalten</string>
-    <string name="kiosk_one">Kiosk …</string>
-    <string name="kiosk_end">Kiosk beenden</string>
+    <string name="kiosk_one">Nur bestimmte Apps …</string>
+    <string name="kiosk_end">Wieder alle Apps erlauben</string>
     <string name="kiosk_dialog_text">Nur die gewählten Apps lassen sich öffnen, für eine Stunde.</string>
-    <string name="kiosk_dialog_none">Die Geräte bieten keine Apps für den Kiosk an.</string>
+    <string name="kiosk_dialog_none">Die Geräte bieten keine Apps zur Auswahl an.</string>
     <string name="ask_reboot">%1$s neu starten?</string>
     <string name="ask_reset">%1$s zurücksetzen?</string>
     <string name="ask_poweroff">%1$s ausschalten?</string>
