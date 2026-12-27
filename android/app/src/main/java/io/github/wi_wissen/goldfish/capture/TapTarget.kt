@@ -3,8 +3,10 @@ package io.github.wi_wissen.goldfish.capture
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
 import android.graphics.Region
+import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import androidx.annotation.RequiresApi
 
 /**
  * Some lists look closely at a tap and take only that of a real finger, above all Android's file dialog. Their entries
@@ -23,7 +25,8 @@ class TapTarget(private val service: AccessibilityService) {
         if (window?.type != AccessibilityWindowInfo.TYPE_APPLICATION) return null
         var found: AccessibilityNodeInfo? = null
         var parent: AccessibilityNodeInfo? = null
-        var node = window.root
+        // The whole page at once: every question to the app costs time, and the teacher waits for it.
+        var node = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) window.getRoot(PAGE) else window.root
         var asked = 0
         val bounds = Rect()
         while (node != null) {
@@ -32,7 +35,7 @@ class TapTarget(private val service: AccessibilityService) {
             var next: AccessibilityNodeInfo? = null
             for (index in node.childCount - 1 downTo 0) { // the last one lies above the others
                 if (++asked > MAX_ASKED) return null
-                val child = node.getChild(index) ?: continue
+                val child = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) node.getChild(index, PAGE) else node.getChild(index)) ?: continue
                 child.getBoundsInScreen(bounds)
                 if (child.isVisibleToUser && bounds.contains(x, y)) {
                     next = child
@@ -51,5 +54,9 @@ class TapTarget(private val service: AccessibilityService) {
     private companion object {
         const val WEB_VIEW = "android.webkit.WebView"
         const val MAX_ASKED = 300
+
+        @get:RequiresApi(Build.VERSION_CODES.TIRAMISU)
+        val PAGE: Int
+            get() = AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST or AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE
     }
 }

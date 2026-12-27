@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import time
 
-from tablet import APP, Teacher, adb, check, end, find, on_top, reset_done, said, say, school_key, set_up, shell, shot, state, until
+from tablet import APP, Teacher, adb, check, end, find, nodes, on_top, reset_done, said, say, school_key, set_up, shell, shot, state, until
 
 key = school_key(tempfile.mkdtemp())
 with open(key, encoding="utf-8") as f:
@@ -68,10 +68,15 @@ def finger(x, y):
         time.sleep(.1)
 
 
+told = 0
+
+
 def decided():
-    """How the taps were carried out since the last question."""
-    text = shell("logcat -d -v raw -s GuppyTap:D | grep after; logcat -c")
-    return [line for line in text.splitlines() if " after " in line]
+    """How the taps were carried out since the last question. Clearing the log does not always work, so it is counted."""
+    global told
+    lines = [line for line in shell("logcat -d -v raw -s GuppyTap:D").splitlines() if " after " in line]
+    new, told = lines[told:], len(lines)
+    return new
 
 
 def service():
@@ -81,7 +86,9 @@ def service():
 
 def dialog():
     """Opens it in the folder with the file. Returns where the file stands."""
-    shell("input keyevent HOME; am start -a android.intent.action.OPEN_DOCUMENT -c android.intent.category.OPENABLE -t '*/*' "
+    shell("input keyevent HOME")
+    time.sleep(2)
+    shell("am start -a android.intent.action.OPEN_DOCUMENT -c android.intent.category.OPENABLE -t '*/*' "
           "--eu android.provider.extra.INITIAL_URI content://com.android.externalstorage.documents/document/primary%3ADownload")
     until(lambda: on_top(DIALOG))
     found = []
@@ -114,7 +121,7 @@ say("An entry of an ordinary list")
 shell("am start -a android.settings.SETTINGS")
 until(lambda: on_top("settings"))
 entry = []
-until(lambda: entry.append(find("Display") or find("Sound") or find("Storage")) or entry[-1], 20)
+until(lambda: entry.append(find("Display", "Display & touch", "Notifications", "Storage")) or entry[-1], 20)
 if check("the settings show their list", entry[-1], said()):
     service()
     time.sleep(2)
@@ -123,8 +130,28 @@ if check("the settings show their list", entry[-1], said()):
     view.press(1, entry[-1].x, entry[-1].y)
     time.sleep(3)
     after = shell("dumpsys activity activities | grep -c 'Hist.*[Ss]ettings'").strip()
-    print(f"      {decided()}, pages {before}, now {after}")
+    how = decided()
+    check("a tap opens it, and only once", int(after) == int(before) + 1, (how, before, after))
+    print(f"      {how}")
     shot("tap-0-settings")
+    shell("input keyevent BACK")
+    until(lambda: find("Display", "Display & touch", "Notifications", "Storage"), 20)
+    service()
+    time.sleep(2)
+    start = find("Display", "Display & touch", "Notifications", "Storage")
+    service()
+    time.sleep(2)
+    decided()
+    for step in range(11):
+        view.write(struct.pack(">BBHH", 5, 1, start.x, int(start.y - view.height * .02 * step)))
+        time.sleep(.03)
+    view.write(struct.pack(">BBHH", 5, 0, start.x, int(start.y - view.height * .2)))
+    time.sleep(2)
+    how = decided()
+    moved = [node for node in nodes() if node.words == start.words]
+    check("pulling scrolls the list", not moved or moved[0].y < start.y - 50, (start.y, [node.y for node in moved]))
+    check("without a tap or a click", not how, how)
+    check("and opens nothing", shell("dumpsys activity activities | grep -c 'Hist.*[Ss]ettings'").strip() == before)
 
 say("The file dialog")
 file = dialog()
@@ -137,13 +164,15 @@ if check("the file is in the dialog", file, said()):
     decided()
     view.press(1, file.x, file.y)
     check("a tap of the teacher chooses the file", until(lambda: not on_top(DIALOG), 8), shell("dumpsys activity activities | grep ResumedActivity"))
-    print(f"      {decided()}")
+    how = decided()
+    check("by one click", len(how) == 1 and how[0].startswith("click short"), how)
     shot("tap-2-after")
     file = dialog()
     view.press(4, file.x, file.y)
     time.sleep(2)
     shot("tap-3-long")
-    print(f"      {decided()}")
+    how = decided()
+    check("by one long click", len(how) == 1 and how[0].startswith("click long"), how)
     check("a long press selects it", any("selected" in word for word in said()) or not on_top(DIALOG), said())
 crash = shell("logcat -d -b crash -v brief")
 check("the app has not crashed", "wi_wissen" not in crash, crash[-800:])

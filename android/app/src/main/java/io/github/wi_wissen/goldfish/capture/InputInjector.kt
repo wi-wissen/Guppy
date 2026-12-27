@@ -110,7 +110,7 @@ class InputInjector(private val service: AccessibilityService) {
         val decided = AtomicBoolean()
         val begin = SystemClock.uptimeMillis()
         fun say(what: String) {
-            if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "$what after ${SystemClock.uptimeMillis() - begin} ms")
+            if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "$what ${if (action == AccessibilityAction.ACTION_CLICK) "short" else "long"} after ${SystemClock.uptimeMillis() - begin} ms")
         }
         val instead = Runnable {
             if (decided.compareAndSet(false, true)) {
