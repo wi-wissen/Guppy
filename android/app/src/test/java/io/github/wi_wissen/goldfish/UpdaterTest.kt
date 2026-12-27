@@ -138,36 +138,22 @@ class UpdaterTest {
     fun `updates itself last and only with the right hash`() = runTest {
         val updater = updater(listed)
         web.files[url] = "org.example.app 1 $SIGNER"
+        val own = "own 6 $SIGNER"
+        web.files["https://example.org/guppy/6.apk"] = own
         packages.present["own"] = PackageFacts("own", 5, "5", setOf(SIGNER))
-        updater.run()
-        assertEquals("nothing released yet", AppResult.CURRENT, updater.result("own"))
-        val own = "own 10099 $SIGNER"
-        web.files["https://example.org/guppy/guppy-0.1.0.apk"] = own
-        fun offer(version: String, hash: String, file: String = "guppy-0.1.0.apk") {
-            web.files["https://example.org/guppy/releases.json"] =
-                """{"stable": {"version": "$version", "file": "$file", "size": 1, "sha256": "$hash"},
-                    "testing": {"version": "9.0.0-rc.1", "file": "guppy-9.apk", "size": 1, "sha256": "$hash"}}"""
+        fun offer(version: Int, hash: String) {
+            web.files["https://example.org/guppy/stable.json"] =
+                """{"version_code": $version, "url": "https://example.org/guppy/6.apk", "sha256": "$hash"}"""
         }
-        val hash = io.github.wi_wissen.goldfish.apps.AndroidPackages.sha256(own.toByteArray())
-        offer("0.1.0", "00".repeat(32))
+        offer(6, "00".repeat(32))
         updater.run()
         assertEquals(AppResult.DAMAGED, updater.result("own"))
-        offer("0.1.0", hash, file = "../evil.apk")
-        updater.run()
-        assertEquals(AppResult.DAMAGED, updater.result("own"))
-        offer("0.0.0-rc.1", hash)
+        offer(5, "00".repeat(32))
         updater.run()
         assertEquals(AppResult.CURRENT, updater.result("own"))
-        offer("0.1.0", hash)
+        offer(6, io.github.wi_wissen.goldfish.apps.AndroidPackages.sha256(own.toByteArray()))
         updater.run()
-        assertEquals("own 10099", packages.installs.last())
-    }
-
-    @Test
-    fun `version codes follow the release script`() {
-        assertEquals(1_020_399L, AppUpdater.versionCode("1.2.3"))
-        assertEquals(1_020_304L, AppUpdater.versionCode("1.2.3-rc.4"))
-        listOf("", "1.2", "v1.2.3", "1.2.3-beta").forEach { assertNull(it, AppUpdater.versionCode(it)) }
+        assertEquals("own 6", packages.installs.last())
     }
 
     @Test

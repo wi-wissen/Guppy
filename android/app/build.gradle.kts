@@ -25,7 +25,7 @@ android {
         versionName = providers.gradleProperty("guppyVersionName").get()
 
 
-        // <base>/releases.json names the newest APK of each channel.
+        // <base>/stable.json and <base>/testing.json name the newest APK of each channel.
         val updateBase = providers.gradleProperty("guppyUpdateBase").get()
         buildConfigField("String", "UPDATE_BASE", "\"$updateBase\"")
     }
