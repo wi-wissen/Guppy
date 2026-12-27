@@ -5,6 +5,7 @@
 
 Prints "ok" and "FAIL" lines as run.sh does. Only the standard library is needed.
 """
+import http.server
 import json
 import os
 import struct
@@ -191,8 +192,9 @@ def middle_pixel():
 
 
 def reaches(address, port):
-    # As an ordinary user: the VPN of Android does not apply to root.
-    return "yes" in shell(f"su 2000 sh -c 'nc -w 4 -z {address} {port} && echo yes' 2>&1")
+    # As an ordinary user: the VPN of Android does not apply to root. Any answer counts.
+    scheme = "https" if port == 443 else "http"
+    return "yes" in shell(f"su 2000 sh -c 'curl -sk -m 6 -o /dev/null {scheme}://{address}:{port}/ && echo yes' 2>&1")
 
 
 control = Control()
@@ -208,20 +210,24 @@ check("an overview picture arrives", until(lambda: control.picture[:4] == b"RIFF
 check("and the state says so", control.becomes("picture", "ok"), control.state)
 time.sleep(1)
 windows = shell("dumpsys window windows")
-check("\"Fernansicht aktiv\" stands above everything", "ACCESSIBILITY_OVERLAY" in windows, [l for l in windows.splitlines() if "ty=" in l][:12])
+check("\"Fernansicht aktiv\" stands above everything", "ACCESSIBILITY_OVERLAY" in windows or "ty=2032" in windows, [l for l in windows.splitlines() if "ty=" in l][:12])
 
 control.send(cmd="lock")
 check("lock", until(held) and control.becomes("locked", True), control.state)
 control.send(cmd="unlock")
 check("unlock", until(lambda: not inside("locked_page")) and control.becomes("locked", False), control.state)
 
+neighbour = http.server.ThreadingHTTPServer(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler)
+threading.Thread(target=neighbour.serve_forever, daemon=True).start()
+NEIGHBOUR = ("10.0.2.2", neighbour.server_port)  # this computer, as the emulator sees it
+check("the school network answers", until(lambda: reaches(*NEIGHBOUR), 20))
 outside = until(lambda: reaches("1.1.1.1", 443), 10)
 print(f"note  the emulator reaches the internet: {outside}")
 control.send(cmd="internet", on=True)
 if check("internet blocked", control.becomes("internet", True), control.state):
     if outside:
         check("no way out", not reaches("1.1.1.1", 443))
-    check("the school network stays", reaches("10.0.2.2", 5037) or reaches("10.0.2.3", 53))
+    check("the school network stays", reaches(*NEIGHBOUR))
 control.send(cmd="internet", on=False)
 check("internet back", control.becomes("internet", False), control.state)
 if outside:
@@ -261,6 +267,11 @@ if check("a click opens the device setup", tap_button()):
         view.key(ord(letter))
     view.key(0xFF0D)
     check("keys arrive in the password field", until(lambda: inside("failed_logins") == before + 1), inside("failed_logins"))
+    time.sleep(1)
+    for letter in "e2e-password":
+        view.key(ord(letter))
+    view.key(0xFF0D)
+    check("all of them, in order", until(lambda: inside("failed_logins") == 0), inside("failed_logins"))
     view.key(0xFF1B)
     view.key(0xFF1B)
     check("Esc is back", until(lambda: on_top("HomeActivity")))
