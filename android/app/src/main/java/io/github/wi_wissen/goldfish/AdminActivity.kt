@@ -170,6 +170,7 @@ class AdminActivity : ComponentActivity() {
                     updates.results[app.packageName],
                 )
             },
+            homeWithout = settings?.android?.home?.missing(labels.keys, settings.desktop?.bookmarks.orEmpty().map { it.url }).orEmpty(),
             updating = updates.running,
             selfUpdate = updates.results[packageName],
             kioskEnabled = kiosk?.enabled ?: false,
@@ -196,6 +197,7 @@ class AdminActivity : ComponentActivity() {
                 if (GuppyAccessibilityService.instance.value == null) add(MissingRight.INPUT)
                 if (!NoticeListener.isAccessGranted(this@AdminActivity)) add(MissingRight.NOTICES)
                 if (!rights.projectMedia) add(MissingRight.CAPTURE)
+                if (!graph.control.canSetNight) add(MissingRight.DARK)
             },
         )
     }

@@ -6,7 +6,7 @@ The interface to the installer is `docs/SETUP-PROTOCOL.md`.
 
 The app looks for its own updates at `<base>/stable.json` or `<base>/testing.json`, chosen by `updates`
 in `device.json`. `<base>` is the Gradle property `guppyUpdateBase`
-(default `https://wi-wissen.github.io/Guppy/app`). A static file instead of the GitHub API, because
+(default `https://guppy.wi7.net/app`). A static file instead of the GitHub API, because
 GitHub limits requests per address and a whole school shares one.
 
 ```json

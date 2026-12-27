@@ -87,7 +87,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: e0ce90ca9b8c3e023e4117de6a9aab940cb6a50a # draft goldfish-os#8, apps for tablets
+          ref: 5fa67c2bb01c0ccd86b341f66d5eb0792e980144 # draft goldfish-os#8, apps for tablets
           path: goldfish-os
           sparse-checkout: |
             server
@@ -748,7 +748,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: e0ce90ca9b8c3e023e4117de6a9aab940cb6a50a # draft goldfish-os#8, apps for tablets
+          ref: 5fa67c2bb01c0ccd86b341f66d5eb0792e980144 # draft goldfish-os#8, apps for tablets
           path: goldfish-os
           sparse-checkout: |
             server
