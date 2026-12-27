@@ -74,55 +74,54 @@ def back_to_maths():
     until(lambda: on_top(MATHS), 10)
 
 
-DIALLER = "com.google.android.dialer"
+WITHOUT = 1 | 4 | 16  # SYSTEM_INFO, HOME, GLOBAL_ACTIONS: the kiosk without KEYGUARD
 
 
-def words(): return [w for w in said() if len(w) > 1][:40]
+def words(): return [w for w in said() if len(w) > 1][:30]
 
 
-def try_dialler(when):
-    shell("input keyevent HOME"); time.sleep(1); back_to_maths()
-    for name, command in {"dial page": "am start -a android.intent.action.DIAL", "dial 5551234": "am start -a android.intent.action.DIAL -d tel:5551234",
-                          "call list": "am start -a android.intent.action.VIEW -t vnd.android.cursor.dir/calls", "contacts": "am start -a android.intent.action.VIEW -d content://contacts/people"}.items():
-        shell("logcat -c")
+def attempts(when):
+    """Every task of the phone app is gone before each try: one that Android has let in once stays allowed."""
+    for name, command in {"dial page": "am start -a android.intent.action.DIAL", "dial 112": "am start -a android.intent.action.DIAL -d tel:112",
+                          "emergency page": "am start -a com.android.phone.EmergencyDialer.DIAL",
+                          "emergency page, by name": "am start -n com.android.phone/.EmergencyDialer"}.items():
+        for package in ("com.google.android.dialer", "com.android.dialer"): shell(f"am force-stop {package}")
+        shell("input keyevent HOME"); time.sleep(1); back_to_maths()
+        tasks = shell("dumpsys activity activities | grep -cE 'Task.*(dialer|EmergencyDialer)'").strip()
         text = shell(command).strip().splitlines()[-1:]
         time.sleep(4)
-        note(f"{when}: {name}:", top(), "|", words(), "|", text)
-        if name == "dial 5551234":
-            node = next((n for n in nodes() if n.clickable and any("dial" == w.lower() or "call" in w.lower() for w in n.words)), None)
-            if node:
-                shell(f"input tap {node.x} {node.y}"); time.sleep(4)
-                note(f"{when}: the call button:", top(), "|", words(), "| calls:", shell("dumpsys telecom | grep -iE 'mState|state=|DIALING|ACTIVE' | head -3").strip()[:200])
-                shell("input keyevent ENDCALL"); time.sleep(2); shell("input keyevent WAKEUP")
-        shell("input keyevent HOME"); time.sleep(1); back_to_maths()
+        note(f"{when}: {name}: {top()} | tasks before: {tasks} |", words()[:14], "|", text)
+    shell("input keyevent HOME"); time.sleep(1); back_to_maths()
+    shell("input keyevent --longpress POWER"); time.sleep(3)
+    menu = words(); note(f"{when}: power menu:", focus(), menu)
+    node = next((n for n in nodes() if any("emergency" in w.lower() for w in n.words)), None)
+    if node:
+        shell(f"input tap {node.x} {node.y}"); time.sleep(4); note(f"{when}: emergency in the power menu:", top(), "|", words()[:14])
+    shell("input keyevent BACK; input keyevent HOME"); time.sleep(1)
 
 
-try_dialler("as it is")
-for key in ("no_outgoing_calls", "no_sms"): note("rule", key, hook("rule", f"--es key {key}"), key in shell("dumpsys user"))
-try_dialler("with the rules")
-shell("am start -a android.intent.action.DIAL -d tel:112"); time.sleep(3)
-node = next((n for n in nodes() if n.clickable and any("dial" == w.lower() or "call" in w.lower() for w in n.words)), None)
-if node: shell(f"input tap {node.x} {node.y}"); time.sleep(4)
-note("112 with the rules:", bool(node), top(), "|", words(), "|", shell("dumpsys telecom | grep -iE 'emergency|DIALING|ACTIVE' | head -4").strip()[:300])
-shell("input keyevent ENDCALL"); time.sleep(2); shell("input keyevent WAKEUP; input keyevent HOME"); time.sleep(1); back_to_maths()
+for key in ("no_outgoing_calls", "no_sms"): hook("rule", f"--es key {key}")
+hook("features", f"--es package {MATHS} --ei flags {WITHOUT}"); time.sleep(2)
+note("in the kiosk without the flag:", state().get("lock_task"), top())
+attempts("without the flag")
+hook("features", f"--es package {MATHS} --ei flags {WITHOUT | 32}"); time.sleep(2)
+attempts("with the flag")
 
-WITHOUT = 1 | 4 | 16  # SYSTEM_INFO, HOME, GLOBAL_ACTIONS: the kiosk without KEYGUARD
-def keyguard(): return re.findall(r"(?:isKeyguardShowing|mKeyguardShowing|KeyguardShowing)=(\w+)", shell("dumpsys activity activities; dumpsys window"))[:3]
-note("lock screen before:", keyguard(), "features", hook("features", f"--es package {MATHS} --ei flags {WITHOUT}")); time.sleep(2)
-note("still in the kiosk:", state().get("lock_task"), top())
-try_dialler("without the lock screen flag")
-shell("input keyevent SLEEP"); time.sleep(3); shell("input keyevent WAKEUP"); time.sleep(3)
-note("screen off and on:", top(), "lock screen", keyguard(), "kiosk", state().get("lock_task"))
-hook("features", f"--es package {MATHS} --ei flags {WITHOUT | 32}"); time.sleep(2); note("flag back:", top(), keyguard())
 
-back_to_maths()
+def files(): return shell("find /sdcard/ -iname '*screenshot*' -type f 2>/dev/null").split()
+
+
+shell("input keyevent HOME"); time.sleep(1); back_to_maths()
+note("screenshots before:", files())
 shell("input keyevent SYSRQ"); time.sleep(1.5)
-note("screenshot: on the screen", words()); shot("phone-screenshot")
-for word in ("Edit", "Share", "Edit screenshot", "Share screenshot"):
-    node = next((n for n in nodes() if word in n.words), None)
-    if not node: continue
-    shell(f"input tap {node.x} {node.y}"); time.sleep(4); note(f"screenshot: {word} leads to", top(), "| focus", focus(), "|", words()[:12]); break
-note("screenshot files:", shell("find /sdcard -iname '*screenshot*' 2>/dev/null").split())
-hook("reset"); time.sleep(5); note("reset", until(reset_done, 120)); note("screenshot files after the reset:", shell("find /sdcard -iname '*screenshot*.png' 2>/dev/null").split())
+picture = next((n for n in nodes() if any("screenshot" in w.lower() for w in n.words) and not any(k in " ".join(n.words) for k in ("Edit", "Share", "Dismiss"))), None)
+note("on the screen:", words())
+for name in ("Share", "Edit"):
+    node = next((n for n in nodes() if any(w.startswith(name) for w in n.words)), None)
+    if node:
+        shell(f"input tap {node.x} {node.y}"); time.sleep(4); note(f"{name} leads to", top(), "| focus", focus(), "|", words()[:12])
+    shell("input keyevent BACK; input keyevent HOME"); time.sleep(1); back_to_maths(); shell("input keyevent SYSRQ"); time.sleep(1.5)
+time.sleep(5); note("screenshots after:", files())
+hook("reset"); time.sleep(5); note("reset", until(reset_done, 120)); note("screenshots after the reset:", files())
 note("complete")
 os._exit(0)
