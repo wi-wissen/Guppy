@@ -83,11 +83,6 @@ Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzel
 - `android.json` nennt jede App mit Paketname, Quelle und Signatur (SHA-256 des Zertifikats).
 - Quellen sind F-Droid, eine feste Adresse des Herstellers oder der Schulserver.
 - Installation und Updates laufen still. Eine APK mit anderer Signatur wird abgelehnt.
-- Eine APK für andere Prozessoren wird abgelehnt.
-- `settings` gibt einer App die Einstellungen vor, die sie sich zentral vorgeben lässt.
-- Die Lesezeichen aus `desktop.json` stehen auch in Brave und Chrome, im Ordner „Schule“, und überstehen das Zurücksetzen. `ManagedBookmarks` in den `settings` hat Vorrang.
-- Empfohlener Browser ist Brave: Er folgt denselben Richtlinien wie Chrome, blockt Werbung und kommt ohne Google-Konto von einer festen Adresse. Nach jedem Zurücksetzen zeigt er ein bis zwei Begrüßungsseiten zum Wegtippen; eine Einstellung dagegen gibt es nicht.
-- Der erste unterstützte Browser der App-Liste (Brave oder Chrome) öffnet alle Links. Sobald er installiert ist, sind auf Schülertablets alle Browser ausgeblendet, die weder in der App-Liste noch im Kiosk stehen. Lehrertablets behalten alle.
 - Updates starten nach dem Hochfahren mit zufälliger Wartezeit, damit nicht alle Tablets zugleich laden.
 
 ### Verwaltung am Gerät
@@ -117,8 +112,7 @@ Die App liest die vorhandenen Dateien von Goldfish OS. Neu ist nur `android.json
     {
       "package": "org.example.app",
       "source": "https://downloads.example.org/app.apk",
-      "signer": "SHA-256 des Zertifikats",
-      "settings": { "IncognitoModeAvailability": 1 }
+      "signer": "SHA-256 des Zertifikats"
     }
   ],
   "kiosk": { "enabled": false, "packages": [] },
@@ -225,7 +219,7 @@ Neu sind zwei Befehle: `{"cmd": "reset"}` und `{"cmd": "kiosk", "packages": ["�
 | Kachel, Ansehen, Steuern | ja | ja | siehe oben |
 | Bildschirm sperren | ja | ja | Sperrseite im Lock Task Mode |
 | Internet sperren | ja | ja | lokaler VPN-Dienst, Schulnetz bleibt erreichbar |
-| Webfilter | ja | ja | Richtlinien `URLBlocklist` und `URLAllowlist` in Chrome und Brave, kein Inkognito; andere Browser pausieren. Danach gelten wieder genau die `settings` der Schule |
+| Webfilter | ja | ja | Chrome-Richtlinien `URLBlocklist` und `URLAllowlist`, kein Inkognito |
 | Netzlaufwerke sperren | ja | ja | „Meine Dateien“ trennt und verweigert die Anmeldung |
 | LocalSend sperren | ja | ja | App wird ausgesetzt |
 | USB-Speicher und Mediengeräte sperren | ja | ja | `DISALLOW_MOUNT_PHYSICAL_MEDIA`, `DISALLOW_USB_FILE_TRANSFER` |
@@ -252,6 +246,7 @@ Die Anmeldung verbindet Laufwerke in der laufenden Gastsitzung. Das Konto auf de
 - **In den Apps:** Ein `DocumentsProvider` zeigt jedes Laufwerk im Dateidialog von Android, zum Öffnen und Speichern. Für Apps ohne diesen Dialog gibt es „In Meine Dateien speichern“ im Teilen-Menü.
 - **Passwort:** bleibt nur im Arbeitsspeicher und wird nach einem Fehler nicht an weiteren Laufwerken probiert.
 - **Abmelden:** wartet laufende Übertragungen ab, trennt die Laufwerke und bietet das Zurücksetzen des Tablets an. Ein Neustart meldet immer ab.
+- **Noch nicht gespeichert:** Startbildschirm und „Meine Dateien“ zeigen Dateien, die noch unterwegs sind oder die das Laufwerk nicht angenommen hat, mit Name und „Erneut versuchen“. Sie bleiben bis zum Abmelden erhalten. Vor jedem Zurücksetzen versucht das Tablet es hinter der Abdeckung noch höchstens 30 Sekunden. Geht etwas verloren, sagt es der nächste Startbildschirm ohne Namen.
 - **Darstellung:** Hell oder dunkel und Hintergrundbild kommen aus `.goldfish.json` im persönlichen Laufwerk, mit denselben Prüfregeln wie in Goldfish OS.
 
 ## Desktop-Modus

@@ -20,17 +20,8 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 
-/**
- * An installed app or an APK file. [signers] are SHA-256 hashes of the certificates, lower case. [abis] are the
- * processor types a file has code for; empty: it runs on every one, or it is not known.
- */
-data class PackageFacts(
-    val packageName: String,
-    val versionCode: Long,
-    val versionName: String,
-    val signers: Set<String>,
-    val abis: Set<String> = emptySet(),
-)
+/** An installed app or an APK file. [signers] are SHA-256 hashes of the certificates, lower case. */
+data class PackageFacts(val packageName: String, val versionCode: Long, val versionName: String, val signers: Set<String>)
 
 /** What the updater needs from Android, replaceable in tests. */
 interface Packages {
@@ -59,7 +50,7 @@ class AndroidPackages(private val context: Context, private val policies: Policy
     @SuppressLint("PackageManagerGetSignatures") // both are read, and Android checks again itself
     override fun inspect(apk: File): PackageFacts? = manager
         .getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES)
-        ?.facts()?.takeIf { it.signers.isNotEmpty() }?.copy(abis = ApkContents.abis(apk))
+        ?.facts()?.takeIf { it.signers.isNotEmpty() }
 
     @Suppress("DEPRECATION")
     private fun PackageInfo.facts(): PackageFacts {

@@ -1,35 +1,141 @@
-name: Android 17, does it stay up
-on:
+name: Android 17
+'on':
   push:
-    branches: [claude/web-tmp-starts]
+    branches:
+    - claude/web-tmp-starts
 permissions:
   contents: read
+defaults:
+  run:
+    shell: bash
 jobs:
+  app:
+    name: App for the emulators
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+      with:
+        distribution: temurin
+        java-version: '21'
+    - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+      with:
+        cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
+    - name: Build the app twice
+      working-directory: android
+      run: 'mkdir -p "$RUNNER_TEMP/apk"
+
+        ./gradlew :app:assembleE2e -PguppyVersionCode=1 -PguppyVersionName=0.1.0-e2e.1
+
+        cp app/build/outputs/apk/e2e/app-e2e.apk "$RUNNER_TEMP/apk/guppy.apk"
+
+        ./gradlew :app:assembleE2e -PguppyVersionCode=2 -PguppyVersionName=0.1.0-e2e.2
+
+        cp app/build/outputs/apk/e2e/app-e2e.apk "$RUNNER_TEMP/apk/guppy-next.apk"
+
+        '
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: apk-e2e
+        path: ${{ runner.temp }}/apk
+        retention-days: 7
   boot:
-    name: ${{ matrix.image }} ${{ matrix.ram }} ${{ matrix.gpu }}
+    name: Google image without the faulty feature
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include:
-          - { image: "android-37.0;default", ram: 4096, gpu: swiftshader_indirect }
-          - { image: "android-37.0;google_atd", ram: 4096, gpu: swiftshader_indirect }
-          - { image: "android-37.0;google_apis", ram: 6144, gpu: swangle }
-          - { image: "android-37.0;google_apis", ram: 8192, gpu: swiftshader_indirect }
-          - { image: "android-37.2;google_apis", ram: 8192, gpu: swiftshader_indirect }
-          - { image: "android-37.1;google_apis_ps16k", ram: 6144, gpu: swiftshader_indirect }
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - run: ./tmp/a17_boot.sh "system-images;$IMAGE;x86_64" "$RAM" "$GPU"
-        env:
-          IMAGE: ${{ matrix.image }}
-          RAM: ${{ matrix.ram }}
-          GPU: ${{ matrix.gpu }}
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - run: 'echo ''KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+
+        sudo udevadm control --reload-rules
+
+        sudo udevadm trigger --name-match=kvm
+
+        '
+    - run: ./tmp/a17_boot.sh 'system-images;android-37.0;google_apis;x86_64' 4096 swiftshader_indirect '-feature -ReadColorBufferDma'
+  emulator:
+    name: App on Android 17
+    needs:
+    - app
+    - boot
+    if: ${{ !cancelled() && needs.app.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      matrix:
+        api:
+        - '37.0'
+        try:
+        - 1
+    env:
+      GUPPY_API: '37'
+      GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
+      GUPPY_APK_NEXT: ${{ github.workspace }}/apk/guppy-next.apk
+      GUPPY_OUT: ${{ github.workspace }}/e2e-out
+      GOLDFISH_OS: ${{ github.workspace }}/goldfish-os
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+        repository: wi-wissen/goldfish-os
+        ref: 89ac67ef43b5bfb50172923366dcccdbea574e5e
+        path: goldfish-os
+        sparse-checkout: 'server
+
+          classroom
+
+          system/usr/lib/goldfish
+
+          '
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: apk-e2e
+        path: apk
+    - name: Install Samba for the drives of the school server
+      run: 'sudo apt-get update -q
+
+        sudo apt-get install -qy samba
+
+        sudo systemctl stop smbd nmbd || true
+
+        '
+    - name: Allow KVM
+      run: "echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' |\n  sudo tee /etc/udev/rules.d/99-kvm4all.rules\nsudo udevadm control --reload-rules\nsudo udevadm trigger --name-match=kvm\nmkdir -p \"$GUPPY_OUT\"\n"
+    - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+      with:
+        api-level: ${{ matrix.api }}
+        target: default
+        arch: x86_64
+        profile: pixel_tablet
+        cores: 4
+        ram-size: 4096M
+        disk-size: 8G
+        force-avd-creation: true
+        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+        disable-animations: true
+        script: './android/e2e/run.sh || touch "$GUPPY_OUT/failed"
+
+          ./android/e2e/apps.py || touch "$GUPPY_OUT/failed"
+
+          ./android/e2e/qr.sh || touch "$GUPPY_OUT/failed"
+
+          ./android/e2e/school.py || touch "$GUPPY_OUT/failed"
+
+          test ! -e "$GUPPY_OUT/failed"
+
+          '
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: emulator-${{ matrix.api }}-1
+        path: e2e-out
+        if-no-files-found: ignore
+        retention-days: 14

@@ -19,6 +19,15 @@ interface DeviceControl {
     /** An empty list removes the policy. */
     fun setFactoryResetAccounts(accounts: List<String>): FactoryResetProtection
 
+    /** Whether the right really holds at this moment. */
+    fun holds(right: OwnRight): Boolean
+
+    /**
+     * Sets [right] for this app itself. Android lets the device owner do that, but the call is not part of the public
+     * API: a manufacturer or a later version may refuse it, so ask [holds] afterwards.
+     */
+    fun grantOwn(right: OwnRight)
+
     /** From Android 13 on an app needs a permission for that. */
     fun allowOwnNotifications()
 
@@ -91,14 +100,8 @@ interface DeviceControl {
     /** Pauses apps or lets them go on. Returns the installed ones for which Android refused. */
     fun setSuspended(packages: List<String>, suspended: Boolean): List<String>
 
-    /** The managed configuration of an app: Boolean, Int, String or a list of String. Throws if Android does not keep it. */
+    /** The managed configuration of an app: Boolean, Int, String or a list of String. */
     fun setAppPolicy(packageName: String, values: Map<String, Any>)
-
-    /** The app that opens web addresses without a question; null if Android would ask. */
-    fun defaultBrowser(): String?
-
-    /** Hidden apps are as good as not installed, but keep their data. This app and the WebView of Android stay. */
-    fun setHidden(packages: List<String>, hidden: Boolean)
 
     fun setUsbDebugging(active: Boolean)
     fun reboot()

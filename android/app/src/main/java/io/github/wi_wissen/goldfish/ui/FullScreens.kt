@@ -70,9 +70,9 @@ private fun FullScreen(@DrawableRes picture: Int, title: String, text: String, b
 
 /** "Tablet wird vorbereitet", over everything while the tablet is emptied. */
 @Composable
-fun CoverScreen(state: ResetState.Running) {
+fun CoverScreen(state: ResetState.Running, saving: Boolean = false) {
     val text = when (state.step) {
-        ResetStepId.APPS, null -> R.string.cover_apps
+        ResetStepId.APPS, null -> if (saving) R.string.files_signing_out else R.string.cover_apps
         ResetStepId.STORAGE -> R.string.cover_storage
         else -> R.string.cover_settings
     }

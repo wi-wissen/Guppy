@@ -123,8 +123,6 @@ const en = {
     filesHint: "The JSON files of Goldfish OS, a ZIP of its configuration editor, android.json and a wallpaper.",
     editor: "Create files with the configuration editor",
     editorUrl: "https://goldfish-os.de/config/",
-    example: "Example of android.json with LocalSend and Brave",
-    exampleHint: "Brave is a browser that blocks ads and takes settings from Guppy: no private tabs, no AI chat, no wallet, no news. After every reset it greets with one or two pages to tap away. Tablets with a 32-bit processor need BraveMonoarm.apk at the end of the address.",
     remove: (name: string) => `Remove ${name}`,
     fileOk: "in order",
     fileProblems: (count: number) => (count === 1 ? "1 problem" : `${count} problems`),
@@ -288,8 +286,7 @@ const en = {
   qr: {
     title: "Set up with a QR code",
     lead: "One QR code sets up all tablets of a room without a cable. The configuration stays in this browser tab.",
-    limits: "Not possible without a cable: screen pictures and remote control in the classroom. For these, set up over USB.",
-    allFiles: "Every tablet asks for access to all files. The setup does not finish without it: a restart could not delete downloads and photos.",
+    limits: "For screen pictures and remote control in the classroom, someone turns on one switch on every tablet, once. Guppy leads there.",
     playProtect: "Google may block the installation until Guppy is on its list of approved device managers.",
     noRelease: "The QR code needs a released version of Guppy. There is none yet.",
     room: "Room and role",
@@ -311,7 +308,7 @@ const en = {
       "Tap the same place on the first screen six times until the camera opens.",
       "Scan the QR code. The tablet connects to the Wi-Fi and loads Guppy.",
       "Enter setup code and number.",
-      "Tap “Open setting”, allow access to all files and go back.",
+      "Tap “Open”, then choose “Guppy: remote control”, turn on the switch and tap “Allow”.",
     ],
   },
 };

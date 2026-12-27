@@ -2,7 +2,6 @@ package io.github.wi_wissen.goldfish.classroom
 
 import android.os.UserManager
 import android.util.Log
-import io.github.wi_wissen.goldfish.admin.AppSettings
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.store.LocalState
 import kotlinx.coroutines.CoroutineScope
@@ -19,7 +18,6 @@ class Blocks(
     private val control: DeviceControl,
     private val state: LocalState,
     private val bootCount: () -> Int,
-    private val apps: AppSettings,
     private val browsers: () -> List<String>,
     private val ownPackage: String,
     private val scope: CoroutineScope,
@@ -38,14 +36,10 @@ class Blocks(
     fun restore() {
         val saved = state.blocks
         val known = saved?.second.orEmpty().mapNotNull { id -> Block.entries.find { it.id == id } }.toSet()
-        val filter = state.webfilter
-        // The app has ended in the middle of setting or lifting it.
-        if (filter != null && Block.WEBFILTER !in known) runCatching { webfilter(false, null) }
         if (saved == null || saved.first == bootCount()) {
             wanted = known
             // Nothing is claimed about the internet before it is proven.
             current.value = known - Block.INTERNET
-            if (Block.WEBFILTER in known) set(Block.WEBFILTER, true, filter?.let(WebfilterSettings::parse))
             if (Block.INTERNET in known) guardInternet()
             if (Block.STORAGE in known) lookAtStorage()
             return
@@ -145,32 +139,34 @@ class Blocks(
         return control.isRestricted(key)
     }
 
-    /** Some browsers follow the lists. Others know no such rule, so they pause while the filter is on. */
+    /** Chrome follows the lists. Other browsers know no such rule, so they pause while the filter is on. */
     private fun webfilter(on: Boolean, settings: WebfilterSettings?): Boolean {
-        val wanted = if (on) settings ?: WebfilterSettings.DEFAULT else null
-        // Written down before it is set, so that [restore] also finds a filter whose setting broke off.
-        if (wanted != null) state.webfilter = wanted.toJson()
-        if (!on) pauseOthers(false) // first, so that a browser that refuses its settings does not leave the others paused
-        apps.setFilter(wanted?.let(ChromePolicy::of))
-        check(!on || pauseOthers(true)) { "a browser without filter" }
-        if (!on) state.webfilter = null
+        val policy = if (on) ChromePolicy.of(settings ?: WebfilterSettings.DEFAULT) else null
+        control.setAppPolicy(CHROME, policy?.let(::values).orEmpty())
+        val others = browsers().filter { it != CHROME && it != ownPackage }
+        val refused = control.setSuspended(others, on)
+        check(refused.isEmpty() || !on) { "a browser without filter" }
         return on
     }
 
-    private fun pauseOthers(on: Boolean): Boolean =
-        control.setSuspended(browsers().filter { it !in AppSettings.FILTERED && it != ownPackage }, on).isEmpty()
-
-    /** An app has come while the web filter is on. If it is a browser without one, it pauses too. */
-    @Synchronized
-    fun onInstalled() {
-        if (Block.WEBFILTER !in wanted || runCatching { pauseOthers(true) }.getOrDefault(false)) return
-        Log.w("Guppy", "a new browser knows no filter and cannot pause")
-        current.value -= Block.WEBFILTER
+    /** https://chromeenterprise.google/policies/ */
+    private fun values(policy: ChromePolicy): Map<String, Any> = buildMap {
+        put("URLBlocklist", policy.urlBlocklist)
+        put("URLAllowlist", policy.urlAllowlist)
+        // The names before Chrome 86. Without a Google account nobody updates the Chrome a tablet came with.
+        put("URLBlacklist", policy.urlBlocklist)
+        put("URLWhitelist", policy.urlAllowlist)
+        put("IncognitoModeAvailability", policy.incognitoModeAvailability)
+        policy.searchUrl?.let {
+            put("DefaultSearchProviderEnabled", true)
+            put("DefaultSearchProviderSearchURL", it)
+        }
     }
 
     companion object {
         private const val LOOK_MS = 10_000L
         private const val AGAIN_MS = 500L
+        const val CHROME = "com.android.chrome"
         const val LOCALSEND = "org.localsend.localsend_app"
     }
 }

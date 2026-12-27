@@ -4,18 +4,12 @@ import android.content.Context
 import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.github.wi_wissen.goldfish.admin.AppSettings
-import io.github.wi_wissen.goldfish.admin.AppSettings.Companion.BRAVE
-import io.github.wi_wissen.goldfish.admin.AppSettings.Companion.CHROME
 import io.github.wi_wissen.goldfish.classroom.AndroidJpeg
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.InternetProbe
 import io.github.wi_wissen.goldfish.classroom.PublicRoutes
 import io.github.wi_wissen.goldfish.classroom.WebfilterSettings
-import io.github.wi_wissen.goldfish.config.AndroidApp
-import io.github.wi_wissen.goldfish.config.AppSource
-import io.github.wi_wissen.goldfish.config.Bookmark
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import kotlinx.coroutines.CoroutineScope
@@ -40,13 +34,7 @@ class BlocksTest {
     private val state = LocalState(ApplicationProvider.getApplicationContext<Context>())
     private val device = FakeDevice().apply { installed = mutableSetOf(Blocks.LOCALSEND) }
     private var boot = 1
-    private var listed = emptyList<AndroidApp>()
-    private val others = mutableListOf("org.mozilla.firefox")
-    private var pages = emptyList<Bookmark>()
-    private fun settings() = AppSettings(device, state, { listed }, { it in device.installed }) { "School" to pages }
-    private fun blocks(apps: AppSettings = settings()) =
-        Blocks(device, state, { boot }, apps, { listOf(CHROME, BRAVE, "own") + others }, "own", scope)
-    private fun app(name: String, vararg settings: Pair<String, Any>) = AndroidApp(name, AppSource.FDroid, null, mapOf(*settings))
+    private fun blocks() = Blocks(device, state, { boot }, { listOf(Blocks.CHROME, "org.mozilla.firefox", "own") }, "own", scope)
     private val scope = CoroutineScope(Dispatchers.Default)
 
     @After fun stop() = scope.cancel()
@@ -87,136 +75,22 @@ class BlocksTest {
         assertTrue(device.internetBlocked)
         assertEquals(setOf(Blocks.LOCALSEND, "org.mozilla.firefox"), device.suspended)
         assertTrue(UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA in device.restrictions && UserManager.DISALLOW_USB_FILE_TRANSFER in device.restrictions)
-        assertEquals(1, device.appPolicies.getValue(CHROME)["IncognitoModeAvailability"])
+        assertEquals(1, device.appPolicies.getValue(Blocks.CHROME)["IncognitoModeAvailability"])
         Block.entries.forEach { assertFalse(it.id, blocks.set(it, false, null)) }
         assertTrue(blocks.active.value.isEmpty() && device.suspended.isEmpty() && device.restrictions.isEmpty())
         assertFalse(device.internetBlocked)
-        assertTrue(device.appPolicies.getValue(CHROME).isEmpty())
+        assertTrue(device.appPolicies.getValue(Blocks.CHROME).isEmpty())
     }
 
     @Test
     fun `the web filter hands its lists to Chrome`() {
         val settings = WebfilterSettings(WebfilterSettings.Mode.ALLOW, emptySet(), emptyList(), listOf("example.org"))
         assertTrue(blocks().set(Block.WEBFILTER, true, settings))
-        val policy = device.appPolicies.getValue(CHROME)
+        val policy = device.appPolicies.getValue(Blocks.CHROME)
         assertEquals(listOf("*"), policy["URLBlocklist"])
         assertTrue(policy["URLAllowlist"].toString().contains("example.org"))
         assertEquals("a Chrome before 86 knows only the old names", policy["URLBlocklist"], policy["URLBlacklist"])
         assertEquals(policy["URLAllowlist"], policy["URLWhitelist"])
-    }
-
-    @Test
-    fun `the web filter lies on top of the school's settings and leads back to them`() {
-        val school = arrayOf(
-            "BraveWalletDisabled" to true, "IncognitoModeAvailability" to 0,
-            "URLBlocklist" to listOf("chrome://flags"), "URLAllowlist" to listOf("https://www.example.org/a", "example.net"),
-        )
-        listed = listOf(app(BRAVE, *school), app("org.example.app", "x" to "y"))
-        val apps = settings().apply { apply() }
-        val before = device.appPolicies.toMap()
-        assertEquals(mapOf(*school), before[BRAVE])
-        val blocks = blocks(apps)
-        assertTrue(blocks.set(Block.WEBFILTER, true, WebfilterSettings(WebfilterSettings.Mode.BLOCK, emptySet(), listOf("example.org"), emptyList())))
-        assertEquals("Brave follows the filter and does not pause", setOf("org.mozilla.firefox"), device.suspended)
-        val during = device.appPolicies.getValue(BRAVE)
-        assertEquals(listOf("example.org", "chrome://flags"), during["URLBlocklist"])
-        assertEquals("no way around the filter", listOf("example.net"), during["URLAllowlist"])
-        assertEquals(listOf(true, 1), listOf(during["BraveWalletDisabled"], during["IncognitoModeAvailability"]))
-        assertEquals(listOf("example.org"), device.appPolicies.getValue(CHROME)["URLBlocklist"])
-
-        apps.apply()
-        assertEquals("a new configuration does not end the filter", during, device.appPolicies[BRAVE])
-        assertTrue(blocks.set(Block.WEBFILTER, true, WebfilterSettings(WebfilterSettings.Mode.ALLOW, emptySet(), emptyList(), listOf("example.com"))))
-        assertEquals("only what the teacher allows", listOf("example.com"), device.appPolicies.getValue(BRAVE)["URLAllowlist"])
-        assertFalse(blocks.set(Block.WEBFILTER, false, null))
-        assertEquals(before, device.appPolicies)
-        assertTrue(device.suspended.isEmpty())
-    }
-
-    @Test
-    fun `a browser that comes while the web filter is on pauses too`() {
-        val blocks = blocks()
-        others += "org.example.browser"
-        blocks.onInstalled()
-        assertTrue("without a filter nothing pauses", device.suspended.isEmpty())
-        others -= "org.example.browser"
-        assertTrue(blocks.set(Block.WEBFILTER, true, null))
-        others += "org.example.browser"
-        blocks.onInstalled()
-        assertEquals(others.toSet(), device.suspended)
-        assertTrue(Block.WEBFILTER in blocks.active.value)
-        others += "org.example.stubborn"
-        device.notSuspendable += "org.example.stubborn"
-        blocks.onInstalled()
-        assertFalse("not claimed any more", Block.WEBFILTER in blocks.active.value)
-    }
-
-    @Test
-    fun `a browser that is not installed does not stop the web filter`() {
-        device.refusesPolicy += BRAVE
-        assertTrue(blocks().set(Block.WEBFILTER, true, null))
-        device.installed += BRAVE
-        assertFalse(blocks().set(Block.WEBFILTER, true, null))
-        assertTrue(device.appPolicies.getValue(CHROME).isEmpty() && device.suspended.isEmpty())
-    }
-
-    @Test
-    fun `the web filter survives a crash of the app and ends with the restart`() {
-        listed = listOf(app(BRAVE, "BraveWalletDisabled" to true))
-        settings().apply()
-        val before = device.appPolicies.toMap()
-        blocks().set(Block.WEBFILTER, true, WebfilterSettings(WebfilterSettings.Mode.BLOCK, emptySet(), listOf("example.org"), emptyList()))
-        val during = device.appPolicies.toMap()
-        var apps = settings()
-        blocks(apps).restore()
-        apps.apply()
-        assertEquals(during, device.appPolicies)
-        boot++
-        apps = settings()
-        blocks(apps).restore()
-        apps.apply()
-        assertEquals(before, device.appPolicies)
-        assertTrue(device.suspended.isEmpty())
-
-        // It ended while it was setting the filter: nobody was told that it is in force.
-        device.suspended += "org.mozilla.firefox"
-        state.webfilter = WebfilterSettings.DEFAULT.toJson()
-        blocks().restore()
-        assertTrue(device.suspended.isEmpty())
-        assertNull(state.webfilter)
-    }
-
-    @Test
-    fun `the browsers have the bookmarks of the school, its own setting wins`() {
-        pages = listOf(Bookmark("Schule \"A\"", "https://example.org/a?b=c"), Bookmark("Intern", "http://server"))
-        listed = listOf(app(BRAVE, "BraveWalletDisabled" to true))
-        settings().apply()
-        val text = """[{"toplevel_name":"School"},{"name":"Schule \"A\"","url":"https://example.org/a?b=c"},{"name":"Intern","url":"http://server"}]"""
-        assertEquals(mapOf("ManagedBookmarks" to text.replace("/", "\\/"), "BraveWalletDisabled" to true), device.appPolicies[BRAVE])
-        assertEquals("also in a Chrome that is not listed", setOf("ManagedBookmarks"), device.appPolicies.getValue(CHROME).keys)
-        val blocks = blocks()
-        blocks.set(Block.WEBFILTER, true, null)
-        assertTrue("ManagedBookmarks" in device.appPolicies.getValue(CHROME) && "URLBlocklist" in device.appPolicies.getValue(CHROME))
-        blocks.set(Block.WEBFILTER, false, null)
-        assertEquals(setOf("ManagedBookmarks"), device.appPolicies.getValue(CHROME).keys)
-
-        listed = listOf(app(BRAVE, "ManagedBookmarks" to "[]"))
-        settings().apply()
-        assertEquals("[]", device.appPolicies.getValue(BRAVE)["ManagedBookmarks"])
-        pages = emptyList()
-        listed = emptyList()
-        settings().apply()
-        assertTrue(device.appPolicies.getValue(CHROME).isEmpty() && device.appPolicies.getValue(BRAVE).isEmpty())
-    }
-
-    @Test
-    fun `apps that are no longer listed lose their settings`() {
-        listed = listOf(app("org.example.app", "x" to 1))
-        settings().apply()
-        listed = emptyList()
-        settings().apply()
-        assertTrue(device.appPolicies.getValue("org.example.app").isEmpty())
-        assertTrue(state.settledApps.isEmpty())
     }
 
     @Test
@@ -228,7 +102,7 @@ class BlocksTest {
         assertFalse(blocks.set(Block.INTERNET, true, null))
         device.notSuspendable += "org.mozilla.firefox"
         assertFalse(blocks.set(Block.WEBFILTER, true, null))
-        assertTrue("and Chrome is free again", device.appPolicies.getValue(CHROME).isEmpty())
+        assertTrue("and Chrome is free again", device.appPolicies.getValue(Blocks.CHROME).isEmpty())
         assertTrue(blocks.active.value.isEmpty())
     }
 

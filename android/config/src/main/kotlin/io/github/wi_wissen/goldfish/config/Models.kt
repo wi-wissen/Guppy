@@ -190,12 +190,7 @@ public data class AndroidApp(
     val source: AppSource,
     /** SHA-256 of the signing certificate, 64 lower-case hex digits; null only for F-Droid. */
     val signer: String?,
-    /** What Android hands to the app as its managed settings: Boolean, Int, String or List<String>. */
-    val settings: Map<String, Any> = emptyMap(),
-) {
-    /** Only the names of the settings: their values may be private to the school. */
-    override fun toString(): String = "AndroidApp($packageName, $source, $signer, settings=${settings.keys})"
-}
+)
 
 public sealed interface AppSource {
     public data object FDroid : AppSource

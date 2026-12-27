@@ -1,10 +1,7 @@
 package io.github.wi_wissen.goldfish.apps
 
-import java.io.File
-import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.zip.ZipFile
 
 /** Reads the names in an APK (a ZIP file) from its end, without loading the whole file. */
 object ApkContents {
@@ -24,13 +21,6 @@ object ApkContents {
             downloads.range(url, end.offset, end.size.toInt())?.bytes ?: return null
         }
         return abisOf(names(directory) ?: return null)
-    }
-
-    /** The same for a file on the tablet. Empty as well where it cannot be read: Android decides then. */
-    fun abis(apk: File): Set<String> = try {
-        ZipFile(apk).use { zip -> abisOf(zip.entries().asSequence().map { it.name }.toList()) }
-    } catch (_: IOException) {
-        emptySet()
     }
 
     fun abisOf(names: List<String>): Set<String> =
