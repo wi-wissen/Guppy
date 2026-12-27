@@ -14,6 +14,9 @@ SECOND = os.environ.get("TRIAL_SECOND")
 if SECOND:
     APPS = [F + it for it in ("gallery", "voicerecorder", "musicplayer", "documents")] + [
         "com.mudlej.mjgallery", "deckers.thibault.aves.libre", "com.dimowner.audiorecorder", "io.github.leonidius20.recorder.lite"]
+if SECOND == "3":
+    APPS = [F + "voicerecorder", F + "musicplayer", F + "gallery", "io.github.acidefluorhydrique.voicememos", "de.singular.recorder", "app.soundtree",
+            "io.github.leonidius20.recorder.lite", "org.oxycblt.auxio", "org.akanework.gramophone", "xyz.mordorx.sicmu", "org.videolan.vlc"]
 MEDIA = "/sdcard/Download"
 ASK = "ermissioncontroller"
 
