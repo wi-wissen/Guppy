@@ -237,7 +237,7 @@ open class HomeActivity : ComponentActivity() {
                 lockMissing = teacher && !graph.control.isScreenLockSet,
                 classroom = graph.teacher.isAvailable,
                 files = graph.files.services.isNotEmpty(),
-                user = graph.files.session.value?.user,
+                user = graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,
                 pinned = if (kiosk != null) apps.size else settings.android.apps.size.coerceIn(3, 8),
                 blocks = graph.blocks.active.value,
                 wallpaper = graph.wallpaper()?.let(::wallpaper),

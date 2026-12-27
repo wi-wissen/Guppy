@@ -40,6 +40,7 @@ import io.github.wi_wissen.goldfish.ui.SignInScreen
 import io.github.wi_wissen.goldfish.ui.SignInState
 import io.github.wi_wissen.goldfish.ui.SignedOutDialog
 import io.github.wi_wissen.goldfish.ui.StillOpenDialog
+import io.github.wi_wissen.goldfish.ui.WithoutDrivesScreen
 import io.github.wi_wissen.goldfish.ui.dateAndTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,6 +79,7 @@ open class FilesActivity : ComponentActivity() {
     @Composable
     private fun Content() {
         val session by graph.files.session.collectAsStateWithLifecycle()
+        val pass by graph.server.teacherPass.collectAsStateWithLifecycle()
         val blocks by graph.blocks.active.collectAsStateWithLifecycle()
         val state by folder.collectAsStateWithLifecycle()
         val current by place.collectAsStateWithLifecycle()
@@ -105,6 +107,13 @@ open class FilesActivity : ComponentActivity() {
                 NewPasswordScreen(busy, problem, { renewing = false; problem = null; graph.files.end() }) { new ->
                     busy = true
                     lifecycleScope.launch { answered(graph.files.setNewPassword(new)) }
+                }
+                return
+            }
+            pass?.takeIf { !busy }?.let { // while busy the drives are still being connected
+                WithoutDrivesScreen(it.user, problem, ::finish) {
+                    problem = null
+                    lifecycleScope.launch { if (graph.files.signOut()) leaving = Leaving.OUT }
                 }
                 return
             }

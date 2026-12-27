@@ -79,6 +79,29 @@ class SignInState(
     val locked: Boolean = false,
 )
 
+/** A teacher whose drives do not answer. The classroom is open, so signing out must stay possible. */
+@Composable
+fun WithoutDrivesScreen(user: String, problem: String?, onClose: () -> Unit, onSignOut: () -> Unit) {
+    Surface(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        ) {
+            Image(painterResource(R.drawable.mark), null, Modifier.size(88.dp))
+            Text(user, style = MaterialTheme.typography.headlineMedium)
+            Text(
+                problem ?: stringResource(R.string.without_drives),
+                Modifier.widthIn(max = 420.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Button(onClose) { Text(stringResource(R.string.without_drives_go_on)) }
+            TextButton(onSignOut) { Text(stringResource(R.string.files_sign_out)) }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SignInScreen(state: SignInState, onLater: () -> Unit, onSignIn: (Int, String, CharArray) -> Unit) {

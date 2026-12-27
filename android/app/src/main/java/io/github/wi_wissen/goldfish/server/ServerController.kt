@@ -36,7 +36,7 @@ data class ServerStatus(
 )
 
 /** The permission of a signed-in teacher: a key made for this session and its certificate until midnight. */
-class TeacherPass(val key: DeviceKey, val certificate: TeacherCertificate)
+class TeacherPass(val user: String, val key: DeviceKey, val certificate: TeacherCertificate)
 
 /**
  * The optional school server. Without `server.json` and without a pairing by hand nothing here runs, and a server
@@ -147,7 +147,7 @@ class ServerController(private val context: Context, private val graph: AppGraph
         try {
             val key = DeviceKey.generate()
             val certificate = opened.teacherCertificate(key.publicKeyLine) ?: return
-            teacher.value = TeacherPass(key, certificate)
+            teacher.value = TeacherPass(opened.person.username, key, certificate)
             ending = graph.scope.launch {
                 while (Instant.now() < certificate.validUntil) {
                     delay(Duration.between(Instant.now(), certificate.validUntil).toMillis().coerceIn(1, 60_000))
