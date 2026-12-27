@@ -99,7 +99,7 @@ class SettingsGuardTest {
         assertFalse("another app with the same title", pages.isPage("Default apps") { "org.example" })
         assertFalse(pages.isPage(null) { null })
         assertEquals("the admin is told what stays open", listOf("app_permissions"), pages.missing(36))
-        assertEquals(listOf("default_apps", "app_permissions", "safety_center_dashboard_page_title"), PermissionPages { null }.missing(36))
-        assertEquals("Android 11 has no such page", listOf("default_apps", "app_permissions"), PermissionPages { null }.missing(30))
+        assertEquals(listOf("default_apps", "app_permissions", "safety_center_dashboard_page_title"), PermissionPages({ null }).missing(36))
+        assertEquals("Android 11 has no such page", listOf("default_apps", "app_permissions"), PermissionPages({ null }).missing(30))
     }
 }
