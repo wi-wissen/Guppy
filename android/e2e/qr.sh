@@ -55,7 +55,9 @@ sys.exit(1)' "$1"
 }
 shows() { find_ "$1" >/dev/null; }
 # uiautomator gives up when the screen does not come to rest, so ask more than once.
-tap() { local at; at=$(find_ "$1" || { sleep 2; find_ "$1"; } || { sleep 4; find_ "$1"; }) || { bad "\"$1\" is on the screen" "$(top)"; return 1; }; sh_ input tap "$at"; sleep 1; }
+# After a failure: what uiautomator says and sees.
+on_screen() { sh_ "uiautomator dump /sdcard/ui.xml; grep -oE '(text|content-desc)=\"[^\"]+\"' /sdcard/ui.xml | head -30; dumpsys input_method | grep -m1 mInputShown" | sed "s/^/      | /" | cut -c1-200; }
+tap() { local at; at=$(find_ "$1" || { sleep 2; find_ "$1"; } || { sleep 4; find_ "$1"; }) || { bad "\"$1\" is on the screen" "$(top)"; on_screen; return 1; }; sh_ input tap "$at"; sleep 1; }
 finish_logs() {
     timeout 60 adb logcat -d > "$OUT/logcat-qr.txt" 2>/dev/null
     printf '\nQR setup: %d checks passed, %d failed\n' "$passed" "$failed" | tee "$OUT/summary-qr.txt"

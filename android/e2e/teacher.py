@@ -103,7 +103,16 @@ print("      " + shell("locksettings set-pin 2580").strip())
 time.sleep(3)
 shell("input keyevent HOME")
 
+
+def networks():
+    return shell("ip -4 -o addr show; dumpsys connectivity | grep -m1 'Active default network'; dumpsys connectivity | grep -o 'NetworkAgentInfo.*state: [^ ]*' | cut -c1-200; "
+                 f"logcat -d -v time --pid=$(pidof {APP}) | grep -iE 'mdns|classroom|r900' | tail -30")
+
+
 say("Find the device")
+# The emulator's own Wi-Fi uses the same addresses, and nobody is there: which one Android takes would be chance.
+shell("svc wifi disable")
+check("only one network has these addresses", until(lambda: "wlan0" not in shell("ip -4 -o addr show"), 20), networks())
 check("the tablet is in the network of the device", until(own_address, 30), shell("ip -4 -o addr show"))
 if not tap("Classroom"):
     shot("teacher-no-classroom")
@@ -112,7 +121,7 @@ if not tap("Classroom"):
 
 if not check("the device has a tile", sees("r900-07", seconds=40), said()):
     shot("teacher-no-tile")
-    print(shell(f"logcat -d -v time --pid=$(pidof {APP}) | grep -iE 'mdns|classroom' | tail -40"))
+    print(networks())
     end()
 
 
@@ -131,7 +140,11 @@ def tile_shows(test):
     return bool(edges) and test(quarters(*edges))
 
 
-check("with the picture of its screen", until(lambda: tile_shows(is_device), 30), (tile(), said(), log_of_device()))
+if not check("with the picture of its screen", until(lambda: tile_shows(is_device), 30), (tile(), said(), log_of_device())):
+    print(networks())
+    if find("Not reachable"):  # nothing below can work
+        shot("teacher-not-reachable")
+        end()
 shot("teacher-2-overview")
 
 say("The whole room")
