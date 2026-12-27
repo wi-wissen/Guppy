@@ -2,16 +2,19 @@ package io.github.wi_wissen.goldfish.capture
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
+import android.hardware.display.DisplayManager
+import android.util.Log
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.Frame
+import io.github.wi_wissen.goldfish.desktop.monitors
 import io.github.wi_wissen.goldfish.graph
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
 
 /**
  * Remote control, single pictures of the screen, and the note "Fernansicht aktiv" above every app. It asks for
@@ -30,6 +33,24 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
+    /** The display somebody is working on: the one with the window in use. */
+    fun displayInUse(): Int {
+        val all = windowsOnAllDisplays
+        for (at in 0 until all.size()) {
+            if (all.valueAt(at).any { it.isFocused }) return all.keyAt(at)
+        }
+        return Display.DEFAULT_DISPLAY
+    }
+
+    /** Connected monitors on which something else than this overlay is open, so they do not just repeat the tablet. */
+    fun monitorsWithWindows(): Map<Int, Display> {
+        val monitors = getSystemService(DisplayManager::class.java).monitors()
+        if (monitors.isEmpty()) return emptyMap()
+        val all = windowsOnAllDisplays
+        return monitors.associateBy { it.displayId }
+            .filterKeys { id -> all.get(id).orEmpty().any { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY } }
+    }
+
     /** The package of the window in use, null if Android does not tell. */
     fun appInFront(): String? = rootInActiveWindow?.packageName?.toString()
 
@@ -41,30 +62,39 @@ class GuppyAccessibilityService : AccessibilityService() {
     }
 
     /** One picture of the screen, null if Android refuses. At most one a second. */
-    suspend fun takePicture(): Frame? = suspendCancellableCoroutine { waiting ->
+    suspend fun takePicture(display: Int = Display.DEFAULT_DISPLAY): Frame? = suspendCancellableCoroutine { continuation ->
+        val waiting = Handover(continuation)
         takeScreenshot(
-            Display.DEFAULT_DISPLAY,
+            display,
             { it.run() },
             object : TakeScreenshotCallback {
                 override fun onSuccess(screenshot: ScreenshotResult) {
-                    val frame = screenshot.hardwareBuffer.use { buffer ->
-                        val hardware = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
-                        val bitmap = hardware?.copy(Bitmap.Config.ARGB_8888, false)
-                        hardware?.recycle()
-                        bitmap?.run {
-                            val pixels = IntArray(width * height)
-                            getPixels(pixels, 0, width, 0, 0, width, height)
-                            Frame(pixels, width, height).also { recycle() }
-                        }
-                    }
-                    if (waiting.isActive) waiting.resume(frame)
+                    waiting.give(
+                        try {
+                            screenshot.toFrame()
+                        } catch (_: OutOfMemoryError) {
+                            Log.w("Guppy", "picture skipped: no memory for it")
+                            null
+                        },
+                    )
                 }
 
                 override fun onFailure(errorCode: Int) {
-                    if (waiting.isActive) waiting.resume(null)
+                    waiting.give(null)
                 }
             },
         )
+    }
+
+    private fun ScreenshotResult.toFrame(): Frame? = hardwareBuffer.use { buffer ->
+        val hardware = Bitmap.wrapHardwareBuffer(buffer, colorSpace)
+        val bitmap = hardware?.copy(Bitmap.Config.ARGB_8888, false)
+        hardware?.recycle()
+        bitmap?.run {
+            val pixels = IntArray(width * height)
+            getPixels(pixels, 0, width, 0, 0, width, height)
+            Frame(pixels, width, height).also { recycle() }
+        }
     }
 
     companion object {

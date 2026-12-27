@@ -43,6 +43,8 @@ class AppUpdater(
     private val updateBase: String,
     private val fdroid: FDroid = FDroid(downloads, android.os.Build.SUPPORTED_ABIS.toList()),
     private val random: Random = Random.Default,
+    /** What the school server says for this room; null: device.json decides. */
+    private val channel: () -> String? = { null },
 ) {
     private val progress = MutableStateFlow(UpdateState())
     val status: StateFlow<UpdateState> = progress.asStateFlow()
@@ -65,7 +67,7 @@ class AppUpdater(
             cache.listFiles { file -> file.name.endsWith(".apk") }?.forEach(File::delete)
             settings.android.apps.forEach { app -> guarded(app.packageName) { update(app) } }
             // Last, because Android ends this app when it is replaced.
-            guarded(ownPackage) { updateSelf(if (settings.device.updates == "testing") "testing" else "stable") }
+            guarded(ownPackage) { updateSelf(channel() ?: if (settings.device.updates == "testing") "testing" else "stable") }
         } finally {
             progress.update { it.copy(running = false) }
             single.unlock()

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qr_title">Set up tablet</string>
+    <string name="qr_code_text">Enter the setup code and the number of this tablet. The code is on the page that shows the QR code.</string>
+    <string name="qr_code">Setup code</string>
+    <string name="qr_number_hint">Only letters a–z and digits</string>
+    <string name="qr_next">Continue</string>
+    <string name="qr_wrong_code">This code does not belong to the QR code.</string>
+    <string name="qr_wrong_number">This number does not work. Only letters a–z and digits, not too long.</string>
+    <string name="qr_unreadable">This QR code does not fit this version of Guppy. Create a new one, or set up over USB.</string>
+    <string name="qr_bad_files">The configuration cannot be used:</string>
+    <string name="qr_files_title">Access to all files</string>
+    <string name="qr_files_text">%1$s is almost ready. Guppy needs this access to delete downloads and photos at every restart.</string>
+    <string name="qr_files_how">Turn on the switch on the next page, then go back.</string>
+    <string name="qr_files_open">Open setting</string>
+    <string name="qr_use_usb">Set up over USB instead</string>
+    <string name="qr_ending">One moment …</string>
+</resources>

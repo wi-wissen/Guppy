@@ -24,6 +24,7 @@ class CapturePermissionActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) return
+        if (!graph.capture.isAsking || graph.capture.isRunning) return finish()
         val manager = getSystemService(MediaProjectionManager::class.java)
         request.launch(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
