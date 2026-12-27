@@ -311,6 +311,7 @@
     <string name="server_bad_settings">The settings of the school server are not valid. The tablet keeps its own.</string>
     <string name="school_service">School server</string>
     <string name="sign_in_locked">Too many attempts. Wait %1$s seconds.</string>
+    <string name="signed_in_without_drives">You are signed in and can open the classroom. The drives do not work: %1$s</string>
     <string name="new_password_title">New password</string>
     <string name="new_password_text">This was your first password. Choose one of your own now.</string>
     <string name="new_password_repeat">Repeat</string>

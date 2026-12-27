@@ -10,7 +10,7 @@ APP=io.github.wi_wissen.goldfish
 : "${GUPPY_APK_NEXT:?}"
 OUT=${GUPPY_OUT:-e2e-out}
 mkdir -p "$OUT"
-passed=0 failed=0
+passed=0 failed=0 complete=
 say() { printf '\n== %s\n' "$*"; }
 ok() { passed=$((passed + 1)); printf 'ok    %s\n' "$1"; }
 bad() { failed=$((failed + 1)); printf 'FAIL  %s\n' "$1"; [ -z "${2:-}" ] || printf '      %s\n' "${2:0:600}"; }
@@ -53,6 +53,8 @@ tap() { local at; at=$(find_ "$1") || { bad "\"$1\" is on the screen" "$(top)"; 
 finish_logs() {
     timeout 60 adb logcat -d > "$OUT/logcat-qr.txt" 2>/dev/null
     printf '\nQR setup: %d checks passed, %d failed\n' "$passed" "$failed" | tee "$OUT/summary-qr.txt"
+    [ -n "$complete" ] || echo "FAIL  the test did not get to its end"
+    [ -n "$complete" ] && [ "$failed" -eq 0 ] || exit 1
 }
 trap finish_logs EXIT
 
@@ -110,4 +112,4 @@ has "and deleted a download" "$(sh_ "ls /sdcard/Download/qr.txt")" 'No such file
 if until_ 30 on_top HomeActivity; then ok "start screen in front"; else bad "start screen in front" "$(top)"; fi
 echo "      $(state)"
 sleep 2; shot qr-5-start
-[ "$failed" -eq 0 ]
+complete=yes

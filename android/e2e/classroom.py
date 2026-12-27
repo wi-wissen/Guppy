@@ -191,10 +191,16 @@ def middle_pixel():
     return tuple(data[at:at + 3])
 
 
+last_answer = ""
+
+
 def reaches(address, port):
     # As an ordinary user: the VPN of Android does not apply to root. Any answer counts.
     scheme = "https" if port == 443 else "http"
-    return "yes" in shell(f"su 2000 sh -c 'curl -sk -m 6 -o /dev/null {scheme}://{address}:{port}/ && echo yes' 2>&1")
+    # 3003 is the group "inet", which the change of the user would drop.
+    global last_answer
+    last_answer = shell(f"su 2000,2000,3003 sh -c 'curl -sSk -m 6 -o /dev/null {scheme}://{address}:{port}/ && echo yes' 2>&1")
+    return "yes" in last_answer
 
 
 control = Control()
@@ -217,16 +223,18 @@ check("lock", until(held) and control.becomes("locked", True), control.state)
 control.send(cmd="unlock")
 check("unlock", until(lambda: not inside("locked_page")) and control.becomes("locked", False), control.state)
 
-neighbour = http.server.ThreadingHTTPServer(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler)
+neighbour = http.server.ThreadingHTTPServer(("0.0.0.0", 0), http.server.BaseHTTPRequestHandler)
 threading.Thread(target=neighbour.serve_forever, daemon=True).start()
 NEIGHBOUR = ("10.0.2.2", neighbour.server_port)  # this computer, as the emulator sees it
-check("the school network answers", until(lambda: reaches(*NEIGHBOUR), 20))
+check("the school network answers", until(lambda: reaches(*NEIGHBOUR), 20), last_answer + shell("ip route; ls -l /system/bin/curl"))
 outside = until(lambda: reaches("1.1.1.1", 443), 10)
 print(f"note  the emulator reaches the internet: {outside}")
 control.send(cmd="internet", on=True)
 if check("internet blocked", control.becomes("internet", True), control.state):
     if outside:
         check("no way out", not reaches("1.1.1.1", 443))
+    else:
+        print("note  NOT CHECKED: no way out, because this emulator has no internet")
     check("the school network stays", reaches(*NEIGHBOUR))
 control.send(cmd="internet", on=False)
 check("internet back", control.becomes("internet", False), control.state)
