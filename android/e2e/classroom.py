@@ -553,6 +553,30 @@ if check("the device setup is open", until(lambda: on_top("AdminActivity")), ans
             print("      + " + line.strip()[:200])
 view.process.kill()
 
+
+def recording(on):
+    control.send(cmd="pictures", on=on)
+    return until(lambda: inside("recording") == on, 30)
+
+
+# Somebody is typing when the teacher starts and stops to watch.
+check("nobody records any more", recording(False), control.state)
+shell(f"am start -n {APP}/.E2eFieldActivity")
+if check("the test page is open again", until(lambda: on_top("E2eFieldActivity"))):
+    time.sleep(2)
+    shell(f"input tap {view.width // 2} {int(view.height * 0.18)}")
+    time.sleep(2)
+    shell("input text before")
+    started = recording(True) and control.becomes("picture", "ok")
+    time.sleep(2)
+    shell("input text during")
+    stopped = recording(False)
+    time.sleep(2)
+    shell("input text after; input keyevent ENTER")
+    check("typing goes on while a recording starts and ends", started and stopped and until(lambda: inside("sent") == "beforeduringafter"), (started, stopped, inside("sent")))
+shell("input keyevent HOME")
+check("recording again", recording(True) and control.becomes("picture", "ok"), control.state)
+
 # As a pupil could do in Android's settings.
 shell("settings put secure enabled_accessibility_services ''")
 check("the accessibility service comes back by itself", until(lambda: inside("accessibility"), 20))
@@ -583,6 +607,13 @@ check("and goes away", until(lambda: not inside("locked_page"), 30), control.sta
 
 control.send(cmd="kiosk", packages=[TEST_APP], minutes=5)
 check("kiosk", control.becomes("kiosk", [TEST_APP]) and until(lambda: inside("lock_task") == 1), control.state)
+shell(f"monkey -p {TEST_APP} -c android.intent.category.LAUNCHER 1")
+check("its app is open", until(lambda: on_top(TEST_APP)))
+quiet = recording(False)
+again = recording(True) and control.becomes("picture", "ok")
+time.sleep(2)
+check("it stays in front in the kiosk when a recording starts", quiet and again and on_top(TEST_APP) and inside("lock_task") == 1,
+      (quiet, again, shell("dumpsys activity activities | grep ResumedActivity")))
 control.send(cmd="kiosk", packages=[], minutes=5)
 check("kiosk ended", control.becomes("kiosk", []) and until(lambda: inside("lock_task") == 0), control.state)
 
