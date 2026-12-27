@@ -66,7 +66,8 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
     internal val minimumMs: Long get() = uses.values.minOfOrNull { it.everyMs } ?: 200
 
     @Volatile
-    private var last: Frame? = null
+    internal var last: Frame? = null
+        private set
 
     /** How many pictures Android has sent since the app started, to tell on which side a still picture hangs. */
     @Volatile
@@ -157,9 +158,13 @@ class ScreenCapture(private val context: Context, private val isGranted: () -> B
      */
     private fun closePages() {
         val page = CapturePermissionActivity::class.java.name
-        context.getSystemService(ActivityManager::class.java).appTasks
-            .filter { it.taskInfo?.baseIntent?.component?.className == page }
-            .forEach { it.finishAndRemoveTask() }
+        context.getSystemService(ActivityManager::class.java).appTasks.forEach { task ->
+            try {
+                if (task.taskInfo?.baseIntent?.component?.className == page) task.finishAndRemoveTask()
+            } catch (_: IllegalArgumentException) {
+                // It has closed by itself in this moment, and Android no longer knows it.
+            }
+        }
     }
 
     private fun stop() {
