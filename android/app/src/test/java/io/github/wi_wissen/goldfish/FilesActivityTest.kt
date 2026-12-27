@@ -35,6 +35,7 @@ class FilesActivityTest {
     fun `a class locked at the start gets the sign-in after the lock`() {
         graph.config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.NETDRIVES to DRIVES)
         graph.state.finished = true
+        graph.state.lastResetBoot = graph.bootCount()
         graph.kiosk.setScreenLocked(true)
         graph.newSession.value = true
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
@@ -108,10 +109,41 @@ class FilesActivityTest {
         graph.kiosk.setPermanent(Kiosk(true, listOf(app.packageName, "org.example.geo")))
         shadowOf(Looper.getMainLooper()).idle()
         assertFalse(open.get().isFinishing)
+        graph.kiosk.setAsking(true)
         graph.kiosk.setPermanent(Kiosk(true, listOf("org.example.geo")))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse("somebody has to sign in again", open.get().isFinishing)
+        graph.kiosk.setAsking(false)
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(open.get().isFinishing)
         assertTrue("from the share menu of the allowed app", Robolectric.buildActivity(SaveActivity::class.java, Intent(Intent.ACTION_SEND)).setup().get().isFinishing)
+    }
+
+    @Test
+    fun `after a lost sign-in nobody gets to the apps without signing in`() {
+        graph.config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.NETDRIVES to DRIVES)
+        graph.state.finished = true
+        graph.state.lastResetBoot = graph.bootCount()
+        val service = graph.files.services[0]
+        fun signIn() = kotlinx.coroutines.runBlocking { graph.files.signIn(service, "mia", "right".toCharArray()) }
+        fun wait(what: String, condition: () -> Boolean) {
+            val end = System.nanoTime() + 10_000_000_000
+            while (!condition()) {
+                assertTrue(what, System.nanoTime() < end)
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+                Thread.sleep(10)
+            }
+        }
+        assertEquals(io.github.wi_wissen.goldfish.files.SignInAnswer.Done, signIn())
+        Robolectric.buildActivity(HomeActivity::class.java, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)).setup()
+        graph.blocks.set(io.github.wi_wissen.goldfish.classroom.Block.DRIVES, true, null)
+        wait("signed out by the teacher") { graph.files.cutOff.value }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        assertFalse("the lesson goes on", graph.kiosk.screen.value.asking)
+        graph.blocks.set(io.github.wi_wissen.goldfish.classroom.Block.DRIVES, false, null)
+        wait("then only Guppy itself is open") { graph.kiosk.screen.value.run { asking && pinned } }
+        assertEquals(io.github.wi_wissen.goldfish.files.SignInAnswer.Done, signIn())
+        wait("the same person goes on") { !graph.kiosk.screen.value.pinned }
     }
 
     @Test

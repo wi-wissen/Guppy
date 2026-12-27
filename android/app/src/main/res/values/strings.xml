@@ -273,12 +273,10 @@
     <string name="files_signed_in">Signed in as %1$s</string>
     <string name="files_sign_out">Sign out</string>
     <string name="files_signing_out">Files are still being saved …</string>
+    <string name="files_other_person">Something of another person is still on the device. It is emptied now. Please sign in again afterwards.</string>
     <string name="files_not_out">Not signed out</string>
     <string name="files_not_out_text">Files are still being transferred. “Disconnect anyway” loses unsaved changes.</string>
     <string name="files_force">Disconnect anyway</string>
-    <string name="files_out">Signed out</string>
-    <string name="files_out_text">Reset the device as well? Then nothing of you is left on it.</string>
-    <string name="files_out_keep">Do not reset</string>
     <string name="files_drive">Network drive</string>
     <string name="files_empty">This folder is empty.</string>
     <string name="files_folder_up">Up</string>
@@ -295,6 +293,10 @@
     <string name="files_not_saved">Not saved on the network drive</string>
     <string name="files_lost">Guppy was restarted before everything had reached the drive. Please check your last file.</string>
     <string name="files_again">Try again</string>
+    <string name="files_cut_off">You are no longer signed in.</string>
+    <string name="files_cut_off_text">Sign in again and everything is still there. If you are somebody else, the device is emptied first.</string>
+    <string name="files_cut_off_again">Sign in again</string>
+    <string name="files_cut_off_empty">Empty the device</string>
     <string name="files_lost_before">Files of the last session could not be saved.</string>
     <string name="files_lost_ok">Got it</string>
     <string name="files_not_out_failed">Some files are not on the network drive. “Disconnect anyway” discards them.</string>

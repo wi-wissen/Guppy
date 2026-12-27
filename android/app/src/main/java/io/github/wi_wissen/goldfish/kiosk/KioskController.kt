@@ -26,12 +26,17 @@ data class ScreenRule(
     val showing: Boolean = false,
     /** The reset is running behind its cover. */
     val covered: Boolean = false,
+    /** Somebody lost their sign-in: they sign in again, or the tablet is emptied. Their apps are for nobody else. */
+    val asking: Boolean = false,
 ) {
     /** Android's lock task mode must be on. */
-    val pinned: Boolean get() = kiosk != null || held || covered
+    val pinned: Boolean get() = kiosk != null || shut
 
     /** The home screen shows a page that must not be left. */
     val held: Boolean get() = screenLocked || showing
+
+    /** Nothing but this app may be in front. */
+    val shut: Boolean get() = held || covered || asking
 }
 
 /**
@@ -99,6 +104,16 @@ class KioskController(
     @Synchronized
     fun setCovered(covered: Boolean) = update(rule.value.copy(covered = covered))
 
+    @Synchronized
+    fun setAsking(asking: Boolean) = update(rule.value.copy(asking = asking))
+
+    /** Ends the lock task mode without the page that began it. Android closes the pages it held. */
+    @Synchronized
+    fun release() {
+        control.setLockTask(emptySet(), 0)
+        update(rule.value)
+    }
+
     /**
      * If a kiosk allows a single app, that opens by itself, but only once: not again when the teacher's tablet sends
      * the same apps again, when this app was restarted, and above all not when the app has crashed. Then the pupil
@@ -150,7 +165,7 @@ class KioskController(
         if (next.kiosk != null && next.kiosk != rule.value.kiosk) beforeOpen(next.kiosk)
         val packages = next.kiosk.orEmpty().filterNot(StartPages::isAddress).toSet() + ownPackage +
             if (ownPackage in next.kiosk.orEmpty()) companions() else emptySet()
-        val features = if (next.held || next.covered) HELD_FEATURES else KIOSK_FEATURES
+        val features = if (next.shut) HELD_FEATURES else KIOSK_FEATURES
         try {
             control.setLockTask(packages, features)
         } catch (e: RuntimeException) {

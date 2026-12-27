@@ -85,6 +85,7 @@ fun DesktopScreen(state: StartState, actions: StartActions, menuOpen: Boolean = 
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (state.lost) LostSign(actions.lostSeen, Modifier.widthIn(max = 640.dp))
+                if (state.cutOff) CutOffSign(actions.files, Modifier.widthIn(max = 640.dp))
                 UnsavedSign(state.unsaved, actions.saveAgain, Modifier.widthIn(max = 640.dp))
                 state.bookmarks.take(MAX_BOOKMARKS).forEach { DesktopIcon(it, state.themedIcons) { actions.openPage(it.id) } }
             }

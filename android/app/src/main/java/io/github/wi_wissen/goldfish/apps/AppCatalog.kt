@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish.apps
 
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -103,6 +104,12 @@ class AppCatalog(
     /** Every app that can be a start screen, also only on a monitor. */
     fun homeScreens(): Set<String> = listOf(Intent.CATEGORY_HOME, Intent.CATEGORY_SECONDARY_HOME)
         .flatMap { query(Intent(Intent.ACTION_MAIN).addCategory(it)) }.toSet()
+
+    /** The start screens of the manufacturer. Android's stand-in while it starts is part of the settings. */
+    fun otherHomes(): List<ComponentName> =
+        packages.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_ALL)
+            .map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
+            .filter { it.packageName != context.packageName && it.packageName != settingsPackage() }
 
     private fun hidden(): Set<String> = buildSet {
         addAll(notOffered)

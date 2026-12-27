@@ -284,7 +284,7 @@ class LookTest {
         runBlocking { graph.look.flush(5_000) }
         val again = LookController(app, graph).apply { start() }
         assertEquals("the app may start again", Picture.Collection("reef"), again.current.value.picture)
-        graph.look.forget()
+        graph.look.forgetAll()
         assertEquals(Look(), graph.look.current.value)
         assertNull(graph.state.look)
     }
@@ -383,12 +383,13 @@ class LookTest {
     }
 
     @Test
-    fun `a teacher tablet keeps its choice`() {
+    fun `a teacher tablet is shared too, so its choice ends as well`() {
         graph.config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r204", "number": "00", "role": "teacher"}""")
         graph.look.start()
         graph.look.change { it.with(Accent.PINK) }
         runBlocking { graph.look.flush(5_000) }
-        graph.look.forget()
         assertEquals(Accent.PINK.rgb, graph.look.current.value.seed)
+        graph.look.forgetAll()
+        assertEquals(Look(), graph.look.current.value)
     }
 }

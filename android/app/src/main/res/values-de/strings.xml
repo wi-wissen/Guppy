@@ -272,12 +272,10 @@
     <string name="files_signed_in">Angemeldet als %1$s</string>
     <string name="files_sign_out">Abmelden</string>
     <string name="files_signing_out">Dateien werden noch gespeichert …</string>
+    <string name="files_other_person">Auf dem Gerät ist noch etwas von einer anderen Person. Es wird jetzt geleert. Melde dich danach noch einmal an.</string>
     <string name="files_not_out">Nicht abgemeldet</string>
     <string name="files_not_out_text">Dateien werden noch übertragen. „Trotzdem trennen“ verliert ungespeicherte Änderungen.</string>
     <string name="files_force">Trotzdem trennen</string>
-    <string name="files_out">Abgemeldet</string>
-    <string name="files_out_text">Auch das Gerät zurücksetzen? Dann bleibt nichts von dir darauf.</string>
-    <string name="files_out_keep">Nicht zurücksetzen</string>
     <string name="files_drive">Netzlaufwerk</string>
     <string name="files_empty">Dieser Ordner ist leer.</string>
     <string name="files_folder_up">Nach oben</string>
@@ -294,6 +292,10 @@
     <string name="files_not_saved">Nicht auf dem Netzlaufwerk gespeichert</string>
     <string name="files_lost">Guppy wurde neu gestartet, bevor alles auf dem Laufwerk war. Bitte die letzte Datei prüfen.</string>
     <string name="files_again">Erneut versuchen</string>
+    <string name="files_cut_off">Du bist nicht mehr angemeldet.</string>
+    <string name="files_cut_off_text">Melde dich wieder an, dann ist alles noch da. Bist du jemand anderes, wird das Gerät zuerst geleert.</string>
+    <string name="files_cut_off_again">Wieder anmelden</string>
+    <string name="files_cut_off_empty">Gerät leeren</string>
     <string name="files_lost_before">Dateien der letzten Sitzung konnten nicht gespeichert werden.</string>
     <string name="files_lost_ok">Verstanden</string>
     <string name="files_not_out_failed">Einige Dateien sind nicht auf dem Netzlaufwerk. „Trotzdem trennen“ verwirft sie.</string>

@@ -25,15 +25,13 @@
     <string name="management_reboot_hint">Startet das Tablet jetzt neu.</string>
     <string name="management_remove_hint">Hebt jeden Schutz auf und löscht die Konfiguration samt Schulschlüssel. Danach ist es ein gewöhnliches Tablet.</string>
     <string name="management_remove_ask">Dieses Tablet aus der Verwaltung entfernen?</string>
-    <string name="files_out_text">Auch das Tablet zurücksetzen? Dann bleibt nichts von dir darauf.</string>
     <string name="files_none">Auf diesem Tablet sind keine Netzlaufwerke eingerichtet.</string>
     <string name="desktop_leave">Tablet-Ansicht</string>
     <string name="server_none_hint">Ein Schulserver ist freiwillig. Mit server.json verbindet sich das Tablet von selbst.</string>
     <string name="server_not_paired">Der Schulserver kennt dieses Tablet nicht mehr. Bitte neu verbinden.</string>
     <string name="server_bad_settings">Die Einstellungen des Schulservers sind ungültig. Das Tablet behält seine eigenen.</string>
-    <string name="sign_out_text">Deine Laufwerke werden getrennt. Danach kannst du auch das Tablet zurücksetzen.</string>
+    <string name="sign_out_text">Das Tablet wird danach geleert. Was nur auf dem Tablet liegt, ist dann weg, auch in den Apps.</string>
     <string name="look_lasts_guest">Gilt, bis das Tablet zurückgesetzt wird.</string>
-    <string name="look_lasts_teacher">Bleibt auf diesem Tablet.</string>
     <string name="qr_title">Tablet einrichten</string>
     <string name="qr_code_text">Einrichtungscode und Nummer dieses Tablets eingeben. Der Code steht auf der Seite, die den QR-Code zeigt.</string>
     <string name="qr_name_title">Dieses Tablet heißt %1$s</string>
@@ -47,4 +45,7 @@
     <string name="web_certificate_text">Die Website kann nicht beweisen, dass sie echt ist, und öffnet sich deshalb nicht. Bitte sag der Person Bescheid, die sich um die Tablets kümmert.</string>
     <string name="kiosk_files_gap">Auf diesem Tablet lässt sich die Datei-App nicht anhalten. Apps im Kiosk kommen vielleicht an Dateien.</string>
     <string name="files_tablet">Dateien auf diesem Tablet</string>
+    <string name="files_other_person">Auf dem Tablet ist noch etwas von einer anderen Person. Es wird jetzt geleert. Melde dich danach noch einmal an.</string>
+    <string name="files_cut_off_text">Melde dich wieder an, dann ist alles noch da. Bist du jemand anderes, wird das Tablet zuerst geleert.</string>
+    <string name="files_cut_off_empty">Tablet leeren</string>
 </resources>
