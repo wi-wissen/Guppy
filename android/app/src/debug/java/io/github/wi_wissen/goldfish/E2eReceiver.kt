@@ -104,6 +104,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("lock_task", lockTask)
             .put("failed_logins", graph.state.failedLogins)
             .put("locked_page", graph.kiosk.screen.value.held)
+            .put("new_session", graph.newSession.value)
             .put("recording", graph.capture.isRunning)
             .put("recorded", graph.capture.received)
             .put("sent", E2eFieldActivity.sent)
