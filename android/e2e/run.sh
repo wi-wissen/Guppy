@@ -482,6 +482,7 @@ check "start screen in front" on_top HomeActivity
 
 say "Kiosk"
 do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null
+kiosk_ended() { [ "$(field "$(state)" lock_task)" = 0 ]; }
 kiosk_on() { [ "$(field "$(state)" lock_task)" = 1 ]; }
 check "kiosk is on" until_ 20 kiosk_on
 check "its only app opens by itself" until_ 20 on_top "$VICTIM"
@@ -503,6 +504,11 @@ sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null
 check "the listed app opens" until_ 20 on_top "$VICTIM"
 sh_ input keyevent HOME
 check "home leads to the start screen" until_ 20 on_top HomeActivity
+do_ kiosk_end >/dev/null; until_ 20 kiosk_ended
+# It may also begin while another app is in front, which Android then closes.
+sh_ am start -a android.media.action.STILL_IMAGE_CAMERA >/dev/null; sleep 6
+do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null
+check "its only app opens, also over another app" until_ 25 on_top "$VICTIM"
 do_ kiosk_end >/dev/null
 kiosk_off() { [ "$(field "$(state)" lock_task)" = 0 ]; }
 check "kiosk ended" until_ 20 kiosk_off

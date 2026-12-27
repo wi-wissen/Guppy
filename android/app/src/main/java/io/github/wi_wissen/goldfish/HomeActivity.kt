@@ -172,7 +172,12 @@ open class HomeActivity : ComponentActivity() {
                     if (kiosk == null || only == null) return@collectLatest
                     while (!isPinned()) delay(100) // otherwise the app would run outside of the kiosk
                     delay(300) // this page itself was perhaps just called to the front
-                    if (graph.kiosk.opensByItself(kiosk)) graph.catalog.open(only.packageName, options())
+                    if (!graph.kiosk.opensByItself(kiosk)) return@collectLatest
+                    graph.catalog.open(only.packageName, options())
+                    // Seen once on Android 16: the start got lost while the app from before was closing. This page ends
+                    // the wait as soon as it is covered, so a crash of the app does not come here.
+                    delay(OPENED_MS)
+                    if (hasWindowFocus()) graph.catalog.open(only.packageName, options())
                 }
             }
         }
@@ -414,6 +419,7 @@ open class HomeActivity : ComponentActivity() {
 
     private companion object {
         const val REPAIR_MS = 10_000L
+        const val OPENED_MS = 2_500L
         val NOTHING = MutableStateFlow<ShownPicture?>(null)
     }
 }
