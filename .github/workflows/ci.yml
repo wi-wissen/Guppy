@@ -381,6 +381,7 @@ jobs:
           # adb forwards this port of the classroom. It lies in the range from which Linux takes ports for connections.
           sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=47100
           mkdir -p "$GUPPY_OUT"
+      - run: scripts/load-system-image.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -445,6 +446,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           mkdir -p "$GUPPY_OUT"
+      - run: scripts/load-system-image.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -502,6 +504,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq avahi-daemon avahi-utils dnsmasq-base
           android/e2e/network.sh
+      - run: scripts/load-system-image.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -567,6 +570,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq avahi-daemon dbus dnsmasq-base openssh-server python3-gi python3-pil
           android/e2e/${{ matrix.test == 'teacher' && 'network' || matrix.test }}.sh
+      - run: scripts/load-system-image.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -624,6 +628,7 @@ jobs:
           # adb forwards this port of the classroom. It lies in the range from which Linux takes ports for connections.
           sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=47100
           mkdir -p "$GUPPY_OUT"
+      - run: scripts/load-system-image.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -710,6 +715,7 @@ jobs:
             sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - run: scripts/load-system-image.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -772,6 +778,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           mkdir -p "$GUPPY_OUT"
+      - run: scripts/load-system-image.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
