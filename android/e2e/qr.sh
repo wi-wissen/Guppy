@@ -176,4 +176,6 @@ reconnect locked_since_start 60
 if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
 has "Guppy repaired its rights" "$(field missing_rights)" '^\[\]$'
 helped
+crash=$(sh_ logcat -d -b crash -v brief)
+if grep -q wi_wissen <<<"$crash"; then bad "the app has not crashed"; grep -m1 -B8 -A25 wi_wissen <<<"$crash" | cut -c1-200; else ok "the app has not crashed"; fi
 complete=yes
