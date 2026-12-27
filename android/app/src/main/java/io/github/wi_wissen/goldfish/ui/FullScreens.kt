@@ -38,7 +38,7 @@ import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.reset.ResetStepId
 
 @Composable
-private fun FullScreen(@DrawableRes picture: Int, title: String, text: String, above: @Composable ColumnScope.() -> Unit = {}, below: @Composable ColumnScope.() -> Unit = {}) = AlwaysDark {
+private fun FullScreen(@DrawableRes picture: Int, title: String, text: String?, above: @Composable ColumnScope.() -> Unit = {}, below: @Composable ColumnScope.() -> Unit = {}) = AlwaysDark {
     val colors = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize().background(colors.surface), contentAlignment = Alignment.Center) {
         Column(
@@ -56,13 +56,15 @@ private fun FullScreen(@DrawableRes picture: Int, title: String, text: String, a
                 style = MaterialTheme.typography.headlineLargeEmphasized,
                 textAlign = TextAlign.Center,
             )
-            Text(
-                text,
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                color = colors.onSurfaceVariant,
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
+            if (text != null) {
+                Text(
+                    text,
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                )
+            }
             below()
         }
     }
@@ -94,7 +96,7 @@ fun LockScreen(now: Pair<String, String> = rememberNow()) {
             Text(date, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleLarge)
         }
     }
-    FullScreen(R.drawable.mark_dark, stringResource(R.string.lock_title), stringResource(R.string.lock_text), clock) {
+    FullScreen(R.drawable.mark_dark, stringResource(R.string.lock_title), null, clock) {
         Icon(Icons.Filled.Lock, null, Modifier.padding(top = 8.dp).size(40.dp), tint = MaterialTheme.colorScheme.primary)
     }
 }

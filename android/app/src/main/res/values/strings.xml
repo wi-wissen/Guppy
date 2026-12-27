@@ -14,7 +14,6 @@
     <string name="cover_settings">Restoring settings</string>
     <string name="lock">Lock</string>
     <string name="lock_title">Screen locked</string>
-    <string name="lock_text">Please look to the front.</string>
     <string name="need_title">This tablet is not set up yet</string>
     <string name="need_text">Connect it to a computer over USB and open the Guppy installer in Chrome or Edge.</string>
     <string name="need_waiting">The installer is connected. Please leave the cable plugged in.</string>
