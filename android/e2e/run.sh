@@ -313,6 +313,12 @@ sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 1
 check "afterwards they are closed again" until_ 10 led_back
 sh_ input keyevent HOME; sleep 1
 
+if [ "${GUPPY_TRIAL:-}" = uploads ]; then
+    GUPPY_OUT="$GUPPY_OUT" timeout 900 python3 "$(dirname "$0")/files.py"
+    complete=yes
+    exit
+fi
+
 say "Lock page"
 do_ lock >/dev/null
 locked() { [ "$(field "$(state)" locked_page)" = True ] && on_top HomeActivity; }
