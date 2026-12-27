@@ -252,6 +252,14 @@ class LauncherTest {
     }
 
     @Test
+    fun `the only app of a kiosk stands alone`() {
+        val kiosk = start.copy(kiosk = true, settings = false, files = true, bookmarks = emptyList())
+        live(kiosk.copy(apps = start.apps.take(1)))
+        compose.onNodeWithText("Meine Dateien").assertDoesNotExist()
+        compose.onNodeWithText(start.apps[0].label).assertExists()
+    }
+
+    @Test
     fun `an app grows out of its icon`() {
         live()
         compose.onNodeWithText("VLC").performClick()

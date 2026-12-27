@@ -207,12 +207,12 @@ open class HomeActivity : ComponentActivity() {
                     val look by graph.look.current.collectAsStateWithLifecycle()
                     val backdrop = backdrop(look)
                     val state = shown.state.copy(desktop = desktop.allowed, backdrop = backdrop, themedIcons = look.themedIcons)
+                    // The clock of Android stands on the picture too.
+                    backdrop?.let { SideEffect { darkSystemIcons(it.ink.black) } }
                     if (onMonitor || desktop.active) {
                         val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
                         DesktopScreen(state.copy(controls = controls), actions)
                     } else {
-                        // The clock of Android stands on the picture too.
-                        backdrop?.let { SideEffect { darkSystemIcons(it.ink.black) } }
                         val home by homePressed.collectAsStateWithLifecycle()
                         val top by topTouched.collectAsStateWithLifecycle()
                         val own by graph.settingsGuard.isStatusBarClosed.collectAsStateWithLifecycle()
