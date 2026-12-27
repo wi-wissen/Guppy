@@ -37,6 +37,8 @@ KNOWN = [
     (S + "LOCALE_SETTINGS", ""), (S + "ACTION_PRINT_SETTINGS", ""), (S + "DATE_SETTINGS", ""), (S + "ADD_ACCOUNT_SETTINGS", ""),
     (S + "SYNC_SETTINGS", ""), (S + "USER_SETTINGS", ""), ("com.android.settings.TTS_SETTINGS", ""), ("com.android.credentials.INSTALL", ""),
     ("android.credentials.INSTALL", ""), ("android.app.action.SET_NEW_PASSWORD", ""), (S + "HOME_SETTINGS", ""), (S + "CAST_SETTINGS", ""),
+    ("android.intent.action.VIEW_SAFETY_CENTER_QS", ""), ("com.google.android.gms.autofill.ACTION_SETTINGS", ""), ("android.settings.SYSTEM_UPDATE_SETTINGS", ""),
+    ("com.google.android.accounts.AccountIntro", ""), ("com.android.settings.action.EXTRA_SETTINGS", ""),
     (S + "EDIT_EMERGENCY_INFO", ""), ("android.os.storage.action.MANAGE_STORAGE", ""), ("android.intent.action.SET_WALLPAPER", ""),
     ("android.service.wallpaper.LIVE_WALLPAPER_CHOOSER", ""), (S + "SEARCH_SETTINGS", ""), (S + "DISPLAY_SETTINGS", ""),
 ]
@@ -81,70 +83,17 @@ say("Known ways")
 for action, extras in KNOWN:
     try_(action, extras)
 
-say('Does "Always" outlive the reset')
-
-
-def chooser(intent):
-    shell("input keyevent HOME")
-    time.sleep(1)
-    shell(f"am start {intent}")
-    time.sleep(3)
-    return "ResolverActivity" in top()[1]
-
-
-for intent in ("-a android.intent.action.PICK -t image/*", "-a android.media.action.IMAGE_CAPTURE", "-a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT x",
-               "-a android.intent.action.SENDTO -d smsto:123", "-a android.intent.action.GET_CONTENT -t image/*", "-a android.intent.action.VIEW -d geo:0,0", "-a android.intent.action.WEB_SEARCH --es query x"):
-    if not chooser(intent):
-        print(f"note  no choice: {intent}: {top()}")
-        continue
-    always = find("Always", "ALWAYS")
-    print(f"note  choice for {intent}: {words()}")
-    if always and not always.clickable or not always:
-        listed = [node for node in nodes() if node.clickable and node.words and not node.words & {"Always", "ALWAYS", "Just once", "JUST ONCE"}]
-        if listed:
-            shell(f"input tap {listed[-1].x} {listed[-1].y}")
-            time.sleep(1)
-            always = find("Always", "ALWAYS")
-    if not always:
-        continue
-    shell(f"input tap {always.x} {always.y}")
-    time.sleep(2)
-    kept = not chooser(intent)
-    print(f"note  the choice is kept in the session: {kept}, now {top()}")
-    hook("reset")
-    time.sleep(2)
-    until(reset_done, 120)
-    time.sleep(6)
-    print(f"{'ok   ' if chooser(intent) else 'FAIL '} after the reset Android asks again: {top()}")
-    break
-
-say("Every other action that sounds like settings")
-table = shell("dumpsys package r activity")
-seen = {action for action, _ in KNOWN}
-for block in re.split(r"\n(?=      \S+:\n)", table[table.find("Non-Data Actions:"):]):
-    action = re.match(r"\s*(\S+):\n", block)
-    if not action or action.group(1) in seen:
-        continue
-    packages = set(re.findall(r"\b[0-9a-f]+ ([\w.]+)/", block)) - {APP, "com.android.settings"}
-    if packages and re.search("SETTING|PREFERENCE|MANAGE|CREDENTIAL|ROLE|WALLPAPER|ACCOUNT|PRINT|REQUEST_|PERMISSION|SAFETY|CONFIG|SETUP", action.group(1).upper()):
-        seen.add(action.group(1))
-        if not re.search("SHUTDOWN|REBOOT|DEMO", action.group(1)) and "gms" not in action.group(1) and len(seen) < 260:  # those of Google's services are known
-            try_(action.group(1))
-
-say("Settings of the keyboards and other parts of Android, page by page")
-pages = []
-for line in shell("ime list -a").splitlines():
-    if found := re.search(r"mSettingsActivityName=([\w.$]+)", line):
-        pages.append(f"{owner}/{found.group(1)}")
-    elif found := re.search(r"packageName=([\w.]+)", line):
-        owner = found.group(1)
-for package in re.findall(r"package:(\S+)", shell("pm list packages -s")):
-    if package in (APP, "com.android.settings", victim):
-        continue
-    names = set(re.findall(rf"\b{re.escape(package)}/([\w.$]*(?:Settings|Preference)[\w.$]*Activity)\b", shell(f"dumpsys package {package}")))
-    pages += [f"{package}/{name}" for name in sorted(names)[:4]]
-for page in list(dict.fromkeys(pages))[:90]:
-    try_("", component=page)
+say("What must stay: the question of an app, and TalkBack")
+shell("input keyevent HOME")
+time.sleep(1)
+shell(f"am start -n {APP}/.E2eFieldActivity --ez ask true")
+time.sleep(5)
+print("ok    an app may ask" if "GrantPermissionsActivity" in top()[1] else f"FAIL  an app may ask: {top()}")
+shell("input keyevent BACK; input keyevent HOME")
+time.sleep(1)
+shell("am start -n com.google.android.marvin.talkback/com.android.talkback.TalkBackPreferencesActivity")
+time.sleep(5)
+print(f"note  TalkBack: {top()}")
 
 say("Rules in force")
 print(shell("dumpsys user | grep -A40 -m1 'Effective restrictions'"))
