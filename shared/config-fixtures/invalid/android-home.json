@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "home": {
+    "dock": [
+      "org.example.a",
+      "org.example.a",
+      "anton.app/",
+      "https://anton.app",
+      "https://example-secret:x@anton.app/",
+      7
+    ],
+    "grid": [
+      "org.example.a",
+      "https://ANTON.app:443/",
+      "ftp://anton.app/",
+      { "folder": "Mathe", "items": ["org.example.b", "org.example.a"] },
+      { "folder": " mathe ", "items": [] },
+      { "folder": " ", "items": ["org.example.c", { "folder": "Innen", "items": ["org.example.d"] }] },
+      { "name": "Mathe" },
+      { "folder": "Ein Name, der für ein Icon viel zu lang ist", "items": "org.example.e" },
+      { "folder": "Zwei\nZeilen", "items": ["org.example.b"] },
+      ["org.example.f"]
+    ],
+    "all_apps": "no",
+    "pages": 2
+  }
+}

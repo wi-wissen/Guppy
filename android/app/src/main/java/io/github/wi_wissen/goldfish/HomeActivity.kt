@@ -20,6 +20,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
@@ -30,6 +31,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import io.github.wi_wissen.goldfish.files.Unsaved
+import io.github.wi_wissen.goldfish.files.settled
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.kiosk.isPinned
@@ -153,6 +156,8 @@ open class HomeActivity : ComponentActivity() {
             val reset by graph.reset.status.collectAsStateWithLifecycle()
             val current by page.collectAsStateWithLifecycle()
             val rule by graph.kiosk.screen.collectAsStateWithLifecycle()
+            val unsaved by remember { graph.files.uploads.unsaved.settled() }.collectAsStateWithLifecycle(Unsaved())
+            val lost by graph.files.uploads.lost.collectAsStateWithLifecycle()
             val covered = reset !is ResetState.Idle || rule.held
             LaunchedEffect(covered) { if (covered) hideSystemBars() else showSystemBars() }
             val pupil by graph.pupil.service.collectAsStateWithLifecycle()
@@ -162,7 +167,7 @@ open class HomeActivity : ComponentActivity() {
             SchoolTheme {
                 val shown = current
                 when {
-                    reset is ResetState.Running -> CoverScreen(reset as ResetState.Running)
+                    reset is ResetState.Running -> CoverScreen(reset as ResetState.Running, saving = unsaved.waiting > 0)
                     reset is ResetState.Stuck -> StuckScreen(graph.control::reboot, ::openAdmin)
                     picture != null -> ShownScreen(picture)
                     rule.held -> LockScreen()
@@ -170,7 +175,7 @@ open class HomeActivity : ComponentActivity() {
                     shown is Page.Broken -> BrokenScreen(::openAdmin)
                     shown is Page.Start -> {
                         val desktop by graph.desktop.state.collectAsStateWithLifecycle()
-                        val state = shown.state.copy(desktop = desktop.allowed)
+                        val state = shown.state.copy(desktop = desktop.allowed, unsaved = unsaved, lost = lost)
                         if (onMonitor || desktop.active) DesktopScreen(state, actions) else StartScreen(state, actions)
                     }
                 }
@@ -192,6 +197,8 @@ open class HomeActivity : ComponentActivity() {
         reset = { graph.reset.start() },
         admin = ::openAdmin,
         desktop = { graph.desktop.choose(it) },
+        saveAgain = { graph.files.uploads.retry() },
+        lostSeen = { graph.files.uploads.lostSeen() },
         classroom = { startActivity(Intent(this, TeacherActivity::class.java)) },
         files = { startActivity(Intent(this, FilesActivity::class.java)) },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
