@@ -3,9 +3,12 @@ package io.github.wi_wissen.goldfish
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.wi_wissen.goldfish.capture.CapturePermissionActivity
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.config.ConfigFile
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,7 +52,7 @@ class TeacherTest {
 
     @Test
     fun `a colleague who stops watching does not end the show`() {
-        val capture = ScreenCapture(app)
+        val capture = ScreenCapture(app) { true }
         val frame = Frame(IntArray(1), 1, 1)
         val got = mutableListOf<String>()
         capture.use("show", 200) { got += "show" }
@@ -68,6 +71,17 @@ class TeacherTest {
         assertEquals(3, got.count { it == "show" })
         capture.release("show")
         assertNotNull(shadowOf(app).nextStoppedService)
+    }
+
+    @Test
+    fun `no pupil is asked whether the screen may be recorded`() = runBlocking {
+        val capture = ScreenCapture(app) { false }
+        assertFalse(capture.start())
+        assertFalse("nor in the device test", capture.probe())
+        assertNull(shadowOf(app).nextStartedActivity)
+        val asking = launch(start = CoroutineStart.UNDISPATCHED) { capture.start(mayAsk = true) }
+        assertEquals("a teacher who shows the screen is", CapturePermissionActivity::class.java.name, shadowOf(app).nextStartedActivity?.component?.className)
+        asking.cancel()
     }
 
     @Test

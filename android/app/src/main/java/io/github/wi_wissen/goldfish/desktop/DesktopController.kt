@@ -14,9 +14,12 @@ import android.util.Log
 import android.view.Display
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.DesktopActivity
+import io.github.wi_wissen.goldfish.capture.CaptureService
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 data class DesktopState(
     /** `desktop_mode` in android.json. */
@@ -64,12 +67,23 @@ class DesktopController(private val context: Context, private val graph: AppGrap
         val next = before.copy(
             allowed = graph.config.settings()?.android?.desktopMode == true,
             keyboard = hasKeyboard(configuration),
-            monitor = displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).firstOrNull { it.displayId != Display.DEFAULT_DISPLAY }?.displayId,
+            monitor = displays.monitors().firstOrNull()?.displayId,
         )
         // Connecting or removing something decides anew.
         val changed = next.keyboard != before.keyboard || next.monitor != before.monitor
         current.value = if (changed) next.copy(chosen = null) else next
         if (next.allowed && next.monitor != null && next.monitor != before.monitor) showOnMonitor()
+        if (next.monitor == null && before.monitor != null) stayCovered()
+    }
+
+    /** Android moves the apps of an unplugged monitor to the tablet, where they would lie over the lock page. */
+    private fun stayCovered() {
+        graph.scope.launch {
+            repeat(MOVES) {
+                delay(MOVE_MS)
+                if (graph.kiosk.screen.value.run { held || covered }) graph.focusHome()
+            }
+        }
     }
 
     @Synchronized
@@ -116,5 +130,11 @@ class DesktopController(private val context: Context, private val graph: AppGrap
         }
 
         private const val STEPS = 5
+        private const val MOVES = 4
+        private const val MOVE_MS = 700L
     }
 }
+
+/** Connected monitors. The recording of this app is a display too, but nobody sits in front of it. */
+fun DisplayManager.monitors(): List<Display> = getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
+    .filter { it.displayId != Display.DEFAULT_DISPLAY && it.name != CaptureService.DISPLAY_NAME }

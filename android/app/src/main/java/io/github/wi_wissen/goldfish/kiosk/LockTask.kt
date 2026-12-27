@@ -23,7 +23,11 @@ fun ComponentActivity.followScreenRule() {
         repeatOnLifecycle(Lifecycle.State.RESUMED) {
             graph.kiosk.screen.map { it.pinned }.distinctUntilChanged().collectLatest { pinned ->
                 // Android refuses while another window is just moving to the front.
-                while (!setPinned(pinned)) delay(500)
+                while (!setPinned(pinned)) {
+                    delay(500)
+                    // It also refuses while somebody works at a monitor: then the tablet needs the focus first.
+                    if (pinned && !hasWindowFocus()) graph.focusHome()
+                }
             }
         }
     }

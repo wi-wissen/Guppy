@@ -36,7 +36,14 @@ class E2eReceiver : BroadcastReceiver() {
         when (val command = intent.getStringExtra("do")) {
             "keep_usb" -> prefs(graph.context).edit().putBoolean("keep_usb", true).commit()
             "state" -> return state(graph)
+            "open_usb" -> return graph.policies.openUsb().toString() // stays open when the app starts again
             "capture" -> return graph.capture.probe().toString()
+            "windows" -> return GuppyAccessibilityService.instance.value?.run {
+                val all = windowsOnAllDisplays
+                (0 until all.size()).joinToString("; ") { at ->
+                    "${all.keyAt(at)}: " + all.valueAt(at).joinToString { "${it.type}${if (it.isFocused) " focused" else ""}${if (it.isActive) " active" else ""}" }
+                }
+            }
             "display_pixel" -> return GuppyAccessibilityService.instance.value?.takePicture(intent.getIntExtra("display", 0))
                 ?.let { "%08x".format(it.pixels[it.height / 2 * it.width + it.width / 8]) }
             "repair" -> graph.startRepair() // as if an admin had signed in
