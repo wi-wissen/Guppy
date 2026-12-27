@@ -101,9 +101,10 @@ def unplug():
 
 
 def opens_localsend():
-    shell(f"input keyevent HOME; am start -n {STARTED}")
-    time.sleep(2)
-    return on_top(LOCALSEND + "/")
+    # Not right after the home key: Android may take that one later, and the start screen would cover the app.
+    until(lambda: on_top("HomeActivity"), 5)
+    shell(f"am start -n {STARTED}")
+    return until(lambda: on_top(LOCALSEND + "/"), 5)
 
 
 say("Before the setup")
@@ -152,7 +153,6 @@ in_front = on_top(LOCALSEND + "/")
 check("an open LocalSend is closed", not in_front, shell("dumpsys activity activities | grep ResumedActivity"))
 shot("blocks-1-localsend")
 check("and does not open again", not opens_localsend(), shell("dumpsys activity activities | grep ResumedActivity"))
-shell("input keyevent HOME")
 block("localsend", False)
 check("opens again afterwards", opens_localsend(), shell("dumpsys activity activities | grep ResumedActivity"))
 shell("input keyevent HOME")
