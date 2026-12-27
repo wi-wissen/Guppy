@@ -13,6 +13,7 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
+import java.net.SocketOption
 import java.net.StandardProtocolFamily
 import java.net.StandardSocketOptions
 import java.nio.ByteBuffer
@@ -51,8 +52,8 @@ internal abstract class Mdns(name: String, private val loopback: Boolean) : Auto
             timer.schedule({
                 try {
                     block()
-                } catch (error: Exception) {
-                    log.warn("mDNS", error)
+                } catch (error: Throwable) { // the timer would swallow it, and nobody would be found
+                    log.error("mDNS", error)
                 }
             }, millis, TimeUnit.MILLISECONDS)
         } catch (_: java.util.concurrent.RejectedExecutionException) {
@@ -72,7 +73,9 @@ internal abstract class Mdns(name: String, private val loopback: Boolean) : Auto
         try {
             new.setOption(StandardSocketOptions.SO_REUSEADDR, true)
             // Beside another mDNS service of the system.
-            if (StandardSocketOptions.SO_REUSEPORT in new.supportedOptions()) new.setOption(StandardSocketOptions.SO_REUSEPORT, true)
+            // By its name: the constant exists only from Android 13 on.
+            @Suppress("UNCHECKED_CAST")
+            (new.supportedOptions().find { it.name() == "SO_REUSEPORT" } as SocketOption<Boolean>?)?.let { new.setOption(it, true) }
             new.setOption(StandardSocketOptions.IP_MULTICAST_TTL, 255)
             // A whole school answers in the same moment; the system gives what it allows.
             new.setOption(StandardSocketOptions.SO_RCVBUF, 1 shl 20)
