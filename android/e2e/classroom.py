@@ -195,12 +195,12 @@ last_answer = ""
 
 
 def reaches(address, port):
-    # As an ordinary user: the VPN of Android does not apply to root. Any answer counts.
-    scheme = "https" if port == 443 else "http"
-    # 3003 is the group "inet", which the change of the user would drop.
+    # As an ordinary user: the VPN of Android does not apply to root. Any answer of a web server counts.
+    # 3003 is the group "inet", which the change of the user would drop. The emulator has nc, but no curl.
     global last_answer
-    last_answer = shell(f"su 2000,2000,3003 sh -c 'curl -sSk -m 6 -o /dev/null {scheme}://{address}:{port}/ && echo yes' 2>&1")
-    return "yes" in last_answer
+    request = 'printf "GET / HTTP/1.0\\r\\n\\r\\n"'
+    last_answer = shell(f"su 2000,2000,3003 sh -c '{request} | timeout 8 nc -w 4 {address} {port}' 2>&1 | head -c 300")
+    return "HTTP/1" in last_answer
 
 
 control = Control()
@@ -226,20 +226,21 @@ check("unlock", until(lambda: not inside("locked_page")) and control.becomes("lo
 neighbour = http.server.ThreadingHTTPServer(("0.0.0.0", 0), http.server.BaseHTTPRequestHandler)
 threading.Thread(target=neighbour.serve_forever, daemon=True).start()
 NEIGHBOUR = ("10.0.2.2", neighbour.server_port)  # this computer, as the emulator sees it
-check("the school network answers", until(lambda: reaches(*NEIGHBOUR), 20), last_answer + shell("ip route; ls -l /system/bin/curl"))
-outside = until(lambda: reaches("1.1.1.1", 443), 10)
-print(f"note  the emulator reaches the internet: {outside}")
+check("the school network answers", until(lambda: reaches(*NEIGHBOUR), 20), last_answer + shell("ip route"))
+# An address outside every private network that leads to this computer as well, so the test needs no internet.
+# 198.51.100.0/24 is reserved for documentation.
+OUTSIDE = ("198.51.100.7", neighbour.server_port)
+subprocess.run(["sudo", "-n", "ip", "address", "replace", OUTSIDE[0] + "/32", "dev", "lo"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+outside = check("a public address answers", until(lambda: reaches(*OUTSIDE), 20), last_answer)
 control.send(cmd="internet", on=True)
 if check("internet blocked", control.becomes("internet", True), control.state):
     if outside:
-        check("no way out", not reaches("1.1.1.1", 443))
-    else:
-        print("note  NOT CHECKED: no way out, because this emulator has no internet")
+        check("no way out", not reaches(*OUTSIDE))
     check("the school network stays", reaches(*NEIGHBOUR))
 control.send(cmd="internet", on=False)
 check("internet back", control.becomes("internet", False), control.state)
 if outside:
-    check("reaches the internet again", until(lambda: reaches("1.1.1.1", 443), 20))
+    check("reaches the internet again", until(lambda: reaches(*OUTSIDE), 20))
 for block in ("webfilter", "localsend", "storage", "media"):
     control.send(cmd=block, on=True)
     good = control.becomes(block, True)
@@ -256,34 +257,43 @@ check("settings are open", until(lambda: not on_top(APP)))
 view.key(0xFFEB)
 check("the Windows key leads home", until(lambda: on_top("HomeActivity")))
 time.sleep(1)
-density = int(shell("wm density").split()[-1]) / 160
 
 
-def tap_button():
-    for above in (45, 70, 95, 120):
-        view.tap(int(view.width - 110 * density), int(view.height - above * density))
-        time.sleep(1.5)
-        if on_top("AdminActivity"):
-            return True
-    return False
-
-
-if check("a click opens the device setup", tap_button()):
+shell(f"am start -n {APP}/.E2eFieldActivity")
+if check("the test page is open", until(lambda: on_top("E2eFieldActivity"))):
     time.sleep(2)
+    view.tap(view.width // 2, int(view.height * 0.66))
+    check("a click arrives", until(lambda: inside("clicks") == 1), inside("clicks"))
+    view.tap(view.width // 2, int(view.height * 0.18))
+    time.sleep(1.5)
+    # At once, faster than any app draws: every letter must arrive, in order, also in a password field.
+    for letter in "Fast-typed 42":
+        view.key(ord(letter))
+    view.key(0xFF0D)
+    check("fast typing arrives in a password field", until(lambda: inside("sent") == "Fast-typed 42"), inside("sent"))
+    if inside("sent") != "Fast-typed 42":
+        print(shell("uiautomator dump /sdcard/ui.xml >/dev/null; grep -o 'class=[^>]*EditText[^>]*' /sdcard/ui.xml; rm /sdcard/ui.xml")[:600])
+    view.key(0xFF1B)
+    view.key(0xFF1B)
+    check("Esc is back", until(lambda: not on_top("E2eFieldActivity")))
+shell("input keyevent HOME")
+shell(f"am start -n {APP}/.AdminActivity")
+if check("the device setup is open", until(lambda: on_top("AdminActivity"))):
+    check("the teacher sees why there is no picture", control.becomes("picture", "private"), control.state)
     before = inside("failed_logins")
     for letter in "wrong":
         view.key(ord(letter))
     view.key(0xFF0D)
-    check("keys arrive in the password field", until(lambda: inside("failed_logins") == before + 1), inside("failed_logins"))
-    time.sleep(1)
-    for letter in "e2e-password":
-        view.key(ord(letter))
-    view.key(0xFF0D)
-    check("all of them, in order", until(lambda: inside("failed_logins") == 0), inside("failed_logins"))
-    view.key(0xFF1B)
-    view.key(0xFF1B)
-    check("Esc is back", until(lambda: on_top("HomeActivity")))
+    time.sleep(3)
+    check("and cannot type there", inside("failed_logins") == before, inside("failed_logins"))
+    shell("input keyevent HOME")
+    check("the picture is back afterwards", control.becomes("picture", "ok"), control.state)
 view.process.kill()
+
+# As a pupil could do in Android's settings.
+shell("settings put secure enabled_accessibility_services ''")
+check("the accessibility service comes back by itself", until(lambda: inside("accessibility"), 20))
+check("and the picture with it", control.becomes("picture", "ok"), control.state)
 
 control.send(cmd="show", mode="fullscreen")
 control.becomes("shown", "fullscreen")

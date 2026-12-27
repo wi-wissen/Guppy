@@ -90,8 +90,18 @@ finish_logs() {
     [ -n "$complete" ] && [ "$failed" -eq 0 ] || exit 1
 }
 trap finish_logs EXIT
-# A process that crashed and came back must not stay unnoticed.
-no_crash() { hasnot "$1: the app has not crashed" "$(sh_ "logcat -d -b crash -v brief" | grep -A12 wi_wissen)" 'FATAL'; }
+# A process that died and came back must not stay unnoticed. Not every death leaves a line "FATAL", so the process is
+# compared as well; Android knows why it ended.
+alive_since() { living=$(pid); }
+no_crash() {
+    hasnot "$1: the app has not crashed" "$(sh_ "logcat -d -b crash -v brief" | grep -A12 wi_wissen)" 'FATAL|Fatal signal|>>> '
+    [ "$(pid)" = "$living" ] && { ok "$1: it is still the same process"; return; }
+    bad "$1: it is still the same process" "$living, now $(pid)"
+    sh_ dumpsys activity exit-info $APP | grep -vE '^ *$' | head -40 | cut -c1-240 | sed 's/^/      | /'
+    sh_ "logcat -d -b crash -v time" | tail -60 | cut -c1-240 | sed 's/^/      > /'
+    sh_ 'newest=$(ls -t /data/tombstones/* 2>/dev/null | grep -v "\.pb" | head -1); [ -n "$newest" ] && head -70 "$newest"' | cut -c1-200 | sed 's/^/      # /'
+    sh_ "logcat -d -v time" | grep -iE 'lowmemorykiller|lmkd|oom|has died|am_kill|libc *\(|DEBUG *\(' | tail -15 | cut -c1-240 | sed 's/^/      + /'
+}
 
 timeout 180 adb wait-for-device
 until_ 180 booted
@@ -152,12 +162,14 @@ sh_ am start -n $APP/.HomeActivity >/dev/null; sleep 4; shot 01-setup
 
 traces() {
     adb shell "echo secret > /sdcard/Download/e2e.txt; mkdir -p /sdcard/Pictures/e2e; echo x > /sdcard/Pictures/e2e/a.jpg; echo x > /sdcard/Documents/b.txt"
+    # As many as a pupil may leave, so that deleting takes a moment.
+    adb shell 'i=0; while [ $i -lt 400 ]; do d=/sdcard/DCIM/e2e$((i % 40)); [ -d $d ] || mkdir -p $d; echo x > $d/$i.jpg; i=$((i + 1)); done'
     adb shell "mkdir -p /data/data/$VICTIM/files; echo secret > /data/data/$VICTIM/files/e2e-marker"
     adb shell "settings put system screen_brightness 3"
     check "traces are there" adb shell "test -f /sdcard/Download/e2e.txt && test -f /data/data/$VICTIM/files/e2e-marker"
 }
 traces_gone() {
-    has "$1: files are gone" "$(sh_ "find /sdcard/Download /sdcard/Pictures /sdcard/Documents -type f 2>/dev/null | grep -v /.thumbnails/")" '^$' 
+    has "$1: files are gone" "$(sh_ "find /sdcard/Download /sdcard/Pictures /sdcard/Documents /sdcard/DCIM -type f 2>/dev/null | grep -v /.thumbnails/")" '^$' 
     check "$1: app data are gone" adb shell "! test -e /data/data/$VICTIM/files/e2e-marker"
     hasnot "$1: brightness is back" "$(sh_ settings get system screen_brightness)" '^3$'
     local s; s=$(state)
@@ -168,6 +180,7 @@ traces_gone() {
 # A new session begins with the sign-in of "Meine Dateien".
 to_start_screen() {
     check "the sign-in is offered" until_ 30 on_top FilesActivity
+    sleep 5 # seen; gone sooner, it would open again
     sh_ input keyevent HOME
     check "start screen in front" until_ 30 on_top HomeActivity
 }
@@ -257,6 +270,7 @@ say "The app dies in every reset"
 do_ crashed_resets >/dev/null
 crash
 until_ 60 again
+alive_since
 stuck() { local s; s=$(state); [ "$(field "$s" stuck)" = True ] && [ "$(field "$s" lock_task)" = 1 ] && on_top HomeActivity; }
 check "the tablet stays closed" until_ 60 stuck
 sleep 2; shot 05-stuck
@@ -287,6 +301,7 @@ has "still device owner" "$(field "$s" owner)" True
 has "configuration still there" "$(field "$s" name)" '^e2e-01$'
 accessible() { [ "$(field "$(state)" accessibility)" = True ]; }
 check "accessibility service is connected without a touch" until_ 60 accessible
+alive_since
 to_start_screen
 sleep 2; shot 06-after-restart
 taken=$(do_ capture)

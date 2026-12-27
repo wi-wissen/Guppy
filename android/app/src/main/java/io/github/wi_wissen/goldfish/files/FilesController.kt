@@ -1,6 +1,8 @@
 package io.github.wi_wissen.goldfish.files
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
 import io.github.wi_wissen.goldfish.AppGraph
@@ -13,6 +15,7 @@ import io.github.wi_wissen.goldfish.drives.DriveFactory
 import io.github.wi_wissen.goldfish.drives.DrivePath
 import io.github.wi_wissen.goldfish.drives.DriveProblem
 import io.github.wi_wissen.goldfish.drives.DriveSession
+import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.server.PasswordChange
 import io.github.wi_wissen.goldfish.server.SchoolAccount
 import io.github.wi_wissen.goldfish.server.SchoolSession
@@ -28,6 +31,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /** Who is signed in to "Meine Dateien". The Android account stays the same, only the drives come and go. */
@@ -49,7 +53,7 @@ class FilesController(
     val look: StateFlow<AccountLook?> = personalLook.asStateFlow()
 
     /** Files that apps have written and that are on their way to a drive. */
-    val uploads = Uploads(context, this, File(context.cacheDir, "drives"), graph.scope)
+    val uploads = Uploads(context, this, File(context.noBackupFilesDir, "drives"), graph.scope)
 
     private val signing = Mutex()
 
@@ -61,10 +65,24 @@ class FilesController(
     /** Signed in with a first password; waits for [setNewPassword]. */
     private var passwordDue: Pair<SchoolSession, String>? = null
     val isPasswordDue: Boolean get() = passwordDue != null
+
+    // Under the lock: how often everything was ended, and the mark of this sign-in inside the ids of its documents.
+    private val lock = Any()
+    private var endings = 0
+    private var mark = ""
+
+    /** An address that means nothing after signing out. Apps can keep the permission for an address for ever. */
+    fun documentId(drive: String, path: DrivePath): String = synchronized(lock) { "$mark-$drive:$path" }
+
+    /** The session an address was made for. Throws if it is over. */
+    fun sessionOf(mark: String): DriveSession = synchronized(lock) {
+        current.value?.takeIf { mark.isNotEmpty() && mark == this.mark } ?: throw DriveException(DriveProblem.CLOSED)
+    }
+
     val isLocked: Boolean get() = Block.DRIVES in graph.blocks.active.value
 
     init {
-        uploads.forgetAll() // what an earlier process left behind belongs to nobody
+        uploads.clearLeftovers(graph.bootCount())
         graph.scope.launch {
             graph.blocks.active.collect { if (Block.DRIVES in it) end() }
         }
@@ -73,15 +91,20 @@ class FilesController(
     /** The array is overwritten. */
     suspend fun signIn(service: FilesService, user: String, password: CharArray): SignInAnswer = attempt(password) {
         end()
+        val ticket = synchronized(lock) { endings }
         val drives = service.drives
         if (drives != null) {
-            connect(drives, user, password)
+            connect(drives, user, password, ticket)
         } else {
             when (val answer = SchoolAccount(checkNotNull(graph.server.pairing)).signIn(user, password.copyOf())) {
-                is SignIn.Active -> enter(answer.session, user, password)
-                is SignIn.PasswordDue -> {
-                    passwordDue = answer.session to user
-                    SignInAnswer.PasswordDue
+                is SignIn.Active -> enter(answer.session, user, password, ticket)
+                is SignIn.PasswordDue -> synchronized(lock) {
+                    if (ticket == endings) {
+                        passwordDue = answer.session to user
+                        SignInAnswer.PasswordDue
+                    } else {
+                        SignInAnswer.Refused(R.string.drive_closed)
+                    }
                 }
                 SignIn.Wrong -> SignInAnswer.Refused(R.string.drive_sign_in)
                 is SignIn.Locked -> SignInAnswer.Refused(R.string.sign_in_locked, answer.seconds.toString())
@@ -91,11 +114,12 @@ class FilesController(
 
     /** After a first password. The array is overwritten. */
     suspend fun setNewPassword(new: CharArray): SignInAnswer = attempt(new) {
-        val (session, user) = passwordDue ?: return@attempt SignInAnswer.Refused(R.string.drive_closed)
+        val (due, ticket) = synchronized(lock) { passwordDue to endings }
+        val (session, user) = due ?: return@attempt SignInAnswer.Refused(R.string.drive_closed)
         when (val answer = session.setPassword(new.copyOf())) {
             PasswordChange.Changed -> {
                 passwordDue = null
-                enter(session, user, new)
+                enter(session, user, new, ticket)
             }
             is PasswordChange.Weak -> SignInAnswer.Refused(R.string.plain_text, answer.message)
             PasswordChange.Wrong -> SignInAnswer.Refused(R.string.server_refused)
@@ -103,11 +127,12 @@ class FilesController(
         }
     }
 
-    private fun enter(session: SchoolSession, user: String, password: CharArray): SignInAnswer {
+    private fun enter(session: SchoolSession, user: String, password: CharArray, ticket: Int): SignInAnswer {
         graph.server.begin(session)
         var stays = false
         try {
-            val answer = connect(session.drives(), user, password)
+            if (isOver(ticket)) return SignInAnswer.Refused(R.string.drive_closed)
+            val answer = connect(session.drives(), user, password, ticket)
             stays = answer == SignInAnswer.Done
             return answer
         } catch (e: DriveException) {
@@ -116,20 +141,30 @@ class FilesController(
             if (stays) return SignInAnswer.Refused(R.string.signed_in_without_drives, context.getString(e.problem.text()))
             throw e
         } finally {
-            if (!stays) graph.server.endSession()
+            // Also when the tablet was reset meanwhile: the permission must not reach the next person.
+            if (!stays || isOver(ticket)) graph.server.endSession()
         }
     }
 
-    private fun connect(service: NetdriveService, user: String, password: CharArray): SignInAnswer {
+    /** Everything was ended since the sign-in began. */
+    private fun isOver(ticket: Int) = synchronized(lock) { ticket != endings || graph.reset.status.value !is ResetState.Idle }
+
+    private fun connect(service: NetdriveService, user: String, password: CharArray, ticket: Int): SignInAnswer {
         val opened = DriveSession.signIn(service, user, password, factory, context.getString(R.string.files_drive))
-        // The teacher may have locked the drives while the server was answering.
-        if (isLocked) {
-            opened.abort()
-            return SignInAnswer.Refused(R.string.files_locked)
+        val wanted = readLook(opened)
+        // While the server was answering, the teacher may have locked the drives, or the tablet was reset.
+        val current = synchronized(lock) {
+            (!isOver(ticket) && !isLocked).also {
+                if (it) {
+                    mark = UUID.randomUUID().toString().replace("-", "")
+                    personalLook.value = wanted
+                    change(opened)
+                }
+            }
         }
-        personalLook.value = readLook(opened)
-        change(opened)
-        return SignInAnswer.Done
+        if (current) return SignInAnswer.Done
+        opened.abort()
+        return SignInAnswer.Refused(if (isLocked) R.string.files_locked else R.string.drive_closed)
     }
 
     private suspend fun attempt(password: CharArray, work: () -> SignInAnswer): SignInAnswer {
@@ -147,6 +182,14 @@ class FilesController(
         }
     }
 
+    fun uri(drive: String, path: DrivePath): Uri = DocumentsContract.buildDocumentUri(DriveDocumentsProvider.AUTHORITY, documentId(drive, path))
+
+    /** A folder has another content now. */
+    fun changed(drive: String, folder: DrivePath) = context.contentResolver.notifyChange(
+        DocumentsContract.buildChildDocumentsUri(DriveDocumentsProvider.AUTHORITY, documentId(drive, folder)),
+        null,
+    )
+
     /** Waits for running transfers. False: they need longer, nothing was disconnected. */
     suspend fun signOut(): Boolean = withContext(Dispatchers.IO) {
         val open = current.value
@@ -161,13 +204,17 @@ class FilesController(
 
     /** At once: the teacher has locked the drives, the tablet is reset, or "Trotzdem trennen". */
     fun end() {
-        passwordDue = null
+        val open = synchronized(lock) {
+            endings++ // also stops a sign-in that is on its way
+            passwordDue = null
+            mark = ""
+            personalLook.value = null
+            current.value?.also { change(null) }
+        }
         graph.server.endSession()
-        val open = current.value ?: return
-        change(null)
-        personalLook.value = null
-        open.abort()
+        open?.abort()
         uploads.forgetAll()
+        if (open != null) context.revokeUriPermission(DriveDocumentsProvider.ALL, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
     }
 
     private fun change(next: DriveSession?) {

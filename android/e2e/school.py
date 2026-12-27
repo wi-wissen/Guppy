@@ -10,11 +10,13 @@ so the tablet is paired by hand, as in "Geräte-Einrichtung". Needs openssl, ssh
 import json
 import os
 import pathlib
+import re
 import shlex
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 
 APP = "io.github.wi_wissen.goldfish"
 HOST = "10.0.2.2"
@@ -183,7 +185,9 @@ def tests():
         check("may use the classroom until midnight", 0 < until - time.time() <= 24 * 3600, until)
         roots = adb("shell", f"content query --uri content://{APP}.files/root")
         check("the own drive is in the file dialog", "Row: 0" in roots, roots)
-        file = f"content://{APP}.files/document/0%3AAufsatz.txt"
+        # The id of the drive changes with every sign-in.
+        root = (re.search(r"document_id=([^,\s]*)", roots) or [None, "0:"])[1]
+        file = f"content://{APP}.files/document/" + urllib.parse.quote(root + "Aufsatz.txt", safe="")
         text = adb("shell", f"content read --uri '{file}'")
         check("a file opens over SMB", text == "vom Laptop\n", text)
         adb("shell", f"echo 'vom Tablet' | content write --uri '{file}'")

@@ -42,7 +42,7 @@ class FakeDevice : DeviceControl {
     override fun setAsHome(active: Boolean) = call("home $active")
     override fun setKeyguardDisabled(disabled: Boolean) = call("keyguard_disabled $disabled")
     override fun setScreenLockRequired(required: Boolean) = call("screen_lock_required $required")
-    override val isScreenLockSet = false
+    override var isScreenLockSet = false
     override fun setLockTask(packages: Set<String>, features: Int) {
         call("lock_task")
         lockTask = packages to features
@@ -70,7 +70,8 @@ class FakeDevice : DeviceControl {
         call("accessibility")
         return true
     }
-    override fun isAccessibilityEnabled() = true
+    var accessibilityOn = true
+    override fun isAccessibilityEnabled() = accessibilityOn
     var internetBlocked = false
     val suspended = mutableSetOf<String>()
     val notSuspendable = mutableSetOf<String>()

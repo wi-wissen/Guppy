@@ -216,7 +216,8 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
 
     override fun removeScreenLock(token: ByteArray): Boolean = dpm.resetPasswordWithToken(admin, "", token, 0)
 
-    override fun isAccessibilityEnabled(): Boolean = SERVICE in enabledServices()
+    override fun isAccessibilityEnabled(): Boolean = SERVICE in enabledServices() &&
+        Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
 
     override fun enableAccessibility(): Boolean {
         val services = enabledServices()
@@ -273,8 +274,12 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
 
     override fun setUsbDebugging(active: Boolean) {
         val value = if (active) "1" else "0"
-        Settings.Global.putString(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, value)
         dpm.setGlobalSetting(admin, Settings.Global.ADB_ENABLED, value)
+        try {
+            Settings.Global.putString(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, value)
+        } catch (_: SecurityException) {
+            // A tablet set up with a QR code has no right for this one. It only shows the page of the options.
+        }
     }
 
     override fun reboot() = dpm.reboot(admin)

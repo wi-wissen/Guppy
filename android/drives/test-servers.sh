@@ -25,6 +25,11 @@ fi
 id "$user" >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin "$user"
 mkdir -p "$dir"/samba/{private,lock,state,cache,pid,ncalrpc} "$dir"/files/{home,tausch,readonly,guest} "$dir/dav/$user" "$dir/lock"
 mkdir -p "$dir/files/home/$user" "$dir/files/tausch/Klasse 7a"
+# Symbolic links: to a folder beside it, and to one further away. The tablet sees plain folders.
+mkdir -p "$dir/files/tausch/Ziel" "$dir/files/tausch/mit Link/tief"
+echo "belongs to somebody else" > "$dir/files/tausch/Ziel/fremd.txt"
+ln -s Ziel "$dir/files/tausch/daneben"
+ln -s ../../Ziel "$dir/files/tausch/mit Link/tief/fern"
 echo "read only" > "$dir/files/readonly/info.txt"
 chown -R "$user" "$dir/files" "$dir/dav" "$dir/lock"
 chmod 755 "$dir"

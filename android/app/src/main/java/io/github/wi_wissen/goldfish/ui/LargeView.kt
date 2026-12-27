@@ -71,6 +71,8 @@ data class LargeViewState(
     val frame: Frame? = null,
     val locked: Boolean = false,
     val mayControl: Boolean = true,
+    /** The device setup is open over there. */
+    val secluded: Boolean = false,
 )
 
 interface LargeViewActions {
@@ -103,7 +105,7 @@ fun toPicture(x: Float, y: Float, page: IntSize, width: Int, height: Int): Pair<
 @Composable
 fun LargeView(state: LargeViewState, actions: LargeViewActions) {
     var typing by remember { mutableStateOf(false) }
-    val control = state.mode == ViewMode.CONTROL && !state.locked
+    val control = state.mode == ViewMode.CONTROL && !state.locked && !state.secluded
     Scaffold(
         topBar = {
             TopAppBar(
@@ -123,7 +125,7 @@ fun LargeView(state: LargeViewState, actions: LargeViewActions) {
                             state.mode == ViewMode.CONTROL,
                             { actions.setMode(ViewMode.CONTROL) },
                             SegmentedButtonDefaults.itemShape(1, 2),
-                            enabled = state.mayControl,
+                            enabled = state.mayControl && !state.secluded,
                         ) { Text(stringResource(R.string.view_control)) }
                     }
                     OutlinedButton({ actions.setLocked(!state.locked) }) {
@@ -143,9 +145,9 @@ fun LargeView(state: LargeViewState, actions: LargeViewActions) {
                 Picture(frame, control, actions)
             }
             if (typing && control) Typing(actions)
-            if (state.locked && state.mode == ViewMode.CONTROL) {
+            if (state.secluded || state.locked && state.mode == ViewMode.CONTROL) {
                 Text(
-                    stringResource(R.string.view_locked),
+                    stringResource(if (state.secluded) R.string.picture_private else R.string.view_locked),
                     Modifier.align(Alignment.BottomCenter).padding(16.dp).background(Brand.Navy).padding(12.dp),
                     color = Color.White,
                     style = MaterialTheme.typography.bodyMedium,
