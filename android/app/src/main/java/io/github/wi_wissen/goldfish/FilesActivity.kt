@@ -46,7 +46,7 @@ import io.github.wi_wissen.goldfish.ui.NewPasswordScreen
 import io.github.wi_wissen.goldfish.ui.ServiceChoice
 import io.github.wi_wissen.goldfish.ui.SignInScreen
 import io.github.wi_wissen.goldfish.ui.SignInState
-import io.github.wi_wissen.goldfish.ui.SignedOutDialog
+import io.github.wi_wissen.goldfish.ui.SignOutDialog
 import io.github.wi_wissen.goldfish.ui.StillOpenDialog
 import io.github.wi_wissen.goldfish.ui.WithoutDrivesScreen
 import io.github.wi_wissen.goldfish.ui.dateAndTime
@@ -58,7 +58,10 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.text.Collator
 
-/** "Meine Dateien": sign in, look into the drives, sign out. */
+/**
+ * "Meine Dateien": sign in, choose a drive, sign out. What is in a drive is shown by Android's own file app, and here
+ * where a tablet has none or where another app saves something.
+ */
 open class FilesActivity : ComponentActivity() {
     /** Null: the list of drives. */
     private class Place(val drive: String, val path: DrivePath)
@@ -86,6 +89,8 @@ open class FilesActivity : ComponentActivity() {
         }
         leadsToClassroom = savedInstanceState == null && intent.getBooleanExtra(FOR_CLASSROOM, false)
         setContent { SchoolTheme { Content() } }
+        // Also when another app comes here through the share menu. Who has lost the sign-in comes here for it in every kiosk.
+        lifecycleScope.launch { graph.kiosk.screen.collect { if (!graph.kiosk.filesAllowed && !it.asking) finish() } }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 delay(maxOf(SEEN_MS, STARTING_MS - SystemClock.elapsedRealtime()))
@@ -125,13 +130,6 @@ open class FilesActivity : ComponentActivity() {
         val open = session
         if (open == null) {
             LaunchedEffect(Unit) { place.value = null }
-            if (leaving == Leaving.OUT) {
-                SignedOutDialog(::finish) {
-                    graph.reset.start()
-                    finish()
-                }
-                return
-            }
             val answered = { answer: SignInAnswer ->
                 problem = (answer as? SignInAnswer.Refused)?.let { getString(it.text, it.detail) }
                 renewing = graph.files.isPasswordDue
@@ -142,6 +140,7 @@ open class FilesActivity : ComponentActivity() {
                 } else if (answer == SignInAnswer.Done && shared.isEmpty()) {
                     greet()
                 }
+                if (answer == SignInAnswer.Done && graph.kiosk.screen.value.asking) finish() // back to their apps
             }
             if (renewing) {
                 NewPasswordScreen(busy, problem, { renewing = false; problem = null; graph.files.end() }) { new ->
@@ -151,10 +150,8 @@ open class FilesActivity : ComponentActivity() {
                 return
             }
             pass?.takeIf { !busy }?.let { // while busy the drives are still being connected
-                WithoutDrivesScreen(it.user, problem, ::finish) {
-                    problem = null
-                    lifecycleScope.launch { if (graph.files.signOut()) leaving = Leaving.OUT }
-                }
+                WithoutDrivesScreen(it.user, problem, ::finish, tablet()) { leaving = Leaving.ASKED }
+                if (leaving == Leaving.ASKED) SignOutDialog({ leaving = null }) { signOut { leaving = it } }
                 return
             }
             val services = remember { graph.files.services }
@@ -166,6 +163,7 @@ open class FilesActivity : ComponentActivity() {
                     locked = blocks.any { it.id == "drives" },
                 ),
                 ::finish,
+                tablet(),
             ) { index, user, password ->
                 busy = true
                 problem = null
@@ -177,15 +175,27 @@ open class FilesActivity : ComponentActivity() {
         BackHandler(enabled = current != null) { up() }
         val unsaved by remember { graph.files.uploads.unsaved.settled() }.collectAsStateWithLifecycle(Unsaved())
         FolderScreen(state.copy(unsaved = unsaved), actions(open) { leaving = it }, messages)
-        if (leaving == Leaving.BUSY) {
-            StillOpenDialog(unsaved.failed.isNotEmpty(), { leaving = null }) {
-                graph.files.end()
-                leaving = Leaving.OUT
+        when (leaving) {
+            Leaving.ASKED -> SignOutDialog({ leaving = null }) { signOut { leaving = it } }
+            Leaving.BUSY -> StillOpenDialog(unsaved.failed.isNotEmpty(), { leaving = null }) {
+                graph.signOutAnyway()
+                finish()
             }
+            null -> Unit
         }
     }
 
-    private enum class Leaving { BUSY, OUT }
+    private enum class Leaving { ASKED, BUSY }
+
+    private fun signOut(leave: (Leaving?) -> Unit) {
+        leave(null)
+        folder.value = folder.value.copy(signingOut = true)
+        lifecycleScope.launch {
+            if (graph.signOut()) return@launch finish()
+            folder.value = folder.value.copy(signingOut = false)
+            leave(Leaving.BUSY)
+        }
+    }
 
     /** Some drives may be missing although the sign-in worked. */
     private fun greet() {
@@ -198,7 +208,8 @@ open class FilesActivity : ComponentActivity() {
         if (at == null) {
             folder.value = FolderState(
                 null, session.user,
-                session.drives.map { FileRow(it.id, it.name, true, it.problem?.let { problem -> getString(problem.text()) }.orEmpty(), it.problem != null) },
+                session.drives.map { FileRow(it.id, it.name, true, it.problem?.let { problem -> getString(problem.text()) }.orEmpty(), it.problem != null) } +
+                    listOfNotNull(tablet()?.let { FileRow(TABLET, getString(R.string.files_tablet), true) }),
                 saving = saving,
             )
             return
@@ -218,6 +229,10 @@ open class FilesActivity : ComponentActivity() {
             FolderState(title, session.user, problem = e.problem.text(), saving = saving)
         }
     }
+
+    /** Opens what is stored on the tablet. Null where nothing could, or while another app saves something. */
+    private fun tablet(): (() -> Unit)? =
+        if (shared.isNotEmpty() || graph.fileApp.packageName == null) null else ({ if (!graph.fileApp.openTablet()) say(getString(R.string.start_app_failed)) })
 
     private fun row(entry: DriveEntry) = FileRow(
         entry.name, entry.name, entry.isFolder,
@@ -247,7 +262,8 @@ open class FilesActivity : ComponentActivity() {
         override fun open(row: FileRow) {
             val at = place.value
             when {
-                at == null -> place.value = Place(row.id, DrivePath.ROOT)
+                at == null && row.id == TABLET -> tablet()?.invoke()
+                at == null -> if (shared.isNotEmpty() || !graph.fileApp.openDrive(row.id)) place.value = Place(row.id, DrivePath.ROOT)
                 row.folder -> place.value = Place(at.drive, at.path.child(row.name))
                 else -> entries[row.name]?.let { show(at.drive, it) }
             }
@@ -275,10 +291,7 @@ open class FilesActivity : ComponentActivity() {
 
         override fun saveHere() = copyHere(shared, finish = true)
 
-        override fun signOut() {
-            folder.value = FolderState(null, session.user, folder.value.rows, signingOut = true)
-            lifecycleScope.launch { leave(if (graph.files.signOut()) Leaving.OUT else Leaving.BUSY) }
-        }
+        override fun signOut() = leave(Leaving.ASKED)
     }
 
     /** The app gets the file through the same way as every file dialog, so it can also save it. */
@@ -338,6 +351,7 @@ open class FilesActivity : ComponentActivity() {
         /** The sign-in; a teacher gets to the classroom afterwards. */
         fun forClassroom(context: Context): Intent = Intent(context, FilesActivity::class.java).putExtra(FOR_CLASSROOM, true)
 
+        private const val TABLET = "tablet"
         private const val SEEN_MS = 3_000L
 
         // While the tablet is still starting, Android's own launcher puts the start screen in front once more, up to

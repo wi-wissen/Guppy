@@ -79,8 +79,8 @@ class ModelsTest {
         val config = valid<AndroidConfig>("android-home.json")
         val home = requireNotNull(config.home)
         assertEquals(listOf("com.android.chrome", "https://anton.app/"), home.dock)
-        assertEquals(HomeEntry.Item("https://lernsax.example.org/start?school=1"), home.grid[1])
-        assertEquals(HomeEntry.Folder("Mathe", listOf("org.geogebra.android", "https://mathe.example.org", "de.rwth_aachen.phyphox")), home.grid[2])
+        assertEquals(HomeEntry.Item("https://lernsax.example.org/start?school=1"), home.entries[1])
+        assertEquals(HomeEntry.Folder("Mathe", listOf("org.geogebra.android", "https://mathe.example.org", "de.rwth_aachen.phyphox")), home.entries[2])
         assertEquals(true, home.allApps)
         assertEquals(
             listOf(
@@ -89,7 +89,15 @@ class ModelsTest {
             ),
             home.items,
         )
-        assertEquals(listOf("Klassenarbeit", "Lesezeit"), config.appSets.map { it.name })
+        assertEquals(
+            listOf("https://mathe.example.org", "de.rwth_aachen.phyphox", "org.kiwix.kiwixmobile"),
+            home.missing(
+                setOf("com.android.chrome", "org.localsend.localsend_app", "org.geogebra.android"),
+                listOf("https://anton.app", "https://lernsax.example.org/start?school=1"),
+            ),
+        )
+        assertEquals(listOf("Klassenarbeit", "Lesezeit", "Nur Übungsseiten"), config.appSets.map { it.name })
+        assertEquals("websites alone are a list too", listOf("https://anton.app/", "https://mathe.example.org"), config.appSets.last().items)
         assertEquals(false, valid<AndroidConfig>("android-home-only.json").home?.allApps)
         assertEquals(HomeLayout(), valid<AndroidConfig>("android-home-empty.json").home)
         assertEquals(null, AndroidConfig().home)
@@ -100,7 +108,7 @@ class ModelsTest {
     fun manySetsFitIntoTheFile() {
         fun items(count: Int, name: String) = (0 until count).joinToString { "\"org.example.$name.${"$it".padStart(12, 'a')}\"" }
         val sets = (0 until 100).joinToString { """{"name": "${"$it".padStart(40, 'ä')}", "items": [${items(60, "sets")}]}""" }
-        val bytes = """{"version": 1, "home": {"grid": [${items(200, "grid")}]}, "app_sets": [$sets]}""".toByteArray()
+        val bytes = """{"version": 1, "home": {"pages": [[${items(200, "page")}]]}, "app_sets": [$sets]}""".toByteArray()
         assertEquals(emptyList<Problem>(), GoldfishConfig.parse("android.json", bytes).problemsOrEmpty)
         assertTrue("${bytes.size}", bytes.size < GoldfishConfig.MAX_JSON_BYTES * 9 / 10)
     }
@@ -141,6 +149,32 @@ class ModelsTest {
         assertEquals(2, brave.settings["TosDialogBehavior"])
         assertEquals(listOf("chrome://flags"), brave.settings["URLBlocklist"])
         assertTrue("URLBlocklist" in brave.toString() && "chrome://flags" !in brave.toString())
+    }
+
+    @Test
+    fun webApps() {
+        val config = valid<AndroidConfig>("android-web-apps.json")
+        assertEquals(
+            listOf(
+                WebApp("https://anton.app/", "ANTON", listOf("login.example.org", "video.example.org")),
+                WebApp("https://www.lernsax.de"),
+                WebApp("https://meet.example.org/room", open = OpenIn.BROWSER),
+                WebApp("http://plan.r204.example.org:8080/plan?class=7a", open = OpenIn.WINDOW),
+            ),
+            config.webApps,
+        )
+        assertEquals(Kiosk(true, emptyList(), listOf("https://ANTON.app", "https://www.example.org/")), config.kiosk)
+    }
+
+    @Test
+    fun addressesOfWebsites() {
+        val same = listOf("https://anton.app/", "https://Anton.APP", "https://anton.app:443/", "https://anton.app:")
+        assertEquals(setOf("https://anton.app/"), same.map(WebAddress::key).toSet())
+        assertEquals("http://a.de:443/?Q=A#B", WebAddress.key("http://A.de:443?Q=A#B"))
+        assertEquals("http://a.de/B", WebAddress.key("http://a.de:80/B"))
+        assertEquals("ftp://A.de", WebAddress.key("ftp://A.de"))
+        assertEquals("anton.app", WebAddress.host("https://u:p@Anton.app:1/x@y"))
+        listOf("", "anton.app", "https://", "javascript:https://a.de", "https:///a", " https://a.de").forEach { assertEquals(it, null, WebAddress.host(it)) }
     }
 
     @Test

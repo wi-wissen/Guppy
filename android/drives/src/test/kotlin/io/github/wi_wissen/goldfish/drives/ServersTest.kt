@@ -162,6 +162,23 @@ class ServersTest(private val url: String) {
     }
 
     @Test
+    fun findsNamesInFolders() {
+        val deep = folder.child("Physik").child("Alt & neu")
+        drive.createFolder(folder.child("Physik"))
+        drive.createFolder(deep)
+        for (path in listOf(folder.child("Übung 1.txt"), deep.child("übung 2.txt"), deep.child("Bild.png"))) {
+            drive.write(path, local("a".toByteArray()), null)
+        }
+        val found = DriveSearch().run("übung") { drive.list(it) }
+        assertTrue(found.complete)
+        assertEquals(setOf(folder.child("Übung 1.txt"), deep.child("übung 2.txt")), found.entries.map { it.path }.filter { it.startsWith(folder) }.toSet())
+        // Found and then moved by the server, a whole folder too.
+        drive.move(deep, folder.child("Alt & neu"))
+        val after = DriveSearch().run("ÜBUNG 2") { drive.list(it) }.entries.map { it.path }.filter { it.startsWith(folder) }
+        assertEquals(listOf(folder.child("Alt & neu").child("übung 2.txt")), after)
+    }
+
+    @Test
     fun saysWhatIsMissing() {
         val missing = folder.child("nicht da")
         val works = listOf<() -> Unit>(

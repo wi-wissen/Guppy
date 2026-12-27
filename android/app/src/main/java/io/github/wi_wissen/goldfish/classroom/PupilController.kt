@@ -3,7 +3,6 @@ package io.github.wi_wissen.goldfish.classroom
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.ConnectivityManager
@@ -12,6 +11,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiManager
+import android.os.PowerManager
 import android.util.Log
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
@@ -19,7 +19,10 @@ import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
+import io.github.wi_wissen.goldfish.look.AppIcons
+import io.github.wi_wissen.goldfish.webapp.StartPages
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -27,6 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -49,6 +53,10 @@ class PupilController(private val context: Context, private val graph: AppGraph)
     private val multicast by lazy {
         context.applicationContext.getSystemService(WifiManager::class.java).createMulticastLock("guppy-classroom")
             .apply { setReferenceCounted(false) }
+    }
+
+    private val goodbye by lazy {
+        context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "guppy:goodbye").apply { setReferenceCounted(false) }
     }
 
     /** Starts, stops or restarts the service so that it fits the configuration. */
@@ -74,8 +82,8 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             hostKey = graph.config.deviceKey(),
             boot = graph.bootCount().toString(),
             features = if (wanted.netdrives == null) Feature.ANDROID - Feature.DRIVES else Feature.ANDROID,
-            kioskApps = graph.catalog.startApps((wanted.android.kiosk.packages + wanted.android.apps.map { it.packageName }).distinct(), only = false)
-                .map { KioskApp(it.packageName, it.label) },
+            kioskApps = graph.catalog.kioskApps(TeacherKiosk.packages(wanted), graph.files.services.isNotEmpty()).map { KioskApp(it.packageName, it.label) },
+            kioskOffers = TeacherKiosk.offers(wanted),
         )
         val before = ending
         job = graph.scope.launch {
@@ -142,24 +150,47 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) = pupil.networkChanged()
             override fun onLost(network: Network) = pupil.networkChanged()
         }
+        val use = MutableStateFlow(Use.now(context))
         val screen = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == Intent.ACTION_SCREEN_OFF) pupil.setPicture(PictureState.OFF)
+                val now = Use.now(context, intent)
+                // Android may stop everything as soon as the screen is off; the goodbye needs a moment.
+                if (use.value.awake && !now.awake) goodbye.acquire(GOODBYE_MS)
+                use.value = now
             }
         }
+        pupil.setScreenOn(use.value.screenOn)
         try {
             start(pupil)
-            multicast.acquire()
             connectivity.registerNetworkCallback(
                 NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(),
                 networks,
             )
-            context.registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF))
+            context.registerReceiver(screen, Use.changes())
+            use.value = Use.now(context) // it may have changed in between
             current.value = pupil
             pupil.setPrivate(secluded) // it may have changed in between
             coroutineScope {
                 launch {
-                    pupil.state.map { it.capture }.distinctUntilChanged().collectLatest { demand ->
+                    use.map { it.screenOn }.distinctUntilChanged().collect(pupil::setScreenOn)
+                }
+                launch(Dispatchers.IO) {
+                    // Off the charger, a tablet with a dark screen lets go of the classroom: teachers see that it
+                    // sleeps, and nothing wakes it.
+                    use.map { it.awake }.distinctUntilChanged().collect { awake ->
+                        if (awake) {
+                            multicast.acquire()
+                            pupil.wake()
+                        } else {
+                            pupil.rest()
+                            multicast.release()
+                            if (goodbye.isHeld) goodbye.release()
+                        }
+                    }
+                }
+                launch {
+                    combine(pupil.state.map { it.capture }, use.map { it.screenOn }, ::Pair).distinctUntilChanged().collectLatest { (demand, screenOn) ->
+                        if (!screenOn) return@collectLatest graph.capture.release(pupil)
                         // Trouble with a picture must not end the connection, and with it the lock and the blocks.
                         while (true) {
                             try {
@@ -176,6 +207,10 @@ class PupilController(private val context: Context, private val graph: AppGraph)
                 }
                 launch {
                     GuppyAccessibilityService.instance.collect { pupil.setAble(Feature.CONTROL, it != null) }
+                }
+                launch {
+                    // An exam without files that Android does not keep closed: the teacher has to know.
+                    graph.fileGuard.gap.collect { pupil.setGap(Gap.FILES, it) }
                 }
                 launch {
                     // A block can fall away and come back without the teacher.
@@ -203,6 +238,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             runCatching { connectivity.unregisterNetworkCallback(networks) }
             runCatching { context.unregisterReceiver(screen) }
             if (multicast.isHeld) multicast.release()
+            if (goodbye.isHeld) goodbye.release()
             graph.capture.release(pupil)
             graph.setShowing(false) // the picture of the teacher ends with the connection
             pupil.close()
@@ -214,7 +250,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
 
     private fun PupilService.follow(rule: ScreenRule) {
         lockChanged(rule.screenLocked)
-        kioskChanged(if (rule.kioskUntil == null) emptyList() else rule.kiosk.orEmpty().toList())
+        kioskChanged(graph.config.settings()?.let { TeacherKiosk.inForce(it, rule, graph.catalog::isInstalled) } ?: Restriction.NONE)
     }
 
     private suspend fun start(pupil: PupilService) {
@@ -232,6 +268,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
 
     private companion object {
         const val RETRY_MS = 3_000L
+        const val GOODBYE_MS = 3_000L
     }
 
     private inner class Device : PupilDevice {
@@ -248,19 +285,26 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             graph.reset.start()
         }
 
-        override fun setKiosk(packages: List<String>, minutes: Int): List<String> {
-            if (packages.isEmpty()) {
+        override fun setKiosk(wanted: Restriction, minutes: Int): Restriction {
+            val settings = graph.config.settings() ?: return Restriction.NONE
+            if (wanted.isEmpty) {
                 graph.kiosk.endTemporary()
+                graph.showHome()
             } else {
                 try {
-                    graph.kiosk.startTemporary(packages, minutes)
+                    graph.startKiosk(TeacherKiosk.entries(settings, wanted), minutes, wanted.set, wanted.home)
                 } catch (_: IllegalArgumentException) {
-                    return emptyList() // none of them is installed any more
+                    // Nothing of it is here (any more). What was in force before stays.
+                    return TeacherKiosk.inForce(settings, graph.kiosk.screen.value, graph.catalog::isInstalled)
                 }
             }
-            graph.showHome()
-            return packages
+            return TeacherKiosk.inForce(settings, graph.kiosk.screen.value, graph.catalog::isInstalled)
         }
+
+        override fun kioskIcon(item: String): IntArray? =
+            if (StartPages.isAddress(item)) graph.icons.pixels(item, KIOSK_ICON_SIZE) else graph.catalog.icon(item)?.let(appIcons::pixels)
+
+        private val appIcons by lazy { AppIcons(context, KIOSK_ICON_SIZE) }
 
         override fun notifyReboot(seconds: Int) {
             graph.scope.launch {

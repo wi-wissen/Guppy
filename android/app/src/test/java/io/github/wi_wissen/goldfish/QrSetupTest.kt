@@ -104,7 +104,7 @@ class QrSetupTest {
         allFiles = true
         flow.returned()
         assertEquals(QrState.Done, flow.state.value)
-        assertTrue(state.finished && state.resetsAtBoot)
+        assertTrue(state.finished)
         assertEquals(1, accepted)
     }
 

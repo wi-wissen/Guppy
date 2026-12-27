@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- "Darstellung". The names of colours and photos are those of Goldfish OS. -->
 <resources>
-    <string name="look_title">Appearance</string>
+    <string name="look_title">Display</string>
     <string name="look_preview">Preview</string>
     <string name="look_style">Style</string>
-    <string name="look_auto">Automatic</string>
     <string name="look_light">Light</string>
     <string name="look_dark">Dark</string>
     <string name="look_color">Colour</string>
@@ -16,10 +15,9 @@
     <string name="look_wallpaper">Background</string>
     <string name="look_photos">Photos</string>
     <string name="look_school">School</string>
-    <string name="look_lasts_person">Stored in your personal folder and there again on every tablet. Style, accent colour and photos also apply on computers with Goldfish OS.</string>
+    <string name="look_lasts_person">Stored in your personal folder and there again on every device. Style, accent colour and photos also apply on computers with Goldfish OS.</string>
     <string name="look_lasts_session">Lasts until you sign out, because you have no personal folder here.</string>
-    <string name="look_lasts_guest">Lasts until the next reset of the tablet.</string>
-    <string name="look_lasts_teacher">Stays on this tablet.</string>
+    <string name="look_lasts_guest">Lasts until the next reset of the device.</string>
     <string name="look_not_saved">The appearance was not stored. %1$s</string>
     <string name="accent_blue">Blue</string>
     <string name="accent_teal">Teal</string>

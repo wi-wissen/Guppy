@@ -20,7 +20,7 @@ on:
       # Before a merge: the tests the change concerns and those that were red lately.
       tests:
         description: >-
-          Or only these several times, the others once: emulator, pupil, blocks, teacher, finding, school_apps, notices.
+          Or only these several times, the others once: rules, lessons, setups (all three: emulator), pupil, blocks, exam, tap, arrange, teacher, finding, school_apps, notices, websites, web_kiosk.
           Name what the change concerns and what was red lately
         type: string
         default: ""
@@ -49,17 +49,6 @@ env:
   GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=8 -Dorg.gradle.internal.repository.initial.backoff=1000
 
 jobs:
-  wrapper:
-    name: Gradle wrapper
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # Compares gradle-wrapper.jar with the checksums Gradle publishes.
-      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-
   scripts:
     name: Release scripts
     runs-on: ubuntu-24.04
@@ -74,48 +63,12 @@ jobs:
       - run: scripts/tests/test-next-version.sh
       - run: shellcheck scripts/*.sh scripts/tests/*.sh
 
-  config:
-    name: Configuration module
-    needs: [wrapper, parts]
-    if: needs.parts.outputs.e2e == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
-      - run: ./gradlew :config:test
-        working-directory: android
-      # The files Goldfish OS knows too must be judged as its own code does.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          repository: wi-wissen/goldfish-os
-          ref: 89ac67ef43b5bfb50172923366dcccdbea574e5e
-          path: goldfish-os
-          sparse-checkout: system/usr/lib/goldfish
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-      - run: python3 scripts/crosscheck-config.py --goldfish goldfish-os
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: config-test-report
-          path: android/config/build/reports/tests
-          retention-days: 7
-
-  # Network drives against a real Samba and WebDAV server on the runner.
-  drives:
-    name: Network drives
-    needs: [wrapper, parts]
+  # The modules without Android against the originals: the configuration as Goldfish OS judges it, the network drives with a
+  # real Samba and WebDAV server, the tablet's side of the school server with the server of Goldfish OS. In one job:
+  # each alone would need as long to get ready as to test.
+  modules:
+    name: Configuration, network drives, school server
+    needs: parts
     if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -123,47 +76,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
-      - run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq samba apache2 apache2-utils
-          sudo android/drives/test-servers.sh start /srv/guppy-drives
-      - run: ./gradlew :drives:test
-        working-directory: android
-        env:
-          GUPPY_DRIVE_SERVERS: 127.0.0.1
-      # Skipped tests would look like success.
-      - run: |
-          ! grep -rl '<skipped' android/drives/build/test-results/test
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: drives-test-report
-          path: android/drives/build/reports/tests
-          retention-days: 7
-
-  # The tablet's side of the school server against the original server of Goldfish OS.
-  server:
-    name: School server
-    needs: [wrapper, parts]
-    if: needs.parts.outputs.e2e == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: e0ce90ca9b8c3e023e4117de6a9aab940cb6a50a # draft goldfish-os#8, apps for tablets
+          ref: 89ac67ef43b5bfb50172923366dcccdbea574e5e
+          path: goldfish-os-config
+          sparse-checkout: system/usr/lib/goldfish
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: wi-wissen/goldfish-os
+          ref: 5fa67c2bb01c0ccd86b341f66d5eb0792e980144 # draft goldfish-os#8, apps for tablets
           path: goldfish-os
           sparse-checkout: |
             server
@@ -176,21 +100,40 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
-      - name: Install nginx for the cache
+      # nginx first: once Apache runs, its port is taken and nginx cannot be installed.
+      - name: Install nginx, Samba and Apache
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -qy nginx-light
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nginx-light
           sudo systemctl stop nginx || true
-      - run: ./gradlew :server:test
+          # The ports of the school server and its cache lie in the range from which Linux takes ports for connections.
+          sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=47110-47114
+          sudo apt-get install -y -qq samba apache2 apache2-utils
+          sudo android/drives/test-servers.sh start /srv/guppy-drives
+      # --continue: one run shows every failure.
+      - run: ./gradlew --continue :config:test :drives:test :server:test
         working-directory: android
         env:
+          GUPPY_DRIVE_SERVERS: 127.0.0.1
           GUPPY_INTEROP: required
           GOLDFISH_OS: ${{ github.workspace }}/goldfish-os
+      # Skipped tests would look like success.
+      - if: "!cancelled()"
+        run: |
+          test -d android/drives/build/test-results/test
+          ! grep -rl '<skipped' android/drives/build/test-results/test
+      # The files Goldfish OS knows too must be judged as its own code does.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: "!cancelled()"
+        with:
+          python-version: "3.13"
+      - if: "!cancelled()"
+        run: python3 scripts/crosscheck-config.py --goldfish goldfish-os-config
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: server-test-report
-          path: android/server/build/reports/tests
+          name: modules-test-report
+          path: android/*/build/reports/tests
           retention-days: 7
 
   # What this run needs. GitHub runs 40 jobs at a time for all repositories of the owner (measured on
@@ -212,9 +155,11 @@ jobs:
       e2e: ${{ steps.look.outputs.e2e }}
       apis: ${{ steps.look.outputs.apis }}
       try_emulator: ${{ steps.look.outputs.try_emulator }}
+      emulator_leaves_out: ${{ steps.look.outputs.emulator_leaves_out }}
       try_finding: ${{ steps.look.outputs.try_finding }}
       try_school_apps: ${{ steps.look.outputs.try_school_apps }}
       try_teacher: ${{ steps.look.outputs.try_teacher }}
+      try_websites: ${{ steps.look.outputs.try_websites }}
       try_pupil: ${{ steps.look.outputs.try_pupil }}
       pupil_leaves_out: ${{ steps.look.outputs.pupil_leaves_out }}
     steps:
@@ -222,6 +167,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+      # Compares gradle-wrapper.jar with the checksums Gradle publishes, before any other job runs it.
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - id: look
         env:
           EVENT: ${{ github.event_name }}
@@ -242,7 +189,7 @@ jobs:
   # The emulators wait for this job only, not for the tests of the next one.
   app:
     name: App for the emulators
-    needs: [wrapper, parts]
+    needs: parts
     if: needs.parts.outputs.app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -272,6 +219,8 @@ jobs:
           else
             ../scripts/next-version.py "$RUNNER_TEMP/apk/guppy.apk" "$RUNNER_TEMP/apk/guppy-next.apk" 2
           fi
+          # The counterpart of the check of the release: what it looks for is really in the app for the emulators.
+          ../scripts/check-test-hooks.py with "$RUNNER_TEMP/apk/guppy.apk"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apk-e2e
@@ -280,7 +229,7 @@ jobs:
 
   app_tests:
     name: App
-    needs: [wrapper, parts]
+    needs: parts
     if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -295,8 +244,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
-      # :config and :drives have their own jobs. --continue: one run shows every failure.
-      - run: ./gradlew --continue lintDebug test -x :config:test -x :drives:test
+      # :config, :drives and :server have their own job. --continue: one run shows every failure.
+      - run: ./gradlew --continue lintDebug test -x :config:test -x :drives:test -x :server:test
         working-directory: android
       # They are compiled against a JDK, so neither the compiler nor lint sees what the oldest Android does not have.
       - run: |
@@ -306,7 +255,9 @@ jobs:
       # R8 removes what looks unused; a release that does not build is found here. The app for the emulators is shrunk
       # the same way, so a draft can do without.
       - if: needs.parts.outputs.draft != 'true'
-        run: ./gradlew :app:assembleRelease
+        run: |
+          ./gradlew :app:assembleRelease
+          ../scripts/check-test-hooks.py without app/build/outputs/apk/release/app-release-unsigned.apk
         working-directory: android
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -322,22 +273,25 @@ jobs:
           path: android/*/build/reports
           retention-days: 7
 
-  # android/e2e/run.sh, apps.py, qr.sh and school.py on an emulator without Google accounts, as a real device owner. The scripts
-  # find the emulator with adb and get:
+  # android/e2e/part.sh on an emulator without Google accounts, as a real device owner: run.sh in two parts, then apps.py,
+  # qr.sh and school.py, side by side. Each starts with a cold start of a fresh Android. The scripts find the emulator
+  # with adb and get:
   #   GUPPY_APK, GUPPY_APK_NEXT  the shrunk app and its update (same signature, higher version code)
   #   GUPPY_API                  30 or 36
   #   GUPPY_OUT                  a directory for logs and screenshots, kept as an artifact
   emulator:
-    name: Emulator (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
+    name: Emulator, ${{ matrix.test }} (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
     needs: [parts, app]
     if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
+        test: [rules, lessons, setups]
         try: ${{ fromJSON(needs.parts.outputs.try_emulator) }}
+        exclude: ${{ fromJSON(needs.parts.outputs.emulator_leaves_out) }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -363,10 +317,21 @@ jobs:
           name: apk-e2e
           path: apk
       - name: Install Samba for the drives of the school server
+        if: matrix.test == 'setups'
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy samba
           sudo systemctl stop smbd nmbd || true
+      # For web/emulator/rights.test.ts, which goes on with the tablet that qr.sh has set up.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.test == 'setups'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        if: matrix.test == 'setups'
+        working-directory: web
       - name: Allow KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
@@ -376,6 +341,7 @@ jobs:
           # adb forwards this port of the classroom. It lies in the range from which Linux takes ports for connections.
           sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=47100
           mkdir -p "$GUPPY_OUT"
+      - run: scripts/load-system-image.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -389,17 +355,15 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           # Once with animations, as on a real tablet: Android shows some of its windows only then.
           disable-animations: ${{ matrix.try != 3 }}
-          # Each line runs in a shell of its own; the second test also runs if the first one fails.
+          # Each line runs in a shell of its own. The last test goes on with the tablet that qr.sh has set up.
           script: |
-            ./android/e2e/run.sh || touch "$GUPPY_OUT/failed"
-            ./android/e2e/apps.py || touch "$GUPPY_OUT/failed"
-            ./android/e2e/qr.sh || touch "$GUPPY_OUT/failed"
-            ./android/e2e/school.py || touch "$GUPPY_OUT/failed"
+            ./android/e2e/part.sh ${{ matrix.test }} || touch "$GUPPY_OUT/failed"
+            test ${{ matrix.test }} != setups || npm --prefix web run test:rights || touch "$GUPPY_OUT/failed"
             test ! -e "$GUPPY_OUT/failed"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: emulator-${{ matrix.api }}-${{ matrix.try }}
+          name: emulator-${{ matrix.test }}-${{ matrix.api }}-${{ matrix.try }}
           path: e2e-out
           if-no-files-found: ignore
           retention-days: 14
@@ -446,6 +410,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           mkdir -p "$GUPPY_OUT"
+      - run: scripts/load-system-image.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -503,6 +468,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq avahi-daemon avahi-utils dnsmasq-base
           android/e2e/network.sh
+      - run: scripts/load-system-image.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -531,7 +497,7 @@ jobs:
     needs: [parts, app]
     if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -568,6 +534,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq avahi-daemon dbus dnsmasq-base openssh-server python3-gi python3-pil
           android/e2e/${{ matrix.test == 'teacher' && 'network' || matrix.test }}.sh
+      - run: scripts/load-system-image.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -589,8 +556,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # What the blocks do to other apps and to a USB stick, and what is left of a pupil after a reset. Each needs a
-  # fresh emulator. blocks.py and notices.py build stand-ins of apps with the Android SDK of the runner.
+  # What the blocks do to other apps and to a USB stick, what is left of a pupil after a reset, that an exam with one
+  # app has no way to files, and what the taps of a teacher do. Each needs a fresh emulator. blocks.py, exam.py, notices.py
+  # and tap.py build stand-ins of apps with the Android SDK of the runner.
   pupil:
     name: Pupil tablet, ${{ matrix.test }} (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
     needs: [parts, app]
@@ -601,7 +569,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
-        test: [blocks, pupil, notices]
+        test: [blocks, pupil, exam, notices, tap, arrange, web_kiosk]
         try: ${{ fromJSON(needs.parts.outputs.try_pupil) }}
         exclude: ${{ fromJSON(needs.parts.outputs.pupil_leaves_out) }}
     env:
@@ -625,6 +593,60 @@ jobs:
           # adb forwards this port of the classroom. It lies in the range from which Linux takes ports for connections.
           sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=47100
           mkdir -p "$GUPPY_OUT"
+      - run: scripts/load-system-image.sh ${{ matrix.api }}
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          cores: 4
+          ram-size: 4096M
+          disk-size: 8G
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back ${{ matrix.test == 'exam' && 'emulated' || 'none' }}
+          disable-animations: true
+          script: ./android/e2e/${{ matrix.test }}.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.test }}-${{ matrix.api }}-${{ matrix.try }}
+          path: e2e-out
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Websites in windows of their own, with pages from the runner.
+  websites:
+    name: Websites (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
+    needs: [parts, app]
+    if: needs.parts.outputs.e2e == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ${{ fromJSON(needs.parts.outputs.apis) }}
+        try: ${{ fromJSON(needs.parts.outputs.try_websites) }}
+    env:
+      GUPPY_API: ${{ matrix.api }}
+      GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
+      GUPPY_OUT: ${{ github.workspace }}/e2e-out
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk-e2e
+          path: apk
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p "$GUPPY_OUT"
+      - run: scripts/load-system-image.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -637,11 +659,11 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: ./android/e2e/${{ matrix.test }}.py
+          script: ./android/e2e/webapps.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: ${{ matrix.test }}-${{ matrix.api }}-${{ matrix.try }}
+          name: websites-${{ matrix.api }}-${{ matrix.try }}
           path: e2e-out
           if-no-files-found: ignore
           retention-days: 14
@@ -711,6 +733,7 @@ jobs:
             sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - run: scripts/load-system-image.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -724,6 +747,8 @@ jobs:
           script: |
             npm --prefix web run test:emulator
             npm --prefix web run test:setup
+            npm --prefix web run test:rights
+            npm --prefix web run test:arrange
 
   # android/e2e/school_apps.py: apps from the cache and the school server of goldfish-os, on an emulator of its own.
   school-apps:
@@ -751,7 +776,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: e0ce90ca9b8c3e023e4117de6a9aab940cb6a50a # draft goldfish-os#8, apps for tablets
+          ref: 5fa67c2bb01c0ccd86b341f66d5eb0792e980144 # draft goldfish-os#8, apps for tablets
           path: goldfish-os
           sparse-checkout: |
             server
@@ -766,6 +791,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -qy nginx-light
           sudo systemctl stop nginx || true
+          # The ports of the school server and its cache lie in the range from which Linux takes ports for connections.
+          sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=47110-47114
       - name: Allow KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
@@ -773,6 +800,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           mkdir -p "$GUPPY_OUT"
+      - run: scripts/load-system-image.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}

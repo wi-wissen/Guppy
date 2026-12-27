@@ -9,9 +9,12 @@ import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.Kiosk
+import io.github.wi_wissen.goldfish.files.FileApp
+import io.github.wi_wissen.goldfish.kiosk.FileGuard
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -55,7 +58,7 @@ class PolicyTest {
             ConfigFile.ANDROID to """{"version": 1, "factory_reset_accounts": ["1234567890123"]}""",
         )
         assertEquals(emptyList<String>(), policies.apply(config.settings()!!))
-        assertEquals(PolicyManager.ALL.toSet(), device.restrictions)
+        assertEquals((PolicyManager.ALL + PolicyManager.PUPIL).toSet(), device.restrictions)
         listOf(
             UserManager.DISALLOW_FACTORY_RESET, UserManager.DISALLOW_SAFE_BOOT, UserManager.DISALLOW_ADD_USER,
             UserManager.DISALLOW_MODIFY_ACCOUNTS, UserManager.DISALLOW_DEBUGGING_FEATURES,
@@ -70,11 +73,13 @@ class PolicyTest {
     }
 
     @Test
-    fun `teacher tablet keeps its screen lock`() {
+    fun `teacher tablet keeps its screen lock, and calls`() {
+        device.restrictions += PolicyManager.PUPIL // it was one of a pupil before
         config.fill(ConfigFile.DEVICE to TEACHER_JSON)
         policies.apply(config.settings()!!)
         assertTrue("screen_lock_required true" in device.calls && "keyguard_disabled false" in device.calls)
         assertFalse("token_registered" in device.calls)
+        assertEquals(PolicyManager.ALL.toSet(), device.restrictions)
     }
 
     @Test
@@ -102,7 +107,7 @@ class PolicyTest {
         config.fill(ConfigFile.DEVICE to DEVICE_JSON)
         device.broken += "restriction ${UserManager.DISALLOW_SAFE_BOOT}"
         assertEquals(listOf(UserManager.DISALLOW_SAFE_BOOT), policies.apply(config.settings()!!))
-        assertEquals(PolicyManager.ALL.toSet() - UserManager.DISALLOW_SAFE_BOOT, device.restrictions)
+        assertEquals((PolicyManager.ALL + PolicyManager.PUPIL).toSet() - UserManager.DISALLOW_SAFE_BOOT, device.restrictions)
         assertEquals(listOf(UserManager.DISALLOW_SAFE_BOOT), state.policyFailures)
     }
 
@@ -140,7 +145,7 @@ class PolicyTest {
         assertEquals("give_up", device.calls.last())
     }
 
-    private fun TestScope.kiosk() = KioskController(device, state, "own", { boot }, { currentTime }, this) { it.startsWith("org.") }
+    private fun TestScope.kiosk() = KioskController(device, state, "own", { boot }, { currentTime }, this) { it.startsWith("org.") || it in setOf("https://school.example/", "https://anton.app/") }
 
     @Test
     fun `kiosk, lock page and cover`() = runTest {
@@ -167,6 +172,151 @@ class PolicyTest {
         kiosk.setPermanent(Kiosk(false, listOf("org.a")))
         assertFalse(kiosk.screen.value.pinned)
         assertEquals("this app always stays", setOf("own"), device.lockTask.first)
+    }
+
+    @Test
+    fun `a kiosk has files only if its list names them`() = runTest {
+        val kiosk = KioskController(device, state, "own", { boot }, { currentTime }, this, { setOf("files") }) { true }
+        assertTrue(kiosk.filesAllowed)
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        assertEquals("an exam with one app", setOf("own", "org.a"), device.lockTask.first)
+        assertFalse(kiosk.filesAllowed)
+        kiosk.startTemporary(listOf("org.b", "own"), 5)
+        assertEquals(setOf("own", "org.b", "files"), device.lockTask.first)
+        assertTrue(kiosk.filesAllowed)
+        kiosk.endTemporary()
+        assertFalse(kiosk.filesAllowed)
+        kiosk.setPermanent(Kiosk(false, listOf("own", "org.a")))
+        assertTrue(kiosk.filesAllowed)
+        assertEquals("not over the lock page", setOf("own"), device.lockTask.first)
+    }
+
+    @Test
+    fun `an app in an exam gets no file dialog of Android either`() = runTest {
+        val kiosk = kiosk()
+        val guard = FileGuard(device, "own", { "files" })
+        backgroundScope.launch { guard.follow(kiosk.screen) }
+        runCurrent()
+        assertEquals(emptySet<String>(), device.suspended)
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertEquals(setOf("files"), device.suspended)
+        assertEquals("a dialog that is open already", listOf("files"), device.cleared)
+        kiosk.setScreenLocked(true)
+        kiosk.setScreenLocked(false)
+        runCurrent()
+        assertEquals("once for each kiosk", 1, device.cleared.size)
+        kiosk.startTemporary(listOf("org.b", "own"), 5)
+        runCurrent()
+        assertEquals("with files", emptySet<String>(), device.suspended)
+        kiosk.endTemporary()
+        runCurrent()
+        assertEquals(setOf("files"), device.suspended)
+        kiosk.setPermanent(Kiosk(true, listOf("org.a", "files")))
+        runCurrent()
+        assertEquals("the school names the file app itself", emptySet<String>(), device.suspended)
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        guard.open()
+        assertEquals(emptySet<String>(), device.suspended)
+    }
+
+    @Test
+    fun `the choice of pictures is known by its page`() {
+        assertTrue(FileApp.isPictureChooser("com.android.providers.media.photopicker.PhotoPickerGetContentActivity"))
+        assertTrue(FileApp.isPictureChooser("com.android.photopicker.PhotopickerGetContentActivity"))
+        assertFalse("may this app delete the picture?", FileApp.isPictureChooser("com.android.providers.media.PermissionActivity"))
+        assertFalse(FileApp.isPictureChooser("org.example.photopicker.Main"))
+        assertFalse(FileApp.isPictureChooser(null))
+    }
+
+    @Test
+    fun `nor Android's choice of pictures`() = runTest {
+        val kiosk = kiosk()
+        val guard = FileGuard(device, "own", { "files" }, { setOf("pictures") })
+        backgroundScope.launch { guard.follow(kiosk.screen) }
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertEquals(setOf("files", "pictures"), device.suspended)
+        assertEquals(listOf("files", "pictures"), device.cleared)
+        assertFalse(guard.gap.value)
+        kiosk.setPermanent(null)
+        runCurrent()
+        assertEquals(emptySet<String>(), device.suspended)
+        device.notSuspendable += "pictures"
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertTrue(guard.gap.value)
+    }
+
+    @Test
+    fun `apps that offer their files are strangers in an exam`() = runTest {
+        val kiosk = kiosk()
+        val guard = FileGuard(device, "own", { "files" }, givers = { setOf("own", "files", "org.a", "org.photos") })
+        backgroundScope.launch { guard.follow(kiosk.screen) }
+        runCurrent()
+        assertEquals(emptySet<String>(), guard.strangers)
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertEquals("the app of the exam may offer its own", setOf("files", "org.photos"), guard.strangers)
+        kiosk.startTemporary(listOf("org.b"), 5)
+        runCurrent()
+        assertEquals("another list", setOf("files", "org.a", "org.photos"), guard.strangers)
+        kiosk.startTemporary(listOf("org.b", "own"), 5)
+        runCurrent()
+        assertEquals("with files only Android's own dialog comes too", setOf("org.a", "org.photos"), guard.strangers)
+        kiosk.stop()
+        runCurrent()
+        assertEquals(emptySet<String>(), guard.strangers)
+    }
+
+    @Test
+    fun `the file app that the school's start screen pauses stays paused after an exam`() = runTest {
+        val kiosk = kiosk()
+        val guard = FileGuard(device, "own", { "files" }, { setOf("pictures") }, pausedElsewhere = { setOf("files") })
+        device.suspended += "files"
+        backgroundScope.launch { guard.follow(kiosk.screen) }
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertEquals("the start screen must not let them go on meanwhile", setOf("files", "pictures"), guard.held)
+        kiosk.setPermanent(null)
+        runCurrent()
+        assertEquals(setOf("files"), device.suspended)
+        assertEquals(emptySet<String>(), guard.held)
+    }
+
+    @Test
+    fun `a file app that is still stopped after a restart comes back`() = runTest {
+        device.suspended += "files"
+        backgroundScope.launch { FileGuard(device, "own", { "files" }).follow(kiosk().screen) }
+        runCurrent()
+        assertEquals(emptySet<String>(), device.suspended)
+        assertEquals(emptyList<String>(), device.cleared)
+    }
+
+    @Test
+    fun `a file app that cannot be stopped is told`() = runTest {
+        val kiosk = kiosk()
+        val guard = FileGuard(device, "own", { "files" })
+        backgroundScope.launch { guard.follow(kiosk.screen) }
+        runCurrent()
+        assertTrue(guard.works(kiosk.screen.value))
+        assertEquals("only tried", emptySet<String>(), device.suspended)
+        device.notSuspendable += "files"
+        assertFalse(guard.works(kiosk.screen.value))
+        assertFalse("no exam, no gap", guard.gap.value)
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertTrue(guard.gap.value)
+        assertFalse(guard.works(kiosk.screen.value))
+        kiosk.setPermanent(null)
+        runCurrent()
+        assertFalse(guard.gap.value)
+        device.notSuspendable.clear()
+        device.notClearable += "files"
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertTrue("a window from before stays", guard.gap.value)
     }
 
     @Test
@@ -202,14 +352,76 @@ class PolicyTest {
     }
 
     @Test
+    fun `the only app of a kiosk opens by itself, but once`() = runTest {
+        val one = setOf("org.a")
+        val kiosk = kiosk()
+        kiosk.setPermanent(Kiosk(false, emptyList()))
+        assertFalse("nothing without a kiosk", kiosk.opensByItself(one))
+        kiosk.startTemporary(one.toList(), 60)
+        assertTrue(kiosk.opensByItself(one))
+        assertFalse("the app has crashed, or somebody pressed home", kiosk.opensByItself(one))
+        kiosk.startTemporary(one.toList(), 30)
+        assertFalse("sent again", kiosk.opensByItself(one))
+        assertFalse("this app was restarted", kiosk().run { setPermanent(Kiosk(false, emptyList())); opensByItself(one) })
+
+        kiosk.startTemporary(listOf("org.b"), 60)
+        assertFalse("the page still knows the apps from before", kiosk.opensByItself(one))
+        assertTrue("another app", kiosk.opensByItself(setOf("org.b")))
+        kiosk.endTemporary()
+        kiosk.startTemporary(listOf("org.b"), 60)
+        assertTrue("a new kiosk", kiosk.opensByItself(setOf("org.b")))
+        kiosk.forgetOpened()
+        assertTrue("the next pupil", kiosk.opensByItself(setOf("org.b")))
+        kiosk.stop()
+    }
+
+    @Test
+    fun `the only app of a permanent kiosk opens after every start of the tablet`() = runTest {
+        val permanent = Kiosk(true, listOf("org.a"))
+        assertTrue(kiosk().run { setPermanent(permanent); opensByItself(setOf("org.a")) })
+        assertFalse(kiosk().run { setPermanent(permanent); opensByItself(setOf("org.a")) })
+        boot++
+        assertTrue(kiosk().run { setPermanent(permanent); opensByItself(setOf("org.a")) })
+        kiosk().stop()
+    }
+
+    @Test
+    fun `a website can be the only thing in the kiosk`() = runTest {
+        val kiosk = kiosk()
+        kiosk.setPermanent(Kiosk(true, listOf("org.a"), listOf("https://anton.app/")))
+        assertEquals(setOf("org.a", "https://anton.app/"), kiosk.screen.value.kiosk)
+        assertEquals("Android gets packages only", setOf("own", "org.a"), device.lockTask.first)
+        kiosk.setPermanent(Kiosk(true, emptyList(), listOf("https://anton.app/")))
+        assertTrue(kiosk.screen.value.pinned)
+        assertEquals(setOf("own"), device.lockTask.first)
+        kiosk.startTemporary(listOf("https://school.example/"), 60)
+        assertEquals("also after the app was started again", setOf("https://school.example/"), kiosk().apply { setPermanent(Kiosk()) }.screen.value.kiosk)
+        kiosk.stop()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `a kiosk with nothing that could be opened does not hold`() = runTest {
+        val kiosk = kiosk()
+        kiosk.setPermanent(Kiosk(true, listOf("com.missing"), listOf("https://unknown.example/")))
+        assertNull(kiosk.screen.value.kiosk)
+        assertFalse(kiosk.screen.value.pinned)
+        kiosk.setPermanent(Kiosk(true, listOf("com.missing", "org.a")))
+        assertTrue("as soon as one is there", kiosk.screen.value.pinned)
+        kiosk.stop()
+        advanceUntilIdle()
+    }
+
+    @Test
     fun `a kiosk without any installed app is refused`() = runTest {
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("com.missing", "own"), 60) }
+        assertThrows("no website of the school", IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("https://unknown.example/"), 60) }
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 0) }
         assertThrows(IllegalArgumentException::class.java) { kiosk().startTemporary(listOf("org.a"), 100_000) }
     }
 
     @Test
-    fun `only allowed apps and clocks may notify pupils, teachers decide themselves`() {
+    fun `only allowed apps and clocks may notify, on every tablet`() {
         val android = """{"version": 1, "apps": [{"package": "org.chat", "source": "fdroid", "notifications": true}, {"package": "org.game", "source": "fdroid"}]}"""
         config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to android)
         val apps = listOf("org.chat", "org.game", "org.clock", "org.preinstalled")
@@ -220,6 +432,6 @@ class PolicyTest {
         device.mayNotify.clear()
         device.broken.clear()
         policies.applyNotifications(config.settings()!!, apps, setOf("org.clock"))
-        assertEquals(apps.associateWith { null }, device.mayNotify)
+        assertEquals(mapOf("org.chat" to true, "org.game" to false, "org.clock" to true, "org.preinstalled" to false), device.mayNotify)
     }
 }

@@ -41,6 +41,7 @@ class PolicyManager(
             USB_LOCK.forEach { failures.guarded(it) { control.setRestriction(it, true) } }
         }
         failures += grantOwnRights().map { it.op }
+        PUPIL.forEach { rule -> failures.guarded(rule) { control.setRestriction(rule, settings.device.role == DeviceRole.PUPIL) } }
         failures.guarded("user_control") { control.setUserControlDisabled(listOf(ownPackage)) }
         failures.guarded("notifications") { control.allowOwnNotifications() }
         failures.guarded("home") { control.setAsHome(true) }
@@ -60,14 +61,13 @@ class PolicyManager(
     }
 
     /**
-     * On a pupil tablet only the allowed apps notify, and [clocks], whose alarm would be silent without the right.
+     * Only the allowed apps notify, and [clocks], whose alarm would be silent without the right.
      * Repeated after every installation.
      */
     fun applyNotifications(settings: DeviceSettings, apps: List<String>, clocks: Set<String>) {
-        val pupil = settings.device.role == DeviceRole.PUPIL
         val allowed = Notices.allowedApps(settings)
         val failed = apps.filter { app ->
-            mutableListOf<String>().also { it.guarded("notifications of an app") { control.setMayNotify(app, if (pupil) app in allowed || app in clocks else null) } }.isNotEmpty()
+            mutableListOf<String>().also { it.guarded("notifications of an app") { control.setMayNotify(app, app in allowed || app in clocks) } }.isNotEmpty()
         }
         if (failed.isNotEmpty()) Log.w("Guppy", "notifications not set for ${failed.size} apps")
     }
@@ -138,7 +138,7 @@ class PolicyManager(
         failures.guarded("keyguard") { control.setKeyguardDisabled(false) }
         failures.guarded("screen_lock_required") { control.setScreenLockRequired(false) }
         failures.guarded("user_control") { control.setUserControlDisabled(emptyList()) }
-        ALL.forEach { failures.guarded(it) { control.setRestriction(it, false) } }
+        (ALL + PUPIL).forEach { failures.guarded(it) { control.setRestriction(it, false) } }
         control.giveUpOwnership()
     }
 
@@ -182,6 +182,12 @@ class PolicyManager(
             UserManager.DISALLOW_UNINSTALL_APPS,
             UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES,
         )
+
+        /**
+         * On a phone. Android opens the phone app also in a kiosk, for emergency calls, and those stay possible with these
+         * rules (measured on Android 11 and 16). Everything else does not leave the device. Teachers may call.
+         */
+        val PUPIL = listOf(UserManager.DISALLOW_OUTGOING_CALLS, UserManager.DISALLOW_SMS)
 
         /** Set last, because the installer still talks to the tablet until then. */
         val USB_LOCK = listOf(

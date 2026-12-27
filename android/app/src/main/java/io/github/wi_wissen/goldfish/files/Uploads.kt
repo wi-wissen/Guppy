@@ -3,7 +3,10 @@ package io.github.wi_wissen.goldfish.files
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
@@ -127,7 +130,12 @@ class Uploads(
             failed.map { it.key.path.name },
             failed.firstOrNull()?.value?.failed,
         )
-        if (again?.isActive != true && session != null && passing().isNotEmpty()) again = scope.launch { tryAgain(session) }
+        if (session == null || passing().isEmpty()) {
+            again?.cancel() // nothing waits any more, for example because somebody has sent it by hand
+            again = null
+        } else if (again?.isActive != true) {
+            again = scope.launch { tryAgain(session) }
+        }
     }
 
     private var again: Job? = null
@@ -135,9 +143,9 @@ class Uploads(
     /** Under the lock. Failed for a reason that may be gone soon. A refused password, for example, is not tried again. */
     private fun passing() = slots.filter { it.key.session === files.session.value && it.value.failed in PASSING }
 
-    /** By itself, with growing pauses, and soon after the network has come back. Ends with the session. */
+    /** By itself, with growing pauses, and at once at every [newChance]. Ends with the session. */
     private suspend fun tryAgain(session: DriveSession) {
-        val network = networkBack(context).conflate().produceIn(scope)
+        val network = newChance(context).conflate().produceIn(scope)
         try {
             var pause = firstPauseMs
             while (true) {
@@ -162,8 +170,23 @@ class Uploads(
 
     internal var firstPauseMs = 5_000L
 
-    /** Opens [path] for writing. [existing] asks for the entry as it is now, null for a new file. */
-    fun open(session: DriveSession, drive: String, path: DrivePath, mode: String, existing: () -> DriveEntry?): ParcelFileDescriptor {
+    /** The last parameter hears when the app closes the file, with an error if it ended before that. */
+    internal var openFile: (File, Int, (IOException?) -> Unit) -> ParcelFileDescriptor =
+        { file, mode, closed -> ParcelFileDescriptor.open(file, mode, handler) { closed(it) } }
+
+    /**
+     * Opens [path] for writing. [existing] asks for the entry as it is now, null for a new file. What an app wrote
+     * before it broke off is stored too, it may be all there is. Half of a copy ([isCopy]) is not: it would look like
+     * the whole file, which still is where it was.
+     */
+    fun open(
+        session: DriveSession,
+        drive: String,
+        path: DrivePath,
+        mode: String,
+        isCopy: Boolean = false,
+        existing: () -> DriveEntry?,
+    ): ParcelFileDescriptor {
         val place = Place(session, drive, path)
         val local = temporary()
         val slot = synchronized(this) { slots.getOrPut(place) { Slot(path) }.also { it.users++ } }
@@ -178,9 +201,9 @@ class Uploads(
                 if (before != null && 't' !in mode && before.size != 0L) session.open(drive, path).use { it.copyTo(local) }
             }
             local.createNewFile()
-            val opened = ParcelFileDescriptor.open(local, ParcelFileDescriptor.parseMode(mode), handler) { error ->
+            val opened = openFile(local, ParcelFileDescriptor.parseMode(mode)) { error ->
                 if (error != null) Log.w("Guppy", "an app ended while it wrote to a drive")
-                closed(place, slot, local)
+                if (error != null && isCopy) dropped(place, slot, local) else closed(place, slot, local)
             }
             synchronized(this) { running.value += 1 }
             return opened
@@ -198,6 +221,23 @@ class Uploads(
         slot.newest = local
         slot.failed = null
         upload(place, slot, local)
+    }
+
+    /** The empty file that was made for the copy goes too. */
+    private fun dropped(place: Place, slot: Slot, written: File) {
+        written.delete()
+        scope.launch(Dispatchers.IO) {
+            try {
+                val isEmpty = synchronized(this@Uploads) { slot.newest == null && slot.stored?.size == 0L }
+                if (isEmpty) place.session.use(place.drive) { if (it.stat(place.path).size == 0L) it.delete(place.path) }
+                place.path.parent?.let { files.changed(place.drive, it) }
+            } catch (e: DriveException) {
+                Log.w("Guppy", "half a copy: ${e.problem}")
+            } finally {
+                leave(place, slot)
+                done()
+            }
+        }
     }
 
     /** What the drives did not take is sent once more. */
@@ -252,6 +292,11 @@ class Uploads(
     /** What an app has just saved and the drive does not have yet. */
     fun waiting(session: DriveSession, drive: String, path: DrivePath): ParcelFileDescriptor? = synchronized(this) {
         slots[Place(session, drive, path)]?.newest?.let { ParcelFileDescriptor.open(it, ParcelFileDescriptor.MODE_READ_ONLY) }
+    }
+
+    /** Whether something of [path], a file or a folder, is open for writing or not on the drive yet. */
+    fun isWaiting(session: DriveSession, drive: String, path: DrivePath): Boolean = synchronized(this) {
+        slots.keys.any { it.session === session && it.drive == drive && it.path.startsWith(path) }
     }
 
     /**
@@ -434,22 +479,40 @@ class Uploads(
     }
 }
 
-/** Every time the tablet is in a network again after it was in none. */
-private fun networkBack(context: Context): Flow<Unit> = callbackFlow {
+/**
+ * Every time the network may work again: the tablet is in one after it was in none, Android gives it back to this app
+ * after a rest (Android 11 takes it away then), or the screen goes on. While the tablet sleeps its pauses stand still.
+ */
+private fun newChance(context: Context): Flow<Unit> = callbackFlow {
     val connectivity = context.getSystemService(ConnectivityManager::class.java)
     var connected = connectivity.activeNetwork != null
+    var blocked = false
     val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             if (!connected) trySend(Unit)
             connected = true
         }
 
+        override fun onBlockedStatusChanged(network: Network, isBlocked: Boolean) {
+            if (blocked && !isBlocked) trySend(Unit)
+            blocked = isBlocked
+        }
+
         override fun onLost(network: Network) {
             connected = false
         }
     }
+    val screen = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            trySend(Unit)
+        }
+    }
     connectivity.registerDefaultNetworkCallback(callback)
-    awaitClose { connectivity.unregisterNetworkCallback(callback) }
+    context.registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_ON))
+    awaitClose {
+        connectivity.unregisterNetworkCallback(callback)
+        context.unregisterReceiver(screen)
+    }
 }
 
 /** The whole file of a drive into a local one. */

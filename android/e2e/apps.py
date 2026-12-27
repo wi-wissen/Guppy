@@ -275,9 +275,9 @@ def until(condition, seconds):
 
 
 def reconnected():
-    """The app locks USB debugging after the setup and at every start; the test receiver opens it after ten seconds."""
+    """The app locks USB debugging after the setup and at every start; the test build opens it again after some seconds."""
     for _ in range(5):
-        if until(lambda: asked("E2eReceiver", "state").get("finished"), 25):
+        if until(lambda: asked("E2eReceiver", "state").get("usb_opened"), 25):
             adb("root")
             time.sleep(2)
             return True
@@ -383,7 +383,6 @@ def set_up(apps, room="apps", **more):
     answer = shell(f"am broadcast -n {APP}/.setup.FinishReceiver")
     if not check("the setup is accepted", "result=1" in answer, answer):
         return False
-    time.sleep(13)
     return reconnected()
 
 
@@ -444,11 +443,29 @@ def tests():
         APP: ("WRONG_SIGNER", 1, "Guppy itself: not with the signature of somebody else"),
     })
 
+    print("\n== By itself, while nobody uses the tablet", flush=True)
+
+    def looked():
+        return any(address == f"{HOST}/{good}.apk" for address, _ in log)
+    trigger = "am broadcast -a com.android.server.ACTION_TRIGGER_IDLE"  # Android's own signal after an hour of rest
+    jobs = shell("dumpsys jobscheduler | grep -A40 'JOB.*LookService'")
+    check("two looks are planned", jobs.count("JOB #") >= 2, jobs[:1500])
+    hook("E2eAppsReceiver", "a_day_later")
+    log.clear()
+    shell(f"dumpsys battery set ac 1; dumpsys battery set level 95; {trigger}")
+    check("not with the screen on", not until(looked, 10), log)
+    shell(f"input keyevent SLEEP; dumpsys battery unplug; sleep 2; {trigger}")
+    check("not on battery", not until(looked, 10), log)
+    # Below 90 % Android calls it charging only a quarter of an hour after the level has begun to rise.
+    shell("dumpsys battery set ac 1; dumpsys battery set level 95")
+    check("on the charger it looks", until(looked, 180), shell("dumpsys jobscheduler | grep -A40 'JOB.*LookService'")[:2500])
+    shell("input keyevent WAKEUP; dumpsys battery reset")
+    until(lambda: asked("E2eAppsReceiver", "status").get("running") is False, 120)
+
     print("\n== Guppy updates itself", flush=True)
     offer(following)
     search()
     check("the new version runs", until(lambda: asked("E2eReceiver", "state").get("version") == 2, 180), asked("E2eReceiver", "state"))
-    time.sleep(13)
     if not reconnected():
         return
     state = asked("E2eReceiver", "state")

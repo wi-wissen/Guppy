@@ -142,19 +142,40 @@ public class ServerConfig(public val pairingKey: String, public val server: Stri
 // --- android.json
 
 public data class AndroidConfig(
+    /** "apps": the whole list. The app fills it with the standard list where the file has none, see [wholeList]. */
     val apps: List<AndroidApp> = emptyList(),
     val kiosk: Kiosk = Kiosk(),
     /** Google account IDs (digits), for FactoryResetProtectionPolicy. */
     val factoryResetAccounts: List<String> = emptyList(),
     val desktopMode: Boolean = true,
+    /** Refine the bookmark with the same address ([WebAddress.key]), or add one that only tablets have. */
+    val webApps: List<WebApp> = emptyList(),
     /** Null: Guppy arranges the start screen itself. */
     val home: HomeLayout? = null,
     /** What a teacher can limit the tablets to. */
     val appSets: List<AppSet> = emptyList(),
-    /** The file has the key "apps", perhaps with an empty list: it says which apps there are. */
-    val namesApps: Boolean = false,
+    /** The file has the key "apps", perhaps with an empty list. Without it the standard list of Guppy holds. */
+    val wholeList: Boolean = false,
+    /** On top of the standard list, or instead of its entry for the same app. */
+    val add: List<AndroidApp> = emptyList(),
+    /** Not wanted from the standard list. */
+    val remove: Set<StandardApp> = emptySet(),
 ) : ConfigModel {
     override val file: ConfigFile get() = ConfigFile.ANDROID
+}
+
+/** The standard list, by what each app is for. Which app that is, is up to Guppy. */
+public enum class StandardApp(public val id: String) {
+    BROWSER("browser"),
+    DOCUMENTS("documents"),
+    NOTES("notes"),
+    CAMERA("camera"),
+    GALLERY("gallery"),
+    CALCULATOR("calculator"),
+    CLOCK("clock"),
+    CALENDAR("calendar"),
+    MUSIC("music"),
+    LOCALSEND("localsend"),
 }
 
 /**
@@ -163,19 +184,28 @@ public data class AndroidConfig(
  */
 public data class HomeLayout(
     val dock: List<String> = emptyList(),
-    /** In this order; the pages fill by themselves. */
-    val grid: List<HomeEntry> = emptyList(),
+    /** In this order, without gaps. What does not fit on a page goes on in one of its own right after it. */
+    val pages: List<List<HomeEntry>> = emptyList(),
     /** False: only what stands here can be opened. */
     val allApps: Boolean = true,
 ) {
-    /** Everything on the start screen in its order: the dock, then the grid with what is in the folders. */
+    /** All pages one after the other. */
+    val entries: List<HomeEntry> get() = pages.flatten()
+
+    /** Everything on the start screen in its order: the dock, then the pages with what is in the folders. */
     val items: List<String>
-        get() = dock + grid.flatMap {
+        get() = dock + entries.flatMap {
             when (it) {
                 is HomeEntry.Item -> listOf(it.item)
                 is HomeEntry.Folder -> it.items
             }
         }
+
+    /** What a tablet with these [packages] and [bookmarks] leaves out. */
+    public fun missing(packages: Set<String>, bookmarks: List<String>): List<String> {
+        val here = packages + bookmarks.map(WebAddress::key)
+        return items.filter { WebAddress.key(it) !in here }
+    }
 }
 
 public sealed interface HomeEntry {
@@ -211,7 +241,25 @@ public sealed interface AppSource {
     }
 }
 
-public data class Kiosk(val enabled: Boolean = false, val packages: List<String> = emptyList())
+/** How a website opens on the start screen. */
+public data class WebApp(
+    val url: String,
+    /** Null: the title of the bookmark. */
+    val name: String? = null,
+    /** Further websites that belong to it, each with its subdomains, in lower case. */
+    val hosts: List<String> = emptyList(),
+    /** Null: not said. Then a pupil's tablet opens a window, a teacher's the browser. */
+    val open: OpenIn? = null,
+)
+
+public enum class OpenIn { WINDOW, BROWSER }
+
+/** [webApps]: addresses of websites that open in a window of their own. */
+public data class Kiosk(
+    val enabled: Boolean = false,
+    val packages: List<String> = emptyList(),
+    val webApps: List<String> = emptyList(),
+)
 
 // --- all files
 

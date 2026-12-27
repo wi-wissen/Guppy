@@ -1,18 +1,27 @@
 package io.github.wi_wissen.goldfish.apps
 
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.AlarmClock
+import android.provider.BlockedNumberContract
+import android.provider.CalendarContract
+import android.provider.CallLog
+import android.provider.ContactsContract
 import android.provider.Settings
+import android.provider.UserDictionary
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.graphics.asImageBitmap
+import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.look.AppIcons
 import io.github.wi_wissen.goldfish.ui.NoticeApp
 import java.text.Collator
@@ -21,7 +30,11 @@ import java.text.Collator
 class LaunchableApp(val packageName: String, val label: String, val icon: Drawable)
 
 /** The installed apps as pupils see them. */
-class AppCatalog(private val context: Context) {
+class AppCatalog(
+    private val context: Context,
+    /** Android's file app where "Meine Dateien" opens it: one sign for files is enough. */
+    private val behindOurs: () -> String? = { null },
+) {
     private val packages = context.packageManager
 
     fun isInstalled(packageName: String): Boolean = try {
@@ -36,17 +49,26 @@ class AppCatalog(private val context: Context) {
      */
     fun startApps(first: List<String>, only: Boolean): List<LaunchableApp> {
         val names = if (only) first else (first + offered())
-        val apps = names.distinct().mapNotNull(::load)
+        val apps = (names.distinct() - setOf(behindOurs().orEmpty(), context.packageName)).mapNotNull(::load)
         val (leading, others) = apps.partition { it.packageName in first }
         val collator = Collator.getInstance()
         return leading + others.sortedWith { a, b -> collator.compare(a.label, b.label) }
     }
 
+    /** What a kiosk can be limited to. "Meine Dateien" stands under the name of this app, where there are drives. */
+    fun kioskApps(first: List<String>, files: Boolean): List<LaunchableApp> {
+        val own = LaunchableApp(context.packageName, context.getString(R.string.files_title), context.applicationInfo.loadIcon(packages))
+        return listOfNotNull(own.takeIf { files }) + startApps(first, only = false)
+    }
+
     /**
      * What the start screen offers is what a pupil can leave something in, so the reset empties
-     * the same list, and every browser.
+     * the same list, and every browser. Some things are not in the apps that show them, see [STORES].
      */
-    fun emptiedPackages(): List<String> = (browsers() + offered()).distinct()
+    fun emptiedPackages(): List<String> = (browsers() + offered() + stores()).distinct()
+
+    private fun stores(): List<String> = STORES.mapNotNull { packages.resolveContentProvider(it, 0)?.packageName } +
+        query(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"))
 
     fun browsers(): List<String> = query(
         Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")).addCategory(Intent.CATEGORY_BROWSABLE),
@@ -54,10 +76,32 @@ class AppCatalog(private val context: Context) {
 
     fun isOffered(packageName: String): Boolean = packageName in offered()
 
-    private fun offered(): List<String> =
+    fun aids(): Set<String> = context.getSystemService(AccessibilityManager::class.java)
+        ?.installedAccessibilityServiceList.orEmpty().map { it.resolveInfo.serviceInfo.packageName }.toSet() - notOffered - settingsPackage()
+
+    /** What anybody finds on a start screen without a layout of the school. */
+    fun offered(): List<String> =
         query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it !in hidden() }
 
-    /** The settings, the app store and the keyboard are not for pupils and must not be emptied. */
+    /** What learns the words somebody types. Android keeps which one is chosen, and its languages. Not what only listens. */
+    fun keyboards(): List<String> = inputMethods()
+        .filter { method -> method.subtypeCount == 0 || (0 until method.subtypeCount).any { method.getSubtypeAt(it).mode == "keyboard" } }
+        .map { it.packageName }.distinct()
+
+    /** With keys attached Android shows no keyboard, unless somebody wants both. */
+    fun showsKeyboard(): Boolean {
+        val now = context.resources.configuration
+        val keys = now.keyboard == Configuration.KEYBOARD_QWERTY && now.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
+        return !keys || try {
+            Settings.Secure.getInt(context.contentResolver, "show_ime_with_hard_keyboard", 0) == 1
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
+    private fun inputMethods() = context.getSystemService(InputMethodManager::class.java)?.enabledInputMethodList.orEmpty()
+
+    /** The settings and the app store are not for pupils and must not be emptied. */
     fun settingsPackage(): String =
         packages.resolveActivity(Intent(Settings.ACTION_SETTINGS), 0)?.activityInfo?.packageName ?: "com.android.settings"
 
@@ -65,10 +109,16 @@ class AppCatalog(private val context: Context) {
     fun homeScreens(): Set<String> = listOf(Intent.CATEGORY_HOME, Intent.CATEGORY_SECONDARY_HOME)
         .flatMap { query(Intent(Intent.ACTION_MAIN).addCategory(it)) }.toSet()
 
+    /** The start screens of the manufacturer. Android's stand-in while it starts is part of the settings. */
+    fun otherHomes(): List<ComponentName> =
+        packages.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_ALL)
+            .map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
+            .filter { it.packageName != context.packageName && it.packageName != settingsPackage() }
+
     private fun hidden(): Set<String> = buildSet {
         addAll(notOffered)
         add(settingsPackage())
-        context.getSystemService(InputMethodManager::class.java)?.enabledInputMethodList?.forEach { add(it.packageName) }
+        inputMethods().forEach { add(it.packageName) }
         addAll(homeScreens())
     }
 
@@ -95,6 +145,10 @@ class AppCatalog(private val context: Context) {
         null
     }
 
+    /** Also of this app, which stands for "Meine Dateien" in a kiosk. */
+    fun icon(packageName: String): Drawable? =
+        if (packageName == context.packageName) context.applicationInfo.loadIcon(packages) else load(packageName)?.icon
+
     /** The app a notification comes from. */
     fun noticeApp(packageName: String): NoticeApp = load(packageName)
         ?.let { NoticeApp(it.label, AppIcons(context, NOTICE_ICON).of(it.packageName, it.icon).icon.asImageBitmap()) } ?: NoticeApp(packageName, null)
@@ -119,6 +173,15 @@ class AppCatalog(private val context: Context) {
 
     private companion object {
         const val NOTICE_ICON = 96
+
+        /**
+         * What several apps share, by the name of the content provider. Not the store of pictures and files: the reset
+         * takes its entries out one by one (MediaList). Not the one for text messages: it also holds the way into the mobile network.
+         */
+        val STORES = listOf(
+            ContactsContract.AUTHORITY, CallLog.AUTHORITY, CalendarContract.AUTHORITY, UserDictionary.AUTHORITY,
+            BlockedNumberContract.AUTHORITY, "downloads",
+        )
     }
 
     private fun start(intent: Intent, options: Bundle?): Boolean = try {

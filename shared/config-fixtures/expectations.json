@@ -149,6 +149,13 @@
       "goldfish": "none"
     },
     {
+      "file": "valid/android-web-apps.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
       "file": "valid/android-defaults.json",
       "as": "android.json",
       "ok": true,
@@ -1525,8 +1532,8 @@
         {
           "line": 9,
           "code": "value",
-          "en": "Guppy updates itself; leave it out of \"apps\".",
-          "de": "Guppy aktualisiert sich selbst und gehört nicht in \"apps\"."
+          "en": "Guppy updates itself; leave it out of the list.",
+          "de": "Guppy aktualisiert sich selbst und gehört nicht in die Liste."
         },
         {
           "line": 14,
@@ -1614,6 +1621,20 @@
       "goldfish": "none"
     },
     {
+      "file": "invalid/android-kiosk-no-web-apps.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "empty",
+          "en": "the kiosk is enabled, but \"packages\" names no app.",
+          "de": "der Kiosk ist eingeschaltet, aber \"packages\" nennt keine App."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
       "file": "invalid/android-kiosk.json",
       "as": "android.json",
       "ok": false,
@@ -1647,6 +1668,110 @@
           "code": "type",
           "en": "\"desktop_mode\" must be true or false.",
           "de": "\"desktop_mode\" muss true oder false sein."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-web-apps.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 5,
+          "code": "duplicate",
+          "en": "\"https://Anton.app:443\" is listed twice.",
+          "de": "\"https://Anton.app:443\" steht doppelt in der Liste."
+        },
+        {
+          "line": 6,
+          "code": "value",
+          "en": "\"ftp://example.org/\" is not an http:// or https:// address without a user name.",
+          "de": "\"ftp://example.org/\" ist keine http://- oder https://-Adresse ohne Benutzernamen."
+        },
+        {
+          "line": 7,
+          "code": "value",
+          "en": "\"https://…@example.org/\" is not an http:// or https:// address without a user name.",
+          "de": "\"https://…@example.org/\" ist keine http://- oder https://-Adresse ohne Benutzernamen."
+        },
+        {
+          "line": 8,
+          "code": "value",
+          "en": "\"https:///path\" is not an http:// or https:// address without a user name.",
+          "de": "\"https:///path\" ist keine http://- oder https://-Adresse ohne Benutzernamen."
+        },
+        {
+          "line": 9,
+          "code": "missing_key",
+          "en": "\"url\" is missing.",
+          "de": "\"url\" fehlt."
+        },
+        {
+          "line": 10,
+          "code": "empty",
+          "en": "\"name\" is empty.",
+          "de": "\"name\" ist leer."
+        },
+        {
+          "line": 11,
+          "code": "value",
+          "en": "\"https://b.example.org\" is not the name of a website (for example login.example.org, without https:// and without a path).",
+          "de": "\"https://b.example.org\" ist kein Name einer Website (zum Beispiel login.example.org, ohne https:// und ohne Pfad)."
+        },
+        {
+          "line": 12,
+          "code": "value",
+          "en": "\"*\" is not the name of a website (for example login.example.org, without https:// and without a path).",
+          "de": "\"*\" ist kein Name einer Website (zum Beispiel login.example.org, ohne https:// und ohne Pfad)."
+        },
+        {
+          "line": 13,
+          "code": "value",
+          "en": "\"example\" is not the name of a website (for example login.example.org, without https:// and without a path).",
+          "de": "\"example\" ist kein Name einer Website (zum Beispiel login.example.org, ohne https:// und ohne Pfad)."
+        },
+        {
+          "line": 14,
+          "code": "value",
+          "en": "\"c.example.org/path\" is not the name of a website (for example login.example.org, without https:// and without a path).",
+          "de": "\"c.example.org/path\" ist kein Name einer Website (zum Beispiel login.example.org, ohne https:// und ohne Pfad)."
+        },
+        {
+          "line": 15,
+          "code": "type",
+          "en": "\"4\" must be a text in quotation marks.",
+          "de": "\"4\" muss ein Text in Anführungszeichen sein."
+        },
+        {
+          "line": 16,
+          "code": "value",
+          "en": "\"open\" is \"window\" or \"browser\", not \"tab\".",
+          "de": "\"open\" ist \"window\" oder \"browser\", nicht \"tab\"."
+        },
+        {
+          "line": 18,
+          "code": "unknown_key",
+          "en": "unknown key \"kiosk\" (allowed: url, name, hosts, open).",
+          "de": "unbekannter Schlüssel \"kiosk\" (erlaubt: url, name, hosts, open)."
+        },
+        {
+          "line": 19,
+          "code": "type",
+          "en": "\"10\" must be an object { ... }.",
+          "de": "\"10\" muss ein Objekt { ... } sein."
+        },
+        {
+          "line": 25,
+          "code": "duplicate",
+          "en": "\"https://anton.app/\" is listed twice.",
+          "de": "\"https://anton.app/\" steht doppelt in der Liste."
+        },
+        {
+          "line": 27,
+          "code": "value",
+          "en": "\"anton.app\" is not an http:// or https:// address without a user name.",
+          "de": "\"anton.app\" ist keine http://- oder https://-Adresse ohne Benutzernamen."
         }
       ],
       "goldfish": "none"
@@ -1767,6 +1892,85 @@
       "goldfish": "none"
     },
     {
+      "file": "valid/android-home-pages.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-home-pages.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 7,
+          "code": "duplicate",
+          "en": "the app \"org.example.a\" is listed twice.",
+          "de": "die App \"org.example.a\" steht doppelt in der Liste."
+        },
+        {
+          "line": 8,
+          "code": "empty",
+          "en": "a page is empty.",
+          "de": "eine Seite ist leer."
+        },
+        {
+          "line": 9,
+          "code": "type",
+          "en": "\"3\" must be a list [ ... ].",
+          "de": "\"3\" muss eine Liste [ ... ] sein."
+        },
+        {
+          "line": 10,
+          "code": "duplicate",
+          "en": "the folder \"mathe\" is listed twice.",
+          "de": "der Ordner \"mathe\" steht doppelt in der Liste."
+        },
+        {
+          "line": 11,
+          "code": "type",
+          "en": "\"0\" must be a text in quotation marks.",
+          "de": "\"0\" muss ein Text in Anführungszeichen sein."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-home-pages-limits.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 4,
+          "code": "value",
+          "en": "\"pages\" can have at most 20 entries.",
+          "de": "\"pages\" kann höchstens 20 Einträge haben."
+        },
+        {
+          "line": 4,
+          "code": "value",
+          "en": "\"pages\" can have at most 200 entries together.",
+          "de": "\"pages\" kann zusammen höchstens 200 Einträge haben."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-home-pages-nothing.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 5,
+          "code": "empty",
+          "en": "without \"all_apps\", \"dock\" or \"pages\" must name something, or no app could be opened.",
+          "de": "ohne \"all_apps\" muss in \"dock\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
       "file": "invalid/android-home.json",
       "as": "android.json",
       "ok": false,
@@ -1774,8 +1978,8 @@
         {
           "line": 25,
           "code": "unknown_key",
-          "en": "unknown key \"pages\" (allowed: dock, grid, all_apps).",
-          "de": "unbekannter Schlüssel \"pages\" (erlaubt: dock, grid, all_apps)."
+          "en": "unknown key \"rows\" (allowed: dock, pages, all_apps).",
+          "de": "unbekannter Schlüssel \"rows\" (erlaubt: dock, pages, all_apps)."
         },
         {
           "line": 6,
@@ -1920,8 +2124,8 @@
         {
           "line": 5,
           "code": "empty",
-          "en": "without \"all_apps\", \"dock\" or \"grid\" must name something, or no app could be opened.",
-          "de": "ohne \"all_apps\" muss in \"dock\" oder \"grid\" etwas stehen, sonst ließe sich keine App öffnen."
+          "en": "without \"all_apps\", \"dock\" or \"pages\" must name something, or no app could be opened.",
+          "de": "ohne \"all_apps\" muss in \"dock\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen."
         }
       ],
       "goldfish": "none"
@@ -1946,8 +2150,8 @@
         {
           "line": 5,
           "code": "value",
-          "en": "\"grid\" can have at most 200 entries.",
-          "de": "\"grid\" kann höchstens 200 Einträge haben."
+          "en": "\"pages\" can have at most 200 entries together.",
+          "de": "\"pages\" kann zusammen höchstens 200 Einträge haben."
         },
         {
           "line": 10,
@@ -2146,6 +2350,78 @@
         }
       ],
       "goldfish": "none"
+    },
+    {
+      "file": "valid/android-add.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "valid/android-remove.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-add-and-apps.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 4,
+          "code": "value",
+          "en": "\"add\" changes the standard list, \"apps\" replaces it: use one or the other.",
+          "de": "\"add\" ändert die Standardliste, \"apps\" ersetzt sie: Nur eines von beiden geht."
+        },
+        {
+          "line": 5,
+          "code": "value",
+          "en": "\"remove\" changes the standard list, \"apps\" replaces it: use one or the other.",
+          "de": "\"remove\" ändert die Standardliste, \"apps\" ersetzt sie: Nur eines von beiden geht."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-add-remove.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 5,
+          "code": "duplicate",
+          "en": "the app \"org.example.app\" is listed twice.",
+          "de": "die App \"org.example.app\" steht doppelt in der Liste."
+        },
+        {
+          "line": 6,
+          "code": "value",
+          "en": "Guppy updates itself; leave it out of the list.",
+          "de": "Guppy aktualisiert sich selbst und gehört nicht in die Liste."
+        },
+        {
+          "line": 9,
+          "code": "value",
+          "en": "\"recorder\" is not in the standard list (there are: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend).",
+          "de": "\"recorder\" steht nicht in der Standardliste (es gibt: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend)."
+        },
+        {
+          "line": 11,
+          "code": "duplicate",
+          "en": "\"music\" is listed twice.",
+          "de": "\"music\" steht doppelt in der Liste."
+        },
+        {
+          "line": 12,
+          "code": "type",
+          "en": "\"3\" must be a text in quotation marks.",
+          "de": "\"3\" muss ein Text in Anführungszeichen sein."
+        }
+      ],
+      "goldfish": "none"
     }
   ],
   "packages": [
@@ -2321,6 +2597,50 @@
           "de": "ein Tablet braucht das Admin-Passwort selbst, nicht den Hash. Es speichert davon nur einen eigenen Hash."
         }
       ]
+    },
+    {
+      "dir": "packages/kiosk-website",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "desktop.json": "desktop.json",
+        "android.json": "android.json"
+      },
+      "wallpaper": null,
+      "ok": true,
+      "problems": []
+    },
+    {
+      "dir": "packages/kiosk-website-unknown",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "desktop.json": "desktop.json",
+        "android.json": "android.json"
+      },
+      "wallpaper": null,
+      "ok": false,
+      "problems": [
+        {
+          "file": "android.json",
+          "line": 5,
+          "code": "empty",
+          "en": "the kiosk is enabled with websites only, and none of them is a bookmark of the school: nothing could be opened.",
+          "de": "der Kiosk ist nur mit Websites eingeschaltet, und keine davon ist ein Lesezeichen der Schule: Nichts ließe sich öffnen."
+        }
+      ]
+    },
+    {
+      "dir": "packages/kiosk-website-server",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "server.json": "server.json",
+        "android.json": "android.json"
+      },
+      "wallpaper": null,
+      "ok": true,
+      "problems": []
     }
   ]
 }

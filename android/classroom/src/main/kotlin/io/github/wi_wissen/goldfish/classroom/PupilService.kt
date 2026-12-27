@@ -24,6 +24,7 @@ public class PupilConfig(
     boot: String,
     public val features: Set<Feature> = Feature.ANDROID,
     kioskApps: List<KioskApp> = emptyList(),
+    kioskOffers: KioskOffers = KioskOffers(),
     /** 0: a free one, for tests. */
     public val port: Int = ClassroomNetwork.PORT,
     /** Refuses connections from addresses that are not private. */
@@ -35,6 +36,9 @@ public class PupilConfig(
     public val kioskApps: List<KioskApp> = kioskApps
         .filter { it.packageName.length <= MAX_PACKAGE_NAME && PACKAGE_NAME.matches(it.packageName) }
         .distinctBy { it.packageName }.take(MAX_KIOSK_APPS)
+
+    /** The start page, the lists of the school and the websites he or she may choose instead. */
+    public val kioskOffers: KioskOffers = kioskOffers.clean().fitting(this.kioskApps)
 
     init {
         require(DEVICE_NAME.matches(name)) { "the device name must be room and number, as r204-07" }
@@ -64,10 +68,18 @@ public interface PupilDevice {
     public fun reset()
 
     /**
-     * [packages]: names out of [PupilConfig.kioskApps]; empty ends the kiosk. [minutes]: 1 to 480, the app ends the
-     * kiosk itself and says so with [PupilService.kioskEnded]. Returns what is in force afterwards.
+     * [wanted]: only what [PupilConfig.kioskApps] and [PupilConfig.kioskOffers] have, names of sets as they stand there;
+     * empty ends the kiosk. [minutes]: 1 to 480, the app ends the kiosk itself and says so with
+     * [PupilService.kioskEnded]. Returns what is in force afterwards: nothing if none of it is on this tablet.
      */
-    public fun setKiosk(packages: List<String>, minutes: Int): List<String>
+    public fun setKiosk(wanted: Restriction, minutes: Int): Restriction
+
+    /**
+     * The icon of an app or a website of [PupilConfig.kioskApps] and [PupilConfig.kioskOffers], [item] being its package or
+     * address: [KIOSK_ICON_SIZE] squared pixels (ARGB), or null if there is none. Called on a thread of its own, only with
+     * [KioskOffers.icons].
+     */
+    public fun kioskIcon(item: String): IntArray? = null
 
     /** Show a notice "Neustart in 60 Sekunden" (command of the school server); [reboot] follows by itself. */
     public fun notifyReboot(seconds: Int)
@@ -102,8 +114,8 @@ public data class PupilState(
     val controlled: Boolean = false,
     val locked: Boolean = false,
     val blocks: Set<Block> = emptySet(),
-    /** The apps of the kiosk a teacher has set. */
-    val kiosk: List<String> = emptyList(),
+    /** The kiosk a teacher has set. */
+    val kiosk: Restriction = Restriction.NONE,
     /** The teacher shows the screen; [ShowMode.FULLSCREEN] covers everything, also the lock. */
     val showing: ShowMode? = null,
     val sign: Sign? = null,
@@ -134,6 +146,7 @@ public class PupilService(
     private val ssh = PupilSsh(config, Handler())
     private var announcer: Announcer? = null
     private val withheld = mutableSetOf<Feature>()
+    private val gaps = linkedSetOf<Gap>()
 
     private val mutableState = MutableStateFlow(PupilState())
     private val mutableShown = MutableStateFlow<ShownPicture?>(null)
@@ -147,7 +160,7 @@ public class PupilService(
     private val lock = Any()
     private var locked = false
     private val blocks = LinkedHashSet<Block>()
-    private var kiosk: List<String> = emptyList()
+    private var kiosk = Restriction.NONE
     private var sign: Sign? = null
     private var signSince = 0L
     private var user = ""
@@ -170,6 +183,13 @@ public class PupilService(
     /** The pictures of the time shortly after may still show that page; the newest of them counts at the end. */
     private var secludedEnd: ScheduledFuture<*>? = null
     private var held: Frame? = null
+
+    /** The screen is off: there is no picture, whatever still arrives. */
+    private var dark = false
+    private var resting = false
+
+    /** After waking, until a sign and the teacher's screen go because nobody has come back. */
+    private var returning: ScheduledFuture<*>? = null
 
     /** The port in use. */
     public val port: Int get() = ssh.port
@@ -195,12 +215,60 @@ public class PupilService(
         announcer?.networkChanged()
     }
 
+    /**
+     * The tablet goes to sleep: teachers are told and see "asleep", and nobody can connect until [wake]. Returns when
+     * the goodbye is out. Lock, blocks and restriction stay as they are, and so do a sign and a teacher's screen in
+     * full: sleeping is no way out, and a question is not taken back by a dark screen.
+     */
+    public fun rest() {
+        val told = synchronized(lock) {
+            if (resting) return
+            resting = true
+            returning?.cancel(false)
+            viewers.toList()
+        }
+        log.info("asleep")
+        releaseKeys()
+        told.forEach { it.tell(Message(mapOf("type" to "sleep"))) }
+        announcer?.pause()
+        Thread.sleep(if (told.isEmpty()) QUIET_MILLIS else GOODBYE_MILLIS)
+        ssh.resting = true
+    }
+
+    /** Announces the tablet again at once. */
+    public fun wake() {
+        synchronized(lock) {
+            if (!resting) return
+            resting = false
+            returning = timer.run(RETURN_MILLIS) {
+                if (synchronized(lock) { viewers.isEmpty() && !resting }) forgetTeacher()
+            }
+        }
+        log.info("awake")
+        ssh.resting = false
+        announcer?.resume()
+    }
+
+    /** What only the last teacher could see or end. */
+    private fun forgetTeacher() {
+        change { putSign(null); false }
+        show(null)
+    }
+
     // --- From the app
+
+    /** Whether the screen is on. Without it teachers see that it is off, and no pictures are taken. */
+    public fun setScreenOn(on: Boolean): Unit = change {
+        if (dark == !on) return@change false
+        dark = !on
+        if (demand != CaptureDemand.NONE) picture = if (dark) PictureState.OFF else PictureState.STARTING
+        false
+    }
 
     /** Pictures of the screen, in any number while [PupilState.capture] asks for them; the module limits. */
     public fun offerFrame(frame: Frame) {
         val open = synchronized(lock) {
-            if (demand == CaptureDemand.NONE) return
+            if (demand == CaptureDemand.NONE || dark) return
             if (secluded || secludedEnd != null) {
                 held = frame
                 if (newest.let { it != null && it.width == frame.width && it.height == frame.height }) return
@@ -255,9 +323,9 @@ public class PupilService(
         thumbLater()
     }
 
-    /** [PictureState.OFF]: the screen is off, [PictureState.NONE]: no capture is possible. */
+    /** [PictureState.NONE]: no capture is possible. */
     public fun setPicture(state: PictureState): Unit = change {
-        if (picture != state && demand != CaptureDemand.NONE) { picture = state; true } else false
+        if (picture != state && !dark && demand != CaptureDemand.NONE) { picture = state; true } else false
     }
 
     /** Raises a sign or takes it back; false if no teacher is connected. */
@@ -283,6 +351,9 @@ public class PupilService(
      */
     public fun setAble(feature: Feature, able: Boolean): Unit = change { if (able) withheld.remove(feature) else withheld.add(feature) }
 
+    /** A block does not hold completely: every teacher sees a warning. */
+    public fun setGap(gap: Gap, there: Boolean): Unit = change { if (there) gaps.add(gap) else gaps.remove(gap) }
+
     /** Who is signed in to "Meine Dateien"; "" for the guest. */
     public fun setUser(name: String): Unit = change {
         val clean = cleanText(name, 64)
@@ -301,10 +372,10 @@ public class PupilService(
     }
 
     /** The kiosk now in force, also one from before [start]; empty: none. */
-    public fun kioskChanged(packages: List<String>): Unit = change { (kiosk != packages).also { kiosk = packages.toList() } }
+    public fun kioskChanged(inForce: Restriction): Unit = change { (kiosk != inForce).also { kiosk = inForce } }
 
     /** The time of the kiosk is over. */
-    public fun kioskEnded(): Unit = kioskChanged(emptyList())
+    public fun kioskEnded(): Unit = kioskChanged(Restriction.NONE)
 
     /** The pupil closed the window with the teacher's screen. */
     public fun closeShownWindow() {
@@ -332,7 +403,7 @@ public class PupilService(
             else -> CaptureDemand.NONE
         }
         if (wanted != demand) {
-            if (demand == CaptureDemand.NONE) picture = PictureState.STARTING
+            if (demand == CaptureDemand.NONE) picture = if (dark) PictureState.OFF else PictureState.STARTING
             if (wanted == CaptureDemand.NONE) {
                 // The teachers keep the last picture.
                 picture = if (viewers.isEmpty()) PictureState.NONE else PictureState.PAUSED
@@ -356,8 +427,10 @@ public class PupilService(
             "webfilter_closed" to 0, "sign" to (sign?.id ?: ""), "user" to user,
             "sign_age" to if (sign == null) 0 else (now() - signSince) / 1000, "room" to config.room, "seat" to config.seat,
             "macs" to emptyList<String>(), "shown" to (showing?.id ?: ""), "platform" to "android",
-            "features" to (config.features - withheld).map { it.id }, "kiosk" to kiosk,
+            "features" to (config.features - withheld).map { it.id }, "kiosk" to kiosk.packages.take(MAX_KIOSK_APPS), // a start page may have more
             "kiosk_apps" to config.kioskApps.map { linkedMapOf("package" to it.packageName, "name" to cleanText(it.label, 40)) },
+            "kiosk_addresses" to cleanAddresses(kiosk.addresses), "kiosk_set" to kiosk.set, "kiosk_home" to kiosk.home, "kiosk_offers" to config.kioskOffers.toMap(),
+            "incomplete" to gaps.map { it.id },
         )
         Message(header)
     }
@@ -403,6 +476,7 @@ public class PupilService(
                 change { putSign(null); true }
             }
             "kiosk" -> offered(Feature.KIOSK) { kiosk(header) }
+            "kiosk-icons" -> offered(Feature.KIOSK) { if (config.kioskOffers.icons) viewer.askIcons(header) }
             "show" -> offered(Feature.SHOW) { show(ShowMode.of(header["mode"])) }
             else -> Block.of(name)?.let { block -> offered(Feature.of(block)) { block(block, on, header["settings"]) } }
         }
@@ -426,12 +500,11 @@ public class PupilService(
     }
 
     private fun kiosk(header: Map<String, Any?>) {
-        val asked = cleanPackages(header["packages"])
-        val packages = asked.filter { name -> config.kioskApps.any { it.packageName == name } }
-        if (packages.isEmpty() && asked.isNotEmpty()) return change { true }
+        // Nothing of what was asked for is offered here: that is not the end of the kiosk.
+        val wanted = readWish(header)?.within(config.kioskApps, config.kioskOffers) ?: return change { true }
         val minutes = (header["minutes"] as? Long ?: 60).coerceIn(KIOSK_MINUTES.first.toLong(), KIOSK_MINUTES.last.toLong()).toInt()
         work {
-            val inForce = device.setKiosk(packages, minutes)
+            val inForce = device.setKiosk(wanted, minutes)
             log.info("kiosk: {}", inForce)
             change { kiosk = inForce; true }
         }
@@ -512,6 +585,9 @@ public class PupilService(
         private var state = true
         private var thumb: ByteArray? = null
         private val messages = ArrayDeque<Message>()
+
+        /** Items whose icon the teacher has asked for: "package" or "address", and which. */
+        private var icons = ArrayDeque<Pair<String, String>>()
         private var ended = false
 
         fun serve() {
@@ -529,13 +605,12 @@ public class PupilService(
                 var last = false
                 change {
                     viewers -= this
-                    last = viewers.isEmpty()
-                    // Nobody sees the sign any more, and the pupil could not take it back.
-                    if (last) putSign(null)
+                    last = viewers.isEmpty() && !resting
                     false
                 }
                 log.info("teacher disconnected")
-                if (last) show(null)
+                // Nobody sees the sign any more, and the pupil could not take it back.
+                if (last) forgetTeacher()
             }
         }
 
@@ -550,6 +625,22 @@ public class PupilService(
             last?.let(::tellThumb)
         }
 
+        /** A new question replaces the one before, so that they do not pile up. */
+        fun askIcons(header: Map<String, Any?>) {
+            val wanted = Restriction(cleanPackages(header["packages"]), cleanAddresses(header["addresses"])).within(config.kioskApps, config.kioskOffers) ?: return
+            put { icons = ArrayDeque(wanted.packages.map { "package" to it } + wanted.addresses.map { "address" to it }) }
+        }
+
+        private fun icon(kind: String, item: String): Message? {
+            val pixels = try {
+                device.kioskIcon(item)
+            } catch (error: RuntimeException) {
+                log.warn("no icon: {}", error.javaClass.simpleName)
+                null
+            }
+            return pixels?.let(::iconBytes)?.let { Message(mapOf("type" to "icon", kind to item), it) }
+        }
+
         fun tellState() = put { state = true }
         fun tellThumb(data: ByteArray) = put { thumb = data }
         fun tell(message: Message) = put { if (messages.size < 16) messages += message }
@@ -559,16 +650,19 @@ public class PupilService(
         private fun write() {
             try {
                 while (true) {
+                    var icon: Pair<String, String>? = null
                     val next = synchronized(waiting) {
-                        while (!ended && !state && thumb == null && messages.isEmpty()) waiting.wait()
+                        while (!ended && !state && thumb == null && messages.isEmpty() && icons.isEmpty()) waiting.wait()
                         when {
                             ended -> return
                             state -> { state = false; null }
                             messages.isNotEmpty() -> messages.removeFirst()
-                            else -> Message(mapOf("type" to "frame", "kind" to "thumb"), thumb).also { thumb = null }
+                            thumb != null -> Message(mapOf("type" to "frame", "kind" to "thumb"), thumb).also { thumb = null }
+                            else -> { icon = icons.removeFirst(); null }
                         }
                     }
-                    connection.output.write((next ?: stateMessage()).encode())
+                    val message = next ?: icon.let { if (it == null) stateMessage() else icon(it.first, it.second) } ?: continue
+                    connection.output.write(message.encode())
                     connection.output.flush()
                 }
             } catch (_: IOException) {
@@ -654,6 +748,12 @@ public class PupilService(
     internal companion object {
         const val PICTURES_GRACE_MILLIS = 700L
         const val GOODBYE_MILLIS = 700L
+
+        /** For the goodbye over mDNS alone. */
+        const val QUIET_MILLIS = 100L
+
+        /** After waking: so long a teacher has time to come back before a sign and the teacher's screen are taken away. */
+        const val RETURN_MILLIS = 15_000L
         const val NOTICE_SECONDS = 60
         const val THUMB_MILLIS = 1000L
         const val SECLUDED_MILLIS = 1000L

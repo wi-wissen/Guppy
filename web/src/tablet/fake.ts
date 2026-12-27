@@ -20,6 +20,10 @@ export interface FakeOptions {
   missingSwitches?: string[];
   /** Milliseconds per command, so that the demo can be followed. */
   delay?: number;
+  /** Set up already, with USB debugging opened by an admin. */
+  finished?: boolean;
+  /** What the app hands out as the arrangement of its start screen. */
+  arrangement?: object;
   /** Answers instead of the tablet. Undefined: the tablet answers. */
   override?: (command: string, tablet: FakeTablet) => Partial<ShellResult> | undefined;
 }
@@ -28,6 +32,7 @@ const RIGHTS = {
   project_media: `cmd appops set ${APP} PROJECT_MEDIA allow`,
   all_files: `cmd appops set ${APP} MANAGE_EXTERNAL_STORAGE allow`,
   secure_settings: `pm grant ${APP} android.permission.WRITE_SECURE_SETTINGS`,
+  notifications: `cmd notification allow_listener ${APP}/.notices.NoticeListener`,
 } as const;
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -40,6 +45,7 @@ export class FakeTablet implements Tablet {
   readonly rights = new Set<string>();
   installed = false;
   finished = false;
+  restarts = 0;
   owner: string | null;
   options: FakeOptions;
   disconnected: Promise<void>;
@@ -49,8 +55,20 @@ export class FakeTablet implements Tablet {
   constructor(options: FakeOptions = {}) {
     this.options = options;
     this.owner = options.owner ?? null;
+    if (options.finished) {
+      this.owner = APP;
+      this.installed = this.finished = true;
+    }
     this.info = { serial: "R52DEMO0001", model: "Samsung SM-X210", androidRelease: "16", sdk: 36, ...options.info };
     this.disconnected = new Promise((resolve) => (this.#unplug = resolve));
+  }
+
+  /** As after a setup with a QR code, with USB debugging opened by an admin. */
+  wasSetUpByQr(): this {
+    this.owner = APP;
+    this.installed = this.finished = true;
+    this.rights.add("project_media").add("all_files").add("notifications");
+    return this;
   }
 
   unplug(): void {
@@ -123,7 +141,26 @@ export class FakeTablet implements Tablet {
       this.rights.add(right);
       return "";
     }
+    if (command === `content read --uri content://${APP}.home/layout`) {
+      return this.finished && this.options.arrangement ? JSON.stringify(this.options.arrangement)
+        : { stderr: `Error while accessing provider:${APP}.home\njava.io.FileNotFoundException: USB debugging is not open` };
+    }
     if (command === `cmd notification allow_listener ${APP}/.notices.NoticeListener`) return "";
+    if (command === `dumpsys package ${APP}`) {
+      const name = "android.permission.WRITE_SECURE_SETTINGS";
+      return `    requested permissions:\n      ${name}\n    install permissions:\n      android.permission.INTERNET: granted=true\n` +
+        (this.rights.has("secure_settings") ? `      ${name}: granted=true\n` : "");
+    }
+    const op = /^cmd appops get \S+ (\w+)$/.exec(command)?.[1];
+    if (op) return this.rights.has(op === "PROJECT_MEDIA" ? "project_media" : "all_files") ? `${op}: allow\n` : `No operations.\nDefault mode: ignore\n`;
+    if (command === "settings get secure enabled_notification_listeners") {
+      return this.rights.has("notifications") ? `com.example/.Other:${APP}/${APP}.notices.NoticeListener\n` : "null\n";
+    }
+    if (command === "svc power reboot") {
+      this.restarts++;
+      this.unplug();
+      return "";
+    }
     if (command.startsWith("content ")) return this.#content(command, stdin);
     if (command === `am broadcast -n ${APP}/.setup.FinishReceiver`) return this.#finish();
     return { stderr: `/system/bin/sh: ${command.split(" ")[0]}: inaccessible or not found`, exitCode: 127 };
@@ -154,7 +191,7 @@ export class FakeTablet implements Tablet {
       version_name: this.options.version ?? "0.1.0",
       version_code: 1,
       device_owner: this.owner === APP,
-      ...Object.fromEntries(Object.keys(RIGHTS).map((right) => [right, this.rights.has(right)])),
+      ...Object.fromEntries(Object.keys(RIGHTS).filter((right) => right !== "notifications").map((right) => [right, this.rights.has(right)])),
       finished: this.finished,
       files: Object.fromEntries([...this.staged].map(([name, bytes]) => {
         const problems = isConfigFile(name) ? checkFile(name, bytes) : [];

@@ -244,12 +244,12 @@ def middle_pixel():
 last_answer = ""
 
 
-def reaches(address, port):
+def reaches(address, port, patience=4):
     # As an ordinary user: the VPN of Android does not apply to root. Any answer of a web server counts.
     # 3003 is the group "inet", which the change of the user would drop. The emulator has nc, but no curl.
     global last_answer
     request = 'printf "GET / HTTP/1.0\\r\\n\\r\\n"'
-    last_answer = shell(f"su 2000,2000,3003 sh -c '{request} | timeout 8 nc -w 4 {address} {port}' 2>&1 | head -c 300")
+    last_answer = shell(f"su 2000,2000,3003 sh -c '{request} | timeout {2 * patience} nc -w {patience} {address} {port}' 2>&1 | head -c 300")
     return "HTTP/1" in last_answer
 
 
@@ -455,8 +455,12 @@ def crash_while_blocked():
         adb("kill-server")
         until(again, 60)
     adb("forward", "tcp:47100", "tcp:47100")
-    time.sleep(12)  # it closes USB debugging, and the test opens it again
-    until(again, 60)
+
+    def opened():
+        """It closes USB debugging when it starts, and the test build opens it again."""
+        return again() and bool(re.search(r'"usb_opened":[1-9]', shell(f"am broadcast -n {APP}/.E2eReceiver --es do state")))
+
+    until(opened, 60)
     adb("root")
     time.sleep(3)
     adb("wait-for-device")
@@ -546,6 +550,23 @@ if check("internet blocked", control.becomes("internet", True), control.state):
     check("the school network stays", reaches(*NEIGHBOUR))
 control.send(cmd="internet", on=False)
 check("internet back", control.becomes("internet", False), control.state)
+
+
+def lift():
+    """Seconds from the teacher's click until an app gets out again; None if the block did not come or stays."""
+    control.send(cmd="internet", on=True)
+    if not control.becomes("internet", True) or not until(lambda: not reaches(*OUTSIDE, 1), 10):
+        return None
+    begin = time.monotonic()
+    control.send(cmd="internet", on=False)
+    return time.monotonic() - begin if until(lambda: reaches(*OUTSIDE, 1), 60) else None
+
+
+if outside:
+    # What a teacher sees. Before the web proxy below, which spoils Android's opinion of its networks.
+    lifts = [lift() for _ in range(20)]
+    print("      lifting the internet block took " + ", ".join("-" if took is None else f"{took:.1f}" for took in lifts) + " s")
+    check("20 times the way out is there within 5 s", all(took is not None and took <= 5 for took in lifts), lifts)
 # The school network stays open, so a web proxy in it would lead around the block.
 shell(f"settings put global http_proxy {NEIGHBOUR[0]}:{NEIGHBOUR[1]}")
 time.sleep(2)

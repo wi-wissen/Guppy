@@ -1,10 +1,12 @@
 package io.github.wi_wissen.goldfish
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -25,25 +27,30 @@ import io.github.wi_wissen.goldfish.classroom.Connection
 import io.github.wi_wissen.goldfish.classroom.Feature
 import io.github.wi_wissen.goldfish.classroom.PictureState
 import io.github.wi_wissen.goldfish.classroom.RemoteView
+import io.github.wi_wissen.goldfish.classroom.Restriction
 import io.github.wi_wissen.goldfish.classroom.RoomSwitch
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ViewMode
 import io.github.wi_wissen.goldfish.classroom.WebfilterSettings
 import io.github.wi_wissen.goldfish.ui.ClassroomActions
 import io.github.wi_wissen.goldfish.ui.ClassroomScreen
+import io.github.wi_wissen.goldfish.ui.text
 import io.github.wi_wissen.goldfish.ui.LargeView
 import io.github.wi_wissen.goldfish.ui.LargeViewActions
 import io.github.wi_wissen.goldfish.ui.LargeViewState
 import io.github.wi_wissen.goldfish.ui.TeacherSignInScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** "Klassenraum": the room for somebody with a teacher's rights, for everybody else only the way to the sign-in. */
 class TeacherActivity : ComponentActivity() {
     // Input goes out in order, and never on the main thread.
-    private val sending = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
+    private val one = Dispatchers.IO.limitedParallelism(1)
+    private val sending = CoroutineScope(one)
 
     private var opened: Classroom? = null
 
@@ -69,7 +76,7 @@ class TeacherActivity : ComponentActivity() {
         setContent {
             SchoolTheme {
                 val session by graph.files.session.collectAsStateWithLifecycle()
-                TeacherSignInScreen(session?.user, { startActivity(FilesActivity.forClassroom(this)) }, ::finishAndRemoveTask)
+                TeacherSignInScreen(session?.user, { startActivity(FilesActivity.forClassroom(this)) }, { startActivity(Intent(this, AdminActivity::class.java)) }, ::finishAndRemoveTask)
             }
         }
         lifecycleScope.launch {
@@ -101,10 +108,17 @@ class TeacherActivity : ComponentActivity() {
     private fun Content(classroom: Classroom) {
         val state by classroom.state.collectAsStateWithLifecycle()
         val show by classroom.show.state.collectAsStateWithLifecycle()
+        val icons by classroom.kioskIcons.collectAsStateWithLifecycle()
         var opened by rememberSaveable { mutableStateOf<String?>(null) }
         var mode by rememberSaveable { mutableStateOf(ViewMode.WATCH) }
         val messages = remember { SnackbarHostState() }
         val resources = LocalResources.current
+        val dark by graph.teacher.darkShowEnded.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED) // not behind the screen lock
+        LaunchedEffect(dark) {
+            if (!dark) return@LaunchedEffect
+            messages.showSnackbar(resources.getString(R.string.show_ended_dark), duration = SnackbarDuration.Long)
+            graph.teacher.darkShowEnded.value = false
+        }
         LaunchedEffect(classroom) {
             classroom.events.collect { event ->
                 val german = resources.configuration.locales[0].language == "de"
@@ -114,7 +128,9 @@ class TeacherActivity : ComponentActivity() {
                         is ClassroomEvent.DeviceRestarted -> resources.getString(R.string.event_restarted, event.name)
                         is ClassroomEvent.SignRaised ->
                             resources.getString(R.string.event_sign, event.seat, if (german) event.sign.de else event.sign.en)
-                        is ClassroomEvent.Reapplied -> resources.getString(R.string.event_reapplied, event.name)
+                        is ClassroomEvent.Reapplied ->
+                            resources.getString(if (event.switches.isEmpty()) R.string.event_restricted else R.string.event_reapplied, event.name)
+                        is ClassroomEvent.Incomplete -> resources.getString(R.string.event_incomplete, event.name, event.gaps.text(resources))
                         is ClassroomEvent.WebfilterEvaded -> resources.getString(R.string.event_evaded, event.name)
                     },
                 )
@@ -129,6 +145,11 @@ class TeacherActivity : ComponentActivity() {
                 onDispose { classroom.setOverviewVisible(true) }
             }
             val view = remember(name, mode) { classroom.openView(name, mode) }
+            LaunchedEffect(view) {
+                // The class has rested meanwhile: a closed view shows its last picture for ever.
+                view.status.first { it == RemoteView.Status.CLOSED }
+                opened = null
+            }
             DisposableEffect(view) { onDispose { sending.launch { view.close() } } }
             val frame by view.frame.collectAsStateWithLifecycle()
             LargeView(
@@ -147,6 +168,7 @@ class TeacherActivity : ComponentActivity() {
                     opened = device
                 },
                 messages,
+                icons,
             )
         }
     }
@@ -189,12 +211,33 @@ class TeacherActivity : ComponentActivity() {
 
             override fun stopShow() = classroom.show.stop()
             override fun clearSigns(names: Collection<String>?) = classroom.clearSigns(names)
-            override fun reboot(names: Collection<String>?) = background { classroom.reboot(names) }
-            override fun reset(names: Collection<String>?) = background { classroom.reset(names) }
+            override fun reboot(names: Collection<String>?) = ask(names, Feature.REBOOT) { classroom.reboot(names) }
+            override fun reset(names: Collection<String>?) = ask(names, Feature.RESET) { classroom.reset(names) }
             override fun powerOff(names: Collection<String>?) = background { classroom.powerOff(names) }
             override fun wake(names: Collection<String>?) = background { classroom.wake(names) }
-            override fun kiosk(names: Collection<String>?, packages: List<String>) =
-                background { classroom.kiosk(names, packages, KIOSK_MINUTES) }
+            override fun askKioskIcons(names: Collection<String>?) = classroom.askKioskIcons(names)
+
+            override fun kiosk(names: Collection<String>?, wanted: Restriction, minutes: Int) {
+                lifecycleScope.launch {
+                    val asked = classroom.state.value.devices.filter {
+                        (names == null || it.name in names) && it.connection == Connection.CONNECTED && Feature.KIOSK in it.features
+                    }.map { it.name }
+                    withContext(one) { classroom.kiosk(names, wanted, minutes) }
+                    if (wanted.isEmpty) return@launch
+                    delay(KIOSK_ANSWER_MS)
+                    // A tablet that has nothing of it is not restricted, or nobody could use it.
+                    val free = classroom.state.value.devices.filter { it.name in asked && it.connection == Connection.CONNECTED && it.kiosk.isEmpty }
+                    if (free.isNotEmpty()) messages.showSnackbar(getString(R.string.kiosk_not, free.joinToString { it.name }))
+                }
+            }
+
+            /** Nobody may believe that a sleeping tablet was restarted or emptied. */
+            private fun ask(names: Collection<String>?, feature: Feature, action: () -> Unit) {
+                val asleep = classroom.asleep(names, feature)
+                background(action)
+                if (asleep.isEmpty()) return
+                lifecycleScope.launch { messages.showSnackbar(getString(R.string.not_reached_asleep, asleep.joinToString())) }
+            }
 
             private fun background(action: () -> Unit) {
                 sending.launch { action() }
@@ -202,6 +245,6 @@ class TeacherActivity : ComponentActivity() {
         }
 
     private companion object {
-        const val KIOSK_MINUTES = 60
+        const val KIOSK_ANSWER_MS = 4_000L
     }
 }

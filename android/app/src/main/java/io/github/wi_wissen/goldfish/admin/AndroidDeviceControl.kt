@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AppOpsManager
 import android.app.KeyguardManager
+import android.app.UiModeManager
 import android.app.WallpaperManager
 import android.app.admin.DevicePolicyManager
 import android.app.admin.FactoryResetProtectionPolicy
@@ -12,6 +13,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
@@ -32,17 +34,18 @@ import android.provider.Settings
 import android.util.Log
 import android.webkit.WebView
 import io.github.wi_wissen.goldfish.HomeActivity
+import io.github.wi_wissen.goldfish.apps.Opens
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.InternetBlockService
 import io.github.wi_wissen.goldfish.classroom.InternetProbe
 import io.github.wi_wissen.goldfish.config.Wifi
+import java.io.File
+import java.util.concurrent.Executor
+import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
-import java.io.File
-import java.util.concurrent.Executor
-import kotlin.coroutines.resume
 
 class AndroidDeviceControl(private val context: Context) : DeviceControl {
     private val dpm = context.getSystemService(DevicePolicyManager::class.java)
@@ -187,6 +190,9 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         )
     }
 
+    override fun setBrightnessValue(value: Int) =
+        dpm.setSystemSetting(admin, Settings.System.SCREEN_BRIGHTNESS, value.toString())
+
     override fun setVolume(percent: Int) {
         val audio = context.getSystemService(AudioManager::class.java)
         dpm.setMasterVolumeMuted(admin, false)
@@ -202,14 +208,19 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         check(AudioManager.STREAM_MUSIC !in refused) { "volume refused" }
     }
 
-    override fun setWallpaper(picture: File?) {
+    override fun setWallpaper(picture: File?, where: Wall) {
         val manager = WallpaperManager.getInstance(context)
         val both = WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
         if (picture == null) {
             manager.clear(both)
-        } else {
-            picture.inputStream().use { manager.setStream(it, null, false, both) }
+            return
         }
+        val which = when (where) {
+            Wall.BOTH -> both
+            Wall.HOME -> WallpaperManager.FLAG_SYSTEM
+            Wall.LOCK -> WallpaperManager.FLAG_LOCK
+        }
+        picture.inputStream().use { manager.setStream(it, null, false, which) }
     }
 
     // The replacements for apps without special rights only suggest networks. A device owner still
@@ -264,6 +275,8 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         if (!manager.isWifiEnabled) manager.isWifiEnabled = true
     }
 
+    override fun setStatusBarClosed(closed: Boolean) = check(dpm.setStatusBarDisabled(admin, closed)) { "status bar refused" }
+
     override fun isScreenLockTokenActive(): Boolean = dpm.isResetPasswordTokenActive(admin)
 
     override fun registerScreenLockToken(token: ByteArray): Boolean = dpm.setResetPasswordToken(admin, token)
@@ -291,6 +304,29 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
 
     override val canSetAids: Boolean
         get() = context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+
+    override val canSetNight: Boolean get() = canSetAids // the same right
+
+    private val modes get() = context.getSystemService(UiModeManager::class.java)
+
+    override val isNight: Boolean get() = modes.nightMode == UiModeManager.MODE_NIGHT_YES
+
+    /**
+     * Android keeps `setNightMode` for its own apps (config_lockDayNightMode). It reads the setting itself when it
+     * starts and when its car mode ends (UiModeManagerService.setCarModeLocked), so that begins and ends at once here.
+     */
+    @SuppressLint("WrongConstant") // 0 is allowed: do not go to the home screen
+    override fun setNight(on: Boolean): Boolean {
+        val mode = if (on) UiModeManager.MODE_NIGHT_YES else UiModeManager.MODE_NIGHT_NO
+        if (modes.nightMode == mode) return true
+        check(Settings.Secure.putInt(context.contentResolver, "ui_night_mode", mode)) { "not stored" }
+        // The car mode of somebody else would end with ours.
+        if (modes.currentModeType != Configuration.UI_MODE_TYPE_CAR) {
+            modes.enableCarMode(0)
+            modes.disableCarMode(0)
+        }
+        return modes.nightMode == mode
+    }
 
     override val fontScale: Float get() = Settings.System.getFloat(context.contentResolver, Settings.System.FONT_SCALE, 1f)
 
@@ -394,6 +430,47 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         // From Android 10 on WebView is a package of its own; a manufacturer may still have put it into a browser.
         val never = setOfNotNull(context.packageName, WebView.getCurrentWebViewPackage()?.packageName)
         packages.filter { !hidden || it !in never }.forEach { dpm.setApplicationHidden(admin, it, hidden) }
+    }
+
+    override fun setRights(packageName: String, rights: Map<String, Boolean?>) {
+        val asked = context.packageManager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
+        for ((right, allowed) in rights) {
+            if (right !in asked || !isKnown(right)) continue
+            val wanted = when (allowed) {
+                true -> DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
+                false -> DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED
+                null -> DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT
+            }
+            if (dpm.getPermissionGrantState(admin, packageName, right) == wanted) continue
+            if (!dpm.setPermissionGrantState(admin, packageName, right, wanted)) Log.w("Guppy", "${right.substringAfterLast('.')} not set for $packageName")
+        }
+    }
+
+    /** Not every version of Android has every right. */
+    private fun isKnown(right: String): Boolean = try {
+        context.packageManager.getPermissionInfo(right, 0)
+        true
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    override fun setOpener(packageName: String, opens: List<Opens>) {
+        dpm.clearPackagePersistentPreferredActivities(admin, packageName)
+        for (what in opens) {
+            // Its page for that may be called differently in the next version, so it is asked for each time.
+            val asked = Intent(what.action).setPackage(packageName)
+            what.type?.let { asked.setDataAndType(Uri.parse("content://$packageName/file"), it) }
+            val page = context.packageManager.resolveActivity(asked, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo ?: continue
+            val filter = IntentFilter(what.action).apply {
+                addCategory(Intent.CATEGORY_DEFAULT)
+                what.type?.let {
+                    addDataType(it)
+                    addDataScheme("content")
+                    addDataScheme("file")
+                }
+            }
+            dpm.addPersistentPreferredActivity(admin, filter, ComponentName(page.packageName, page.name))
+        }
     }
 
     override fun setUsbDebugging(active: Boolean) {
