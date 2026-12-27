@@ -80,6 +80,8 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Bookmarks open in windows of their own, without the browser's bars (#48). 38 of 39 emulator jobs green on Android 11 and 16. The red one is
   not its own: an app that has only just opened when the teacher locks does not come back after the lock. Measured with 20 rounds each on Android 16: 10 of 20
   on main and 10 of 20 with #48; two seconds after the opening 1 and 0 of 10. Open, track A.
+- 2026-12-27: The red wallpaper check on Android 16 (see #53) is cured (#121): after a setup with the start screen open all the time nothing started what
+  follows a person's look. `two_networks` three of three green on Android 16.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
