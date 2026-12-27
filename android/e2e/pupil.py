@@ -15,7 +15,7 @@ import tempfile
 import threading
 import time
 
-from tablet import (APP, Picture, Teacher, adb, boot_count, check, close, end, hook, on_top, reconnect, reset_done, say, school_key, set_up,
+from tablet import (APP, Picture, Teacher, adb, boot_count, check, close, end, find, hook, on_top, reconnect, reset_done, say, school_key, set_up,
                     shell, shot, state, until)
 
 CHROME = "com.android.chrome"
@@ -108,6 +108,23 @@ def finds(store):
     return MARK in said or "5550198" in said, said
 
 
+def keyboard_shown():
+    return "mInputShown=true" in shell("dumpsys input_method")
+
+
+def keyboard_comes():
+    """Seconds from the touch into the password of the device setup until the keyboard is there; None: not at all."""
+    shell("input keyevent HOME")
+    time.sleep(1)
+    shell(f"am start -n {APP}/.AdminActivity")
+    if not until(lambda: on_top("AdminActivity"), 20) or not until(lambda: find("Admin password"), 20):
+        return None
+    field = find("Admin password")
+    began = time.monotonic()
+    shell(f"input tap {field.x} {field.y}")
+    return round(time.monotonic() - began, 1) if until(keyboard_shown, 40) else None
+
+
 def files_app():
     return next((name for name in ("com.google.android.documentsui", "com.android.documentsui") if name in shell("pm list packages documentsui")), None)
 
@@ -152,6 +169,12 @@ check("the stores every Android has are among them", {"contacts", "the calendar"
 documents = files_app()
 shell(f"mkdir -p /data/data/{documents}/files; echo x > /data/data/{documents}/files/{MARK}; pm grant {CHROME} android.permission.CAMERA")
 granted = "android.permission.CAMERA: granted=true"
+keyboard = shell("settings get secure default_input_method").split("/")[0].strip()
+took = keyboard_comes()
+shot("pupil-0-keyboard-before")
+print(f"      {keyboard} after {took} s, language and that of the tablet: {hook('keyboard')}")
+shell(f"mkdir -p /data/data/{keyboard}/files; echo x > /data/data/{keyboard}/files/{MARK}")
+check("the keyboard has something to forget", MARK in shell(f"ls /data/data/{keyboard}/files"))
 shell("input keyevent HOME")
 hook("copy", f"--es text {MARK}")
 check("something is copied", until(lambda: hook("clipboard") == MARK, 10), hook("clipboard"))
@@ -164,6 +187,15 @@ for store in left:
     there, said_ = finds(store)
     check(f"{store}: gone", not there, said_)
 check("what the file dialog remembers is gone", MARK not in shell(f"ls /data/data/{documents}/files 2>/dev/null"))
+check("what the keyboard remembers is gone", MARK not in shell(f"ls /data/data/{keyboard}/files 2>/dev/null"))
+check("the reset has woken the keyboard", "keyboard has not come up" not in shell("logcat -d -s Guppy:*"))
+check("the same keyboard is chosen", shell("settings get secure default_input_method").split("/")[0].strip() == keyboard)
+print(f"      after the reset it takes {keyboard_comes()} s, before {took} s")
+check("the keyboard comes", until(keyboard_shown, 5), shell("dumpsys input_method | grep -m3 mInputShown"))
+shot("pupil-0-keyboard-after")
+languages = hook("keyboard").split()
+check("in the language of the tablet", len(languages) == 2 and languages[0][:2] == languages[1][:2], languages)
+shell("input keyevent HOME")
 check("the clipboard is empty", until(lambda: hook("clipboard") == "empty", 20), hook("clipboard"))
 check("the permission is gone", granted not in shell(f"dumpsys package {CHROME}"))
 check("every step of the reset worked", state().get("reset_failures") == [], state().get("reset_failures"))

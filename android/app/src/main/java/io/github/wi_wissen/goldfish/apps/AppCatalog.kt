@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
@@ -58,7 +59,25 @@ class AppCatalog(private val context: Context) {
     private fun offered(): List<String> =
         query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it !in hidden() }
 
-    /** The settings, the app store and the keyboard are not for pupils and must not be emptied. */
+    /** What learns the words somebody types. Android keeps which one is chosen, and its languages. Not what only listens. */
+    fun keyboards(): List<String> = inputMethods()
+        .filter { method -> method.subtypeCount == 0 || (0 until method.subtypeCount).any { method.getSubtypeAt(it).mode == "keyboard" } }
+        .map { it.packageName }.distinct()
+
+    /** With keys attached Android shows no keyboard, unless somebody wants both. */
+    fun showsKeyboard(): Boolean {
+        val now = context.resources.configuration
+        val keys = now.keyboard == Configuration.KEYBOARD_QWERTY && now.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
+        return !keys || try {
+            Settings.Secure.getInt(context.contentResolver, "show_ime_with_hard_keyboard", 0) == 1
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
+    private fun inputMethods() = context.getSystemService(InputMethodManager::class.java)?.enabledInputMethodList.orEmpty()
+
+    /** The settings and the app store are not for pupils and must not be emptied. */
     fun settingsPackage(): String =
         packages.resolveActivity(Intent(Settings.ACTION_SETTINGS), 0)?.activityInfo?.packageName ?: "com.android.settings"
 
@@ -69,7 +88,7 @@ class AppCatalog(private val context: Context) {
     private fun hidden(): Set<String> = buildSet {
         addAll(notOffered)
         add(settingsPackage())
-        context.getSystemService(InputMethodManager::class.java)?.enabledInputMethodList?.forEach { add(it.packageName) }
+        inputMethods().forEach { add(it.packageName) }
         addAll(homeScreens())
     }
 

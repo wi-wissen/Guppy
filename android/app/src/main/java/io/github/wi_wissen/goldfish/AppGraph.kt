@@ -164,13 +164,24 @@ class AppGraph(
         control = control,
         settings = config::settings,
         wallpaper = ::schoolWallpaper,
-        alsoEmptied = catalog::emptiedPackages,
+        alsoEmptied = { catalog.emptiedPackages() + if (isPupil()) catalog.keyboards() else emptyList() },
         storage = SharedStorage(Environment.getExternalStorageDirectory()) {
             Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED && Environment.isExternalStorageManager()
         },
         removeScreenLock = policies::removeScreenLock,
         ownPackage = context.packageName,
+        wakeKeyboard = {
+            if (isPupil() && catalog.keyboards().isNotEmpty() && catalog.showsKeyboard()) {
+                keyboardAwake.value = false
+                withTimeoutOrNull(KEYBOARD_WAIT_MS) { keyboardAwake.first { it } } ?: Log.w(TAG, "the emptied keyboard has not come up")
+                keyboardAwake.value = true
+            }
+        },
     )
+
+    /** False while the cover of the reset has to open the keyboard once. */
+    val keyboardAwake = MutableStateFlow(true)
+
     /** The tablet was emptied. The start screen begins the new session, even if it opens only after the reset. */
     val newSession = MutableStateFlow(false)
     val reset = ResetController(
@@ -489,6 +500,7 @@ class AppGraph(
 
     companion object {
         const val TAG = "Guppy"
+        private const val KEYBOARD_WAIT_MS = 15_000L
         private const val SERVER_WAIT_MS = 60_000L
         private const val USB_LOCK_DELAY_MS = 3_000L
     }

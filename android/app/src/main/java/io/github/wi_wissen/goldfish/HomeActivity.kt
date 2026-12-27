@@ -40,6 +40,7 @@ import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
 import io.github.wi_wissen.goldfish.ui.DesktopScreen
+import io.github.wi_wissen.goldfish.ui.KeyboardWaker
 import io.github.wi_wissen.goldfish.ui.LockScreen
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
 import io.github.wi_wissen.goldfish.ui.ShownScreen
@@ -167,7 +168,15 @@ open class HomeActivity : ComponentActivity() {
             SchoolTheme {
                 val shown = current
                 when {
-                    reset is ResetState.Running -> CoverScreen(reset as ResetState.Running, saving = unsaved.waiting > 0)
+                    reset is ResetState.Running -> {
+                        val running = reset as ResetState.Running
+                        val awake by graph.keyboardAwake.collectAsStateWithLifecycle()
+                        if (awake || onMonitor) {
+                            CoverScreen(running, saving = unsaved.waiting > 0)
+                        } else {
+                            KeyboardWaker({ graph.keyboardAwake.value = true }) { CoverScreen(running) }
+                        }
+                    }
                     reset is ResetState.Stuck -> StuckScreen(graph.control::reboot, ::openAdmin)
                     picture != null -> ShownScreen(picture)
                     rule.held -> LockScreen()

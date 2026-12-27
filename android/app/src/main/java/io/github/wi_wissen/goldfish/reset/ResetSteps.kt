@@ -37,6 +37,8 @@ class ResetSteps(
     private val storage: SharedStorage,
     private val removeScreenLock: () -> Boolean,
     private val ownPackage: String,
+    /** Returns when the emptied keyboard has started, or after a while. */
+    private val wakeKeyboard: suspend () -> Unit = {},
 ) {
     /** Listed apps, kiosk apps and whatever else the start screen offers, each once. Never this app. */
     fun packagesToClear(): List<String> {
@@ -53,6 +55,7 @@ class ResetSteps(
         ResetStep(ResetStepId.BRIGHTNESS, 10_000L) { off { control.setBrightness(SchoolDefaults.BRIGHTNESS_PERCENT) } },
         ResetStep(ResetStepId.VOLUME, 10_000L) { off { control.setVolume(SchoolDefaults.VOLUME_PERCENT) } },
         ResetStep(ResetStepId.WIFI, 30_000L) { off { settings()?.network?.wifi?.let(control::setOnlyWifi) } },
+        ResetStep(ResetStepId.KEYBOARD, 30_000L) { wakeKeyboard(); emptyList() },
     )
 
     /** Returns the packages that could not be emptied. An app that is not installed has no data. */
