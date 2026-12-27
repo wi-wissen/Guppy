@@ -36,6 +36,11 @@ import io.github.wi_wissen.goldfish.ui.ServiceChoice
 import io.github.wi_wissen.goldfish.ui.SignInScreen
 import io.github.wi_wissen.goldfish.ui.SignInState
 import io.github.wi_wissen.goldfish.ui.SignedOutDialog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -109,8 +114,10 @@ class FakeServer : DriveFactory {
         override fun createFolder(path: DrivePath) { files[key(path)] = null }
         override fun delete(path: DrivePath) { files.keys.filter { it == key(path) || it.startsWith(key(path) + "/") }.forEach(files::remove) }
         override fun move(from: DrivePath, to: DrivePath) { files[key(to)] = files.remove(key(from)) }
-        override fun close() = Unit
+        override fun close() { closed++ }
     }
+
+    @Volatile var closed = 0
 }
 
 class TestApp : GoldfishApp() {
@@ -299,6 +306,52 @@ class FilesTest {
     }
 
     private fun notices() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.map { it.extras.getString("android.text") }
+
+    @Test
+    fun `signing out and in goes on or is undone when the page is closed`() {
+        setUp()
+        fun until(what: String, condition: () -> Boolean) {
+            val end = System.nanoTime() + 10_000_000_000
+            while (!condition()) { assertTrue(what, System.nanoTime() < end); Thread.sleep(10) }
+        }
+        // A closed page cancels what it has started.
+        fun leaveDuring(work: suspend () -> Unit) = runBlocking { launch(start = CoroutineStart.UNDISPATCHED) { work() }.cancelAndJoin() }
+
+        assertNull(signIn())
+        val gate = CountDownLatch(1)
+        app.server.beforeWrite = { gate.await() }
+        save("neu")
+        closeArrives()
+        leaveDuring { graph.files.signOut() }
+        assertEquals("the upload is not cut off", "mia", graph.files.session.value?.user)
+        gate.countDown()
+        until("signed out afterwards") { graph.files.session.value == null }
+        assertEquals("neu", app.server.files["$own/Aufsatz.txt"]!!.decodeToString())
+
+        assertNull(signIn())
+        val never = CountDownLatch(1)
+        app.server.beforeWrite = { never.await() }
+        graph.files.waitMs = 300
+        save("zu spät")
+        closeArrives()
+        leaveDuring { graph.files.signOut() }
+        until("signed out although a transfer hangs") { graph.files.session.value == null }
+        never.countDown()
+
+        var asked = false
+        val answer = CountDownLatch(1)
+        app.server.closed = 0
+        app.server.beforeConnect = { asked = true; answer.await() }
+        runBlocking {
+            val page = CoroutineScope(Dispatchers.Default).launch { graph.files.signIn(graph.files.services[0], "mia", "right".toCharArray()) }
+            until("the server is asked") { asked }
+            page.cancel()
+            answer.countDown()
+            page.join()
+        }
+        assertNull(graph.files.session.value)
+        until("the unused connection is closed") { app.server.closed > 0 }
+    }
 
     @Test
     fun `nobody reads the name of a file of the person before`() {

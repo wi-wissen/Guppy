@@ -7,6 +7,8 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.text.format.Formatter
+import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -86,8 +88,15 @@ open class FilesActivity : ComponentActivity() {
         }
     }
 
-    override fun onUserInteraction() {
-        graph.newSession.value = false
+    // Not onUserInteraction: Android calls it as well when another page takes over without a touch.
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) graph.newSession.value = false
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) graph.newSession.value = false
+        return super.dispatchKeyEvent(event)
     }
 
     @Composable

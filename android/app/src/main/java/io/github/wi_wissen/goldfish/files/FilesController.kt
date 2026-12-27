@@ -22,7 +22,9 @@ import io.github.wi_wissen.goldfish.server.SchoolSession
 import io.github.wi_wissen.goldfish.server.ServerException
 import io.github.wi_wissen.goldfish.server.SignIn
 import io.github.wi_wissen.goldfish.server.text
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -174,6 +176,9 @@ class FilesController(
             return withContext(Dispatchers.IO) { work() }
         } catch (e: DriveException) {
             return SignInAnswer.Refused(e.problem.text())
+        } catch (e: CancellationException) {
+            end() // the page was closed meanwhile: nobody waits for this sign-in
+            throw e
         } catch (e: ServerException) {
             return SignInAnswer.Refused(e.problem.text())
         } finally {
@@ -190,21 +195,38 @@ class FilesController(
         null,
     )
 
-    /** Waits for running transfers. False: they need longer, nothing was disconnected. */
-    suspend fun signOut(): Boolean = withContext(Dispatchers.IO) {
+    /**
+     * Waits for running transfers. False: they need longer, nothing was disconnected. Whoever asked may close the page
+     * meanwhile. The person has said that they are leaving, so then it ends in any case.
+     */
+    suspend fun signOut(): Boolean {
         val open = current.value
         if (open == null) {
             end() // a teacher can be signed in without drives
-            return@withContext true
+            return true
         }
-        if (!uploads.awaitAll(WAIT_MS) || !open.signOut(WAIT_MS)) return@withContext false
-        end()
-        true
+        val work = graph.scope.async(Dispatchers.IO) {
+            (uploads.awaitAll(waitMs) && open.signOut(waitMs)).also { if (it) end(open) }
+        }
+        try {
+            return work.await()
+        } catch (e: CancellationException) {
+            graph.scope.launch(Dispatchers.IO) { if (!work.await() && end(open)) uploads.tellLost() }
+            throw e
+        }
     }
+
+    internal var waitMs = 30_000L
 
     /** At once: the teacher has locked the drives, the tablet is reset, or "Trotzdem trennen". */
     fun end() {
+        end(null)
+    }
+
+    /** False: [only] has ended already, and perhaps somebody else is signed in now. */
+    private fun end(only: DriveSession?): Boolean {
         val open = synchronized(lock) {
+            if (only != null && current.value !== only) return false
             endings++ // also stops a sign-in that is on its way
             passwordDue = null
             mark = ""
@@ -215,6 +237,7 @@ class FilesController(
         open?.abort()
         uploads.forgetAll()
         if (open != null) context.revokeUriPermission(DriveDocumentsProvider.ALL, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        return true
     }
 
     private fun change(next: DriveSession?) {
@@ -242,10 +265,6 @@ class FilesController(
             if (e.problem != DriveProblem.NOT_FOUND) Log.w("Guppy", "appearance not read: ${e.problem}")
             null
         }
-    }
-
-    private companion object {
-        const val WAIT_MS = 30_000L
     }
 }
 
