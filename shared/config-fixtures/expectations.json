@@ -2277,6 +2277,66 @@
         }
       ],
       "goldfish": "none"
+    },
+    {
+      "file": "valid/android-basic-apps.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "valid/android-basic-apps-without.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-basic-apps-type.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "type",
+          "en": "\"basic_apps\" must be true, false or { \"without\": [ ... ] }.",
+          "de": "\"basic_apps\" muss true, false oder { \"without\": [ ... ] } sein."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-basic-apps.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 10,
+          "code": "unknown_key",
+          "en": "unknown key \"only\" (allowed: without).",
+          "de": "unbekannter Schlüssel \"only\" (erlaubt: without)."
+        },
+        {
+          "line": 5,
+          "code": "value",
+          "en": "\"recorder\" is no basic app (there are: gallery, documents, music, camera, clock, calendar, calculator, notes).",
+          "de": "\"recorder\" ist keine Basis-App (es gibt: gallery, documents, music, camera, clock, calendar, calculator, notes)."
+        },
+        {
+          "line": 7,
+          "code": "duplicate",
+          "en": "\"music\" is listed twice.",
+          "de": "\"music\" steht doppelt in der Liste."
+        },
+        {
+          "line": 8,
+          "code": "type",
+          "en": "\"3\" must be a text in quotation marks.",
+          "de": "\"3\" muss ein Text in Anführungszeichen sein."
+        }
+      ],
+      "goldfish": "none"
     }
   ],
   "packages": [
@@ -2452,6 +2512,50 @@
           "de": "ein Tablet braucht das Admin-Passwort selbst, nicht den Hash. Es speichert davon nur einen eigenen Hash."
         }
       ]
+    },
+    {
+      "dir": "packages/kiosk-website",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "desktop.json": "desktop.json",
+        "android.json": "android.json"
+      },
+      "wallpaper": null,
+      "ok": true,
+      "problems": []
+    },
+    {
+      "dir": "packages/kiosk-website-unknown",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "desktop.json": "desktop.json",
+        "android.json": "android.json"
+      },
+      "wallpaper": null,
+      "ok": false,
+      "problems": [
+        {
+          "file": "android.json",
+          "line": 5,
+          "code": "empty",
+          "en": "the kiosk is enabled with websites only, and none of them is a bookmark of the school: nothing could be opened.",
+          "de": "der Kiosk ist nur mit Websites eingeschaltet, und keine davon ist ein Lesezeichen der Schule: Nichts ließe sich öffnen."
+        }
+      ]
+    },
+    {
+      "dir": "packages/kiosk-website-server",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "server.json": "server.json",
+        "android.json": "android.json"
+      },
+      "wallpaper": null,
+      "ok": true,
+      "problems": []
     }
   ]
 }

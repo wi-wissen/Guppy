@@ -19,17 +19,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.wi_wissen.goldfish.apps.BasicApps
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
-import io.github.wi_wissen.goldfish.config.WebAddress
-import io.github.wi_wissen.goldfish.webapp.StartPages
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.Problem
+import io.github.wi_wissen.goldfish.config.WebAddress
 import io.github.wi_wissen.goldfish.devicetest.TestItem
+import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.server.Peer
 import io.github.wi_wissen.goldfish.server.ServerException
 import io.github.wi_wissen.goldfish.server.text
+import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.store.AdminAuth
 import io.github.wi_wissen.goldfish.ui.AdminActions
 import io.github.wi_wissen.goldfish.ui.AdminScreen
@@ -38,13 +40,12 @@ import io.github.wi_wissen.goldfish.ui.AppRow
 import io.github.wi_wissen.goldfish.ui.KioskChoice
 import io.github.wi_wissen.goldfish.ui.LoginMessage
 import io.github.wi_wissen.goldfish.ui.LoginScreen
-import io.github.wi_wissen.goldfish.notices.NoticeListener
-import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.ui.MissingRight
 import io.github.wi_wissen.goldfish.ui.ServerView
 import io.github.wi_wissen.goldfish.ui.clockTime
 import io.github.wi_wissen.goldfish.ui.dateAndTime
 import io.github.wi_wissen.goldfish.ui.rememberAction
+import io.github.wi_wissen.goldfish.webapp.StartPages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -143,7 +144,7 @@ class AdminActivity : ComponentActivity() {
         val rule = graph.kiosk.screen.value
         val report = graph.state.resetReport
         val kiosk = settings?.android?.kiosk
-        val listed = settings?.android?.apps.orEmpty()
+        val listed = settings?.android?.let(BasicApps::wanted).orEmpty()
         val installed = graph.catalog.kioskApps(listed.map { it.packageName } + kiosk?.packages.orEmpty(), graph.files.services.isNotEmpty())
         val labels = installed.associate { it.packageName to it.label }
         val pages = settings?.let(StartPages::of).orEmpty().filter { !it.inBrowser }

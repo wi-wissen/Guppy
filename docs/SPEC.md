@@ -92,6 +92,7 @@ Ergänzung des Maintainers vom 27. Dezember 2026: Ein Lesezeichen öffnet sich w
 - Die Lesezeichen aus `desktop.json` stehen auch in Brave und Chrome, im Ordner „Schule“, und überstehen das Zurücksetzen. `ManagedBookmarks` in den `settings` hat Vorrang.
 - Empfohlener Browser ist Brave: Er folgt denselben Richtlinien wie Chrome, blockt Werbung und kommt ohne Google-Konto von einer festen Adresse. Nach jedem Zurücksetzen zeigt er ein bis zwei Begrüßungsseiten zum Wegtippen; eine Einstellung dagegen gibt es nicht.
 - Der erste unterstützte Browser der App-Liste (Brave oder Chrome) öffnet alle Links. Sobald er installiert ist, sind auf Schülertablets alle Browser ausgeblendet, die weder in der App-Liste noch im Kiosk stehen. Lehrertablets behalten alle.
+- `"basic_apps": true` gibt jedem Tablet dieselben acht freien Apps: Galerie, PDF, Kamera, Uhr, Kalender, Rechner und Notizen von Fossify und Gramophone für Musik. `{"without": ["camera"]}` nimmt einzelne aus. Sie fragen nicht nach Rechten. Auf Schülertablets öffnen sie ihre Dateien ohne Rückfrage, und die gleiche App von Android oder Google ist so lange ausgeblendet, außer der Kamera und allem, was die Schule oder eine Lehrkraft selbst nennt. In einen Kiosk kommen sie nur, wenn sie auf seiner Liste stehen. (Ergänzung vom 27. Dezember 2026; die Auswahl entscheidet der Maintainer.)
 - Updates starten nach dem Hochfahren mit zufälliger Wartezeit, damit nicht alle Tablets zugleich laden.
 
 ### Verwaltung am Gerät

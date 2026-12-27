@@ -20,10 +20,12 @@ class DroppedApps(
     private val ownPackage: String,
 ) {
     suspend fun remove() {
-        val android = config()?.takeIf { it.namesApps } ?: return
-        val kept = android.apps.map { it.packageName }.toSet() + android.kiosk.packages + kiosk() + ownPackage
+        val android = config() ?: return
+        val kept = BasicApps.wanted(android).map { it.packageName }.toSet() + android.kiosk.packages + kiosk() + ownPackage
+        // Without a list only the basic apps are known: whoever takes them out of the file does not want them any more.
+        val known = packages.installedByUs().let { if (android.namesApps) it else it intersect BasicApps.packages }
         withTimeoutOrNull(LIMIT_MS) {
-            for (name in packages.installedByUs() - kept) {
+            for (name in known - kept) {
                 try {
                     packages.remove(name)
                     Log.i("Guppy", "removed $name, it is not listed any more")

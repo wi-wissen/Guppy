@@ -28,7 +28,8 @@ const BOOT_HASH = /^grub\.pbkdf2\.sha512\.[0-9]{1,7}\.[0-9A-F]{16,256}\.[0-9A-F]
 const DOMAIN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
 const ACCENTS = ["blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "slate"];
-const APP = "io.github.wi_wissen.goldfish";
+/** In "packages" of the kiosk and in a set it stands for "Meine Dateien". */
+export const APP = "io.github.wi_wissen.goldfish";
 
 const TYPE_NAMES = {
   string: ["a text in quotation marks", "ein Text in Anführungszeichen"],
@@ -557,8 +558,34 @@ function checkAccount(c: Checker, path: Path, account: string, seen: Set<string>
   } else seen.add(account);
 }
 
+/** What the basic apps are for, as BasicApp in android/config. */
+export const BASIC_APPS = ["gallery", "documents", "music", "camera", "clock", "calendar", "calculator", "notes"];
+
+function checkBasicApps(c: Checker, value: Json | undefined): void {
+  const path = ["basic_apps"];
+  if (typeof value === "boolean") return;
+  if (!(value instanceof Map)) {
+    c.add(path, "type", '"basic_apps" must be true, false or { "without": [ ... ] }.',
+      '"basic_apps" muss true, false oder { "without": [ ... ] } sein.');
+    return;
+  }
+  c.keys(path, value, ["without"], ["without"]);
+  const without = value.has("without") ? c.list([...path, "without"], value.get("without")) : null;
+  const seen = new Set<string>();
+  without?.forEach((entry, index) => {
+    const at = [...path, "without", index];
+    const id = c.string(at, entry);
+    if (id === null) return;
+    const list = BASIC_APPS.join(", ");
+    if (!BASIC_APPS.includes(id)) {
+      c.add(at, "value", `"${echo(id)}" is no basic app (there are: ${list}).`, `"${echo(id)}" ist keine Basis-App (es gibt: ${list}).`);
+    } else if (seen.has(id)) c.add(at, "duplicate", `"${id}" is listed twice.`, `"${id}" steht doppelt in der Liste.`);
+    seen.add(id);
+  });
+}
+
 function checkAndroid(c: Checker, obj: JsonObject): void {
-  c.keys([], obj, ["version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode", "web_apps", "home", "app_sets"]);
+  c.keys([], obj, ["version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode", "web_apps", "home", "app_sets", "basic_apps"]);
   const names = new Set<string>();
   const apps = obj.has("apps") ? c.list(["apps"], obj.get("apps")) : null;
   apps?.forEach((entry, index) => {
@@ -588,6 +615,7 @@ function checkAndroid(c: Checker, obj: JsonObject): void {
   if (home) checkHome(c, home);
   const sets = obj.has("app_sets") ? c.list(["app_sets"], obj.get("app_sets")) : null;
   if (sets) checkAppSets(c, sets);
+  if (obj.has("basic_apps")) checkBasicApps(c, obj.get("basic_apps"));
 }
 
 const CHECKS: Record<ConfigFileName, (c: Checker, obj: JsonObject) => void> = {

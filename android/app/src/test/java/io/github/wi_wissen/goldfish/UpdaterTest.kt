@@ -320,13 +320,13 @@ class UpdaterTest {
     }
 
     /** [stored]: android.json on the tablet, null: there is none. */
-    private suspend fun dropped(stored: String?, kiosk: Set<String> = emptySet()): Set<String> {
+    private suspend fun dropped(stored: String?, kiosk: Set<String> = emptySet(), also: List<String> = emptyList()): Set<String> {
         packages.present.clear()
         packages.ours.clear()
-        for (name in listOf("org.example.app", "org.example.other", "com.android.chrome", "own")) {
+        for (name in listOf("org.example.app", "org.example.other", "com.android.chrome", "own") + also) {
             packages.present[name] = PackageFacts(name, 1, "1", setOf(SIGNER))
         }
-        packages.ours += listOf("org.example.app", "org.example.other", "own")
+        packages.ours += listOf("org.example.app", "org.example.other", "own") + also
         val before = packages.present.keys.toSet()
         val config = {
             stored?.let { GoldfishConfig.parse(ConfigFile.ANDROID, it.toByteArray()).getOrNull() as? AndroidConfig }
@@ -356,6 +356,15 @@ class UpdaterTest {
         packages.present["org.example.other"] = PackageFacts("org.example.other", 1, "1", setOf(SIGNER))
         updater("").run()
         assertTrue("org.example.other" in packages.present)
+    }
+
+    @Test
+    fun `a basic app goes when it is not wanted any more`() = runTest {
+        val basic = listOf("org.fossify.math", "org.akanework.gramophone")
+        assertEquals(emptySet<String>(), dropped("""{"version": 1, "basic_apps": true}""", also = basic))
+        assertEquals(setOf("org.akanework.gramophone"), dropped("""{"version": 1, "basic_apps": {"without": ["music"]}}""", also = basic))
+        assertEquals("the apps of the school itself stay", basic.toSet(), dropped("""{"version": 1}""", also = basic))
+        assertEquals(setOf("org.example.app", "org.example.other"), dropped("""{"version": 1, "apps": [], "basic_apps": true}""", also = basic))
     }
 
     @Test

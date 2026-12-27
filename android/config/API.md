@@ -165,7 +165,7 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `apps[].notifications` | `true`: pupils see the notifications of this app, and hear them. `false` (default): from Android 13 on the app may not notify at all, below it does so unseen and unheard. That also silences alarms of its own, so allow an app that has some; the clock of the tablet always keeps its alarm and timer. Teacher tablets keep Android's own notifications |
 | `kiosk.enabled` | `true` needs at least one entry in `kiosk.packages` or `kiosk.web_apps` |
 | `kiosk.packages` | application IDs, not twice; they need not be in `apps` (preinstalled apps are fine). `io.github.wi_wissen.goldfish` stands for "Meine Dateien": without it a kiosk has no way to files, also not through the file dialog of an allowed app |
-| `kiosk.web_apps` | addresses of bookmarks or `web_apps` that open in the kiosk, not twice, none that opens in the browser. The tablet leaves out what is neither |
+| `kiosk.web_apps` | addresses of bookmarks or `web_apps` that open in the kiosk, not twice, none that opens in the browser. The tablet leaves out what is neither. If nothing else is in the kiosk, `parsePackage` and the web installer refuse it |
 | `factory_reset_accounts` | Google account IDs (digits only), **not** e-mail addresses, not twice |
 | `desktop_mode` | `true` or `false` |
 | `web_apps[].url` | `http://` or `https://` address without user name, not twice |
@@ -178,6 +178,7 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `home.all_apps` | `true` (default) or `false`: nothing but `dock` and `grid` can be opened, so they must not both be empty |
 | `app_sets` | at most 100 sets for a teacher to choose from |
 | `app_sets[].name`, `.items` | name of the set, and 1 to 200 items |
+| `basic_apps` | `true`: the eight basic apps below. `{ "without": [...] }`: all but these. `false` (default): none |
 
 Every bookmark of `desktop.json` opens in a window of its own, so `web_apps` needs only the exceptions. An entry
 belongs to the bookmark with the same address; `https://Anton.app` and `https://anton.app/` are the same. An entry
@@ -204,6 +205,28 @@ screen.
   "app_sets": [{ "name": "Klassenarbeit", "items": ["org.geogebra.android"] }]
 }
 ```
+
+### Basic apps
+
+The same free apps on every tablet, whatever its maker. Guppy knows their names and signers and loads them from F-Droid;
+an entry in `apps` for the same application ID wins, for example with `"source": "server"`.
+
+| `without` | App | Application ID |
+| --- | --- | --- |
+| `gallery` | Fossify Gallery | `org.fossify.gallery` |
+| `documents` | Fossify Documents (PDF) | `org.fossify.documents` |
+| `music` | Gramophone | `org.akanework.gramophone` |
+| `camera` | Fossify Camera | `org.fossify.camera` |
+| `clock` | Fossify Clock | `org.fossify.clock` |
+| `calendar` | Fossify Calendar | `org.fossify.calendar` |
+| `calculator` | Fossify Calculator | `org.fossify.math` |
+| `notes` | Fossify Notes | `org.fossify.notes` |
+
+They have the rights they need, so they do not ask. On a pupil tablet they also open their files without the question
+"open with", and the app of Android or Google for the same is hidden as long as ours is there, except the camera. An app
+that the school names anywhere in this file, or a teacher in a kiosk, is never hidden. No basic app belongs to a kiosk by
+itself: only those on its list open. Whoever takes one out of the file loses it with the next reset, also where the file
+has no `apps`.
 
 Android hands these strings to the FRP management agent, that is Google Play services. Google documents the
 `userId` of `people.get` with `people/me`, `people/<userId>`, "as an integer string". The app must
