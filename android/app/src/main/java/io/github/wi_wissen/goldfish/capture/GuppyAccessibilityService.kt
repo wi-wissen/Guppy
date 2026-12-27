@@ -150,14 +150,15 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
-    @Volatile
-    private var lastInUse = Display.DEFAULT_DISPLAY
+    private val inUse = DisplayInUse { getSystemService(DisplayManager::class.java).getDisplay(it) != null }
 
     /** The display somebody is working on: the one with the window in use. Without an answer the one before. */
-    suspend fun displayInUse(): Int = Questions.ask {
-        val all = windowsOnAllDisplays
-        (0 until all.size()).firstOrNull { at -> all.valueAt(at).any { it.isFocused } }?.let(all::keyAt) ?: Display.DEFAULT_DISPLAY
-    }?.also { lastInUse = it } ?: lastInUse
+    suspend fun displayInUse(): Int = inUse.after(
+        Questions.ask {
+            val all = windowsOnAllDisplays
+            (0 until all.size()).firstOrNull { at -> all.valueAt(at).any { it.isFocused } }?.let(all::keyAt) ?: Display.DEFAULT_DISPLAY
+        },
+    )
 
     /**
      * Connected monitors on which something else than this overlay is open, so they do not just repeat the tablet.
