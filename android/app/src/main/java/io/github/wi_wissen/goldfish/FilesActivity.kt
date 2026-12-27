@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.text.format.Formatter
 import androidx.activity.ComponentActivity
@@ -79,7 +80,7 @@ open class FilesActivity : ComponentActivity() {
         setContent { SchoolTheme { Content() } }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                delay(SEEN_MS)
+                delay(if (SystemClock.elapsedRealtime() < STARTING_MS) SEEN_AT_START_MS else SEEN_MS)
                 graph.newSession.value = false
             }
         }
@@ -304,6 +305,10 @@ open class FilesActivity : ComponentActivity() {
 
     private companion object {
         const val SEEN_MS = 3_000L
+
+        // While the tablet is still starting, Android puts the start screen in front once more, some time later.
+        const val STARTING_MS = 120_000L
+        const val SEEN_AT_START_MS = 20_000L
     }
 }
 
