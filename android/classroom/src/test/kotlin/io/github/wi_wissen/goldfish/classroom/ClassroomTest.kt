@@ -168,7 +168,8 @@ class ClassroomTest {
         teacher.device(late.name, "shown") { it.shown == ShowMode.FULLSCREEN }
         teacher.show.stop()
         for (pupil in pupils + late) eventually("the end on ${pupil.name}") { pupil.service.state.value.takeIf { it.showing == null } }
-        assertFalse(teacher.show.state.value.active)
+        // The devices hear of it a moment before the own state says so.
+        eventually("the own state") { teacher.show.state.value.takeIf { !it.active } }
 
         teacher.show.start(ShowMode.WINDOW, listOf("$room-01"))
         teacher.show.offerFrame(screen)
