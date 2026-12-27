@@ -48,6 +48,7 @@ class GuppyAccessibilityService : AccessibilityService() {
         val now = SystemClock.uptimeMillis()
         if (now < quietUntil) return
         quietUntil = now + QUIET_MS // the page reports itself several times while it closes
+        Log.i("Guppy", "led away from ${if (isSettings) "the settings" else "a page for permissions"}")
         performGlobalAction(GLOBAL_ACTION_HOME)
         Toast.makeText(this, R.string.settings_closed, Toast.LENGTH_LONG).show()
     }
