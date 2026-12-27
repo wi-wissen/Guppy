@@ -9,7 +9,7 @@ open class GoldfishApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        ClassroomCrypto.install(createDeviceProtectedStorageContext().filesDir) // readable before the unlock
+        ClassroomCrypto.install()
         graph.onProcessStart()
     }
 }

@@ -1,10 +1,17 @@
 package io.github.wi_wissen.goldfish.store
 
-/** Checks the admin password and slows guessing down, also across restarts. */
+/** A wait of [ms] from [since] on, in `elapsedRealtime` of the start with the number [bootCount]. */
+data class LoginWait(val bootCount: Int, val since: Long, val ms: Long)
+
+/**
+ * Checks the admin password and slows guessing down, also across restarts. It never looks at the clock,
+ * because everybody can change that in the Android settings.
+ */
 class AdminAuth(
     private val state: LocalState,
     private val storedHash: () -> String?,
-    private val now: () -> Long = System::currentTimeMillis,
+    private val bootCount: () -> Int,
+    private val now: () -> Long,
 ) {
     sealed interface Result {
         data object Ok : Result
@@ -12,10 +19,15 @@ class AdminAuth(
         data class Wait(val seconds: Long) : Result
     }
 
+    /** In seconds. */
+    @Synchronized
     fun remainingWait(): Long {
-        val left = state.loginBlockedUntil - now()
-        // A clock that was turned back must not lock the admin out for longer than one full wait.
-        return if (left <= 0) 0 else minOf(left, MAX_WAIT_MS).ceilSeconds()
+        val wait = state.loginWait ?: return 0
+        // How long the tablet was off is not known, so after a restart the wait begins again.
+        val since = if (wait.bootCount == bootCount()) wait.since else 0
+        val left = since + wait.ms - now()
+        if (left <= 0) state.loginWait = null
+        return if (left <= 0) 0 else left.ceilSeconds()
     }
 
     /** Slow on purpose, call it off the main thread. */
@@ -24,7 +36,7 @@ class AdminAuth(
         remainingWait().let { if (it > 0) return Result.Wait(it) }
         if (storedHash()?.let { PasswordHash.verify(password, it) } == true) {
             state.failedLogins = 0
-            state.loginBlockedUntil = 0
+            state.loginWait = null
             return Result.Ok
         }
         val failures = state.failedLogins + 1
@@ -32,7 +44,7 @@ class AdminAuth(
         if (failures < FREE_ATTEMPTS) return Result.Wrong
         val doublings = (failures - FREE_ATTEMPTS).coerceAtMost(10)
         val wait = (FIRST_WAIT_MS shl doublings).coerceAtMost(MAX_WAIT_MS)
-        state.loginBlockedUntil = now() + wait
+        state.loginWait = LoginWait(bootCount(), now(), wait)
         return Result.Wait(wait.ceilSeconds())
     }
 
