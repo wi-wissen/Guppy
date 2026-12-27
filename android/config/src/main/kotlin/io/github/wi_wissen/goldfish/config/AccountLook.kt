@@ -37,7 +37,7 @@ public data class AccountLook(
         public const val FILE_NAME: String = ".goldfish.json"
         public const val MAX_BYTES: Int = 4096
         public const val SCHOOL_WALLPAPER: String = "school"
-        private val ID = Regex("[a-z0-9][a-z0-9-]*")
+        internal val ID = Regex("[a-z0-9][a-z0-9-]*")
 
         private fun quoted(name: String) = "\"${name.lowercase()}\""
 
@@ -46,21 +46,18 @@ public data class AccountLook(
             return BigDecimal(value.coerceIn(-1.0, 1.0)).setScale(2, RoundingMode.HALF_EVEN).toDouble()
         }
 
-        /** [wallpapers]: the ids of the pictures this device has. */
-        public fun parse(bytes: ByteArray, wallpapers: Set<String>): AccountLook {
-            // A byte order mark is not valid here, and decodeText would accept it.
-            if (bytes.size > MAX_BYTES || bytes.firstOrNull()?.toInt()?.and(0xff) in setOf(0xef, 0xfe, 0xff)) return AccountLook()
-            val root = try {
-                JsonParser.parse(FILE_NAME, bytes, strict = true) as? Node.Obj
-            } catch (_: ProblemException) {
-                null
-            } ?: return AccountLook()
+        /**
+         * [wallpapers]: the ids of the pictures this device has. Null accepts every id that is well formed: for writing
+         * the file back, so that a picture of a newer Goldfish OS is not lost.
+         */
+        public fun parse(bytes: ByteArray, wallpapers: Set<String>?): AccountLook {
+            val root = parseLook(FILE_NAME, MAX_BYTES, bytes) ?: return AccountLook()
             fun text(key: String) = (root.entries[key] as? Node.Str)?.value
             fun number(key: String) = (root.entries[key] as? Node.Num)?.value?.let(::speed)
             return AccountLook(
                 style = Style.entries.firstOrNull { it.name.lowercase() == text("style") },
                 accent = Accent.entries.firstOrNull { it.name.lowercase() == text("accent") },
-                wallpaper = text("wallpaper")?.takeIf { it == SCHOOL_WALLPAPER || it in wallpapers },
+                wallpaper = text("wallpaper")?.takeIf { it == SCHOOL_WALLPAPER || if (wallpapers == null) ID.matches(it) else it in wallpapers },
                 mouseSpeed = number("mouse_speed"),
                 touchpadSpeed = number("touchpad_speed"),
                 layout = DesktopLayout.entries.firstOrNull { it.name.lowercase() == text("layout") },
