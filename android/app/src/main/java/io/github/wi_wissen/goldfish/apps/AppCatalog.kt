@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
 import java.text.Collator
 
@@ -49,6 +50,9 @@ class AppCatalog(private val context: Context) {
     ).filter { it !in notOffered }
 
     fun isOffered(packageName: String): Boolean = packageName in offered()
+
+    fun aids(): Set<String> = context.getSystemService(AccessibilityManager::class.java)
+        ?.installedAccessibilityServiceList.orEmpty().map { it.resolveInfo.serviceInfo.packageName }.toSet() - notOffered - settingsPackage()
 
     fun isPartOfAndroid(packageName: String): Boolean = try {
         packages.getApplicationInfo(packageName, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0

@@ -8,11 +8,13 @@ package io.github.wi_wissen.goldfish.admin
 class SystemPages(
     private val isPartOfAndroid: (String) -> Boolean,
     private val isOnStartScreen: (String) -> Boolean,
+    /** Apps that help somebody to see or operate the tablet, such as TalkBack. Their settings stay open. */
+    private val aids: () -> Set<String>,
 ) {
     fun isSetting(app: String, page: String): Boolean = when {
         app in WHOLE_APPS -> true
         !NAME.containsMatchIn(page) -> false
-        else -> isPartOfAndroid(app) && !isOnStartScreen(app)
+        else -> isPartOfAndroid(app) && !isOnStartScreen(app) && app !in aids()
     }
 
     private companion object {
