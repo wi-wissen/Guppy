@@ -150,12 +150,22 @@ class Blocks(
         val wanted = if (on) settings ?: WebfilterSettings.DEFAULT else null
         // Written down before it is set, so that [restore] also finds a filter whose setting broke off.
         if (wanted != null) state.webfilter = wanted.toJson()
+        if (!on) pauseOthers(false) // first, so that a browser that refuses its settings does not leave the others paused
         apps.setFilter(wanted?.let(ChromePolicy::of))
-        val others = browsers().filter { it !in AppSettings.FILTERED && it != ownPackage }
-        val refused = control.setSuspended(others, on)
-        check(refused.isEmpty() || !on) { "a browser without filter" }
+        check(!on || pauseOthers(true)) { "a browser without filter" }
         if (!on) state.webfilter = null
         return on
+    }
+
+    private fun pauseOthers(on: Boolean): Boolean =
+        control.setSuspended(browsers().filter { it !in AppSettings.FILTERED && it != ownPackage }, on).isEmpty()
+
+    /** An app has come while the web filter is on. If it is a browser without one, it pauses too. */
+    @Synchronized
+    fun onInstalled() {
+        if (Block.WEBFILTER !in wanted || runCatching { pauseOthers(true) }.getOrDefault(false)) return
+        Log.w("Guppy", "a new browser knows no filter and cannot pause")
+        current.value -= Block.WEBFILTER
     }
 
     companion object {

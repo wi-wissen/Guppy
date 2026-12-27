@@ -133,7 +133,10 @@ class AppGraph(
         ownVersion = BuildConfig.VERSION_CODE.toLong(),
         updateBase = BuildConfig.UPDATE_BASE,
         channel = { server.channel },
-        onInstalled = { appSettings.apply() },
+        onInstalled = {
+            appSettings.apply()
+            blocks.onInstalled()
+        },
     )
     val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
