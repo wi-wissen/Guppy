@@ -12,6 +12,7 @@ import json
 import pathlib
 import sys
 
+LOOKS = pathlib.Path(__file__).resolve().parent.parent / "shared" / "look-fixtures" / "looks.json"
 FIXTURES = pathlib.Path(__file__).resolve().parent.parent / "shared" / "config-fixtures"
 
 
@@ -26,6 +27,19 @@ def original(goldfish_config, topic, raw):
     return [[p.line, p.english, p.german] for p in problems]
 
 
+def check_looks(goldfish_appearance):
+    """.goldfish.json of a person, read by both systems. Returns the number of files and of failures."""
+    looks = json.loads(LOOKS.read_bytes())
+    cases = [c for c in looks["cases"] if c["file"] == goldfish_appearance.FILE_NAME]
+    failures = 0
+    for case in cases:
+        theirs = goldfish_appearance.parse(case["text"].encode(), set(looks["wallpapers"][case["file"]]))
+        if theirs != case["look"]:
+            failures += 1
+            print(f"{case['file']}, {case['name']}:\n  Guppy:       {case['look']}\n  Goldfish OS: {theirs}", file=sys.stderr)
+    return len(cases), failures
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--goldfish", required=True, type=pathlib.Path, help="a checkout of goldfish-os")
@@ -34,10 +48,11 @@ def main():
         parser.error("needs Python 3.13 or later")
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(args.goldfish / "system" / "usr" / "lib" / "goldfish"))
+    import goldfish_appearance
     import goldfish_config
 
     counts = {"same": 0, "stricter": 0, "none": 0}
-    failures = 0
+    looks, failures = check_looks(goldfish_appearance)
     for entry in json.loads((FIXTURES / "expectations.json").read_bytes())["files"]:
         kind = entry["goldfish"]
         counts[kind] += 1
@@ -50,8 +65,8 @@ def main():
             failures += 1
             print(f"{entry['file']} ({kind}):\n  Guppy:       {ours}\n  Goldfish OS: {theirs}", file=sys.stderr)
     print(f"{counts['same']} files judged alike, {counts['stricter']} stricter on purpose, "
-          f"{counts['none']} unknown to Goldfish OS, {failures} failures")
-    return 1 if failures or not counts["same"] else 0
+          f"{counts['none']} unknown to Goldfish OS, {looks} appearances of a person, {failures} failures")
+    return 1 if failures or not counts["same"] or not looks else 0
 
 
 if __name__ == "__main__":
