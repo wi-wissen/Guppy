@@ -322,29 +322,50 @@ def finger(x, y):
         time.sleep(0.1)
 
 
+def upload(name):
+    fresh_start()
+    tap("Files")
+    if not arrives("/files"):
+        return check(name, False, asked)
+    # The button of the page; WebView names it by its label or by its content.
+    until(lambda: find("Choose", "No file chosen"), 15)
+    tap("Choose" if find("Choose") else "No file chosen")
+    if not until(lambda: on_top("documentsui"), 15):
+        return check(name, False, shell("dumpsys activity activities | grep ResumedActivity") + str(said()))
+    if not sees("aufgabe.txt", seconds=8):
+        tap("Show roots")
+        tap("Downloads")
+    for _ in range(4):  # the list may still be moving
+        row = tablet.find("aufgabe.txt")
+        if row:
+            finger(row.x, row.y)
+        if until(lambda: on_top(WINDOW), 6):
+            break
+    forget()
+    tap("Send")
+    return check(name, arrives("/upload") and b"from the website" in seen("/upload")[-1][4], asked)
 
-def go(kind):
-    shell(f"kill -9 {pid(':web')}"); time.sleep(3)
-    fresh_start(); forget()
-    if "finger" in kind:
-        x, y = in_page("Secret"); finger(x, y); time.sleep(1)
-    else:
-        tap("Secret")
+
+
+def ask(kind):
+    fresh_start(); forget(); tap("Secret")
     sees("10.0.2.2 asks for a username and a password.", seconds=15); time.sleep(1)
-    def fields(at):
-        print("FIELDS", kind, at, said(), flush=True)
-    if "field" in kind:
-        n = tablet.find("Username"); finger(n.x, n.y); time.sleep(2)
-    print("TOUCH", shell("dumpsys input | grep -iE 'TouchMode|TouchStates|touchedWindow' | head -5"), flush=True)
-    if "one" in kind:
-        shell("input text mia; input keyevent KEYCODE_ENTER")
-    else:
-        shell("input text mia"); time.sleep(1); shell("input keyevent KEYCODE_ENTER")
-    time.sleep(2); fields("enter"); look("after enter " + kind)
-    print(shell("dumpsys input_method | grep -E 'mInputShown|mServedView|inputType|fieldId|mCurMethodId' | head -8"), flush=True)
-    shell("input text geheim"); time.sleep(1); fields("geheim"); look("after geheim " + kind)
-    shell("input keyevent KEYCODE_ENTER")
-    print("ATTEMPT", kind, sees("Secret page", seconds=6), flush=True); fields("end")
-for kind in ("one", "one finger", "one finger", "one finger field", "two finger", "one", "one finger"):
-    go(kind)
+    shell("input text mia; input keyevent KEYCODE_ENTER"); time.sleep(2); look("enter " + kind)
+    print("WINDOWS", kind, shell("dumpsys window | grep -E 'mCurrentFocus|InputMethod.*Window|imeLayering' | head -4; dumpsys input | grep -iE 'stylus|ToolType' | head -5; settings get secure stylus_handwriting_enabled; settings get secure show_ime_with_hard_keyboard"), flush=True)
+    shell("input text geheim; input keyevent KEYCODE_ENTER")
+    print("ATTEMPT", kind, sees("Secret page", seconds=8), flush=True)
+    shell(f"kill -9 {pid(':web')}"); time.sleep(3)
+
+def clean():
+    """Google's keyboard as on a fresh tablet."""
+    ime = shell("settings get secure default_input_method").split("/")[0]
+    print("IME", ime, shell(f"pm clear {ime}").strip(), flush=True); time.sleep(3)
+
+ask("before any upload")
+upload("upload"); ask("after upload")
+clean(); ask("keyboard cleared")
+upload("upload 2"); ask("after upload 2")
+shell("settings put secure stylus_handwriting_enabled 0"); clean()
+for n in (1, 2, 3):
+    upload(f"upload stylus off {n}"); ask(f"stylus off {n}")
 end()
