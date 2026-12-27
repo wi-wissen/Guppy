@@ -123,7 +123,9 @@ class ServerConfig(val pairingKey: String, val server: String?)   // server: "r1
 data class AndroidConfig(apps: List<AndroidApp> = emptyList(), kiosk: Kiosk = Kiosk(false, emptyList()),
                          factoryResetAccounts: List<String> = emptyList(), desktopMode: Boolean = true,
                          home: HomeLayout? = null, appSets: List<AppSet> = emptyList())
-data class AndroidApp(val packageName: String, val source: AppSource, val signer: String?, val notifications: Boolean = false)
+data class AndroidApp(val packageName: String, val source: AppSource, val signer: String?,
+                      val settings: Map<String, Any> = emptyMap(),   // Boolean, Int, String or List<String>
+                      val notifications: Boolean = false)
 //   signer: 64 lower-case hex digits without colons; null only for FDroid
 sealed interface AppSource { data object FDroid; data object SchoolServer; data class Https(val url: String) }
 data class Kiosk(val enabled: Boolean, val packages: List<String>)
@@ -155,6 +157,7 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `apps[].package` | Android application ID, at most 223 characters, not twice, not Guppy itself |
 | `apps[].source` | `"fdroid"`, `"server"` (the school server; needs `server.json`) or an `https://` address without user name and `#` |
 | `apps[].signer` | SHA-256 of the signing certificate, 64 hex digits, with or without colons. Required unless the source is `fdroid` |
+| `apps[].settings` | Optional: Android's managed settings for this app, name to value. `true`, `false`, a whole number (32 bits), a text (at most 10,000 characters) or a list of texts (at most 1,000). At most 100 settings, names of 1 to 200 characters. Not for parts of Android (`com.android.…` other than Chrome). An app ignores names it does not know. No place for passwords; messages and logs name a setting, never its value |
 | `apps[].notifications` | `true`: pupils see the notifications of this app, and hear them. `false` (default): from Android 13 on the app may not notify at all, below it does so unseen and unheard. That also silences alarms of its own, so allow an app that has some; the clock of the tablet always keeps its alarm and timer. Teacher tablets keep Android's own notifications |
 | `kiosk.enabled` | `true` needs at least one entry in `kiosk.packages` |
 | `kiosk.packages` | application IDs, not twice; they need not be in `apps` (preinstalled apps are fine) |

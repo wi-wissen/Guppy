@@ -1,11 +1,14 @@
 package io.github.wi_wissen.goldfish.kiosk
 
 import android.app.ActivityManager
+import android.content.Context
+import android.provider.Settings
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.graph
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -44,6 +47,27 @@ private fun ComponentActivity.setPinned(pinned: Boolean): Boolean {
     return pinned == isPinned()
 }
 
+/**
+ * Whatever begins to hold the pupil works only when the home screen comes to the front, and after a restart somebody
+ * may be faster and have an app open. So it is brought there until Android's lock task mode is on.
+ */
+suspend fun AppGraph.keepPupilHeld() {
+    kiosk.screen.map { it.pinned }.distinctUntilChanged().collectLatest { pinned ->
+        if (!pinned || !control.isDeviceOwner) return@collectLatest
+        delay(BESIDE_MS) // usually it is there already, or on its way
+        while (!context.isPinned()) {
+            if (isSetUp()) focusHome()
+            delay(AGAIN_MS)
+        }
+    }
+}
+
+/** Android's own assistant has ended. Before that, nothing may push it aside. */
+private fun AppGraph.isSetUp() = Settings.Secure.getInt(context.contentResolver, "user_setup_complete", 0) == 1
+
+private const val BESIDE_MS = 300L
+private const val AGAIN_MS = 1_000L
+
 /** Android's lock task mode is on. */
-fun ComponentActivity.isPinned(): Boolean =
+fun Context.isPinned(): Boolean =
     getSystemService(ActivityManager::class.java).lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deviceFile, fileKind, identityFrom, openDrives, toUtf8, unpack, wallpaperName } from "../src/config/package";
+import { appsWithoutSigner, deviceFile, fileKind, identityFrom, openDrives, toUtf8, unpack, wallpaperName } from "../src/config/package";
 import { addEntry, inventoryCsv, nextNumber, parseInventory } from "../src/installer/inventory";
 import { loadApk, loadReleases, looksLikeApk, ReleaseError, sha256 } from "../src/installer/release";
 import { deflateRawSync } from "node:zlib";
@@ -52,6 +52,11 @@ describe("the files of a school", () => {
   });
   it("sends plain UTF-8", () => {
     expect(toUtf8("device.json", Uint8Array.of(0xff, 0xfe, 0x7b, 0, 0x7d, 0))).toEqual(text("{}"));
+  });
+  it("names the apps whose first installation needs the internet", () => {
+    const apps = `[{"package":"a.b","source":"fdroid"},{"package":"a.c","source":"fdroid","signer":"x"},{"package":"a.d","source":"server"},1]`;
+    expect(appsWithoutSigner(text(`{"version":1,"apps":${apps}}`))).toEqual(["a.b"]);
+    for (const other of ["", "{}", "[1]", '{"apps":{}}', '{"apps":[{"source":"fdroid"}]}']) expect(appsWithoutSigner(text(other))).toEqual([]);
   });
   it("names drives that send the password readable", () => {
     const drives = '[{"name":"a","url":"dav://x/"},{"name":"b","url":"davs://x/"},{"name":"c","url":"DAV://x/"},{"name":"d","url":"smb://x/y"}]';

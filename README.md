@@ -26,7 +26,7 @@ Edge (or an Android device with Chrome), and a USB cable that carries data.
 The files are those of Goldfish OS (`device.json`, `admin.json`, `network.json`, `classroom.json`,
 `netdrives.json`, `desktop.json`, `server.json`), made with its
 [configuration editor](https://goldfish-os.de/config/), plus `android.json` for apps, kiosk and reset
-protection ([rules](android/config/API.md#androidjson)). They stay in the browser tab and leave it only
+protection ([rules](android/config/API.md#androidjson), [example with Brave](web/public/android.json)). They stay in the browser tab and leave it only
 through the cable. The installer has a demo that needs no tablet.
 
 "Arrange the start screen" on the same site sorts apps and bookmarks into dock, pages and folders, by dragging or by

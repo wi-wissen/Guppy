@@ -151,6 +151,8 @@ public data class AndroidConfig(
     val home: HomeLayout? = null,
     /** What a teacher can limit the tablets to. */
     val appSets: List<AppSet> = emptyList(),
+    /** The file has the key "apps", perhaps with an empty list: it says which apps there are. */
+    val namesApps: Boolean = false,
 ) : ConfigModel {
     override val file: ConfigFile get() = ConfigFile.ANDROID
 }
@@ -190,9 +192,14 @@ public data class AndroidApp(
     val source: AppSource,
     /** SHA-256 of the signing certificate, 64 lower-case hex digits; null only for F-Droid. */
     val signer: String?,
+    /** What Android hands to the app as its managed settings: Boolean, Int, String or List<String>. */
+    val settings: Map<String, Any> = emptyMap(),
     /** Pupils see what this app notifies about. */
     val notifications: Boolean = false,
-)
+) {
+    /** Only the names of the settings: their values may be private to the school. */
+    override fun toString(): String = "AndroidApp($packageName, $source, $signer, settings=${settings.keys}, notifications=$notifications)"
+}
 
 public sealed interface AppSource {
     public data object FDroid : AppSource

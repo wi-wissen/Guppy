@@ -17,6 +17,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.Uri
 import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -29,6 +30,7 @@ import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import android.provider.Settings
 import android.util.Log
+import android.webkit.WebView
 import io.github.wi_wissen.goldfish.HomeActivity
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.InternetBlockService
@@ -378,6 +380,20 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
             }
         }
         dpm.setApplicationRestrictions(admin, packageName, bundle)
+        val kept = dpm.getApplicationRestrictions(admin, packageName).keySet()
+        check(kept == values.keys) { "not kept" }
+    }
+
+    override fun defaultBrowser(): String? {
+        val page = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")).addCategory(Intent.CATEGORY_BROWSABLE)
+        // Where Android would ask, this is a window of Android itself.
+        return context.packageManager.resolveActivity(page, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName?.takeIf { it != "android" }
+    }
+
+    override fun setHidden(packages: List<String>, hidden: Boolean) {
+        // From Android 10 on WebView is a package of its own; a manufacturer may still have put it into a browser.
+        val never = setOfNotNull(context.packageName, WebView.getCurrentWebViewPackage()?.packageName)
+        packages.filter { !hidden || it !in never }.forEach { dpm.setApplicationHidden(admin, it, hidden) }
     }
 
     override fun setUsbDebugging(active: Boolean) {
