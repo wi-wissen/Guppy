@@ -40,9 +40,10 @@ class BlocksTest {
     private val device = FakeDevice().apply { installed = mutableSetOf(Blocks.LOCALSEND) }
     private var boot = 1
     private var listed = emptyList<AndroidApp>()
+    private val others = mutableListOf("org.mozilla.firefox")
     private fun settings() = AppSettings(device, state, { listed }, { it in device.installed })
     private fun blocks(apps: AppSettings = settings()) =
-        Blocks(device, state, { boot }, apps, { listOf(CHROME, BRAVE, "org.mozilla.firefox", "own") }, "own", scope)
+        Blocks(device, state, { boot }, apps, { listOf(CHROME, BRAVE, "own") + others }, "own", scope)
     private fun app(name: String, vararg settings: Pair<String, Any>) = AndroidApp(name, AppSource.FDroid, null, mapOf(*settings))
     private val scope = CoroutineScope(Dispatchers.Default)
 
@@ -128,6 +129,33 @@ class BlocksTest {
         assertFalse(blocks.set(Block.WEBFILTER, false, null))
         assertEquals(before, device.appPolicies)
         assertTrue(device.suspended.isEmpty())
+    }
+
+    @Test
+    fun `a browser that comes while the web filter is on pauses too`() {
+        val blocks = blocks()
+        others += "org.example.browser"
+        blocks.onInstalled()
+        assertTrue("without a filter nothing pauses", device.suspended.isEmpty())
+        others -= "org.example.browser"
+        assertTrue(blocks.set(Block.WEBFILTER, true, null))
+        others += "org.example.browser"
+        blocks.onInstalled()
+        assertEquals(others.toSet(), device.suspended)
+        assertTrue(Block.WEBFILTER in blocks.active.value)
+        others += "org.example.stubborn"
+        device.notSuspendable += "org.example.stubborn"
+        blocks.onInstalled()
+        assertFalse("not claimed any more", Block.WEBFILTER in blocks.active.value)
+    }
+
+    @Test
+    fun `a browser that is not installed does not stop the web filter`() {
+        device.refusesPolicy += BRAVE
+        assertTrue(blocks().set(Block.WEBFILTER, true, null))
+        device.installed += BRAVE
+        assertFalse(blocks().set(Block.WEBFILTER, true, null))
+        assertTrue(device.appPolicies.getValue(CHROME).isEmpty() && device.suspended.isEmpty())
     }
 
     @Test

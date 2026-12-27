@@ -31,13 +31,14 @@ class AppSettings(
         chooseBrowser(listed().map { it.packageName }.firstOrNull { it in FILTERED && isInstalled(it) })
     }
 
-    /** [policy] null: no filter. Throws if a browser does not take it. */
+    /** [policy] null: no filter. Throws if an installed browser does not take it; another gets it with its installation. */
     @Synchronized
     fun setFilter(policy: ChromePolicy?) {
         filter = policy
         val school = listed().associate { it.packageName to it.settings }
         if (policy != null) state.settledApps += FILTERED
-        FILTERED.forEach { control.setAppPolicy(it, combine(school[it].orEmpty(), policy)) }
+        val refused = FILTERED.filterNot { settle(it, school[it].orEmpty()) }
+        check(refused.none(isInstalled)) { "a browser without filter" }
     }
 
     /** Before the app gives the tablet back. */

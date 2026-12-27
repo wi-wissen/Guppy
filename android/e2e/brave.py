@@ -131,6 +131,10 @@ check("the reset ran", until(reset_done, 180), state())
 
 say("The settings of the school")
 shell("input keyevent HOME")
+shell(f"monkey -p {BRAVE} -c android.intent.category.LAUNCHER 1")
+until(lambda: on_top(BRAVE), 60)
+time.sleep(15)
+check("the first start asks nothing", on_top(BRAVE), (shell("dumpsys activity activities | grep ResumedActivity"), said()))
 page = f"/{time.time():.2f}"
 shell(f"am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'http://{FREE}:{web.server_port}{page}'")
 check("a link opens in Brave, without a question", until(lambda: on_top(BRAVE) and FREE + page in Web.asked, 90), (said(), Web.asked[-3:]))
@@ -153,6 +157,12 @@ visit(FREE, "/upload")
 until(lambda: FREE + "/upload" in Web.asked)
 time.sleep(4)
 tap_middle()
+for answer in range(3):         # Android may ask for the camera or the files first
+    if until(lambda: on_top("documentsui") or on_top("permissioncontroller"), 15) and on_top("documentsui"):
+        break
+    button = find("Allow", "Allow all", "While using the app")
+    if button:
+        shell(f"input tap {button.x} {button.y}")
 if check("the file dialog opens", until(lambda: on_top("documentsui"), 20), (shell("dumpsys activity activities | grep ResumedActivity"), said())):
     chosen = []
     until(lambda: chosen.append(find("homework.txt")) or chosen[-1], 20)

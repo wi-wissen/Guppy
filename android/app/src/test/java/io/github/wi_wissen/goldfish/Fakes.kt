@@ -84,6 +84,7 @@ class FakeDevice : DeviceControl {
     var internetBlocked = false
     val suspended = mutableSetOf<String>()
     val notSuspendable = mutableSetOf<String>()
+    val refusesPolicy = mutableSetOf<String>()
     val appPolicies = mutableMapOf<String, Map<String, Any>>()
     /** Android sets the block up, but it does not take effect. */
     var blockFails = false
@@ -104,6 +105,7 @@ class FakeDevice : DeviceControl {
         return packages.filter { it in notSuspendable }
     }
     override fun setAppPolicy(packageName: String, values: Map<String, Any>) {
+        check(packageName !in refusesPolicy) { "refused" }
         appPolicies[packageName] = values
     }
     var browser: String? = null
