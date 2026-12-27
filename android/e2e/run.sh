@@ -315,7 +315,7 @@ sh_ input keyevent HOME; sleep 1
 
 if [ "${GUPPY_TRIAL:-}" = late ]; then
     adb forward tcp:47100 tcp:47100 >/dev/null
-    LATE_ROUNDS=3 PLUG_ROUNDS=25 timeout 1500 python3 "$(dirname "$0")/desktop.py" "$KEYS/school" e2e-01 "$VICTIM"
+    LATE_ROUNDS=25 PLUG_ROUNDS=25 timeout 1500 python3 "$(dirname "$0")/desktop.py" "$KEYS/school" e2e-01 "$VICTIM"
     complete=yes
     exit
 fi
