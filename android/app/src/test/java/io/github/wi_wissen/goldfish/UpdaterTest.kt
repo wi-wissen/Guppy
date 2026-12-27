@@ -345,7 +345,7 @@ class UpdaterTest {
         val kept = take(""", "apps": []""")
         assertEquals("123456789012345678901", kept.getJSONArray("factory_reset_accounts").getString(0))
         assertFalse(kept.getBoolean("desktop_mode"))
-        assertFalse("the setup said nothing", kept.has("quick_settings"))
+        assertFalse("the setup said nothing", kept.has("app_sets"))
         assertFalse("the server decides", kept.has("kiosk"))
         assertEquals("org.example.setup", dock(kept))
 
