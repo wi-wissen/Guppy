@@ -64,6 +64,9 @@ internal fun JsonObject.bytes(): ByteArray = toString().toByteArray()
 /** A text, or null for a missing key or another kind of value. */
 internal fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
+/** A whole number, or null. */
+internal fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toLongOrNull()
+
 internal fun JsonObject.texts(key: String): List<String> =
     (this[key] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content }
 
