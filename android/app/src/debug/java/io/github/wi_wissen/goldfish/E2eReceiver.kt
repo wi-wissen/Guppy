@@ -94,6 +94,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("locked_page", graph.kiosk.screen.value.held)
             .put("sent", E2eFieldActivity.sent)
             .put("clicks", E2eFieldActivity.clicks)
+            .put("shown_pixel", graph.pupil.service.value?.shown?.value?.frame?.let { "%08x".format(it.pixels[it.pixels.size / 2]) })
             .put("usb", prefs(graph.context).getString("usb_evidence", ""))
             .toString()
     }
