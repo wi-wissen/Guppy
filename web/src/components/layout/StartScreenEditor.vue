@@ -10,7 +10,7 @@ import { APP } from "../../config/checks";
 import type { Problem } from "../../config/json";
 import {
   type AppSet, choices, type Choice, combine, dissolve, emptyLayout, type Entry, type Folder, folderAt, inKiosk, isAddress, isFolder,
-  itemKey, itemProblems, keyOf, type Layout, type ListKey, listOf, newFolder, place, placedKeys, positionOf,
+  itemKey, itemProblems, keyOf, type Layout, listedApps, type ListKey, listOf, newFolder, place, placedKeys, positionOf,
   readLayout, remove, renameFolder, shift, suggestFolders, writeLayout,
 } from "../../layout/model";
 
@@ -98,6 +98,10 @@ export default defineComponent({
     /** What the tablets would really show. */
     kioskCount(): number {
       return this.pickable.filter((it) => this.kioskKeys.includes(itemKey(it.item)) && inKiosk(it)).length;
+    },
+    /** Those with a tick of their own. */
+    listed(): { id: string; label: string }[] {
+      return listedApps(this.android).map((id) => ({ id, label: this.labels.get(id) ?? id }));
     },
     labels(): ReadonlyMap<string, string> {
       return new Map(this.all.map((it) => [itemKey(it.item), it.label]));
@@ -300,6 +304,10 @@ export default defineComponent({
       // What does not belong there can always be taken out.
       if (!inKiosk(choice)) return ticked ? "" : choice.inBrowser ? t.kioskInBrowser : t.kioskNoBookmark;
       return ticked && this.layout.kiosk.enabled && this.kioskCount === 1 ? t.kioskLast : "";
+    },
+    setNotifying(id: string, event: Event): void {
+      const others = this.layout.notifying.filter((it) => it !== id);
+      this.apply({ ...this.layout, notifying: (event.target as HTMLInputElement).checked ? [...others, id] : others });
     },
     setSets(sets: AppSet[]): void {
       this.apply({ ...this.layout, sets });
@@ -617,6 +625,18 @@ export default defineComponent({
         >
         <span><strong>{{ $t.layout.allApps }}</strong><br><span class="text-sm text-on-surface-variant">{{ placed ? (layout.allApps ? $t.layout.allAppsOn : $t.layout.allAppsOff) : $t.layout.allAppsNeeds }}</span></span>
       </label>
+
+      <fieldset v-if="listed.length" class="mt-6 border-t border-outline-variant pt-5" data-testid="notifications">
+        <legend class="float-left w-full text-lg font-semibold">{{ $t.layout.notifications }}</legend>
+        <p class="clear-both mb-2 text-sm text-on-surface-variant">{{ $t.layout.notificationsHint }}</p>
+        <div class="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
+          <label v-for="it in listed" :key="it.id" class="flex min-h-12 min-w-0 cursor-pointer items-center gap-3">
+            <input type="checkbox" class="size-5 shrink-0 accent-primary" :checked="layout.notifying.includes(it.id)" :disabled="still" @change="setNotifying(it.id, $event)">
+            <TilePicture :items="[{ item: it.id, label: it.label }]" small />
+            <span class="min-w-0 truncate">{{ it.label }}</span>
+          </label>
+        </div>
+      </fieldset>
 
       <fieldset v-if="all.length" class="mt-6 border-t border-outline-variant pt-5" data-testid="kiosk">
         <legend class="float-left w-full text-lg font-semibold">{{ $t.layout.kiosk }}</legend>

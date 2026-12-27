@@ -1505,6 +1505,20 @@
       "goldfish": "same"
     },
     {
+      "file": "invalid/android-notifications.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 7,
+          "code": "type",
+          "en": "\"notifications\" must be true or false.",
+          "de": "\"notifications\" muss true oder false sein."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
       "file": "invalid/android-apps.json",
       "as": "android.json",
       "ok": false,
@@ -1560,8 +1574,8 @@
         {
           "line": 33,
           "code": "unknown_key",
-          "en": "unknown key \"name\" (allowed: package, source, signer, settings).",
-          "de": "unbekannter Schlüssel \"name\" (erlaubt: package, source, signer, settings)."
+          "en": "unknown key \"name\" (allowed: package, source, signer, settings, notifications).",
+          "de": "unbekannter Schlüssel \"name\" (erlaubt: package, source, signer, settings, notifications)."
         },
         {
           "line": 31,
