@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish.setup.qr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -107,12 +109,11 @@ private fun ColumnScope.CodePage(
     val wrongCode = state.message == QrState.Message.WRONG_CODE
     val wrongNumber = state.message == QrState.Message.WRONG_NUMBER
     Texts(stringResource(R.string.qr_title), stringResource(R.string.qr_code_text))
-    // Side by side: one below the other, the keyboard of a tablet covers the second.
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val codeField = @Composable { modifier: Modifier ->
         OutlinedTextField(
             code,
             onCode,
-            Modifier.weight(3f),
+            modifier,
             enabled = !state.busy,
             label = { Text(stringResource(R.string.qr_code)) },
             placeholder = { Text("ABCDE-12345") },
@@ -121,10 +122,12 @@ private fun ColumnScope.CodePage(
             supportingText = if (wrongCode) ({ Text(stringResource(R.string.qr_wrong_code)) }) else null,
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Characters, autoCorrectEnabled = false, KeyboardType.Ascii, ImeAction.Next),
         )
+    }
+    val numberField = @Composable { modifier: Modifier ->
         OutlinedTextField(
             number,
             onNumber,
-            Modifier.weight(2f),
+            modifier,
             enabled = !state.busy,
             label = { Text(stringResource(R.string.device_number)) },
             placeholder = { Text("01") },
@@ -134,6 +137,20 @@ private fun ColumnScope.CodePage(
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, KeyboardType.Ascii, ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { next() }),
         )
+    }
+    BoxWithConstraints {
+        // One below the other, the keyboard of a tablet covers the second. Side by side needs room for large text.
+        if (maxWidth / LocalDensity.current.fontScale >= 360.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                codeField(Modifier.weight(3f))
+                numberField(Modifier.weight(2f))
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                codeField(Modifier.fillMaxWidth())
+                numberField(Modifier.fillMaxWidth())
+            }
+        }
     }
     val message = when (state.message) {
         QrState.Message.UNREADABLE -> R.string.qr_unreadable

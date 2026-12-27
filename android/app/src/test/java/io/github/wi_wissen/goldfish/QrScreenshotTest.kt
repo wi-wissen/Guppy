@@ -1,11 +1,25 @@
 package io.github.wi_wissen.goldfish
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.setup.qr.QrActions
 import io.github.wi_wissen.goldfish.setup.qr.QrProblem
@@ -48,6 +62,32 @@ class QrScreenshotTest {
         compose.onNodeWithText("Weiter").performClick()
         assertEquals(listOf("ABCDE-12345" to "07"), sent)
     }
+
+    /** The keyboard takes the lower part of the page: the field in use stays visible, and "Next" leads to the number. */
+    private fun keyboardCovers(left: Int, fontScale: Float, name: String) {
+        var height by mutableStateOf<Int?>(null)
+        compose.setContent {
+            GuppyTheme {
+                CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
+                    Box(height?.let { Modifier.height(it.dp) } ?: Modifier.fillMaxHeight()) { QrSetupScreen(QrState.Code(), QrActions()) }
+                }
+            }
+        }
+        compose.onNodeWithText("Einrichtungscode").performClick()
+        height = left
+        compose.onNodeWithText("Einrichtungscode").assertIsFocused().assertIsDisplayed().performTextInput("ABCDE-12345")
+        compose.onNodeWithText("ABCDE-12345").performImeAction()
+        compose.onNodeWithText("Nummer").assertIsFocused().assertIsDisplayed()
+        save(name)
+    }
+
+    @Test fun keyboardInLandscape() = keyboardCovers(400, 1f, "qr-code-keyboard")
+
+    @Test fun keyboardWithLargeText() = keyboardCovers(360, 2f, "qr-code-keyboard-large-text")
+
+    @Test
+    @Config(qualifiers = "de-w600dp-h960dp-port-mdpi")
+    fun keyboardInPortraitWithLargeText() = keyboardCovers(420, 2f, "qr-code-keyboard-portrait")
 
     @Test
     @Config(qualifiers = "de-w1280dp-h800dp-land-night-mdpi")
