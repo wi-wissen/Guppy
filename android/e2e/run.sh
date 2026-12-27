@@ -5,8 +5,8 @@
 #   GUPPY_API                  API level of the emulator (default: asked from it)
 #   GUPPY_OUT                  directory for screenshots and logs (default: e2e-out)
 #   GUPPY_PART                 only one of the two parts that CI runs side by side, each on a tablet of its own:
-#                              "rules" (what a pupil can and cannot do, resets, monitors, update) or "lessons" (a real
-#                              restart, "Meine Dateien", the classroom). Without it everything, one after the other.
+#                              "rules" (what a pupil can and cannot do, resets, desktop mode, a new day, update) or "lessons"
+#                              (real restarts, "Meine Dateien", the classroom, a monitor). Without it everything, one after the other.
 #   GUPPY_ONLY=internet-block  after the setup only the long measurement of internet_block.py, GUPPY_ROUNDS rounds
 #
 # Needs a fresh emulator without accounts and with "adb root" (images "default" or "google_apis").
@@ -103,7 +103,8 @@ no_crash() {
     hasnot "$1: the app has not crashed" "$(sh_ "logcat -d -b crash -v brief" | grep -A12 wi_wissen)" 'FATAL|Fatal signal|>>> '
     [ "$(pid)" = "$living" ] && { ok "$1: it is still the same process"; return; }
     bad "$1: it is still the same process" "$living, now $(pid)"
-    sh_ dumpsys activity exit-info $APP | grep -vE '^ *$' | head -40 | cut -c1-240 | sed 's/^/      | /'
+    sh_ dumpsys activity exit-info $APP | grep -vE '^ *$' | head -40 | cut -c1-500 | sed 's/^/      | /'
+    sh_ 'newest=$(ls -t /data/anr/anr_* 2>/dev/null | head -1); [ -n "$newest" ] && cat "$newest"' | "$(dirname "$0")/frozen.py" "$APP" | cut -c1-220 | sed 's/^/      @ /'
     sh_ "logcat -d -b crash -v time" | tail -60 | cut -c1-240 | sed 's/^/      > /'
     sh_ 'newest=$(ls -t /data/tombstones/* 2>/dev/null | grep -v "\.pb" | head -1); [ -n "$newest" ] && head -70 "$newest"' | cut -c1-200 | sed 's/^/      # /'
     sh_ "logcat -d -v time" | grep -iE 'lowmemorykiller|lmkd|oom|has died|am_kill|libc *\(|DEBUG *\(' | tail -15 | cut -c1-240 | sed 's/^/      + /'
@@ -142,6 +143,7 @@ if until_ 40 set_owner; then ok "device owner"; else bad "device owner" "$answer
 sh_ cmd appops set $APP PROJECT_MEDIA allow
 sh_ cmd appops set $APP MANAGE_EXTERNAL_STORAGE allow
 sh_ pm grant $APP android.permission.WRITE_SECURE_SETTINGS
+sh_ cmd notification allow_listener $APP/.notices.NoticeListener
 answer=$(status)
 for right in device_owner project_media all_files secure_settings; do
     has "status: $right" "$answer" "\"$right\":true"
@@ -222,6 +224,7 @@ check "the Wi-Fi of the school is stored" until_ 20 wifi_is_there
 wifi_is_connected() { sh_ cmd wifi status | grep -q 'is connected to.*AndroidWifi'; }
 check "and the tablet is connected to it" until_ 60 wifi_is_connected
 has "every rule was accepted" "$(field "$s" policy_failures)" '^\[\]$'
+has "no calls and text messages from a pupil's device" "$(sh_ dumpsys user)" "no_outgoing_calls"
 has "only the opened USB rule is missing" "$(field "$s" missing_rules)" "^\['no_debugging_features'\]$"
 hasnot "the status is closed" "$(status)" '"protocol"'
 has "the finish is closed" "$(finish)" 'result=0'
@@ -237,15 +240,18 @@ fi
 
 part() { [ "${GUPPY_PART:-$1}" = "$1" ]; }
 accessible() { [ "$(field "$(state)" accessibility)" = True ]; }
+kiosk_on() { [ "$(field "$(state)" lock_task)" = 1 ]; }
+kiosk_off() { [ "$(field "$(state)" lock_task)" = 0 ]; }
 
 # with_python <script> [arguments...]: runs a script that prints the same lines, and counts them
 with_python() {
-    local answer wrong
-    answer=$(timeout 600 python3 "$(dirname "$0")/$1" "${@:2}" 2>&1)
+    local answer wrong late=0
+    answer=$(timeout 900 python3 "$(dirname "$0")/$1" "${@:2}" 2>&1) || { [ $? -ne 124 ] || late=1; }
     printf '%s\n' "$answer"
     passed=$((passed + $(grep -c '^ok ' <<<"$answer")))
     wrong=$(grep -c '^FAIL ' <<<"$answer")
     if grep -q '^Traceback' <<<"$answer"; then wrong=$((wrong + 1)); fi
+    if [ "$late" -eq 1 ]; then echo "FAIL $1 did not end within 15 minutes"; wrong=$((wrong + 1)); fi
     failed=$((failed + wrong))
     [ "$wrong" -eq 0 ] || explain
 }
@@ -383,7 +389,6 @@ check "start screen in front" on_top HomeActivity
 
 say "Kiosk"
 do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null
-kiosk_on() { [ "$(field "$(state)" lock_task)" = 1 ]; }
 check "kiosk is on" until_ 20 kiosk_on
 sleep 2; shot 05-kiosk
 sh_ am start -a android.settings.SETTINGS >/dev/null; sleep 2
@@ -393,7 +398,6 @@ check "the listed app opens" until_ 20 on_top "$VICTIM"
 sh_ input keyevent HOME
 check "home leads to the start screen" until_ 20 on_top HomeActivity
 do_ kiosk_end >/dev/null
-kiosk_off() { [ "$(field "$(state)" lock_task)" = 0 ]; }
 check "kiosk ended" until_ 20 kiosk_off
 
 say "Reset on demand"
@@ -446,6 +450,27 @@ no_crash "before the restart"
 fi
 if part lessons; then
 
+say "Restart into a kiosk, while an app is opened again and again"
+do_ kiosk_always --es package "$VICTIM" >/dev/null
+check "the kiosk is on" until_ 20 kiosk_on
+sleep 2
+timeout 60 adb reboot
+sleep 15
+timeout 300 adb wait-for-device
+while sleep 1; do timeout 5 adb shell am start -a android.media.action.STILL_IMAGE_CAMERA; done >/dev/null 2>&1 &
+pushy=$!
+until_ 240 booted
+until_ 120 answers
+wait_after_lock "restart into a kiosk"
+check "the reset ran" until_ 240 reset_done
+check "the kiosk begins all the same" until_ 20 kiosk_on
+sleep 5
+check "and stays" kiosk_on
+hasnot "without the other app" "$(top)" 'amera'
+kill $pushy; wait $pushy 2>/dev/null
+do_ kiosk_always >/dev/null
+check "the kiosk ends" until_ 20 kiosk_off
+
 say "Restart"
 traces
 sleep 2
@@ -480,6 +505,11 @@ with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM"
 shot 07-after-classroom
 until_ 60 reset_done
 
+say "A monitor"
+with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" monitor
+shot 08-after-monitor
+until_ 60 reset_done
+
 no_crash "after the restart"
 
 fi
@@ -487,16 +517,16 @@ if part rules; then
 
 alive_since
 adb forward tcp:47100 tcp:47100 >/dev/null
-say "A monitor"
-with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" monitor
-shot 08-after-monitor
-until_ 60 reset_done
 
 say "Desktop mode, and a monitor that repeats the tablet"
 with_python desktop.py "$KEYS/school" e2e-01 "$VICTIM"
 until_ 60 reset_done
 
-no_crash "after the monitors"
+say "A new day"
+with_python new_day.py "$VICTIM"
+until_ 60 reset_done
+
+no_crash "after the desktop mode and the new day"
 
 say "The app dies while the internet is blocked"
 with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" crash

@@ -26,6 +26,9 @@ enum class AppResult {
 
     /** The APK or the installed app carries another signature than `android.json` demands. */
     WRONG_SIGNER, WRONG_PACKAGE, DAMAGED, OLDER,
+
+    /** The APK has code only for other processors. */
+    WRONG_PROCESSOR,
     NOT_FOUND, NO_CONNECTION, REFUSED, NO_SERVER;
 
     val busy: Boolean get() = this == CHECKING || this == LOADING || this == INSTALLING
@@ -48,6 +51,9 @@ class AppUpdater(
     private val random: Random = Random.Default,
     /** What the school server says for this room; null: device.json decides. */
     private val channel: () -> String? = { null },
+    /** An app is there that was not there before, or a new version of it. */
+    private val onInstalled: () -> Unit = {},
+    private val abis: List<String> = android.os.Build.SUPPORTED_ABIS.toList(),
     /** [downloads] once more, if they can come from the network of the school. */
     private val school: SchoolDownloads? = null,
 ) {
@@ -61,7 +67,26 @@ class AppUpdater(
         if (!immediately) delay(random.nextLong(MAX_WAIT_MS))
         awaitNetwork()
         run()
+        // Right after the setup or a start the network still changes, and a download of just then breaks off.
+        for (pause in AGAIN_MS) {
+            if (unreached().isEmpty()) return
+            delay(pause)
+            val again = unreached() // somebody may have searched meanwhile
+            if (again.isEmpty()) return
+            awaitNetwork()
+            repeating = true
+            try {
+                search(again)
+            } finally {
+                repeating = false
+            }
+        }
     }
+
+    private fun unreached(): Set<String> = progress.value.results.filterValues { it == AppResult.NO_CONNECTION }.keys
+
+    /** Only some apps are searched for again. */
+    @Volatile private var repeating = false
 
     /** The internet, or a cache or server in the school: with one of them the apps come without the internet too. */
     private suspend fun awaitNetwork() {
@@ -71,17 +96,25 @@ class AppUpdater(
         }
     }
 
-    /** Checks everything now. Does nothing while a check is already running. */
-    suspend fun run() {
-        if (!single.tryLock()) return
+    /** Checks everything now. Does nothing while such a check is already running. */
+    suspend fun run() = search(null)
+
+    /** [only] these, null: everything. */
+    private suspend fun search(only: Set<String>?) {
+        if (!single.tryLock()) {
+            if (only != null || !repeating) return
+            single.lock()
+        }
         try {
             val settings = settings() ?: return
-            progress.value = UpdateState(running = true)
+            progress.update { UpdateState(running = true, if (only == null) emptyMap() else it.results) }
             cache.listFiles { file -> file.name.endsWith(".apk") }?.forEach(File::delete)
             school?.prepare()
-            settings.android.apps.forEach { app -> guarded(app.packageName) { update(app) } }
+            settings.android.apps.filter { only == null || it.packageName in only }.forEach { app -> guarded(app.packageName) { update(app) } }
             // Last, because Android ends this app when it is replaced.
-            guarded(ownPackage) { updateSelf(channel() ?: if (settings.device.updates == "testing") "testing" else "stable") }
+            if (only == null || ownPackage in only) {
+                guarded(ownPackage) { updateSelf(channel() ?: if (settings.device.updates == "testing") "testing" else "stable") }
+            }
         } finally {
             progress.update { it.copy(running = false) }
             single.unlock()
@@ -92,7 +125,8 @@ class AppUpdater(
         report(name, AppResult.CHECKING)
         school?.begin(bypass = false)
         var result = outcome(action)
-        if (!result.ok && school?.used == true) {
+        // The signer was right for a file for other processors: the publisher has no other one either.
+        if (!result.ok && result != AppResult.WRONG_PROCESSOR && school?.used == true) {
             // Perhaps the cache is to blame: once more from the publisher itself. If he cannot be reached, the
             // first answer says more.
             Log.w("Guppy", "$name by way of a cache: $result, now without")
@@ -111,7 +145,8 @@ class AppUpdater(
         AppResult.REFUSED
     } catch (e: HttpStatusException) {
         if (e.status == 404 || e.status == 410) AppResult.NOT_FOUND else AppResult.NO_CONNECTION
-    } catch (_: IOException) {
+    } catch (e: IOException) {
+        Log.w("Guppy", "no connection: ${e.javaClass.simpleName}") // not the message, it may name the address
         AppResult.NO_CONNECTION
     } catch (e: RuntimeException) {
         Log.w("Guppy", "update failed: ${e.javaClass.simpleName}")
@@ -137,10 +172,13 @@ class AppUpdater(
                 loadAndInstall(app.packageName, found.url, signer, installed, null).first
             }
             is AppSource.Https -> {
-                val known = if (installed == null) null else etag(app.packageName, source.url)
+                // A file for other processors stays wrong until it changes, so it is not loaded at every start.
+                val name = if (installed == null) app.packageName + UNFIT else app.packageName
+                val known = etag(name, source.url)
                 val (result, mark) = loadAndInstall(app.packageName, source.url, signer, installed, known)
                 if (mark != null && result.ok) storeEtag(app.packageName, source.url, mark)
-                result
+                if (mark != null && result == AppResult.WRONG_PROCESSOR && installed == null) storeEtag(name, source.url, mark)
+                if (known != null && installed == null && result == AppResult.CURRENT) AppResult.WRONG_PROCESSOR else result
             }
         }
     }
@@ -205,6 +243,7 @@ class AppUpdater(
             if (!genuine(file, facts)) return AppResult.WRONG_SIGNER
             report(packageName, AppResult.INSTALLING)
             packages.install(file, facts)
+            onInstalled()
             return AppResult.UPDATED
         } finally {
             file.delete()
@@ -216,6 +255,7 @@ class AppUpdater(
         apk.packageName != packageName -> AppResult.WRONG_PACKAGE
         signer != null && signer !in apk.signers -> AppResult.WRONG_SIGNER
         installed != null && installed.signers.none { it in apk.signers } -> AppResult.WRONG_SIGNER
+        apk.abis.isNotEmpty() && apk.abis.none(abis::contains) -> AppResult.WRONG_PROCESSOR
         installed != null && apk.versionCode == installed.versionCode -> AppResult.CURRENT
         installed != null && apk.versionCode < installed.versionCode -> AppResult.OLDER
         else -> null
@@ -261,8 +301,12 @@ class AppUpdater(
 
     companion object {
         const val MAX_WAIT_MS = 10 * 60_000L
+        private const val UNFIT = "!"
 
         /** Without internet for this long: is there a cache? */
         const val SCHOOL_AFTER_MS = 60_000L
+
+        /** The pauses after a start at which something could not be reached. */
+        private val AGAIN_MS = listOf(15_000L, 60_000L, 5 * 60_000L, 15 * 60_000L)
     }
 }

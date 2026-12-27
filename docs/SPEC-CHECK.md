@@ -10,7 +10,7 @@ Stand 27. Dezember 2026: `main` (f8a232b) mit den offenen Pull Requests #16 und 
 | ≠ | anders als beschrieben, mit Grund |
 | ✗ | fehlt |
 
-Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.py`, `blocks.py`, `pupil.py`, `qr.sh`, `school.py` laufen im Emulator mit Android 11 und 16
+Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.py`, `two_networks.py`, `blocks.py`, `pupil.py`, `tap.py`, `qr.sh`, `school.py` laufen im Emulator mit Android 11 und 16
 (`android/e2e`). Namen auf `Test` sind Tests ohne Android oder mit nachgebildetem Android.
 
 ## Was fehlt oder offen ist, nach Wichtigkeit
@@ -70,6 +70,30 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Alle acht Konfigurationsdateien | ✓ | `shared/config-fixtures`, von App, Webseite und Goldfish OS gleich beurteilt |
 | Admin-Passwort nur als Hash, Schulschlüssel verschlüsselt | ✓ | `StoreTest`; nach einer abgebrochenen QR-Einrichtung bleiben beide verschlüsselt liegen, an Strang A gemeldet |
 
+### Was außerhalb der Apps liegen bleibt
+
+Einiges speichert Android nicht in der App, die es anzeigt. Geleert wird nur auf Schülertablets, nie auf Lehrertablets. „Spur“ heißt: `pupil.py` hinterlässt vor
+dem Zurücksetzen etwas und sucht es danach.
+
+| Speicher | Wie geleert | Geprüft |
+| --- | --- | --- |
+| Kontakte, Anrufliste, Kalender, Wörterbuch von Android, gesperrte Nummern | die Daten der App, die ihn führt, werden gelöscht | Spur |
+| Liste der Downloads | ebenso | Spur |
+| Liste der Bilder und Dateien | Guppy trägt aus, was gelöscht ist; Android 11 tut das nicht selbst | Spur |
+| Zuletzt benutzte Ordner im Dateidialog und Zugriffe darauf | der Dateidialog wird geleert | Spur in seinen Daten; einzelne Zugriffe nicht |
+| Erteilte Berechtigungen einer App | gehen mit ihren Daten | Spur: Kamera für Chrome |
+| Zwischenablage | der Startbildschirm leert sie | Spur |
+| Gespeicherte WLANs | alle außer dem der Schule, wenn `network.json` eines nennt; sonst bleiben sie | Spur, nur mit `network.json` |
+| Wecker | gehen mit den Daten der Uhr, wenn sie auf dem Startbildschirm angeboten wird | nein |
+| Mailbox-Nachrichten | liegen bei der Anrufliste | nein |
+| Was die Tastatur gelernt hat | jede eingeschaltete Tastatur wird geleert und öffnet sich einmal hinter der Abdeckung, damit danach niemand wartet; Auswahl und Sprachen bleiben | Spur, mit Googles Tastatur; ihre Sprache danach nur auf Android 16 gemessen, Android 11 nennt sie nicht; Samsungs erst am echten Tablet |
+| **Gekoppelte Bluetooth-Geräte** | **bleiben**, dafür gibt es keinen Schritt | – |
+| **Empfangene SMS** | **bleiben** auf einem Gerät mit SIM-Karte; senden und anrufen sind verboten | Verbot: `run.sh` |
+| Druckaufträge | kein Schritt | nein |
+| Standard-Apps | an Strang A | nein |
+
+Geleert wird bei jedem Zurücksetzen. Weigert sich Android bei einem dieser Speicher, meldet das Tablet es, öffnet aber trotzdem.
+
 ## Web-Installer
 
 | Anforderung | | Beleg oder Grund |
@@ -95,16 +119,17 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Anforderung | | Beleg oder Grund |
 | --- | --- | --- |
 | Finden, Verbindung, Anmeldung, Ausweis, Kanäle | ✓ | `finding.py`: Avahi findet das Tablet im Emulator, auch nach einem Netzausfall; `AvahiTest`, `MdnsTest`, `SshTest`, `LinkInteropTest`. Ob ein echter Access Point Multicast durchlässt, zeigt erst der Gerätetest |
+| Schulnetz ohne Internet, daneben Mobilfunk | ✓ | zusätzlich, weil Android sonst alles über den Mobilfunk schickt; `two_networks.py` für Klassenraum und Netzlaufwerk (WebDAV), auch mit einem Namen, den nur das Schulnetz kennt. Im Emulator sind WLAN und Mobilfunk vertauscht. SMB und Schulserver nur in Tests ohne Android |
 | Felder und Befehle in Goldfish OS | ○ | Entwurf goldfish-os#7 mit Tests, nicht übernommen |
 | Aufnahme ohne Abfrage, keine ohne Lehrergerät | ✓ | `run.sh`, `classroom.py` „the recording has ended“ |
 | Ersatz durch Einzelbilder der Bedienungshilfe | ✓ | `pupil.py` „pictures come from the accessibility service“, ohne Frage an Schüler |
 | Übersicht: WebP, 480 Pixel, höchstens ein Bild pro Sekunde | ✓ | `classroom.py`, `PupilServiceTest` |
 | Große Ansicht: volle Auflösung, 5 Bilder pro Sekunde, 1 Mbit/s | ✓ | `classroom.py`, `UntrustedBytesTest` |
 | Tippen und Text, `Esc` | ✓ | `classroom.py` |
-| Wischen, langes Drücken | ✓ | `pupil.py`, `InputTranslatorTest` |
+| Wischen, langes Drücken | ✓ | `pupil.py`, `InputTranslatorTest`. Einträge einer Liste werden angeklickt statt berührt, weil Androids Dateidialog nur einen echten Finger annimmt; `tap.py` |
 | „Geräte-Einrichtung“ bleibt für Lehrergeräte unsichtbar | ≠ | zusätzlich, wegen des Admin-Passworts; `classroom.py` |
 | Bildschirm sperren | ✓ | `run.sh` „Lock page“, `classroom.py` |
-| Internet sperren, Schulnetz bleibt | ✓ | `classroom.py`, `internet_block.py`. Stirbt der Sperrprozess, ist das Netz bis zu 5 s offen; ein Web-Proxy im Schulnetz gilt als „nicht gesperrt“ |
+| Internet sperren, Schulnetz bleibt | ✓ | `classroom.py`, `internet_block.py`; `two_networks.py`: keine App umgeht die Sperre, indem sie sich an ein Netz bindet. Stirbt der Sperrprozess, ist das Netz bis zu 5 s offen; ein Web-Proxy im Schulnetz gilt als „nicht gesperrt“ |
 | Webfilter in Chrome, kein Inkognito | ✓ | `blocks.py`: Sperrliste und Erlaubnisliste wirken nach wenigen Sekunden; andere Browser pausieren so lange, weil sie die Liste nicht kennen. Inkognito ○, nur `BlocksTest` |
 | LocalSend sperren | ✓ | `blocks.py` mit einer Ersatz-App: wird geschlossen und öffnet nicht mehr |
 | USB-Speicher und Mediengeräte sperren | ✓ | `blocks.py` mit simuliertem Stick. Steckt schon einer, gilt die Sperre erst, wenn er weg ist, und das Tablet meldet es so. Mediengeräte ○ |

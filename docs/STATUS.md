@@ -17,7 +17,8 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Every platform feels native. Goldfish OS follows GNOME, Guppy follows Android and Material 3: gestures,
   spacing, motion and wording of Android go before our own forms. Shared are name, colours, wallpapers and functions.
 - 2026-12-27: No session of an earlier day goes on. Pupil tablets sign out and reset after a night, at the latest before the screen shows
-  anything. No setting. The laptops get the same rule as a draft in `goldfish-os`. Teacher tablets are never emptied. Planned.
+  anything. No setting. The laptops get the same rule as a draft in `goldfish-os`. Teacher tablets are never emptied. Built: a
+  used tablet is emptied at midnight with the screen off. If Android has not woken it by then, the app of the day before can be seen for a moment after switching on.
 - 2026-12-27: Teachers restrict a class to chosen apps: the start screen, a set prepared by the school, or their own choice. Planned.
 - 2026-12-27: Pupils get notifications only from apps the school allows. Planned.
 - 2026-12-27: Pupils never make real settings. Android's settings and quick settings stay closed on pupil tablets, without a choice.
@@ -43,6 +44,62 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-27: Before a merge the tests a change concerns run three times on both versions, all others once; at night everything runs five times
   (#87). On `main` only the run under way and the newest one are kept (#88).
 - 2026-12-27: Android 17 cannot be tested yet: with software graphics Google's emulator lacks a function every image of it needs.
+  Setup, reset and update passed there, the lock is open: [ANDROID-17.md](ANDROID-17.md). Again with a new emulator from Google.
+- 2026-12-27: Files that wait are sent again by themselves (#73), a tablet starts every day empty (#74), a restriction to certain apps also begins
+  while another app is in front after a restart (#82). Merged with one red check on Android 11, "internet back again": after the block ended the
+  way out took more than 20 s once. The cause is most likely the test: it sets
+  a wrong web proxy just before, after which Android may take up to 64 s to try the way out again. #53 corrects the check, #58 will measure the way out
+  after an ordinary block.
+- 2026-12-27: The second app for the emulators is made out of the first in 2 s instead of being built again in 102 s; at night both are built (#89).
+- 2026-12-27: "Always" in Android's dialog for choosing an app outlives the reset on Android 11 and 16; two ways around it are being tried.
+- 2026-12-27, wishes of the maintainer: the reset after signing out is no longer a choice on pupils' tablets (A); Miracast to the projector, on
+  teachers' tablets first (G, finding); an admin arranges the start page on a tablet and the school's configuration takes it over (D and B); active
+  blocks in the status bar, swiping down on the left opens notifications, on the right quick settings (D, pictures first). No local users beside
+  Guppy's: every right, block and the classroom would have to be set up again for each of them.
+- 2026-12-27, battery (track I, measured in the emulator only): locks and blocks survive deep idle. Decided: on battery a pupils' tablet disconnects
+  when its screen goes off and the teacher sees "asleep"; on the charger it stays connected; the recording ends with the screen in both cases. Found
+  on the way: a lock lifted while a tablet was away stays on it (to be cured first), and new settings are looked for only when the app starts.
+- 2026-12-27, corrections of the maintainer: teachers' tablets of a school are shared devices too, so signing out, a restart and a new day empty them
+  like a pupils' tablet (A). Guppy's own shade comes down over every app: allowed notifications on the left, our quick settings on the right, active
+  blocks beside the clock; Android's own stays closed (D, with F's filter).
+- 2026-12-27: Miracast depends on the maker, an app cannot add it: [MIRACAST.md](MIRACAST.md) (#101). The button for teachers is draft #104, never tried
+  with a projector. What sleep does to a tablet: [SLEEP.md](SLEEP.md) (#99); #100 and #102 are the drafts for it.
+- 2026-12-27: The first search for apps after a setup was never repeated when there was no connection; #97 cures it.
+- 2026-12-27: Brave set up by the school (#51) and its bookmarks (#72) are on `main`. Merged with one red check on Android 11, the first search for apps
+  without a connection (#97); the last merge changed only one line of wiring, so the run on `main` is its test. The Brave tests run at night and by hand.
+- 2026-12-27: Connections to the school stay in its network beside mobile data (#53), single pictures give up after 3 s. Merged with one red check on
+  Android 16 in its new test: after the sign-in the person's wallpaper is not set for 20 s. Red in both attempts, so not chance;
+  the cause is not known yet and is being looked for (track D). Expect it red on `main` until then.
+- 2026-12-27: The run of `main` after #82 had one red check, "internet back again" on Android 11 once more; #53 corrects that check.
+- 2026-12-27: Notifications only of the apps the school allows, with the switch at the setup and in the web installer (#81 with #78, #79, #80).
+  Every job green on Android 11 and 16; together with #53 only the run of `main` judges it.
+- 2026-12-27, decision of the maintainer: one user interface for everybody, as in Goldfish OS. Whoever is recognised as a teacher, by signing in or because
+  the device is set up that way, only has more rights. So Android's shade and settings will be closed on teachers' tablets too. Not built yet (track A, D).
+- 2026-12-27: A search for apps that found no network is repeated after 15 s, 1, 5 and 15 min (#97). Emulator and school server three times on Android 11
+  and 16; one job repeated, because the school server of the test had not started (#115).
+- 2026-12-27: Bookmarks open in windows of their own, without the browser's bars (#48). 38 of 39 emulator jobs green on Android 11 and 16. The red one is
+  not its own: an app that has only just opened when the teacher locks does not come back after the lock. Measured with 20 rounds each on Android 16: 10 of 20
+  on main and 10 of 20 with #48; two seconds after the opening 1 and 0 of 10. Open, track A.
+- 2026-12-27: The red wallpaper check on Android 16 (see #53) is cured (#121): after a setup with the start screen open all the time nothing started what
+  follows a person's look. `two_networks` three of three green on Android 16.
+- 2026-12-27: A file that waits is sent as soon as the tablet wakes (#106). 23 of 25 emulator jobs green on Android 11 and 16; one red for want of #97, which was
+  not in it yet, one never started, because the Android image arrived damaged. Both are being repeated.
+- 2026-12-27: The school server of the tests always starts, or says why not (#115). `school_apps` six of six green on Android 11 and 16.
+- 2026-12-27: The website is published at https://guppy.wi7.net/, the address the maintainer chose. The app and the school server's cache learn it with #126 and
+  goldfish-os #8; the order is in docs/RELEASING.md.
+- 2026-12-27: A monitor that has been unplugged is no longer taken for the display in use (#114). Every job green on Android 11 and 16 but the wallpaper check,
+  cured since by #121.
+- 2026-12-27, word of the maintainer: nothing of Guppy is in use yet, so no backward compatibility with an old address or an old format of our own before the
+  first release. Compatibility with `goldfish-os` stays, it is in use.
+- 2026-12-27: The reset also empties pupils' keyboards and the storage that apps share, and pupils' devices make no calls (#83 with #77). Emulator and school
+  server three times on Android 11 and 16; red were known faults (#97, #121) and once Brave on Android 11, green when repeated, not explained (track F). The
+  freeze seen once after a reset did not come back in six runs, its cause is unknown. The merged state has only unit tests until the run of `main`.
+- 2026-12-27: Remote control: a tap also counts in Android's file dialog (#58). All 31 jobs green on Android 11 and 16; the combination with #83, #106, #114 and
+  #115 is judged by the run of `main`.
+- 2026-12-27: The editor knows a kiosk of apps and websites, also of a single website (#91); the tablet's side is #93. Every job green on Android 11 and 16 but
+  two checks on 16: Google's launcher in front after a crash (#119).
+- 2026-12-27: The job "Emulator" runs in three parts side by side: rules, lessons, setups (#94). The longest takes about 13 instead of 18 minutes. Each part three
+  times on Android 11 and 16: 17 of 18 green, the red one is the known "the app comes back" (#128).
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
@@ -80,3 +137,12 @@ Known problems:
   field itself, also while it is still being connected. Measured with injected keys on slow emulators: 7 of 50 times in
   a plain Android text field, 15 to 24 of 50 in ours, never on API 30, once in 160 times after 1.6 s or more. Not seen on a real tablet
   yet. The QR setup therefore shows the name of the tablet before it is taken; passwords can be made visible.
+- Android 16 with Google's keyboard: on a tablet with a pen its page "Try out your stylus" can lie over a text field and
+  swallow what is typed until somebody closes it; after a reset it may come again. Measured on an emulator, whose
+  touchscreen also calls itself a stylus: 6 of 6 times, and 0 of 4 with Android's setting for handwriting switched off.
+  Guppy does not switch it off, because pens in school are for handwriting; only the emulator test of the websites does.
+- Android 11: Chrome opened about five seconds after a reset may close once; opened again it stays. A fault of Android,
+  not of the app: it cleans up behind the emptied Chrome in that moment (`ProcessList.createAppZygoteForProcessIfNeeded`,
+  NullPointerException, "start failure"). Seen in 1 of 60 rounds and once in CI.
+- Android 11 itself restarted in one trial in the emulator (run 52141123068), twice: a `SecurityException` in its permission
+  service the second time, no log of the first. No code of the app is in it. Not seen again in 60 rounds with a full log.

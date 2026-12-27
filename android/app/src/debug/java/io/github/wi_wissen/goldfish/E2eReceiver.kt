@@ -1,19 +1,26 @@
 package io.github.wi_wissen.goldfish
 
 import android.app.ActivityManager
+import android.app.DownloadManager
 import android.app.WallpaperManager
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.Uri
+import android.os.SystemClock
 import android.os.Build
+import android.view.inputmethod.InputMethodManager
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.NetworkCheck
 import io.github.wi_wissen.goldfish.files.SignInAnswer
+import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.reset.ResetAttempts
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -49,6 +56,7 @@ class E2eReceiver : BroadcastReceiver() {
                     "$x,$y=%06x".format(frame.pixels[frame.height * y / 8 * frame.width + frame.width * x / 8] and 0xffffff)
                 }
             } ?: "nothing"
+            "school_is_mobile" -> graph.schoolSockets.transports = listOf(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)
             "network" -> return NetworkCheck.run()
             "wallpaper" -> WallpaperManager.getInstance(graph.context) // as an app of a pupil could
                 .setBitmap(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) })
@@ -85,15 +93,37 @@ class E2eReceiver : BroadcastReceiver() {
                 return "ok"
             }
             "repair" -> graph.startRepair() // as if an admin had signed in
+            "notices" -> return graph.notices.run { "card=${card.value?.text} list=${list.value.map { it.text }} bound=${NoticeListener.instance.value != null}" }
+            "notice" -> { // as a tap on the newest one, or on one of its buttons
+                val notice = graph.notices.list.value.firstOrNull() ?: return "none"
+                val at = intent.getIntExtra("action", -1)
+                if (at < 0) graph.notices.open(notice) else graph.notices.press(notice, notice.actions[at])
+            }
             "lock" -> graph.setScreenLocked(true)
             "unlock" -> graph.setScreenLocked(false)
             "reset" -> graph.reset.start()
+            "download" -> graph.context.getSystemService(DownloadManager::class.java)
+                .enqueue(DownloadManager.Request(Uri.parse("http://10.0.2.2:1/")).setTitle(intent.getStringExtra("text")))
+            "copy" -> graph.context.getSystemService(ClipboardManager::class.java)
+                .setPrimaryClip(ClipData.newPlainText(null, intent.getStringExtra("text")))
+            // Android tells it only to the app in front.
+            "clipboard" -> return graph.context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString() ?: "empty"
+            // The language of the keyboard and the one of the tablet.
+            "keyboard" -> return "${graph.context.getSystemService(InputMethodManager::class.java).currentInputMethodSubtype?.run { languageTag.ifEmpty { locale } }} " +
+                graph.context.resources.configuration.locales[0].toLanguageTag()
+            "day_before" -> graph.state.sessionBegan = graph.bootCount() to SystemClock.elapsedRealtime() - 86_400_000L
             "crashed_resets" -> { // as if the app had died in every reset since the start
                 graph.state.resetAttempts = ResetAttempts(graph.bootCount(), ResetController.MAX_ATTEMPTS)
                 graph.state.lastResetBoot = -1
             }
             "kiosk" -> {
                 graph.kiosk.startTemporary(intent.getStringExtra("package")!!.split(','), intent.getIntExtra("minutes", 5))
+                graph.showHome()
+            }
+            "kiosk_always" -> { // as an admin does; without packages it ends
+                val packages = intent.getStringExtra("package")?.split(',').orEmpty()
+                check(graph.editor.setKiosk(packages.isNotEmpty(), packages).isEmpty())
+                graph.applySettings()
                 graph.showHome()
             }
             "kiosk_end" -> {
@@ -130,7 +160,7 @@ class E2eReceiver : BroadcastReceiver() {
         val report = graph.state.resetReport
         val lockTask = graph.context.getSystemService(ActivityManager::class.java).lockTaskModeState
         return JSONObject()
-            .put("version", BuildConfig.VERSION_CODE)
+            .put("version", graph.packages.installed(graph.context.packageName)?.versionCode)
             .put("owner", graph.control.isDeviceOwner)
             .put("finished", graph.state.finished)
             .put("missing_switches", JSONArray(graph.switches.check().map { it.id }))

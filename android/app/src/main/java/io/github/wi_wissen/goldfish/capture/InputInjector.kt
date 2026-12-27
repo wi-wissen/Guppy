@@ -10,12 +10,15 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.view.Display
 import android.os.SystemClock
+import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import io.github.wi_wissen.goldfish.classroom.RemoteInput
 import io.github.wi_wissen.goldfish.classroom.SpecialKey
-import java.util.ArrayDeque
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Carries out what a teacher does who controls the tablet, through the accessibility service. */
 class InputInjector(private val service: AccessibilityService) {
@@ -23,9 +26,13 @@ class InputInjector(private val service: AccessibilityService) {
     private val thread = HandlerThread("remote-input").apply { start() }
     private val hand = Handler(thread.looper)
 
-    // Android runs one gesture at a time and cancels the running one when the next arrives.
-    private val waiting = ArrayDeque<GestureDescription>()
-    private var running = false
+    private val order = InputOrder({ millis, action -> hand.postDelayed(action, millis) }, SystemClock::uptimeMillis, ::hasField)
+    private val target = TapTarget(service)
+    private val search = Executors.newSingleThreadExecutor { Thread(it, "tap-target").apply { isDaemon = true } }
+
+    /** What lies where the button went down: known by the time it is let go. */
+    private class Pressed(val x: Int, val y: Int, val display: Int, val entry: CompletableFuture<AccessibilityNodeInfo?>)
+    private var pressed: Pressed? = null
 
     /** Where the teacher's view comes from, so that is where clicks go. */
     @Volatile
@@ -34,39 +41,30 @@ class InputInjector(private val service: AccessibilityService) {
     fun input(event: RemoteInput) {
         hand.post {
             when (event) {
-                is RemoteInput.Tap -> gesture(listOf(event.x to event.y), TAP_MS)
-                is RemoteInput.LongPress -> gesture(listOf(event.x to event.y), LONG_PRESS_MS)
+                is RemoteInput.Press -> pressed = look(event.x, event.y)
+                is RemoteInput.Tap -> tap(event.x, event.y, TAP_MS, AccessibilityAction.ACTION_CLICK)
+                is RemoteInput.LongPress -> tap(event.x, event.y, LONG_PRESS_MS, AccessibilityAction.ACTION_LONG_CLICK)
                 is RemoteInput.Swipe -> gesture(event.points.map { it.x to it.y }, event.points.last().atMs)
                 is RemoteInput.Scroll -> scroll(event)
-                is RemoteInput.Text -> inOrder { text(event.text) }
-                is RemoteInput.Key -> inOrder { key(event) }
+                is RemoteInput.Text -> order.typed { text(event.text) }
+                is RemoteInput.Key -> if (event.key in EVERYWHERE) order.add { key(event) } else order.typed { key(event) }
             }
         }
     }
 
-    // An app shows a letter a moment after it got it. The next one builds on what the field says, so it waits.
-    private val keys = ArrayDeque<() -> Unit>()
-    private var settling = false
-
-    private fun inOrder(action: () -> Unit) {
-        if (keys.size >= MAX_KEYS) return
-        keys += action
-        nextKey()
-    }
-
-    private fun nextKey() {
-        while (!settling) (keys.poll() ?: return)()
-    }
+    private fun hasField() =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && service.inputMethod?.currentInputConnection != null || focused() != null
 
     private fun settle(node: AccessibilityNodeInfo, length: Int) {
-        settling = true
+        val step = order.step()
         val end = SystemClock.uptimeMillis() + SETTLE_MS
         val look = object : Runnable {
             override fun run() {
+                if (!step.current) return
                 val shown = node.refresh() && node.content().length == length
                 if (shown || SystemClock.uptimeMillis() >= end) {
                     // The app may still have to draw what Enter then sends.
-                    hand.postDelayed({ settling = false; nextKey() }, FRAME_MS)
+                    hand.postDelayed(step::done, FRAME_MS)
                 } else {
                     hand.postDelayed(this, FRAME_MS)
                 }
@@ -76,6 +74,11 @@ class InputInjector(private val service: AccessibilityService) {
     }
 
     private fun gesture(points: List<Pair<Int, Int>>, durationMs: Long) {
+        val gesture = build(points, durationMs)
+        order.touch(limit(durationMs)) { dispatch(gesture, it) }
+    }
+
+    private fun build(points: List<Pair<Int, Int>>, durationMs: Long): GestureDescription {
         val path = Path()
         points.forEachIndexed { index, (x, y) ->
             val px = x.coerceAtLeast(0).toFloat()
@@ -83,25 +86,62 @@ class InputInjector(private val service: AccessibilityService) {
             if (index == 0) path.moveTo(px, py) else path.lineTo(px, py)
         }
         val duration = durationMs.coerceIn(MIN_MS, GestureDescription.getMaxGestureDuration())
-        if (waiting.size >= MAX_WAITING) return
-        waiting += GestureDescription.Builder().setDisplayId(display).addStroke(GestureDescription.StrokeDescription(path, 0, duration)).build()
-        next()
+        return GestureDescription.Builder().setDisplayId(display).addStroke(GestureDescription.StrokeDescription(path, 0, duration)).build()
     }
 
-    private fun next() {
-        if (running) return
-        val gesture = waiting.poll() ?: return
-        running = true
+    private fun limit(durationMs: Long) = durationMs.coerceAtMost(GestureDescription.getMaxGestureDuration()) + LOST_MS
+
+    private fun dispatch(gesture: GestureDescription, step: InputOrder.Step) {
         val done = object : AccessibilityService.GestureResultCallback() {
-            override fun onCompleted(description: GestureDescription?) = finished()
-            override fun onCancelled(description: GestureDescription?) = finished()
+            override fun onCompleted(description: GestureDescription?) = step.done()
+            override fun onCancelled(description: GestureDescription?) = step.done()
         }
-        if (!service.dispatchGesture(gesture, done, hand)) finished()
+        if (!service.dispatchGesture(gesture, done, hand)) step.done()
     }
 
-    private fun finished() {
-        running = false
-        next()
+    private fun look(x: Int, y: Int): Pressed {
+        val display = display
+        val entry = CompletableFuture.supplyAsync({
+            try { target.find(display, x, y) } catch (_: RuntimeException) { null }
+        }, search)
+        return Pressed(x, y, display, entry)
+    }
+
+    /** Clicks an entry of a list; everything else gets the gesture. Exactly one of the two happens. */
+    private fun tap(x: Int, y: Int, durationMs: Long, action: AccessibilityAction) {
+        val known = pressed?.takeIf { it.x == x && it.y == y && it.display == display }
+        pressed = null
+        val there = known ?: look(x, y) // the right button is a long press at once
+        val gesture = build(listOf(x to y), durationMs)
+        order.touch(limit(durationMs)) { step ->
+            val decided = AtomicBoolean()
+            val begin = SystemClock.uptimeMillis()
+            val instead = Runnable {
+                if (step.current && decided.compareAndSet(false, true)) {
+                    say("gesture", action, begin)
+                    dispatch(gesture, step)
+                }
+            }
+            hand.postDelayed(instead, if (action == AccessibilityAction.ACTION_LONG_CLICK) SEARCH_LONG_MS else SEARCH_MS)
+            there.entry.thenAcceptAsync({ entry ->
+                // Meanwhile another page may have come to the front, for example the lock page.
+                if (entry == null || action !in entry.actionList || !target.isStillThere(entry, there.display, x, y)) {
+                    hand.removeCallbacks(instead)
+                    hand.postAtFrontOfQueue(instead)
+                } else if (step.current && decided.compareAndSet(false, true)) {
+                    hand.removeCallbacks(instead)
+                    // No gesture after a refusal: an app that is slow says no as well, and may still do it.
+                    entry.performAction(action.id)
+                    say("click", action, begin)
+                    hand.post(step::done)
+                }
+            }, search)
+        }
+    }
+
+    private fun say(what: String, action: AccessibilityAction, begin: Long) {
+        if (!Log.isLoggable(TAG, Log.DEBUG)) return
+        Log.d(TAG, "$what ${if (action == AccessibilityAction.ACTION_CLICK) "short" else "long"} after ${SystemClock.uptimeMillis() - begin} ms")
     }
 
     /** A step of the wheel moves the content by a fixed piece, as a short swipe the other way. */
@@ -196,13 +236,16 @@ class InputInjector(private val service: AccessibilityService) {
     fun forget() {
         hand.post {
             typed = null
-            keys.clear()
-            waiting.clear()
+            pressed = null
+            order.forget()
         }
     }
 
     fun close() {
-        thread.quitSafely()
+        hand.post {
+            search.shutdown()
+            thread.quitSafely()
+        }
     }
 
     /** The hint of an empty field is not its content. */
@@ -252,10 +295,14 @@ class InputInjector(private val service: AccessibilityService) {
         const val TAP_MS = 60L
         const val LONG_PRESS_MS = 700L
         const val SCROLL_MS = 120L
+        // Mostly the answer is there at once. On a slow tablet a late click is better than a gesture that does nothing.
+        const val SEARCH_MS = 250L
+        const val SEARCH_LONG_MS = LONG_PRESS_MS
+        const val LOST_MS = 2_000L
+        val EVERYWHERE = setOf(SpecialKey.BACK, SpecialKey.HOME, SpecialKey.RECENTS)
+        const val TAG = "GuppyTap" // "setprop log.tag.GuppyTap DEBUG" tells how long the search takes
         const val MIN_MS = 20L
         const val SCROLL_DP = 90
-        const val MAX_WAITING = 20
-        const val MAX_KEYS = 200
         const val SETTLE_MS = 300L
         const val FRAME_MS = 20L
         val KEY_CODES = mapOf(

@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -60,6 +59,7 @@ class GuppyAccessibilityService : AccessibilityService() {
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         rememberApp(event)
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) cameForward(event.packageName?.toString())
         val guard = graph.settingsGuard
         if (!guard.isClosed) return
         val isSettings = guard.leadsAway && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
@@ -84,6 +84,30 @@ class GuppyAccessibilityService : AccessibilityService() {
      * count: behind them there may be nothing, and then the monitor would stay empty.
      */
     fun showedApp(display: Int): Boolean = newest[display]?.let(graph.catalog::isOffered) == true
+
+    private var lastApp: String? = null
+    private var unwanted: String? = null
+    private var unwantedUntil = 0L
+
+    /** This app is about to open a page nobody asked for. One that is in front already was opened by a person. */
+    fun sendBack(app: String) {
+        if (lastApp == app) return
+        unwanted = app
+        unwantedUntil = SystemClock.uptimeMillis() + UNWANTED_MS
+    }
+
+    private fun cameForward(app: String?) {
+        lastApp = app
+        if (app == null || app != unwanted || SystemClock.uptimeMillis() > unwantedUntil) return
+        unwanted = null
+        Log.i("Guppy", "closed a page an app opened by itself")
+        scope.launch {
+            // Back leads to the app before. A page may keep it for itself.
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            delay(QUIET_MS)
+            if (lastApp == app) performGlobalAction(GLOBAL_ACTION_HOME)
+        }
+    }
 
     private suspend fun closePermissionPage() {
         // Without an answer the page may be there, and perhaps nothing changes any more.
@@ -116,14 +140,15 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
-    @Volatile
-    private var lastInUse = Display.DEFAULT_DISPLAY
+    private val inUse = DisplayInUse { getSystemService(DisplayManager::class.java).getDisplay(it) != null }
 
     /** The display somebody is working on: the one with the window in use. Without an answer the one before. */
-    suspend fun displayInUse(): Int = Questions.ask {
-        val all = windowsOnAllDisplays
-        (0 until all.size()).firstOrNull { at -> all.valueAt(at).any { it.isFocused } }?.let(all::keyAt) ?: Display.DEFAULT_DISPLAY
-    }?.also { lastInUse = it } ?: lastInUse
+    suspend fun displayInUse(): Int = inUse.after(
+        Questions.ask {
+            val all = windowsOnAllDisplays
+            (0 until all.size()).firstOrNull { at -> all.valueAt(at).any { it.isFocused } }?.let(all::keyAt) ?: Display.DEFAULT_DISPLAY
+        },
+    )
 
     /**
      * Connected monitors on which something else than this overlay is open, so they do not just repeat the tablet.
@@ -162,14 +187,17 @@ class GuppyAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    /** One picture of the screen, null if Android refuses. At most one a second. */
-    suspend fun takePicture(display: Int = Display.DEFAULT_DISPLAY): Frame? = suspendCancellableCoroutine { continuation ->
-        val waiting = Handover(continuation)
+    /**
+     * One picture of the screen, null if Android refuses. At most one a second. When a monitor is unplugged in this
+     * moment, Android may never answer; a teacher would then see the monitor's last picture for good.
+     */
+    suspend fun takePicture(display: Int = Display.DEFAULT_DISPLAY): Frame? = handedOver(ANSWER_MS) { waiting ->
         takeScreenshot(
             display,
             { it.run() },
             object : TakeScreenshotCallback {
                 override fun onSuccess(screenshot: ScreenshotResult) {
+                    if (waiting.isEmpty) return screenshot.hardwareBuffer.close() // too late: nobody waits any more
                     waiting.give(
                         try {
                             screenshot.toFrame()
@@ -200,6 +228,8 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val QUIET_MS = 400L
+        private const val UNWANTED_MS = 5_000L
+        private const val ANSWER_MS = 3_000L // a picture takes some tenths of a second
         private const val TRIES = 10
         private const val SOON_MS = 500L
         private const val PATIENT_MS = 6_000L // longer than Android itself waits

@@ -28,7 +28,7 @@ fi
 
 # How often each emulator test runs, and how often at night. A new one needs its name here, a line "try_..." in the job
 # "parts" of ci.yml and that in its matrix. "emulator" names the three parts of that job together.
-declare -A night=([rules]=5 [lessons]=5 [setups]=5 [finding]=3 [teacher]=3 [blocks]=3 [pupil]=3 [school_apps]=5) times=()
+declare -A night=([rules]=5 [lessons]=5 [setups]=5 [finding]=3 [teacher]=3 [blocks]=3 [pupil]=3 [school_apps]=5 [notices]=3 [tap]=3 [websites]=3) times=()
 for name in "${!night[@]}"; do
   times[$name]=1
   if [ "$event" = schedule ] || [ "$often" = true ]; then times[$name]=${night[$name]}; fi
@@ -64,6 +64,6 @@ echo "draft=$draft"
 echo "app=$app"
 echo "e2e=$e2e"
 echo "apis=$apis"
-for name in finding school_apps teacher; do echo "try_$name=$(count "${times[$name]}")"; done
+for name in finding school_apps teacher websites; do echo "try_$name=$(count "${times[$name]}")"; done
 several emulator rules lessons setups
-several pupil blocks pupil
+several pupil blocks pupil notices tap
