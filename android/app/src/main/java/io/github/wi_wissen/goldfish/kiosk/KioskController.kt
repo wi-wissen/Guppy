@@ -5,6 +5,7 @@ import android.util.Log
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.config.Kiosk
 import io.github.wi_wissen.goldfish.store.LocalState
+import io.github.wi_wissen.goldfish.webapp.StartPages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -15,7 +16,7 @@ import kotlinx.coroutines.launch
 
 /** What the screen allows at the moment. The later entries win over the earlier ones. */
 data class ScreenRule(
-    /** Only these apps open; null: every app. */
+    /** Only these apps open, and the websites whose address stands here (StartPages); null: every app. */
     val kiosk: Set<String>? = null,
     /** The kiosk ends at this `elapsedRealtime`; null: it is permanent. */
     val kioskUntil: Long? = null,
@@ -58,7 +59,7 @@ class KioskController(
     /** From `android.json`. Also restores a kiosk for some minutes after the app was restarted. */
     @Synchronized
     fun setPermanent(kiosk: Kiosk?) {
-        permanent = kiosk?.packages?.toSet()?.takeIf { kiosk.enabled }
+        permanent = kiosk?.run { packages + webApps }?.toSet()?.takeIf { kiosk.enabled }
         refresh()
     }
 
@@ -66,7 +67,7 @@ class KioskController(
     @Synchronized
     fun startTemporary(packages: List<String>, minutes: Int) {
         require(minutes in 1..MAX_MINUTES) { "minutes" }
-        require(packages.any { it != ownPackage && isInstalled(it) }) { "no installed app" }
+        require(packages.any { StartPages.isAddress(it) || it != ownPackage && isInstalled(it) }) { "no installed app" }
         state.temporaryKiosk = TemporaryKiosk(bootCount(), now() + minutes * 60_000L, packages.toSet())
         refresh()
     }
@@ -115,7 +116,8 @@ class KioskController(
 
     private fun update(next: ScreenRule) {
         // This app always stays on the list: Android closes the screens of an app it takes off.
-        val packages = next.kiosk.orEmpty() + ownPackage + if (ownPackage in next.kiosk.orEmpty()) companions() else emptySet()
+        val packages = next.kiosk.orEmpty().filterNot(StartPages::isAddress).toSet() + ownPackage +
+            if (ownPackage in next.kiosk.orEmpty()) companions() else emptySet()
         val features = if (next.held || next.covered) HELD_FEATURES else KIOSK_FEATURES
         try {
             control.setLockTask(packages, features)

@@ -3,7 +3,10 @@ package io.github.wi_wissen.goldfish.files
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
@@ -127,7 +130,12 @@ class Uploads(
             failed.map { it.key.path.name },
             failed.firstOrNull()?.value?.failed,
         )
-        if (again?.isActive != true && session != null && passing().isNotEmpty()) again = scope.launch { tryAgain(session) }
+        if (session == null || passing().isEmpty()) {
+            again?.cancel() // nothing waits any more, for example because somebody has sent it by hand
+            again = null
+        } else if (again?.isActive != true) {
+            again = scope.launch { tryAgain(session) }
+        }
     }
 
     private var again: Job? = null
@@ -135,9 +143,9 @@ class Uploads(
     /** Under the lock. Failed for a reason that may be gone soon. A refused password, for example, is not tried again. */
     private fun passing() = slots.filter { it.key.session === files.session.value && it.value.failed in PASSING }
 
-    /** By itself, with growing pauses, and soon after the network has come back. Ends with the session. */
+    /** By itself, with growing pauses, and at once at every [newChance]. Ends with the session. */
     private suspend fun tryAgain(session: DriveSession) {
-        val network = networkBack(context).conflate().produceIn(scope)
+        val network = newChance(context).conflate().produceIn(scope)
         try {
             var pause = firstPauseMs
             while (true) {
@@ -471,22 +479,40 @@ class Uploads(
     }
 }
 
-/** Every time the tablet is in a network again after it was in none. */
-private fun networkBack(context: Context): Flow<Unit> = callbackFlow {
+/**
+ * Every time the network may work again: the tablet is in one after it was in none, Android gives it back to this app
+ * after a rest (Android 11 takes it away then), or the screen goes on. While the tablet sleeps its pauses stand still.
+ */
+private fun newChance(context: Context): Flow<Unit> = callbackFlow {
     val connectivity = context.getSystemService(ConnectivityManager::class.java)
     var connected = connectivity.activeNetwork != null
+    var blocked = false
     val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             if (!connected) trySend(Unit)
             connected = true
         }
 
+        override fun onBlockedStatusChanged(network: Network, isBlocked: Boolean) {
+            if (blocked && !isBlocked) trySend(Unit)
+            blocked = isBlocked
+        }
+
         override fun onLost(network: Network) {
             connected = false
         }
     }
+    val screen = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            trySend(Unit)
+        }
+    }
     connectivity.registerDefaultNetworkCallback(callback)
-    awaitClose { connectivity.unregisterNetworkCallback(callback) }
+    context.registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_ON))
+    awaitClose {
+        connectivity.unregisterNetworkCallback(callback)
+        context.unregisterReceiver(screen)
+    }
 }
 
 /** The whole file of a drive into a local one. */

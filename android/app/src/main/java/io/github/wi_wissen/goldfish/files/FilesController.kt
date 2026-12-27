@@ -216,13 +216,14 @@ class FilesController(
     suspend fun signOut(): Boolean {
         val open = current.value
         if (open == null) {
+            graph.windows.forget()
             end() // a teacher can be signed in without drives
             return true
         }
         val work = graph.scope.async(Dispatchers.IO) {
             graph.look.flush(waitMs)
             uploads.retry()
-            (uploads.awaitAll(waitMs) && uploads.unsaved.value.count == 0 && open.signOut(waitMs)).also { if (it) end(open) }
+            (uploads.awaitAll(waitMs) && uploads.unsaved.value.count == 0 && open.signOut(waitMs)).also { if (it && end(open)) graph.windows.forget() }
         }
         try {
             return work.await()
