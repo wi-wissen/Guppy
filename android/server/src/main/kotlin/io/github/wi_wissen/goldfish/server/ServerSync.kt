@@ -7,6 +7,7 @@ import io.github.wi_wissen.goldfish.config.CryptHash
 import io.github.wi_wissen.goldfish.config.DesktopConfig
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.config.Problem
+import io.github.wi_wissen.goldfish.config.ProblemCode
 import io.github.wi_wissen.goldfish.config.ServerConfig
 import io.github.wi_wissen.goldfish.config.Wallpaper
 import kotlinx.serialization.json.JsonObject
@@ -273,7 +274,11 @@ public class ServerSync(
                 if (named != null) pictureName = named
             }
         }
-        if (problems.isNotEmpty()) throw ServerException(ServerProblem.BAD_SETTINGS, problems = problems)
+        if (problems.isNotEmpty()) {
+            // The server has checked them too. What is unknown here is newer, and stays there until this app is.
+            val isNewer = problems.any { it.code == ProblemCode.UNKNOWN_KEY || it.code == ProblemCode.VERSION }
+            throw ServerException(if (isNewer) ServerProblem.NEWER_SETTINGS else ServerProblem.BAD_SETTINGS, problems = problems)
+        }
         val wallpaper = if (pictureName == null) null else wallpaper(channel, picture)
         // Also without a change: the new ETag saves the next transfer.
         return SettingsUpdate(changed, wallpaper, adminHash, pairing.fingerprint, answer.etag, hashes)

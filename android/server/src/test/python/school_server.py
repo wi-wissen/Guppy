@@ -223,8 +223,18 @@ fingerprint = (state / "fingerprint").read_text().strip()
 print(json.dumps({"fingerprint": fingerprint, "code": gs.short_code(fingerprint), "admin_password": ADMIN_PASSWORD,
                   "people": people}), flush=True)
 page = tablets.Admin() if tablets else None
+checked = tablets.load if tablets else None
 for line in sys.stdin:
-    print(json.dumps(page.answer(json.loads(line))), flush=True)
+    request = json.loads(line)
+    if request["command"] == "newer":  # not of the page: a school server that is newer than this one hands TEXT out
+        newer = json.loads(request["text"])
+        tablets.load = lambda: newer
+        answer = {"ok": True}
+    else:
+        if tablets:
+            tablets.load = checked
+        answer = page.answer(request)
+    print(json.dumps(answer), flush=True)
 if nginx:
     nginx.terminate()
     nginx.wait(10)

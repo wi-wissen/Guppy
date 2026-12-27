@@ -49,7 +49,11 @@ def start_school():
 
 def page(command, **more):
     """What the page "Tablets" of the app "Schulserver" does."""
-    school.stdin.write(json.dumps({"command": "tablets_" + command, **more}).encode() + b"\n")
+    return tell("tablets_" + command, **more)
+
+
+def tell(command, **more):
+    school.stdin.write(json.dumps({"command": command, **more}).encode() + b"\n")
     school.stdin.flush()
     return json.loads(school.stdout.readline())
 
@@ -219,6 +223,24 @@ def tests():
         return [it for it in asked("E2eReceiver", "state").get("missing_rules", ["no answer"]) if it != "no_debugging_features"]
     check("and nobody else can install or remove anything", until(lambda: not missing(), 30), missing())
 
+    print("\n== The school server has a file for a newer Guppy", flush=True)
+    ours = [{"package": free, "source": "fdroid"}, {"package": own, "source": "server", "signer": maker_signer}]
+    tell("newer", text=json.dumps({"version": 1, "apps": ours, "home": {"dock": ["org.example.e2e.new"], "pages": [["org.example.e2e.new"]]}}))
+
+    def keeps(when):
+        now = asked("E2eServerReceiver", "status")
+        check(f"{when}: the tablet has the settings it had", now.get("start_screen") == "[org.example.e2e.setup] []", now)
+        check("and says that the others are for a newer version", now.get("problem") == "NEWER_SETTINGS", now)
+    hook("E2eServerReceiver", "run")
+    keeps("asked")
+    hook("E2eReceiver", "reset")
+    time.sleep(5)
+    until(lambda: asked("E2eReceiver", "state").get("resetting") is False, 90)
+    hook("E2eServerReceiver", "run")
+    keeps("after a reset")
+    # What the newer version will know. This one could read it too, but it does not ask again before it is replaced.
+    hand_out(free, own, home={"dock": ["org.example.e2e.two"]})
+
     print("\n== Guppy itself through the cache", flush=True)
     following = pathlib.Path(NEXT).read_bytes()
     web.offer(following)
@@ -231,6 +253,14 @@ def tests():
         return
     address = f"{web.BASE}/guppy.apk"
     check("loaded by the cache alone", (loads("goldfish-os", address), loads("Guppy", address)) == (1, 0), web.agents)
+
+    def start_screen_now():
+        return asked("E2eServerReceiver", "status").get("start_screen")
+    # Nobody tells it to: the new version asks the server when it starts, after up to a minute.
+    check("and it takes the settings from the server by itself", until(lambda: start_screen_now() == "[org.example.e2e.two] []", 120), start_screen_now())
+    time.sleep(13)
+    if not web.reconnected():
+        return
 
     print("\n== Server and cache are off", flush=True)
     stop_school()

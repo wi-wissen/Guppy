@@ -334,6 +334,7 @@
     <string name="server_not_paired">The school server no longer knows this tablet. Connect it again.</string>
     <string name="server_refused">The school server refused.</string>
     <string name="server_no_role">This device is not a school server.</string>
+    <string name="server_newer_settings">The school server has settings for a newer version of Guppy. The tablet keeps the ones it has and takes the new ones by itself as soon as it is updated.</string>
     <string name="server_bad_settings">The settings of the school server are not valid. The tablet keeps its own.</string>
     <string name="school_service">School server</string>
     <string name="sign_in_locked">Too many attempts. Wait %1$s seconds.</string>

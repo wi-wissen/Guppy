@@ -98,6 +98,8 @@ Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzel
 
 Die App liest die vorhandenen Dateien von Goldfish OS. Neu ist nur `android.json`.
 
+Unbekannte Schlüssel sind Fehler, damit Tippfehler auffallen. Kommen vom Schulserver Dateien für eine neuere Version, behält das Tablet seine bisherigen Einstellungen vollständig, sagt das in der „Geräte-Einrichtung“ auf der Seite „Server“, aktualisiert sich wie immer und übernimmt die neuen danach von selbst.
+
 | Datei | Inhalt auf dem Tablet |
 | --- | --- |
 | `device.json` | Raum, Nummer, Rolle (`"role": "teacher"`) |

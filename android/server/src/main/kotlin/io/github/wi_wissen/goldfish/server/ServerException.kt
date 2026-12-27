@@ -41,6 +41,9 @@ public enum class ServerProblem {
     /** The settings of the server are not valid, see [ServerException.problems]. */
     BAD_SETTINGS,
 
+    /** They have something in them that this version does not know: they are made for a newer one. */
+    NEWER_SETTINGS,
+
     /** An answer that does not fit the protocol. */
     BAD_ANSWER,
 }

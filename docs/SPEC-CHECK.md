@@ -140,6 +140,7 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 | Taskleiste, Startmenü, automatisch oder von Hand, abschaltbar | ○ | `DesktopTest`, Bilder |
 | Klassenraum zeigt den benutzten Bildschirm | ○ | kein Test. Vom Monitor nur ein Bild pro Sekunde, weil Android dort ohne Abfrage nicht aufnimmt |
 | Sperre deckt alle Bildschirme ab | ○ | kein Test; siehe oben, Nr. 4 |
+| Datei vom Schulserver für eine neuere Version: alte Einstellungen bleiben, neue nach dem Update | ○ | `school_apps.py`, `HostileServerTest` |
 | Lehreransicht im Fenster wie am Rechner | ○ | Bild der breiten Ansicht |
 | Kopplung, Lehreranmeldung, Einstellungen vom Server | ✓ | `school.py` und `SchoolServerTest` gegen den Server von Goldfish OS |
 | Einrichtung per QR-Code | ≠ | `qr.sh`: Bildschirmbild und Dateizugriff erteilt sich Guppy selbst, für die Fernsteuerung schaltet jemand die Bedienungshilfe ein (3 Tipps). Androids Assistent ○ |

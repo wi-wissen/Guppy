@@ -286,4 +286,5 @@ fun ServerProblem.text(): Int = when (this) {
     ServerProblem.DENIED, ServerProblem.BAD_ANSWER -> R.string.server_refused
     ServerProblem.NO_SERVER -> R.string.server_no_role
     ServerProblem.BAD_SETTINGS -> R.string.server_bad_settings
+    ServerProblem.NEWER_SETTINGS -> R.string.server_newer_settings
 }

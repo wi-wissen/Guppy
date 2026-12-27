@@ -120,7 +120,8 @@ class HostileServerTest {
         val report = "report" to "{\"ok\":true,\"updates\":\"2026.12.20.1\"}"
         val bodies = listOf(
             "" to ServerProblem.BAD_ANSWER, "[]" to ServerProblem.BAD_ANSWER, "{\"files\":[]}" to ServerProblem.BAD_ANSWER,
-            "[".repeat(100_000) to ServerProblem.BAD_ANSWER, "{\"files\":{\"network\":{\"version\":2}}}" to ServerProblem.BAD_SETTINGS,
+            "[".repeat(100_000) to ServerProblem.BAD_ANSWER, "{\"files\":{\"network\":{\"version\":2}}}" to ServerProblem.NEWER_SETTINGS,
+            "{\"files\":{\"network\":{\"version\":1},\"android\":{\"version\":1,\"home\":{\"pages\":[]}}}}" to ServerProblem.NEWER_SETTINGS,
             "{\"files\":{\"network\":{\"version\":1},\"classroom\":{\"version\":1,\"private_key\":\"x\"}}}" to ServerProblem.BAD_SETTINGS,
             "{\"files\":{\"desktop\":{\"version\":1,\"wallpaper\":\"../../x\"}}}" to ServerProblem.BAD_SETTINGS,
             "{\"files\":{\"network\":{\"version\":1,\"wifi\":{\"ssid\":x}}}}" to ServerProblem.BAD_SETTINGS,
@@ -133,6 +134,7 @@ class HostileServerTest {
             assertEquals(body.take(60), expected, result.problem?.problem)
             assertNull("a version of Goldfish OS is no channel", result.updates)
             assertNull(result.settings)
+            assertNull("asked for again the next time", result.state.etag)
         }
         answers(report, "settings" to "{\"files\":{\"admin\":{\"version\":1,\"password\":\"example\"},\"server\":{},\"device\":{},\"../x\":{},\"android\":{\"version\":1}}}")
         val taken = sync.run(state(), null, inventory).settings!!
