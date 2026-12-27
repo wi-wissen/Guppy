@@ -241,6 +241,12 @@ again() { local now; now=$(pid); [ -n "$now" ] && [ "$now" != "$before" ] && on_
 crash
 check "comes back after a crash" until_ 60 again
 
+if [ "${GUPPY_TRIAL:-}" = panel ]; then
+    . "$(dirname "$0")/trial-panel.sh"
+    complete=yes
+    exit
+fi
+
 say "Android's settings are not for pupils"
 # tap_desc <beginning of a description>: touches the middle of that element
 tap_desc() {

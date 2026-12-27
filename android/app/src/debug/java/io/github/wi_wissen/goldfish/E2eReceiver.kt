@@ -54,6 +54,16 @@ class E2eReceiver : BroadcastReceiver() {
                 graph.control.setMagnification(intent.getBooleanExtra("magnify", false))
                 return "${graph.control.canSetAids} ${graph.control.fontScale} ${graph.control.isMagnificationOn}"
             }
+            "panel" -> return graph.context.getSystemService(android.app.admin.DevicePolicyManager::class.java).setStatusBarDisabled(
+                android.content.ComponentName(graph.context, io.github.wi_wissen.goldfish.admin.AdminReceiver::class.java),
+                intent.getBooleanExtra("closed", true),
+            ).toString()
+            "record" -> if (intent.getBooleanExtra("on", true)) {
+                graph.capture.use("trial", 200) {}
+                return graph.capture.start().toString()
+            } else {
+                graph.capture.release("trial")
+            }
             "gaps" -> return graph.settingsGaps().toString()
             "admin" -> graph.settingsGuard.open() // the first thing after the sign-in of an admin
             "memory" -> { // in MB, after a cleanup of its own
