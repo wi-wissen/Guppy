@@ -223,6 +223,12 @@ def show(seconds):
     return process
 
 
+def why_no_recording():
+    for line in shell("logcat -d -v time | grep -E 'START u0|MediaProjection|ANR in|W/Guppy|Displayed|ActivityTaskManager.*(timeout|Timeout)|systemui.*(FATAL|died)' | tail -40;"
+                      "dumpsys activity activities | grep -E 'ResumedActivity|Hist  #' | head -12; cmd appops get " + APP + " PROJECT_MEDIA").splitlines():
+        print("      | " + line.strip()[:230])
+
+
 def pixel(x, y):
     """x and y in sixths of the screen."""
     data = adb("exec-out", "screencap", raw=True)
@@ -499,7 +505,8 @@ control.send(cmd="pictures", on=True)
 shell(f"monkey -p {TEST_APP} -c android.intent.category.LAUNCHER 1")
 check("an overview picture arrives", until(lambda: control.picture[:4] == b"RIFF" and control.picture[8:12] == b"WEBP", 30), control.state)
 check("and the state says so", control.becomes("picture", "ok"), control.state)
-check("as a recording, not as single pictures", until(lambda: inside("recording"), 25))
+if not check("as a recording, not as single pictures", until(lambda: inside("recording"), 25)):
+    why_no_recording()
 # Somebody works in an app when the teacher stops and starts to watch.
 control.send(cmd="pictures", on=False)
 quiet = until(lambda: not inside("recording"))
@@ -509,7 +516,8 @@ time.sleep(3)
 control.send(cmd="pictures", on=True)
 again = until(lambda: inside("recording"), 25)
 time.sleep(2)
-check("the app stays in front when the teacher starts to watch", again and on_top(TEST_APP), (again, shell("dumpsys activity activities | grep ResumedActivity")))
+if not check("the app stays in front when the teacher starts to watch", again and on_top(TEST_APP), (again, shell("dumpsys activity activities | grep ResumedActivity"))):
+    why_no_recording()
 shell("input keyevent HOME")
 until(lambda: on_top("HomeActivity"))
 windows = shell("dumpsys window windows")

@@ -12,14 +12,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewModelScope
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.graph
 import io.github.wi_wissen.goldfish.setup.qr.QrActions
+import io.github.wi_wissen.goldfish.setup.qr.QrInput
 import io.github.wi_wissen.goldfish.setup.qr.QrSetupFlow
 import io.github.wi_wissen.goldfish.setup.qr.QrSetupScreen
 import io.github.wi_wissen.goldfish.setup.qr.QrState
@@ -48,7 +52,13 @@ class ProvisioningModeActivity : Activity() {
  * code and number are asked for here. Without one there is nothing to do yet, the configuration comes over USB.
  */
 class PolicyComplianceActivity : ComponentActivity() {
-    private var flow: QrSetupFlow? = null
+    /** Android may build the page anew at any time, for example when its colours change right after the first start. */
+    internal class Model : ViewModel() {
+        var flow: QrSetupFlow? = null
+        val input = QrInput()
+    }
+
+    private val model by viewModels<Model>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,13 +69,13 @@ class PolicyComplianceActivity : ComponentActivity() {
         enableEdgeToEdge()
         // Leaving without an answer would make Android give up the setup and reset the tablet.
         onBackPressedDispatcher.addCallback(this) { }
-        val flow = graph.qrSetup(sealed).also { flow = it }
+        val flow = model.flow ?: graph.qrSetup(sealed).also { model.flow = it }
         val actions = QrActions(
-            enter = { code, number -> lifecycleScope.launch { flow.enter(code, number) } },
+            enter = { code, number -> model.viewModelScope.launch { flow.enter(code, number) } },
             openFilesPage = ::openFilesPage,
             openHelpPage = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-            skipHelp = { lifecycleScope.launch { flow.skipHelp() } },
-            useUsb = { lifecycleScope.launch { flow.useUsbInstead() } },
+            skipHelp = { model.viewModelScope.launch { flow.skipHelp() } },
+            useUsb = { model.viewModelScope.launch { flow.useUsbInstead() } },
         )
         lifecycleScope.launch {
             flow.state.first { it == QrState.Done }
@@ -75,18 +85,18 @@ class PolicyComplianceActivity : ComponentActivity() {
             GuppyAccessibilityService.instance.filterNotNull().collect {
                 if (flow.state.value !is QrState.Help) return@collect
                 // Closes Android's page above this one. From here on [onResume] goes on, never below that page.
-                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) flow.returned() else comeBack()
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) model.viewModelScope.launch { flow.returned() } else comeBack()
             }
         }
         setContent {
             val state by flow.state.collectAsStateWithLifecycle()
-            GuppyTheme { QrSetupScreen(state, actions) }
+            GuppyTheme { QrSetupScreen(state, actions, model.input) }
         }
     }
 
     override fun onResume() {
         super.onResume()
-        flow?.let { lifecycleScope.launch { it.returned() } }
+        model.flow?.let { model.viewModelScope.launch { it.returned() } }
     }
 
     private fun comeBack() = startActivity(
