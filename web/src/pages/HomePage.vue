@@ -99,9 +99,9 @@ export default defineComponent({
         </ul>
       </section>
       <section class="card">
-        <h2 class="mb-4 text-2xl">{{ $t.home.roadmapTitle }}</h2>
+        <h2 class="mb-4 text-2xl">{{ $t.home.untriedTitle }}</h2>
         <ul class="grid gap-3">
-          <li v-for="item in $t.home.roadmap" :key="item" class="flex items-start gap-3"><AppIcon name="build" class="text-on-surface-variant" />{{ item }}</li>
+          <li v-for="item in $t.home.untried" :key="item" class="flex items-start gap-3"><AppIcon name="build" class="text-on-surface-variant" />{{ item }}</li>
         </ul>
       </section>
       <section class="rounded-3xl bg-primary-container p-6 text-on-primary-container md:col-span-2">
