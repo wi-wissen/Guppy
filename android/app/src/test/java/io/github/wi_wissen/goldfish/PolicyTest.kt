@@ -191,7 +191,7 @@ class PolicyTest {
     @Test
     fun `an app in an exam gets no file dialog of Android either`() = runTest {
         val kiosk = kiosk()
-        val guard = FileGuard(device, "own") { "files" }
+        val guard = FileGuard(device, "own", { "files" })
         backgroundScope.launch { guard.follow(kiosk.screen) }
         runCurrent()
         assertEquals(emptySet<String>(), device.suspended)
@@ -219,9 +219,28 @@ class PolicyTest {
     }
 
     @Test
+    fun `nor Android's choice of pictures`() = runTest {
+        val kiosk = kiosk()
+        val guard = FileGuard(device, "own", { "files" }, { setOf("pictures") })
+        backgroundScope.launch { guard.follow(kiosk.screen) }
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertEquals(setOf("files", "pictures"), device.suspended)
+        assertEquals(listOf("files", "pictures"), device.cleared)
+        assertFalse(guard.gap.value)
+        kiosk.setPermanent(null)
+        runCurrent()
+        assertEquals(emptySet<String>(), device.suspended)
+        device.notSuspendable += "pictures"
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertTrue(guard.gap.value)
+    }
+
+    @Test
     fun `a file app that is still stopped after a restart comes back`() = runTest {
         device.suspended += "files"
-        backgroundScope.launch { FileGuard(device, "own") { "files" }.follow(kiosk().screen) }
+        backgroundScope.launch { FileGuard(device, "own", { "files" }).follow(kiosk().screen) }
         runCurrent()
         assertEquals(emptySet<String>(), device.suspended)
         assertEquals(emptyList<String>(), device.cleared)
@@ -230,7 +249,7 @@ class PolicyTest {
     @Test
     fun `a file app that cannot be stopped is told`() = runTest {
         val kiosk = kiosk()
-        val guard = FileGuard(device, "own") { "files" }
+        val guard = FileGuard(device, "own", { "files" })
         backgroundScope.launch { guard.follow(kiosk.screen) }
         runCurrent()
         assertTrue(guard.works(kiosk.screen.value))

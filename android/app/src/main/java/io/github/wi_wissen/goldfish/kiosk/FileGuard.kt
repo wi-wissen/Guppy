@@ -18,6 +18,8 @@ class FileGuard(
     private val control: DeviceControl,
     private val ownPackage: String,
     private val fileApp: () -> String?,
+    /** Android's choice of pictures, where it is an app of its own. It opens in every kiosk, also if it is not on the list. */
+    private val pictures: () -> Set<String> = { emptySet() },
 ) {
     private val gapNow = MutableStateFlow(false)
 
@@ -29,15 +31,18 @@ class FileGuard(
      * does not.
      */
     suspend fun follow(rules: Flow<ScreenRule>) = rules.map(::closes).distinctUntilChanged().collect { closed ->
-        val app = fileApp()
+        val doors = doors()
         // Suspending keeps new windows from opening, clearing ends the ones that are open.
-        val done = app == null || suspend(app, closed) && (!closed || clear(app))
+        val stopped = suspend(doors, closed)
+        val done = (if (closed) doors.map { clear(it) } else emptyList()).all { it } && stopped
         if (!done) Log.w("Guppy", "the file app is not ${if (closed) "stopped" else "back"}")
         gapNow.value = closed && !done
     }
 
-    private fun suspend(app: String, on: Boolean): Boolean = try {
-        control.setSuspended(listOf(app), on).isEmpty()
+    private fun doors(): List<String> = (setOfNotNull(fileApp()) + pictures()).toList()
+
+    private fun suspend(apps: List<String>, on: Boolean): Boolean = try {
+        control.setSuspended(apps, on).isEmpty()
     } catch (e: RuntimeException) {
         Log.w("Guppy", "file app: ${e.javaClass.simpleName}")
         false
@@ -53,14 +58,14 @@ class FileGuard(
     /** For the device test: whether an exam could rely on it. Outside of such a kiosk it tries it for a moment. */
     fun works(now: ScreenRule): Boolean {
         if (closes(now)) return !gap.value
-        val app = fileApp() ?: return true
-        return suspend(app, true).also { suspend(app, false) }
+        val doors = doors()
+        return suspend(doors, true).also { suspend(doors, false) }
     }
 
     private fun closes(rule: ScreenRule): Boolean = rule.kiosk?.let { ownPackage !in it && fileApp() !in it } ?: false
 
     /** When the tablet is given back. */
     fun open() {
-        fileApp()?.let { suspend(it, false) }
+        suspend(doors(), false)
     }
 }
