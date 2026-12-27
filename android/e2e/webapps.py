@@ -244,7 +244,7 @@ check("a tap opens it", open_start(), shell("dumpsys activity activities | grep 
 check("the page is loaded", arrives("/start"), asked)
 if not check("and shown", sees("Inside", seconds=30), said()):
     end()  # nothing below could work
-shot("webapps-window")
+look("webapps-window")
 check("the status bar has the colour of the website", close(Picture().at(5, 5), (0x20, 0x40, 0x60), 12), Picture().at(5, 5))
 check("in a process of its own", pid(":web") not in ("", main), pid(":web"))
 tasks = shell("dumpsys activity | grep -i description")
