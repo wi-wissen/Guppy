@@ -218,6 +218,10 @@
             android:exported="true"
             android:permission="android.permission.DUMP" />
 
+        <service
+            android:name=".apps.LookService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver
             android:name=".reset.NewDayReceiver"
             android:exported="false" />
