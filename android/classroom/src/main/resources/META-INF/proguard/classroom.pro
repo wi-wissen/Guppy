@@ -3,12 +3,11 @@
 -keep class org.bouncycastle.jcajce.provider.** { *; }
 -keep class org.bouncycastle.jcajce.interfaces.** { *; }
 -keep class org.bouncycastle.jcajce.spec.** { *; }
--keep class * extends org.apache.sshd.common.util.security.SecurityProviderRegistrar { <init>(); }
+# MINA makes proxies of its listener interfaces and looks up classes, enums and properties by name: what is used of it
+# stays as it is.
+-keep,allowshrinking class org.apache.sshd.** { *; }
 -keep class org.apache.sshd.common.util.security.** { *; }
 -keep class org.apache.sshd.common.io.nio2.** { *; }
--keep class * implements org.apache.sshd.common.io.IoServiceFactoryFactory { <init>(); }
-# Its enums and properties are looked up by name.
--keepclassmembers enum org.apache.sshd.** { *; }
 # Optional parts and classes Android does not have.
 -dontwarn org.apache.sshd.**
 -dontwarn org.bouncycastle.**
