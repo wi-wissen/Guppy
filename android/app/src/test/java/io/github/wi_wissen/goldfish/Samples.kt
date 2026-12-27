@@ -1,0 +1,72 @@
+package io.github.wi_wissen.goldfish
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import io.github.wi_wissen.goldfish.look.AppIcons
+import io.github.wi_wissen.goldfish.look.letterPicture
+import io.github.wi_wissen.goldfish.ui.StartTile
+
+/** Apps and pages for the pictures. Their icons go the same way as those of a tablet, through [AppIcons]. */
+class Samples(private val context: Context) {
+    class App(val label: String, val packageName: String, val icon: Drawable)
+
+    val maker = AppIcons(context)
+
+    fun layer(name: String): Drawable =
+        BitmapDrawable(context.resources, requireNotNull(javaClass.getResourceAsStream("/icons/$name.png")).use(BitmapFactory::decodeStream))
+
+    private val white = ColorDrawable(Color.WHITE)
+
+    /** Real, free ones, see src/test/resources/icons. */
+    val apps by lazy {
+        listOf(
+            App("LocalSend", "org.localsend.localsend_app", AdaptiveIconDrawable(white, layer("localsend-foreground"), layer("localsend-monochrome"))),
+            App("Kiwix", "org.kiwix.kiwixmobile", AdaptiveIconDrawable(white, layer("kiwix-foreground"), layer("kiwix-foreground"))),
+            App("phyphox", "de.rwth_aachen.phyphox", layer("phyphox-legacy")),
+            App("AnkiDroid", "com.ichi2.anki", AdaptiveIconDrawable(layer("ankidroid-background"), layer("ankidroid-foreground"), layer("ankidroid-monochrome"))),
+            App("VLC", "org.videolan.vlc", AdaptiveIconDrawable(layer("vlc-background"), layer("vlc-foreground"), layer("vlc-monochrome"))),
+            App("Wikipedia", "org.wikipedia", AdaptiveIconDrawable(ColorDrawable(0xFFF3F4F5.toInt()), layer("wikipedia-foreground"), layer("wikipedia-foreground"))),
+        )
+    }
+
+    /** Every kind of icon an app can bring. */
+    enum class Kind { ROUND, SQUARE, ROUNDED, CLEAR }
+
+    fun old(kind: Kind, label: String, color: Int): Drawable {
+        val picture = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(picture)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        when (kind) {
+            Kind.ROUND -> canvas.drawCircle(96f, 96f, 88f, paint)
+            Kind.SQUARE -> canvas.drawColor(color)
+            Kind.ROUNDED -> canvas.drawRoundRect(12f, 12f, 180f, 180f, 30f, 30f, paint)
+            Kind.CLEAR -> Unit
+        }
+        if (kind != Kind.CLEAR) paint.color = Color.WHITE
+        paint.textSize = 104f
+        paint.textAlign = Paint.Align.CENTER
+        canvas.drawText(label.take(1), 96f, 133f, paint)
+        return BitmapDrawable(context.resources, picture)
+    }
+
+    fun tile(app: App, name: String = app.packageName, icon: Drawable = app.icon) = StartTile(app.packageName, app.label, maker.of(name, icon))
+
+    fun page(label: String) = "https://${label.lowercase()}.example.org".let { StartTile(it, label, maker.of(it, letterPicture(context.resources, label, it))) }
+
+    val tiles by lazy { apps.map { tile(it) } }
+    val pages by lazy { listOf("Schulwebsite", "LernSax").map(::page) }
+
+    /** One app of each old kind. */
+    val oldTiles = Kind.entries.mapIndexed { at, kind ->
+        val label = "Old ${kind.name.lowercase()}"
+        tile(App(label, "org.example.$at", old(kind, label, listOf(0xFF3B78E7, 0xFF2E7D32, 0xFF6557D2, 0xFFB3261E)[at].toInt())))
+    }
+}

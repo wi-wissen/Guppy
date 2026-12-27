@@ -16,7 +16,6 @@ import time
 from tablet import APP, Picture, adb, check, close, end, hook, on_top, reset_done, say, set_up, shell, shot, state, until
 
 CHAT, GAME = "org.example.chat", "org.example.game"
-CARD = (0xE3, 0xE8, 0xF1)  # surfaceContainerHigh of the light theme
 LISTENER = f"{APP}/.notices.NoticeListener"
 folder = tempfile.mkdtemp()
 CODE = """package org.example.notes;
@@ -90,13 +89,23 @@ def listed(text):
     return text in there().split(" list=")[-1]
 
 
-def lies_on_top():
-    """How much of the place below the top edge has the colour of the card. uiautomator cannot look: it ends the
-    accessibility service, and the card with it."""
+def place_of_card():
+    """The colours below the top edge, where the card appears. uiautomator cannot look: it ends the accessibility
+    service, and the card with it."""
     picture = Picture()
     dp = int(shell("wm density").split()[-1]) / 160
-    places = [(picture.width // 2 + int(x * dp), int(y * dp)) for x in range(-200, 201, 20) for y in range(80, 141, 10)]
-    return sum(close(picture.at(x, y), CARD, 6) for x, y in places) / len(places)
+    return [picture.at(picture.width // 2 + int(x * dp), int(y * dp)) for x in range(-200, 201, 20) for y in range(80, 141, 10)]
+
+
+def share(color, colors):
+    return sum(close(color, it, 6) for it in colors) / len(colors)
+
+
+def lies_on_top(before):
+    """Much of the place has one colour now which was not there before."""
+    now = place_of_card()
+    color = max(now, key=now.count)
+    return share(color, now) > 0.4 and share(color, before) < 0.1
 
 
 def log():
@@ -133,11 +142,10 @@ if API >= 33:
 post("hidden", GAME)
 time.sleep(4)
 check("the other app is not shown", not listed("hidden") and not card("hidden"), there())
-empty = lies_on_top()
+before = place_of_card()
 post("hello")
 check("the allowed one gets a card", until(lambda: card("hello"), 10), there())
-found = []
-check("which lies above the start screen", until(lambda: found.append(lies_on_top()) or found[-1] > 0.4, 8) and empty < 0.1, f"{empty} {found}")
+check("which lies above the start screen", until(lambda: lies_on_top(before), 8), place_of_card())
 shot("notices-card")
 check("and goes by itself", until(lambda: card("null"), 20), there())
 check("the list keeps it", listed("hello"), there())
@@ -163,10 +171,10 @@ check("a button works", until(lambda: "pressed Decline" in log(), 10), log())
 hook("notice")
 check("a tap opens the app", until(lambda: "opened from note" in log() and on_top(CHAT), 15), log())
 check("and the notification is gone", until(lambda: not listed("press"), 10), there())
+before = place_of_card()
 post("above")
 check("a card comes in another app too", until(lambda: card("above"), 10), there())
-found = []
-check("and lies above it", until(lambda: found.append(lies_on_top()) or found[-1] > 0.4, 8), found)
+check("and lies above it", until(lambda: lies_on_top(before), 8), place_of_card())
 shot("notices-card-above-app")
 shell("input keyevent KEYCODE_HOME")
 

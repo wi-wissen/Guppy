@@ -12,7 +12,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.graphics.drawable.toBitmap
+import io.github.wi_wissen.goldfish.look.AppIcons
 import io.github.wi_wissen.goldfish.ui.NoticeApp
 import java.text.Collator
 
@@ -50,6 +50,8 @@ class AppCatalog(private val context: Context) {
     fun browsers(): List<String> = query(
         Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")).addCategory(Intent.CATEGORY_BROWSABLE),
     ).filter { it !in notOffered }
+
+    fun isOffered(packageName: String): Boolean = packageName in offered()
 
     private fun offered(): List<String> =
         query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it !in hidden() }
@@ -94,7 +96,7 @@ class AppCatalog(private val context: Context) {
 
     /** The app a notification comes from. */
     fun noticeApp(packageName: String): NoticeApp = load(packageName)
-        ?.let { NoticeApp(it.label, it.icon.toBitmap(NOTICE_ICON, NOTICE_ICON).asImageBitmap()) } ?: NoticeApp(packageName, null)
+        ?.let { NoticeApp(it.label, AppIcons(context, NOTICE_ICON).of(it.packageName, it.icon).icon.asImageBitmap()) } ?: NoticeApp(packageName, null)
 
     /** Whoever can set an alarm or a timer: without the right to notify they would stay silent. */
     fun clocks(): Set<String> = listOf(AlarmClock.ACTION_SET_ALARM, AlarmClock.ACTION_SET_TIMER).flatMap { query(Intent(it)) }.toSet()
