@@ -1,0 +1,49 @@
+# Throwaway: does GitHub make the jobs scripts/ci-parts.sh asks for?
+name: Trial matrix
+on:
+  push:
+    branches: [claude/trial-ci-matrix]
+permissions:
+  contents: read
+jobs:
+  parts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      try_pupil: ${{ steps.look.outputs.try_pupil }}
+      pupil_leaves_out: ${{ steps.look.outputs.pupil_leaves_out }}
+      try_once: ${{ steps.once.outputs.try_pupil }}
+      once_leaves_out: ${{ steps.once.outputs.pupil_leaves_out }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: look
+        run: scripts/ci-parts.sh workflow_dispatch "" false pupil | tee -a "$GITHUB_OUTPUT"
+      - id: once
+        run: scripts/ci-parts.sh push "" "" "" | tee -a "$GITHUB_OUTPUT"
+  named:
+    name: named ${{ matrix.test }} ${{ matrix.try }}
+    needs: parts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    strategy:
+      max-parallel: 2
+      matrix:
+        test: [blocks, pupil]
+        try: ${{ fromJSON(needs.parts.outputs.try_pupil) }}
+        exclude: ${{ fromJSON(needs.parts.outputs.pupil_leaves_out) }}
+    steps:
+      - run: "true"
+  once:
+    name: once ${{ matrix.test }} ${{ matrix.try }}
+    needs: [parts, named]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    strategy:
+      matrix:
+        test: [blocks, pupil]
+        try: ${{ fromJSON(needs.parts.outputs.try_once) }}
+        exclude: ${{ fromJSON(needs.parts.outputs.once_leaves_out) }}
+    steps:
+      - run: "true"
