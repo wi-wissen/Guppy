@@ -169,6 +169,10 @@ class Follower(View):
         self.ended = ""
         threading.Thread(target=self.follow, daemon=True).start()
 
+    def shows(self, size):
+        """In full or in half: over a slow connection the tablet halves the picture."""
+        return self.sizes[-1] in (size, (size[0] // 2, size[1] // 2))
+
     def follow(self):
         try:
             while True:
@@ -290,7 +294,7 @@ def monitor():
         shell("settings delete global overlay_display_devices")
         check("the monitor is unplugged", until(lambda: not displays()) and until(lambda: {o[0] for o in overlays()} <= {"0"}), overlays())
         check("the tablet is still locked", until(held))
-        check("an open view is back on the tablet", until(lambda: follower.sizes[-1] == tablet, 15) and not follower.ended, (follower.sizes, follower.ended))
+        check("an open view is back on the tablet", until(lambda: follower.shows(tablet), 15) and not follower.ended, (follower.sizes, follower.ended))
         follower.process.kill()
         control.send(cmd="unlock")
         check("and opens", until(lambda: not inside("locked_page")))
@@ -305,7 +309,10 @@ def monitor():
     number = max(displays(), key=int)
     time.sleep(3)
     shell(f"am start --display {number} -a android.intent.action.VIEW -d http://{NOWHERE}/ -p {TEST_APP}")
-    check("an app is open on it", until(light, 30), seen)
+    if not check("an app is open on it", until(light, 30), seen):
+        for line in shell("dumpsys activity activities | grep -E 'Display #|ResumedActivity|mFocusedApp'; dumpsys window windows | grep -E 'Window #|mDisplayId|mDimAmount|dimAmount|mHasSurface=true';"
+                          "cmd uimode night; settings get system font_scale").splitlines()[:80]:
+            print("      | " + line.strip()[:200])
     if not until(lambda: re.search(rf"\b{number}: ", shell(f"am broadcast -n {APP}/.E2eReceiver --es do windows"))):
         # Seen on Android 11 with the simulated monitor.
         print("note  Android hides this monitor from accessibility services: no note, cover or picture of it tested")
@@ -323,7 +330,7 @@ def monitor():
         sizes.append((view.width, view.height))
         return sizes[-1] == (1280, 720)
 
-    check("an open view changes to the monitor by itself", until(lambda: follower.sizes[-1] == (1280, 720), 15), (follower.sizes, follower.ended))
+    check("an open view changes to the monitor by itself", until(lambda: follower.shows((1280, 720)), 15), (follower.sizes, follower.ended))
     check("the teacher sees the monitor", until(sees_monitor, 10), (sizes, shell(f"am broadcast -n {APP}/.E2eReceiver --es do windows")))
 
     control.send(cmd="lock")
@@ -453,15 +460,22 @@ if CRASH:
 state = control.state
 check("it says that it is Android", state.get("platform") == "android", state)
 check("room and seat", (state.get("room"), state.get("seat")) == ("e2e", "01"), state)
-# Somebody works in an app when the teacher starts to watch.
-shell(f"monkey -p {TEST_APP} -c android.intent.category.LAUNCHER 1")
-working = until(lambda: on_top(TEST_APP)) and not inside("recording")
-check("an app is open and nobody records", working, control.state)
+# The recording begins with the connection. An app that opens in the same moment must not keep it from starting.
 control.send(cmd="pictures", on=True)
+shell(f"monkey -p {TEST_APP} -c android.intent.category.LAUNCHER 1")
 check("an overview picture arrives", until(lambda: control.picture[:4] == b"RIFF" and control.picture[8:12] == b"WEBP", 30), control.state)
 check("and the state says so", control.becomes("picture", "ok"), control.state)
+check("as a recording, not as single pictures", until(lambda: inside("recording"), 25))
+# Somebody works in an app when the teacher stops and starts to watch.
+control.send(cmd="pictures", on=False)
+quiet = until(lambda: not inside("recording"))
+shell(f"monkey -p {TEST_APP} -c android.intent.category.LAUNCHER 1")
+check("an app is open and nobody records", quiet and until(lambda: on_top(TEST_APP)), control.state)
+time.sleep(3)
+control.send(cmd="pictures", on=True)
+again = until(lambda: inside("recording"), 25)
 time.sleep(2)
-check("the app stays in front when the teacher starts to watch", on_top(TEST_APP), shell("dumpsys activity activities | grep ResumedActivity"))
+check("the app stays in front when the teacher starts to watch", again and on_top(TEST_APP), (again, shell("dumpsys activity activities | grep ResumedActivity")))
 shell("input keyevent HOME")
 until(lambda: on_top("HomeActivity"))
 windows = shell("dumpsys window windows")
@@ -623,5 +637,13 @@ check("reset", until(lambda: inside("reset_time") != before and not inside("rese
 check("still connected", not control.ended)
 control.process.kill()
 time.sleep(8)
+# A tablet without the right to record, and every monitor, sends single pictures for hours: 20 of them are more than
+# the memory of an app if they are kept.
+before = shell(f"pidof {APP}").strip()
+single = []
+for _ in range(20):
+    single.append("data=" in shell(f"am broadcast -n {APP}/.E2eReceiver --es do display_pixel --ei display 0"))
+    time.sleep(1.2)
+check("20 single pictures do not fill the memory", all(single) and shell(f"pidof {APP}").strip() == before, (single, before, shell(f"pidof {APP}")))
 check("nobody watches: the recording has ended", "CaptureService" not in shell(f"dumpsys activity services {APP}"))
 os.unlink(known.name)
