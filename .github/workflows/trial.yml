@@ -16,8 +16,7 @@ jobs:
     steps:
       - run: |
           gh run download 52148447893 --repo "$GITHUB_REPOSITORY" --name two_networks-36-1 --dir out
-          echo; ls out | tr '\n' ' '; echo
-          echo "== log"
-          for f in out/failed-1-logcat.txt; do ls -l $f; grep -aE "Wallpaper|Guppy|LookC|ThemeOverlay|goldfish.*(E|W) |AndroidRuntime|has died|GuppyE2e" $f | grep -avE "libc|avc" | tail -170 | cut -c1-240; done
+          echo; echo "== log"
+          grep -a . out/failed-1-logcat.txt | awk '$2>="18:14:05" && $2<"18:15:20"' | grep -aE " 5563 |Guppy|Wallpaper set|updateWallpaperBitmap|Slow|GC freed|am_wtf|lowmemory|Broadcast(ing|comp)|E2e" | grep -avE "libc|avc|Compatibility|ConnectivityManager: Reg" | cut -c1-230 | head -230
         env:
           GH_TOKEN: ${{ github.token }}
