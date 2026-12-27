@@ -26,6 +26,9 @@ enum class AppResult {
 
     /** The APK or the installed app carries another signature than `android.json` demands. */
     WRONG_SIGNER, WRONG_PACKAGE, DAMAGED, OLDER,
+
+    /** The APK has code only for other processors. */
+    WRONG_PROCESSOR,
     NOT_FOUND, NO_CONNECTION, REFUSED, NO_SERVER;
 
     val busy: Boolean get() = this == CHECKING || this == LOADING || this == INSTALLING
@@ -48,6 +51,9 @@ class AppUpdater(
     private val random: Random = Random.Default,
     /** What the school server says for this room; null: device.json decides. */
     private val channel: () -> String? = { null },
+    /** An app is there that was not there before, or a new version of it. */
+    private val onInstalled: () -> Unit = {},
+    private val abis: List<String> = android.os.Build.SUPPORTED_ABIS.toList(),
     /** [downloads] once more, if they can come from the network of the school. */
     private val school: SchoolDownloads? = null,
 ) {
@@ -92,7 +98,8 @@ class AppUpdater(
         report(name, AppResult.CHECKING)
         school?.begin(bypass = false)
         var result = outcome(action)
-        if (!result.ok && school?.used == true) {
+        // The signer was right for a file for other processors: the publisher has no other one either.
+        if (!result.ok && result != AppResult.WRONG_PROCESSOR && school?.used == true) {
             // Perhaps the cache is to blame: once more from the publisher itself. If he cannot be reached, the
             // first answer says more.
             Log.w("Guppy", "$name by way of a cache: $result, now without")
@@ -137,10 +144,13 @@ class AppUpdater(
                 loadAndInstall(app.packageName, found.url, signer, installed, null).first
             }
             is AppSource.Https -> {
-                val known = if (installed == null) null else etag(app.packageName, source.url)
+                // A file for other processors stays wrong until it changes, so it is not loaded at every start.
+                val name = if (installed == null) app.packageName + UNFIT else app.packageName
+                val known = etag(name, source.url)
                 val (result, mark) = loadAndInstall(app.packageName, source.url, signer, installed, known)
                 if (mark != null && result.ok) storeEtag(app.packageName, source.url, mark)
-                result
+                if (mark != null && result == AppResult.WRONG_PROCESSOR && installed == null) storeEtag(name, source.url, mark)
+                if (known != null && installed == null && result == AppResult.CURRENT) AppResult.WRONG_PROCESSOR else result
             }
         }
     }
@@ -205,6 +215,7 @@ class AppUpdater(
             if (!genuine(file, facts)) return AppResult.WRONG_SIGNER
             report(packageName, AppResult.INSTALLING)
             packages.install(file, facts)
+            onInstalled()
             return AppResult.UPDATED
         } finally {
             file.delete()
@@ -216,6 +227,7 @@ class AppUpdater(
         apk.packageName != packageName -> AppResult.WRONG_PACKAGE
         signer != null && signer !in apk.signers -> AppResult.WRONG_SIGNER
         installed != null && installed.signers.none { it in apk.signers } -> AppResult.WRONG_SIGNER
+        apk.abis.isNotEmpty() && apk.abis.none(abis::contains) -> AppResult.WRONG_PROCESSOR
         installed != null && apk.versionCode == installed.versionCode -> AppResult.CURRENT
         installed != null && apk.versionCode < installed.versionCode -> AppResult.OLDER
         else -> null
@@ -261,6 +273,7 @@ class AppUpdater(
 
     companion object {
         const val MAX_WAIT_MS = 10 * 60_000L
+        private const val UNFIT = "!"
 
         /** Without internet for this long: is there a cache? */
         const val SCHOOL_AFTER_MS = 60_000L
