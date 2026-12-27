@@ -56,10 +56,11 @@ class SettingsActivity : ComponentActivity() {
                 val problem by graph.look.problem.collectAsStateWithLifecycle()
                 LaunchedEffect(problem) { problem?.let { messages.showSnackbar(getString(R.string.look_not_saved, getString(it.text()))) } }
                 val leave by leaving.collectAsStateWithLifecycle()
+                val unsaved by graph.files.uploads.unsaved.collectAsStateWithLifecycle()
                 SettingsScreen(state().copy(signingOut = leave == Leaving.WAITING), actions, messages, asked) { Appearance() }
                 when (leave) {
                     Leaving.ASKED -> SignOutDialog({ leaving.value = null }, ::signOut)
-                    Leaving.BUSY -> StillOpenDialog({ leaving.value = null }) {
+                    Leaving.BUSY -> StillOpenDialog(unsaved.failed.isNotEmpty(), { leaving.value = null }) {
                         graph.files.end()
                         leaving.value = Leaving.OUT
                     }
@@ -127,6 +128,7 @@ class SettingsActivity : ComponentActivity() {
         val pass by graph.server.teacherPass.collectAsStateWithLifecycle()
         val desktop by graph.desktop.state.collectAsStateWithLifecycle()
         val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
+        val unsaved by graph.files.uploads.unsaved.collectAsStateWithLifecycle()
         val device = remember { graph.config.settings()?.device }
         return SettingsState(
             files = graph.files.services.isNotEmpty(),
@@ -138,6 +140,7 @@ class SettingsActivity : ComponentActivity() {
             version = BuildConfig.VERSION_NAME,
             androidVersion = Build.VERSION.RELEASE,
             controls = controls,
+            unsaved = unsaved.count,
         )
     }
 

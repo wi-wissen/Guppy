@@ -32,7 +32,7 @@ failed = 0
 def check(name, good, detail=""):
     global failed
     failed += not good
-    print(f"ok    {name}" if good else f"FAIL  {name}\n      {str(detail)[:600]}", flush=True)
+    print(f"ok    {name}" if good else f"FAIL  {name}\n      {str(detail)[:2500]}", flush=True)
     return good
 
 
@@ -219,7 +219,7 @@ def tests():
     check("says that the server is off", answer.get("problem") == "UNREACHABLE", answer)
     check("and keeps its settings", answer.get("bookmarks") == "Schülerzeitung" and answer.get("name") == "r12-01", answer)
     crash = adb("shell", "logcat -d -b crash -v brief")
-    check("the app has not crashed", "wi_wissen" not in crash, crash[-600:])
+    check("the app has not crashed", "wi_wissen" not in crash, crash[max(0, crash.find("wi_wissen") - 600):])
 
 
 print("\n== School server", flush=True)

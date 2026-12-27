@@ -28,6 +28,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
@@ -41,6 +42,8 @@ import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.Style
 import io.github.wi_wissen.goldfish.controls.ControlsState
+import io.github.wi_wissen.goldfish.files.Unsaved
+import io.github.wi_wissen.goldfish.files.settled
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.kiosk.isPinned
@@ -104,6 +107,7 @@ open class HomeActivity : ComponentActivity() {
         if (!onMonitor) lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 launch(Dispatchers.Default) { graph.settingsGuard.close() } // an admin may have opened them
+                graph.stopWaitingForHelp()
                 // The way back may be so short that the page has never stopped, for example from setting the screen lock.
                 launch { if (graph.reset.status.value is ResetState.Idle && page.value is Page.Start) page.value = load() }
                 // Somebody is back from the repair.
@@ -168,6 +172,8 @@ open class HomeActivity : ComponentActivity() {
             val reset by graph.reset.status.collectAsStateWithLifecycle()
             val current by page.collectAsStateWithLifecycle()
             val rule by graph.kiosk.screen.collectAsStateWithLifecycle()
+            val unsaved by remember { graph.files.uploads.unsaved.settled() }.collectAsStateWithLifecycle(Unsaved())
+            val lost by graph.files.uploads.lost.collectAsStateWithLifecycle()
             val covered = reset !is ResetState.Idle || rule.held
             LaunchedEffect(covered) { if (covered) hideSystemBars() else showSystemBars() }
             val pupil by graph.pupil.service.collectAsStateWithLifecycle()
@@ -180,7 +186,7 @@ open class HomeActivity : ComponentActivity() {
                     // These pages are always dark.
                     SideEffect { darkSystemIcons(false) }
                     when {
-                        reset is ResetState.Running -> CoverScreen(reset as ResetState.Running)
+                        reset is ResetState.Running -> CoverScreen(reset as ResetState.Running, saving = unsaved.waiting > 0)
                         reset is ResetState.Stuck -> StuckScreen(graph.control::reboot, ::openAdmin)
                         picture != null -> ShownScreen(picture)
                         rule.held -> LockScreen()
@@ -193,7 +199,7 @@ open class HomeActivity : ComponentActivity() {
                     val desktop by graph.desktop.state.collectAsStateWithLifecycle()
                     val look by graph.look.current.collectAsStateWithLifecycle()
                     val backdrop = backdrop(look)
-                    val state = shown.state.copy(desktop = desktop.allowed, backdrop = backdrop, themedIcons = look.themedIcons)
+                    val state = shown.state.copy(desktop = desktop.allowed, backdrop = backdrop, themedIcons = look.themedIcons, unsaved = unsaved, lost = lost)
                     if (onMonitor || desktop.active) {
                         val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
                         DesktopScreen(state.copy(controls = controls), actions)
@@ -251,6 +257,8 @@ open class HomeActivity : ComponentActivity() {
         reset = { graph.reset.start() },
         admin = ::openAdmin,
         desktop = { graph.desktop.choose(it) },
+        saveAgain = { graph.files.uploads.retry() },
+        lostSeen = { graph.files.uploads.lostSeen() },
         classroom = { startActivity(Intent(this, TeacherActivity::class.java), options()) },
         files = { startActivity(Intent(this, FilesActivity::class.java), options()) },
         settings = { startActivity(Intent(this, SettingsActivity::class.java), options()) },

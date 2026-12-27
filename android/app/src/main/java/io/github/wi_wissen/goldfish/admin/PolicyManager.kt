@@ -39,6 +39,7 @@ class PolicyManager(
         if (lockUsb) {
             USB_LOCK.forEach { failures.guarded(it) { control.setRestriction(it, true) } }
         }
+        failures += grantOwnRights().map { it.op }
         failures.guarded("user_control") { control.setUserControlDisabled(listOf(ownPackage)) }
         failures.guarded("notifications") { control.allowOwnNotifications() }
         failures.guarded("home") { control.setAsHome(true) }
@@ -55,6 +56,15 @@ class PolicyManager(
         }
         state.policyFailures = failures
         return failures
+    }
+
+    /** Takes the rights Guppy may give itself, looks whether they hold, and returns those that do not. */
+    @Synchronized
+    fun grantOwnRights(): List<OwnRight> = OwnRight.entries.filterNot { right ->
+        control.holds(right) || control.isDeviceOwner && run {
+            mutableListOf<String>().guarded(right.op) { control.grantOwn(right) }
+            control.holds(right)
+        }
     }
 
     /** Somebody changed the accessibility settings. */
