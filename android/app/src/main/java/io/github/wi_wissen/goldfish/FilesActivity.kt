@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish
 
+import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -94,6 +95,7 @@ open class FilesActivity : ComponentActivity() {
         return super.dispatchTouchEvent(event)
     }
 
+    @SuppressLint("RestrictedApi") // public in Android; only the one of androidx in between is marked
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) graph.newSession.value = false
         return super.dispatchKeyEvent(event)
