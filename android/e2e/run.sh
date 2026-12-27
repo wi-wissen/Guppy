@@ -101,9 +101,6 @@ no_crash() {
     sh_ dumpsys activity exit-info $APP | grep -vE '^ *$' | head -40 | cut -c1-240 | sed 's/^/      | /'
     sh_ "logcat -d -b crash -v time" | tail -60 | cut -c1-240 | sed 's/^/      > /'
     sh_ 'newest=$(ls -t /data/tombstones/* 2>/dev/null | grep -v "\.pb" | head -1); [ -n "$newest" ] && head -70 "$newest"' | cut -c1-200 | sed 's/^/      # /'
-    # What the main thread waited for, when Android ended an app that did not answer.
-    sh_ 'newest=$(ls -t /data/system/procexitstore/anr_* 2>/dev/null | head -1); case $newest in "") ;; *.gz) zcat "$newest" ;; *) cat "$newest" ;; esac' |
-        sed -n '/^"main"/,/^$/p' | head -45 | cut -c1-200 | sed 's/^/      @ /'
     sh_ "logcat -d -v time" | grep -iE 'lowmemorykiller|lmkd|oom|has died|am_kill|libc *\(|DEBUG *\(' | tail -15 | cut -c1-240 | sed 's/^/      + /'
 }
 
