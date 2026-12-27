@@ -20,7 +20,7 @@ on:
       # Before a merge: the tests the change concerns and those that were red lately.
       tests:
         description: >-
-          Or only these several times, the others once: emulator, pupil, blocks, teacher, finding.
+          Or only these several times, the others once: emulator, apps, pupil, blocks, teacher, finding.
           Name what the change concerns and what was red lately
         type: string
         default: ""
@@ -207,6 +207,7 @@ jobs:
       e2e: ${{ steps.look.outputs.e2e }}
       apis: ${{ steps.look.outputs.apis }}
       try_emulator: ${{ steps.look.outputs.try_emulator }}
+      try_apps: ${{ steps.look.outputs.try_apps }}
       try_finding: ${{ steps.look.outputs.try_finding }}
       try_teacher: ${{ steps.look.outputs.try_teacher }}
       try_pupil: ${{ steps.look.outputs.try_pupil }}
@@ -655,7 +656,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
-        try: ${{ fromJSON((github.event_name == 'schedule' || inputs.often) && '[1, 2, 3, 4, 5]' || '[1]') }}
+        try: ${{ fromJSON(needs.parts.outputs.try_apps) }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
