@@ -190,20 +190,22 @@ fun ClassroomScreen(
     var kiosk by remember { mutableStateOf<KioskFor?>(null) }
     var webfilter by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf(false) }
-    // Several tiles at once, by a long press as everywhere on Android. Who has left the room is not among them any more.
+    // Several tiles at once, by a long press as everywhere on Android. Only the teacher ends this: if it ended by itself,
+    // the next touch in the panel would reach the whole room.
     var marked by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    val chosen = state.devices.filter { it.name in marked }
-    BackHandler(chosen.isNotEmpty()) { marked = emptyList() }
+    val chosen = if (marked.isEmpty()) null else state.devices.filter { it.name in marked }
+    BackHandler(chosen != null) { marked = emptyList() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp
         val panel: @Composable ColumnScope.() -> Unit = {
-            Panel(state, showing, actions, { asked = Asked(it, null) }, { kiosk = KioskFor(null) }, { webfilter = true })
+            val names = chosen?.names()
+            Panel(state, chosen, showing, actions, { asked = Asked(it, names) }, { kiosk = KioskFor(names) }, { webfilter = true })
         }
         Scaffold(
             snackbarHost = { SnackbarHost(messages) },
             topBar = {
-                if (chosen.isNotEmpty()) {
-                    ChosenBar(chosen, showing, actions, { asked = Asked(it, chosen.names()) }, { kiosk = KioskFor(chosen.names()) }) { marked = emptyList() }
+                if (chosen != null) {
+                    ChosenBar(chosen.size, { marked = emptyList() }, if (wide) null else ({ sheet = true }))
                     return@Scaffold
                 }
                 TopAppBar(
@@ -239,7 +241,7 @@ fun ClassroomScreen(
                         items(state.devices, key = { it.name }) { device ->
                             DeviceTile(
                                 device, pictureOf(device), actions, { asked = Asked(it, listOf(device.name)) }, { kiosk = KioskFor(listOf(device.name)) },
-                                chosen = if (chosen.isEmpty()) null else device in chosen,
+                                chosen = chosen?.let { device in it },
                             ) { marked = if (device.name in marked) marked - device.name else marked + device.name }
                         }
                     }
@@ -263,17 +265,11 @@ fun ClassroomScreen(
             }
         }
     }
-    asked?.let { question ->
-        AskDialog(question, actions) { done ->
-            asked = null
-            if (done) marked = emptyList()
-        }
-    }
+    asked?.let { AskDialog(it, actions) { asked = null } }
     kiosk?.let { target ->
         val devices = state.devices.filter { target.names == null || it.name in target.names }
         KioskDialog(devices.flatMap { it.kioskApps }.distinctBy { it.packageName }.sortedBy { it.label }, { kiosk = null }) {
             actions.kiosk(target.names, it)
-            marked = emptyList()
             kiosk = null
         }
     }
@@ -379,7 +375,7 @@ private fun DeviceTile(
                     val label = sign.label()
                     Surface(
                         Modifier.align(Alignment.TopEnd).padding(8.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = label }
-                            .clickable(role = Role.Button) { actions.clearSigns(listOf(device.name)) },
+                            .clickable(chosen == null, role = Role.Button) { actions.clearSigns(listOf(device.name)) },
                         color = Brand.Amber,
                         contentColor = Brand.DeepNavy,
                         shape = RoundedCornerShape(50),
@@ -456,84 +452,53 @@ private fun DeviceMenu(device: ClassroomDevice, actions: ClassroomActions, ask: 
 
 private fun List<ClassroomDevice>.names() = map { it.name }
 
-/** What can be done with several devices. A block is on when all of them have it. */
+/** What can be done with them is in the panel, which acts on them alone as long as this bar is there. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChosenBar(chosen: List<ClassroomDevice>, showing: Boolean, actions: ClassroomActions, ask: (Question) -> Unit, kiosk: () -> Unit, end: () -> Unit) {
-    val there = chosen.filter { it.connection == Connection.CONNECTED }
-    val names = chosen.names()
-    fun able(feature: Feature) = there.filter { feature in it.features }
-    TopAppBar(
-        title = { Text(pluralStringResource(R.plurals.chosen, chosen.size, chosen.size), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
-        navigationIcon = {
-            val label = stringResource(R.string.choose_end)
-            IconButton(end, Modifier.semantics { contentDescription = label }) { Icon(Icons.Filled.Close, null) }
-        },
-        actions = {
-            val lockable = able(Feature.LOCK)
-            if (lockable.isNotEmpty()) {
-                val locked = lockable.all { it.locked }
-                TextButton({ lockable.forEach { actions.setDevice(it.name, RoomSwitch.Lock, !locked) } }) { Text(stringResource(if (locked) R.string.unlock else R.string.lock)) }
-            }
-            if (!showing && there.isNotEmpty()) {
-                TextButton({ actions.show(ShowMode.FULLSCREEN, there.names()); end() }) { Text(stringResource(R.string.show_start)) }
-            }
-            var open by remember { mutableStateOf(false) }
-            Box {
-                val more = stringResource(R.string.more)
-                IconButton({ open = true }, Modifier.semantics { contentDescription = more }) { Icon(Icons.Filled.MoreVert, null) }
-                DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) {
-                    @Composable
-                    fun item(text: Int, checked: Boolean? = null, action: () -> Unit) = DropdownMenuItem(
-                        { Text(stringResource(text)) },
-                        { open = false; action() },
-                        trailingIcon = checked?.let { { Checkbox(it, null) } },
-                    )
-                    Block.entries.map { RoomSwitch.Blocked(it) }.forEach { switch ->
-                        val devices = able(switch.offeredWith)
-                        if (devices.isEmpty()) return@forEach
-                        val on = devices.all { switch.block in it.blocks }
-                        item(switch.block.text(), on) { devices.forEach { actions.setDevice(it.name, switch, !on) } }
-                    }
-                    if (there.isNotEmpty()) HorizontalDivider()
-                    if (able(Feature.KIOSK).isNotEmpty()) {
-                        if (there.any { it.kiosk.isNotEmpty() }) item(R.string.kiosk_end) { actions.kiosk(names, emptyList()) } else item(R.string.kiosk_one, action = kiosk)
-                    }
-                    if (chosen.any { it.sign != null }) item(R.string.signs_clear) { actions.clearSigns(names) }
-                    Question.entries.filter { able(it.feature).isNotEmpty() }.forEach { question -> item(question.button) { ask(question) } }
-                    if (chosen.any { it.canWake }) item(R.string.wake) { actions.wake(chosen.filter { it.canWake }.names()) }
-                }
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    )
-}
+private fun ChosenBar(count: Int, end: () -> Unit, openPanel: (() -> Unit)?) = TopAppBar(
+    title = { Text(pluralStringResource(R.plurals.chosen, count, count), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
+    navigationIcon = {
+        val label = stringResource(R.string.choose_end)
+        IconButton(end, Modifier.semantics { contentDescription = label }) { Icon(Icons.Filled.Close, null) }
+    },
+    actions = { if (openPanel != null) TextButton(openPanel) { Text(stringResource(R.string.choose_actions)) } },
+    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+)
 
-/** "Alle Geräte", in the order of Goldfish OS. */
+/** "Alle Geräte", in the order of Goldfish OS. With [chosen] the same for these devices, and nothing in it reaches another one. */
 @Composable
 private fun ColumnScope.Panel(
     state: ClassroomState,
+    chosen: List<ClassroomDevice>?,
     showing: Boolean,
     actions: ClassroomActions,
     ask: (Question) -> Unit,
     kiosk: () -> Unit,
     webfilter: () -> Unit,
 ) {
-    val offered = state.devices.filter { it.connection == Connection.CONNECTED }.flatMap { it.features }.toSet()
-    Text(stringResource(R.string.all_devices), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleLarge)
+    val devices = chosen ?: state.devices
+    val names = chosen?.names()
+    val there = devices.filter { it.connection == Connection.CONNECTED }
+    val offered = there.flatMap { it.features }.toSet()
+    Text(chosen?.let { pluralStringResource(R.plurals.chosen, it.size, it.size) } ?: stringResource(R.string.all_devices), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleLarge)
     Part(R.string.group_lock) {
         RoomSwitch.ALL.forEach { switch ->
-            val current = state.switches[switch]
-            val on = current?.on == true
+            val able = there.filter { switch.offeredWith in it.features }
+            if (chosen != null && able.isEmpty()) return@forEach
+            val current = if (chosen == null) state.switches[switch] else null
+            val on = if (chosen == null) current?.on == true else able.isNotEmpty() && able.all { if (switch is RoomSwitch.Blocked) switch.block in it.blocks else it.locked }
             Row(
-                Modifier.fillMaxWidth().toggleable(on, role = Role.Switch) { actions.setRoom(switch, it) }.heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().toggleable(on, role = Role.Switch) { wanted ->
+                    if (chosen == null) actions.setRoom(switch, wanted) else able.forEach { actions.setDevice(it.name, switch, wanted) }
+                }.heightIn(min = 48.dp).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(switch.title), Modifier.weight(1f))
                 current?.count?.let {
                     Text(stringResource(R.string.count_of, it.on, it.of), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
-                if (switch == RoomSwitch.Blocked(Block.WEBFILTER)) {
+                // Which sites it blocks holds for the whole room.
+                if (chosen == null && switch == RoomSwitch.Blocked(Block.WEBFILTER)) {
                     val label = stringResource(R.string.webfilter_set)
                     IconButton(webfilter, Modifier.semantics { contentDescription = label }) { Icon(Icons.Filled.Settings, null, Modifier.size(20.dp)) }
                 }
@@ -541,7 +506,8 @@ private fun ColumnScope.Panel(
             }
         }
     }
-    Part(R.string.group_show) {
+    // Ending it would end it for everybody.
+    if (chosen == null || !showing) Part(R.string.group_show) {
         var mode by rememberSaveable { mutableStateOf(ShowMode.FULLSCREEN) }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             listOf(ShowMode.FULLSCREEN to R.string.show_fullscreen, ShowMode.WINDOW to R.string.show_window).forEachIndexed { index, (value, text) ->
@@ -551,19 +517,20 @@ private fun ColumnScope.Panel(
         if (showing) {
             PanelButton(R.string.show_stop, danger = true, onClick = actions::stopShow)
         } else {
-            PanelButton(R.string.show_start) { actions.show(mode, null) }
+            PanelButton(R.string.show_start) { actions.show(mode, names) }
         }
     }
     Part(R.string.group_signs) {
-        PanelButton(R.string.signs_clear, enabled = state.devices.any { it.sign != null }) { actions.clearSigns(null) }
+        PanelButton(R.string.signs_clear, enabled = devices.any { it.sign != null }) { actions.clearSigns(names) }
     }
     Part(R.string.group_power) {
-        if (state.devices.any { it.canWake }) PanelButton(R.string.wake_all) { actions.wake(null) }
-        PanelButton(R.string.reboot_all, enabled = Feature.REBOOT in offered) { ask(Question.REBOOT) }
-        if (Feature.RESET in offered) PanelButton(R.string.reset_all) { ask(Question.RESET) }
-        if (Feature.KIOSK in offered) PanelButton(R.string.kiosk_all, onClick = kiosk)
-        if (state.devices.any { it.kiosk.isNotEmpty() }) PanelButton(R.string.kiosk_end) { actions.kiosk(null, emptyList()) }
-        if (Feature.POWEROFF in offered) PanelButton(R.string.poweroff_all, danger = true) { ask(Question.POWER_OFF) }
+        fun text(all: Int, some: Int) = if (chosen == null) all else some
+        if (devices.any { it.canWake }) PanelButton(text(R.string.wake_all, R.string.wake)) { actions.wake(names) }
+        PanelButton(text(R.string.reboot_all, R.string.management_reboot), enabled = Feature.REBOOT in offered) { ask(Question.REBOOT) }
+        if (Feature.RESET in offered) PanelButton(text(R.string.reset_all, R.string.start_reset)) { ask(Question.RESET) }
+        if (Feature.KIOSK in offered) PanelButton(text(R.string.kiosk_all, R.string.kiosk_one), onClick = kiosk)
+        if (devices.any { it.kiosk.isNotEmpty() }) PanelButton(R.string.kiosk_end) { actions.kiosk(names, emptyList()) }
+        if (Feature.POWEROFF in offered) PanelButton(text(R.string.poweroff_all, R.string.poweroff), danger = true) { ask(Question.POWER_OFF) }
     }
 }
 
@@ -593,11 +560,11 @@ private fun PanelButton(text: Int, enabled: Boolean = true, danger: Boolean = fa
 }
 
 @Composable
-private fun AskDialog(asked: Asked, actions: ClassroomActions, close: (done: Boolean) -> Unit) {
+private fun AskDialog(asked: Asked, actions: ClassroomActions, close: () -> Unit) {
     val names = asked.names
     val whom = names?.let { it.singleOrNull() ?: pluralStringResource(R.plurals.some_devices, it.size, it.size) } ?: stringResource(R.string.all_devices)
     AlertDialog(
-        onDismissRequest = { close(false) },
+        onDismissRequest = close,
         title = { Text(stringResource(asked.question.title, whom)) },
         text = { Text(stringResource(asked.question.text)) },
         confirmButton = {
@@ -607,10 +574,10 @@ private fun AskDialog(asked: Asked, actions: ClassroomActions, close: (done: Boo
                     Question.RESET -> actions.reset(names)
                     Question.POWER_OFF -> actions.powerOff(names)
                 }
-                close(true)
+                close()
             }) { Text(stringResource(asked.question.button)) }
         },
-        dismissButton = { TextButton({ close(false) }) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

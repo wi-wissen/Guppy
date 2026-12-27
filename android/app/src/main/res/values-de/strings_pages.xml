@@ -4,6 +4,7 @@
     <string name="files_new">Neu</string>
     <string name="choose">Auswählen</string>
     <string name="choose_end">Auswahl beenden</string>
+    <string name="choose_actions">Aktionen</string>
     <plurals name="chosen">
         <item quantity="one">%1$d ausgewählt</item>
         <item quantity="other">%1$d ausgewählt</item>
