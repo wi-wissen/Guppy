@@ -19,7 +19,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import io.github.wi_wissen.goldfish.apps.BasicApps
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
@@ -144,7 +143,7 @@ class AdminActivity : ComponentActivity() {
         val rule = graph.kiosk.screen.value
         val report = graph.state.resetReport
         val kiosk = settings?.android?.kiosk
-        val listed = settings?.android?.let(BasicApps::wanted).orEmpty()
+        val listed = settings?.android?.apps.orEmpty()
         val installed = graph.catalog.kioskApps(listed.map { it.packageName } + kiosk?.packages.orEmpty(), graph.files.services.isNotEmpty())
         val labels = installed.associate { it.packageName to it.label }
         val pages = settings?.let(StartPages::of).orEmpty().filter { !it.inBrowser }

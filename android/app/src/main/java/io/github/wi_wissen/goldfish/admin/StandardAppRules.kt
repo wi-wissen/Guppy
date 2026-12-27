@@ -1,7 +1,7 @@
 package io.github.wi_wissen.goldfish.admin
 
 import android.util.Log
-import io.github.wi_wissen.goldfish.apps.BasicApps
+import io.github.wi_wissen.goldfish.apps.StandardApps
 import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.store.LocalState
 import kotlinx.coroutines.sync.Mutex
@@ -9,10 +9,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Makes the basic apps ready for use: they have their rights and open their files without a question, and the app that
+ * Makes the standard apps ready for use: they have their rights and open their files without a question, and the app that
  * came with the tablet for the same is hidden as long as ours is there. Pupils and teachers see the same.
  */
-class BasicAppRules(
+class StandardAppRules(
     private val control: DeviceControl,
     private val state: LocalState,
     private val rules: () -> Rules?,
@@ -43,9 +43,9 @@ class BasicAppRules(
     suspend fun apply() = single.withLock {
         val rules = rules() ?: return@withLock
         over = false
-        val present = BasicApps.chosen(rules.android).filter { isInstalled(it.packageName) }
+        val present = StandardApps.chosen(rules.android).filter { isInstalled(it.packageName) }
         present.forEach { app -> guarded("rights", app.packageName) { control.setRights(app.packageName, app.rights) } }
-        for (app in BasicApps.all) {
+        for (app in StandardApps.all) {
             // In a kiosk Android would open an app that is not on the list too, instead of the one that is.
             val opens = app in present && (rules.kiosk == null || app.packageName in rules.kiosk)
             guarded("files", app.packageName) { control.setOpener(app.packageName, if (opens) app.opens else emptyList()) }
@@ -58,7 +58,7 @@ class BasicAppRules(
     /** Before the app gives the tablet back. */
     fun clear() {
         over = true
-        BasicApps.all.forEach { app ->
+        StandardApps.all.forEach { app ->
             guarded("files", app.packageName) { control.setOpener(app.packageName, emptyList()) }
             if (isInstalled(app.packageName)) guarded("rights", app.packageName) { control.setRights(app.packageName, app.rights.mapValues { null }) }
         }

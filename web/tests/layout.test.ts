@@ -37,7 +37,7 @@ describe("the file", () => {
   });
 
   it("puts apps and websites of the kiosk where they belong", () => {
-    const before = file({ version: 1, web_apps: [{ url: "https://meet.example.org", open: "browser" }, { url: "https://plan.example.org", name: "Plan" }] });
+    const before = file({ version: 1, apps: [], web_apps: [{ url: "https://meet.example.org", open: "browser" }, { url: "https://plan.example.org", name: "Plan" }] });
     const desktop = file({ version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }] });
     const after = writeLayout(before, { ...emptyLayout(), kiosk: { enabled: true, items: ["https://anton.app/", GEO] } });
     expect(json(after).kiosk).toEqual({ enabled: true, packages: [GEO], web_apps: ["https://anton.app/"] });
@@ -47,6 +47,18 @@ describe("the file", () => {
     expect(all.map((it) => [it.label, inKiosk(it)])).toEqual([
       ["GeoGebra Graphing Calculator", true], ["ANTON", true], ["meet.example.org", true], ["Plan", true], ["other.example.org", false],
     ]);
+  });
+
+  it("offers the standard list as the school has changed it", () => {
+    const labels = (data: object) => choices(file({ version: 1, ...data }), null, emptyLayout()).map((it) => it.label);
+    expect(labels({})).toEqual(["Brave", "Fossify Documents", "Fossify Notes", "Fossify Camera", "Fossify Gallery", "Fossify Calculator", "Fossify Clock",
+      "Fossify Calendar", "Gramophone", "LocalSend"]);
+    const own = { add: [{ package: GEO, source: "fdroid" }], remove: ["music", "camera"] };
+    expect(labels(own).slice(0, 2)).toEqual(["GeoGebra Graphing Calculator", "Brave"]);
+    expect(labels(own)).toHaveLength(9);
+    expect(labels({ apps: [] })).toEqual([]);
+    const after = writeLayout(file({ version: 1, ...own }), { ...emptyLayout(), notifying: [GEO] });
+    expect(json(after)).toEqual({ version: 1, add: [{ package: GEO, source: "fdroid", notifications: true }], remove: ["music", "camera"] });
   });
 
   it("ticks the notifications of single apps, also without a start screen", () => {

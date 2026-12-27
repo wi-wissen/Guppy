@@ -1532,8 +1532,8 @@
         {
           "line": 9,
           "code": "value",
-          "en": "Guppy updates itself; leave it out of \"apps\".",
-          "de": "Guppy aktualisiert sich selbst und gehört nicht in \"apps\"."
+          "en": "Guppy updates itself; leave it out of the list.",
+          "de": "Guppy aktualisiert sich selbst und gehört nicht in die Liste."
         },
         {
           "line": 14,
@@ -2273,58 +2273,70 @@
       "goldfish": "none"
     },
     {
-      "file": "valid/android-basic-apps.json",
+      "file": "valid/android-add.json",
       "as": "android.json",
       "ok": true,
       "problems": [],
       "goldfish": "none"
     },
     {
-      "file": "valid/android-basic-apps-without.json",
+      "file": "valid/android-remove.json",
       "as": "android.json",
       "ok": true,
       "problems": [],
       "goldfish": "none"
     },
     {
-      "file": "invalid/android-basic-apps-type.json",
+      "file": "invalid/android-add-and-apps.json",
       "as": "android.json",
       "ok": false,
       "problems": [
         {
-          "line": 3,
-          "code": "type",
-          "en": "\"basic_apps\" must be true, false or { \"without\": [ ... ] }.",
-          "de": "\"basic_apps\" muss true, false oder { \"without\": [ ... ] } sein."
+          "line": 4,
+          "code": "value",
+          "en": "\"add\" changes the standard list, \"apps\" replaces it: use one or the other.",
+          "de": "\"add\" ändert die Standardliste, \"apps\" ersetzt sie: Nur eines von beiden geht."
+        },
+        {
+          "line": 5,
+          "code": "value",
+          "en": "\"remove\" changes the standard list, \"apps\" replaces it: use one or the other.",
+          "de": "\"remove\" ändert die Standardliste, \"apps\" ersetzt sie: Nur eines von beiden geht."
         }
       ],
       "goldfish": "none"
     },
     {
-      "file": "invalid/android-basic-apps.json",
+      "file": "invalid/android-add-remove.json",
       "as": "android.json",
       "ok": false,
       "problems": [
         {
-          "line": 10,
-          "code": "unknown_key",
-          "en": "unknown key \"only\" (allowed: without).",
-          "de": "unbekannter Schlüssel \"only\" (erlaubt: without)."
-        },
-        {
           "line": 5,
-          "code": "value",
-          "en": "\"recorder\" is no basic app (there are: gallery, documents, music, camera, clock, calendar, calculator, notes).",
-          "de": "\"recorder\" ist keine Basis-App (es gibt: gallery, documents, music, camera, clock, calendar, calculator, notes)."
+          "code": "duplicate",
+          "en": "the app \"org.example.app\" is listed twice.",
+          "de": "die App \"org.example.app\" steht doppelt in der Liste."
         },
         {
-          "line": 7,
+          "line": 6,
+          "code": "value",
+          "en": "Guppy updates itself; leave it out of the list.",
+          "de": "Guppy aktualisiert sich selbst und gehört nicht in die Liste."
+        },
+        {
+          "line": 9,
+          "code": "value",
+          "en": "\"recorder\" is not in the standard list (there are: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend).",
+          "de": "\"recorder\" steht nicht in der Standardliste (es gibt: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend)."
+        },
+        {
+          "line": 11,
           "code": "duplicate",
           "en": "\"music\" is listed twice.",
           "de": "\"music\" steht doppelt in der Liste."
         },
         {
-          "line": 8,
+          "line": 12,
           "code": "type",
           "en": "\"3\" must be a text in quotation marks.",
           "de": "\"3\" muss ein Text in Anführungszeichen sein."

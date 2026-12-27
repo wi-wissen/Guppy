@@ -165,6 +165,10 @@ def set_up(files, apk):
         give_up("device owner", said[-1])
     shell(f"cmd appops set {APP} PROJECT_MEDIA allow; cmd appops set {APP} MANAGE_EXTERNAL_STORAGE allow; "
           f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS; cmd notification allow_listener {APP}/.notices.NoticeListener")
+    # Not the ten apps of the standard list, loaded from the internet in the middle of a test.
+    android = files.get("android.json", {})
+    if not {"apps", "add", "remove"} & set(android):
+        files = {**files, "android.json": {**android, "apps": []}}
     for name, content in files.items():
         adb("shell", f"content write --uri content://{APP}.setup/{name}", data=json.dumps({"version": 1, **content}).encode())
     hook("keep_usb")

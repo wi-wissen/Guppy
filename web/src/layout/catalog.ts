@@ -39,6 +39,12 @@ const APPS: Record<string, readonly [name: string, category: Category | null]> =
   "com.nextcloud.client": ["Nextcloud", null],
   "org.localsend.localsend_app": ["LocalSend", null],
   "org.fossify.calendar": ["Fossify Calendar", null],
+  "org.fossify.documents": ["Fossify Documents", null],
+  "org.fossify.camera": ["Fossify Camera", null],
+  "org.fossify.gallery": ["Fossify Gallery", null],
+  "org.fossify.math": ["Fossify Calculator", null],
+  "org.fossify.clock": ["Fossify Clock", null],
+  "org.akanework.gramophone": ["Gramophone", null],
 };
 
 /** Websites by their server. Servers below it count as well. */

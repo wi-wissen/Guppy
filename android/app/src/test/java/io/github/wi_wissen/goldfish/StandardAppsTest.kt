@@ -3,13 +3,16 @@ package io.github.wi_wissen.goldfish
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.github.wi_wissen.goldfish.admin.BasicAppRules
-import io.github.wi_wissen.goldfish.apps.BasicApps
+import io.github.wi_wissen.goldfish.admin.AppSettings
+import io.github.wi_wissen.goldfish.admin.StandardAppRules
+import io.github.wi_wissen.goldfish.apps.StandardApps
 import io.github.wi_wissen.goldfish.config.AndroidApp
 import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.AppSet
 import io.github.wi_wissen.goldfish.config.AppSource
-import io.github.wi_wissen.goldfish.config.BasicApp
+import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.GoldfishConfig
+import io.github.wi_wissen.goldfish.config.StandardApp
 import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.config.Kiosk
 import io.github.wi_wissen.goldfish.store.LocalState
@@ -18,29 +21,46 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
-class BasicAppsTest {
+class StandardAppsTest {
     private val state = LocalState(ApplicationProvider.getApplicationContext<Context>())
     private val device = FakeDevice().apply { installed = mutableSetOf(PHOTOS, CLOCK, CALCULATOR) }
-    private var android = AndroidConfig(basicApps = BasicApp.entries.toSet())
+    private var android = StandardApps.resolve(AndroidConfig())
     private var pupil = true
     private var kiosk: Set<String>? = null
     private var mayHide = true
     private val ofAndroid = mutableSetOf(PHOTOS, CLOCK, CALCULATOR)
-    private val rules = BasicAppRules(
-        device, state, { BasicAppRules.Rules(pupil, android, kiosk) }, { it in device.installed && it !in device.hidden }, { it in ofAndroid },
+    private val rules = StandardAppRules(
+        device, state, { StandardAppRules.Rules(pupil, android, kiosk) }, { it in device.installed && it !in device.hidden }, { it in ofAndroid },
     ) { mayHide }
 
+    private fun names(android: AndroidConfig) = StandardApps.resolve(android).apps.map { it.packageName }
+
     @Test
-    fun `what the school says about one of them wins`() {
+    fun `every tablet has the standard list, and the school changes or replaces it`() {
+        val all = names(AndroidConfig())
+        assertEquals("one app for each", StandardApp.entries.size, all.distinct().size)
+        assertEquals(AppSettings.BRAVE, all.first())
+        assertEquals(all - "org.akanework.gramophone", names(AndroidConfig(remove = setOf(StandardApp.MUSIC))))
         val own = AndroidApp("org.fossify.math", AppSource.SchoolServer, "ab".repeat(32))
-        val wanted = BasicApps.wanted(AndroidConfig(apps = listOf(own), basicApps = setOf(BasicApp.MUSIC, BasicApp.CALCULATOR)))
-        assertEquals(listOf("org.fossify.math", "org.akanework.gramophone"), wanted.map { it.packageName })
-        assertEquals(own, wanted.first())
-        assertEquals("none without the key", listOf(own), BasicApps.wanted(AndroidConfig(apps = listOf(own))))
-        assertEquals("one app for each", BasicApp.entries.size, BasicApps.chosen(android).map { it.packageName }.distinct().size)
-        assertTrue(BasicApps.wanted(android).all { it.signer!!.matches(Regex("[0-9a-f]{64}")) && !it.notifications })
+        val changed = StandardApps.resolve(AndroidConfig(add = listOf(AndroidApp("org.example.app", AppSource.FDroid, null), own))).apps
+        assertEquals("the school's own first", listOf("org.example.app", "org.fossify.math", AppSettings.BRAVE), changed.take(3).map { it.packageName })
+        assertEquals("its entry wins", own, changed.single { it.packageName == "org.fossify.math" })
+        assertEquals(listOf("org.example.app"), names(AndroidConfig(apps = changed.take(1), wholeList = true)))
+        assertEquals("a list may be empty", emptyList<String>(), names(AndroidConfig(wholeList = true)))
+        assertTrue(StandardApps.resolve(AndroidConfig()).apps.all { it.signer!!.matches(Regex("[0-9a-f]{64}")) && !it.notifications })
+    }
+
+    @Test
+    fun `Brave is the one of the example`() {
+        val text = File("../../shared/config-fixtures/valid/android-brave.json").readBytes()
+        val example = (GoldfishConfig.parse(ConfigFile.ANDROID, text).getOrNull() as AndroidConfig).apps.single { it.packageName == AppSettings.BRAVE }
+        val ours = StandardApps.resolve(AndroidConfig()).apps.first()
+        assertEquals(example.signer, ours.signer)
+        assertEquals(example.settings, ours.settings)
+        assertTrue("$ours", (ours.source as AppSource.Https).url.startsWith((example.source as AppSource.Https).url.substringBefore("Brave")))
     }
 
     @Test
@@ -56,7 +76,7 @@ class BasicAppsTest {
         rules.apply()
         assertEquals("only once", 1, device.cleared.size)
 
-        android = android.copy(basicApps = BasicApp.entries.toSet() - BasicApp.GALLERY)
+        android = StandardApps.resolve(AndroidConfig(remove = setOf(StandardApp.GALLERY)))
         rules.apply()
         assertTrue("back with the decision", device.hidden.isEmpty() && state.hiddenTwins.isEmpty() && device.openers.isEmpty())
     }
@@ -68,7 +88,7 @@ class BasicAppsTest {
         assertEquals(setOf(PHOTOS, CLOCK, CALCULATOR), device.hidden)
         val all = android
         for (named in listOf(
-            all.copy(apps = listOf(AndroidApp(CALCULATOR, AppSource.FDroid, null))),
+            all.copy(apps = all.apps + AndroidApp(CALCULATOR, AppSource.FDroid, null)),
             all.copy(kiosk = Kiosk(false, listOf(CALCULATOR))),
             all.copy(home = HomeLayout(dock = listOf(CALCULATOR))),
             all.copy(appSets = listOf(AppSet("Mathe", listOf(CALCULATOR)))),

@@ -130,7 +130,7 @@ def disconnect():
 
 def desktop_mode(on):
     answer = hook("E2eDesktopReceiver", "android_json", content=json.dumps(
-        {"version": 1, "kiosk": {"enabled": False, "packages": [TEST_APP]}, "desktop_mode": on}))
+        {"version": 1, "apps": [], "kiosk": {"enabled": False, "packages": [TEST_APP]}, "desktop_mode": on}))
     check(f"desktop_mode {str(on).lower()} is in force", lambda: desktop().get("allowed") is on, answer)
 
 

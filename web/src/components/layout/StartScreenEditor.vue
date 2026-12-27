@@ -10,7 +10,7 @@ import { APP } from "../../config/checks";
 import type { Problem } from "../../config/json";
 import {
   type AppSet, choices, type Choice, combine, dissolve, emptyLayout, type Entry, type Folder, folderAt, inKiosk, isAddress, isFolder,
-  itemKey, itemProblems, keyOf, type Layout, listedApps, type ListKey, listOf, newFolder, place, placedKeys, positionOf,
+  itemKey, itemProblems, keyOf, type Layout, listedApps, type ListKey, listOf, newFolder, NO_APPS, place, placedKeys, positionOf,
   readLayout, remove, renameFolder, shift, suggestFolders, writeLayout,
 } from "../../layout/model";
 
@@ -86,7 +86,7 @@ export default defineComponent({
     all(): Choice[] {
       const known = choices(this.android, this.desktop, this.layout);
       const keys = new Set(known.map((it) => itemKey(it.item)));
-      return [...known, ...choices(null, null, { ...emptyLayout(), grid: this.typed }).filter((it) => !keys.has(itemKey(it.item)))];
+      return [...known, ...choices(NO_APPS, null, { ...emptyLayout(), grid: this.typed }).filter((it) => !keys.has(itemKey(it.item)))];
     },
     /** What a kiosk or a set can hold: the files of the tablet as well. */
     pickable(): Choice[] {

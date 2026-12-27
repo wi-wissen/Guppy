@@ -421,8 +421,8 @@ function checkApp(c: Checker, path: Path, app: JsonObject, names: Set<string>): 
   c.flag(path, app, "notifications");
   const name = c.text(path, app, "package");
   if (name !== null && checkPackageName(c, [...path, "package"], name, names) && name === APP) {
-    c.add([...path, "package"], "value", 'Guppy updates itself; leave it out of "apps".',
-      'Guppy aktualisiert sich selbst und gehört nicht in "apps".');
+    c.add([...path, "package"], "value", 'Guppy updates itself; leave it out of the list.',
+      'Guppy aktualisiert sich selbst und gehört nicht in die Liste.');
   }
   const source = c.text(path, app, "source");
   const usable = source !== null && isAppSource(source);
@@ -551,40 +551,46 @@ function checkAccount(c: Checker, path: Path, account: string, seen: Set<string>
   } else seen.add(account);
 }
 
-/** What the basic apps are for, as BasicApp in android/config. */
-export const BASIC_APPS = ["gallery", "documents", "music", "camera", "clock", "calendar", "calculator", "notes"];
+/** The standard list of Guppy by what each app is for, as StandardApp in android/config. */
+export const STANDARD_APPS: Record<string, string> = {
+  browser: "com.brave.browser", documents: "org.fossify.documents", notes: "org.fossify.notes", camera: "org.fossify.camera",
+  gallery: "org.fossify.gallery", calculator: "org.fossify.math", clock: "org.fossify.clock", calendar: "org.fossify.calendar",
+  music: "org.akanework.gramophone", localsend: "org.localsend.localsend_app",
+};
 
-function checkBasicApps(c: Checker, value: Json | undefined): void {
-  const path = ["basic_apps"];
-  if (typeof value === "boolean") return;
-  if (!(value instanceof Map)) {
-    c.add(path, "type", '"basic_apps" must be true, false or { "without": [ ... ] }.',
-      '"basic_apps" muss true, false oder { "without": [ ... ] } sein.');
-    return;
-  }
-  c.keys(path, value, ["without"], ["without"]);
-  const without = value.has("without") ? c.list([...path, "without"], value.get("without")) : null;
+function checkRemoved(c: Checker, removed: Json[]): void {
   const seen = new Set<string>();
-  without?.forEach((entry, index) => {
-    const at = [...path, "without", index];
+  const list = Object.keys(STANDARD_APPS).join(", ");
+  removed.forEach((entry, index) => {
+    const at = ["remove", index];
     const id = c.string(at, entry);
     if (id === null) return;
-    const list = BASIC_APPS.join(", ");
-    if (!BASIC_APPS.includes(id)) {
-      c.add(at, "value", `"${echo(id)}" is no basic app (there are: ${list}).`, `"${echo(id)}" ist keine Basis-App (es gibt: ${list}).`);
+    if (!Object.hasOwn(STANDARD_APPS, id)) {
+      c.add(at, "value", `"${echo(id)}" is not in the standard list (there are: ${list}).`,
+        `"${echo(id)}" steht nicht in der Standardliste (es gibt: ${list}).`);
     } else if (seen.has(id)) c.add(at, "duplicate", `"${id}" is listed twice.`, `"${id}" steht doppelt in der Liste.`);
     seen.add(id);
   });
 }
 
 function checkAndroid(c: Checker, obj: JsonObject): void {
-  c.keys([], obj, ["version", "apps", "kiosk", "factory_reset_accounts", "desktop_mode", "web_apps", "home", "app_sets", "basic_apps"]);
-  const names = new Set<string>();
-  const apps = obj.has("apps") ? c.list(["apps"], obj.get("apps")) : null;
-  apps?.forEach((entry, index) => {
-    const app = c.object(["apps", index], entry);
-    if (app) checkApp(c, ["apps", index], app, names);
-  });
+  c.keys([], obj, ["version", "apps", "add", "remove", "kiosk", "factory_reset_accounts", "desktop_mode", "web_apps", "home", "app_sets"]);
+  for (const key of ["apps", "add"]) {
+    const names = new Set<string>();
+    const apps = obj.has(key) ? c.list([key], obj.get(key)) : null;
+    apps?.forEach((entry, index) => {
+      const app = c.object([key, index], entry);
+      if (app) checkApp(c, [key, index], app, names);
+    });
+  }
+  const removed = obj.has("remove") ? c.list(["remove"], obj.get("remove")) : null;
+  if (removed) checkRemoved(c, removed);
+  for (const key of ["add", "remove"]) {
+    if (obj.has("apps") && obj.has(key)) {
+      c.add([key], "value", `"${key}" changes the standard list, "apps" replaces it: use one or the other.`,
+        `"${key}" ändert die Standardliste, "apps" ersetzt sie: Nur eines von beiden geht.`);
+    }
+  }
   const addresses = new Set<string>();
   const webApps = obj.has("web_apps") ? c.list(["web_apps"], obj.get("web_apps")) : null;
   webApps?.forEach((entry, index) => {
@@ -606,7 +612,6 @@ function checkAndroid(c: Checker, obj: JsonObject): void {
   if (home) checkHome(c, home);
   const sets = obj.has("app_sets") ? c.list(["app_sets"], obj.get("app_sets")) : null;
   if (sets) checkAppSets(c, sets);
-  if (obj.has("basic_apps")) checkBasicApps(c, obj.get("basic_apps"));
 }
 
 const CHECKS: Record<ConfigFileName, (c: Checker, obj: JsonObject) => void> = {

@@ -72,7 +72,7 @@ def newest(pattern):
 
 
 def app(package=EXAM, label="Exam", rights="", opens=""):
-    """The app of the exam, or one that only bears the name of a basic app: the test needs no internet for it."""
+    """The app of the exam, or one that only bears the name of a standard app: the test needs no internet for it."""
     manifest, source, bare, apk, store = (f"{folder}/{name}" for name in ("AndroidManifest.xml", "Main.java", "bare.apk", f"{package}.apk", "debug.p12"))
     platform, tools = newest("/platforms/*/android.jar"), os.path.dirname(newest("/build-tools/*/aapt2"))
     with open(source, "w", encoding="utf-8") as f:
@@ -96,7 +96,7 @@ def app(package=EXAM, label="Exam", rights="", opens=""):
 
 
 def basics():
-    """Stand-ins for four of the basic apps, installed before Guppy looks for the real ones."""
+    """Stand-ins for four of the standard apps, installed before Guppy looks for the real ones."""
     pdf = """<intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" />
         <data android:scheme="content" android:mimeType="application/pdf" /></intent-filter>"""
     right = '<uses-permission android:name="android.permission.READ_CALENDAR" /><uses-permission android:name="android.permission.READ_CONTACTS" />'
@@ -170,13 +170,13 @@ say("Before the setup")
 adb("wait-for-device")
 until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
 installed = [adb("install", "-r", apk) for apk in (app(), *basics())]
-check("the app of the exam and stand-ins for the basic apps", all("Success" in it for it in installed), installed)
+check("the app of the exam and stand-ins for the standard apps", all("Success" in it for it in installed), installed)
 twins = present(CLOCKS + CALENDARS)
 check("this Android has a clock or a calendar of its own", twins)
 set_up({
     "device.json": {"room": "e2e", "number": "01"},
     "admin.json": {"password": "e2e-password"},
-    "android.json": {"basic_apps": {"without": ["gallery", "music", "camera", "notes"]}},
+    "android.json": {"remove": ["browser", "gallery", "music", "camera", "notes", "localsend"]},
     "netdrives.json": {"services": [{"name": "Schule", "drives": [{"name": "Eigene Dateien", "url": "dav://10.0.2.2:8765/"}]}]},
 }, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180), state())
@@ -191,7 +191,7 @@ check("the clock and the calendar of the tablet are hidden", until(lambda: not p
 rights = shell("dumpsys package org.fossify.calendar")
 check("the calendar may read dates", "READ_CALENDAR: granted=true" in rights and "READ_CONTACTS: granted=false" in rights, re.findall(r".*granted=.*", rights))
 ask("pdf")
-check("a PDF opens in the basic app without a question", until(lambda: "org.fossify.documents" in front(), 15), front())
+check("a PDF opens in the standard app without a question", until(lambda: "org.fossify.documents" in front(), 15), front())
 ask("open")
 check("the file dialog once more", files_open(20), front())
 # It stays open.

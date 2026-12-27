@@ -142,6 +142,7 @@ public class ServerConfig(public val pairingKey: String, public val server: Stri
 // --- android.json
 
 public data class AndroidConfig(
+    /** "apps": the whole list. The app fills it with the standard list where the file has none, see [wholeList]. */
     val apps: List<AndroidApp> = emptyList(),
     val kiosk: Kiosk = Kiosk(),
     /** Google account IDs (digits), for FactoryResetProtectionPolicy. */
@@ -153,24 +154,28 @@ public data class AndroidConfig(
     val home: HomeLayout? = null,
     /** What a teacher can limit the tablets to. */
     val appSets: List<AppSet> = emptyList(),
-    /** The same free apps on every tablet, which Guppy knows by itself. Empty: none. */
-    val basicApps: Set<BasicApp> = emptySet(),
-    /** The file has the key "apps", perhaps with an empty list: it says which apps there are. */
-    val namesApps: Boolean = false,
+    /** The file has the key "apps", perhaps with an empty list. Without it the standard list of Guppy holds. */
+    val wholeList: Boolean = false,
+    /** On top of the standard list, or instead of its entry for the same app. */
+    val add: List<AndroidApp> = emptyList(),
+    /** Not wanted from the standard list. */
+    val remove: Set<StandardApp> = emptySet(),
 ) : ConfigModel {
     override val file: ConfigFile get() = ConfigFile.ANDROID
 }
 
-/** What a basic app is for. Which app that is, is up to Guppy. */
-public enum class BasicApp(public val id: String) {
-    GALLERY("gallery"),
+/** The standard list, by what each app is for. Which app that is, is up to Guppy. */
+public enum class StandardApp(public val id: String) {
+    BROWSER("browser"),
     DOCUMENTS("documents"),
-    MUSIC("music"),
+    NOTES("notes"),
     CAMERA("camera"),
+    GALLERY("gallery"),
+    CALCULATOR("calculator"),
     CLOCK("clock"),
     CALENDAR("calendar"),
-    CALCULATOR("calculator"),
-    NOTES("notes"),
+    MUSIC("music"),
+    LOCALSEND("localsend"),
 }
 
 /**

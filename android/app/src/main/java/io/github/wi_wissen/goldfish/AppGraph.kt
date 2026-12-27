@@ -22,7 +22,7 @@ import android.util.Log
 import android.view.Display
 import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
 import io.github.wi_wissen.goldfish.admin.AppSettings
-import io.github.wi_wissen.goldfish.admin.BasicAppRules
+import io.github.wi_wissen.goldfish.admin.StandardAppRules
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PermissionPages
@@ -34,7 +34,7 @@ import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
-import io.github.wi_wissen.goldfish.apps.BasicApps
+import io.github.wi_wissen.goldfish.apps.StandardApps
 import io.github.wi_wissen.goldfish.apps.DroppedApps
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.NetworkWait
@@ -267,7 +267,7 @@ class AppGraph(
         control, state, ::browserRules, catalog::isInstalled, catalog::browsers,
         mayHide = { reset.status.value is ResetState.Idle },
     )
-    private val basicApps = BasicAppRules(control, state, ::basicRules, catalog::isInstalled, catalog::isPartOfAndroid) { reset.status.value is ResetState.Idle }
+    private val standardApps = StandardAppRules(control, state, ::standardRules, catalog::isInstalled, catalog::isPartOfAndroid) { reset.status.value is ResetState.Idle }
     val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
     private val schoolHome: SchoolHome = SchoolHome(
         control, state,
@@ -364,7 +364,7 @@ class AppGraph(
     val packages = AndroidPackages(context, policies)
     private val droppedApps = DroppedApps(
         packages = packages,
-        config = { config.model(ConfigFile.ANDROID) as? AndroidConfig },
+        config = { config.settings()?.android },
         kiosk = { kiosk.screen.value.kiosk.orEmpty() },
         ownPackage = context.packageName,
     )
@@ -550,7 +550,7 @@ class AppGraph(
         keepAccessibility()
         guarding?.cancel()
         guarding = scope.launch {
-            launch { kiosk.screen.map { it.kiosk }.distinctUntilChanged().collect { prepareBasicApps() } }
+            launch { kiosk.screen.map { it.kiosk }.distinctUntilChanged().collect { prepareStandardApps() } }
             fileGuard.follow(kiosk.screen)
         }
     }
@@ -583,7 +583,7 @@ class AppGraph(
         look.start()
         look.refresh()
         scope.launch { chooseBrowser() }
-        scope.launch { prepareBasicApps() }
+        scope.launch { prepareStandardApps() }
         look.start()
         look.refresh()
         followPages()
@@ -622,13 +622,13 @@ class AppGraph(
         blocks.onInstalled() // while one was hidden, Android could not pause it
     }
 
-    private fun basicRules(): BasicAppRules.Rules? = config.settings()?.let {
-        BasicAppRules.Rules(it.device.role == DeviceRole.PUPIL, it.android, kiosk.screen.value.kiosk)
+    private fun standardRules(): StandardAppRules.Rules? = config.settings()?.let {
+        StandardAppRules.Rules(it.device.role == DeviceRole.PUPIL, it.android, kiosk.screen.value.kiosk)
     }
 
-    private suspend fun prepareBasicApps() {
+    private suspend fun prepareStandardApps() {
         reset.status.first { it is ResetState.Idle }
-        basicApps.apply()
+        standardApps.apply()
     }
 
     /** The accepted finish of the setup: rules, reset, and USB debugging off as the last step. */
@@ -717,7 +717,7 @@ class AppGraph(
         browser.showAll()
         guarding?.cancel()
         kiosk.stop()
-        basicApps.clear()
+        standardApps.clear()
         fileGuard.open()
         settingsGuard.open()
         reset.forget()

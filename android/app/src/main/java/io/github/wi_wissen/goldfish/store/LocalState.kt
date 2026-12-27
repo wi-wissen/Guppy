@@ -119,7 +119,7 @@ class LocalState(context: Context) {
         get() = prefs.getStringSet("hidden_apps", null)?.toSet().orEmpty()
         set(value) = prefs.edit(commit = true) { putStringSet("hidden_apps", value) }
 
-    /** The apps of the tablet that BasicAppRules has hidden, because one of the basic apps does the same. */
+    /** The apps of the tablet that StandardAppRules has hidden, because one of the standard list does the same. */
     var hiddenTwins: Set<String>
         get() = prefs.getStringSet("hidden_twins", null)?.toSet().orEmpty()
         set(value) = prefs.edit(commit = true) { putStringSet("hidden_twins", value) }

@@ -3,7 +3,7 @@
  * to change it. No function changes its argument, so that a step can be undone.
  */
 import { addressKey, splitWebAddress } from "../config/address";
-import { APP } from "../config/checks";
+import { APP, STANDARD_APPS } from "../config/checks";
 import { MAX_DOCK, MAX_GRID, MAX_ITEMS, MAX_NAME } from "../config/home";
 import { checkFile } from "../config/package";
 import { type Json, parseDocument, type Problem, strip } from "../config/json";
@@ -224,16 +224,28 @@ export function readLayout(android: Uint8Array | null): Layout | null {
     allApps: home.get("all_apps") !== false,
     sets: listIn(data.get("app_sets")).map((it) => ({ name: strip(String(mapOf(it).get("name"))), items: texts(mapOf(it).get("items")) })),
     kiosk: { enabled: kiosk.get("enabled") === true, items: [...texts(kiosk.get("packages")), ...texts(kiosk.get("web_apps"))] },
-    notifying: listIn(data.get("apps")).map(mapOf).filter((it) => it.get("notifications") === true).map((it) => String(it.get("package"))),
+    notifying: ownApps(data).map(mapOf).filter((it) => it.get("notifications") === true).map((it) => String(it.get("package"))),
   };
 }
 
 /** Whether a tablet shows it in the kiosk: every app, and the pages of the school. Those always have a window of their own there. */
 export const inKiosk = (choice: Choice): boolean => !isAddress(choice.item) || !choice.loose;
 
-/** The apps Guppy installs: only they have settings of their own. */
+/** The entries of the file, whether they replace the standard list or come on top of it. */
+const ownApps = (data: ReadonlyMap<string, Json>): Json[] => [...listIn(data.get("apps")), ...listIn(data.get("add"))];
+
+/** What Guppy installs without an entry. */
+const standardApps = (data: ReadonlyMap<string, Json>): string[] => {
+  const removed = texts(data.get("remove"));
+  return data.has("apps") ? [] : Object.entries(STANDARD_APPS).filter(([id]) => !removed.includes(id)).map(([, name]) => name);
+};
+
+/** The apps with an entry in the file: only they have settings of their own. */
 export const listedApps = (android: Uint8Array | null): string[] =>
-  listIn(read("android.json", android)?.get("apps")).map((it) => String(mapOf(it).get("package")));
+  ownApps(read("android.json", android) ?? new Map()).map((it) => String(mapOf(it).get("package")));
+
+/** An android.json that wants none, not even those of the standard list. */
+export const NO_APPS = new TextEncoder().encode('{"version": 1, "apps": []}');
 
 /** The apps and bookmarks of the configuration, then what only the layout names. */
 export function choices(android: Uint8Array | null, desktop: Uint8Array | null, layout: Layout): Choice[] {
@@ -242,7 +254,8 @@ export function choices(android: Uint8Array | null, desktop: Uint8Array | null, 
     if (!found.has(itemKey(item))) found.set(itemKey(item), { item, label: title ?? labelOf(item), loose });
   };
   const data = read("android.json", android) ?? new Map<string, Json>();
-  for (const app of listIn(data.get("apps"))) add(String(mapOf(app).get("package")), null, false);
+  for (const app of ownApps(data)) add(String(mapOf(app).get("package")), null, false);
+  for (const name of standardApps(data)) add(name, null, false);
   for (const name of texts(mapOf(data.get("kiosk")).get("packages"))) add(name, null, false);
   for (const page of listIn((read("desktop.json", desktop) ?? new Map<string, Json>()).get("bookmarks"))) {
     const url = String(mapOf(page).get("url"));
@@ -317,14 +330,14 @@ export function writeLayout(android: Uint8Array | null, layout: Layout): Uint8Ar
   const websites = items.filter(isAddress);
   const kiosk = enabled === before.enabled && items.join("\n") === before.items.join("\n") ? {}
     : { kiosk: { enabled, packages: items.filter((it) => !isAddress(it)), ...(websites.length ? { web_apps: websites } : {}) } };
-  const apps = Array.isArray(rest.apps) ? (rest.apps as Record<string, unknown>[]).map((app) => {
+  const marked = (key: string) => (Array.isArray(rest[key]) ? { [key]: (rest[key] as Record<string, unknown>[]).map((app) => {
     const wanted = layout.notifying.includes(String(app.package));
     if (wanted === (app.notifications === true)) return app;
     const { notifications: _notifications, ...others } = app;
     return wanted ? { ...others, notifications: true } : others;
-  }) : null;
+  }) } : {});
   const result = {
-    version: 1, ...rest, ...kiosk, ...(apps ? { apps } : {}),
+    version: 1, ...rest, ...kiosk, ...marked("apps"), ...marked("add"),
     ...(Object.keys(home).length ? { home } : {}),
     ...(layout.sets.length ? { app_sets: layout.sets } : {}),
   };
