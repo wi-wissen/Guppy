@@ -147,6 +147,7 @@ class BlocksTest {
     fun `after a crash of the app the internet block is proven before it is claimed`() {
         blocks().set(Block.INTERNET, true, null)
         device.blockFails = true
+        device.internetBlocked = false // it went down with the app
         val next = blocks()
         next.restore()
         assertFalse(Block.INTERNET in next.active.value)
