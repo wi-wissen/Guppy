@@ -213,7 +213,7 @@ if check("the file is in the dialog", file, said()):
     how = decided()
     check("nothing behind the lock page was clicked", not any(line.startswith("click") for line in how), how)
     file = dialog()
-    check("the file is still to be chosen", file, said())
+    check("the file is still to be chosen", file, file or said())  # said() would put the remote control to sleep again
     view.press(4, file.x, file.y)
     time.sleep(2)
     shot("tap-3-long")
