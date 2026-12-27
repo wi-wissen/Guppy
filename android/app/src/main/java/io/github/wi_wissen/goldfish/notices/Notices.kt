@@ -1,7 +1,6 @@
 package io.github.wi_wissen.goldfish.notices
 
 import android.app.Notification
-import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.store.DeviceSettings
 import kotlinx.coroutines.CoroutineScope
@@ -48,8 +47,6 @@ class Notices(private val screen: StateFlow<ScreenRule>, private val scope: Coro
     private val shown = MutableStateFlow<Notice?>(null)
     private var allowed = emptySet<String>()
 
-    @Volatile
-    private var pupil = false
     private var hiding: Job? = null
 
     @Volatile
@@ -67,7 +64,6 @@ class Notices(private val screen: StateFlow<ScreenRule>, private val scope: Coro
     @Synchronized
     fun follow(settings: DeviceSettings): Boolean {
         val next = allowedApps(settings)
-        pupil = settings.device.role == DeviceRole.PUPIL
         if (next == allowed) return false
         allowed = next
         all.value = all.value.filter { it.app in next }
@@ -79,7 +75,7 @@ class Notices(private val screen: StateFlow<ScreenRule>, private val scope: Coro
 
     /** Whether an app may put a page of its own in front with a notification, as a call and an alarm do. */
     fun mayComeForward(app: String, category: String?): Boolean =
-        !pupil || isAllowed(app) || category == Notification.CATEGORY_CALL || category == Notification.CATEGORY_ALARM
+        isAllowed(app) || category == Notification.CATEGORY_CALL || category == Notification.CATEGORY_ALARM
 
     /** What is there already when Android connects the service: into the list, without a card and a sound. */
     @Synchronized

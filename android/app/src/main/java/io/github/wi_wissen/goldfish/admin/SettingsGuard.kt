@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * service leads back to the start screen.
  *
  * Android's notifications and quick settings are closed on every tablet, also on that of a teacher: Guppy has its own, the
- * same everywhere. A teacher only keeps the way into Android's settings.
+ * same everywhere.
  *
  * Never hide the app: until the first unlock after a restart, Android's stand-in for the start screen is part of it.
  * Without it Android 11, 14 and 15 do not finish starting ("No home screen found").

@@ -63,7 +63,7 @@ such as in Firefox, cannot be seen by Guppy: schools with a proxy should block t
 
 ## Notifications
 
-The status bar of pupil tablets is closed, so Guppy shows notifications itself: only those of the apps with
+Android's status bar is closed, so Guppy shows notifications itself: only those of the apps with
 `"notifications": true` in `android.json`, as a card at the top with a short sound. LocalSend receives only while it is
 open, and says nothing about a waiting request ([why](docs/LOCALSEND.md)).
 
