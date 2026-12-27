@@ -71,6 +71,8 @@ Nothing has been tested on a real tablet yet.
   Android 16 in its new test: after the sign-in the person's wallpaper is not set for 20 s. Red in both attempts, so not chance;
   the cause is not known yet and is being looked for (track D). Expect it red on `main` until then.
 - 2026-12-27: The run of `main` after #82 had one red check, "internet back again" on Android 11 once more; #53 corrects that check.
+- 2026-12-27: Notifications only of the apps the school allows, with the switch at the setup and in the web installer (#81 with #78, #79, #80).
+  Every job green on Android 11 and 16; together with #53 only the run of `main` judges it.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
