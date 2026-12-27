@@ -45,6 +45,13 @@ describe("the file", () => {
     expect(json(withoutLayout(writeLayout(after, { ...start, notifying: ["e.f"] })))).toEqual(json(after));
   });
 
+  it("loses no entry of a file with pages", () => {
+    const pages = [["a.b", { folder: "Mathe", items: [GEO] }], ["https://anton.app"]];
+    const layout = readLayout(file({ version: 1, home: { grid: ["x.y"], pages } }))!;
+    expect(layout.grid).toEqual(pages.flat());
+    expect(json(writeLayout(null, layout)).home).toEqual({ grid: pages.flat() });
+  });
+
   it("is refused with a problem", () => {
     expect(readLayout(file({ version: 1, home: { dock: "x" } }))).toBeNull();
     expect(readLayout(file({ version: 2 }))).toBeNull();
