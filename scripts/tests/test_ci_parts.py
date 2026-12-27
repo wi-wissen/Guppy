@@ -31,7 +31,7 @@ class PartsTest(unittest.TestCase):
                 git("mv", "android/app/Old.kt", moved)
             git("commit", "-qm", "change", "--allow-empty")
             git("checkout", "-q", "main")
-            write("android/app/Other.kt")       # somebody else's, not part of this pull request
+            write("android/server/Other.kt")       # somebody else's, not part of this pull request
             git("commit", "-qm", "main goes on")
             git("merge", "-q", "--no-ff", "-m", "merge", "change")
             out = subprocess.run([SCRIPT, event, draft], cwd=folder, check=True, stdout=subprocess.PIPE, text=True).stdout
