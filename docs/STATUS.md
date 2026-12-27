@@ -100,6 +100,8 @@ Nothing has been tested on a real tablet yet.
   two checks on 16: Google's launcher in front after a crash (#119).
 - 2026-12-27: The job "Emulator" runs in three parts side by side: rules, lessons, setups (#94). The longest takes about 13 instead of 18 minutes. Each part three
   times on Android 11 and 16: 17 of 18 green, the red one is the known "the app comes back" (#128).
+- 2026-12-27: A tablet that nobody restarts looks for apps and settings once a day: idle, on the charger, in a network that costs nothing; after a week
+  without that on battery as well (#103). All 29 jobs green on Android 11 and 16. Not tested: a real night on a real tablet.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet

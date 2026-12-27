@@ -98,6 +98,7 @@ Ist nur eine App erlaubt, öffnet sie sich beim Beginn des Kiosks und für jede 
 - Empfohlener Browser ist Brave: Er folgt denselben Richtlinien wie Chrome, blockt Werbung und kommt ohne Google-Konto von einer festen Adresse. Nach jedem Zurücksetzen zeigt er ein bis zwei Begrüßungsseiten zum Wegtippen; eine Einstellung dagegen gibt es nicht.
 - Der erste unterstützte Browser der App-Liste (Brave oder Chrome) öffnet alle Links. Sobald er installiert ist, sind auf Schülertablets alle Browser ausgeblendet, die weder in der App-Liste noch im Kiosk stehen. Lehrertablets behalten alle.
 - Updates starten nach dem Hochfahren mit zufälliger Wartezeit, damit nicht alle Tablets zugleich laden.
+- Zusätzlich sucht jedes Tablet einmal am Tag von selbst nach Einstellungen und Apps: am Ladegerät, in einem WLAN ohne Volumentarif und nur, wenn niemand damit arbeitet. War es eine Woche lang nie lange genug am Ladegerät, sucht es auch im Akkubetrieb, bei mehr als 50 % Ladung.
 
 ### Verwaltung am Gerät
 
