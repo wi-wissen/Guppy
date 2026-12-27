@@ -100,7 +100,7 @@ class SiteRulesTest {
             pages,
         )
         val kiosk = StartPages.inKiosk(pages, linkedSetOf("org.example.app", "https://anton.app", "https://new.example/a", "https://meet.example/"))
-        assertEquals(listOf(pages[3], StartPage("https://new.example/a", "new.example"), pages[1].copy(inBrowser = false)), kiosk)
+        assertEquals("without a page of the school no window", listOf(pages[3], pages[1].copy(inBrowser = false)), kiosk)
         val teacher = StartPages.of(bookmarks, AndroidConfig(webApps = listOf(WebApp("https://school.example", open = OpenIn.WINDOW), WebApp("https://anton.app/"))), teacher = true)
         assertEquals("a teacher's tablet opens the browser unless told otherwise", listOf(false, true, true, true), teacher.map { it.inBrowser })
     }

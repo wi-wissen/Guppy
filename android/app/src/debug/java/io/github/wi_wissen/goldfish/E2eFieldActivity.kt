@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish
 
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -34,6 +35,7 @@ class E2eFieldActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         sent = ""
         clicks = 0
+        if (intent.hasExtra("ask")) requestPermissions(arrayOf(Manifest.permission.CAMERA), 1)
         holds = 0
         swiped = 0
         setContent {
