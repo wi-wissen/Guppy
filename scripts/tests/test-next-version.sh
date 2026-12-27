@@ -32,8 +32,8 @@ export GUPPY_DEBUG_KEYSTORE=$work/debug.keystore
 app "$work/app.apk" "$work/debug.keystore" --version-code 1 --version-name one
 "$scripts/next-version.py" "$work/app.apk" "$work/next.apk" 70000 > "$work/log"
 cat "$work/log"; grep -q '3 other files the same, same key' "$work/log" # with resources.arsc
-"$tools/aapt2" dump badging "$work/next.apk" | grep -q "name='org.example.test' versionCode='70000' versionName='one'"
-"$tools/aapt2" dump badging "$work/app.apk" | grep -q "versionCode='1'"
+grep -q "name='org.example.test' versionCode='70000' versionName='one'" <<< "$("$tools/aapt2" dump badging "$work/next.apk")"
+grep -q "versionCode='1'" <<< "$("$tools/aapt2" dump badging "$work/app.apk")"
 
 # An app from another key would be no update.
 app "$work/foreign.apk" "$work/other.keystore" --version-code 1
