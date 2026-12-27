@@ -11,6 +11,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.io.IOException
+import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.security.KeyStore
@@ -34,7 +36,7 @@ class HostileServerTest {
             ProcessBuilder(
                 keytool, "-genkeypair", "-keystore", store.path, "-storetype", "PKCS12", "-storepass", "example", "-alias", "a",
                 "-keyalg", "EC", "-groupname", "secp256r1", "-dname", "CN=x",
-            ).redirectErrorStream(true).start().also { it.inputStream.readBytes() }.waitFor() == 0,
+            ).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor() == 0,
         )
         val keys = KeyStore.getInstance("PKCS12").apply { store.inputStream().use { load(it, "example".toCharArray()) } }
         fingerprint = sha256(keys.getCertificate("a").encoded)
@@ -43,11 +45,13 @@ class HostileServerTest {
             httpsConfigurator = HttpsConfigurator(SSLContext.getInstance("TLS").apply { init(managers.keyManagers, null, null) })
             createContext("/") { exchange ->
                 requests += "${exchange.requestMethod} ${exchange.requestURI} ${exchange.requestHeaders.getFirst("Authorization")}"
-                exchange.requestBody.readBytes()
+                exchange.requestBody.copyTo(OutputStream.nullOutputStream())
                 val (status, body) = answer(exchange)
-                runCatching {
+                try {
                     exchange.sendResponseHeaders(status, if (body.isEmpty()) -1 else body.size.toLong())
                     if (body.isNotEmpty()) exchange.responseBody.write(body)
+                } catch (_: IOException) {
+                    // The tablet hangs up on an answer that is too long.
                 }
                 exchange.close()
             }

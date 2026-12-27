@@ -22,6 +22,8 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
+    // The certificate of the server has to work there, see TeacherCertificateTest.kt.
+    testImplementation(project(":classroom"))
 }
 
 tasks.test {
