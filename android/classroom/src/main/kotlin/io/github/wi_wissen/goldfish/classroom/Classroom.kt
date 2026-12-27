@@ -16,6 +16,7 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +31,12 @@ import org.slf4j.LoggerFactory
  * the large view and the own screen on the devices. The rules are those of the app Klassenraum
  * (goldfish-classroom, goldfish_classroom_room.py, goldfish_classroom_show_app.py).
  */
-public class Classroom(private val settings: ClassroomSettings, private val jpeg: JpegCodec) : AutoCloseable {
+public class Classroom(
+    private val settings: ClassroomSettings,
+    private val jpeg: JpegCodec,
+    /** Makes the connections to the devices: on a tablet with several networks they have to go into the right one. */
+    sockets: SocketFactory? = null,
+) : AutoCloseable {
     internal constructor(settings: ClassroomSettings, jpeg: JpegCodec, loopback: Boolean, settleMillis: Long) : this(settings, jpeg) {
         this.loopback = loopback
         this.settleMillis = settleMillis
@@ -39,7 +45,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     private val log = LoggerFactory.getLogger(Classroom::class.java)
     private var loopback = false
     private var settleMillis = 4000L
-    private val ssh = TeacherSsh(settings.permission)
+    private val ssh = TeacherSsh(settings.permission, sockets)
 
     /** Everything about the room happens on this one thread. */
     private val loop = ScheduledThreadPoolExecutor(1) { Thread(it, "classroom").apply { isDaemon = true } }

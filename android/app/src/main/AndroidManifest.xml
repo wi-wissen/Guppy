@@ -52,6 +52,7 @@
         android:name=".GoldfishApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:resizeableActivity="true"
@@ -211,6 +212,10 @@
             android:exported="true"
             android:permission="android.permission.DUMP" />
 
+        <service
+            android:name=".apps.LookService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver
             android:name=".reset.NewDayReceiver"
             android:exported="false" />
@@ -236,6 +241,16 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service" />
+        </service>
+        <!-- Off until the installer or a person allows it. Android binds it, nobody else can. -->
+        <service
+            android:name=".notices.NoticeListener"
+            android:exported="true"
+            android:label="@string/notice_listener"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
         <service
             android:name=".classroom.InternetBlockService"

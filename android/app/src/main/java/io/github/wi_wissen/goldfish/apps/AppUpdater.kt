@@ -67,7 +67,29 @@ class AppUpdater(
         if (!immediately) delay(random.nextLong(MAX_WAIT_MS))
         awaitNetwork()
         run()
+        // Right after the setup or a start the network still changes, and a download of just then breaks off.
+        for (pause in AGAIN_MS) {
+            if (unreached().isEmpty()) return
+            delay(pause)
+            val again = unreached() // somebody may have searched meanwhile
+            if (again.isEmpty()) return
+            awaitNetwork()
+            repeating = true
+            try {
+                search(again)
+            } finally {
+                repeating = false
+            }
+        }
     }
+
+    private fun unreached(): Set<String> = progress.value.results.filterValues { it == AppResult.NO_CONNECTION }.keys
+
+    /** The last search is over and has reached something. One address that never answers must not make it count for nothing. */
+    val hasReached: Boolean get() = progress.value.run { !running && results.values.any { it != AppResult.NO_CONNECTION } }
+
+    /** Only some apps are searched for again. */
+    @Volatile private var repeating = false
 
     /** The internet, or a cache or server in the school: with one of them the apps come without the internet too. */
     private suspend fun awaitNetwork() {
@@ -77,17 +99,25 @@ class AppUpdater(
         }
     }
 
-    /** Checks everything now. Does nothing while a check is already running. */
-    suspend fun run() {
-        if (!single.tryLock()) return
+    /** Checks everything now. Does nothing while such a check is already running. */
+    suspend fun run() = search(null)
+
+    /** [only] these, null: everything. */
+    private suspend fun search(only: Set<String>?) {
+        if (!single.tryLock()) {
+            if (only != null || !repeating) return
+            single.lock()
+        }
         try {
             val settings = settings() ?: return
-            progress.value = UpdateState(running = true)
+            progress.update { UpdateState(running = true, if (only == null) emptyMap() else it.results) }
             cache.listFiles { file -> file.name.endsWith(".apk") }?.forEach(File::delete)
             school?.prepare()
-            settings.android.apps.forEach { app -> guarded(app.packageName) { update(app) } }
+            settings.android.apps.filter { only == null || it.packageName in only }.forEach { app -> guarded(app.packageName) { update(app) } }
             // Last, because Android ends this app when it is replaced.
-            guarded(ownPackage) { updateSelf(channel() ?: if (settings.device.updates == "testing") "testing" else "stable") }
+            if (only == null || ownPackage in only) {
+                guarded(ownPackage) { updateSelf(channel() ?: if (settings.device.updates == "testing") "testing" else "stable") }
+            }
         } finally {
             progress.update { it.copy(running = false) }
             single.unlock()
@@ -118,7 +148,8 @@ class AppUpdater(
         AppResult.REFUSED
     } catch (e: HttpStatusException) {
         if (e.status == 404 || e.status == 410) AppResult.NOT_FOUND else AppResult.NO_CONNECTION
-    } catch (_: IOException) {
+    } catch (e: IOException) {
+        Log.w("Guppy", "no connection: ${e.javaClass.simpleName}") // not the message, it may name the address
         AppResult.NO_CONNECTION
     } catch (e: RuntimeException) {
         Log.w("Guppy", "update failed: ${e.javaClass.simpleName}")
@@ -277,5 +308,8 @@ class AppUpdater(
 
         /** Without internet for this long: is there a cache? */
         const val SCHOOL_AFTER_MS = 60_000L
+
+        /** The pauses after a start at which something could not be reached. */
+        private val AGAIN_MS = listOf(15_000L, 60_000L, 5 * 60_000L, 15 * 60_000L)
     }
 }

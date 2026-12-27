@@ -32,14 +32,25 @@ Do this **before** the key is stored in step 3: GitHub creates a missing environ
 2. Settings → Rules → Rulesets: a tag ruleset for `v*` that lets only you create, move and delete tags.
 3. `scripts/create-signing-key.sh --upload ~/guppy-key` (needs `gh auth login`) stores the key as secrets of
    both environments: `GUPPY_KEYSTORE_BASE64` and `GUPPY_KEYSTORE_PASSWORD`.
-4. Settings → Pages → Source: GitHub Actions. The website is published with the next change on `main`; until
-   then the workflow only builds it. A custom domain goes there too.
+4. Settings → Pages → Source: GitHub Actions, custom domain `guppy.wi7.net`. The website is published with the next change of
+   `web/` on `main`, or by hand: Actions → Website → Run workflow.
+5. On the same page, **"Enforce HTTPS" has to be on.** GitHub offers it once it has a certificate for the domain, up to 24 hours
+   later. Without it, somebody who opens the page with `http://` can neither connect a tablet nor make a QR code.
+
+The address stands in `guppyUpdateBase` in `android/gradle.properties`: there the tablets look for updates of Guppy. The cache of
+the school server has to know the same one (`GUPPY_UPDATES` in goldfish-os).
 
 ## Once: Google's developer verification
 
 Before the first stable release, register package name and fingerprint with Google. From 2027 on, Android refuses the
 installation of apps that nobody has registered, in more and more countries. Steps, costs and what is still open:
 [PLAY-PROTECT.md](PLAY-PROTECT.md#android-developer-verification).
+
+## Once: the school server's cache
+
+Before the first release, and again before every change of the update address, the maintainer takes over the matching change in `goldfish-os`
+(draft [wi-wissen/goldfish-os#8](https://github.com/wi-wissen/goldfish-os/pull/8) for the first one). Its cache keeps updates of Guppy only for the
+address it knows. With another one tablets still update, but each one loads from the internet by itself.
 
 ## A release
 

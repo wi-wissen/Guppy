@@ -80,6 +80,7 @@ bridge()
 shell("logcat -b events -c")
 
 say("The website")
+check("it opens by itself, as the only thing", until(lambda: on_top(WINDOW), 30), shell("dumpsys activity activities | grep ResumedActivity"))
 shell("input keyevent KEYCODE_HOME")
 time.sleep(2)
 names = said()

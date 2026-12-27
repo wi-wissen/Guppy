@@ -178,6 +178,12 @@ public data class HomeLayout(
                 is HomeEntry.Folder -> it.items
             }
         }
+
+    /** What a tablet with these [packages] and [bookmarks] leaves out. */
+    public fun missing(packages: Set<String>, bookmarks: List<String>): List<String> {
+        val here = packages + bookmarks.map(WebAddress::key)
+        return items.filter { WebAddress.key(it) !in here }
+    }
 }
 
 public sealed interface HomeEntry {
@@ -196,9 +202,11 @@ public data class AndroidApp(
     val signer: String?,
     /** What Android hands to the app as its managed settings: Boolean, Int, String or List<String>. */
     val settings: Map<String, Any> = emptyMap(),
+    /** Pupils see what this app notifies about. */
+    val notifications: Boolean = false,
 ) {
     /** Only the names of the settings: their values may be private to the school. */
-    override fun toString(): String = "AndroidApp($packageName, $source, $signer, settings=${settings.keys})"
+    override fun toString(): String = "AndroidApp($packageName, $source, $signer, settings=${settings.keys}, notifications=$notifications)"
 }
 
 public sealed interface AppSource {

@@ -89,6 +89,13 @@ class ModelsTest {
             ),
             home.items,
         )
+        assertEquals(
+            listOf("https://mathe.example.org", "de.rwth_aachen.phyphox", "org.kiwix.kiwixmobile"),
+            home.missing(
+                setOf("com.android.chrome", "org.localsend.localsend_app", "org.geogebra.android"),
+                listOf("https://anton.app", "https://lernsax.example.org/start?school=1"),
+            ),
+        )
         assertEquals(listOf("Klassenarbeit", "Lesezeit", "Nur Übungsseiten"), config.appSets.map { it.name })
         assertEquals("websites alone are a list too", listOf("https://anton.app/", "https://mathe.example.org"), config.appSets.last().items)
         assertEquals(false, valid<AndroidConfig>("android-home-only.json").home?.allApps)
@@ -121,7 +128,7 @@ class ModelsTest {
         assertEquals(
             listOf(
                 AndroidApp("org.localsend.localsend_app", AppSource.FDroid, null),
-                AndroidApp("org.example.app", AppSource.Https("https://downloads.example.org:8443/app.apk?v=1"), signer),
+                AndroidApp("org.example.app", AppSource.Https("https://downloads.example.org:8443/app.apk?v=1"), signer, notifications = true),
                 AndroidApp("org.example.School", AppSource.SchoolServer, signer),
             ),
             config.apps,

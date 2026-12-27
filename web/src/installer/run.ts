@@ -5,10 +5,12 @@
  */
 import type { ConfigFileName } from "../config/checks";
 import {
-  allOutput, APP, type AppProblem, isAccountDump, parseAccounts, parseBroadcast, parseInstall, parseOwners,
-  parsePolicyDump, parseSetOwner, parseStatus, parseUsers, type Owner, type SetupStatus,
+  allOutput, APP, isAccountDump, parseAccounts, parseBroadcast, parseInstall, parseSetOwner, parseStatus, parseUsers,
+  type SetupStatus,
 } from "../tablet/parse";
-import { ConnectionError, type Tablet } from "../tablet/tablet";
+import type { Tablet } from "../tablet/tablet";
+import { failureOf, StepFailure } from "./failure";
+import { grantCommand, ownersOf, RIGHTS, SETUP } from "./rights";
 
 export const STEPS = ["check", "install", "owner", "rights", "config", "finish"] as const;
 export type StepName = (typeof STEPS)[number];
@@ -17,37 +19,9 @@ export type StepState = "waiting" | "running" | "done" | "failed";
 export const MIN_SDK = 30;
 const PROTOCOL = 1;
 const REMOTE_APK = "/data/local/tmp/guppy.apk";
-const SETUP = `content://${APP}.setup`;
 const LONG = 5 * 60_000;
 const ACCOUNT_TRIES = 10;
 const ACCOUNT_PAUSE = 3_000;
-
-export type FailureCode =
-  // the connection
-  | "disconnected" | "timeout" | "connection" | "otherTablet"
-  // check
-  | "oldAndroid" | "accounts" | "users" | "hasOwner" | "unreadable"
-  // install
-  | "installSignature" | "installDowngrade" | "installStorage" | "installBlocked" | "installDamaged" | "installOther"
-  // owner
-  | "ownerProvisioned" | "ownerPermission" | "ownerOther"
-  // rights, config, finish
-  | "rights" | "noAnswer" | "protocol" | "refusedFiles" | "leftoverFiles" | "notStored" | "alreadyFinished" | "refused"
-  | "internal";
-
-export class StepFailure extends Error {
-  readonly code: FailureCode;
-  /** Text of the tablet for a report. Never holds account names or anything of the configuration. */
-  readonly output: string;
-  /** What the app says about the files. */
-  readonly problems: AppProblem[];
-  constructor(code: FailureCode, output = "", problems: AppProblem[] = []) {
-    super(code);
-    this.code = code;
-    this.output = output.slice(0, 2000);
-    this.problems = problems;
-  }
-}
 
 export interface SetupInput {
   apk: Uint8Array;
@@ -127,7 +101,7 @@ export class SetupRun {
       const accounts = allOutput(await this.#tablet.shell(["dumpsys", "account"]));
       if (!isAccountDump(accounts)) throw new StepFailure("unreadable", "dumpsys account");
       const users = allOutput(await this.#tablet.shell(["pm", "list", "users"]));
-      const owners = await this.#owners();
+      const owners = await ownersOf(this.#tablet);
       if (owners.some((owner) => owner.packageName !== APP)) {
         throw new StepFailure("hasOwner", owners.map((owner) => owner.packageName).join("\n"));
       }
@@ -157,7 +131,7 @@ export class SetupRun {
     },
 
     owner: async () => {
-      if ((await this.#owners()).some((owner) => owner.deviceOwner && owner.packageName === APP)) return;
+      if ((await ownersOf(this.#tablet)).some((owner) => owner.deviceOwner && owner.packageName === APP)) return;
       const setOwner = () => this.#tablet.shell(["dpm", "set-device-owner", `${APP}/.admin.AdminReceiver`]);
       let result = await setOwner();
       // Right after a start Android 16 says there are accounts although there are none, until it has
@@ -177,11 +151,8 @@ export class SetupRun {
 
     rights: async () => {
       const outputs: string[] = [];
-      for (const command of [
-        ["cmd", "appops", "set", APP, "PROJECT_MEDIA", "allow"],
-        ["cmd", "appops", "set", APP, "MANAGE_EXTERNAL_STORAGE", "allow"],
-        ["pm", "grant", APP, "android.permission.WRITE_SECURE_SETTINGS"],
-      ]) outputs.push(allOutput(await this.#tablet.shell(command)));
+      // Without the access to notifications the setup goes on: the app itself says at the finish what is still missing.
+      for (const right of RIGHTS) outputs.push(allOutput(await this.#tablet.shell(grantCommand(right))));
       const status = await this.#status();
       this.version = status.versionName;
       const missing = Object.entries({
@@ -220,11 +191,6 @@ export class SetupRun {
     },
   };
 
-  async #owners(): Promise<Owner[]> {
-    const owners = parseOwners(allOutput(await this.#tablet.shell(["dpm", "list-owners"])));
-    return owners ?? parsePolicyDump(allOutput(await this.#tablet.shell(["dumpsys", "device_policy"])));
-  }
-
   async #status(): Promise<SetupStatus> {
     const output = allOutput(await this.#tablet.shell(["content", "read", "--uri", `${SETUP}/status`]));
     const status = parseStatus(output);
@@ -233,13 +199,4 @@ export class SetupRun {
     if (status.finished) throw new StepFailure("alreadyFinished");
     return status;
   }
-}
-
-/** The failure behind whatever was thrown. */
-export function failureOf(error: unknown): StepFailure {
-  if (error instanceof StepFailure) return error;
-  if (error instanceof ConnectionError) {
-    return new StepFailure(error.problem === "disconnected" || error.problem === "timeout" ? error.problem : "connection");
-  }
-  return new StepFailure("internal", error instanceof Error ? error.name : "");
 }

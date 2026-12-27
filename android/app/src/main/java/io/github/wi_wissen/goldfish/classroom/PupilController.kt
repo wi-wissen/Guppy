@@ -285,15 +285,15 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             val settings = graph.config.settings() ?: return Restriction.NONE
             if (wanted.isEmpty) {
                 graph.kiosk.endTemporary()
+                graph.showHome()
             } else {
                 try {
-                    graph.kiosk.startTemporary(TeacherKiosk.entries(settings, wanted), minutes, wanted.set, wanted.home)
+                    graph.startKiosk(TeacherKiosk.entries(settings, wanted), minutes, wanted.set, wanted.home)
                 } catch (_: IllegalArgumentException) {
                     // Nothing of it is here (any more). What was in force before stays.
                     return TeacherKiosk.inForce(settings, graph.kiosk.screen.value, graph.catalog::isInstalled)
                 }
             }
-            graph.showHome()
             return TeacherKiosk.inForce(settings, graph.kiosk.screen.value, graph.catalog::isInstalled)
         }
 

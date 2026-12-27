@@ -5,6 +5,7 @@ import AdviceBox from "../components/install/AdviceBox.vue";
 import DeviceCard from "../components/install/DeviceCard.vue";
 import FilesCard, { type LoadedRow } from "../components/install/FilesCard.vue";
 import InventoryCard from "../components/install/InventoryCard.vue";
+import RightsPanel from "../components/install/RightsPanel.vue";
 import StepList, { type StepRows } from "../components/install/StepList.vue";
 import LayoutCard from "../components/layout/LayoutCard.vue";
 import SiteFooter from "../components/SiteFooter.vue";
@@ -18,7 +19,9 @@ import {
 import { demoApk, demoConnector, demoFiles, type Scenario, SCENARIOS } from "../installer/demo";
 import { addEntry, type InventoryEntry, nextNumber } from "../installer/inventory";
 import { type Channel, loadApk, loadReleases, looksLikeApk, type Releases } from "../installer/release";
-import { SetupRun, StepFailure, type StepEvent, STEPS } from "../installer/run";
+import { StepFailure } from "../installer/failure";
+import { addRights, type Right, setUpTablet } from "../installer/rights";
+import { SetupRun, type StepEvent, STEPS } from "../installer/run";
 import { type ConnectPhase, ConnectionError, type ConnectionProblem, type Tablet, type TabletConnector } from "../tablet/tablet";
 
 const MISSING = ["files", "device", "app", "tablet"] as const;
@@ -35,7 +38,7 @@ interface Loaded {
 
 export default defineComponent({
   name: "InstallPage",
-  components: { AdviceBox, AppIcon, DeviceCard, FilesCard, InventoryCard, LayoutCard, SiteFooter, SiteHeader, StepList },
+  components: { AdviceBox, AppIcon, DeviceCard, FilesCard, InventoryCard, LayoutCard, RightsPanel, SiteFooter, SiteHeader, StepList },
   data: () => ({
     scenarios: SCENARIOS,
     demo: new URLSearchParams(location.search).has("demo"),
@@ -62,6 +65,11 @@ export default defineComponent({
     phase: null as ConnectPhase | null,
     connectionProblem: null as ConnectionProblem | null,
     tablet: null as Tablet | null,
+
+    /** The missing rights of a connected tablet that is set up already. Null: a tablet for a setup. */
+    toAdd: null as Right[] | null,
+    /** The model of the tablet whose rights were just added. */
+    rightsDone: "",
 
     run: null as SetupRun | null,
     steps: allWaiting(),
@@ -150,6 +158,8 @@ export default defineComponent({
       const t = this.$t.install;
       if (this.connecting) return this.phase ? t.phases[this.phase] : "";
       if (this.running) return "";
+      if (this.rightsDone) return `${this.$t.rights.done(this.rightsDone)} ${this.$t.rights.doneText}`;
+      if (this.toAdd && !this.failure) return this.toAdd.length ? this.$t.rights.found : this.$t.rights.complete;
       if (this.doneAs) return `${this.doneTitle} ${this.doneText}`;
       return this.tablet && !this.failure ? `${t.connected}: ${this.tablet.info.model}` : "";
     },
@@ -193,7 +203,7 @@ export default defineComponent({
       await this.$nextTick();
       if (document.activeElement !== document.body) return;
       const buttons = (this.$refs.actions as HTMLElement).querySelectorAll<HTMLButtonElement>("button:enabled");
-      buttons[0]?.focus({ preventScroll: true });
+      (this.toAdd ? document.querySelector<HTMLElement>("[data-testid=add-rights]") : buttons[0])?.focus({ preventScroll: true });
     },
 
     // --- Files
@@ -263,9 +273,14 @@ export default defineComponent({
       const stop = new AbortController();
       this.connecting = markRaw(stop);
       this.connectionProblem = null;
+      this.rightsDone = "";
       try {
         const tablet = await (await this.usb()).connect((phase) => (this.phase = phase), stop.signal);
-        if (tablet) this.connected(tablet);
+        if (tablet) {
+          // A setup that was interrupted goes on. What cannot be read here shows up in the first step.
+          this.toAdd = this.run ? null : await setUpTablet(tablet).catch(() => null);
+          this.connected(tablet);
+        }
       } catch (error) {
         this.connectionProblem = error instanceof ConnectionError ? error.problem : "protocol";
       } finally {
@@ -283,7 +298,7 @@ export default defineComponent({
     connected(tablet: Tablet): void {
       this.tablet = markRaw(tablet);
       void tablet.disconnected.then(() => {
-        if (this.tablet === tablet) this.tablet = null;
+        if (this.tablet === tablet) this.tablet = this.toAdd = null;
       });
       if (!this.run) return;
       if (this.run.reconnect(tablet)) void this.setUp();
@@ -292,6 +307,7 @@ export default defineComponent({
     async disconnect(): Promise<void> {
       const tablet = this.tablet;
       this.tablet = null;
+      this.toAdd = null;
       this.forgetRun();
       await tablet?.close();
     },
@@ -324,6 +340,21 @@ export default defineComponent({
       } finally {
         this.running = false;
       }
+    },
+    async completeRights(): Promise<void> {
+      const tablet = this.tablet;
+      if (this.running || !tablet) return;
+      this.running = true;
+      this.failure = null;
+      const failure = await (this.demo ? addRights(tablet, this.demoDelay * 4) : addRights(tablet));
+      this.running = false;
+      if (failure) {
+        this.failure = markRaw(failure);
+        return;
+      }
+      this.rightsDone = tablet.info.model;
+      this.tablet = this.toAdd = null;
+      void tablet.close();
     },
     onStep(event: StepEvent): void {
       this.steps[event.step] = { state: event.state, progress: event.progress };
@@ -382,7 +413,7 @@ export default defineComponent({
         <AppIcon name="science" />
         <p class="grow basis-60"><strong>{{ $t.install.demoOn }}</strong><br>{{ $t.install.demoText }}</p>
         <label class="flex flex-wrap items-center gap-2 text-sm font-semibold">{{ $t.install.demoScenario }}
-          <select v-model="scenario" class="min-h-12 max-w-full rounded-lg border border-outline bg-surface-low px-3 text-base font-normal text-on-surface" :disabled="running || connecting !== null" @change="changeScenario">
+          <select v-model="scenario" class="min-h-12 w-full max-w-72 rounded-lg border border-outline bg-surface-low px-3 text-base font-normal text-on-surface" :disabled="running || connecting !== null" @change="changeScenario">
             <option v-for="it in scenarios" :key="it" :value="it">{{ $t.install.scenarios[it] }}</option>
           </select>
         </label>
@@ -448,7 +479,12 @@ export default defineComponent({
             <button v-if="!running" type="button" class="btn min-h-12 px-4 text-primary hover:bg-surface-high" @click="disconnect">{{ $t.install.otherTablet }}</button>
           </div>
 
-          <StepList :rows="steps" />
+          <div v-if="rightsDone" class="mb-4 rounded-2xl bg-success-container p-4 text-on-success-container" data-testid="rights-done">
+            <p class="flex items-center gap-2 text-lg font-semibold"><AppIcon name="check_circle" />{{ $t.rights.done(rightsDone) }}</p>
+            <p>{{ $t.rights.doneText }}</p>
+          </div>
+          <RightsPanel v-if="toAdd" :missing="toAdd" :running="running" @add="completeRights" />
+          <StepList v-else :rows="steps" />
 
           <AdviceBox
             v-if="failure" class="mt-4" :advice="$t.install.failures[failure.code]" :problems="failure.problems" :report="failure.output"
@@ -457,7 +493,7 @@ export default defineComponent({
           <AdviceBox v-if="connectionProblem" class="mt-4" :advice="$t.install.connection[connectionProblem]" data-testid="connection-problem" />
 
           <p class="sr-only" role="status" data-testid="message">{{ message }}</p>
-          <div ref="actions" class="mt-5 flex flex-wrap items-center gap-3">
+          <div v-show="!toAdd" ref="actions" class="mt-5 flex flex-wrap items-center gap-3">
             <button v-if="doneAs" type="button" class="btn-filled" data-testid="next" @click="next">{{ $t.install.next(nextName) }}<AppIcon name="arrow_forward" /></button>
             <template v-else-if="connecting">
               <p class="flex grow items-center gap-3"><AppIcon :name="phase === 'approval' ? 'touch_app' : 'usb'" class="text-primary" />{{ phase ? $t.install.phases[phase] : "" }}</p>
@@ -473,7 +509,7 @@ export default defineComponent({
               </button>
             </template>
           </div>
-          <p v-if="!locked && !connecting && missing.length" class="mt-3 text-sm text-on-surface-variant" data-testid="missing">
+          <p v-if="!locked && !connecting && !toAdd && missing.length" class="mt-3 text-sm text-on-surface-variant" data-testid="missing">
             {{ $t.install.notReady }} {{ missing.map((it) => $t.install.missing[it]).join(", ") }}
           </p>
         </section>

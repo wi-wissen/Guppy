@@ -1,6 +1,8 @@
 import type { Category } from "../layout/catalog";
 import type { SortedFiles } from "../config/package";
-import type { FailureCode, StepName } from "../installer/run";
+import type { Right } from "../installer/rights";
+import type { StepName } from "../installer/run";
+import type { FailureCode } from "../installer/failure";
 import type { ConnectionProblem } from "../tablet/tablet";
 
 /** The cause of a problem and what to do about it. */
@@ -108,7 +110,7 @@ const en = {
     demoText: "Nothing here is real. No tablet is needed and none is changed.",
     demoEnd: "End the demo",
     demoScenario: "What happens",
-    scenarios: { ok: "Everything works", account: "A Google account is left", cable: "The cable is pulled out", switch: "A switch is left for a person" },
+    scenarios: { ok: "Everything works", account: "A Google account is left", cable: "The cable is pulled out", switch: "A switch is left for a person", rights: "Set up by QR code" },
     prepare: "Prepare the tablet",
     prepareSteps: [
       "Reset the tablet: Settings → System → Reset options. The setup erases everything on it anyway.",
@@ -184,9 +186,9 @@ const en = {
     done: (name: string) => `${name} is set up.`,
     almostDone: (name: string) => `${name}: go on at the tablet.`,
     almostDoneText: (switches: string[]) => `Not finished yet: the tablet resets itself and then shows the page “Almost done”. Turn on there: ${switches.join(", ")}. Until then the tablet cannot be used. You can unplug the cable.`,
-    switches: { remote_control: "remote control" },
+    switches: { remote_control: "remote control", notifications: "notifications" },
     someSwitch: "a switch",
-    doneText: "The tablet resets itself now and then shows the start screen. You can unplug the cable.",
+    doneText: "The tablet resets itself now and then shows the start screen. After that it loads the apps of the list by itself, which takes some minutes. You can unplug the cable.",
     next: (name: string) => `Next tablet: ${name}`,
     report: "Answer of the tablet",
     inventory: "List of devices",
@@ -199,6 +201,33 @@ const en = {
     bookmarks: "How do bookmarks open on the tablet?",
     manyTablets: "Many new tablets at once?",
     steps, failures, connection,
+  },
+  rights: {
+    found: "This tablet is set up already. Rights are missing.",
+    complete: "This tablet is set up already and has all rights.",
+    text: "Only missing rights are added here. Apps, configuration and name stay as they are.",
+    names: {
+      PROJECT_MEDIA: "Screen picture for the classroom",
+      MANAGE_EXTERNAL_STORAGE: "Access to all files, for the reset",
+      WRITE_SECURE_SETTINGS: "Android's settings, for the dark design",
+      NOTIFICATIONS: "Notifications of allowed apps",
+    } as Record<Right, string>,
+    there: "there",
+    missing: "missing",
+    restart: "At the end the tablet restarts and closes USB debugging again. Like every restart, this empties a pupil tablet.",
+    add: "Add missing rights",
+    close: "Restart and close USB",
+    running: "Up to 20 seconds …",
+    done: (model: string) => `${model} has all rights.`,
+    doneText: "The tablet restarts now and closes USB debugging again. You can unplug the cable.",
+    howTitle: "Add the dark design",
+    howLead: "After a setup with a QR code there is no dark design. It can be added over USB, without a new setup:",
+    how: [
+      "On the tablet, open “Device setup” and turn on “Allow USB debugging”. If “Only certain apps” is on, turn it off there first.",
+      "Connect the cable, open the page “Set up a tablet” and click “Connect tablet”.",
+      "Tap “Allow” on the tablet, without the tick at “Always allow from this computer”.",
+      "Click “Add missing rights”. The tablet restarts.",
+    ],
   },
   layout: {
     pageTitle: "Arrange the start screen",
@@ -273,7 +302,6 @@ const en = {
     allAppsNeeds: "Can be switched off once something is on the start screen.",
     kiosk: "Only certain apps",
     kioskHint: "When this is on, the tablets always show only what is ticked here. One app or website is enough. A teacher can do the same for a lesson with an app set.",
-    kioskFiles: "Without “My files” the apps cannot open or save files.",
     kioskOn: "Allow only these apps",
     kioskNoBookmark: "No bookmark of the school",
     kioskInBrowser: "Opens in a window of its own here, not in the browser",
@@ -281,6 +309,8 @@ const en = {
     kioskEmpty: "None of these is a bookmark of the school, so nothing could be opened. Load desktop.json as well, or tick something else.",
     filesHintInList: "Files can be looked at there",
     websiteHint: "A website opens in a window of its own. The normal browser stays closed, unless it is ticked itself.",
+    notifications: "Notifications",
+    notificationsHint: "Pupils see and hear only the notifications of apps with a tick. From Android 13 on, an app without it cannot notify at all, not even with an alarm of its own. The clock keeps its alarm.",
     sets: "App sets for lessons",
     setsHint: "Teachers switch such a set on from the classroom, for example for a test.",
     newSet: "New app set",
@@ -304,7 +334,7 @@ const en = {
   qr: {
     title: "Set up with a QR code",
     lead: "One QR code sets up all tablets of a room without a cable. The configuration stays in this browser tab.",
-    limits: "For screen pictures and remote control in the classroom, someone turns on one switch on every tablet, once. Guppy leads there, and the tablet cannot be used before.",
+    limits: "For screen pictures and remote control in the classroom and for notifications, someone turns on two switches on every tablet, once. Guppy leads there, and the tablet cannot be used before.",
     playProtect: "Google may block the installation until Guppy is on its list of approved device managers.",
     noRelease: "The QR code needs a released version of Guppy. There is none yet.",
     room: "Room and role",
@@ -326,7 +356,8 @@ const en = {
       "Tap the same place on the first screen six times until the camera opens.",
       "Scan the QR code. The tablet connects to the Wi-Fi and loads Guppy.",
       "Enter setup code and number.",
-      "The page “Almost done” appears. Tap “Open setting”, choose “Guppy: remote control”, turn on the switch and tap “Allow”. Then the start screen appears.",
+      "The page “Almost done” appears. Tap “Open setting”, choose “Guppy: remote control”, turn on the switch and tap “Allow”.",
+      "Tap “Open setting” once more, turn on “Allow notification access” and tap “Allow”. Then the start screen appears.",
     ],
   },
   websites: {
