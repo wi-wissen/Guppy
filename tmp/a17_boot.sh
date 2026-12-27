@@ -23,3 +23,4 @@ sh_ "logcat -d -b all -v time" | grep -E "Watchdog|WATCHDOG|FATAL EXCEPTION IN S
 sh_ "ls -t /data/tombstones | grep -v pb | head -3"; sh_ 'f=$(ls -t /data/tombstones/* | grep -v pb | head -1); [ -n "$f" ] && head -45 "$f"' | cut -c1-200
 grep -iE "error|fatal" /tmp/emu.log | sort | uniq -c | head
 grep -iE "feature|dma" /tmp/emu.log | head -5
+[ "$deaths" = 0 ]
