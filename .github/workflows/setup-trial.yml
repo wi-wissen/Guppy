@@ -17,8 +17,9 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        api: [36, 30]
+        api: [36, 34]
     env:
+      ONLY: restricted
       API: ${{ matrix.api }}
       OUT: ${{ github.workspace }}/out
     steps:

@@ -127,15 +127,18 @@ def by_hand(name):
     say("state          ", do("state"), "| taps", taps)
 
 
-by_hand("installed over ADB")
-say("pictures       ", do("pictures"))
+ONLY = os.environ.get("ONLY")
+if not ONLY:
+    by_hand("installed over ADB")
+    say("pictures       ", do("pictures"))
 if API not in ("30", "31", "32"):
     # Android 13 and later: an app from a file is held back. What about one that Android's assistant installed?
     sh("rm -f /data/local/tmp/t.apk"); adb("push", sys.argv[1], "/data/local/tmp/t.apk")
-    for name, options in (("as a file from the browser", "--package-source 4"),
-                          ("as by Android's assistant", "-i com.android.managedprovisioning --package-source 0")):
+    for name, options in (("as by Android's assistant", "-i com.android.managedprovisioning --package-source 0"),
+                          ("as a file from the browser", "--package-source 4")):
         say("install        ", sh(f"pm install -r {options} /data/local/tmp/t.apk", wait=90)[-300:])
         by_hand(name)
+if ONLY: sys.exit()
 
 taps = 0
 say("\n== Wireless debugging on, by the device owner")
