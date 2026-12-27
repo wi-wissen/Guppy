@@ -624,11 +624,14 @@ class AppGraph(
     private fun rememberApp() {
         if (kiosk.screen.value.held) return
         // Half a second at most, and never on the main thread: the teacher's commands have threads of their own.
+        val since = SystemClock.elapsedRealtime()
         appBefore = GuppyAccessibilityService.instance.value?.let { runBlocking { it.appInFront() } }
+        Log.i("Guppy", "BACK remembered $appBefore after ${SystemClock.elapsedRealtime() - since} ms, service ${GuppyAccessibilityService.instance.value != null}")
     }
 
     /** Called by the home screen as soon as nothing holds the pupil there any more. */
     fun returnToApp() {
+        Log.i("Guppy", "BACK return to $appBefore")
         val app = appBefore ?: return
         appBefore = null
         if (app != context.packageName) catalog.open(app)
