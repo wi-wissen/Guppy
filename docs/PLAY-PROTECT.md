@@ -87,6 +87,10 @@ every app that Guppy installs from F-Droid or a fixed address**. As of 27 Decemb
   is **January 2027**, first with the same seven stores, then "to all countries to cover all installation sources … over
   several months" **[G]** ([Google's blog, 19 November 2026](https://developer.android.com/blog/posts/android-developer-verification-2027)).
   No date for Germany or for apps outside the stores is named.
+- **Which tablets:** every *certified* device from Android 8 on, so all tablets with Google Play that Guppy supports. The check
+  comes with the Google Play services, not only with new versions of Android **[G]**. **Uncertified devices are outside the check**
+  **[G]**: tablets without Google's apps, such as newer ones from Huawei or with a free system. Nothing in this section
+  concerns them.
 - **Without registration** an app can then be installed *and updated* only over ADB or after the "advanced flow", which
   a person starts in the developer options and which takes a restart and 24 hours **[G]**
   ([questions and answers](https://developer.android.com/developer-verification/guides/faq)). Neither suits a room of tablets.
@@ -107,6 +111,9 @@ ADB, but not that the installer is the device owner. The same class does know de
 decides whether an installation needs a question. The only exceptions in this part of the code are for updates of the
 verifier itself.
 
+This is the interface from Android 16 QPR2 on. On older versions the check has to work in another way, inside the Google Play
+services; that code is closed too **[?]**.
+
 So the decision lies with Google's app `com.google.android.verifier`. It could find out by itself whether the
 tablet is managed. Whether it does, and whether it then accepts any device owner or only approved ones, is not known **[?]**.
 
@@ -125,16 +132,21 @@ found is from another member, not from Google: do not count on the exemption, re
 
 Plan as if there were no exemption. **Only the maintainer can do this, before the first stable release:**
 
-1. Create an account in the [Android Developer Console](https://developer.android.com/developer-verification/guides) for
-   *full distribution*. It costs 25 US dollars and the identity is verified, for an organisation also with a D-U-N-S number, which
-   can take up to 28 days **[G]**.
-   The free account for students and hobbyists reaches 50 devices, each of which has to be authorised: too few
-   for schools **[G]**.
-2. Register the package name `io.github.wi_wissen.goldfish` with the fingerprint from `android/signer.sha256`, the
-   file that is made together with the key. The key must be the
-   final one ([RELEASING.md](RELEASING.md)).
+1. Use the **existing Google Play developer account**. Google asks everybody who has one to manage apps outside the Play Store there
+   as well; a second account in the Android Developer Console is not needed **[G]**
+   ([overview](https://developer.android.com/developer-verification/guides)). If the identity in the account is already verified,
+   that part is done **[G]**. Guppy does not have to be published in the Play Store for it.
+2. Once the final key exists ([RELEASING.md](RELEASING.md)): in the Play Console open the page **Android developer
+   verification**, click **Register package name**, enter `io.github.wi_wissen.goldfish`, click **Add key** and enter the SHA-256
+   fingerprint from `android/signer.sha256` **[G]**
+   ([steps](https://developer.android.com/developer-verification/guides/open-source-app-registration)). Google may ask for proof that the
+   key is ours: an APK signed with it that contains a given text in the file `adi-registration.properties` **[G]**. The page then shows "Registered".
 3. Add the question to the request above: *does an open-source DPC that installs apps with `PackageInstaller` as device owner
    count as exempt?*
+
+An open-source project may do this: Google's guide for apps in open-source repositories names the Play Console account expressly **[G]**.
+The app is then linked to the person or organisation behind the account. Whoever builds Guppy themselves with
+another key needs another package name or an own registration **[?]**.
 
 ## What the apps of the schools need
 
