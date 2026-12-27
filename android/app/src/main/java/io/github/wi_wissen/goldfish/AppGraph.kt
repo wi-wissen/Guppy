@@ -274,6 +274,7 @@ class AppGraph(
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome() // covers everything, then there is time for the last files
             files.leave()
+            forgetBefore()
             forgetNotices()
             look.forget()
             resetAids()
@@ -659,24 +660,41 @@ class AppGraph(
         if (locked) showHome()
     }
 
-    private var appBefore: String? = null
+    private class Before(val app: String?, val window: ActivityManager.AppTask?, val at: Long)
 
-    /** The windows of websites belong to this app, so its name alone would not lead back to them. */
-    private var windowBefore: ActivityManager.AppTask? = null
+    /** What was in front when something began to hold the pupil. */
+    private var before: Before? = null
 
     private fun rememberApp() {
         if (kiosk.screen.value.held) return
+        val at = SystemClock.elapsedRealtime()
+        // The windows of websites belong to this app, so its name alone would not lead back to them.
+        val window = windows.inFront()
         // Half a second at most, and never on the main thread: the teacher's commands have threads of their own.
-        appBefore = GuppyAccessibilityService.instance.value?.let { runBlocking { it.appInFront() } }
-        windowBefore = if (appBefore == context.packageName) windows.inFront() else null
+        val app = GuppyAccessibilityService.instance.value?.let { runBlocking { it.appInFront() } }
+        before = Before(app?.takeIf(::mayReturn), window, at)
     }
 
     /** Called by the home screen as soon as nothing holds the pupil there any more. */
     fun returnToApp() {
-        val app = appBefore ?: return
-        appBefore = null
-        if (app != context.packageName) catalog.open(app) else windowBefore?.let { runCatching(it::moveToFront) }
-        windowBefore = null
+        val then = before ?: return
+        before = null
+        val app = then.app ?: GuppyAccessibilityService.instance.value?.lastPages?.inFrontAt(then.at, ::mayReturn)
+        when {
+            app == null -> Unit
+            app == context.packageName -> then.window?.let { runCatching(it::moveToFront) }
+            mayReturn(app) -> catalog.open(app)
+        }
+    }
+
+    /** Not a keyboard or a dialog of Android, nor an app that has been hidden or taken off the list meanwhile. */
+    private fun mayReturn(app: String): Boolean =
+        app == context.packageName || catalog.isOffered(app) && kiosk.screen.value.kiosk?.contains(app) != false
+
+    /** A reset has emptied everything: nobody goes back to what was open before. */
+    private fun forgetBefore() {
+        before = null
+        GuppyAccessibilityService.instance.value?.lastPages?.forget()
     }
 
     /** The teacher's screen covers this one, or no longer. */

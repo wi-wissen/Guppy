@@ -59,6 +59,7 @@ class GuppyAccessibilityService : AccessibilityService() {
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         rememberApp(event)
+        rememberPage(event)
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) cameForward(event.packageName?.toString())
         val guard = graph.settingsGuard
         if (!guard.isClosed) return
@@ -77,6 +78,15 @@ class GuppyAccessibilityService : AccessibilityService() {
     private fun rememberApp(event: AccessibilityEvent) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         newest[event.displayId] = event.packageName?.toString() ?: return
+    }
+
+    /** On the tablet's own screen. Before Android 13 nobody says which screen it was. */
+    val lastPages by lazy { LastPages(packageName, SystemClock::elapsedRealtime) }
+
+    private fun rememberPage(event: AccessibilityEvent) {
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && event.displayId != Display.DEFAULT_DISPLAY) return
+        lastPages.came(event.packageName?.toString() ?: return, event.className?.toString().orEmpty())
     }
 
     /**
