@@ -39,6 +39,10 @@ class E2eReceiver : BroadcastReceiver() {
             "open_usb" -> return graph.policies.openUsb().toString() // stays open when the app starts again
             "capture" -> return graph.capture.probe().toString()
             "suspend" -> return graph.control.setSuspended(listOf(intent.getStringExtra("package")!!), intent.getBooleanExtra("on", true)).toString()
+            "hide" -> return graph.context.getSystemService(android.app.admin.DevicePolicyManager::class.java).setApplicationHidden(
+                android.content.ComponentName(graph.context, io.github.wi_wissen.goldfish.admin.AdminReceiver::class.java),
+                intent.getStringExtra("package")!!, intent.getBooleanExtra("on", true),
+            ).toString()
             "restrict" -> graph.control.setRestriction(intent.getStringExtra("key")!!, intent.getBooleanExtra("on", true))
             "windows" -> return GuppyAccessibilityService.instance.value?.run {
                 val all = windowsOnAllDisplays

@@ -6,7 +6,7 @@ tap_id() { # the middle of the first element whose id or description matches
 }
 gear() {
     sh_ cmd statusbar expand-settings; sleep 3
-    tap_id 'settings_button|content-desc="[^"]*[Ss]ettings'; sleep 4
+    tap_id 'content-desc="Open settings'; sleep 4
 }
 look() { echo "note  $1: $(page)"; }
 all() {
@@ -19,22 +19,27 @@ all() {
     echo "      $(texts)"
     sh_ input keyevent HOME; sleep 2; gear; look "$1, gear"; echo "      $(texts)"; sh_ cmd statusbar collapse; sh_ input keyevent HOME; sleep 2
 }
-say "Trial: settings"
-echo "note  settings package: $(sh_ cmd package resolve-activity --brief -a android.settings.SETTINGS | tail -1)"
-all "open"
+flags() { sh_ dumpsys package com.android.settings | grep -oE '(suspended|hidden)=[a-z]+' | sort -u | tr '\n' ' '; }
+say "Trial: hidden"
+sh_ logcat -c
 echo "note  suspend answers: $(do_ suspend --es package com.android.settings)"
-echo "note  suspended: $(sh_ dumpsys package com.android.settings | grep -oE 'suspended=[a-z]+' | sort -u | tr '\n' ' ')"
-all "suspended"
+sh_ "logcat -d -v brief" | grep -iE 'suspend' | head -8 | cut -c1-250 | sed 's/^/      > /'
+do_ suspend --es package com.android.settings --ez on false >/dev/null
+echo "note  hide answers: $(do_ hide --es package com.android.settings), $(flags)"
+sh_ "logcat -d -v brief" | grep -iE 'hidden|hide' | head -8 | cut -c1-250 | sed 's/^/      > /'
+all "hidden"
 echo "note  accessibility still on: $(field "$(state)" accessibility)"
-sh_ cmd statusbar expand-settings; sleep 3; echo "      quick settings: $(texts)"
-before=$(sh_ settings get system screen_brightness); sh_ input swipe 1900 260 1500 260 300; sleep 1
-echo "note  brightness $before -> $(sh_ settings get system screen_brightness)"
-sh_ cmd statusbar collapse
-do_ lock >/dev/null; until_ 20 eval '[ "$(field "$(state)" locked_page)" = True ]'; look "locked while suspended"; do_ unlock >/dev/null; sleep 3
-do_ capture; echo "note  recording while suspended: $(do_ capture)"
-sh_ "logcat -d -b crash" | tail -30 | cut -c1-200
+do_ lock >/dev/null; sleep 5; look "locked while hidden"; do_ unlock >/dev/null; sleep 3
+echo "note  recording while hidden: $(do_ capture)"
 timeout 60 adb reboot; sleep 15; timeout 300 adb wait-for-device; until_ 240 booted; until_ 120 answers; wait_after_lock "restart"; until_ 240 reset_done
-echo "note  suspended after the restart: $(sh_ dumpsys package com.android.settings | grep -oE 'suspended=[a-z]+' | sort -u | tr '\n' ' ')"
-s=$(state); echo "note  after the restart: accessibility $(field "$s" accessibility), reset $(field "$s" reset_failures), rules $(field "$s" policy_failures)"
-echo "note  lift: $(do_ suspend --es package com.android.settings --ez on false)"
-all "lifted"
+s=$(state); echo "note  after the restart: $(flags), accessibility $(field "$s" accessibility), reset $(field "$s" reset_failures), rules $(field "$s" policy_failures), wifi $(sh_ cmd wifi status | grep -m1 -i connected)"
+sh_ "logcat -d -b crash -v brief" | tail -20 | cut -c1-220 | sed 's/^/      > /'
+echo "note  lift: $(do_ hide --es package com.android.settings --ez on false), $(flags)"
+all "shown again"
+
+say "Trial: single restrictions"
+for key in no_config_credentials no_config_date_time no_control_apps no_config_wifi no_config_bluetooth disallow_config_private_dns no_config_tethering no_config_vpn no_config_locale no_airplane_mode no_config_location no_network_reset no_config_mobile_networks no_change_wifi_state; do echo "note  $key: $(do_ restrict --es key $key)"; done
+for action in WIFI_SETTINGS DATE_SETTINGS LOCALE_SETTINGS BLUETOOTH_SETTINGS VPN_SETTINGS SECURITY_SETTINGS APPLICATION_SETTINGS TETHER_SETTINGS AIRPLANE_MODE_SETTINGS ACCESSIBILITY_SETTINGS; do
+    sh_ input keyevent HOME; sleep 2; sh_ am start -a android.settings.$action >/dev/null 2>&1; sleep 3; look "restricted, $action"
+    echo "      $(sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml" | grep -oE 'text="[^"]+"' | tr '\n' ' ' | cut -c1-500)"
+done
