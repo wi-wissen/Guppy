@@ -19,3 +19,6 @@
 -dontwarn org.ietf.jgss.**
 -dontwarn javax.security.auth.login.**
 -dontwarn java.rmi.**
+
+# SLF4J looks for it by its name. Without it nobody sees what goes wrong here.
+-keep class org.slf4j.jul.JULServiceProvider { <init>(); }

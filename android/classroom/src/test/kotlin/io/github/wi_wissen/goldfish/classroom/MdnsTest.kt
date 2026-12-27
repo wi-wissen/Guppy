@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.wi_wissen.goldfish.classroom
 
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.random.Random
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
-import kotlin.random.Random
 
 /** Announcing and finding, on the loopback interface where nothing else answers. Avahi: [AvahiTest]. */
 class MdnsTest {
@@ -51,6 +52,14 @@ class MdnsTest {
         assertNotNull(next("m2-01"))
         finder.resolve("m2-01")
         assertNotNull(next("m2-01"))
+    }
+
+    @Test
+    fun `the check of the network hears itself, and says what is wrong`() {
+        assertNull(NetworkCheck.run(3_000, true, Mdns.PORT))
+        assertEquals("nothing heard", NetworkCheck.run(500, true, 5354))
+        // As if the system had not what is needed: an error, not an exception of the network.
+        assertTrue(NetworkCheck.run(500, true, 70_000)!!.contains("IllegalArgumentException"))
     }
 
     @Test

@@ -13,6 +13,7 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
+import java.net.SocketOption
 import java.net.StandardProtocolFamily
 import java.net.StandardSocketOptions
 import java.nio.ByteBuffer
@@ -29,12 +30,17 @@ internal data class Announced(
  * One socket on 224.0.0.251:5353 for all private IPv4 networks of the tablet. Subclasses get what comes in and
  * all timers on one thread ([timer]).
  */
-internal abstract class Mdns(name: String, private val loopback: Boolean) : AutoCloseable {
+internal abstract class Mdns(name: String, private val loopback: Boolean, private val port: Int = PORT) : AutoCloseable {
     protected val log = LoggerFactory.getLogger(Mdns::class.java)!!
     protected val timer = ScheduledThreadPoolExecutor(1) { Thread(it, name).apply { isDaemon = true } }
         .apply { removeOnCancelPolicy = true; executeExistingDelayedTasksAfterShutdownPolicy = false }
     private var channel: DatagramChannel? = null
     private var networks: Map<NetworkInterface, List<Inet4Address>> = emptyMap()
+
+    /** Why nothing can be sent or heard at the moment. Null: it works. */
+    @Volatile
+    var problem: String? = "not started"
+        private set
 
     protected abstract fun received(message: DnsMessage, from: InetSocketAddress)
 
@@ -51,8 +57,8 @@ internal abstract class Mdns(name: String, private val loopback: Boolean) : Auto
             timer.schedule({
                 try {
                     block()
-                } catch (error: Exception) {
-                    log.warn("mDNS", error)
+                } catch (error: Throwable) { // the timer would swallow it, and nobody would be found
+                    log.error("mDNS", error)
                 }
             }, millis, TimeUnit.MILLISECONDS)
         } catch (_: java.util.concurrent.RejectedExecutionException) {
@@ -63,34 +69,39 @@ internal abstract class Mdns(name: String, private val loopback: Boolean) : Auto
     private fun open() {
         closeChannel()
         val found = privateNetworks()
-        if (found.isEmpty()) {
-            log.info("mDNS: no network")
-            later(RETRY_MILLIS) { if (channel == null) open() }
-            return
-        }
+        if (found.isEmpty()) return failed("no network")
         val new = DatagramChannel.open(StandardProtocolFamily.INET)
         try {
             new.setOption(StandardSocketOptions.SO_REUSEADDR, true)
             // Beside another mDNS service of the system.
-            if (StandardSocketOptions.SO_REUSEPORT in new.supportedOptions()) new.setOption(StandardSocketOptions.SO_REUSEPORT, true)
+            // By its name: the constant exists only from Android 13 on.
+            @Suppress("UNCHECKED_CAST")
+            (new.supportedOptions().find { it.name() == "SO_REUSEPORT" } as SocketOption<Boolean>?)?.let { new.setOption(it, true) }
             new.setOption(StandardSocketOptions.IP_MULTICAST_TTL, 255)
             // A whole school answers in the same moment; the system gives what it allows.
             new.setOption(StandardSocketOptions.SO_RCVBUF, 1 shl 20)
             new.setOption(StandardSocketOptions.IP_MULTICAST_LOOP, true)
-            new.bind(InetSocketAddress(PORT))
+            // Without an address Android takes the one of IPv6, which a channel for IPv4 refuses.
+            new.bind(InetSocketAddress(ANY, port))
             networks = found.filter { (network, _) ->
                 try { new.join(GROUP, network); true } catch (error: IOException) { log.info("mDNS on {}: {}", network.name, error.message); false }
             }
             if (networks.isEmpty()) throw IOException("no network takes the group")
-        } catch (error: IOException) {
+        } catch (error: Throwable) { // also what this system does not have at all
             new.close()
-            log.info("mDNS: {}", error.message)
-            later(RETRY_MILLIS) { if (channel == null) open() }
-            return
+            return failed(error.toString())
         }
         channel = new
+        problem = null
         Thread({ receive(new) }, "classroom-mdns-in").apply { isDaemon = true; start() }
         restarted()
+    }
+
+    /** Every retry would fill the log, so only a new reason is written down. */
+    private fun failed(reason: String) {
+        if (reason != problem) log.warn("mDNS does not work: {}", reason)
+        problem = reason
+        later(RETRY_MILLIS) { if (channel == null) open() }
     }
 
     private fun privateNetworks(): Map<NetworkInterface, List<Inet4Address>> = try {
@@ -159,6 +170,7 @@ internal abstract class Mdns(name: String, private val loopback: Boolean) : Auto
         private const val MAX_WAITING = 2000
         private const val RETRY_MILLIS = 5000L
         private val GROUP: InetAddress = InetAddress.getByAddress(byteArrayOf(224.toByte(), 0, 0, 251.toByte()))
+        private val ANY: InetAddress = InetAddress.getByAddress(ByteArray(4))
         val EVERYONE = InetSocketAddress(GROUP, PORT)
         val SERVICE = listOf("_goldfish-classroom", "_tcp", "local")
         val ALL_SERVICES = listOf("_services", "_dns-sd", "_udp", "local")
