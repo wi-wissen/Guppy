@@ -9,11 +9,12 @@ For a fresh emulator. Network drives are set up, but no server is needed.
 """
 import glob
 import os
+import re
 import subprocess
 import tempfile
 import time
 
-from tablet import APP, adb, check, end, find, hook, on_top, reset_done, said, say, sees, set_up, shell, shot, state, tap, until
+from tablet import APP, adb, boot_count, check, end, find, hook, on_top, reconnect, reset_done, said, say, sees, set_up, shell, shot, state, tap, until
 
 EXAM = "org.example.exam"
 folder = tempfile.mkdtemp()
@@ -39,6 +40,9 @@ public class Main extends Activity {
             case "create": wanted = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain"); break;
             case "tree": wanted = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE); break;
             case "content": wanted = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"); break;
+            case "image": wanted = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"); break;
+            case "pick": wanted = new Intent("android.provider.action.PICK_IMAGES"); break;
+            case "gallery": wanted = new Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI); break;
             case "drive": wanted = new Intent(Intent.ACTION_VIEW).setDataAndType(
                 Uri.parse("content://com.android.externalstorage.documents/root/primary"), "vnd.android.document/root"); break;
             default: wanted = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "exam"); break;
@@ -95,6 +99,20 @@ def files_open(seconds=6):
     return until(lambda: on_top("documentsui"), seconds)
 
 
+def elsewhere(seconds=6):
+    """Something else than the app of the exam, Guppy and the note of Android that refuses it."""
+    def other():
+        now = front()
+        return now and not any(it in now for it in (EXAM, f"{APP}/", " android/"))
+    return until(other, seconds)
+
+
+def stopped():
+    """Whether Android itself holds its file app."""
+    name = re.search(r"^package:(\S*documentsui)$", shell("pm list packages documentsui"), re.M)
+    return bool(name) and " suspended=true" in shell(f"dumpsys package {name.group(1)}")
+
+
 def kiosk(*packages):
     hook("kiosk", f"--es package {','.join(packages)}")
     until(lambda: state().get("lock_task") == 1, 20)
@@ -118,6 +136,7 @@ shell("input keyevent HOME")
 check('"Meine Dateien" is there', sees("My files", "Meine Dateien"), said())
 ask("open")
 check("the app opens Android's file dialog", files_open(20), front())
+check("nothing is stopped", not stopped())
 # It stays open.
 
 say("An exam with one app")
@@ -125,14 +144,15 @@ kiosk(EXAM)
 check("the kiosk is on", state().get("lock_task") == 1, state())
 shell(f"am start -n {EXAM}/.Main")
 check("a file dialog from before is gone", not files_open(), front())
+check("the file app is stopped, without a gap", stopped() and state().get("files_gap") is False, state())
 shot("exam-before")
 shell("input keyevent HOME")
 time.sleep(1)
 check('no "Meine Dateien"', not find("My files", "Meine Dateien"), said())
 shot("exam-start")
-for how in ("open", "create", "tree", "content", "drive"):
+for how in ("open", "create", "tree", "content", "image", "pick", "gallery", "drive"):
     ask(how)
-    check(f"no files when the app asks to {how}", not files_open(), front())
+    check(f"no files when the app asks to {how}", not elsewhere(), front())
     shot(f"exam-{how}")
     shell("input keyevent HOME")
     time.sleep(1)
@@ -161,8 +181,24 @@ if check("with the files of the tablet", tablet_files, said()):
     shot("exam-with-files")
 hook("kiosk_end")
 time.sleep(3)
+check("afterwards nothing is stopped", until(lambda: not stopped(), 10))
 ask("open")
-check("afterwards the file dialog is back", files_open(20), front())
+check("and the file dialog is back", files_open(20), front())
+
+say("A restart in the middle of an exam")
+kiosk(EXAM)
+check("the file app is stopped", until(stopped, 10), state())
+boot = boot_count()
+subprocess.run(["adb", "reboot"], check=False, timeout=60)
+time.sleep(15)
+adb("wait-for-device")
+until(lambda: boot_count() > boot, 240)
+reconnect(boot + 1)
+check("the reset ran", until(reset_done, 240), state())
+check("the exam is over", state().get("lock_task") == 0, state())
+check("the file app is not stopped any more", until(lambda: not stopped(), 20))
+ask("open")
+check("the file dialog is back", files_open(20), front())
 crash = shell("logcat -d -b crash -v brief")
 check("the app has not crashed", "wi_wissen" not in crash, crash[-600:])
 end()

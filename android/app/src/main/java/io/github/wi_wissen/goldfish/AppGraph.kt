@@ -117,7 +117,7 @@ class AppGraph(
     }
 
     val fileApp = FileApp(context)
-    private val fileGuard = FileGuard(control, context.packageName) { fileApp.packageName }
+    val fileGuard = FileGuard(control, context.packageName) { fileApp.packageName }
     private var guarding: Job? = null
 
     /** Android's file app, if "Meine Dateien" is there to open it. */

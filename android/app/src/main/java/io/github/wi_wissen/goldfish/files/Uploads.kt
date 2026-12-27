@@ -162,8 +162,23 @@ class Uploads(
 
     internal var firstPauseMs = 5_000L
 
-    /** Opens [path] for writing. [existing] asks for the entry as it is now, null for a new file. */
-    fun open(session: DriveSession, drive: String, path: DrivePath, mode: String, existing: () -> DriveEntry?): ParcelFileDescriptor {
+    /** The last parameter hears when the app closes the file, with an error if it ended before that. */
+    internal var openFile: (File, Int, (IOException?) -> Unit) -> ParcelFileDescriptor =
+        { file, mode, closed -> ParcelFileDescriptor.open(file, mode, handler) { closed(it) } }
+
+    /**
+     * Opens [path] for writing. [existing] asks for the entry as it is now, null for a new file. What an app wrote
+     * before it broke off is stored too, it may be all there is. Half of a copy ([isCopy]) is not: it would look like
+     * the whole file, which still is where it was.
+     */
+    fun open(
+        session: DriveSession,
+        drive: String,
+        path: DrivePath,
+        mode: String,
+        isCopy: Boolean = false,
+        existing: () -> DriveEntry?,
+    ): ParcelFileDescriptor {
         val place = Place(session, drive, path)
         val local = temporary()
         val slot = synchronized(this) { slots.getOrPut(place) { Slot(path) }.also { it.users++ } }
@@ -178,9 +193,9 @@ class Uploads(
                 if (before != null && 't' !in mode && before.size != 0L) session.open(drive, path).use { it.copyTo(local) }
             }
             local.createNewFile()
-            val opened = ParcelFileDescriptor.open(local, ParcelFileDescriptor.parseMode(mode), handler) { error ->
+            val opened = openFile(local, ParcelFileDescriptor.parseMode(mode)) { error ->
                 if (error != null) Log.w("Guppy", "an app ended while it wrote to a drive")
-                closed(place, slot, local)
+                if (error != null && isCopy) dropped(place, slot, local) else closed(place, slot, local)
             }
             synchronized(this) { running.value += 1 }
             return opened
@@ -198,6 +213,23 @@ class Uploads(
         slot.newest = local
         slot.failed = null
         upload(place, slot, local)
+    }
+
+    /** The empty file that was made for the copy goes too. */
+    private fun dropped(place: Place, slot: Slot, written: File) {
+        written.delete()
+        scope.launch(Dispatchers.IO) {
+            try {
+                val isEmpty = synchronized(this@Uploads) { slot.newest == null && slot.stored?.size == 0L }
+                if (isEmpty) place.session.use(place.drive) { if (it.stat(place.path).size == 0L) it.delete(place.path) }
+                place.path.parent?.let { files.changed(place.drive, it) }
+            } catch (e: DriveException) {
+                Log.w("Guppy", "half a copy: ${e.problem}")
+            } finally {
+                leave(place, slot)
+                done()
+            }
+        }
     }
 
     /** What the drives did not take is sent once more. */

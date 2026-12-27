@@ -156,7 +156,7 @@ class DriveDocumentsProvider : DocumentsProvider() {
         val session = id.session
         if ('w' in mode) {
             return drive {
-                files.uploads.open(session, id.drive, id.path, mode) {
+                files.uploads.open(session, id.drive, id.path, mode, isCopy = files.isFileApp(callingPackage)) {
                     try {
                         session.use(id.drive) { drive -> drive.stat(id.path) }
                     } catch (e: DriveException) {

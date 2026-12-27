@@ -90,8 +90,9 @@
     <string name="app_no_server">Not connected to a school server</string>
     <string name="app_installed">Installed</string>
     <string name="app_missing">Not installed</string>
+    <string name="kiosk_files_gap">This tablet does not let the file app be stopped. Apps in the kiosk may still reach files.</string>
     <string name="kiosk_on">Kiosk</string>
-    <string name="kiosk_hint">Pupils can open only the chosen apps. This page stays reachable with the admin password.</string>
+    <string name="kiosk_hint">Pupils can open only the chosen apps. This page stays reachable with the admin password. Without “My files” the apps cannot open or save files.</string>
     <string name="kiosk_choose">Choose at least one app.</string>
     <string name="kiosk_temporary">For one hour</string>
     <string name="kiosk_temporary_hint">Starts now with the chosen apps and ends by itself or with a restart.</string>

@@ -630,6 +630,31 @@ class FilesTest {
     }
 
     @Test
+    fun `half of a copy is not stored, half of what an app wrote is`() {
+        setUp()
+        assertNull(signIn())
+        val session = graph.files.session.value!!
+        val drive = id("Aufsatz.txt").substringBefore(":").substringAfter("-")
+        lateinit var end: (java.io.IOException?) -> Unit
+        graph.files.uploads.openFile = { file, mode, closed ->
+            end = closed
+            android.os.ParcelFileDescriptor.open(file, mode)
+        }
+        fun breakOff(name: String, isCopy: Boolean) {
+            app.server.files["$own/$name"] = ByteArray(0) // as createDocument leaves it
+            val path = io.github.wi_wissen.goldfish.drives.DrivePath.ROOT.child(name)
+            val opened = graph.files.uploads.open(session, drive, path, "w", isCopy) { session.use(drive) { it.stat(path) } }
+            android.os.ParcelFileDescriptor.AutoCloseOutputStream(opened).use { it.write("halb".toByteArray()) }
+            end(java.io.IOException("the other side is dead"))
+            assertTrue(runBlocking { graph.files.uploads.awaitAll(5_000) })
+        }
+        breakOff("Film.mp4", isCopy = true)
+        assertNull(app.server.files["$own/Film.mp4"])
+        breakOff("Notiz.txt", isCopy = false)
+        assertEquals("halb", app.server.files["$own/Notiz.txt"]!!.decodeToString())
+    }
+
+    @Test
     fun `somebody else saved meanwhile, so both stay`() {
         setUp()
         assertNull(signIn())

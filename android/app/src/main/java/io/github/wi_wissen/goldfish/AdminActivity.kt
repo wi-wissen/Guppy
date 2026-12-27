@@ -170,6 +170,7 @@ class AdminActivity : ComponentActivity() {
             kioskChoices = installed.map { KioskChoice(it.packageName, it.label) } +
                 kiosk?.packages.orEmpty().filter { it !in labels }.map { KioskChoice(it, it) },
             kioskUntil = rule.kioskUntil?.let { clockTime(this@AdminActivity, inMs = it - SystemClock.elapsedRealtime()) },
+            kioskFilesGap = graph.fileGuard.gap.value,
             rules = RULES.map { (key, text) -> text to graph.policies.isActive(key) },
             recovery = graph.policies.factoryResetProtection,
             settingsGaps = graph.settingsGaps().takeUnless { settings?.device?.role == DeviceRole.TEACHER },

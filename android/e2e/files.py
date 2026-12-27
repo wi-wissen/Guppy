@@ -264,6 +264,12 @@ if check("sign-in", answer == "ok", answer):
     check("away once more", unsaved("0 [Aufsatz.txt] UNREACHABLE lost=false"), hook("unsaved"))
     time.sleep(20)  # several tries
     check("the sign stays while the tablet tries again", hook("unsaved") == "0 [Aufsatz.txt] UNREACHABLE lost=false", hook("unsaved"))
+    # An exam without files stops Android's file app and clears what it keeps. The waiting file is not there.
+    hook("kiosk", "--es package com.android.chrome")
+    time.sleep(8)
+    check("nor does an exam lose it", hook("unsaved") == "0 [Aufsatz.txt] UNREACHABLE lost=false", hook("unsaved"))
+    hook("kiosk_end")
+    time.sleep(3)
     away = False
     check("stored without a touch", unsaved("0 [] null lost=false", 75) and essay.read_text() == "diesmal von selbst\n", essay.read_text())
     slow = 6

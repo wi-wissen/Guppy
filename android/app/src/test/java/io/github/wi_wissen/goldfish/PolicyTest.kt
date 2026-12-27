@@ -219,6 +219,40 @@ class PolicyTest {
     }
 
     @Test
+    fun `a file app that is still stopped after a restart comes back`() = runTest {
+        device.suspended += "files"
+        backgroundScope.launch { FileGuard(device, "own") { "files" }.follow(kiosk().screen) }
+        runCurrent()
+        assertEquals(emptySet<String>(), device.suspended)
+        assertEquals(emptyList<String>(), device.cleared)
+    }
+
+    @Test
+    fun `a file app that cannot be stopped is told`() = runTest {
+        val kiosk = kiosk()
+        val guard = FileGuard(device, "own") { "files" }
+        backgroundScope.launch { guard.follow(kiosk.screen) }
+        runCurrent()
+        assertTrue(guard.works(kiosk.screen.value))
+        assertEquals("only tried", emptySet<String>(), device.suspended)
+        device.notSuspendable += "files"
+        assertFalse(guard.works(kiosk.screen.value))
+        assertFalse("no exam, no gap", guard.gap.value)
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertTrue(guard.gap.value)
+        assertFalse(guard.works(kiosk.screen.value))
+        kiosk.setPermanent(null)
+        runCurrent()
+        assertFalse(guard.gap.value)
+        device.notSuspendable.clear()
+        device.notClearable += "files"
+        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
+        runCurrent()
+        assertTrue("a window from before stays", guard.gap.value)
+    }
+
+    @Test
     fun `kiosk for one hour ends by itself`() = runTest {
         val kiosk = kiosk()
         kiosk.setPermanent(Kiosk(false, emptyList()))

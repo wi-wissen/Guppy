@@ -122,6 +122,8 @@ data class AdminState(
     val kioskPackages: Set<String> = emptySet(),
     val kioskChoices: List<KioskChoice> = emptyList(),
     val kioskUntil: String? = null,
+    /** The kiosk should have no files, but the tablet does not let the file app be stopped. */
+    val kioskFilesGap: Boolean = false,
     /** Text of the rule and whether it is in force. */
     val rules: List<Pair<Int, Boolean>> = emptyList(),
     val recovery: FactoryResetProtection? = null,
@@ -457,6 +459,7 @@ private fun KioskPage(state: AdminState, actions: AdminActions, messages: Snackb
     var enabled by rememberSaveable(state.kioskEnabled) { mutableStateOf(state.kioskEnabled) }
     var chosen by remember(state.kioskPackages) { mutableStateOf(state.kioskPackages) }
     Text(stringResource(R.string.kiosk_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (state.kioskFilesGap) Text(stringResource(R.string.kiosk_files_gap), color = MaterialTheme.colorScheme.error)
     Group {
         SwitchRow(stringResource(R.string.kiosk_on), if (enabled && chosen.isEmpty()) stringResource(R.string.kiosk_choose) else null, enabled) { enabled = it }
         state.kioskChoices.forEach { app ->
