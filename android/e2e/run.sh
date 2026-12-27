@@ -251,6 +251,19 @@ sleep 2; do_ unlock >/dev/null
 check "the app comes back" until_ 20 on_top "$VICTIM"
 sh_ input keyevent HOME
 
+say "Lock while a page of this app is open"
+# Where lock task mode began decides who can end it, so several times.
+for _ in 1 2 3; do
+    sh_ am start -n $APP/.FilesActivity >/dev/null
+    until_ 20 on_top FilesActivity
+    do_ lock >/dev/null
+    check "lock page in front of \"Meine Dateien\"" until_ 20 locked
+    do_ unlock >/dev/null
+    check "lifted" until_ 20 unlocked
+done
+sleep 2
+check "start screen in front" on_top HomeActivity
+
 say "Kiosk"
 do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null
 kiosk_on() { [ "$(field "$(state)" lock_task)" = 1 ]; }
@@ -273,6 +286,17 @@ do_ reset >/dev/null; sleep 1
 reset_again() { [ "$(field "$(state)" reset_time)" != "$before" ] && reset_done; }
 check "ran" until_ 180 reset_again
 traces_gone "on demand"
+to_start_screen
+
+say "Reset while the class is locked"
+do_ lock >/dev/null
+check "lock page in front" until_ 20 locked
+before=$(field "$(state)" reset_time)
+do_ reset >/dev/null; sleep 1
+check "ran" until_ 180 reset_again
+check "still locked" until_ 20 locked
+do_ unlock >/dev/null
+check "lifted" until_ 20 unlocked
 to_start_screen
 
 say "The app dies in every reset"
