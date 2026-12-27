@@ -373,7 +373,9 @@ class ClassroomTest {
         teacher.device(pupil.name, "locked") { it.locked }
         teacher.show.start(ShowMode.FULLSCREEN)
         eventually("shown") { pupil.service.state.value.showing }
-        teacher.rest()
+        val view = teacher.openView(pupil.name, ViewMode.WATCH)
+        teacher.rest().get()
+        assertEquals("its page has to go", RemoteView.Status.CLOSED, view.status.value)
         eventually("alone and without the teacher's screen") { pupil.service.state.value.takeIf { !it.connected && it.showing == null } }
         assertFalse(teacher.show.state.value.active)
         Thread.sleep(Classroom.RETRY_MILLIS + Classroom.ANSWER_MILLIS + 1_000)
@@ -385,13 +387,26 @@ class ClassroomTest {
         assertTrue((System.nanoTime() - begin) / 1_000_000 < 3_000)
 
         // One that was restarted meanwhile gets its lock back, and a new one is found.
-        teacher.rest()
+        teacher.rest().get()
         pupil.close()
         Pupil("01", boot = "2")
         val late = Pupil("02")
         teacher.tryNow()
         teacher.device(pupil.name, "locked again") { it.connection == Connection.CONNECTED && it.locked && it.mark == Mark.RESTARTED }
         teacher.device(late.name, "found") { it.connection == Connection.CONNECTED && it.locked }
+
+        repeat(20) { // the screen goes on in the same moment: the last one counts
+            teacher.rest()
+            teacher.tryNow()
+        }
+        teacher.rest().get()
+        assertTrue(teacher.isResting)
+        teacher.device(late.name, "said at once") { it.connection == Connection.UNREACHABLE }
+        val again = System.nanoTime()
+        teacher.tryNow()
+        teacher.device(late.name, "back in the end") { it.connection == Connection.CONNECTED }
+        assertTrue("without waiting for the next try", (System.nanoTime() - again) / 1_000_000 < 3_000)
+        assertFalse(teacher.isResting)
     }
 
     @Test

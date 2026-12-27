@@ -11,6 +11,8 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiManager
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
@@ -20,6 +22,9 @@ import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,11 +80,20 @@ class TeacherController(private val context: Context, private val graph: AppGrap
                 }
                 intent.action == REST -> {
                     val pending = goAsync() // Android keeps the tablet awake until then
-                    Thread({
-                        classroom.rest()
-                        multicast.release()
-                        pending.finish()
-                    }, "classroom-rest").start()
+                    val done = classroom.rest()
+                    graph.scope.launch(Dispatchers.IO) {
+                        try {
+                            done.get(REST_WAIT_MS, TimeUnit.MILLISECONDS)
+                        } catch (_: TimeoutException) {
+                            Log.w("Guppy", "the class takes long to rest")
+                        } finally {
+                            // On the main thread, as everything else here: somebody may just have switched the screen on.
+                            Handler(Looper.getMainLooper()).post {
+                                if (classroom.isResting && !Use.now(context).awake) multicast.release()
+                                pending.finish()
+                            }
+                        }
+                    }
                 }
                 // Not to the second: that costs less.
                 else -> alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + REST_MS, restAlarm)
@@ -235,6 +249,7 @@ class TeacherController(private val context: Context, private val graph: AppGrap
     companion object {
         private const val SHOW_MS = 200L
         internal const val REST = "io.github.wi_wissen.goldfish.CLASS_RESTS"
+        private const val REST_WAIT_MS = 5_000L
         internal const val DARK_MS = 60_000L
         internal const val REST_MS = 10 * 60_000L
 

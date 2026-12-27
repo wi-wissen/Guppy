@@ -77,7 +77,6 @@ class TeacherTest {
         val classroom = checkNotNull(teacher.open())
         val alarms = shadowOf(app.getSystemService(android.app.AlarmManager::class.java))
         fun planned() = alarms.scheduledAlarms.count { shadowOf(it.operation).savedIntent.action == TeacherController.REST }
-        fun rests(): Boolean = classroom.javaClass.getDeclaredField("resting").run { isAccessible = true; getBoolean(classroom) }
         fun until(what: String, condition: () -> Boolean) {
             val end = System.nanoTime() + 10_000_000_000
             while (!condition()) { assertTrue(what, System.nanoTime() < end); Thread.sleep(20) }
@@ -90,13 +89,13 @@ class TeacherTest {
         assertEquals("somebody is back in time", 0, planned())
         power(screenOn = false, plugged = false, android.content.Intent.ACTION_SCREEN_OFF)
         assertEquals(1, planned())
-        assertFalse(rests())
+        assertFalse(classroom.isResting)
         app.sendBroadcast(android.content.Intent(TeacherController.REST).setPackage(app.packageName))
         shadowOf(Looper.getMainLooper()).idle()
-        until("it rests") { rests() }
+        until("it rests") { classroom.isResting }
         assertTrue("the class is still there", teacher.classroom.value === classroom)
         power(screenOn = true, plugged = false, android.content.Intent.ACTION_SCREEN_ON)
-        until("and is back with the screen") { !rests() }
+        until("and is back with the screen") { !classroom.isResting }
         teacher.end()
         assertEquals(0, planned())
     }

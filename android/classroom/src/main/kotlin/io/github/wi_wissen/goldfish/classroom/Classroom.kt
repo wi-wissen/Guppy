@@ -1,6 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.wi_wissen.goldfish.classroom
 
+import java.io.IOException
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.NetworkInterface
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Future
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,19 +24,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.slf4j.LoggerFactory
-import java.io.IOException
-import java.net.DatagramPacket
-import java.net.DatagramSocket
-import java.net.InetAddress
-import java.net.NetworkInterface
-import java.time.Duration
-import java.time.Instant
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.RejectedExecutionException
-import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.ScheduledThreadPoolExecutor
-import java.util.concurrent.Semaphore
-import java.util.concurrent.TimeUnit
 
 /**
  * The teacher side: the devices of a room with their pictures and signs, the switches for one device or the room,
@@ -127,26 +129,39 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     }
 
     /** The own screen has been off for long: every connection ends, and the pupils' screens are free of the own one. */
-    private var resting = false
+    @Volatile
+    public var isResting: Boolean = false
+        private set
 
-    /** What was switched on stays on the devices. Until [tryNow] nothing is looked for. Returns when it is done. */
-    public fun rest(): Unit = ask(Unit) {
-        if (resting || ended) return@ask
-        resting = true
+    /**
+     * What was switched on stays on the devices. Until [tryNow] nothing is looked for. Both take effect in the order in
+     * which they are called; the result is there when it is done.
+     */
+    public fun rest(): Future<*> = try {
+        loop.submit(::restNow)
+    } catch (_: RejectedExecutionException) {
+        CompletableFuture.completedFuture(null) // closed
+    }
+
+    private fun restNow() {
+        if (isResting || ended) return
+        isResting = true
         show.end()
         views.toList().forEach(RemoteView::close)
         finder.pause()
         for (device in devices.values) {
             device.retry?.cancel(false)
-            device.link?.close()
+            val link = device.link ?: continue
+            closed(device) // now, not when the connection notices: tryNow may follow at once
+            link.close()
         }
     }
 
     /** Somebody looks at the page again: every device at once, instead of after the pause that has grown meanwhile. */
     public fun tryNow(): Unit = post {
         if (ended || !::finder.isInitialized) return@post
-        if (resting) {
-            resting = false
+        if (isResting) {
+            isResting = false
             finder.resume()
         }
         for (device in devices.values) {
@@ -347,7 +362,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
     }
 
     private fun connect(device: Device) {
-        if (ended || resting || device.address == null) return
+        if (ended || isResting || device.address == null) return
         device.retry?.cancel(false)
         device.retry = null
         device.data = device.data.copy(connection = Connection.CONNECTING)
@@ -380,7 +395,7 @@ public class Classroom(private val settings: ClassroomSettings, private val jpeg
      * back, so only asking again finds it. One that sleeps is only asked for: an attempt to connect would wake it.
      */
     private fun retryLater(device: Device) {
-        if (ended || resting) return
+        if (ended || isResting) return
         device.retry?.cancel(false)
         device.failures++
         device.retry = after(minOf(RETRY_MILLIS * device.failures, MAX_RETRY_MILLIS)) {

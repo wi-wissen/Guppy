@@ -95,7 +95,7 @@ class TeacherActivity : ComponentActivity() {
         val dark by graph.teacher.darkShowEnded.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED) // not behind the screen lock
         LaunchedEffect(dark) {
             if (!dark) return@LaunchedEffect
-            messages.showSnackbar(resources.getString(R.string.show_ended_dark), withDismissAction = true, duration = SnackbarDuration.Indefinite)
+            messages.showSnackbar(resources.getString(R.string.show_ended_dark), duration = SnackbarDuration.Long)
             graph.teacher.darkShowEnded.value = false
         }
         LaunchedEffect(classroom) {
@@ -124,6 +124,11 @@ class TeacherActivity : ComponentActivity() {
                 onDispose { classroom.setOverviewVisible(true) }
             }
             val view = remember(name, mode) { classroom.openView(name, mode) }
+            LaunchedEffect(view) {
+                // The class has rested meanwhile: a closed view shows its last picture for ever.
+                view.status.first { it == RemoteView.Status.CLOSED }
+                opened = null
+            }
             DisposableEffect(view) { onDispose { sending.launch { view.close() } } }
             val frame by view.frame.collectAsStateWithLifecycle()
             LargeView(

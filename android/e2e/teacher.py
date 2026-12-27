@@ -266,6 +266,8 @@ def connections():
 tap("Screens")
 check("the screen is locked", device.becomes("locked", True), device.state)
 check("the tablet is connected", until(lambda: connections() > 0, 10))
+tap("r900-07")
+check("a large view is open", sees("View", "Control"), said())
 shell("dumpsys battery unplug; input keyevent SLEEP")
 time.sleep(5)
 check("it still is with its screen off", connections() > 0)
@@ -281,7 +283,8 @@ back = until(connections, 9) and time.monotonic() - begin
 check("connected again as soon as the screen is on", back, networks())
 print(f"      after {back:.1f} s, before anybody has unlocked the tablet")
 shell("wm dismiss-keyguard; sleep 1; input text 2580; input keyevent ENTER; dumpsys battery reset")
-check("the class is still open", sees("r900-07", seconds=30), said())
+check("the class is still open, without the large view and its old picture", sees("All devices", seconds=30), said())
+check("with the device", sees("r900-07", seconds=10), said())
 tap("Screens")
 check("and unlocks the device", device.becomes("locked", False), device.state)
 
