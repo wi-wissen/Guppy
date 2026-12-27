@@ -71,6 +71,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -458,7 +459,12 @@ class AppGraph(
         // The lock page and the cover belong on every screen. Usually the accessibility service puts them there, see
         // ClassroomOverlay.
         val covers = kiosk.screen.value.held || reset.status.value !is ResetState.Idle
-        if (covers && GuppyAccessibilityService.instance.value == null) desktop.showOnMonitor()
+        if (covers && GuppyAccessibilityService.instance.value == null) desktop.showOnMonitor(cover = true)
+    }
+
+    /** Returns when neither a lock page nor a reset covers the screens any more. */
+    suspend fun uncovered() {
+        combine(kiosk.screen, reset.status) { screen, status -> screen.held || screen.covered || status !is ResetState.Idle }.first { !it }
     }
 
     /** On the tablet itself: while somebody works at a monitor, Android would try it there and refuse. */
