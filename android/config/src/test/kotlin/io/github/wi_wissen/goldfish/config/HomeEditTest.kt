@@ -14,8 +14,7 @@ class HomeEditTest {
 
     /** A | between two pages. */
     private fun home(dock: String, pages: String): HomeLayout {
-        val apps = dock.split(' ').filter(String::isNotEmpty)
-        return if ('|' in pages) HomeLayout(apps, pages.split('|').map(::entries), allApps = true, hasPages = true) else HomeLayout(apps, entries(pages))
+        return HomeLayout(dock.split(' ').filter(String::isNotEmpty), pages.split('|').map(::entries).filter { it.isNotEmpty() })
     }
 
     private val start = home("a.b", "c.d Mathe=m.a,m.b e.f https://example.org/x")
@@ -51,7 +50,7 @@ class HomeEditTest {
     @Test
     fun foldersAreMadeRenamedAndDissolved() {
         assertEquals(home("a.b", "c.d Mathe=m.a,m.b Ordner=e.f,m.c https://example.org/x"), start.combine("m.c", "e.f", "Ordner"))
-        assertEquals("the number of a second one", HomeEntry.Folder("mathe 2", listOf("e.f", "c.d")), start.combine("c.d", "e.f", "mathe")!!.grid[1])
+        assertEquals("the number of a second one", HomeEntry.Folder("mathe 2", listOf("e.f", "c.d")), start.combine("c.d", "e.f", "mathe")!!.entries[1])
         assertEquals(home("", "c.d Mathe=m.a,m.b Neu=e.f,a.b https://example.org/x"), start.combine("a.b", "e.f", "Neu"))
         assertNull(start.combine("e.f", "e.f", "Neu"))
         assertNull("not in the dock", start.combine("e.f", "a.b", "Neu"))
@@ -69,14 +68,14 @@ class HomeEditTest {
         val two = home("", "a.a a.b|b.a b.b")
         assertEquals(home("", "a.b|b.a b.b a.a"), two.place("a.a", HomeList.Page(1)))
         assertEquals("a new one at the end", home("", "a.b|b.a b.b|a.a"), two.place("a.a", HomeList.Page(2)))
-        assertEquals("a list becomes pages with the second one", home("", "a.a|a.b"), home("", "a.a a.b").place("a.b", HomeList.Page(1)))
+        assertEquals("a second page", home("", "a.a|a.b"), home("", "a.a a.b").place("a.b", HomeList.Page(1)))
         assertNull(two.place("a.a", HomeList.Page(3)))
         val one = home("", "a.a|b.a")
         assertEquals("the page before is gone then", listOf(entries("b.a a.a")), one.place("a.a", HomeList.Page(1))!!.pages)
         assertEquals("alone on the last page to a new one", one.pages, one.place("b.a", HomeList.Page(2))!!.pages)
         assertEquals(listOf(entries("b.a")), one.without("a.a").pages)
         assertEquals(home("", "a.a|b.a Mathe=m.a"), home("", "Mathe=m.a a.a|b.a").placeFolder("Mathe", 1, 9))
-        val most = HomeLayout(emptyList(), List(20) { listOf(HomeEntry.Item("p.p$it"), HomeEntry.Item("q.q$it")) }, allApps = true, hasPages = true)
+        val most = HomeLayout(emptyList(), List(20) { listOf(HomeEntry.Item("p.p$it"), HomeEntry.Item("q.q$it")) })
         assertNull("the 21st page", most.place("p.p0", HomeList.Page(20)))
     }
 

@@ -70,15 +70,11 @@ Derselbe Ablauf startet auch ohne Neustart: über „Zurücksetzen“ auf dem St
 
 ### Kiosk
 
-Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzelne App oder eine Auswahl lässt sich dauerhaft in `android.json` oder für eine Stunde aus dem Klassenraum festlegen. Auch Websites können dazugehören, eine davon auch als einzige.
-
-### Websites als Apps
-
-Ergänzung des Maintainers vom 27. Dezember 2026: Ein Lesezeichen öffnet sich wie eine App in einem eigenen Fenster ohne Adresszeile. Es zeigt nur Seiten dieser Website und der in `android.json` unter `web_apps` genannten; andere Links zeigen einen Hinweis. Webfilter, Internetsperre und Zurücksetzen gelten wie im Browser. Was Androids Web-Ansicht nicht kann, öffnet auf Wunsch der Browser. Einzelheiten: `android/app/API.md`.
+Der Kiosk-Modus nutzt Lock Task Mode mit einer Liste erlaubter Apps. Eine einzelne App oder eine Auswahl lässt sich dauerhaft in `android.json` oder für eine Stunde aus dem Klassenraum festlegen.
 
 ### Startbildschirm der Schule
 
-`home` in `android.json` legt den Startbildschirm für alle Tablets der Schule fest: `dock` für die Leiste unten, `pages` für die Seiten, jede eine Liste, darin auch Ordner. Passt eine Seite nicht auf ein Tablet, geht sie dort auf einer weiteren Seite weiter. Ein Eintrag ist eine App oder ein Lesezeichen. Was installiert ist, aber dort fehlt, steht nur in „Alle Apps“. Mit `"all_apps": false` gibt es „Alle Apps“ nicht, und nur die genannten Apps lassen sich öffnen. Was auf einem Tablet fehlt oder nicht erlaubt ist, entfällt dort und steht in der „Geräte-Einrichtung“.
+`home` in `android.json` legt den Startbildschirm für alle Tablets der Schule fest: `dock` für die Leiste unten, `pages` für die Seiten, darin auch Ordner. Hat ein Tablet für eine Seite zu wenig Platz, geht sie gleich danach auf einer weiteren weiter. Ein Eintrag ist eine App oder ein Lesezeichen. Was installiert ist, aber dort fehlt, steht nur in „Alle Apps“. Mit `"all_apps": false` gibt es „Alle Apps“ nicht, und nur die genannten Apps lassen sich öffnen. Was auf einem Tablet fehlt oder nicht erlaubt ist, entfällt dort und steht in der „Geräte-Einrichtung“.
 
 `app_sets` nennt Auswahlen wie „Klassenarbeit“, auf die eine Lehrkraft die Tablets aus dem Klassenraum beschränken kann. Die Regeln stehen in `android/config/API.md`.
 
@@ -111,7 +107,7 @@ Die App liest die vorhandenen Dateien von Goldfish OS. Neu ist nur `android.json
 | `netdrives.json` | Dienste für „Meine Dateien“ |
 | `desktop.json` | Lesezeichen und Hintergrundbild |
 | `server.json` | Kopplung mit dem Schulserver |
-| `android.json` | Apps, Kiosk, Websites in eigenen Fenstern, Startbildschirm, App-Auswahlen, Konten für den Geräteschutz, Desktop-Modus |
+| `android.json` | Apps, Kiosk, Startbildschirm, App-Auswahlen, Konten für den Geräteschutz, Desktop-Modus |
 
 ```json
 {

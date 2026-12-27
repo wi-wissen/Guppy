@@ -12,12 +12,8 @@ public fun HomeLayout.toJson(): String {
             is HomeEntry.Folder -> "{ \"folder\": ${jsonText(it.name)}, \"items\": ${list(it.items.map(::jsonText))} }"
         }
     }
-    val where = when {
-        hasPages -> "\"pages\": [\n" + pages.joinToString(",\n") { "      [\n${rows(it, "        ")}\n      ]" } + "\n    ]"
-        pages.isEmpty() -> "\"grid\": []"
-        else -> "\"grid\": [\n${rows(grid, "      ")}\n    ]"
-    }
-    return "{\n    \"dock\": ${list(dock.map(::jsonText))},\n    $where,\n    \"all_apps\": $allApps\n  }"
+    val shown = if (pages.isEmpty()) "[]" else "[\n" + pages.joinToString(",\n") { "      [\n${rows(it, "        ")}\n      ]" } + "\n    ]"
+    return "{\n    \"dock\": ${list(dock.map(::jsonText))},\n    \"pages\": $shown,\n    \"all_apps\": $allApps\n  }"
 }
 
 /** Changes only with the content, not with how a file is written. */
