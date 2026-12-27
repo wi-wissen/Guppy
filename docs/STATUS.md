@@ -44,6 +44,8 @@ Requirement by requirement: [SPEC-CHECK.md](SPEC-CHECK.md).
 
 Known problems:
 
-- "Show screen" on API 30: in runs of `teacher.py` the start screen came to the front when the recording started, and the
-  class kept seeing it. Likely cause: the invisible page that asks for the recording shared a task with the start screen.
-  It has its own since #21; `classroom.py` checks that an open app stays in front.
+- Android 16 with Google's keyboard: whoever types on an attached keyboard in the first second after touching a field
+  can lose the first letter, in the QR setup it was sometimes doubled. The on-screen keyboard writes those keys into the
+  field itself, also while it is still being connected. Measured with injected keys on slow emulators: 7 of 50 times in
+  a plain Android text field, 15 to 24 of 50 in ours, never on API 30, once in 160 times after 1.6 s or more. Not seen on a real tablet
+  yet. The QR setup therefore shows the name of the tablet before it is taken; passwords can be made visible.
