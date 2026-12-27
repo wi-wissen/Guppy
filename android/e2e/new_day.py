@@ -62,6 +62,13 @@ def last():
     return state().get("reset_time")
 
 
+def untouched(before):
+    """Nothing was emptied, and the app is still in front. Otherwise it says which of the two it was."""
+    front = [line.strip() for line in shell("dumpsys activity activities").splitlines() if "ResumedActivity" in line][:1]
+    found = {"left": is_left(), "no reset": last() == before, "in front": on_top(victim)}
+    return all(found.values()), (found, front)
+
+
 begun = time.monotonic(), now()
 shell("settings put global auto_time 0")
 screen(True)
@@ -76,13 +83,13 @@ time.sleep(8)
 check("the screen goes off and nothing is lost", is_left() and last() == before)
 screen(True)
 time.sleep(5)
-check("nor when it goes on again", is_left() and last() == before and on_top(victim), last())
+check("nor when it goes on again", *untouched(before))
 
 say("Midnight under somebody's hands")
 set_clock(midnight() - 5)
 time.sleep(25)
 check("the day has changed", int(shell("date +%H")) == 0, shell("date"))
-check("nobody loses the tablet they hold", is_left() and last() == before and on_top(victim))
+check("nobody loses the tablet they hold", *untouched(before))
 screen(False)
 check("it is emptied when the screen goes off", emptied(120), state())
 check("and the screen stays off", not is_on())
