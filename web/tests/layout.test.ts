@@ -24,7 +24,7 @@ const start: Layout = {
 
 describe("the file", () => {
   it("keeps everything else, and comes back the same", () => {
-    const before = file({ version: 1, apps: [{ package: GEO, source: "fdroid" }], desktop_mode: false, kiosk: { enabled: true, packages: ["k.k"] } });
+    const before = file({ version: 1, apps: [{ package: GEO, source: "fdroid" }], factory_reset_accounts: [], kiosk: { enabled: true, packages: ["k.k"] } });
     const kiosk = { enabled: true, items: ["k.k"] };
     const after = writeLayout(before, { ...start, kiosk });
     expect(checkFile("android.json", after)).toEqual([]);

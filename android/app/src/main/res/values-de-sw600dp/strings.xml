@@ -26,7 +26,6 @@
     <string name="management_remove_hint">Hebt jeden Schutz auf und löscht die Konfiguration samt Schulschlüssel. Danach ist es ein gewöhnliches Tablet.</string>
     <string name="management_remove_ask">Dieses Tablet aus der Verwaltung entfernen?</string>
     <string name="files_none">Auf diesem Tablet sind keine Netzlaufwerke eingerichtet.</string>
-    <string name="desktop_leave">Tablet-Ansicht</string>
     <string name="server_none_hint">Ein Schulserver ist freiwillig. Mit server.json verbindet sich das Tablet von selbst.</string>
     <string name="server_not_paired">Der Schulserver kennt dieses Tablet nicht mehr. Bitte neu verbinden.</string>
     <string name="server_bad_settings">Die Einstellungen des Schulservers sind ungültig. Das Tablet behält seine eigenen.</string>
@@ -35,7 +34,6 @@
     <string name="qr_title">Tablet einrichten</string>
     <string name="qr_code_text">Einrichtungscode und Nummer dieses Tablets eingeben. Der Code steht auf der Seite, die den QR-Code zeigt.</string>
     <string name="qr_name_title">Dieses Tablet heißt %1$s</string>
-    <string name="settings_desktop_text">Mit Tastatur, Maus oder Monitor arbeitet das Tablet wie ein kleiner Computer. Über das Startmenü geht es zurück zur Tablet-Ansicht.</string>
     <string name="settings_reset">Alles auf diesem Tablet löschen</string>
     <string name="settings_about">Über dieses Tablet</string>
     <string name="switch_remote_control_text">Die Lehrkraft kann auf dem Tablet zusehen und helfen. Das Tablet zeigt dabei immer an, dass jemand zusieht.</string>

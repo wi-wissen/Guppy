@@ -41,7 +41,7 @@ const de: Texts = {
     familyText: "Goldfish OS macht dasselbe für die Computer einer Schule. Beide nutzen dieselben Konfigurationsdateien und denselben Schulschlüssel. Guppy entsteht so, dass Laptops und Tablets in einem Klassenraum zusammenarbeiten.",
     familyLink: "Zur Website von Goldfish OS",
     untriedTitle: "Gebaut, noch nicht am echten Tablet erprobt",
-    untried: ["Klassenraum: Tablets sehen, steuern und sperren", "Den Bildschirm der Lehrkraft zeigen", "Meine Dateien: Netzlaufwerke und Schul-Cloud", "Schulserver: Anmeldung und Einstellungen", "Desktop-Modus mit Tastatur und Monitor", "Einrichten per QR-Code"],
+    untried: ["Klassenraum: Tablets sehen, steuern und sperren", "Den Bildschirm der Lehrkraft zeigen", "Meine Dateien: Netzlaufwerke und Schul-Cloud", "Schulserver: Anmeldung und Einstellungen", "Einrichten per QR-Code"],
     needsTitle: "Was gebraucht wird",
     needs: ["Tablets ab Android 11", "Ein Computer mit Chrome oder Edge oder ein Android-Gerät mit Chrome", "Ein USB-Kabel, das Daten überträgt"],
   },

@@ -92,8 +92,8 @@ class TopPanel(private val service: GuppyAccessibilityService, private val graph
             }
         }
         scope.launch {
-            combine(graph.settingsGuard.isStatusBarClosed, graph.kiosk.screen, graph.reset.status, graph.desktop.state, bar) { closed, rule, reset, desktop, bar ->
-                bar.takeIf { mayOpen(closed, rule, reset) && !desktop.active }
+            combine(graph.settingsGuard.isStatusBarClosed, graph.kiosk.screen, graph.reset.status, bar) { closed, rule, reset, bar ->
+                bar.takeIf { mayOpen(closed, rule, reset) }
             }.combine(graph.blocks.active, ::Pair).distinctUntilChanged().collect { (bar, blocks) -> show(bar, blocks) }
         }
         windowsChanged()

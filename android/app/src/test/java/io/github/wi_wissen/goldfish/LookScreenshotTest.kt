@@ -66,7 +66,7 @@ private const val PORTRAIT = "de-w600dp-h960dp-port-mdpi"
 private const val PORTRAIT_DARK = "de-w600dp-h960dp-port-night-mdpi"
 
 private val SETTINGS = SettingsState(
-    files = true, user = "mia.muster", desktop = true, deviceName = "r204-07", room = "r204", model = "samsung SM-X210", version = "0.1.0", androidVersion = "16",
+    files = true, user = "mia.muster", deviceName = "r204-07", room = "r204", model = "samsung SM-X210", version = "0.1.0", androidVersion = "16",
     controls = ControlsState(sound = 6, brightness = 0.7f, rotates = true, wifi = ControlsState.Wifi.INTERNET, battery = 82, charging = true),
 )
 
@@ -81,7 +81,7 @@ class LookScreenshotTest {
     private val samples = Samples(ApplicationProvider.getApplicationContext())
 
     private val start = StartState(
-        deviceName = "r204-07", time = "09:41", date = "Montag, 28. Dezember", files = true, desktop = true, settings = true,
+        deviceName = "r204-07", date = "Montag, 28. Dezember", files = true, settings = true,
         apps = samples.tiles,
         bookmarks = samples.pages,
     )
@@ -298,7 +298,7 @@ class LookScreenshotTest {
     @Test @Config(qualifiers = PORTRAIT)
     fun `the list leads to each page and back`() {
         val opened = mutableListOf<String>()
-        val actions = SettingsActions({ opened += "close" }, { opened += "files" }, { opened += "sign out" }, { opened += "desktop" }, { opened += "reset" }, { opened += "admin" })
+        val actions = SettingsActions({ opened += "close" }, { opened += "files" }, { opened += "sign out" }, { opened += "reset" }, { opened += "admin" })
         compose.setContent { GuppyTheme { SettingsScreen(SETTINGS, actions) { Text("look") } } }
         compose.onNodeWithText("Display").performClick()
         compose.onNodeWithText("look").assertExists()

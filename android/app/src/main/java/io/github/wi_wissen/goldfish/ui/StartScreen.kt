@@ -129,17 +129,9 @@ class StartTile private constructor(
     constructor(label: String, inside: List<StartTile>) : this("", label, null, null, null, inside = inside)
 }
 
-/** First the school's apps in its order, then apps and pages together by name. True: a page, which looks no different. */
-fun StartState.inOrder(): List<Pair<StartTile, Boolean>> {
-    val collator = Collator.getInstance()
-    val others = apps.drop(first).map { it to false } + bookmarks.map { it to true }
-    return apps.take(first).map { it to false } + others.sortedWith { a, b -> collator.compare(a.first.label, b.first.label) }
-}
-
 data class StartState(
     val deviceName: String,
     val teacher: Boolean = false,
-    val time: String = "",
     val date: String = "",
     val apps: List<StartTile> = emptyList(),
     val bookmarks: List<StartTile> = emptyList(),
@@ -156,10 +148,6 @@ data class StartState(
     /** Who is signed in there, null: the guest. */
     val user: String? = null,
     val blocks: Set<Block> = emptySet(),
-    /** The desktop mode can be chosen. */
-    val desktop: Boolean = false,
-    /** So many of the apps, from the first on, stand in the taskbar. */
-    val pinned: Int = 5,
     val backdrop: Backdrop? = null,
     /** So many of the apps, from the first on, stand in the school's own order. The others are sorted with the bookmarks. */
     val first: Int = Int.MAX_VALUE,
@@ -199,7 +187,6 @@ class StartActions(
     val setLock: () -> Unit = {},
     val classroom: () -> Unit = {},
     val files: () -> Unit = {},
-    val desktop: (Boolean) -> Unit = {},
     val settings: () -> Unit = {},
     val openSettings: (SettingsSection) -> Unit = {},
     val controls: ControlsActions = ControlsActions(),

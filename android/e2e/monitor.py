@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The desktop mode with a simulated monitor, and a monitor that only repeats the tablet.
+"""A monitor that repeats the tablet: Guppy opens nothing on it, and nothing of ours may end the repeating.
 
-    desktop.py KEY DEVICE TEST-APP     (called by run.sh; "adb forward tcp:47100 tcp:47100" must be set)
+    monitor.py KEY DEVICE     (called by run.sh; "adb forward tcp:47100 tcp:47100" must be set)
 
 Android itself provides the monitor (developer option "simulate secondary displays"). What a teacher's commands do on a
 monitor with an app is in classroom.py, part "monitor". Prints "ok" and "FAIL" lines as run.sh does. Only
@@ -17,7 +17,7 @@ import tempfile
 import threading
 import time
 
-KEY, DEVICE, TEST_APP = sys.argv[1:4]
+KEY, DEVICE = sys.argv[1:3]
 APP = "io.github.wi_wissen.goldfish"
 MONITOR = "1280x720/160"
 
@@ -40,10 +40,6 @@ def asked(receiver):
         return json.loads(hook(receiver, "state"))
     except ValueError:
         return {}
-
-
-def desktop():
-    return asked("E2eDesktopReceiver")
 
 
 def windows():
@@ -128,12 +124,6 @@ def disconnect():
     shell("settings delete global overlay_display_devices")
 
 
-def desktop_mode(on):
-    answer = hook("E2eDesktopReceiver", "android_json", content=json.dumps(
-        {"version": 1, "kiosk": {"enabled": False, "packages": [TEST_APP]}, "desktop_mode": on}))
-    check(f"desktop_mode {str(on).lower()} is in force", lambda: desktop().get("allowed") is on, answer)
-
-
 def mirrors(monitor):
     """Android repeats the tablet on a monitor as long as nothing has a window of its own there."""
     return not windows().get(monitor)
@@ -143,60 +133,23 @@ def tests():
     if not check("the teacher is connected", lambda: teacher.state):
         return
     shell("input -d 0 keyevent HOME")
-    # An emulator has a keyboard, so the tablet shows the desktop even without a monitor.
-    check("no monitor is there", lambda: desktop().get("monitor") == -1, desktop)
-    # The recording of the screen is a display for Android, too.
-    teacher.send(cmd="pictures", on=True)
-    check("a teacher sees the tablet", lambda: teacher.pictures > 0, teacher.state)
-    time.sleep(3)
-    check("the recording is no monitor", desktop().get("monitor") == -1, desktop)
-    check("and no page of the desktop is open in it", "DesktopActivity" not in str(windows()))
-    teacher.send(cmd="pictures", on=False)
-    until(lambda: not displays())
-
-    connect()
-    if not check("the app notices the monitor", lambda: desktop().get("monitor", -1) > 0, desktop()):
-        return
-    monitor = desktop()["monitor"]
-    check("taskbar and start menu are on the monitor", lambda: "DesktopActivity" in top(monitor))
-    check("the tablet keeps a page of its own", lambda: top(0).startswith(APP) and "DesktopActivity" not in " ".join(apps_on(0)))
-    check("and shows the desktop too", desktop().get("active") is True, desktop())
-
-    answer = hook("E2eDesktopReceiver", "open", package=TEST_APP)
-    check("an app opens from the taskbar on the monitor", lambda: TEST_APP in top(monitor), answer + str(windows()))
-    check("and not on the tablet", TEST_APP not in " ".join(apps_on(0)))
-    if int(shell("getprop ro.build.version.sdk")) >= 33:  # Android 11 hides this monitor from accessibility services, so nobody knows what is open there
-        time.sleep(3)
-        answer = hook("E2eDesktopReceiver", "late")
-        time.sleep(6)
-        check("a page of the desktop that comes late stays behind the app", TEST_APP in top(monitor), (answer, windows().get(monitor)))
-    hook("E2eReceiver", "reset")
-    until(lambda: not asked("E2eReceiver").get("resetting", True), 120)
-    check("after a reset the desktop is there again", lambda: "DesktopActivity" in top(monitor))
-    check("without the app from before", TEST_APP not in " ".join(apps_on(monitor)))
-
-    disconnect()
-    check("unplugged: the app notices it", lambda: desktop().get("monitor") == -1, desktop)
-    check("the taskbar page does not move to the tablet", lambda: top(0).startswith(APP) and "DesktopActivity" not in " ".join(apps_on(0)))
-
-    # desktop_mode false: the monitor repeats the tablet, and nothing of ours may end that.
-    desktop_mode(False)
     before = displays()
     connect()
-    if not check("desktop_mode false: a monitor is there", lambda: displays() - before, displays()):
+    if not check("a monitor is there", lambda: displays() - before, displays()):
         return
     monitor = max(displays() - before)
     time.sleep(5)
-    check("no taskbar on it", mirrors(monitor) and not desktop().get("active"), (windows().get(monitor), desktop()))
-    seen = teacher.pictures
+    check("Guppy opens nothing on it", lambda: mirrors(monitor), lambda: windows().get(monitor))
     teacher.send(cmd="pictures", on=True)
-    check("a teacher sees the tablet again", lambda: teacher.pictures > seen, teacher.state)
+    check("a teacher sees the tablet", lambda: teacher.pictures > 0, teacher.state)
     time.sleep(4)
     check("the note \"Fernansicht aktiv\" does not end the mirroring", mirrors(monitor), windows().get(monitor))
     teacher.send(cmd="lock")
     check("the lock page is on the tablet", lambda: asked("E2eReceiver").get("locked_page") and "HomeActivity" in top(0))
     time.sleep(4)
     check("and the monitor repeats it", mirrors(monitor), windows().get(monitor))
+    disconnect()
+    check("unplugged, the tablet is still locked", lambda: monitor not in displays() and asked("E2eReceiver").get("locked_page") and "HomeActivity" in top(0))
     teacher.send(cmd="unlock")
     check("the lock ends", lambda: asked("E2eReceiver").get("lock_task") == 0, asked("E2eReceiver"))
     teacher.send(cmd="pictures", on=False)
@@ -210,7 +163,6 @@ try:
     tests()
 finally:
     disconnect()
-    desktop_mode(True)
     teacher.process.kill()
 crash = shell("logcat -d -b crash -v brief")
 check("the app has not crashed", "wi_wissen" not in crash, crash[max(0, crash.find("wi_wissen") - 600):])

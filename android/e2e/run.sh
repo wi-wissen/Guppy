@@ -5,7 +5,7 @@
 #   GUPPY_API                  API level of the emulator (default: asked from it)
 #   GUPPY_OUT                  directory for screenshots and logs (default: e2e-out)
 #   GUPPY_PART                 only one of the two parts that CI runs side by side, each on a tablet of its own:
-#                              "rules" (what a pupil can and cannot do, resets, desktop mode, a new day, update) or "lessons"
+#                              "rules" (what a pupil can and cannot do, resets, a monitor, a new day, update) or "lessons"
 #                              (real restarts, "Meine Dateien", the classroom, a monitor). Without it everything, one after the other.
 #   GUPPY_ONLY=internet-block  after the setup only the long measurement of internet_block.py, GUPPY_ROUNDS rounds
 #
@@ -331,7 +331,7 @@ swipe_up() { sh_ input swipe 1280 1000 1280 200 900; }
 all_apps() { words | grep -q 'Search apps'; }
 no_panel() { ! own_panel; }
 no_all_apps() { ! all_apps; }
-do_ desktop --ez on false >/dev/null; sleep 2; shot 03-home
+sleep 1; shot 03-home
 sh_ input swipe 1900 3 1900 900 300
 check "a swipe from the edge opens Guppy's quick settings" until_ 10 own_panel
 shot 03-quick; sh_ input keyevent HOME; check "home closes them" until_ 10 no_panel
@@ -417,11 +417,10 @@ do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null; until_ 20 on_top "$V
 sh_ input swipe 1900 3 1900 900 300; check "and the quick settings" until_ 10 own_panel; shot 03-panel-kiosk; sh_ input keyevent BACK
 do_ kiosk_end >/dev/null; check "and after that" until_ 15 strip 1
 crash; check "the start screen comes back after a crash" until_ 60 again
-do_ desktop --ez on false >/dev/null; check "and one strip with it" until_ 15 strip 1
+check "and one strip with it" until_ 15 strip 1
 do_ admin >/dev/null
 check "none where Android's bar is open" until_ 15 strip 0
 sh_ input keyevent HOME; check "it is back when the admin is done" until_ 15 strip 1
-do_ desktop --ez on true >/dev/null; sleep 1; check "none in the desktop mode" until_ 10 strip 0
 sh_ am start -n $APP/.SettingsActivity >/dev/null; sleep 3; shot 03-controls
 before=$(sh_ settings get system screen_brightness)
 check "a pupil may change the brightness" tap_desc 'Helligkeit|Brightness'
@@ -464,7 +463,7 @@ settled() { sleep 5; until_ 60 answers; }
 do_ home --es package "$VICTIM" >/dev/null; settled
 [ -z "$other" ] || check "what is not on it pauses ($other)" until_ 20 paused "$other"
 check "what is on it does not" runs "$VICTIM"
-do_ desktop --ez on false >/dev/null; sh_ input keyevent HOME
+sh_ input keyevent HOME
 folder() { words | grep -q 'Folder E2E'; }
 check "it has a folder" until_ 15 folder; shot 03-school
 swipe_up; sleep 2; check "and no way to all apps" no_all_apps
@@ -480,7 +479,6 @@ check "and the app in it" until_ 20 on_top "$VICTIM"
 sh_ input keyevent HOME; sleep 1; check "home leads back, the folder is closed" until_ 10 folder
 do_ home >/dev/null; settled
 [ -z "$other" ] || check "without a layout every app opens again" until_ 20 runs "$other"
-do_ desktop --ez on true >/dev/null; sleep 1
 
 say "Lock page"
 do_ lock >/dev/null
@@ -708,15 +706,15 @@ if part rules; then
 alive_since
 adb forward tcp:47100 tcp:47100 >/dev/null
 
-say "Desktop mode, and a monitor that repeats the tablet"
-with_python desktop.py "$KEYS/school" e2e-01 "$VICTIM"
+say "A monitor that repeats the tablet"
+with_python monitor.py "$KEYS/school" e2e-01
 until_ 60 reset_done
 
 say "A new day"
 with_python new_day.py "$VICTIM"
 until_ 60 reset_done
 
-no_crash "after the desktop mode and the new day"
+no_crash "after the monitor and the new day"
 
 say "The app dies while the internet is blocked"
 with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" crash

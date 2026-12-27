@@ -79,13 +79,13 @@
         </activity>
 
         <activity
-            android:name=".DesktopActivity"
+            android:name=".MonitorCoverActivity"
             android:configChanges="assetsPaths|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
             android:resizeableActivity="true"
-            android:taskAffinity="io.github.wi_wissen.goldfish.desktop"
+            android:taskAffinity="io.github.wi_wissen.goldfish.monitor"
             android:theme="@style/Theme.Guppy.Start" />
 
         <activity

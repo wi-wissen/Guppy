@@ -71,7 +71,7 @@ internal fun QuickPanel(open: Boolean, state: StartState, actions: StartActions,
     }
 }
 
-/** Two sliders and tiles, those in use filled. The same at the clock of the desktop. */
+/** Two sliders and tiles, those in use filled. */
 @Composable
 internal fun QuickSettings(state: StartState, actions: StartActions, close: () -> Unit, above: @Composable () -> Unit = {}) {
     val controls = state.controls

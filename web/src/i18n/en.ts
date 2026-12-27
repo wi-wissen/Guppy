@@ -97,7 +97,7 @@ const en = {
     familyText: "Goldfish OS does the same for the computers of a school. Both use the same configuration files and the same school key. Guppy is being built so that laptops and tablets work together in one classroom.",
     familyLink: "To the website of Goldfish OS",
     untriedTitle: "Built, not yet tried on a real tablet",
-    untried: ["Classroom: see, control and lock tablets", "Show the teacher's screen", "My files: network drives and school cloud", "School server: sign-in and settings", "Desktop mode with keyboard and monitor", "Set-up with a QR code"],
+    untried: ["Classroom: see, control and lock tablets", "Show the teacher's screen", "My files: network drives and school cloud", "School server: sign-in and settings", "Set-up with a QR code"],
     needsTitle: "What you need",
     needs: ["Tablets with Android 11 or later", "A computer with Chrome or Edge, or an Android device with Chrome", "A USB cable that carries data"],
   },

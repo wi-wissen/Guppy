@@ -13,7 +13,6 @@ import android.widget.Toast
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.Frame
-import io.github.wi_wissen.goldfish.desktop.monitors
 import io.github.wi_wissen.goldfish.files.FileApp
 import io.github.wi_wissen.goldfish.graph
 import io.github.wi_wissen.goldfish.kiosk.HomeGuard
@@ -29,7 +28,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Remote control, single pictures of the screen, and the note "Fernansicht aktiv" above every app. It asks for
@@ -68,7 +66,6 @@ class GuppyAccessibilityService : AccessibilityService() {
      * of the app and, for the pages of the app for permissions, the title is looked at, and nothing is kept.
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        rememberApp(event)
         topPanel?.windowsChanged()
         homeGuard.onEvent(event)
         rememberPage(event)
@@ -118,14 +115,6 @@ class GuppyAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** The app whose page came last on each display. In memory only, and nothing but its name. */
-    private val newest = ConcurrentHashMap<Int, String>()
-
-    private fun rememberApp(event: AccessibilityEvent) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        newest[event.displayId] = event.packageName?.toString() ?: return
-    }
-
     /** On the tablet's own screen. Before Android 13 nobody says which screen it was. */
     val lastPages by lazy { LastPages(packageName, SystemClock::elapsedRealtime) }
 
@@ -134,12 +123,6 @@ class GuppyAccessibilityService : AccessibilityService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && event.displayId != Display.DEFAULT_DISPLAY) return
         lastPages.came(event.packageName?.toString() ?: return, event.className?.toString().orEmpty())
     }
-
-    /**
-     * An app from the start screen came last there. Known at once and without a question. Android's own windows do not
-     * count: behind them there may be nothing, and then the monitor would stay empty.
-     */
-    fun showedApp(display: Int): Boolean = newest[display]?.let(graph.catalog::isOffered) == true
 
     private var lastApp: String? = null
     private var unwanted: String? = null
@@ -217,17 +200,6 @@ class GuppyAccessibilityService : AccessibilityService() {
             val all = windowsOnAllDisplays
             monitors.associateBy { it.displayId }
                 .filterKeys { id -> all.get(id).orEmpty().any { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY } }
-        }
-    }
-
-    /**
-     * An app somebody has opened there: not this one, and not a start screen Android puts on every monitor. Null:
-     * Android does not tell.
-     */
-    suspend fun isAppOpenOn(display: Int): Boolean? = Questions.ask(PATIENT_MS) {
-        val own = graph.catalog.homeScreens() + packageName
-        windowsOnAllDisplays.get(display).orEmpty().any { window ->
-            window.type == AccessibilityWindowInfo.TYPE_APPLICATION && window.root?.packageName?.toString().let { it != null && it !in own }
         }
     }
 

@@ -3,7 +3,6 @@
 <resources>
     <string name="controls_title">Sound and brightness</string>
     <string name="controls_hint">Volume, screen, Wi-Fi and battery</string>
-    <string name="controls_open">%1$s, sound and brightness</string>
     <string name="controls_sound">Sound</string>
     <string name="controls_brightness">Brightness</string>
     <string name="controls_rotation">Auto-rotate</string>

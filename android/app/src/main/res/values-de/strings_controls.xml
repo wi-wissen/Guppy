@@ -3,7 +3,6 @@
 <resources>
     <string name="controls_title">Ton und Helligkeit</string>
     <string name="controls_hint">Lautstärke, Bildschirm, WLAN und Akku</string>
-    <string name="controls_open">%1$s, Ton und Helligkeit</string>
     <string name="controls_sound">Ton</string>
     <string name="controls_brightness">Helligkeit</string>
     <string name="controls_rotation">Automatisch drehen</string>

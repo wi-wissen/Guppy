@@ -207,7 +207,6 @@ shot qr-4-question-2
 tap "Allow"
 complete_() { [ "$(field missing_switches)" = "[]" ] && on_top HomeActivity; }
 if until_ 30 complete_; then ok "comes back by itself, and nothing is missing"; else bad "comes back by itself, and nothing is missing" "$(top) $(state)"; shot qr-4; fi
-# As a tablet or, with the keyboard of an emulator, as a desktop: both name who is signed in.
 guest() { shows "Guest" || shows "Guest · qr-03"; }
 start_screen() { on_top HomeActivity && guest && ! shows "Almost done"; }
 if until_ 40 start_screen; then ok "the start screen"; else bad "the start screen" "$(top)"; on_screen; fi

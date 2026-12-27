@@ -41,7 +41,6 @@ class StartTiles(private val context: Context) {
         return StartState(
             deviceName = settings.device.name,
             teacher = teacher,
-            time = clockTime(context),
             date = longDate(),
             apps = apps.filter { allApps || it.packageName in named }.map { app ->
                 val icon = icons.getOrPut(app.packageName) { maker.of(app.packageName, app.icon) }
@@ -63,7 +62,6 @@ class StartTiles(private val context: Context) {
             classroom = graph.teacher.isAvailable,
             files = graph.files.services.isNotEmpty() && graph.kiosk.filesAllowed,
             user = graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,
-            pinned = if (kiosk != null) apps.size else settings.android.apps.size.coerceIn(3, 8),
             blocks = graph.blocks.active.value,
             settings = kiosk == null,
             canBeDark = graph.control.canSetNight,

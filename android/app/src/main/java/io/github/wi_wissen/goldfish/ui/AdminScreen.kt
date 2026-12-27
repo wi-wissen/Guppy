@@ -699,7 +699,6 @@ private fun TestItem.text(): Int = when (this) {
     TestItem.WEB_VIEW -> R.string.test_web_view
     TestItem.FACTORY_RESET -> R.string.test_factory_reset
     TestItem.LOCK_PAGE -> R.string.test_lock_page
-    TestItem.DESKTOP -> R.string.test_desktop
 }
 
 @Composable
