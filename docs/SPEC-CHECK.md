@@ -1,0 +1,152 @@
+# Abgleich mit der Spezifikation
+
+Stand 27. Dezember 2026: `main` (f8a232b) mit den offenen Pull Requests #16 und #21 (54472fe), verglichen mit
+[SPEC.md](SPEC.md). Gelesen wurden Code und Tests. **Nichts davon lief auf einem echten Tablet.**
+
+| Zeichen | Bedeutung |
+| --- | --- |
+| ✓ | gebaut, ein Test belegt es |
+| ○ | gebaut, aber nicht belegt: Es hängt von Android oder fremden Geräten ab, und dort prüft es kein Test |
+| ≠ | anders als beschrieben, mit Grund |
+| ✗ | fehlt |
+
+Tests: `run.sh`, `classroom.py`, `files.py`, `qr.sh`, `school.py` laufen im Emulator mit Android 11 und 16
+(`android/e2e`). Namen auf `Test` sind Tests ohne Android oder mit nachgebildetem Android.
+
+## Was fehlt oder offen ist, nach Wichtigkeit
+
+1. ✗ **Signierte Version.** Der dauerhafte Schlüssel, `android/signer.sha256` und jede Veröffentlichung fehlen. Ohne sie gibt es
+   keine Abnahme von Etappe 0, keine Updates der App, keinen QR-Code und keinen Antrag bei Google. Nur der Maintainer kann das.
+2. ○ **Lehrertablet auf Android.** Die Logik ist gegen Goldfish OS getestet, die Oberfläche nur als Bild. Kein Test öffnet die
+   Klassenraum-Seite auf einem Android oder zeigt von dort den eigenen Bildschirm.
+3. ✗ **Hinweis „Fernansicht aktiv“ am Monitor.** Er steht nur auf dem Tablet, auch wenn der Monitor beobachtet wird. An Strang A gemeldet.
+4. ○ **Desktop-Modus.** Kein Test auf Android, auch nicht für Sperre und Abdeckung am Monitor. Mit `desktop_mode: false` fehlt
+   dort die Sperre. An Strang A gemeldet.
+5. ✗ **Apps vom Schulserver.** Die Quelle `server` meldet „kein Server“. Goldfish OS hat keinen Teil, der APKs ausgibt; er müsste
+   zuerst dort entstehen.
+6. ○ **Protokoll in Goldfish OS.** `platform`, `features`, `reset` und `kiosk` liegen im Entwurf goldfish-os#7. Bis zur Übernahme
+   kann ein Goldfish-Lehrerrechner Tablets sehen, steuern und sperren, aber weder zurücksetzen noch in den Kiosk schicken.
+7. ○ **Installation fremder Apps.** F-Droid und feste Adressen sind nur mit nachgebildetem Android getestet. Belegt ist im Emulator nur das
+   stille Update der App selbst.
+8. ○ **Wirkung einzelner Sperren.** Der Webfilter in Chrome und die Sperre von LocalSend sind nur geschaltet, nicht an den Apps geprüft.
+   USB-Speicher und Mediengeräte: Die Regel ist gesetzt, ein Stick war nie angesteckt. Dass alle Sperren beim Neustart enden,
+   prüft nur `BlocksTest`.
+
+## Grundsätze und Aufbau
+
+| Anforderung | | Beleg oder Grund |
+| --- | --- | --- |
+| Vergisst alles bei jedem Start | ✓ | `run.sh` „Restart“, `ResetTest` |
+| Läuft ohne Server | ✓ | `run.sh`, ganz ohne Server; `school.py` „keeps its settings“ bei ausgeschaltetem Server |
+| Eine App, zwei Rollen | ✓ | `SetupTest`, `PolicyTest`; Lehrerrolle nicht im Emulator |
+| Dasselbe Protokoll, derselbe Schulschlüssel | ✓ | `LinkInteropTest`, `RfbInteropTest` gegen den Python-Code von Goldfish OS |
+| „Fernansicht aktiv“, „Fernsteuerung aktiv“ | ✓ | `classroom.py` (Hinweis liegt über allem), `PupilTest`; am Monitor ✗ |
+| Eingaben vollständig prüfen | ✓ | `UntrustedBytesTest`, `shared/config-fixtures`, `scripts/crosscheck-config.py` |
+| App-ID, ab Android 11, GPL, Deutsch und Englisch | ✓ | Emulator mit API 30, `StringsTest` |
+| 16 Tablets, bis 800 | ✓ | `LoadTest` mit simulierten Geräten |
+
+## Gerätemanager
+
+| Anforderung | | Beleg oder Grund |
+| --- | --- | --- |
+| Abdeckung, Apps leeren, Speicher leeren, danach Startbildschirm | ✓ | `run.sh` „Finish“, „Reset on demand“, „Restart“ |
+| Browser leeren | ○ | im selben Schritt wie alle Apps, mit einem echten Browserverlauf nie geprüft |
+| Helligkeit | ✓ | `run.sh` „brightness is back“ |
+| Hintergrundbild, Lautstärke, WLAN | ○ | Schritt läuft im Emulator ohne Fehler, das Ergebnis prüft nur `ResetTest` |
+| Zurücksetzen vom Startbildschirm und aus dem Klassenraum | ✓ | `run.sh`, `classroom.py` „reset“ |
+| Bleiben Dateien übrig, öffnet das Tablet nicht | ≠ | zusätzlich, damit niemand fremde Dateien findet; `run.sh` „the tablet stays closed“ |
+| Sperren gegen Reset, abgesicherten Modus, Benutzer, Konten, Debugging | ✓ | `run.sh`: jede Regel vom System bestätigt, „no new users“, „USB debugging was blocked“ |
+| Geräteschutz (FRP) im Recovery-Menü | ○ | Emulatoren können es nicht; Gerätetest 5 |
+| Apps nur durch die App | ✓ | `run.sh` „no other installations“, „not removable“ |
+| App nicht beendbar | ✓ | `run.sh` „every rule was accepted“, „comes back after a crash“ |
+| Kiosk für eine Stunde, aus dem Klassenraum | ✓ | `run.sh` „Kiosk“, `classroom.py` „kiosk“, `PolicyTest` |
+| Kiosk dauerhaft aus `android.json` | ○ | `PolicyTest`; im Emulator nur der befristete |
+| Apps aus F-Droid und von fester Adresse, Signatur, zufällige Wartezeit | ○ | `UpdaterTest` |
+| Apps vom Schulserver | ✗ | siehe oben, Nr. 5 |
+| „Geräte-Einrichtung“ mit Passwort und allen genannten Seiten | ✓ | `StoreTest` (auch Bremse gegen Raten), Bilder aller Seiten; Ändern im Emulator nicht bedient |
+| Aus der Verwaltung entfernen | ✓ | `run.sh` „Remove from management“ |
+| Alle acht Konfigurationsdateien | ✓ | `shared/config-fixtures`, von App, Webseite und Goldfish OS gleich beurteilt |
+| Admin-Passwort nur als Hash, Schulschlüssel verschlüsselt | ✓ | `StoreTest`; nach einer abgebrochenen QR-Einrichtung bleiben beide verschlüsselt liegen, an Strang A gemeldet |
+
+## Web-Installer
+
+| Anforderung | | Beleg oder Grund |
+| --- | --- | --- |
+| Alle Schritte mit Ergebnis, Ursache und Abhilfe, weiter am selben Schritt | ✓ | `web/emulator/setup.test.ts` mit der echten App, `web/tests/run.test.ts` |
+| Nummer zählt hoch, Dateien bleiben bis zum Schließen, `inventory.csv` | ✓ | `web/e2e/installer.spec.ts` |
+| Konfiguration verlässt den Browser nur über USB | ✓ | `installer.spec.ts` „stays in the memory of the page“ |
+| Schnittstelle nur für die ADB-Shell, nach der Einrichtung zu | ✓ | `run.sh` „the status is closed“, „the finish is closed“ |
+| Chrome und Edge auf vier Systemen, Chrome auf Android | ○ | Tests laufen in Chromium unter Linux, ein Tablet über WebUSB war nie dabei |
+
+## Veröffentlichung
+
+| Anforderung | | Beleg oder Grund |
+| --- | --- | --- |
+| Jeder Push wird gebaut und getestet | ✓ | `ci.yml` |
+| Tag erzeugt signierte APK mit `SHA256SUMS`, Kanäle, Freigabe durch den Maintainer | ○ | `release.yml` ist nie gelaufen; Teile davon in `scripts/tests` |
+| Update behält alles | ✓ | `run.sh` „Update without data loss“, mit Testsignatur |
+| QR-Aktivitäten enthalten | ✓ | `qr.sh` |
+| Antrag auf Googles Freigabeliste | ✗ | braucht die erste signierte Version |
+
+## Klassenraum
+
+| Anforderung | | Beleg oder Grund |
+| --- | --- | --- |
+| Finden, Verbindung, Anmeldung, Ausweis, Kanäle | ✓ | `AvahiTest`, `MdnsTest`, `SshTest`, `LinkInteropTest`; mDNS auf Android selbst ○ |
+| Felder und Befehle in Goldfish OS | ○ | Entwurf goldfish-os#7 mit Tests, nicht übernommen |
+| Aufnahme ohne Abfrage, keine ohne Lehrergerät | ✓ | `run.sh`, `classroom.py` „the recording has ended“ |
+| Ersatz durch Einzelbilder der Bedienungshilfe | ○ | kein Test |
+| Übersicht: WebP, 480 Pixel, höchstens ein Bild pro Sekunde | ✓ | `classroom.py`, `PupilServiceTest` |
+| Große Ansicht: volle Auflösung, 5 Bilder pro Sekunde, 1 Mbit/s | ✓ | `classroom.py`, `UntrustedBytesTest` |
+| Tippen und Text, `Esc` | ✓ | `classroom.py` |
+| Wischen, langes Drücken | ○ | `InputTranslatorTest`; im Emulator nicht ausgelöst |
+| „Geräte-Einrichtung“ bleibt für Lehrergeräte unsichtbar | ≠ | zusätzlich, wegen des Admin-Passworts; `classroom.py` |
+| Bildschirm sperren | ✓ | `run.sh` „Lock page“, `classroom.py` |
+| Internet sperren, Schulnetz bleibt | ✓ | `classroom.py`, `internet_block.py`. Stirbt der Sperrprozess, ist das Netz bis zu 5 s offen; ein Web-Proxy im Schulnetz gilt als „nicht gesperrt“ |
+| Webfilter in Chrome, kein Inkognito | ○ | `BlocksTest`, `WebfilterTest`; andere Browser pausieren so lange, weil sie die Liste nicht kennen |
+| LocalSend sperren | ○ | `BlocksTest` |
+| USB-Speicher und Mediengeräte sperren | ○ | `classroom.py`: Regel gesetzt und aufgehoben |
+| Netzlaufwerke sperren | ✓ | `FilesTest` „locked drives“ |
+| Meldungen über „Fernansicht aktiv“ | ○ | `PupilServiceTest`; das Antippen auf Android prüft kein Test |
+| Bildschirm der Lehrkraft: Vollbild | ✓ | `classroom.py` „with the right picture“ |
+| Bildschirm der Lehrkraft: Fenster | ○ | `PupilServiceTest`, Bild der Ansicht |
+| Neu starten aus dem Klassenraum | ○ | `PupilServiceTest` |
+| Sperren enden beim Neustart | ○ | `BlocksTest`; im Emulator nicht über einen Neustart geprüft |
+| Lehrertablet: Übersicht, große Ansicht, alle Schalter, Bild zeigen | ○ | `ClassroomTest`, `GoldfishDeviceTest`; siehe oben, Nr. 2 |
+| Zertifikat bis Mitternacht für andere Tablets | ✓ | `school.py`, `ClassroomTest`; die Klassenraum-Seite bleibt danach offen, an Strang A gemeldet |
+| Lehrertablet verlangt Bildschirmsperre, wird nicht geleert | ✓ | `PupilTest`, `SetupTest`, `ResetTest` |
+
+## Meine Dateien
+
+| Anforderung | | Beleg oder Grund |
+| --- | --- | --- |
+| Anmelden oder ohne Anmeldung weiter, Name oder „Gast“ | ✓ | `files.py`, `FilesTest`, Bilder |
+| SMB und WebDAV | ✓ | `school.py` (Samba), `files.py`, `ServersTest` (Apache). Windows, Nextcloud, LernSax ○ |
+| Dateidialog: öffnen und speichern | ✓ | `files.py`, `school.py` |
+| „In Meine Dateien speichern“ im Teilen-Menü | ○ | `FilesTest` |
+| Passwort nur im Speicher, kein zweiter Versuch | ✓ | `school.py` „the password is nowhere on the tablet“, `FilesTest` „signing in and out“ |
+| Abmelden wartet, trennt, bietet Zurücksetzen an | ✓ | `FilesTest`, `files.py` |
+| Darstellung aus `.goldfish.json` | ✓ | `files.py`, `FilesTest` |
+| Laufwerke ohne Verschlüsselung (`dav:`) | ≠ | erlaubt wie in Goldfish OS, mit Warnung auf der Webseite und bei der Anmeldung |
+
+## Desktop-Modus, Schulserver, große Zahl
+
+| Anforderung | | Beleg oder Grund |
+| --- | --- | --- |
+| Fensteransicht oder DeX | ≠ | Android lässt sich nicht von einer App umschalten. Sie öffnet Fenster, wo das Tablet es kann, sonst Vollbild |
+| Taskleiste, Startmenü, automatisch oder von Hand, abschaltbar | ○ | `DesktopTest`, Bilder |
+| Klassenraum zeigt den benutzten Bildschirm | ○ | kein Test. Vom Monitor nur ein Bild pro Sekunde, weil Android dort ohne Abfrage nicht aufnimmt |
+| Sperre deckt alle Bildschirme ab | ○ | kein Test; siehe oben, Nr. 4 |
+| Lehreransicht im Fenster wie am Rechner | ○ | Bild der breiten Ansicht |
+| Kopplung, Lehreranmeldung, Einstellungen vom Server | ✓ | `school.py` und `SchoolServerTest` gegen den Server von Goldfish OS |
+| Einrichtung per QR-Code | ≠ | `qr.sh`. Bildschirmbild und Steuern fehlen danach, weil Android die Rechte nur über USB vergibt; Zugriff auf alle Dateien muss jemand antippen. Androids Assistent ○ |
+| APK-Verteilung im Schulnetz | ✗ | siehe oben, Nr. 5 |
+| Geräteliste | ✓ | `school.py` „is in the server's list of devices“, `inventory.csv` |
+
+## Arbeitsregeln
+
+| Regel | | Grund |
+| --- | --- | --- |
+| Nächste Etappe erst nach Abnahme auf einem echten Tablet | ≠ | Entscheidung des Maintainers vom 27. Dezember 2026: erst alles digital, das Tablet am Schluss |
+| Gerätetest vor Etappe 1 | ✗ | steht noch aus, Anleitung in [DEVICE-TEST.md](DEVICE-TEST.md) |
+| Protokolländerungen zuerst in `goldfish-os`, mit Test | ✓ | goldfish-os#7 |
