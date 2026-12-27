@@ -9,6 +9,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.coroutineContext
 
 /** What the updater needs from the web, replaceable in tests. */
@@ -28,7 +29,8 @@ interface Downloads {
     class Part(val start: Long, val total: Long, val bytes: ByteArray)
 }
 
-class HttpDownloads(private val connectMs: Int = 15_000, private val readMs: Int = 30_000) : Downloads {
+/** [tlsOnly] is false in the tests of this class alone. */
+class HttpDownloads(private val connectMs: Int = 15_000, private val readMs: Int = 30_000, private val tlsOnly: Boolean = true) : Downloads {
     override suspend fun text(url: String): String = withContext(Dispatchers.IO) {
         open(url) { connection ->
             connection.expect(HttpURLConnection.HTTP_OK)
@@ -80,7 +82,9 @@ class HttpDownloads(private val connectMs: Int = 15_000, private val readMs: Int
         use: (HttpURLConnection) -> T,
     ): T {
         // Follows redirects, but never from https to http.
+        // Cleartext is allowed in the manifest for the drives of a school that has nothing better, and only there.
         val connection = URL(url).openConnection() as HttpURLConnection
+        if (tlsOnly && connection !is HttpsURLConnection) throw IOException("https only")
         connection.connectTimeout = connectMs
         connection.readTimeout = readMs
         connection.setRequestProperty("User-Agent", "Guppy")

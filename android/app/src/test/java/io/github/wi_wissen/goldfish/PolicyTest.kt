@@ -38,6 +38,17 @@ class PolicyTest {
     private val policies = PolicyManager(device, state, testBox(), "own", { boot })
 
     @Test
+    fun `the accessibility service comes back when somebody switches it off`() {
+        policies.keepAccessibility()
+        state.finished = true
+        policies.keepAccessibility()
+        assertEquals("before the setup, and while it is on", emptyList<String>(), device.calls)
+        device.accessibilityOn = false
+        policies.keepAccessibility()
+        assertEquals(listOf("accessibility"), device.calls)
+    }
+
+    @Test
     fun `pupil tablet gets every protection of the specification`() {
         config.fill(
             ConfigFile.DEVICE to DEVICE_JSON,

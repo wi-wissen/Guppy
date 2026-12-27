@@ -1,17 +1,22 @@
-# Builds and tests every push. Nothing here needs a secret.
+# Builds and tests every push, and every night main as a whole. Nothing here needs a secret.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  # At night and by hand the emulator test runs five times on each Android version: some faults depend on timing.
+  schedule:
+    - cron: "47 1 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # Only a pull request replaces its older run. Every commit on main has a group of its own: within a group GitHub
+  # keeps one waiting run and cancels the others, so a commit could stay untested.
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -236,7 +241,7 @@ jobs:
   #   GUPPY_API                  30 or 36
   #   GUPPY_OUT                  a directory for logs and screenshots, kept as an artifact
   emulator:
-    name: Emulator (API ${{ matrix.api }})
+    name: Emulator (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
     needs: [parts, app]
     if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
@@ -245,6 +250,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [30, 36]
+        try: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1, 2, 3, 4, 5]' || '[1]') }}
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -285,7 +291,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: emulator-${{ matrix.api }}
+          name: emulator-${{ matrix.api }}-${{ matrix.try }}
           path: e2e-out
           if-no-files-found: ignore
           retention-days: 14

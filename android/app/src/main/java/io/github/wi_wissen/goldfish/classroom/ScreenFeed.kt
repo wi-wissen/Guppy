@@ -5,10 +5,15 @@ import android.os.PowerManager
 import android.view.Display
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Delivers the pictures a teacher wants to see, and only as long as somebody wants them. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ScreenFeed(private val context: Context, private val capture: ScreenCapture, private val pupil: PupilService) {
     suspend fun run(demand: CaptureDemand) {
         if (demand == CaptureDemand.NONE) {
@@ -17,6 +22,18 @@ class ScreenFeed(private val context: Context, private val capture: ScreenCaptur
             capture.stop()
             return
         }
+        // The accessibility service shows the note "Fernansicht aktiv". Without it nobody looks at this screen.
+        GuppyAccessibilityService.instance.map { it != null }.distinctUntilChanged().collectLatest { canTell ->
+            if (canTell) {
+                record(demand)
+            } else {
+                capture.stop()
+                pupil.setPicture(PictureState.NONE)
+            }
+        }
+    }
+
+    private suspend fun record(demand: CaptureDemand) {
         val interval = if (demand == CaptureDemand.FULL) FULL_MS else OVERVIEW_MS
         if (!isScreenOn()) pupil.setPicture(PictureState.OFF)
         capture.minimumMs = interval

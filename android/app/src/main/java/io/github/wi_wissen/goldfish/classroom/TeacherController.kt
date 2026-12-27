@@ -51,7 +51,10 @@ class TeacherController(private val context: Context, private val graph: AppGrap
     /** A fixed teacher tablet holds the school key. On others a teacher signs in at the school server. */
     private fun permission(): TeacherPermission? {
         val key = schoolKey() ?: return null
-        if (graph.config.settings()?.device?.role == DeviceRole.TEACHER) return TeacherPermission.WithSchoolKey(key)
+        if (graph.config.settings()?.device?.role == DeviceRole.TEACHER) {
+            // Whoever finds a tablet without a screen lock would lead the room.
+            return if (graph.control.isScreenLockSet) TeacherPermission.WithSchoolKey(key) else null
+        }
         val pass = graph.server.teacherPass.value ?: return null
         return try {
             TeacherPermission.WithCertificate(pass.key, pass.certificate.text, key.publicKeyLine())
@@ -62,6 +65,7 @@ class TeacherController(private val context: Context, private val graph: AppGrap
 
     @Synchronized
     fun open(): Classroom? {
+        if (!isAvailable) return null
         pageOpen = true
         current.value?.let { return it }
         val device = graph.config.settings()?.device ?: return null

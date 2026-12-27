@@ -19,8 +19,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.wi_wissen.goldfish.drives.DriveEntry
 import io.github.wi_wissen.goldfish.drives.DriveException
 import io.github.wi_wissen.goldfish.drives.DrivePath
@@ -43,6 +45,7 @@ import io.github.wi_wissen.goldfish.ui.StillOpenDialog
 import io.github.wi_wissen.goldfish.ui.WithoutDrivesScreen
 import io.github.wi_wissen.goldfish.ui.dateAndTime
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,6 +77,16 @@ open class FilesActivity : ComponentActivity() {
             return
         }
         setContent { SchoolTheme { Content() } }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                delay(SEEN_MS)
+                graph.newSession.value = false
+            }
+        }
+    }
+
+    override fun onUserInteraction() {
+        graph.newSession.value = false
     }
 
     @Composable
@@ -241,7 +254,7 @@ open class FilesActivity : ComponentActivity() {
     /** The app gets the file through the same way as every file dialog, so it can also save it. */
     private fun show(drive: String, entry: DriveEntry) {
         val intent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(DriveDocumentsProvider.uri(drive, entry.path), entry.mimeType())
+            .setDataAndType(graph.files.uri(drive, entry.path), entry.mimeType())
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         try {
             startActivity(intent)
@@ -279,8 +292,7 @@ open class FilesActivity : ComponentActivity() {
     }
 
     private fun copy(session: DriveSession, at: Place, source: Uri) {
-        // Other apps choose the address: only content they may hand out, no path into this app.
-        if (source.scheme != "content" || source.authority.orEmpty().startsWith(packageName)) throw IOException("not allowed")
+        if (!mayRead(source, packageName)) throw IOException("not allowed")
         val type = contentResolver.getType(source) ?: "application/octet-stream"
         val name = contentResolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
@@ -289,6 +301,19 @@ open class FilesActivity : ComponentActivity() {
             (contentResolver.openInputStream(source) ?: throw IOException("empty")).use { input -> target.outputStream().use(input::copyTo) }
         }
     }
+
+    private companion object {
+        const val SEEN_MS = 3_000L
+    }
+}
+
+/**
+ * Other apps choose the address: only content they may hand out, nothing of this app. Android also accepts a user
+ * in front of the name ("0@…").
+ */
+fun mayRead(source: Uri, ownPackage: String): Boolean {
+    val provider = source.authority.orEmpty().substringAfterLast('@')
+    return source.scheme == "content" && provider.isNotEmpty() && !provider.startsWith(ownPackage)
 }
 
 /** "In Meine Dateien speichern" in the share menu, for apps without the file dialog of Android. */

@@ -13,7 +13,7 @@ sealed interface ResetState {
     data object Idle : ResetState
     data class Running(val step: ResetStepId?, val done: Int, val total: Int) : ResetState
 
-    /** The app died in every attempt since the start. The traces are still there, so the tablet stays closed. */
+    /** The app died in every attempt since the start, or files could not be deleted. The tablet stays closed. */
     data object Stuck : ResetState
 }
 
@@ -55,6 +55,7 @@ class ResetController(
         state.resetAttempts = ResetAttempts(bootCount(), attempts() + 1)
         state.lastResetBoot = -1 // if the app dies now, the next one to ask starts over
         var completed = false
+        var filesLeft = false
         scope.launch {
             val report = try {
                 val shown = launch { delay(minimumMs) } // no flicker on a fast tablet
@@ -67,12 +68,18 @@ class ResetController(
                 val report = runner.run { step -> progress.value = ResetState.Running(step, done++, runner.stepIds.size) }
                 state.resetReport = report
                 shown.join()
+                filesLeft = report.leavesFiles
+                if (filesLeft) return@launch
                 state.lastResetBoot = bootCount()
                 state.resetAttempts = null
                 completed = true
                 report
             } finally {
-                if (completed) progress.value = ResetState.Idle else stuck()
+                when {
+                    completed -> progress.value = ResetState.Idle
+                    filesLeft -> progress.value = ResetState.Stuck // the report says why
+                    else -> stuck()
+                }
             }
             afterwards(report)
         }

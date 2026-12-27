@@ -1,8 +1,8 @@
 package io.github.wi_wissen.goldfish.files
 
-import android.content.Context
 import android.database.Cursor
 import android.database.MatrixCursor
+import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Handler
@@ -36,21 +36,22 @@ class DriveDocumentsProvider : DocumentsProvider() {
 
     private val files get() = requireContext().graph.files
 
-    private fun session(): DriveSession = files.session.value ?: throw FileNotFoundException("nobody is signed in")
+    /** "<sign-in>-<drive>:<path>". An id of an earlier sign-in is unknown, whoever is signed in now. */
+    private inner class Id(text: String) {
+        val drive: String
+        val path: DrivePath
+        val session: DriveSession
 
-    /** "<drive>:<path>" */
-    private class Id(val drive: String, val path: DrivePath) {
-        override fun toString() = "$drive:$path"
-
-        companion object {
-            fun parse(text: String): Id {
-                val at = text.indexOf(':')
-                if (at < 0) throw FileNotFoundException("unknown document")
-                return try {
-                    Id(text.substring(0, at), DrivePath.parse(text.substring(at + 1)))
-                } catch (_: DriveException) {
-                    throw FileNotFoundException("unknown document")
-                }
+        init {
+            val dash = text.indexOf('-')
+            val colon = text.indexOf(':')
+            if (dash < 0 || colon < dash) throw FileNotFoundException("unknown document")
+            try {
+                session = files.sessionOf(text.substring(0, dash))
+                drive = text.substring(dash + 1, colon)
+                path = DrivePath.parse(text.substring(colon + 1))
+            } catch (_: DriveException) {
+                throw FileNotFoundException("unknown document")
             }
         }
     }
@@ -61,7 +62,7 @@ class DriveDocumentsProvider : DocumentsProvider() {
         session.drives.filter { it.problem == null }.forEach { drive ->
             cursor.newRow()
                 .add(Root.COLUMN_ROOT_ID, drive.id)
-                .add(Root.COLUMN_DOCUMENT_ID, Id(drive.id, DrivePath.ROOT).toString())
+                .add(Root.COLUMN_DOCUMENT_ID, files.documentId(drive.id, DrivePath.ROOT))
                 .add(Root.COLUMN_TITLE, drive.name)
                 .add(Root.COLUMN_SUMMARY, session.user)
                 .add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE or Root.FLAG_SUPPORTS_IS_CHILD)
@@ -72,29 +73,29 @@ class DriveDocumentsProvider : DocumentsProvider() {
     }
 
     override fun queryDocument(documentId: String, projection: Array<String>?): Cursor {
-        val id = Id.parse(documentId)
+        val id = Id(documentId)
         val cursor = MatrixCursor(projection ?: DOCUMENT_COLUMNS)
         if (id.path.isRoot) {
-            val drive = session().drives.find { it.id == id.drive } ?: throw FileNotFoundException("unknown drive")
+            val drive = id.session.drives.find { it.id == id.drive } ?: throw FileNotFoundException("unknown drive")
             cursor.newRow()
                 .add(Document.COLUMN_DOCUMENT_ID, documentId)
                 .add(Document.COLUMN_DISPLAY_NAME, drive.name)
                 .add(Document.COLUMN_MIME_TYPE, Document.MIME_TYPE_DIR)
                 .add(Document.COLUMN_FLAGS, Document.FLAG_DIR_SUPPORTS_CREATE)
         } else {
-            cursor.add(id.drive, drive { it.use(id.drive) { drive -> drive.stat(id.path) } })
+            cursor.add(id.drive, drive { id.session.use(id.drive) { drive -> drive.stat(id.path) } })
         }
         return cursor
     }
 
     override fun queryChildDocuments(parentDocumentId: String, projection: Array<String>?, sortOrder: String?): Cursor {
-        val id = Id.parse(parentDocumentId)
+        val id = Id(parentDocumentId)
         val cursor = object : MatrixCursor(projection ?: DOCUMENT_COLUMNS) {
             var problem: String? = null
             override fun getExtras(): Bundle = Bundle().apply { problem?.let { putString(DocumentsContract.EXTRA_ERROR, it) } }
         }
         try {
-            session().use(id.drive) { it.list(id.path) }
+            id.session.use(id.drive) { it.list(id.path) }
                 .filter { !it.name.startsWith(".") }
                 .forEach { cursor.add(id.drive, it) }
         } catch (e: DriveException) {
@@ -108,31 +109,33 @@ class DriveDocumentsProvider : DocumentsProvider() {
     }
 
     override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean {
-        val parent = Id.parse(parentDocumentId)
-        val child = Id.parse(documentId)
+        val parent = Id(parentDocumentId)
+        val child = Id(documentId)
         return parent.drive == child.drive && child.path.startsWith(parent.path)
     }
 
     override fun getDocumentType(documentId: String): String {
-        val id = Id.parse(documentId)
+        val id = Id(documentId)
         if (id.path.isRoot) return Document.MIME_TYPE_DIR
-        return drive { it.use(id.drive) { drive -> drive.stat(id.path) } }.mimeType()
+        return drive { id.session.use(id.drive) { drive -> drive.stat(id.path) } }.mimeType()
     }
 
     override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
-        val id = Id.parse(documentId)
-        val session = session()
+        val id = Id(documentId)
+        val session = id.session
         if ('w' in mode) {
             return drive {
-                val existing = try {
-                    session.use(id.drive) { drive -> drive.stat(id.path) }
-                } catch (e: DriveException) {
-                    if (e.problem != DriveProblem.NOT_FOUND) throw e
-                    null
+                files.uploads.open(session, id.drive, id.path, mode) {
+                    try {
+                        session.use(id.drive) { drive -> drive.stat(id.path) }
+                    } catch (e: DriveException) {
+                        if (e.problem != DriveProblem.NOT_FOUND) throw e
+                        null
+                    }
                 }
-                files.uploads.open(session, id.drive, id.path, existing, mode)
             }
         }
+        files.uploads.waiting(session, id.drive, id.path)?.let { return it }
         val file = drive { session.open(id.drive, id.path) }
         // Servers that do not tell the size can only be read as a whole.
         if (file.entry.size < 0) return drive { file.use { whole(it) } }
@@ -181,8 +184,8 @@ class DriveDocumentsProvider : DocumentsProvider() {
     }
 
     override fun createDocument(parentDocumentId: String, mimeType: String, displayName: String): String {
-        val parent = Id.parse(parentDocumentId)
-        val session = session()
+        val parent = Id(parentDocumentId)
+        val session = parent.session
         val name = displayName.replace('/', '_').replace('\\', '_').replace(':', '_')
         val path = drive {
             if (mimeType == Document.MIME_TYPE_DIR) {
@@ -191,28 +194,28 @@ class DriveDocumentsProvider : DocumentsProvider() {
                 parent.path.child(files.uploads.add(session, parent.drive, parent.path, named(name, mimeType)) { it.createNewFile() })
             }
         }
-        changed(requireContext(), parent.drive, parent.path)
-        return Id(parent.drive, path).toString()
+        files.changed(parent.drive, parent.path)
+        return files.documentId(parent.drive, path)
     }
 
     override fun deleteDocument(documentId: String) {
-        val id = Id.parse(documentId)
-        drive { session -> session.use(id.drive) { it.delete(id.path) } }
+        val id = Id(documentId)
+        drive { id.session.use(id.drive) { it.delete(id.path) } }
         revokeDocumentPermission(documentId)
-        id.path.parent?.let { changed(requireContext(), id.drive, it) }
+        id.path.parent?.let { files.changed(id.drive, it) }
     }
 
     override fun renameDocument(documentId: String, displayName: String): String {
-        val id = Id.parse(documentId)
+        val id = Id(documentId)
         val parent = id.path.parent ?: throw FileNotFoundException("the drive itself")
-        val path = drive { session -> parent.child(displayName).also { target -> session.use(id.drive) { it.move(id.path, target) } } }
-        changed(requireContext(), id.drive, parent)
-        return Id(id.drive, path).toString()
+        val path = drive { parent.child(displayName).also { target -> id.session.use(id.drive) { it.move(id.path, target) } } }
+        files.changed(id.drive, parent)
+        return files.documentId(id.drive, path)
     }
 
     /** What a drive cannot do becomes the exception Android expects, with a sentence for people. */
-    private fun <T> drive(work: (DriveSession) -> T): T = try {
-        work(session())
+    private fun <T> drive(work: () -> T): T = try {
+        work()
     } catch (e: DriveException) {
         throw FileNotFoundException(requireContext().getString(e.problem.text()))
     }
@@ -220,7 +223,7 @@ class DriveDocumentsProvider : DocumentsProvider() {
     private fun MatrixCursor.add(drive: String, entry: DriveEntry) {
         val common = Document.FLAG_SUPPORTS_DELETE or Document.FLAG_SUPPORTS_RENAME
         newRow()
-            .add(Document.COLUMN_DOCUMENT_ID, Id(drive, entry.path).toString())
+            .add(Document.COLUMN_DOCUMENT_ID, files.documentId(drive, entry.path))
             .add(Document.COLUMN_DISPLAY_NAME, entry.name)
             .add(Document.COLUMN_MIME_TYPE, entry.mimeType())
             .add(Document.COLUMN_LAST_MODIFIED, entry.modified?.toEpochMilli())
@@ -240,10 +243,7 @@ class DriveDocumentsProvider : DocumentsProvider() {
             Document.COLUMN_SIZE, Document.COLUMN_FLAGS,
         )
 
-        fun uri(drive: String, path: DrivePath) = DocumentsContract.buildDocumentUri(AUTHORITY, "$drive:$path")
-
-        fun changed(context: Context, drive: String, folder: DrivePath) =
-            context.contentResolver.notifyChange(DocumentsContract.buildChildDocumentsUri(AUTHORITY, "$drive:$folder"), null)
+        val ALL: Uri = Uri.parse("content://$AUTHORITY")
 
         /** An app may ask for "Brief" as PDF; without the ending no other device would open it. */
         fun named(name: String, mimeType: String): String {

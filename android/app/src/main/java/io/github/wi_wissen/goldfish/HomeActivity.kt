@@ -83,6 +83,12 @@ open class HomeActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this) { } // there is nothing behind the home screen
         if (isHome) followScreenRule()
         lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                // The admin may have opened a tablet that is closed because its reset failed.
+                graph.reset.status.collect { graph.kiosk.setCovered(it !is ResetState.Idle) }
+            }
+        }
+        lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.files.look, graph.server.teacherPass), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest {
@@ -104,8 +110,11 @@ open class HomeActivity : ComponentActivity() {
                     // A new session begins as in Goldfish OS: with the sign-in, which can be skipped.
                     val rule = graph.kiosk.screen.first { !it.covered }
                     delay(300) // lock task mode ends first
-                    graph.newSession.value = false // not before, or a window in between would swallow the sign-in
-                    if (graph.files.services.isNotEmpty() && !rule.pinned) {
+                    if (graph.files.services.isEmpty() || rule.pinned) {
+                        graph.newSession.value = false
+                    } else {
+                        // The page itself says when somebody has seen it: shortly after the start Android may open
+                        // the start screen once more, on top of it.
                         startActivity(Intent(this@HomeActivity, FilesActivity::class.java))
                     }
                 }

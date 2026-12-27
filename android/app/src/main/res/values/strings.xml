@@ -167,6 +167,7 @@
     <string name="device_unreachable">Not reachable</string>
     <string name="device_connecting">Connecting …</string>
     <string name="picture_off">Screen is off</string>
+    <string name="picture_private">Device setup is open: not shown and not controlled</string>
     <string name="picture_none">No picture: no session</string>
     <string name="picture_starting">Getting the picture …</string>
     <string name="mark_new">New</string>
@@ -269,6 +270,7 @@
     <string name="files_save_here">Save here</string>
     <string name="files_saved">Saved in %1$s</string>
     <string name="files_not_saved">Not saved on the network drive</string>
+    <string name="files_lost">Guppy was restarted before everything had reached the drive. Please check your last file.</string>
     <string name="files_unnamed">File</string>
     <string name="files_none">No network drives are set up on this tablet.</string>
     <string name="drive_sign_in">Wrong username or password.</string>

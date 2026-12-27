@@ -56,6 +56,13 @@ class PolicyManager(
         return failures
     }
 
+    /** Somebody changed the accessibility settings. */
+    fun keepAccessibility() {
+        if (!state.finished || !control.isDeviceOwner || control.isAccessibilityEnabled()) return
+        Log.w("Guppy", "the accessibility service was switched off")
+        mutableListOf<String>().guarded("accessibility") { control.enableAccessibility() }
+    }
+
     /** The last step of the setup: from here on nobody gets in over USB. */
     fun lockUsb(): List<String> {
         state.usbOpenBoot = -1
