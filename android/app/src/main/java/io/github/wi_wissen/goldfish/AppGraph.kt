@@ -31,6 +31,7 @@ import io.github.wi_wissen.goldfish.admin.Rights
 import io.github.wi_wissen.goldfish.admin.SchoolBrowser
 import io.github.wi_wissen.goldfish.admin.SchoolHome
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
+import io.github.wi_wissen.goldfish.admin.SystemPages
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
@@ -204,6 +205,7 @@ class AppGraph(
     }
 
     val permissionPages = PermissionPages.of(context)
+    val systemPages = SystemPages(catalog::isPartOfAndroid, catalog::isOffered, catalog::aids)
 
     /** What keeps pupils from being shut out of Android's settings completely, in short technical words. */
     fun settingsGaps(): List<String> = buildList {
@@ -362,6 +364,8 @@ class AppGraph(
             newSession.value = true
             newDay.begin(power.isInteractive)
             settingsGuard.close()
+            // The service leads away from a page that opens. One that was opened during the start is there already.
+            if (settingsGuard.leadsAway && GuppyAccessibilityService.instance.value?.appInFront() == catalog.settingsPackage()) showHome()
             keepWifiOn()
         },
     )

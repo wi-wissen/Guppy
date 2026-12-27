@@ -11,6 +11,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import io.github.wi_wissen.goldfish.R
+import io.github.wi_wissen.goldfish.admin.AdminNotice
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.desktop.monitors
@@ -41,6 +42,10 @@ class GuppyAccessibilityService : AccessibilityService() {
         private set
     private var overlay: ClassroomOverlay? = null
     private val settingsPackage by lazy { graph.catalog.settingsPackage() }
+    private val notice = AdminNotice()
+
+    /** Waits for the name of a dialog of the settings. */
+    private var nameless: Job? = null
     private var quietUntil = 0L
     private val homeGuard by lazy { HomeGuard(this, graph) }
     private var guarding: Job? = null
@@ -65,7 +70,7 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     /**
      * Leads a pupil away from Android's settings. Android reports the windows of every app here; nothing but the name
-     * of the app and, for the pages of the app for permissions, the title is looked at, and nothing is kept.
+     * of the app and of the page and, for the app for permissions, the title is looked at, and nothing is kept.
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         rememberApp(event)
@@ -76,8 +81,8 @@ class GuppyAccessibilityService : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) cameForward(event.packageName?.toString())
         val guard = graph.settingsGuard
         if (!guard.isClosed) return
-        val isSettings = guard.leadsAway && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            event.packageName == settingsPackage
+        val isSettings = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            (guard.leadsAway && event.packageName == settingsPackage || isSystemPage(event)) && !isNotice(event)
         if (!isSettings) {
             changes.trySend(Unit)
         } else if (SystemClock.uptimeMillis() >= quietUntil) { // the page reports itself several times while it closes
@@ -183,6 +188,22 @@ class GuppyAccessibilityService : AccessibilityService() {
         performGlobalAction(GLOBAL_ACTION_HOME)
         Toast.makeText(this, R.string.settings_closed, Toast.LENGTH_LONG).show()
     }
+
+    private fun isNotice(event: AccessibilityEvent): Boolean {
+        if (event.packageName != settingsPackage) return false
+        nameless?.cancel()
+        val page = notice.judge(event.className?.toString().orEmpty())
+        if (page == AdminNotice.Page.DIALOG) {
+            nameless = scope.launch {
+                delay(AdminNotice.NAME_MS) // the name of the notice ends this
+                if (appInFront() == settingsPackage) leadAway("a dialog of the settings")
+            }
+        }
+        return page != AdminNotice.Page.SETTINGS
+    }
+
+    private fun isSystemPage(event: AccessibilityEvent): Boolean =
+        graph.systemPages.isSetting(event.packageName?.toString() ?: return false, event.className?.toString().orEmpty())
 
     private fun showsPermissionPage(): Boolean {
         val all = windowsOnAllDisplays
