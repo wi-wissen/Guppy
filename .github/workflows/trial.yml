@@ -1,9 +1,9 @@
 name: Trial
 on:
   push:
-    branches: [claude/notify-trial]
+    branches: [claude/listener-trial]
 concurrency:
-  group: notify-trial
+  group: listener-trial
   cancel-in-progress: true
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
           path: apk
   # Websites in windows of their own, with pages from the runner.
   websites:
-    name: Websites (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
+    name: Listener (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
     needs: app
     runs-on: ubuntu-24.04
     timeout-minutes: 30
