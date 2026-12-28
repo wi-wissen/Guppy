@@ -64,7 +64,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { test: pictures.py tooncraft, api: 36, try: 1 }
+          - { test: pupil.py, api: 36, try: 1 }
+          - { test: pupil.py, api: 36, try: 2 }
     env:
       GUPPY_API: ${{ matrix.api }}
       TURN: ${{ matrix.try }}
