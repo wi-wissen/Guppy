@@ -35,11 +35,17 @@ The maintainer, 2026-12-28: finish what is running; what has no end in sight is 
 | Several users | A |
 | Start screen (#153 with #154) | D, B |
 | Projector (#138), QR form and many tablets (#147), set-up without the switches | G, B |
-| Drives (#150), standard list and exam (#136), Fossify keyboard | E |
+| Drives (#150), standard list and exam (#136), APKS/XAPK without OBB (had been begun) | E |
 | Documentation (#152, #157) | B |
 | One full run of all tests at the end | H |
 
-Open, not started: installing XAPK/APKS, search for F-Droid apps, admin tablet over Wi-Fi, signing key and Google's registration, real tablet.
+Open, not started: Fossify's keyboard in the product (works as a trial, claude/trial-keyboard; needs a place and a signature for our build),
+XAPK files that bring OBB data (Android 11 refuses it without one more switch), search for F-Droid apps, admin tablet over Wi-Fi, signing key and Google's registration, real tablet.
+
+Open in the tests, resting: one restart less in the QR test (claude/e2e-proved-twice), shorter pauses in "rules" and "lessons", checks proved
+twice in "Meine Dateien" and "Classroom", the image test of goldfish-os in three parts (claude/split-image-test there, never run), a build of the
+goldfish-os image with the test scripts of goldfish-os#16. Not explained: one timeout in "two_networks" and "Process system isn't responding" in
+"teacher", both on Android 16, seen once.
 
 ## Working together
 
