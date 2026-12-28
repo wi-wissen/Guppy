@@ -9,14 +9,14 @@ permissions:
   actions: read
 
 jobs:
-  exam:
-    name: Exam alone (API ${{ matrix.api }})
+  one:
+    name: Standard apps alone (API ${{ matrix.api }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 36]
+        api: [36]
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -48,8 +48,8 @@ jobs:
           profile: pixel_tablet
           cores: 4
           ram-size: 4096M
-          disk-size: 8G
+          disk-size: 12G
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
           disable-animations: true
-          script: ./android/e2e/exam.py
+          script: ./android/e2e/standard_apps.py
