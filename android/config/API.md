@@ -230,7 +230,7 @@ Guppy knows their addresses, signers and settings itself (`apps/StandardApps.kt`
 | `music` | Fossify Music Player | `org.fossify.musicplayer` |
 | `localsend` | LocalSend | `org.localsend.localsend_app` |
 | `animation` | ToonCraft (drawn animation), the newest release at GitHub | `io.github.artcraftandroid.tooncraft` |
-| `painting` | ProCraft (painting), the newest release at GitHub, 330 MB | `io.github.artcraftandroid.procraft` |
+| `painting` | ProCraft (painting), the newest release at GitHub, 330 MB, so it comes after the others | `io.github.artcraftandroid.procraft` |
 | `video-studio` | CapCraft (cutting films), the newest release at GitHub, only for tablets with 64 bits | `io.github.artcraftandroid.capcraft` |
 | `music-studio` | Honeydew (music studio), the newest release at GitHub, 800 MB with its sounds, so it comes last | `dev.daijro.honeydew` |
 

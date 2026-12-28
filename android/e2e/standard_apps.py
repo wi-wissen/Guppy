@@ -25,7 +25,8 @@ import wave
 from tablet import APP, adb, check, end, find, hook, nodes, on_top, reset_done, said, say, set_up, shell, shot, state, until
 
 BRAVE, MUSIC = "com.brave.browser", "org.fossify.musicplayer"
-LARGE = "dev.daijro.honeydew"     # 800 MB, comes after the others
+LARGE = "dev.daijro.honeydew"
+LATER = {LARGE, "io.github.artcraftandroid.procraft"}      # 800 and 330 MB, they come after the others
 STUDIOS = (LARGE, *(f"io.github.artcraftandroid.{name}" for name in ("tooncraft", "procraft", "capcraft")))
 SOURCE = pathlib.Path(__file__).resolve().parents[1] / "app/src/main/java/io/github/wi_wissen/goldfish/apps/StandardApps.kt"
 # Name of the app: what came with the tablet for the same. It stays beside ours.
@@ -157,16 +158,16 @@ width, height = map(int, re.search(r"cur=(\d+)x(\d+)", shell("dumpsys window dis
 before = state().get("reset_time")
 begun = time.monotonic()
 came = there()
-complete = until(lambda: updates().get("running") is False and set(STANDARD) - {LARGE} <= there(), 1500)
+complete = until(lambda: updates().get("running") is False and set(STANDARD) - LATER <= there(), 1500)
 now = updates()
-check("the tablet has loaded every app of the standard list but the large one", complete, (sorted(set(STANDARD) - {LARGE} - there()), now, shell("logcat -d -s Guppy:* | tail -30")))
+check("the tablet has loaded every app of the standard list but the large ones", complete, (sorted(set(STANDARD) - LATER - there()), now, shell("logcat -d -s Guppy:* | tail -30")))
 print(f"note  after {time.monotonic() - begun:.0f} s: {now.get('results')}")
-check("and no other", set(now.get("results", {})) - {APP} == set(STANDARD) - {LARGE}, now)
+check("and no other", set(now.get("results", {})) - {APP} == set(STANDARD) - LATER, now)
 check("each of them without a fault", set(now.get("results", {}).values()) <= {"UPDATED", "CURRENT"}, now)
 twins = {twin for those in STANDARD.values() for twin in those}
 check("nobody has used the tablet, so it resets once more by itself", until(lambda: state().get("reset_time") != before and reset_done(), 240), state())
 check("the apps of the tablet for the same stay beside ours", twins & came == twins & there(), sorted(twins & (came ^ there())))
-check("the large app comes by itself, too", until(lambda: LARGE in there(), 900), (updates(), shell("df -h /data"), shell("logcat -d -s Guppy:* | tail -30")))
+check("the large apps come by themselves, too", until(lambda: LATER <= there(), 1200), (updates(), shell("df -h /data"), shell("logcat -d -s Guppy:* | tail -30")))
 print(f"note  after {time.monotonic() - begun:.0f} s: {updates().get('large')}; {shell('df -h /data').splitlines()[-1:]}")
 check("only Chrome is hidden, for Brave", "com.android.chrome" not in there())
 
