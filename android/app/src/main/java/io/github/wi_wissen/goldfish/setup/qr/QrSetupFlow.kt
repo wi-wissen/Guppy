@@ -20,26 +20,36 @@ import kotlinx.coroutines.withContext
 data class QrProblem(val en: String, val de: String)
 
 sealed interface QrState {
-    /** Setup code and number are asked for. */
-    data class Code(val busy: Boolean = false, val message: Message? = null, val problems: List<QrProblem> = emptyList()) : QrState
+    /** Nothing to ask yet: open settings are being read. */
+    data object Reading : QrState
 
-    /** The code was right. The name stays for good, so a person looks at it once more: a typing error would not be noticed. */
+    /** The settings are sealed, the setup code is asked for. */
+    data class Code(val busy: Boolean = false, val wrong: Boolean = false) : QrState
+
+    /** The QR code does not say how this tablet is called, or only the [room]. */
+    data class Place(val room: String = "", val number: String = "", val wrong: Boolean = false) : QrState
+
+    /**
+     * The name stays for good, so a person who has typed it looks at it once more: a typing error would not be
+     * noticed. With [busy] nothing is asked any more.
+     */
     data class Name(val name: String, val busy: Boolean = false) : QrState
+
+    /** Nothing on this tablet helps, only another QR code or the cable. No [problems]: made for another version. */
+    data class Failed(val problems: List<QrProblem> = emptyList()) : QrState
 
     /** Only a person can give the app the access to all files, on a page of Android. */
     data class Files(val name: String) : QrState
 
     data object Done : QrState
-
-    enum class Message { WRONG_CODE, WRONG_NUMBER, UNREADABLE, BAD_FILES }
 }
 
 /**
- * The setup with a QR code (docs/SETUP-PROTOCOL.md): opens the sealed configuration of the provisioning, makes
- * `device.json` for this tablet and ends with the same finish as over USB.
+ * The setup with a QR code (docs/SETUP-PROTOCOL.md): opens the settings of the provisioning, asks for what they do not
+ * say, makes `device.json` for this tablet and ends with the same finish as over USB.
  */
 class QrSetupFlow(
-    private val sealed: String,
+    private val settings: String,
     private val staged: SetupStore,
     private val finisher: SetupFinisher,
     private val tablet: Tablet,
@@ -50,45 +60,81 @@ class QrSetupFlow(
         val hasAllFiles: Boolean
     }
 
-    private val current = MutableStateFlow<QrState>(QrState.Code())
+    private val current = MutableStateFlow(if (QrSetup.isSealed(settings)) QrState.Code() else QrState.Reading)
     val state: StateFlow<QrState> = current.asStateFlow()
     private val lock = Mutex()
+    private var setup: QrSetup? = null
 
-    /** [code] and [number] as typed. */
-    suspend fun enter(code: String, number: String) = step {
+    /** Open settings need nobody. */
+    suspend fun start() = step {
+        if (current.value == QrState.Reading) read(QrSetup.open(settings))
+    }
+
+    /** The setup code as typed. */
+    suspend fun enter(code: String) = step {
+        if (current.value !is QrState.Code) return@step
         current.value = QrState.Code(busy = true)
-        current.value = when (val result = QrSetup.open(sealed, code)) {
-            QrSetup.Result.WrongCode -> QrState.Code(message = QrState.Message.WRONG_CODE)
-            QrSetup.Result.Unreadable -> QrState.Code(message = QrState.Message.UNREADABLE)
-            is QrSetup.Result.Opened -> take(result.setup, number.trim())
+        read(QrSetup.open(settings, code))
+    }
+
+    private fun read(result: QrSetup.Result) {
+        val setup = when (result) {
+            QrSetup.Result.WrongCode -> return Unit.also { current.value = QrState.Code(wrong = true) }
+            QrSetup.Result.Unreadable -> return Unit.also { current.value = QrState.Failed() }
+            is QrSetup.Result.Opened -> result.setup
+        }
+        // Before anybody types a name for nothing.
+        val checked = GoldfishConfig.parsePackage(setup.files + (ConfigFile.DEVICE to setup.deviceFile("a", "1")), null, setup.passwordHash)
+        if (checked is ConfigResult.Invalid) {
+            current.value = QrState.Failed(checked.problems.map { QrProblem("${it.file}: ${it.en}", "${it.file}: ${it.de}") })
+            return
+        }
+        this.setup = setup
+        val room = setup.room
+        val number = setup.number
+        if (room == null || number == null) {
+            current.value = QrState.Place(room.orEmpty())
+        } else {
+            name(setup, room, number)
+            confirmName()
         }
     }
 
-    private fun take(setup: QrSetup, number: String): QrState {
-        val device = setup.deviceFile(number)
-        val own = GoldfishConfig.parse(ConfigFile.DEVICE, device).getOrNull() as? DeviceConfig
-            ?: return QrState.Code(message = QrState.Message.WRONG_NUMBER)
-        val files = setup.files + (ConfigFile.DEVICE to device)
-        val checked = GoldfishConfig.parsePackage(files, null)
-        if (checked is ConfigResult.Invalid) return badFiles(checked.problems.map { QrProblem("${it.file}: ${it.en}", "${it.file}: ${it.de}") })
-        staged.clear()
-        files.forEach { (file, content) -> staged.write(file.fileName, content.inputStream()) }
-        return QrState.Name(own.name)
+    /** Room and number as typed. */
+    suspend fun place(room: String, number: String) = step {
+        setup?.takeIf { current.value is QrState.Place }?.let { name(it, room, number) }
     }
 
+    private fun name(setup: QrSetup, room: String, number: String) {
+        val device = setup.deviceFile(room.trim(), number.trim())
+        val own = GoldfishConfig.parse(ConfigFile.DEVICE, device).getOrNull() as? DeviceConfig
+        if (own == null) {
+            current.value = QrState.Place(room, number, wrong = true)
+            return
+        }
+        staged.clear()
+        (setup.files + (ConfigFile.DEVICE to device)).forEach { (file, content) -> staged.write(file.fileName, content.inputStream()) }
+        typed = room to number
+        current.value = QrState.Name(own.name)
+    }
+
+    private var typed = "" to ""
+
     /** The name is right. */
-    suspend fun confirm() = step {
-        val name = (current.value as? QrState.Name)?.name ?: return@step
+    suspend fun confirm() = step { confirmName() }
+
+    private fun confirmName() {
+        val name = (current.value as? QrState.Name)?.name ?: return
         current.value = QrState.Name(name, busy = true)
-        tablet.grantOwnRights() // not before somebody has agreed to the setup
+        tablet.grantOwnRights() // not before the name is settled
         current.value = next(name)
     }
 
-    /** Back to code and number. */
+    /** Back to room and number. */
     suspend fun change() = step {
         if (current.value !is QrState.Name) return@step
         staged.clear()
-        current.value = QrState.Code()
+        current.value = QrState.Place(typed.first, typed.second)
     }
 
     private fun next(name: String): QrState = if (tablet.hasAllFiles) finish() else QrState.Files(name)
@@ -101,19 +147,19 @@ class QrSetupFlow(
     /** The other way: nothing of the QR code stays, the installer does the rest. */
     suspend fun useUsbInstead() = step {
         staged.clear()
+        setup = null
         current.value = QrState.Done
     }
 
-    private fun finish(): QrState = when (val outcome = finisher.finish()) {
-        is FinishOutcome.Refused -> badFiles(outcome.problems.map { QrProblem(it.en, it.de) })
+    private fun finish(): QrState = when (val outcome = finisher.finish(setup?.passwordHash)) {
+        is FinishOutcome.Refused -> QrState.Failed(outcome.problems.map { QrProblem(it.en, it.de) })
         FinishOutcome.Closed -> QrState.Done
         FinishOutcome.Accepted -> {
+            setup = null
             accepted()
             QrState.Done
         }
     }
-
-    private fun badFiles(problems: List<QrProblem>) = QrState.Code(message = QrState.Message.BAD_FILES, problems = problems)
 
     private suspend fun step(action: () -> Unit) = withContext(Dispatchers.Default) { lock.withLock { action() } }
 }
