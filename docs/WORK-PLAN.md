@@ -11,8 +11,8 @@ Check every question against these first. What they answer is decided and is not
 1. **Like native Android.** No desktop mode, no rebuilt bar or panel. "All apps" lists all apps, on the start screen stands only what somebody
    put there. Android's own bar, notifications and quick settings, see 2.
 2. **Android's settings are only left out of our launcher.** The settings app is never hidden or disabled, no permanent lock task. Pupils make no
-   real settings: Guppy puts itself in front when they open. If that is not reliable without the switch on Android 15 and 16, our own bar stays
-   there.
+   real settings: Guppy puts itself in front when they open. Measured on 2026-12-28 on Android 15 and 16 without the switch: it works,
+   so Android's own bar stays on all versions.
 3. **Otherwise like Goldfish OS:** users, sign-in, rooms and numbers, one configuration for the whole school, one interface for all in which
    teachers only have more rights, start screen fixed by the school. Goldfish OS itself changes only by a draft pull request with tests.
 4. **On as many devices as possible,** Android 11 to 16, tablets and phones, also without Google.
@@ -24,6 +24,28 @@ Check every question against these first. What they answer is decided and is not
 8. **Nothing is in use yet:** no compatibility with old forms of Guppy, no drama about approvals and keys.
 9. **Complete or not at all.** If a wish cannot be met completely, the maintainer decides: what is missing, on which version, which ways there are.
    Ask once, only if these rules do not answer it. A question of the maintainer is a question, not an order.
+
+## Now: finish, start nothing new
+
+The maintainer, 2026-12-28: finish what is running; what has no end in sight is listed as open; nothing new for now.
+
+| Being finished | Track |
+|---|---|
+| Viewing without the service (#151), Android's bar | F |
+| Several users | A |
+| Start screen (#153 with #154) | D, B |
+| Projector (#138), QR form and many tablets (#147), set-up without the switches | G, B |
+| Drives (#150), standard list and exam (#136), APKS/XAPK without OBB (had been begun) | E |
+| Documentation (#152, #157) | B |
+| One full run of all tests at the end | H |
+
+Open, not started: Fossify's keyboard in the product (works as a trial, claude/trial-keyboard; needs a place and a signature for our build),
+XAPK files that bring OBB data (Android 11 refuses it without one more switch), search for F-Droid apps, admin tablet over Wi-Fi, signing key and Google's registration, real tablet.
+
+Open in the tests, resting: one restart less in the QR test (claude/e2e-proved-twice), shorter pauses in "rules" and "lessons", checks proved
+twice in "Meine Dateien" and "Classroom", the image test of goldfish-os in three parts (claude/split-image-test there, never run), a build of the
+goldfish-os image with the test scripts of goldfish-os#16. Not explained: one timeout in "two_networks" and "Process system isn't responding" in
+"teacher", both on Android 16, seen once.
 
 ## Working together
 

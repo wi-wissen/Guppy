@@ -128,14 +128,12 @@ export default defineComponent({
               <template v-if="site.open !== 'browser'">
                 <label class="block"><span class="mb-1 block text-sm font-semibold">{{ $t.websites.hosts }}</span><input v-model="site.hosts" class="field" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="login.example.org, video.example.org"></label>
               </template>
-              <label class="flex min-h-12 cursor-pointer items-center gap-3"><input v-model="site.kiosk" type="checkbox" class="size-5 accent-primary">{{ $t.websites.inKiosk }}</label>
-              <p v-if="site.kiosk && site.open === 'browser'" class="text-sm text-on-surface-variant" data-testid="kiosk-window">{{ $t.websites.kioskWindow }}</p>
               <button v-if="!site.bookmark" type="button" class="btn-outlined justify-self-start" @click="sites.splice(index, 1)">{{ $t.websites.remove }}</button>
             </div>
           </li>
         </ul>
         <button type="button" class="btn-tonal mt-4" data-testid="add" @click="add">{{ $t.websites.add }}</button>
-        <label class="mt-5 flex min-h-12 cursor-pointer items-start gap-3 border-t border-outline-variant pt-5"><input v-model="kiosk" type="checkbox" class="mt-0.5 size-5 shrink-0 accent-primary" data-testid="kiosk">{{ $t.websites.kiosk }}</label>
+        <p class="mt-5 border-t border-outline-variant pt-5">{{ $t.websites.kiosk }} <a class="link" href="../start-screen/">{{ $t.layout.pageTitle }}</a></p>
         <div v-if="problems.length" class="mt-4 grid gap-2" role="alert">
           <p v-for="it in problems" :key="it.en" class="flex items-start gap-2"><AppIcon name="warning" class="size-5" />{{ it[$lang] }}</p>
         </div>

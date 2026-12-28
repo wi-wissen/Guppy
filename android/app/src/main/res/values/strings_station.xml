@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_title">Connect this device to the computer</string>
+    <string name="station_text">The page of the installer does the rest. Nothing has to be typed here.</string>
+    <string name="station_question">Android asks “Allow USB debugging?”: tap “Allow”, without the tick at “Always allow from this computer”.</string>
+    <string name="station_closed">No computer came for a while, so the connection is closed.</string>
+    <string name="station_open">Allow the connection again</string>
+    <string name="station_done">Done. If a cable is plugged in, it can go.</string>
+    <string name="station_seen">Done</string>
+    <string name="station_extras">Can follow at any time in the device setup: %1$s.</string>
+</resources>

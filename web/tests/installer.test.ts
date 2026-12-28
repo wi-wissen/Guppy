@@ -121,7 +121,7 @@ describe("the app from this site", () => {
   const answer = (body: BodyInit | null, status = 200): typeof fetch => async () => new Response(body, { status });
 
   it("reads the channels and ignores what it does not understand", async () => {
-    const release = { version: "1.0", file: "guppy-1.0.apk", size: 5, sha256: await sha256(apk) };
+    const release = { version: "1.0", code: 1, file: "guppy-1.0.apk", size: 5, sha256: await sha256(apk) };
     const data = JSON.stringify({ stable: release, testing: { ...release, file: "../x.apk" }, other: release });
     expect(await loadReleases(base, answer(data))).toEqual({ releases: { stable: release }, signer: "" });
     expect(await loadReleases(base, answer("", 404))).toEqual({ releases: {}, signer: "" });
