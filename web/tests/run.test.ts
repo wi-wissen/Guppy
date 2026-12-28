@@ -36,6 +36,19 @@ const once = (command: string, answer: { stdout?: string; stderr?: string }): Fa
   return (it) => (it.startsWith(command) && left-- > 0 ? answer : undefined);
 };
 
+describe("a tablet that Guppy manages already", () => {
+  it("keeps its app unless this one is newer", async () => {
+    const waiting = async (versionCode?: number) => {
+      const { tablet, run, count } = start({}, { ...input(), versionCode });
+      tablet.waits();
+      expect(await run.run()).toBe(true);
+      return [count("pm install"), count("dpm set-device-owner")];
+    };
+    // The simulated app has the version code 1.
+    expect([await waiting(1), await waiting(2), await waiting(undefined)]).toEqual([[0, 0], [1, 0], [1, 0]]);
+  });
+});
+
 describe("a new tablet", () => {
   it("runs every step and knows the version", async () => {
     const wallpaper = bytes({ version: 1, wallpaper: "a.png" });

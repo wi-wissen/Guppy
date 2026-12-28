@@ -72,6 +72,11 @@ interface DeviceControl {
     var quickTiles: String?
     fun onQuickTilesChanged(action: () -> Unit)
 
+    /** A setting of Android, one of [KeptSettings]. */
+    fun readSetting(key: String): String?
+    fun writeSetting(key: String, value: String?)
+    fun endDoNotDisturb()
+
     /** Android's notifications and quick settings, everywhere. Outside of lock task mode they stay open. */
     fun setStatusBarClosed(closed: Boolean)
 

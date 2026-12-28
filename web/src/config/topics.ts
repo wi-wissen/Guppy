@@ -80,13 +80,15 @@ export interface Apps {
   whole: boolean;
   removed: string[];
   own: OwnApp[];
+  /** Icons as a drawing in the colour of the school. */
+  themed: boolean;
 }
 export const newApp = (): OwnApp => ({ package: "", from: "fdroid", address: "", signer: "", rest: {} });
 
 export function readApps(bytes: File): Apps {
   const data = dataOf("android.json", bytes);
   return {
-    whole: Array.isArray(data.apps),
+    whole: Array.isArray(data.apps), themed: data.themed_icons === true,
     removed: Array.isArray(data.remove) ? data.remove.filter((it) => typeof it === "string") : [],
     own: listOf(data.apps ?? data.add).map(({ package: name, source, signer, ...rest }) => {
       const from = source === "fdroid" || source === "server" ? source : "address";
@@ -95,8 +97,9 @@ export function readApps(bytes: File): Apps {
   };
 }
 
-export function writeApps({ whole, removed, own }: Apps, bytes: File): File {
-  const { apps: _apps, add: _add, remove: _remove, ...rest } = dataOf("android.json", bytes);
+export function writeApps({ whole, removed, own, themed }: Apps, bytes: File): File {
+  const { apps: _apps, add: _add, remove: _remove, themed_icons: _themed, ...others } = dataOf("android.json", bytes);
+  const rest = themed ? { ...others, themed_icons: true } : others;
   // A line that nobody has filled in yet is no app.
   const list = own.filter((it) => strip(it.package) || strip(it.address)).map((it) => ({
     package: packageFrom(it.package),
@@ -209,8 +212,8 @@ export function isChanged(topic: Topic, bytes: File): boolean {
   if (topic === "classroom") return !readSchoolKey(bytes);
   if (!bytes) return false;
   if (topic === "apps") {
-    const { whole, removed, own } = readApps(bytes);
-    return whole || removed.length + own.length > 0;
+    const { whole, removed, own, themed } = readApps(bytes);
+    return whole || themed || removed.length + own.length > 0;
   }
   if (topic === "layout") {
     const layout = readLayout(bytes);

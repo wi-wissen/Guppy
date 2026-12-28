@@ -4,6 +4,7 @@ import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
 import io.github.wi_wissen.goldfish.admin.AdminNotice
 import io.github.wi_wissen.goldfish.admin.AdminNotice.Page
+import io.github.wi_wissen.goldfish.admin.KeptSettings
 import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.admin.QuickTiles
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
@@ -23,7 +24,8 @@ class SettingsGuardTest {
     private var mayClose = true
     private val state = LocalState(ApplicationProvider.getApplicationContext())
     private val tiles = QuickTiles(device, state, 34)
-    private val guard = SettingsGuard(device, { settings }, tiles) { mayClose }
+    private val kept = KeptSettings(device, state)
+    private val guard = SettingsGuard(device, { settings }, tiles, kept) { mayClose }
 
     @Test
     fun `suspended where Android allows it`() {
@@ -50,7 +52,7 @@ class SettingsGuardTest {
     fun `before the session has begun they are open, also those closed before the restart`() {
         guard.close()
         mayClose = false
-        SettingsGuard(device, { settings }, tiles) { mayClose }.close()
+        SettingsGuard(device, { settings }, tiles, kept) { mayClose }.close()
         assertTrue(device.suspended.isEmpty() && device.restrictions.isEmpty())
         guard.close() // the tablet has become one of a teacher
         assertFalse(guard.leadsAway)
@@ -72,10 +74,43 @@ class SettingsGuardTest {
         device.quickTiles = "wifi," + QuickTiles.LIST // a pupil has arranged them
         assertEquals(QuickTiles.LIST, device.quickTiles)
         // The app starts again in between. What was there before Guppy must not be lost.
-        SettingsGuard(device, { settings }, QuickTiles(device, state, 34)) { true }.run { close(); open() }
+        SettingsGuard(device, { settings }, QuickTiles(device, state, 34), kept) { true }.run { close(); open() }
         assertEquals("wifi,bt,cast", device.quickTiles)
         device.quickTiles = "wifi"
         assertEquals("the admin arranges them", "wifi", device.quickTiles)
+    }
+
+    @Test
+    fun `what a pupil has changed is put back, what an admin has changed stays`() {
+        val timeout = "screen_off_timeout"
+        val keyboards = "enabled_input_methods"
+        device.androidSettings += mapOf(timeout to "60000", keyboards to "gboard:voice")
+        guard.close()
+        device.androidSettings += mapOf(timeout to "1800000", keyboards to "gboard", "accessibility_display_inversion_enabled" to "1")
+        SettingsGuard(device, { settings }, tiles, KeptSettings(device, state)) { true }.close() // the app was updated meanwhile
+        kept.restore()
+        assertEquals("60000", device.androidSettings[timeout])
+        assertEquals("gboard:voice", device.androidSettings[keyboards])
+        assertEquals("not set before", null, device.androidSettings["accessibility_display_inversion_enabled"])
+        guard.open()
+        device.androidSettings[timeout] = "120000"
+        guard.close()
+        device.androidSettings[timeout] = "15000"
+        kept.restore()
+        assertEquals("120000", device.androidSettings[timeout])
+    }
+
+    @Test
+    fun `without the right of the cable only a part can be put back, and one refusal stops nothing`() {
+        device.canSetAids = false
+        device.androidSettings += mapOf("screen_off_timeout" to "60000", "enabled_input_methods" to "gboard:voice")
+        guard.close()
+        device.androidSettings += mapOf("screen_off_timeout" to "1", "enabled_input_methods" to "gboard", "time_12_24" to "12")
+        device.broken += "setting screen_off_timeout"
+        kept.restore()
+        assertEquals("gboard", device.androidSettings["enabled_input_methods"])
+        assertEquals(null, device.androidSettings["time_12_24"])
+        assertTrue("do_not_disturb_off" in device.calls)
     }
 
     @Test

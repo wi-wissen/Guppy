@@ -90,6 +90,13 @@ class FakeDevice : DeviceControl {
     override fun setOnlyWifi(wifi: Wifi) = call("wifi ${wifi.ssid}")
     override fun turnOnWifi() = call("wifi_on")
     override fun turnOnBluetooth() = call("bluetooth_on")
+    val androidSettings = mutableMapOf<String, String?>()
+    override fun readSetting(key: String) = androidSettings[key]
+    override fun writeSetting(key: String, value: String?) {
+        call("setting $key")
+        androidSettings[key] = value
+    }
+    override fun endDoNotDisturb() = call("do_not_disturb_off")
     private var onTiles: () -> Unit = {}
     override var quickTiles: String? = null
         set(value) {

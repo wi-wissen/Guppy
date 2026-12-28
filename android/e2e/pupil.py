@@ -479,6 +479,27 @@ for block in ("localsend", "media", "webfilter"):
     teacher.send(cmd=block, on=False)
 check("and go with them", until(lambda: icons() == [], 20), icons())
 
+say("What a pupil has changed is gone after a reset")
+LEFT = {"system screen_off_timeout": "1800000", "system font_scale": "1.3", "secure ui_night_mode": "2", "secure accessibility_display_inversion_enabled": "1", "secure high_text_contrast_enabled": "1"}
+values = lambda: {key: shell(f"settings get {key}").strip() for key in LEFT}
+zen = lambda: shell("settings get global zen_mode").strip()
+meant = values()
+for key, value in LEFT.items():
+    if key != "secure ui_night_mode":
+        shell(f"settings put {key} {value}")
+shell("cmd uimode night yes; cmd notification set_dnd on")
+time.sleep(3)
+changed = values()
+check("they are changed", sum(changed[key] != meant[key] for key in LEFT) >= 4 and zen() != "0", (meant, changed, zen()))
+last = state().get("reset_time")
+hook("reset")
+check("the reset ran", until(lambda: state().get("reset_time") != last and reset_done(), 180), state())
+time.sleep(3)
+off = ("null", "0")  # Android writes both for a switch that is off
+wrong = {key: (meant[key], now) for key, now in values().items() if now != meant[key] and not (now in off and meant[key] in off) and not (key.endswith("font_scale") and now in ("1.0", "null") and meant[key] in ("1.0", "null"))}
+check("all of it is as before", not wrong, wrong)
+check("do not disturb has ended", until(lambda: zen() == "0", 10), zen())
+
 teacher.close()
 shell(f"pm revoke {APP} android.permission.WRITE_SECURE_SETTINGS")  # otherwise Guppy switches the service on again
 shell("settings delete secure enabled_accessibility_services; settings put secure accessibility_enabled 0")

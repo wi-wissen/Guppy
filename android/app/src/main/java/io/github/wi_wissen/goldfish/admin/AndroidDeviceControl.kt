@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish.admin
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AppOpsManager
+import android.app.NotificationManager
 import android.app.KeyguardManager
 import android.app.UiModeManager
 import android.app.WallpaperManager
@@ -302,6 +303,19 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
             override fun onChange(selfChange: Boolean) = action()
         },
     )
+
+    override fun readSetting(key: String): String? =
+        if (key in KeptSettings.SYSTEM) Settings.System.getString(context.contentResolver, key) else Settings.Secure.getString(context.contentResolver, key)
+
+    override fun writeSetting(key: String, value: String?) {
+        if (key in KeptSettings.SYSTEM) Settings.System.putString(context.contentResolver, key, value) else Settings.Secure.putString(context.contentResolver, key, value)
+    }
+
+    /** The device owner has the access to it, once the permission is in the manifest. */
+    override fun endDoNotDisturb() {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (manager.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL) manager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+    }
 
     override fun setStatusBarClosed(closed: Boolean) = check(dpm.setStatusBarDisabled(admin, closed)) { "status bar refused" }
 

@@ -72,6 +72,16 @@ settings. Measured with the small app, 20 tries for each way **[T]**:
 Bluetooth in its panel. Guppy switches Wi-Fi and Bluetooth on again. On Android 12 and newer there are tiles that block the
 microphone and the camera; they are gone only where Guppy may choose the tiles (Android 11 to 14, set up over USB).
 
+**What the reset puts back**, if a pupil has changed it (`KeptSettings` and the steps of the reset):
+
+| | set up by QR code | set up over USB |
+|---|---|---|
+| Text size, screen timeout, rotation, brightness, volume, 12 or 24 hours, sounds and vibration of the keys, do not disturb, wallpaper, screen lock | yes | yes |
+| Dark theme, night light, keyboards and voice typing, colours, contrast, magnification, screen reader and other aids | **no**, Android gives the owner no way | yes |
+| Display size | **no** | **no** |
+
+Not put back either: Bluetooth devices a pupil has paired, and the tiles for microphone and camera on Android 12 and newer.
+
 ## Notifications without access to them
 
 - Android 13 and later: `POST_NOTIFICATIONS` denied by the owner; also the notification of a foreground service goes, its

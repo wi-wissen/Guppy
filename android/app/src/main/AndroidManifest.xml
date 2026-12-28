@@ -27,6 +27,8 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- The device owner grants it to itself. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- "Do not disturb" ends with the session of a pupil. The device owner has the access. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <!-- "Fernansicht aktiv" above every app. Guppy takes the right as device owner, see OwnRight. -->

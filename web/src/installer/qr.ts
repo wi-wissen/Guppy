@@ -83,8 +83,8 @@ export async function seal(
   return ["1", base64url(salt), base64url(iv), base64url(new Uint8Array(data))].join(".");
 }
 
-/** The text of the QR code. [signer]: SHA-256 of the signing certificate in hex. */
-export function qrText(apk: URL, signer: string, wifi: WifiForQr | null, packed: string): string {
+/** The text of the QR code. [signer]: SHA-256 of the signing certificate in hex. [packed]: the settings, null for the station. */
+export function qrText(apk: URL, signer: string, wifi: WifiForQr | null, packed: string | null): string {
   const key = (name: string) => `android.app.extra.PROVISIONING_${name}`;
   return JSON.stringify({
     [key("DEVICE_ADMIN_COMPONENT_NAME")]: `${APP}/${APP}.admin.AdminReceiver`,
@@ -97,7 +97,7 @@ export function qrText(apk: URL, signer: string, wifi: WifiForQr | null, packed:
       ...(wifi.password ? { [key("WIFI_PASSWORD")]: wifi.password } : {}),
       ...(wifi.hidden ? { [key("WIFI_HIDDEN")]: true } : {}),
     } : {}),
-    [key("ADMIN_EXTRAS_BUNDLE")]: { guppy: packed },
+    ...(packed === null ? {} : { [key("ADMIN_EXTRAS_BUNDLE")]: { guppy: packed } }),
   });
 }
 

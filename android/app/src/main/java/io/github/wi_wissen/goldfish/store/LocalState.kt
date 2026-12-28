@@ -29,10 +29,38 @@ class LocalState(context: Context) {
         get() = prefs.getBoolean("switches_pending", false)
         set(value) = prefs.edit(commit = true) { putBoolean("switches_pending", value) }
 
+    /** Settings of Android as they are meant to be, see KeptSettings. */
+    var keptSettings: String?
+        get() = prefs.getString("kept_settings", null)
+        set(value) = prefs.edit(commit = true) { putString("kept_settings", value) }
+
     /** The tiles of Android's quick settings before Guppy chose them, empty: Android's own choice. */
     var tilesBefore: String?
         get() = prefs.getString("tiles_before", null)
         set(value) = prefs.edit(commit = true) { putString("tiles_before", value) }
+
+    /** Set at the finish of a setup without a computer's page for this one tablet: its name stays until somebody has seen it. */
+    var nameToShow: Boolean
+        get() = prefs.getBoolean("name_to_show", false)
+        set(value) = prefs.edit(commit = true) { putBoolean("name_to_show", value) }
+
+    /** Waits for the cable, see Station. */
+    var station: Boolean
+        get() = prefs.getBoolean("station", false)
+        set(value) = prefs.edit(commit = true) { putBoolean("station", value) }
+
+    /** The boot and the `elapsedRealtime` until which a computer may ask to be let in. */
+    var stationUntil: Pair<Int, Long>?
+        get() = prefs.getInt("station_boot", -1).takeIf { it >= 0 }?.let { it to prefs.getLong("station_until", 0) }
+        set(value) = prefs.edit(commit = true) {
+            putInt("station_boot", value?.first ?: -1)
+            putLong("station_until", value?.second ?: 0)
+        }
+
+    /** The guided switches that were on once: only what is lost is worth a note on the start screen. */
+    var switchesSeen: Set<String>
+        get() = prefs.getStringSet("switches_seen", null).orEmpty()
+        set(value) = prefs.edit(commit = true) { putStringSet("switches_seen", value) }
 
     /** `Settings.Global.BOOT_COUNT` of the last completed reset. */
     var lastResetBoot: Int

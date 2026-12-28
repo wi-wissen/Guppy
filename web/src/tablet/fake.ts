@@ -6,7 +6,7 @@ import { CONFIG_FILES, type ConfigFileName } from "../config/checks";
 import { checkFile, checkPackage } from "../config/package";
 import { APP } from "./parse";
 import {
-  type ConnectPhase, ConnectionError, type ShellOptions, type ShellResult, type Tablet, type TabletConnector,
+  type ConnectPhase, ConnectionError, type Plugged, type ShellOptions, type ShellResult, type StationConnector, type Tablet, type TabletConnector,
   type TabletInfo,
 } from "./tablet";
 
@@ -61,6 +61,13 @@ export class FakeTablet implements Tablet {
     }
     this.info = { serial: "R52DEMO0001", model: "Samsung SM-X210", androidRelease: "16", sdk: 36, ...options.info };
     this.disconnected = new Promise((resolve) => (this.#unplug = resolve));
+  }
+
+  /** Scanned the QR code of the station: Guppy manages it and waits for the settings. */
+  waits(): this {
+    this.owner = APP;
+    this.installed = true;
+    return this;
   }
 
   /** As after a setup with a QR code, with USB debugging opened by an admin. */
@@ -218,7 +225,7 @@ export class FakeTablet implements Tablet {
 const isConfigFile = (name: string): name is ConfigFileName => (CONFIG_FILES as readonly string[]).includes(name);
 
 /** Connects to a new simulated tablet each time, with its own serial number. */
-export class FakeConnector implements TabletConnector {
+export class FakeConnector implements TabletConnector, StationConnector {
   #count = 0;
   readonly #make: (count: number) => FakeTablet;
   readonly #delay: number;
@@ -233,5 +240,29 @@ export class FakeConnector implements TabletConnector {
       if (signal.aborted) return null;
     }
     return this.#make(++this.#count);
+  }
+
+  #report: ((tablet: Plugged) => void) | null = null;
+
+  /** A new tablet every now and then, three in all. The next ones come through [request]. */
+  async watch(onPlugged: (tablet: Plugged) => void): Promise<() => void> {
+    this.#report = onPlugged;
+    for (let i = 0; i < 3; i++) setTimeout(() => this.#report?.(this.plug(this.#make(++this.#count))), i * this.#delay * 6);
+    return () => {
+      this.#report = null;
+    };
+  }
+  async request(): Promise<Plugged | null> {
+    return this.plug(this.#make(++this.#count));
+  }
+  plug(tablet: FakeTablet): Plugged {
+    return {
+      key: tablet.info.serial, vendorId: 0x04e8,
+      connect: async (signal) => {
+        await pause(this.#delay * 3);
+        if (signal.aborted) throw signal.reason;
+        return tablet;
+      },
+    };
   }
 }

@@ -25,6 +25,7 @@ class SettingsGuard(
     private val control: DeviceControl,
     private val settingsPackage: () -> String,
     private val tiles: QuickTiles,
+    private val kept: KeptSettings,
     /** On a pupil tablet, after the reset that begins the session. */
     private val mayClose: () -> Boolean,
 ) {
@@ -49,6 +50,8 @@ class SettingsGuard(
         attempt("status bar") { control.setStatusBarClosed(false) } // an older version of Guppy has closed it for good
         tiles.close()
         if (isClosed) return
+        // After an update of the app in the middle of a session, a pupil may have changed something.
+        if (state == State.OPEN || !kept.isKnown) attempt("remember") { kept.remember() }
         rules().forEach { attempt(it) { control.setRestriction(it, true) } }
         val suspended = attempt("suspend") { control.setSuspended(listOf(settingsPackage()), true).isEmpty() } == true
         state = if (suspended) State.SUSPENDED else State.LED_AWAY
