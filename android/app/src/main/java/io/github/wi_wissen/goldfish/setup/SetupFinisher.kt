@@ -32,7 +32,7 @@ sealed interface FinishOutcome {
         override val resultCode = 1
         override fun toJson() = toJson(emptyList())
 
-        /** [missing]: what a person can still switch on, on the tablet. The setup is complete without it. */
+        /** [missing]: what a person still has to switch on, on the tablet. */
         fun toJson(missing: List<GuidedSwitch>): String = JSONObject().put("ok", true).apply {
             if (missing.isNotEmpty()) put("missing_switches", JSONArray(missing.map { it.id }))
         }.toString()
@@ -120,6 +120,7 @@ class SetupFinisher(
         state.lastResetBoot = -1
         state.resetAttempts = null
         state.policiesPending = true
+        state.switchesPending = GuidedSwitches.REQUIRED
         state.nameToShow = showsName()
         state.finished = true
         staged.clear()

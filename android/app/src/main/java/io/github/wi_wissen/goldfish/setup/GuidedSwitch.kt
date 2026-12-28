@@ -6,8 +6,8 @@ import android.provider.Settings
 import io.github.wi_wissen.goldfish.notices.NoticeListener
 
 /**
- * What only a person can switch on, on a page of Android, where it did not come over USB. No condition of the setup:
- * "Device setup" leads there at any time. [id] is the name in docs/SETUP-PROTOCOL.md.
+ * What only a person can switch on, on a page of Android, where it did not come over USB.
+ * "Device setup" leads there at any time. Whether a setup waits for it: [GuidedSwitches.REQUIRED]. [id] is the name in docs/SETUP-PROTOCOL.md.
  */
 enum class GuidedSwitch(val id: String, private val page: String) {
     /** The accessibility service: remote control, and the note that somebody watches. */

@@ -87,8 +87,8 @@ There is no shell in this setup, so the app takes the rights itself:
 | Right | How |
 | --- | --- |
 | `PROJECT_MEDIA`, `MANAGE_EXTERNAL_STORAGE`, `WRITE_SETTINGS` | The device owner sets these app-ops for itself with `AppOpsManager.setMode(String, …)`, reads them back, and does so again at every start and in the device test. Nothing but these three, only for its own package |
-| accessibility service | A person: the app opens Android's list, there "Guppy: remote control", the switch, "Allow". The app comes back by itself. An extra, see [Switches](#switches) |
-| access to notifications | A person: the app opens Android's page for it, there "Allow notification access" and "Allow". An extra too |
+| accessibility service | A person: the app opens Android's list, there "Guppy: remote control", the switch, "Allow". The app comes back by itself. Required, see [Switches](#switches) |
+| access to notifications | A person: the app opens Android's page for it, there "Allow notification access" and "Allow". Required too |
 | `WRITE_SECURE_SETTINGS` | Not available: `setPermissionGrantState` refuses it. Guppy therefore cannot turn its accessibility service on again after somebody has turned it off |
 
 `setMode` is a system API: not in the SDK, but on Google's list of interfaces any app may call (`sdk,system-api` for
@@ -159,16 +159,20 @@ One UI 6.1.1, which blocks "commands over USB".
 
 ## Switches
 
-Two things only a person can switch on, if they did not come over USB. They are **extras, no condition**: every setup is complete without them, and they can follow at
-any time, by hand in "Device setup" or over USB ([Adding rights](#adding-rights)).
+What only a person can switch on is required, on pupil and teacher tablets, over USB as with a QR code. After the finish the
+home screen shows nothing but the page "Almost done" with the missing switch until it is on. Back, home and a restart lead to
+the same page, no kiosk is in force, and Android's settings are open for it. After each switch the app comes back by itself, and
+after the last one the start screen appears. "Device setup" with the admin password stays reachable from the page, for the
+Wi-Fi and for removing the management: a tablet whose maker refuses a switch can be given back, not used.
 
-| Name in `missing_switches` | Switch | Without it |
-| --- | --- | --- |
-| `remote_control` | accessibility service "Guppy: remote control". Over USB the app switches it on itself | no picture and no control for the teacher; from Android 15 on pupils can open Android's settings, of which only the most important pages stay closed. **Recommended there** |
-| `notifications` | access to notifications. Over USB the installer switches it on before the finish: `cmd notification allow_listener APP/.notices.NoticeListener`. The app cannot do it itself | nobody sees notifications of the apps a school allows |
+| Name in `missing_switches` | Switch |
+| --- | --- |
+| `remote_control` | accessibility service "Guppy: remote control". Over USB the app switches it on itself |
+| `notifications` | access to notifications. Over USB the installer switches it on before the finish: `cmd notification allow_listener APP/.notices.NoticeListener`. The app cannot do it itself |
 
-After a setup with a QR code or as a station the tablet shows its name large and, below it, which of the two can still follow, until somebody taps "Done". The start screen
-does not remind of a switch that was never on. If one was on and gets lost, the start screen says so. A further switch is one entry in `GuidedSwitch`.
+This holds only for the setup. If a switch is lost later, the tablet goes on working and says so on the start screen; the
+teacher sees "Remote control off", and "Device setup" leads to the switch. The start screen names missing notifications only where the school allows an app to notify. Tablets that were set up before this rule
+are not asked. A further switch is one entry in `GuidedSwitch`; every tablet set up from then on asks for it.
 
 ## Status
 
@@ -199,8 +203,9 @@ It never contains a value from a configuration file.
 `android.permission.DUMP`, which the shell holds and ordinary apps cannot get).
 Output: `Broadcast completed: result=<code>, data="<json>"`.
 
-- `result=1`: accepted. data: `{"ok":true}`, and `{"ok":true,"missing_switches":["remote_control"]}` if a person can still
-  switch something on. The app waits up to eight seconds for that before it answers. The tablet is done in both cases; the installer names what can follow. The app then applies the configuration, resets the tablet and,
+- `result=1`: accepted. data: `{"ok":true}`, and `{"ok":true,"missing_switches":["remote_control"]}` if a person still has to
+  switch something on. The app waits up to eight seconds for that before it answers. The installer may say that the
+  tablet is done only without `missing_switches`; otherwise the tablet shows the page above. The app then applies the configuration, resets the tablet and,
   about three seconds later, forbids USB debugging. Losing the USB connection after `result=1` is success.
 - `result=2`: refused, nothing changed, the interface stays open. data:
   `{"ok":false,"problems":[{"code":"…","file":"…","line":0,"en":"…","de":"…"}]}`

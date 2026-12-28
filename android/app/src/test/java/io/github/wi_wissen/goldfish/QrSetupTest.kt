@@ -121,7 +121,7 @@ class QrSetupTest {
             flow.confirm()
             assertEquals(listOf("rights"), asked)
             assertEquals(QrState.Done, flow.state.value)
-            assertTrue(role, state.finished && state.nameToShow)
+            assertTrue(role, state.finished && state.nameToShow && state.switchesPending)
         }
     }
 

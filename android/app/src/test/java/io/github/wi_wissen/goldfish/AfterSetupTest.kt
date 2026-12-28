@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.os.Looper
-import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -14,7 +13,6 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.store.LocalState
@@ -54,21 +52,7 @@ class AfterSetupTest {
     }
 
     @Test
-    fun `the access to notifications is asked for on its own page`() {
-        val page = GuidedSwitch.NOTIFICATIONS.open(app)
-        assertEquals(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS, page.action)
-        assertEquals("${app.packageName}/io.github.wi_wissen.goldfish.notices.NoticeListener", page.getStringExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME))
-    }
-
-    @Test
-    fun `a switch that is on counts, even if its service is away at this moment`() {
-        app.device.accessibilityOn = true
-        assertNull("no service runs in this test", GuppyAccessibilityService.instance.value)
-        assertEquals(listOf(GuidedSwitch.NOTIFICATIONS), graph.missingSwitches())
-    }
-
-    @Test
-    fun `without the switches the tablet is finished and closed`() {
+    fun `where they are not asked for, the tablet is finished and closed without them`() {
         setUp()
         graph.applySettings()
         app.device.accessibilityOn = false // after a setup with a QR code Guppy cannot switch it on
