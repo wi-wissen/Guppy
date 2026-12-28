@@ -9,16 +9,17 @@ tested digitally; the real tablet comes at the end.
 Check every question against these first. What they answer is decided and is not asked again.
 
 1. **Like native Android.** No desktop mode, no rebuilt bar or panel. "All apps" lists all apps, on the start screen stands only what somebody
-   put there. Android's own bar, notifications and quick settings.
+   put there. Android's own bar, notifications and quick settings, see 2.
 2. **Android's settings are only left out of our launcher.** The settings app is never hidden or disabled, no permanent lock task. Pupils make no
-   real settings; Android's own refusals ("not allowed") may help with that.
+   real settings: Guppy puts itself in front when they open. If that is not reliable without the switch on Android 15 and 16, our own bar stays
+   there.
 3. **Otherwise like Goldfish OS:** users, sign-in, rooms and numbers, one configuration for the whole school, one interface for all in which
    teachers only have more rights, start screen fixed by the school. Goldfish OS itself changes only by a draft pull request with tests.
 4. **On as many devices as possible,** Android 11 to 16, tablets and phones, also without Google.
 5. **QR code or cable is enough.** The two switches and the cable are extras that can be added later. Viewing works without them.
 6. **Always usable.** No block survives a restart, a missing server closes nothing. What a pupil can switch off (Wi-Fi, Bluetooth), Guppy
    switches on again.
-7. **Basic apps from Fossify** wherever it works.
+7. **Basic apps from Fossify** wherever it works. Free apps through Guppy; for the Play Store we explain Google's way, with Guppy on top.
 8. **Nothing is in use yet:** no compatibility with old forms of Guppy, no drama about approvals and keys.
 9. **Complete or not at all.** If a wish cannot be met completely, the maintainer decides: what is missing, on which version, which ways there are.
    Ask once, only if these rules do not answer it. A question of the maintainer is a question, not an order.
