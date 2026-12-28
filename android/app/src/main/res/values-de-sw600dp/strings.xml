@@ -32,7 +32,7 @@
     <string name="sign_out_text">Das Tablet wird danach geleert. Was nur auf dem Tablet liegt, ist dann weg, auch in den Apps.</string>
     <string name="look_lasts_guest">Gilt, bis das Tablet zurückgesetzt wird.</string>
     <string name="qr_title">Tablet einrichten</string>
-    <string name="qr_code_text">Einrichtungscode und Nummer dieses Tablets eingeben. Der Code steht auf der Seite, die den QR-Code zeigt.</string>
+    <string name="qr_place_text">Wie heißt dieses Tablet? Raum und Nummer wie auf dem Aufkleber.</string>
     <string name="qr_name_title">Dieses Tablet heißt %1$s</string>
     <string name="settings_reset">Alles auf diesem Tablet löschen</string>
     <string name="settings_about">Über dieses Tablet</string>
