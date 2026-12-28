@@ -86,16 +86,20 @@ trap finish_logs EXIT
 say "QR setup"
 timeout 30 adb root >/dev/null 2>&1; sleep 2; timeout 60 adb wait-for-device
 sh_ pm path $APP | grep -q package: || timeout 180 adb install -r "$GUPPY_APK_NEXT" >/dev/null 2>&1
-sh_ cmd appops set $APP PROJECT_MEDIA default
-sh_ cmd appops set $APP MANAGE_EXTERNAL_STORAGE default
-sh_ pm revoke $APP android.permission.WRITE_SECURE_SETTINGS
-sh_ cmd appops set $APP WRITE_SETTINGS default
-sh_ settings delete secure enabled_accessibility_services
-sh_ cmd notification disallow_listener $APP/.notices.NoticeListener
-sh_ rm -f /sdcard/Download/qr.txt
 owner() { sh_ dpm set-device-owner "$APP/.admin.AdminReceiver" | grep -q Success; }
-if until_ 40 owner; then ok "device owner"; else bad "device owner"; exit 1; fi
-sh_ am broadcast -n $APP/.E2eReceiver --es "do" keep_usb >/dev/null
+# As a tablet that has just read a QR code: Guppy owns it and has none of its rights.
+fresh() {
+    sh_ cmd appops set $APP PROJECT_MEDIA default
+    sh_ cmd appops set $APP MANAGE_EXTERNAL_STORAGE default
+    sh_ pm revoke $APP android.permission.WRITE_SECURE_SETTINGS
+    sh_ cmd appops set $APP WRITE_SETTINGS default
+    sh_ settings delete secure enabled_accessibility_services
+    sh_ cmd notification disallow_listener $APP/.notices.NoticeListener
+    sh_ rm -f /sdcard/Download/qr.txt
+    if until_ 40 owner; then ok "device owner"; else bad "device owner"; exit 1; fi
+    sh_ am broadcast -n $APP/.E2eReceiver --es "do" keep_usb >/dev/null
+}
+fresh
 
 say "A QR code without settings: the tablet waits for the cable"
 sh_ am broadcast -n $APP/.E2eQrReceiver >/dev/null
@@ -114,18 +118,38 @@ if grep -q '"finished":false' <<<"$left" && ! grep -q device.json <<<"$left"; th
 
 KEYS=$(mktemp -d)
 ssh-keygen -q -t ed25519 -N '' -C goldfish-classroom -f "$KEYS/school"
-# What the website would put into the QR code, see docs/SETUP-PROTOCOL.md.
-sealed=$(node -e '
-const c = require("node:crypto"), z = require("node:zlib");
-const salt = c.randomBytes(16), iv = c.randomBytes(12), key = c.pbkdf2Sync("ABCDE12345", salt, 600000, 32, "sha256");
+# made <setup code or ""> <more JSON>: what the website would put into the QR code, see docs/SETUP-PROTOCOL.md.
+made() {
+    node -e '
+const c = require("node:crypto"), z = require("node:zlib"), [school, code, more] = process.argv.slice(1);
+const text64 = (parts) => parts.map((it) => it.toString("base64url")).join(".");
 const plain = (it) => it.toString("base64").replace(/=+$/, ""), salted = c.randomBytes(16);
 const admin = ["pbkdf2-sha256", 600000, plain(salted), plain(c.pbkdf2Sync("e2e-password", salted, 600000, 32, "sha256"))].join("$");
 const files = { "android.json": JSON.stringify({ version: 1, apps: [] }),
-    "classroom.json": JSON.stringify({ version: 1, private_key: require("node:fs").readFileSync(process.argv[1], "utf8") }) };
+    "classroom.json": JSON.stringify({ version: 1, private_key: require("node:fs").readFileSync(school, "utf8") }) };
+const text = z.deflateRawSync(JSON.stringify({ ...JSON.parse(more), role: "pupil", admin, files }));
+if (!code) { console.log("0." + text64([text])); process.exit(); }
+const salt = c.randomBytes(16), iv = c.randomBytes(12), key = c.pbkdf2Sync(code, salt, 600000, 32, "sha256");
 const cipher = c.createCipheriv("aes-256-gcm", key, iv).setAAD(Buffer.from("guppy-qr-1"));
-const text = z.deflateRawSync(JSON.stringify({ role: "pupil", admin, files }));
-const data = Buffer.concat([cipher.update(text), cipher.final(), cipher.getAuthTag()]);
-console.log(["1", ...[salt, iv, data].map((it) => it.toString("base64url"))].join("."));' "$KEYS/school")
+console.log("1." + text64([salt, iv, Buffer.concat([cipher.update(text), cipher.final(), cipher.getAuthTag()])]));' "$KEYS/school" "$1" "$2"
+}
+finished() { [ "$(field finished)" = True ]; }
+reset_done() { [ "$(field reset_boot)" = "$(field boot)" ] && [ "$(field resetting)" = False ]; }
+
+say "An open code for one tablet: nothing is typed or tapped"
+sh_ am broadcast -n $APP/.E2eQrReceiver --es sealed "$(made "" '{"room": "qr", "number": "04"}')" >/dev/null
+reconnect # the finish locks USB debugging at once
+if until_ 60 finished; then ok "takes the configuration over by itself"; else bad "takes the configuration over by itself" "$(top)"; on_screen; shot qr-0-open; exit 1; fi
+has "name of the tablet" "$(field name)" '^qr-04$'
+sh_ input keyevent HOME
+reconnect opened_twice
+if until_ 120 reset_done; then ok "the home screen begins with a reset"; else bad "the home screen begins with a reset" "$(state)"; fi
+sh_ am broadcast -n $APP/.E2eReceiver --es "do" remove >/dev/null; sleep 5
+sh_ "kill -9 \$(pidof $APP)"; sleep 3 # the next one counts from the start how often USB was opened
+fresh
+
+say "A sealed code for the whole school"
+sealed=$(made ABCDE12345 '{}')
 sh_ am broadcast -n $APP/.E2eQrReceiver --es sealed "$sealed" --ez knox true >/dev/null
 if until_ 30 shows "Setup code"; then ok "asks for the setup code"; else bad "asks for the setup code" "$(top)"; shot qr-0; exit 1; fi
 sh_ input keyevent BACK; sleep 1
@@ -144,7 +168,6 @@ has "takes no rights before that" "$(field missing_rights)" 'project_media.*mana
 adb shell "echo secret > /sdcard/Download/qr.txt"
 has "a download is there" "$(sh_ "ls /sdcard/Download/qr.txt")" '^/sdcard/Download/qr.txt$'
 tap "Correct"
-finished() { [ "$(field finished)" = True ]; }
 reconnect # the finish locks USB debugging at once
 if until_ 60 finished; then ok "takes the configuration over"; else bad "takes the configuration over" "$(top)"; on_screen; shot qr-2; exit 1; fi
 reconnect
@@ -157,7 +180,6 @@ if until_ 20 gone; then ok "the page is closed"; else bad "the page is closed" "
 # The assistant ends with the home screen.
 sh_ input keyevent HOME
 reconnect opened_twice # the home screen applies the rules once more
-reset_done() { [ "$(field reset_boot)" = "$(field boot)" ] && [ "$(field resetting)" = False ]; }
 if until_ 120 reset_done; then ok "the home screen begins with a reset"; else bad "the home screen begins with a reset" "$(state)"; fi
 has "which worked" "$(field reset_failures)" '^\[\]$'
 has "and deleted a download" "$(sh_ "ls /sdcard/Download/qr.txt")" 'No such file'

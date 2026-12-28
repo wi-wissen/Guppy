@@ -36,6 +36,9 @@ it("hands out what an admin has arranged, and what the website reads is the same
   const answer = allOutput(await emulator.tablet.shell(
     ["am", "broadcast", "-n", `${APP}/.E2eReceiver`, "--es", "do", "arrange", "--es", "home", JSON.stringify(HOME)]));
   expect(answer).toContain('data="ok"');
+  // New settings lock USB debugging, so the admin allows it once more.
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  await emulator.reopened(async () => (await emulator.ask("open_usb")) === "[]");
   const result = await read();
   expect(result).toMatchObject({ found: {
     arrangement: { dock: [BOOKMARK], allApps: true }, notInstalled: expect.arrayContaining(["org.example.gone"]) as unknown,
