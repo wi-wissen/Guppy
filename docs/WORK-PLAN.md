@@ -41,6 +41,11 @@ The maintainer, 2026-12-28: finish what is running; what has no end in sight is 
 
 Open, not started: installing XAPK/APKS, search for F-Droid apps, admin tablet over Wi-Fi, signing key and Google's registration, real tablet.
 
+Open in the tests, resting: one restart less in the QR test (claude/e2e-proved-twice), shorter pauses in "rules" and "lessons", checks proved
+twice in "Meine Dateien" and "Classroom", the image test of goldfish-os in three parts (claude/split-image-test there, never run), a build of the
+goldfish-os image with the test scripts of goldfish-os#16. Not explained: one timeout in "two_networks" and "Process system isn't responding" in
+"teacher", both on Android 16, seen once.
+
 ## Working together
 
 - Each session owns the paths below. Need a change elsewhere? Ask the owner's session or the coordinator.
