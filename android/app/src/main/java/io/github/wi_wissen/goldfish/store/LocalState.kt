@@ -29,6 +29,11 @@ class LocalState(context: Context) {
         get() = prefs.getBoolean("switches_pending", false)
         set(value) = prefs.edit(commit = true) { putBoolean("switches_pending", value) }
 
+    /** The tiles of Android's quick settings before Guppy chose them, empty: Android's own choice. */
+    var tilesBefore: String?
+        get() = prefs.getString("tiles_before", null)
+        set(value) = prefs.edit(commit = true) { putString("tiles_before", value) }
+
     /** `Settings.Global.BOOT_COUNT` of the last completed reset. */
     var lastResetBoot: Int
         get() = prefs.getInt("last_reset_boot", -1)

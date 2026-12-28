@@ -169,6 +169,8 @@
     <string name="block_localsend">LocalSend gesperrt</string>
     <string name="block_storage">USB-Sticks gesperrt</string>
     <string name="block_media">Mediengeräte gesperrt</string>
+    <string name="blocks_channel">Von der Lehrkraft gesperrt</string>
+    <string name="blocks_by">Von der Lehrkraft, bis sie es aufhebt oder das Gerät neu startet</string>
     <string name="shown_from">Bildschirm von %1$s</string>
     <string name="shown_waiting">Das Bild kommt gleich …</string>
     <string name="reboot_notice">Neustart in %1$s Sekunden. Bitte alles speichern.</string>

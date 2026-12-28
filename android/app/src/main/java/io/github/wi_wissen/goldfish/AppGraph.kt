@@ -30,6 +30,8 @@ import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.admin.Rights
 import io.github.wi_wissen.goldfish.admin.SchoolBrowser
 import io.github.wi_wissen.goldfish.admin.SchoolHome
+import io.github.wi_wissen.goldfish.admin.QuickTiles
+import io.github.wi_wissen.goldfish.admin.Radios
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.admin.SystemPages
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
@@ -45,6 +47,7 @@ import io.github.wi_wissen.goldfish.apps.Shortcuts
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.capture.Monitors
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
+import io.github.wi_wissen.goldfish.classroom.BlockNotes
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.Overlays
 import io.github.wi_wissen.goldfish.classroom.PupilController
@@ -165,7 +168,7 @@ class AppGraph(
     val controls = DeviceControls(context, control)
 
     /** Closed only in a session that has begun with a reset. */
-    val settingsGuard = SettingsGuard(control, catalog::settingsPackage) {
+    val settingsGuard = SettingsGuard(control, catalog::settingsPackage, QuickTiles(control, state)) {
         state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil()
     }
 
@@ -210,7 +213,6 @@ class AppGraph(
     fun settingsGaps(): List<String> = buildList {
         if (GuppyAccessibilityService.instance.value == null) add("accessibility service")
         addAll(permissionPages.missing())
-        if (settingsGuard.statusBarRefused) add("status bar")
     }
 
     /** On a pupil tablet nobody can switch the Wi-Fi on, so it must not stay off. */
@@ -457,6 +459,8 @@ class AppGraph(
         onUnlocked()
         monitors.start()
         overlays.start()
+        Radios(context, control, scope) { settingsGuard.isClosed }.start()
+        BlockNotes(context, blocks.active).follow(scope)
         projector.start()
         scope.launch { // the first value also puts right what a crash left
             rights.teacher.collect { teacher ->

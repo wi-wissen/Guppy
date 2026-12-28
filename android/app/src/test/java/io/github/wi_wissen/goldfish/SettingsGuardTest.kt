@@ -1,11 +1,14 @@
 package io.github.wi_wissen.goldfish
 
 import android.os.UserManager
+import androidx.test.core.app.ApplicationProvider
 import io.github.wi_wissen.goldfish.admin.AdminNotice
 import io.github.wi_wissen.goldfish.admin.AdminNotice.Page
 import io.github.wi_wissen.goldfish.admin.PermissionPages
+import io.github.wi_wissen.goldfish.admin.QuickTiles
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.admin.SystemPages
+import io.github.wi_wissen.goldfish.store.LocalState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,7 +21,9 @@ class SettingsGuardTest {
     private val settings = "com.android.settings"
     private val device = FakeDevice()
     private var mayClose = true
-    private val guard = SettingsGuard(device, { settings }) { mayClose }
+    private val state = LocalState(ApplicationProvider.getApplicationContext())
+    private val tiles = QuickTiles(device, state, 34)
+    private val guard = SettingsGuard(device, { settings }, tiles) { mayClose }
 
     @Test
     fun `suspended where Android allows it`() {
@@ -45,25 +50,42 @@ class SettingsGuardTest {
     fun `before the session has begun they are open, also those closed before the restart`() {
         guard.close()
         mayClose = false
-        SettingsGuard(device, { settings }) { mayClose }.close()
+        SettingsGuard(device, { settings }, tiles) { mayClose }.close()
         assertTrue(device.suspended.isEmpty() && device.restrictions.isEmpty())
         guard.close() // the tablet has become one of a teacher
         assertFalse(guard.leadsAway)
     }
 
     @Test
-    fun `the quick settings close and open with them`() {
+    fun `Android's bar is open, also where an older version had closed it`() {
+        device.statusBarOff = true
         guard.close()
-        assertTrue(device.statusBarOff)
-        assertTrue(guard.isStatusBarClosed.value)
-        guard.open()
         assertFalse(device.statusBarOff)
-        assertFalse(guard.statusBarRefused)
-        device.broken += "status_bar true"
-        guard.close()
-        assertTrue("the admin sees it as a gap", guard.statusBarRefused)
-        assertFalse(guard.isStatusBarClosed.value)
         assertTrue(guard.isClosed)
+    }
+
+    @Test
+    fun `the tiles are ours while a pupil works, and Android's own for an admin`() {
+        device.quickTiles = "wifi,bt,cast"
+        guard.close()
+        assertEquals(QuickTiles.LIST, device.quickTiles)
+        device.quickTiles = "wifi," + QuickTiles.LIST // a pupil has arranged them
+        assertEquals(QuickTiles.LIST, device.quickTiles)
+        // The app starts again in between. What was there before Guppy must not be lost.
+        SettingsGuard(device, { settings }, QuickTiles(device, state, 34)) { true }.run { close(); open() }
+        assertEquals("wifi,bt,cast", device.quickTiles)
+        device.quickTiles = "wifi"
+        assertEquals("the admin arranges them", "wifi", device.quickTiles)
+    }
+
+    @Test
+    fun `no tiles are written without the right, nor where Android undoes it`() {
+        device.quickTiles = null
+        QuickTiles(device, state, 35).run { close(); open() }
+        device.canSetAids = false
+        QuickTiles(device, state, 34).run { close(); open() }
+        assertEquals(null, device.quickTiles)
+        assertEquals(null, state.tilesBefore)
     }
 
     @Test

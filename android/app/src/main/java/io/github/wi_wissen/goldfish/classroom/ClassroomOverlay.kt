@@ -16,7 +16,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,8 +48,6 @@ import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.CoverScreen
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.LockScreen
-import io.github.wi_wissen.goldfish.ui.NoticeActions
-import io.github.wi_wissen.goldfish.ui.NoticeCard
 import io.github.wi_wissen.goldfish.ui.RebootNotice
 import io.github.wi_wissen.goldfish.ui.ShownScreen
 import io.github.wi_wissen.goldfish.ui.ShownWindow
@@ -88,8 +85,8 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
     private val tablet = Screen(context, isMonitor = false)
     private val monitors = mutableMapOf<Int, Screen>()
 
-    private data class Wanted(val note: Boolean, val window: Boolean, val cover: Boolean, val card: Boolean) {
-        val any get() = note || window || cover || card
+    private data class Wanted(val note: Boolean, val window: Boolean, val cover: Boolean) {
+        val any get() = note || window || cover
     }
 
     init {
@@ -101,7 +98,7 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
             graph.teacher.classroom.flatMapLatest { it?.show?.state ?: flowOf(null) }.map { it?.active == true }.distinctUntilChanged().collect(::keepOn)
         }
         scope.launch {
-            combine(note, window, cover, graph.notices.card.map { it != null }, ::Wanted).distinctUntilChanged().collectLatest { wanted ->
+            combine(note, window, cover, ::Wanted).distinctUntilChanged().collectLatest { wanted ->
                 tablet.show(wanted)
                 do {
                     followMonitors(wanted)
@@ -178,17 +175,15 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
         private val pill = Window { Pill(isMonitor) }
         private val shown: Window = Window { Shown { x, y -> moveShown(x, y) } }
         private val cover = Window { Cover() }
-        private val card = Window { Card() }
 
         /** False: Android does not take windows for this display. */
         fun show(wanted: Wanted): Boolean = try {
             if (isMonitor) {
                 // The newest window lies above the others, and nothing may hide the note.
-                if (wanted.cover && !cover.isThere) listOf(shown, card, pill).forEach { it.show(false, ::pillPlace) }
+                if (wanted.cover && !cover.isThere) listOf(shown, pill).forEach { it.show(false, ::pillPlace) }
                 cover.show(wanted.cover, ::coverPlace)
             }
             shown.show(wanted.window, ::windowPlace)
-            card.show(wanted.card, ::cardPlace)
             pill.show(wanted.note, ::pillPlace)
             true
         } catch (e: RuntimeException) {
@@ -198,7 +193,7 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
         }
 
         fun close() {
-            listOf(pill, card, shown, cover).forEach { window -> runCatching { window.show(false, ::pillPlace) } }
+            listOf(pill, shown, cover).forEach { window -> runCatching { window.show(false, ::pillPlace) } }
         }
 
         /** The newest window lies above the others. */
@@ -216,9 +211,6 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
         private fun pillPlace() = place(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, BESIDE).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         }
-
-        /** Below the note, which must stay readable. */
-        private fun cardPlace() = pillPlace().apply { y = (48 * context.resources.displayMetrics.density).roundToInt() }
 
         /** Takes the touches and the keyboard as well. */
         private fun coverPlace() = place(
@@ -332,17 +324,6 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
         val picture by current.shown.collectAsStateWithLifecycle()
         picture?.let {
             ShownWindow(it, Modifier.pointerInput(Unit) { detectDragGestures { _, by -> move(by.x, by.y) } }, current::closeShownWindow)
-        }
-    }
-
-    /** What an app the school allows wants to say. */
-    @Composable
-    private fun Card() {
-        val current by graph.notices.card.collectAsStateWithLifecycle()
-        val notice = current ?: return
-        val app = remember(notice.app) { graph.catalog.noticeApp(notice.app) }
-        key(notice.key) {
-            NoticeCard(notice, app, NoticeActions(graph.notices::open, graph.notices::press) { graph.notices.hide(it.key) })
         }
     }
 

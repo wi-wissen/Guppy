@@ -8,12 +8,14 @@ import android.app.UiModeManager
 import android.app.WallpaperManager
 import android.app.admin.DevicePolicyManager
 import android.app.admin.FactoryResetProtectionPolicy
+import android.bluetooth.BluetoothManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.database.ContentObserver
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
@@ -25,6 +27,8 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.os.UserManager
@@ -39,13 +43,13 @@ import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.InternetBlockService
 import io.github.wi_wissen.goldfish.classroom.InternetProbe
 import io.github.wi_wissen.goldfish.config.Wifi
-import java.io.File
-import java.util.concurrent.Executor
-import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.File
+import java.util.concurrent.Executor
+import kotlin.coroutines.resume
 
 class AndroidDeviceControl(private val context: Context) : DeviceControl {
     private val dpm = context.getSystemService(DevicePolicyManager::class.java)
@@ -276,6 +280,29 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         if (!manager.isWifiEnabled) manager.isWifiEnabled = true
     }
 
+    @SuppressLint("MissingPermission") // granted right here; before Android 12 it comes with the installation
+    @Suppress("DEPRECATION") // still open to a device owner
+    override fun turnOnBluetooth() {
+        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            dpm.setPermissionGrantState(admin, context.packageName, Manifest.permission.BLUETOOTH_CONNECT, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+        }
+        if (!adapter.isEnabled) check(adapter.enable()) { "refused" }
+    }
+
+    override var quickTiles: String?
+        get() = Settings.Secure.getString(context.contentResolver, QUICK_TILES)
+        set(value) {
+            Settings.Secure.putString(context.contentResolver, QUICK_TILES, value)
+        }
+
+    override fun onQuickTilesChanged(action: () -> Unit) = context.contentResolver.registerContentObserver(
+        Settings.Secure.getUriFor(QUICK_TILES), false,
+        object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) = action()
+        },
+    )
+
     override fun setStatusBarClosed(closed: Boolean) = check(dpm.setStatusBarDisabled(admin, closed)) { "status bar refused" }
 
     override fun isScreenLockTokenActive(): Boolean = dpm.isResetPasswordTokenActive(admin)
@@ -490,6 +517,8 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     override fun giveUpOwnership() = dpm.clearDeviceOwnerApp(context.packageName)
 
     private companion object {
+        /** `Settings.Secure.QS_TILES`, not part of the SDK. */
+        private const val QUICK_TILES = "sysui_qs_tiles"
         const val VPN_TIMEOUT_MS = 15_000L
         const val HOLDS_MS = 1_500L
 

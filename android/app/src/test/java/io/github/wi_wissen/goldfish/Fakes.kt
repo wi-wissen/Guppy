@@ -89,6 +89,15 @@ class FakeDevice : DeviceControl {
     }
     override fun setOnlyWifi(wifi: Wifi) = call("wifi ${wifi.ssid}")
     override fun turnOnWifi() = call("wifi_on")
+    override fun turnOnBluetooth() = call("bluetooth_on")
+    private var onTiles: () -> Unit = {}
+    override var quickTiles: String? = null
+        set(value) {
+            call("tiles")
+            field = value
+            onTiles()
+        }
+    override fun onQuickTilesChanged(action: () -> Unit) { onTiles = action }
     override fun isScreenLockTokenActive() = tokenActive
     override fun registerScreenLockToken(token: ByteArray): Boolean {
         call("token_registered")

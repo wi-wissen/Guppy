@@ -5,12 +5,14 @@ import android.os.UserManager
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Pupils do not get into Android's settings. Up to Android 14 a device owner may suspend that app; it survives a
  * restart. Android 15 and newer refuse it: there the most important pages are closed one by one, and the accessibility
- * service leads back to the start screen. Android's notifications and quick settings go with them.
+ * service leads back to the start screen.
+ *
+ * Android's own bar, notifications and quick settings stay open. Up to Android 14 every way from there into the settings
+ * ends at Android's "not allowed", because the app is suspended.
  *
  * Never hide the app: until the first unlock after a restart, Android's stand-in for the start screen is part of it.
  * Without it Android 11, 14 and 15 do not finish starting ("No home screen found").
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 class SettingsGuard(
     private val control: DeviceControl,
     private val settingsPackage: () -> String,
+    private val tiles: QuickTiles,
     /** On a pupil tablet, after the reset that begins the session. */
     private val mayClose: () -> Boolean,
 ) {
@@ -32,23 +35,16 @@ class SettingsGuard(
     /** The accessibility service has to lead away from the settings. */
     val leadsAway: Boolean get() = state == State.LED_AWAY
 
-    private val statusBar = MutableStateFlow(false)
-
-    /** Then Guppy offers its own. */
-    val isStatusBarClosed: StateFlow<Boolean> = statusBar.asStateFlow()
-
-    /** The quick settings are open although they should not be. */
-    @Volatile
-    var statusBarRefused = false
-        private set
+    /** Never any more. Goes with Guppy's own panel. */
+    val isStatusBarClosed: StateFlow<Boolean> = MutableStateFlow(false)
 
     val isClosed: Boolean get() = state == State.SUSPENDED || state == State.LED_AWAY
 
     @Synchronized
     fun close() {
         if (!mayClose()) return open()
-        statusBarRefused = attempt("status bar") { control.setStatusBarClosed(true) } == null
-        statusBar.value = !statusBarRefused
+        attempt("status bar") { control.setStatusBarClosed(false) } // an older version of Guppy has closed it for good
+        tiles.close()
         if (isClosed) return
         rules().forEach { attempt(it) { control.setRestriction(it, true) } }
         val suspended = attempt("suspend") { control.setSuspended(listOf(settingsPackage()), true).isEmpty() } == true
@@ -62,7 +58,7 @@ class SettingsGuard(
         attempt("suspend") { control.setSuspended(listOf(settingsPackage()), false) }
         rules().forEach { attempt(it) { control.setRestriction(it, false) } }
         attempt("status bar") { control.setStatusBarClosed(false) }
-        statusBar.value = false
+        tiles.open()
         state = State.OPEN
     }
 
@@ -80,6 +76,7 @@ class SettingsGuard(
         fun rules(version: Int = Build.VERSION.SDK_INT): List<String> = buildList {
             add(UserManager.DISALLOW_CONFIG_WIFI)
             add(UserManager.DISALLOW_CONFIG_BLUETOOTH)
+            add(UserManager.DISALLOW_CONFIG_LOCATION)
             add(UserManager.DISALLOW_CONFIG_TETHERING)
             add(UserManager.DISALLOW_CONFIG_MOBILE_NETWORKS)
             add(UserManager.DISALLOW_CONFIG_VPN)
