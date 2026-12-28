@@ -228,6 +228,8 @@ adb("wait-for-device")
 until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
 installed = adb("install", "-r", asking_app())
 check("an app that asks for the camera", "Success" in installed, installed)
+installed = adb("install", "-r", opener_app())
+check("an app that opens a page of the settings", "Success" in installed, installed)
 set_up(FILES, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180), state())
 check("every step of it worked", state().get("reset_failures") == [], state().get("reset_failures"))
@@ -608,7 +610,6 @@ check("do not disturb has ended", until(lambda: zen() == "0", 10), zen())
 
 if API >= 35:
     say("An app that opens a page of Android's settings")
-    adb("install", "-r", opener_app())
     opens_again("with the service", 60)
 
 teacher.close()
