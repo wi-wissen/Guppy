@@ -153,6 +153,20 @@ def chip():
     tell("stop", node is not None, do("state"))
 
 
+@step("system ui on the list: ways into the settings")
+def ways():
+    do("stop"); do("pin", n=0); home(); do("packages", ",".join([OWNER, GUEST, *HELPERS, "android", "com.android.systemui"])); do("features", n=FULL | BLOCK); do("pin", n=1); home(); until(lambda: do("mode") == "1", 10)
+    def tap(pattern, hold=False):
+        node = next((n for n in parts() if re.search(pattern, (n.get("text") or "") + " " + (n.get("content-desc") or ""), re.I)), None)
+        if node is None: return False
+        x, y = middle(node); shell(f"input swipe {x} {y} {x} {y} {1200 if hold else 40}"); time.sleep(2.5); return True
+    def shade(): guest(); shell(f"am broadcast -n '{GUEST}/{GUEST}.Main$Post' --es text hi --ei id 3"); time.sleep(5); shell("cmd statusbar expand-notifications"); time.sleep(2)
+    for name, taps in (("manage", ["^ ?manage"]), ("history", ["history"]), ("held, settings", ["=Note of", "settings"]), ("displaying over other apps", ["displaying over"]), ("system notification", ["serial console|keyboard layout"]), ("system notification held", ["=serial console|keyboard layout", "settings"])):
+        shade(); did = [tap(it.lstrip("="), it.startswith("=")) for it in taps]; tell(name, "tapped", did, "->", top()); look("way " + name.replace(",", "")); shell("cmd statusbar collapse")
+    for what in ("details", "android.settings.WIFI_SETTINGS", "android.settings.SETTINGS", "android.settings.panel.action.INTERNET_CONNECTIVITY", "android.settings.ACCESSIBILITY_SETTINGS"): tell(opens(what), "|", opens(what, True))
+    guest(); started("recording"); shell("input tap 240 24"); time.sleep(2); tell("sign tapped", top(), words(30)); shell("input keyevent KEYCODE_BACK")
+
+
 def restart(LIMIT, LIST):
     do("stop"); do("packages", ",".join(LIST)); do("features", n=LIMIT); do("auto", n=1); do("pin", n=1); time.sleep(2); adb("reboot"); time.sleep(20); adb("wait-for-device")
     tell("booted", until(lambda: shell("getprop sys.boot_completed").strip() == "1", 240))
