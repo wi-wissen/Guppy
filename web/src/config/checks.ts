@@ -557,26 +557,28 @@ export const STANDARD_APPS: Record<string, string> = {
   gallery: "org.fossify.gallery", calculator: "org.fossify.math", clock: "org.fossify.clock", calendar: "org.fossify.calendar",
   music: "org.fossify.musicplayer", localsend: "org.localsend.localsend_app",
   animation: "io.github.artcraftandroid.tooncraft", painting: "io.github.artcraftandroid.procraft",
-  "video-studio": "io.github.artcraftandroid.capcraft", "music-studio": "dev.daijro.honeydew",
+  "video-studio": "io.github.artcraftandroid.capcraft",
 };
+/** Apps that Guppy knows, but brings only where the school names them in "extra". */
+export const ON_REQUEST: Record<string, string> = { "music-studio": "dev.daijro.honeydew" };
 
-function checkRemoved(c: Checker, removed: Json[]): void {
+function checkNames(c: Checker, key: string, names: Json[], known: Record<string, string>, unknown: string, unknownDe: string): void {
   const seen = new Set<string>();
-  const list = Object.keys(STANDARD_APPS).join(", ");
-  removed.forEach((entry, index) => {
-    const at = ["remove", index];
+  const list = Object.keys(known).join(", ");
+  names.forEach((entry, index) => {
+    const at = [key, index];
     const id = c.string(at, entry);
     if (id === null) return;
-    if (!Object.hasOwn(STANDARD_APPS, id)) {
-      c.add(at, "value", `"${echo(id)}" is not in the standard list (there are: ${list}).`,
-        `"${echo(id)}" steht nicht in der Standardliste (es gibt: ${list}).`);
+    if (!Object.hasOwn(known, id)) {
+      c.add(at, "value", `"${echo(id)}" ${unknown} (there are: ${list}).`,
+        `"${echo(id)}" ${unknownDe} (es gibt: ${list}).`);
     } else if (seen.has(id)) c.add(at, "duplicate", `"${id}" is listed twice.`, `"${id}" steht doppelt in der Liste.`);
     seen.add(id);
   });
 }
 
 function checkAndroid(c: Checker, obj: JsonObject): void {
-  c.keys([], obj, ["version", "apps", "add", "remove", "kiosk", "factory_reset_accounts", "web_apps", "home", "app_sets", "themed_icons"]);
+  c.keys([], obj, ["version", "apps", "add", "remove", "extra", "kiosk", "factory_reset_accounts", "web_apps", "home", "app_sets", "themed_icons"]);
   for (const key of ["apps", "add"]) {
     const names = new Set<string>();
     const apps = obj.has(key) ? c.list([key], obj.get(key)) : null;
@@ -586,8 +588,10 @@ function checkAndroid(c: Checker, obj: JsonObject): void {
     });
   }
   const removed = obj.has("remove") ? c.list(["remove"], obj.get("remove")) : null;
-  if (removed) checkRemoved(c, removed);
-  for (const key of ["add", "remove"]) {
+  if (removed) checkNames(c, "remove", removed, STANDARD_APPS, "is not in the standard list", "steht nicht in der Standardliste");
+  const extra = obj.has("extra") ? c.list(["extra"], obj.get("extra")) : null;
+  if (extra) checkNames(c, "extra", extra, ON_REQUEST, "is not an app that Guppy brings only on request", "ist keine App, die Guppy nur auf Wunsch mitbringt");
+  for (const key of ["add", "remove", "extra"]) {
     if (obj.has("apps") && obj.has(key)) {
       c.add([key], "value", `"${key}" changes the standard list, "apps" replaces it: use one or the other.`,
         `"${key}" ändert die Standardliste, "apps" ersetzt sie: Nur eines von beiden geht.`);

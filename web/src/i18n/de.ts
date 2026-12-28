@@ -276,7 +276,7 @@ const de: Texts = {
     saveText: "Alles Eingetragene in einer Datei für das nächste Mal. Darin stehen die Passwörter und der Schlüssel der Schule: sicher aufbewahren.",
   },
   apps: {
-    standardText: "Diese freien Apps bekommt jedes Tablet. Was nicht gebraucht wird, einfach abwählen.",
+    standardText: "Die angehakten freien Apps bekommt jedes Tablet. Was nicht gebraucht wird, einfach abwählen.",
     standard: {
       browser: ["Brave", "Browser mit Werbeblocker"], documents: ["Dokumente", "PDF-Dateien lesen"], notes: ["Notizen", "Kurze Texte und Listen aufschreiben"],
       camera: ["Kamera", "Fotos und Videos"], gallery: ["Galerie", "Bilder ansehen und zuschneiden"], calculator: ["Rechner", "Für schnelle Rechnungen"],

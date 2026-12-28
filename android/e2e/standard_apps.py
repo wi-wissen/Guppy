@@ -151,8 +151,8 @@ for name in re.findall(r'"(Brave\w+\.apk)"', source):
     except OSError as error:
         check(f"{name} is there", False, error)
 
-say("Setup without android.json")
-set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}}, os.environ["GUPPY_APK"], standard=True)
+say("Setup with the standard list, and Honeydew as a school asks for it")
+set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}, "android.json": {"extra": ["music-studio"]}}, os.environ["GUPPY_APK"], standard=True)
 check("the first reset is done", until(reset_done, 180), state())
 width, height = map(int, re.search(r"cur=(\d+)x(\d+)", shell("dumpsys window displays")).groups())
 before = state().get("reset_time")
