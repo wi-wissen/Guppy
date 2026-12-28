@@ -152,6 +152,15 @@ class E2eReceiver : BroadcastReceiver() {
                 intent.getStringExtra("password")!!.toCharArray(),
             ).let { if (it is SignInAnswer.Refused) graph.context.resources.getResourceEntryName(it.text) else null }
             "sign_out" -> return if (graph.signOut()) null else "busy"
+            "obb" -> return File(android.os.Environment.getExternalStorageDirectory(), "Android/obb/" + intent.getStringExtra("package")).let { folder ->
+                val may = graph.context.packageManager.canRequestPackageInstalls()
+                val made = folder.isDirectory || folder.mkdirs()
+                val file = File(folder, "main.1.test.obb")
+                "may=$may folder=$made " + runCatching { file.writeBytes(ByteArray(5_000_000) { 7 }); "written ${file.length()}" }.getOrElse { it.toString() }
+            }
+            "unknown_sources" -> { // the page a person would need after a QR code
+                graph.context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + graph.context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
             "unsaved" -> return graph.files.uploads.unsaved.value.let { "${it.waiting} ${it.failed} ${it.problem} lost=${graph.files.uploads.lost.value}" }
             "look" -> return graph.files.look.value?.let { "${it.account.style} ${it.wallpaper}" }
             "settings" -> graph.context.startActivity(Intent(graph.context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
