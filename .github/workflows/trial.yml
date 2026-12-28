@@ -64,8 +64,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { test: users.py, api: 30 }
-          - { test: users.py, api: 36 }
+          - { test: accounts.py, api: 30 }
+          - { test: accounts.py, api: 36 }
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
