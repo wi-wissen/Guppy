@@ -29,6 +29,8 @@ FILES = {
     "admin.json": {"password": "e2e-password"},
     "network.json": {"wifi": {"ssid": "AndroidWifi", "password": ""}},
     "classroom.json": {"private_key": private},
+    # It may notify, and pupils see that. Nobody can load it from there, it is installed already.
+    "android.json": {"apps": [{"package": "org.example.opener", "source": "server", "signer": "ab" * 32, "notifications": True}]},
 }
 
 
@@ -81,9 +83,14 @@ def opener_app():
                     page.setGravity(android.view.Gravity.CENTER);
                     page.addView(button);
                     setContentView(page);
+                    android.app.NotificationManager notices = getSystemService(android.app.NotificationManager.class);
+                    notices.createNotificationChannel(new android.app.NotificationChannel("words", "Words", android.app.NotificationManager.IMPORTANCE_DEFAULT));
+                    notices.notify(1, new android.app.Notification.Builder(this, "words").setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Words of the opener")
+                        .setAutoCancel(true).setContentIntent(android.app.PendingIntent.getActivity(this, 0, getPackageManager().getLaunchIntentForPackage("{OPENER}"),
+                            android.app.PendingIntent.FLAG_IMMUTABLE)).build());
                 }}
             }}""")
-    return build_app(folder, OPENER, '<application android:label="Opener"><activity android:name=".Main" android:exported="true"><intent-filter>'
+    return build_app(folder, OPENER, '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" /><application android:label="Opener"><activity android:name=".Main" android:exported="true"><intent-filter>'
                      '<action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity></application>', f"{folder}/src")
 
 
@@ -101,7 +108,10 @@ def from_all_apps(name):
 
 def comes_back():
     """In front, and not only for the moment before somebody is led away."""
-    return until(lambda: on_top(f"{OPENER}/"), 15) and not time.sleep(3) and on_top(f"{OPENER}/")
+    came = until(lambda: on_top(f"{OPENER}/"), 15) and not time.sleep(3) and on_top(f"{OPENER}/")
+    if not came:
+        print("     ", shell("logcat -d -v time -s Guppy:I | tail -8").strip().replace("\n", "\n      "), flush=True)
+    return came
 
 
 def opens_again(how, waits):
@@ -116,10 +126,9 @@ def opens_again(how, waits):
     check("and the app opens again", comes_back(), in_front())
     tap("To the settings")
     until(lambda: on_top("HomeActivity"), 10)
-    shell(f"cmd notification post -t Opener -c 'activity -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {OPENER}/.Main' opener Words")
     shell("cmd statusbar expand-notifications")
     time.sleep(3)
-    tap("Words")
+    tap("Words of the opener")
     time.sleep(6)
     print("note  from a notification:", in_front().strip())
     shell("cmd statusbar collapse")
@@ -128,8 +137,10 @@ def opens_again(how, waits):
     hook("kiosk", f"--es package {OPENER}")
     check("a kiosk with this one app shows it", comes_back(), in_front())
     tap("To the settings")
-    time.sleep(3)
-    check("and shows it again after the settings", comes_back(), (in_front(), said()))
+    check("its page of the settings leads to the start screen there too", until(lambda: on_top("HomeActivity"), 10), in_front())
+    time.sleep(2)
+    tap("Opener")
+    check("and it opens again there", comes_back(), (in_front(), said()))
     hook("kiosk_end")
     shell("input keyevent HOME")
     time.sleep(3)
