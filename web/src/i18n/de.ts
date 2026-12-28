@@ -54,8 +54,6 @@ const de: Texts = {
       "app-brave": { alt: "Brave auf einem Tablet.", caption: "Browser, der Werbung blockiert." },
       "app-fossify": { alt: "Eine App von Fossify auf einem Tablet.", caption: "Kamera, Galerie, Notizen, PDF, Rechner, Uhr und Kalender." },
       "app-localsend": { alt: "LocalSend auf einem Tablet.", caption: "Schickt Dateien an Geräte in der Nähe." },
-      "app-honeydew": { alt: "Honeydew auf einem Tablet.", caption: "Ein Musikstudio." },
-      "app-tooncraft": { alt: "ToonCraft auf einem Tablet.", caption: "Macht aus Zeichnungen Trickfilme." },
     },
     resetTitle: "Was ein Neustart macht",
     resetLead: "Alle teilen sich ein Gastkonto. Es wird nach dem Abmelden, bei jedem Start und an jedem neuen Tag geleert, zwischendurch auch mit „Zurücksetzen“ auf dem Startbildschirm.",

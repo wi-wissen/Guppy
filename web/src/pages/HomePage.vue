@@ -30,7 +30,12 @@ export default defineComponent({
     enlarge(name: HomePicture): void {
       (this.$refs.lightbox as InstanceType<typeof LightBox>).open(name);
     },
-    appName: (name: string): string => ({ "app-brave": "Brave", "app-fossify": "Fossify", "app-localsend": "LocalSend", "app-honeydew": "Honeydew", "app-tooncraft": "ToonCraft" })[name]!,
+    /** Rows of three, and two wider ones if there are five. On a phone pairs, and the last one alone is wide. */
+    appSpan(index: number): string {
+      const alone = index === HOME_PICTURES.apps.length - 1 && index % 2 === 0;
+      return `${alone ? "col-span-2" : ""} ${index < 3 ? "lg:col-span-2" : "lg:col-span-3"}`;
+    },
+    appName: (name: string): string => ({ "app-brave": "Brave", "app-fossify": "Fossify", "app-localsend": "LocalSend" })[name]!,
   },
 });
 </script>
@@ -110,10 +115,9 @@ export default defineComponent({
     <section class="wrap-page mt-20">
       <h2 class="mb-3 text-3xl sm:text-4xl">{{ $t.home.appsTitle }}</h2>
       <p class="mb-8 max-w-3xl text-lg text-on-surface-variant">{{ $t.home.appsLead }}</p>
-      <!-- Three, and two wider ones below them. On a phone pairs, and the last one wide. -->
       <ul class="grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-6">
-        <li v-for="(name, index) in shots.apps" :key="name" :class="index < 3 ? 'lg:col-span-2' : index === 4 ? 'col-span-2 lg:col-span-3' : 'lg:col-span-3'">
-          <ShotFigure :name="name" :sizes="`(min-width: 64rem) ${index < 3 ? '23rem' : '34rem'}, ${index === 4 ? 'calc(100vw - 2rem)' : '47vw'}`" @open="enlarge">
+        <li v-for="(name, index) in shots.apps" :key="name" :class="appSpan(index)">
+          <ShotFigure :name="name" :sizes="`(min-width: 64rem) ${index < 3 ? '23rem' : '34rem'}, ${appSpan(index).startsWith('col') ? 'calc(100vw - 2rem)' : '47vw'}`" @open="enlarge">
             <h3 class="text-lg text-on-surface">{{ appName(name) }}</h3>{{ $t.home.pictures[name].caption }}
           </ShotFigure>
         </li>

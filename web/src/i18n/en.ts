@@ -110,8 +110,6 @@ const en = {
       "app-brave": { alt: "Brave on a tablet.", caption: "A browser that blocks ads." },
       "app-fossify": { alt: "An app of Fossify on a tablet.", caption: "Camera, gallery, notes, PDF, calculator, clock and calendar." },
       "app-localsend": { alt: "LocalSend on a tablet.", caption: "Sends files to devices nearby." },
-      "app-honeydew": { alt: "Honeydew on a tablet.", caption: "A music studio." },
-      "app-tooncraft": { alt: "ToonCraft on a tablet.", caption: "Turns drawings into animated films." },
     },
     resetTitle: "What a restart does",
     resetLead: "Everybody shares one guest account. It is emptied after signing out, at every start and on every new day, or in between with “Reset” on the start screen.",

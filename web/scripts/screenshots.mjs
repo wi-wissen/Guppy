@@ -144,9 +144,10 @@ try {
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
       await page.setViewportSize({ width: page.viewportSize().width, height });
       await page.evaluate(() => scrollTo(0, 0));
+      // Pictures wait until somebody scrolls to them.
+      await page.evaluate(() => document.querySelectorAll("img[loading=lazy]").forEach((it) => { it.loading = "eager"; }));
+      await page.waitForFunction(() => [...document.images].every((it) => it.complete));
     }
-    // Those further down load only now.
-    await page.evaluate(() => Promise.all([...document.images].map((it) => it.decode())));
     const pictures = [[name, await page.screenshot({ clip: await clip?.(page) })]];
     if (GUIDES[name]) pictures.push([GUIDES[name][0], await page.locator(GUIDES[name][1]).screenshot()]);
     // The browser itself makes a small WebP of it, on an empty page without the site's policy.
