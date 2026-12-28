@@ -87,7 +87,7 @@ const shots = [
     await page.getByTestId("station-add").click();
     await page.locator("[data-testid=station-row][data-state=approval]").waitFor();
   } })),
-  ...["", "cable", "many", "apps", "school-apps"].flatMap((slug) => [["", {}], ["-phone", PHONE]].map(([end, options]) => ({
+  ...["", "cable", "many", "apps", "bookmarks", "google"].flatMap((slug) => [["", {}], ["-phone", PHONE]].map(([end, options]) => ({
     name: `docs${slug && `-${slug}`}${end}`, path: `de/docs/${slug && `${slug}/`}`, options,
   }))),
   { name: "websites", path: "de/websites/", async act(page) {

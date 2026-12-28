@@ -108,7 +108,7 @@ const docs: Docs = {
           ["Address", "What for"],
           ["`guppy.wi7.net`", "This site, Guppy itself and its updates"],
           ["`f-droid.org`", "Apps from F-Droid"],
-          ["`github.com`, `release-assets.githubusercontent.com`", "The browser Brave"],
+          ["`github.com`, `release-assets.githubusercontent.com`", "Brave, ToonCraft, ProCraft and CapCraft"],
         ] },
         { p: "Add the addresses of your own apps, and the websites your lessons need." },
         { h: "In the school's network" },
@@ -122,107 +122,11 @@ const docs: Docs = {
         ] },
       ],
     },
-    config: {
-      title: "Settings at a glance",
-      lead: "Everything has a standard. Change only what should be different.",
+    google: {
+      title: "Manage tablets with Google",
+      lead: "For schools that need an app that exists only in the Play Store. This works instead of Guppy, not on top of it.",
       blocks: [
-        { p: "All settings stand on the page [Set up a tablet](/install/). Only admin password, room and number are needed." },
-        { table: [
-          ["Setting", "The standard"],
-          ["[Admin password, device and Wi-Fi](basics)", "None: the page asks for them. The Wi-Fi is optional."],
-          ["[Apps](apps)", "Ten free apps, from the browser to the calculator"],
-          ["[Bookmarks and appearance](bookmarks)", "No bookmarks, light style, a wallpaper of Guppy"],
-          ["[Start screen](start-screen)", "The one that Guppy brings, with the most important apps"],
-          ["[Network drives](drives)", "None"],
-          ["[Classroom](school-key)", "On: the page makes the school's key"],
-          ["[School server](server-key)", "None"],
-        ] },
-        { h: "Save and load again" },
-        { p: "“Save settings” puts everything into one ZIP file. The next time, load it at the top of the page. It holds passwords and keys: keep it as safe as a password." },
-        { h: "Changes when the tablets are in use" },
-        { list: [
-          "With a [school server](server): the tablets fetch new settings by themselves.",
-          "Without: Wi-Fi, name and “Only certain apps” can be changed in [Device setup](device-setup) on the tablet. For everything else, set the tablet up again.",
-        ] },
-        { h: "Files of Goldfish OS" },
-        { p: "The ZIP file holds one small text file per topic. They are the same as in Goldfish OS, the system for the computers of a school. So a Goldfish stick can be loaded here. Only `android.json` is extra; `apps.json` and `rooms.json` are for computers only." },
-      ],
-    },
-    basics: {
-      title: "Admin password, device and Wi-Fi",
-      lead: "The only things the page cannot know by itself.",
-      blocks: [
-        { h: "Admin password" },
-        { p: "It opens [Device setup](device-setup) on the tablet. Best the same for all tablets, with at least 12 characters. The tablet stores only a hash of it." },
-        { h: "Room and number" },
-        { p: "They make the name: room `r204` and number `07` become `r204-07`. Letters from a to z and digits are allowed. The classroom shows all devices of the same room." },
-        { h: "Role" },
-        { list: [
-          "**Pupil device:** for everybody, also to lend out.",
-          "**Teacher tablet:** opens the [classroom](classroom) without a sign-in, so it needs a screen lock. It is emptied like any other.",
-        ] },
-        { h: "Wi-Fi" },
-        { p: "The tablet knows only this one network. Without this entry, enter it in Device setup on the tablet." },
-        { picture: "app/admin-wifi", alt: "The page “Wi-Fi” in Device setup on the tablet." },
-        { file: "admin.json", keys: [["password", "The admin password. Required."]] },
-        { file: "network.json", keys: [
-          ["wifi.ssid", "The name of the Wi-Fi, at most 32 bytes. Required if there is a `wifi`."],
-          ["wifi.password", "The password, 8 to 63 characters. Empty or left out: an open network."],
-          ["wifi.hidden", "`true` if the network hides its name."],
-        ] },
-      ],
-    },
-    apps: {
-      title: "Apps",
-      lead: "Twelve free apps are on every tablet, whatever its maker. More can be added.",
-      blocks: [
-        { h: "The standard apps" },
-        { p: "Browser, PDF, notes, camera, gallery, calculator, clock, calendar, music, LocalSend, ToonCraft for drawn animation and Honeydew as a music studio. They cost nothing, need no account and do not ask for rights. The maker's app for the same stays beside it. Only other browsers are hidden on pupils' devices, so that nobody gets around the web filter. A browser the school names is shown." },
-        { p: "ToonCraft has a store of its own for plugins, which cannot be switched off. Whatever somebody loads there is gone after the reset." },
-        { note: "With its sounds, Honeydew is about 800 MB. It is loaded last, and once more with every new version. For many tablets the [school server](server) helps. If you do not need it, take it off the list below." },
-        { h: "More apps" },
-        { steps: [
-          "Below at “Search free apps”, type what the app is called or what it does.",
-          "Click “Add” next to the app that fits.",
-        ] },
-        { p: "Other apps work too if the maker offers the APK file on a website. Then Guppy also needs the fingerprint of the signature. Apps that are only in the Play Store do not work, because the tablets have no Google account. What there is instead: [Apps for school](school-apps)." },
-        { h: "Loading and updating" },
-        { p: "The tablets load their apps themselves, after the setup and then once a day on the charger. What did not work stands in [Device setup](device-setup) under “Apps”." },
-        { picture: "app/admin-apps", alt: "The page “Apps” in Device setup: every app with its state." },
-        { editor: "apps" },
-        { file: "android.json", keys: [
-          ["add", "Apps on top of the standard list. Each with `package`, `source` and, unless it comes from F-Droid, `signer`."],
-          ["remove", "Standard apps to leave out: `browser`, `documents`, `notes`, `camera`, `gallery`, `calculator`, `clock`, `calendar`, `music`, `localsend`, `animation`, `music-studio`."],
-          ["apps", "A whole list of your own instead of the standard list. Not together with `add` or `remove`."],
-          ["add[].package", "The ID of the app, for example `org.krita`."],
-          ["add[].source", "`\"fdroid\"`, `\"server\"` for the school server, or an address with `https://`."],
-          ["add[].signer", "SHA-256 of the signing certificate, 64 characters. The tablet does not install an app with another signature."],
-          ["add[].settings", "Settings that an app takes from outside, for example a browser."],
-          ["add[].notifications", "`true`: this app may notify."],
-          ["kiosk, home, app_sets", "Belong to the [start screen](start-screen) and to [Only certain apps](certain-apps)."],
-          ["web_apps", "Exceptions for [bookmarks](bookmarks): further allowed addresses, or open in the browser."],
-          ["themed_icons", "`true`: all app icons in one colour, that of the school."],
-          ["factory_reset_accounts", "Numbers of Google accounts that unlock a tablet after a reset through the recovery menu."],
-        ] },
-      ],
-    },
-    "school-apps": {
-      title: "Apps for school",
-      lead: "Where the apps come from that a school needs, and what about apps from the Play Store.",
-      blocks: [
-        { h: "1. Free apps" },
-        { p: "For many things there are free and open apps that cost nothing. They come from [F-Droid](https://f-droid.org/). Search and add them: [Apps](apps)." },
-        { h: "2. A file from the maker" },
-        { p: "Some makers and publishers also give out their app as a file. Ask them for these three things:" },
-        { list: [
-          "**The permission** to install the app on the school’s tablets without the Play Store.",
-          "**The file of the app** (APK, APKS, XAPK or APKM) or an address with `https://` where it lies. Without an address of its own it comes over the [school server](server), to a single tablet also through [Device setup](device-setup).",
-          "**The fingerprint of the signature** (SHA-256, 64 characters). With it the tablet accepts only the real app.",
-        ] },
-        { note: "Files from other websites that copy apps out of the Play Store are no replacement: nobody knows what is in them, and mostly it is not allowed either." },
-        { h: "3. Apps from the Play Store" },
-        { p: "They do not work with Guppy: the Play Store needs accounts, or a management that Google has approved for it. Google Workspace and Jamf, for example, offer such a management." },
-        { p: "A tablet always has only **one** management: Guppy or the other one. Both together do not work. But different tablets of a school can be managed differently." },
+        { p: "The Play Store needs accounts, or a management that Google has approved for it. Google Workspace and Jamf, for example, offer such a management. A tablet always has only **one** management. But different tablets of a school can be managed differently." },
         { table: [
           ["This matters", "This fits"],
           ["Free apps and websites are enough", "Guppy"],
@@ -251,17 +155,161 @@ const docs: Docs = {
         { note: "As of 28 December 2026, from Google’s help. We have not tried this way ourselves, and Google changes its menus now and then." },
       ],
     },
+    config: {
+      title: "Settings at a glance",
+      lead: "Everything has a standard. Change only what should be different.",
+      blocks: [
+        { p: "All settings stand on the page [Set up a tablet](/install/). Only admin password, room and number are needed." },
+        { table: [
+          ["Setting", "The standard"],
+          ["[Room, number and role](device)", "The page asks for them."],
+          ["[Wi-Fi](wifi)", "Optional"],
+          ["[Admin password](admin)", "The page asks for it."],
+          ["[Apps](apps)", "Thirteen free apps, from the browser to cutting videos"],
+          ["[Bookmarks and appearance](bookmarks)", "No bookmarks, light style, a wallpaper of Guppy"],
+          ["[Start screen](start-screen)", "The one that Guppy brings, with the most important apps"],
+          ["[Network drives](drives)", "None"],
+          ["[Classroom](school-key)", "On: the page makes the school's key"],
+          ["[School server](server-key)", "None"],
+        ] },
+        { h: "Save and load again" },
+        { p: "“Save settings” puts everything into one ZIP file. The next time, load it at the top of the page. It holds passwords and keys: keep it as safe as a password." },
+        { h: "Changes when the tablets are in use" },
+        { list: [
+          "With a [school server](server): the tablets fetch new settings by themselves.",
+          "Without: Wi-Fi, name and “Only certain apps” can be changed in [Device setup](device-setup) on the tablet. For everything else, set the tablet up again.",
+        ] },
+        { h: "Files of Goldfish OS" },
+        { p: "The ZIP file holds one small text file per topic. They are the same as in Goldfish OS, the system for the computers of a school. So a Goldfish stick can be loaded here. Only `android.json` is extra; `apps.json` and `rooms.json` are for computers only." },
+      ],
+    },
+    device: {
+      title: "Room, number and role",
+      file: "device.json",
+      lead: "Every tablet needs a name of its own. It is made of room and number.",
+      blocks: [
+        { table: [["Room", "Number", "Name of the tablet"], ["`r204`", "`07`", "`r204-07`"], ["`library`", "`3`", "`library-3`"]] },
+        { list: [
+          "Only letters from a to z and digits.",
+          "The [classroom](classroom) shows all tablets of the same room.",
+          "Every number exists only once in a room. For the next tablet the page counts on by itself.",
+        ] },
+        { picture: "app/admin-device", alt: "On the tablet, room r204 and number 07 stand in Device setup under “Gerät” (device). They can be changed there." },
+        { h: "Role" },
+        { list: [
+          "**Pupil device:** for everybody, also to lend out.",
+          "**Teacher tablet:** opens the [classroom](classroom) without a sign-in and therefore needs a screen lock. It is emptied like every other one.",
+        ] },
+        { file: "device.json", keys: [
+          ["room, number", "Room and number. Both required."],
+          ["role", "`\"pupil\"` or `\"teacher\"`. Left out: pupil device."],
+          ["login", "`\"screen\"`: the tablet always asks “Who is signing in?”, also without [further users](users)."],
+          ["cache, server, updates", "Only for computers with Goldfish OS."],
+        ] },
+      ],
+    },
+    wifi: {
+      title: "Wi-Fi",
+      file: "network.json",
+      lead: "The network every tablet connects to by itself.",
+      blocks: [
+        { table: [["What", "Example"], ["Name of the Wi-Fi", "School"], ["Wi-Fi password", "the password that all devices use"]] },
+        { p: "It is optional. Without it, enter the Wi-Fi on the tablet: [Device setup](device-setup) → “Wi-Fi”. Without the internet no apps get onto the tablet." },
+        { picture: "app/admin-wifi", alt: "The page “WLAN” (Wi-Fi) in Device setup on the tablet." },
+        { list: [
+          "There is one network for each tablet. Pupils cannot change it.",
+          "A Wi-Fi with a username for each person does not work. More about that: [What the network has to allow](network).",
+        ] },
+        { file: "network.json", keys: [
+          ["wifi.ssid", "The name of the Wi-Fi, at most 32 bytes. Required if there is `wifi`."],
+          ["wifi.password", "The password, 8 to 63 characters. Empty or left out: an open network."],
+          ["wifi.hidden", "`true` if the network hides its name."],
+        ] },
+      ],
+    },
+    admin: {
+      title: "Admin password",
+      file: "admin.json",
+      lead: "It opens Device setup on the tablet. Only those who look after the tablets should know it.",
+      blocks: [
+        { list: [
+          "Best the same for all tablets.",
+          "At least 12 characters, for example four words in a row.",
+          "Do not take a password that is already used for something else.",
+        ] },
+        { p: "What it lets you do on the tablet stands in [Device setup on the tablet](device-setup)." },
+        { note: "The tablet does not store the password in a readable form. Forgotten? It is in the file that was saved during the setup. Otherwise set up the tablet anew." },
+        { file: "admin.json", keys: [["password", "The admin password. Required."]] },
+      ],
+    },
+    apps: {
+      title: "Apps",
+      file: "android.json",
+      lead: "Where the apps on the tablets come from. All ways can be mixed.",
+      blocks: [
+        { picture: "app/look-start-all-apps", alt: "“All apps” on the tablet: apps and websites of the school side by side." },
+        { cards: [
+          { icon: "check_circle", title: "Already there", text: "Thirteen free apps: browser, PDF, notes, camera, gallery, calculator, clock, calendar, music, LocalSend, ToonCraft for drawn animation, ProCraft for painting and CapCraft for videos.", steps: [
+            "Do nothing: every tablet loads them by itself.", "One should be missing? Take away its tick below.",
+          ] },
+          { icon: "apps", title: "Free apps", text: "Apps that cost nothing and need no account, from the directory [F-Droid](https://f-droid.org/).", steps: [
+            "Type below what the app is called or what it can do.", "Click “Add”.",
+          ] },
+          { icon: "upload_file", title: "A file from the maker", text: "Some makers and publishers give out their app as a file.", steps: [
+            "Ask them for the file, the permission for the school and the fingerprint of the signature.",
+            "For all tablets: enter the address of the file below, or put it onto the [school server](server).",
+            "For a single tablet: “Install an app” in [Device setup](device-setup).",
+          ] },
+          { icon: "language", title: "Websites as apps", text: "Many learning tools run in the browser. On the tablet they look like an app.", steps: [
+            "Enter the address as a [bookmark](bookmarks).", "If its sign-in does not work, [Websites as apps](/websites/) helps.",
+          ] },
+          { icon: "help", title: "Play Store", text: "Does not work with Guppy: Google asks for accounts or a management of its own.", steps: [
+            "First look for the app on the other ways.", "If it exists only there: [Manage tablets with Google](google), instead of Guppy.",
+          ] },
+        ] },
+        { note: "Files from websites that copy apps out of the Play Store are no replacement: nobody knows what is in them, and mostly it is not allowed either." },
+        { editor: "apps" },
+        { h: "Good to know" },
+        { list: [
+          "The tablets load and update their apps themselves, after the setup and then once a day on the charger.",
+          "ProCraft is about 330 MB and comes after the others. Honeydew, a music studio of 800 MB, is not among them: a tick at the end of the list adds it. With many tablets the [school server](server) helps.",
+          "The maker's own apps stay on the tablet. Only other browsers are hidden on pupils' devices, so that nobody gets around the web filter.",
+          "ToonCraft has a shop of its own for extensions that cannot be switched off. CapCraft loads data from the internet for captions and for removing the background. Both are gone after a reset.",
+        ] },
+        { picture: "app/admin-apps", alt: "In Device setup the page “Apps” shows the state of every app and what did not work." },
+        { file: "android.json", keys: [
+          ["add", "Apps on top of the standard list. Each with `package`, `source` and, unless it comes from F-Droid, `signer`."],
+          ["remove", "Standard apps to leave out: `browser`, `documents`, `notes`, `camera`, `gallery`, `calculator`, `clock`, `calendar`, `music`, `localsend`, `animation`, `painting`, `video-studio`."],
+          ["extra", "Apps that Guppy knows but does not bring by itself. So far only `music-studio` (Honeydew). Not together with `apps`."],
+          ["apps", "A whole list of your own instead of the standard list. Not together with `add` or `remove`."],
+          ["add[].package", "The ID of the app, for example `org.krita`."],
+          ["add[].source", "`\"fdroid\"`, `\"server\"` for the school server, or an address with `https://`."],
+          ["add[].signer", "SHA-256 of the signing certificate, 64 characters. The tablet does not install an app with another signature."],
+          ["add[].settings", "Settings that an app takes from outside, for example a browser."],
+          ["add[].notifications", "`true`: this app may notify."],
+          ["kiosk, home, app_sets", "Belong to the [start screen](start-screen) and to [Only certain apps](certain-apps)."],
+          ["web_apps", "Exceptions for [bookmarks](bookmarks): further allowed addresses, or open in the browser."],
+          ["themed_icons", "`true`: all app icons in one colour, that of the school."],
+          ["factory_reset_accounts", "Numbers of Google accounts that unlock a tablet after a reset through the recovery menu."],
+        ] },
+      ],
+    },
     bookmarks: {
       title: "Bookmarks and appearance",
-      lead: "Websites of the school are in “All apps” like apps, and on the start screen if you like.",
+      file: "desktop.json",
+      lead: "Websites of the school stand beside the apps and look the same.",
       blocks: [
-        { h: "Bookmarks" },
-        { p: "On pupil devices a bookmark opens in a window of its own without an address bar. It leads no further into the web: links to other websites do not open, and a note says why. On teacher tablets it opens in the browser." },
-        { picture: "app/web-app-note", alt: "A website in its own window with the note that another address does not belong to it." },
-        { p: "Does a website sign in at another address, or need the camera? Then the page [Websites as apps](/websites/) helps." },
+        { picture: "app/start", alt: "A start screen with the bookmarks Wikipedia, LernSax and Schulwebsite (school website) among the apps." },
+        { p: "Wikipedia, LernSax and the school's website are bookmarks here. New ones are in “All apps” first; put them on the start screen [when you arrange it](start-screen)." },
+        { editor: "desktop" },
+        { h: "What happens after a tap" },
+        { list: [
+          "**On pupil devices** a window of its own opens, without an address bar. Links to other websites do not open, and a note says why.",
+          "**On teacher tablets** the browser opens.",
+          "Does a website sign in at another address, or need the camera? Then [Websites as apps](/websites/) helps.",
+        ] },
         { h: "Appearance" },
         { p: "Style, colour and wallpaper are the school's choice. Everybody may change them for themselves; after a reset the school's choice is back. Who has a personal [drive](drives) finds their own appearance on every tablet." },
-        { editor: "desktop" },
         { file: "desktop.json", keys: [
           ["bookmarks[].title", "The name under the icon."],
           ["bookmarks[].url", "The address with `http://` or `https://`."],
@@ -274,6 +322,7 @@ const docs: Docs = {
     },
     "start-screen": {
       title: "Start screen",
+      file: "android.json",
       lead: "Guppy brings one with the most important apps. If you like, set pages, folders and the dock yourself.",
       blocks: [
         { picture: "app/start", alt: "The start screen of a pupil device with apps, bookmarks and the dock." },
@@ -296,8 +345,10 @@ const docs: Docs = {
     },
     drives: {
       title: "Network drives",
+      file: "netdrives.json",
       lead: "In “My files” everybody gets their files from the school cloud or the server.",
       blocks: [
+        { picture: "app/files-drives", alt: "What drives look like on the tablet: “Mein Laufwerk” (my drive) and “Klasse 7b” (class 7b) in “Meine Dateien” (my files)." },
         { h: "What works" },
         { list: [
           "Windows shares, Samba and the school server with `smb://`",
@@ -320,6 +371,7 @@ const docs: Docs = {
     },
     "school-key": {
       title: "Key for the classroom",
+      file: "classroom.json",
       lead: "One key for the whole school. With it, teachers see and lock the tablets of their room.",
       blocks: [
         { p: "The page “Set up a tablet” makes it by itself. That is why you have to save your settings once before the first tablet." },
@@ -338,6 +390,7 @@ const docs: Docs = {
     },
     "server-key": {
       title: "Key for the school server",
+      file: "server.json",
       lead: "Only for schools with a school server of Goldfish OS. With it the tablets connect by themselves.",
       blocks: [
         { p: "The school has computers that are connected to the school server already? Then load the `server.json` from their stick. It has to be the same key." },
@@ -354,6 +407,7 @@ const docs: Docs = {
       title: "Reset",
       lead: "The tablet forgets: afterwards it is as the school has set it up.",
       blocks: [
+        { picture: "app/reset-dialog", alt: "The question “Reset the device?” on the tablet." },
         { h: "When it happens" },
         { list: [
           "after signing out",
@@ -362,7 +416,6 @@ const docs: Docs = {
           "with Settings → “Reset” on the tablet",
           "from the [classroom](classroom), for one tablet or for all",
         ] },
-        { picture: "app/reset-dialog", alt: "The question “Reset the device?” on the tablet." },
         { h: "What is gone and what stays" },
         { table: [
           ["Gone", "Stays"],
@@ -380,6 +433,42 @@ const docs: Docs = {
           ["Dark theme, night light, keyboards and voice typing, magnification and other aids", "Set up with the cable: as before again. Set up with a QR code only: stays as somebody left it"],
           ["Display size, paired Bluetooth devices", "stays"],
         ] },
+      ],
+    },
+    bar: {
+      title: "Notifications and quick settings",
+      lead: "Both open from the top, the same for pupils and teachers.",
+      blocks: [
+        { picture: "app/start-quick-settings", alt: "On the left the notifications, on the right the quick settings with brightness, volume, Wi-Fi and “Melden” (raise hand)." },
+        { table: [
+          ["Where", "How"],
+          ["On the start screen", "Tap the bar at the top, or swipe down from the upper edge."],
+          ["In other apps", "Tap the small tab below the bar."],
+          ["In other apps, if remote control is switched on", "Pull at the bar: on the left for notifications, on the right for quick settings."],
+          ["In apps in full screen", "There is no bar."],
+        ] },
+        { list: [
+          "The bar shows what the teacher has blocked, and “Remote view active” as long as somebody watches.",
+          "Notifications come only from apps the school allows, and only if the access to them is switched on. After a setup with the cable it is; otherwise switch it on in [Device setup](device-setup).",
+        ] },
+      ],
+    },
+    pupils: {
+      title: "What pupils may do",
+      lead: "They can use the tablet, but not change how it is set up.",
+      blocks: [
+        { table: [
+          ["This works", "This does not"],
+          ["Open the apps and bookmarks of the school", "Install or remove apps"],
+          ["Change volume, brightness, colour and text size", "Open Android's settings"],
+          ["Sign in to “My files”", "Add accounts"],
+          ["Raise a hand for the teacher", "Change the Wi-Fi"],
+          ["Empty the tablet with “Reset”", "Erase the tablet in Android's settings"],
+        ] },
+        { picture: "app/admin-protection", alt: "The page “Schutz” (protection) in Device setup shows what is locked: reset, new accounts and USB debugging." },
+        { p: "If a page of Android's settings does open, Guppy leads back to the start screen at once. It can flash up for a moment." },
+        { note: "**Data protection:** on Android 15 and newer Guppy looks which page is in front for this, while pupils work. That serves only to close pages of Android's settings. Guppy stores nothing of it and passes it on to nobody." },
+        { p: "To allow even less, for example for a test: [Only certain apps](certain-apps)." },
       ],
     },
     "device-setup": {
@@ -405,24 +494,13 @@ const docs: Docs = {
         { picture: "app/admin-app-by-hand", alt: "Before installing: name, version and fingerprint of the app." },
         { h: "Give a tablet away" },
         { p: "Management → “Remove from management”. That deletes the settings and the school's key. Then it is an ordinary tablet." },
-        { h: "What pupils cannot do" },
-        { p: "Reset the tablet in the settings, add accounts, install or remove apps, change the Wi-Fi or Android's settings. They may change volume, brightness, colour and text size." },
-        { h: "The bar at the top and Android’s settings" },
-        { list: [
-          "Notifications and quick settings are Guppy’s own, the same for pupils and teachers. On the start screen, tap the bar at the top or swipe down from the edge.",
-          "In other apps the small tab below the bar opens both. If remote control is switched on at the device, pull at the bar instead: on the left for the notifications, on the right for the quick settings. Apps in full screen have no bar.",
-          "The bar shows what the teacher has blocked, and “Remote view active” while somebody watches. The quick settings name it, and one can raise a sign there.",
-          "Notifications come only from apps the school allows, and only if the access to them is switched on.",
-          "Android’s settings stay closed for pupils. If a page of them opens all the same, Guppy leads back to the start screen at once. The page can flash up for a moment.",
-          "**Data protection:** on Android 15 and newer Guppy looks which page is in front while a pupil works. It does so only to close pages of Android’s settings. It keeps nothing of it and tells nobody.",
-        ] },
-        { picture: "app/admin-protection", alt: "The page “Protection”: reset, new accounts and USB debugging are locked." },
       ],
     },
     users: {
       title: "Further users",
       lead: "For people who want to keep files on a tablet, for example a teacher.",
       blocks: [
+        { picture: "app/accounts-choose", alt: "The question “Who is signing in?” with “School” and the names that were added." },
         { p: "Everybody shares the account “School”, which is emptied after every use. A further account has its own password, keeps its apps and files, and has none of the restrictions of the shared account. The classroom does not see it." },
         { h: "Add and remove" },
         { steps: [
@@ -434,7 +512,6 @@ const docs: Docs = {
         { note: "Nobody can read the password later. Whoever forgets it loses what is in the account." },
         { h: "At the start" },
         { p: "As soon as there is a further account, the tablet asks “Who is signing in?”. To choose from are “School” without a password, the names that were added, and “Device setup”." },
-        { picture: "app/accounts-choose", alt: "The question “Who is signing in?” with “School” and the names that were added." },
         { h: "Good to know" },
         { list: [
           "**Tap “Sign out” when you are done.** Whoever only locks the screen keeps the tablet occupied for the next person. Then only a restart helps.",
@@ -450,13 +527,13 @@ const docs: Docs = {
       title: "Only certain apps",
       lead: "The tablet opens only what is allowed: for a test, a lesson or for good.",
       blocks: [
+        { picture: "app/admin-kiosk", alt: "The choice of allowed apps in Device setup." },
         { table: [
           ["What for", "Where to switch it on", "Ends"],
           ["A lesson or a test", "[Classroom](classroom): “Only certain apps on all devices …”", "After the chosen time, by hand or with a restart"],
           ["A single tablet", "[Device setup](device-setup) → “Only certain apps”", "After an hour or never"],
           ["All tablets of the school, for example as pocket calculators", "[Arrange the start screen](/start-screen/) → “Only certain apps”", "Never"],
         ] },
-        { picture: "app/admin-kiosk", alt: "The choice of allowed apps in Device setup." },
         { h: "Good to know" },
         { list: [
           "If only one app is allowed, it opens by itself.",
@@ -470,6 +547,7 @@ const docs: Docs = {
       title: "My files",
       lead: "Sign in, work, sign out. Nothing stays on the tablet.",
       blocks: [
+        { picture: "app/files-sign-in", alt: "The sign-in of “My files”." },
         { note: "“My files” has drives as soon as the school has entered [network drives](drives) or has a [school server](server)." },
         { steps: [
           "Tap “My files” on the start screen, choose the service and enter user name and password.",
@@ -477,7 +555,6 @@ const docs: Docs = {
           "In an app the drive also shows up when opening and saving. Otherwise there is “Save in My files” in the share menu.",
           "Sign out at the end. The tablet still saves what is on its way, then empties itself.",
         ] },
-        { picture: "app/files-sign-in", alt: "The sign-in of “My files”." },
         { picture: "app/files-drives", alt: "The drives after the sign-in." },
         { h: "If the network is gone" },
         { p: "The start screen shows which files are not on the drive yet. The tablet keeps trying by itself until the person signs out." },
@@ -489,13 +566,13 @@ const docs: Docs = {
       title: "Classroom",
       lead: "Teachers see the tablets of their room, help, lock and show their screen.",
       blocks: [
+        { picture: "app/teacher-overview", alt: "The overview: one tile for every tablet of the room." },
         { h: "Who can open it" },
         { list: [
           "A **teacher tablet** opens it at once, after the screen lock.",
           "On every other tablet the teacher signs in at the [school server](server). That holds until midnight.",
           "Computers with Goldfish OS see the tablets as well, and the other way round.",
         ] },
-        { picture: "app/teacher-overview", alt: "The overview: one tile for every tablet of the room." },
         { h: "What it can do" },
         { table: [
           ["Button", "What happens"],

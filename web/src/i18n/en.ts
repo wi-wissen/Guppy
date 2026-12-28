@@ -250,7 +250,12 @@ const en = {
   },
   docs: {
     open: (name: string): string => `Open your ${name}`,
-    openText: "To go on with a file of your school. Without one, just fill in the form.",
+    openText: "To go on with a file of your school.",
+    example: "Example.",
+    exampleText: "This is what it looks like when filled in. It can be neither changed nor saved.",
+    startOwn: "Fill in your own",
+    result: "What comes out of it",
+    noResult: "No bookmark yet.",
     save: (name: string): string => `Save ${name}`,
   },
   basics: {

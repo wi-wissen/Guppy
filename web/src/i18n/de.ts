@@ -238,7 +238,12 @@ const de: Texts = {
   },
   docs: {
     open: (name) => `Deine ${name} öffnen`,
-    openText: "Um mit einer Datei deiner Schule weiterzumachen. Ohne Datei einfach das Formular ausfüllen.",
+    openText: "Um mit einer Datei deiner Schule weiterzumachen.",
+    example: "Beispiel.",
+    exampleText: "So ausgefüllt sieht es aus. Es lässt sich nicht ändern und nicht speichern.",
+    startOwn: "Selbst ausfüllen",
+    result: "Das wird daraus",
+    noResult: "Noch kein Lesezeichen.",
     save: (name) => `${name} speichern`,
   },
   basics: {
