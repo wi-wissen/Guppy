@@ -108,6 +108,7 @@ const en = {
       "lock": { alt: "A locked tablet with time, date and “Bildschirm gesperrt” (screen locked).", caption: "A locked tablet." },
       "classroom-shown-window": { alt: "A tablet shows the teacher's screen with the exercise “Brüche addieren” (adding fractions) in a window above its start screen.", caption: "The teacher's screen, in a window or in full size." },
       "teacher-view-control": { alt: "The screen of a tablet on the teacher's device: a worksheet on the water cycle, at the top “Ansehen” (view) and “Steuern” (control).", caption: "Watch and help: a tablet is being controlled." },
+      "start-watched": { alt: "The start screen of a tablet, in the bar at the top “Fernansicht aktiv” (being viewed) and signs for blocked internet and LocalSend, below it the raised hand “Frage” (question).", caption: "The tablet shows when someone is watching. A raised hand sends a question back." },
       "app-brave": { alt: "Brave with the website “Unser Teich” (our pond), a project of class 6b.", caption: "A browser that blocks ads." },
       "app-fossify": { alt: "The gallery of Fossify with pictures of fish, water lilies and landscapes.", caption: "Camera, gallery, notes, PDF, music, calculator, clock and calendar." },
       "app-localsend": { alt: "LocalSend waits on the page “Empfangen” (receive) under the name “Gorgeous Coconut”.", caption: "Sends files to devices nearby." },

@@ -52,6 +52,7 @@ const de: Texts = {
       "lock": { alt: "Ein gesperrtes Tablet mit Uhrzeit, Datum und „Bildschirm gesperrt“.", caption: "Ein gesperrtes Tablet." },
       "classroom-shown-window": { alt: "Ein Tablet zeigt den Bildschirm der Lehrkraft mit der Aufgabe „Brüche addieren“ in einem Fenster über dem Startbildschirm.", caption: "Der Bildschirm der Lehrkraft, als Fenster oder ganz groß." },
       "teacher-view-control": { alt: "Der Bildschirm eines Tablets auf dem Gerät der Lehrkraft: ein Arbeitsblatt zum Wasserkreislauf, oben „Ansehen“ und „Steuern“.", caption: "Zusehen und helfen: Ein Tablet wird gesteuert." },
+      "start-watched": { alt: "Der Startbildschirm eines Tablets, oben in der Leiste „Fernansicht aktiv“ und Zeichen für gesperrtes Internet und LocalSend, darunter die Meldung „Frage“.", caption: "Das Tablet zeigt an, wenn jemand zusieht. Mit „Melden“ kommt eine Frage zurück." },
       "app-brave": { alt: "Brave mit der Website „Unser Teich“, einem Projekt der Klasse 6b.", caption: "Browser, der Werbung blockiert." },
       "app-fossify": { alt: "Die Galerie von Fossify mit Bildern von Fischen, Seerosen und Landschaften.", caption: "Kamera, Galerie, Notizen, PDF, Musik, Rechner, Uhr und Kalender." },
       "app-localsend": { alt: "LocalSend wartet auf der Seite „Empfangen“ unter dem Namen „Gorgeous Coconut“.", caption: "Schickt Dateien an Geräte in der Nähe." },

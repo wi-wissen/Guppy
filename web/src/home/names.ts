@@ -3,7 +3,7 @@ export const HOME_PICTURES = {
   hero: ["start"],
   featured: ["start-quick-settings"],
   tablet: ["arrange", "files-drives", "files-sign-in", "accounts-choose", "look-start-photo"],
-  classroom: ["teacher-overview", "lock", "classroom-shown-window", "teacher-view-control"],
+  classroom: ["teacher-overview", "lock", "classroom-shown-window", "teacher-view-control", "start-watched"],
   apps: ["app-brave", "app-fossify", "app-localsend", "app-honeydew", "app-tooncraft"],
 } as const;
 export type HomePicture = (typeof HOME_PICTURES)[keyof typeof HOME_PICTURES][number];

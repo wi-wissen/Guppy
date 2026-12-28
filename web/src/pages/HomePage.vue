@@ -103,10 +103,10 @@ export default defineComponent({
     <section class="wrap-page mt-20">
       <h2 class="mb-3 text-3xl sm:text-4xl">{{ $t.home.classroomTitle }}</h2>
       <p class="mb-8 max-w-3xl text-lg text-on-surface-variant">{{ $t.home.classroomLead }}</p>
-      <div class="grid gap-x-4 gap-y-6 sm:grid-cols-3">
+      <div class="grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
         <ShotFigure
-          v-for="(name, index) in shots.classroom" :key="name" :name="name" :class="{ 'sm:col-span-3': index === 0 }"
-          :sizes="index === 0 ? '(min-width: 72rem) 69rem, calc(100vw - 2rem)' : '(min-width: 72rem) 23rem, (min-width: 40rem) 31vw, calc(100vw - 2rem)'" @open="enlarge"
+          v-for="(name, index) in shots.classroom" :key="name" :name="name" :class="{ 'sm:col-span-2 lg:col-span-4': index === 0 }"
+          :sizes="index === 0 ? '(min-width: 72rem) 69rem, calc(100vw - 2rem)' : '(min-width: 72rem) 17rem, (min-width: 64rem) 23vw, (min-width: 40rem) 47vw, calc(100vw - 2rem)'" @open="enlarge"
         />
       </div>
       <p class="mt-5"><a class="link" href="docs/classroom/">{{ $t.home.classroomLink }}</a></p>
