@@ -18,6 +18,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -28,6 +30,9 @@ import java.time.Duration
 @RunWith(AndroidJUnit4::class)
 @Config(application = TestApp::class)
 class FilesActivityTest {
+    /** Without it only the first page of the whole test process is ever drawn anew: Compose keeps the clock of that one. */
+    @get:Rule val compose = createEmptyComposeRule()
+
     private val app = ApplicationProvider.getApplicationContext<TestApp>()
     private val graph = app.graph
 
@@ -131,6 +136,7 @@ class FilesActivityTest {
             while (!condition()) {
                 assertTrue(what, System.nanoTime() < end)
                 shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+                compose.waitForIdle()
                 Thread.sleep(10)
             }
         }
