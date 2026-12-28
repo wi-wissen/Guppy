@@ -185,6 +185,13 @@ check("and the page is there", page in Web.asked and until(lambda: find("the web
 shot("standard-page")
 
 crash = shell("logcat -d -b crash -v brief")
-who = sorted(set(re.findall(r">>> (\S+) <<<|Process: ([\w.:]+)", crash)))
-check("nothing has crashed", not any(name in crash for name in ("wi_wissen", *STANDARD)), (who, crash[:2200]))
+# The emulator has no ARM processor. Android 11 there translates the ARM code of an app and gives up at some instructions, in
+# the translator itself. No tablet has it, so this alone is only told. Everything else counts.
+reports = re.split(r"(?=\*\*\* \*\*\* \*\*\*|FATAL EXCEPTION)", crash)
+translator = [it for it in reports if re.search(r"#00 .*tgkill.*\n.*#01 .*/libndk_translation\.so", it) and "wi_wissen" not in it]
+for it in translator:
+    print("      the emulator's translator of ARM code gave up:", re.findall(r">>> (\S+) <<<", it), flush=True)
+real = "".join(it for it in reports if it not in translator)
+check("nothing has crashed", not any(name in real for name in ("wi_wissen", *STANDARD)),
+      (sorted(set(re.findall(r">>> (\S+) <<<|Process: ([\w.:]+)", real))), real[:2200]))
 end()
