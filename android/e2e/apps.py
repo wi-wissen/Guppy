@@ -116,7 +116,7 @@ def app(package, version, store, abi=None, icon=None, split=None):
 
 # --- The servers
 
-files, log, cut = {}, [], set()      # address → contents; (address, answer); addresses whose answer breaks off
+files, log, cut = {}, [], set()      # address → contents, or the text of another address it leads to; (address, answer); addresses whose answer breaks off
 agents = []                          # (program, address, answer): "Guppy" is the tablet, "goldfish-os" a cache
 offline = threading.Event()          # the internet is off
 pause = [0]                          # seconds before an APK is sent
@@ -134,6 +134,8 @@ class Site(http.server.BaseHTTPRequestHandler):
         data = files.get(address)
         if data is None:
             return self.answer(address, 404, b"")
+        if isinstance(data, str) and data.startswith("https://"):
+            return self.answer(address, 302, b"", Location=data)
         if self.path.endswith(".apk"):
             time.sleep(pause[0])
         mark = '"' + hashlib.sha256(data).hexdigest()[:16] + '"'
@@ -146,6 +148,8 @@ class Site(http.server.BaseHTTPRequestHandler):
             return self.answer(address, 206, data[start:end], Content_Range=f"bytes {start}-{end - 1}/{len(data)}")
         self.answer(address, 200, data, ETag=mark)
 
+    do_HEAD = do_GET
+
     def answer(self, address, code, body, **headers):
         log.append((address, code))
         agents.append((self.headers.get("User-Agent"), address, code))
@@ -156,7 +160,8 @@ class Site(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         if address in cut:
             body, self.close_connection = body[:len(body) // 2], True
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
 
 class Proxy(http.server.BaseHTTPRequestHandler):
@@ -487,7 +492,7 @@ def internet():
     """The sites of this test and the proxy that leads to them."""
     authority("trusted")
     authority("stranger")
-    contexts.update({it: site(it, "trusted") for it in ("downloads.example.org", "f-droid.org", UPDATES[1])})
+    contexts.update({it: site(it, "trusted") for it in ("downloads.example.org", "f-droid.org", "github.com", UPDATES[1])})
     contexts["untrusted.example.org"] = site("untrusted.example.org", "stranger")
     http.server.ThreadingHTTPServer.daemon_threads = True
     proxy = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Proxy)
