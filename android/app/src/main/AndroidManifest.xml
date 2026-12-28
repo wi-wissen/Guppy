@@ -228,6 +228,14 @@
             android:exported="true"
             android:permission="android.permission.DUMP" />
 
+        <service
+            android:name=".admin.StayService"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_SERVICE" />
+            </intent-filter>
+        </service>
         <!-- Between the shared account and the further ones. Only Android itself may bind it, for the same app. -->
         <service
             android:name=".accounts.AccountService"
