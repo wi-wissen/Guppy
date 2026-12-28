@@ -61,6 +61,7 @@ import io.github.wi_wissen.goldfish.ui.LoginScreen
 import io.github.wi_wissen.goldfish.ui.MissingRight
 import io.github.wi_wissen.goldfish.ui.ServerView
 import io.github.wi_wissen.goldfish.ui.StartActions
+import io.github.wi_wissen.goldfish.ui.text
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.clockTime
@@ -68,10 +69,12 @@ import io.github.wi_wissen.goldfish.ui.dateAndTime
 import io.github.wi_wissen.goldfish.ui.rememberAction
 import io.github.wi_wissen.goldfish.webapp.StartPages
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -141,7 +144,7 @@ class AdminActivity : ComponentActivity() {
         open.value = graph.repair.value == AppGraph.Repair.OPEN
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.updater.status, graph.kiosk.screen, open, reload, graph.server.state) { _, _, isOpen, _, _ -> isOpen }
+                combine(graph.updater.status, graph.kiosk.screen, open, reload, merge(graph.server.state, graph.accounts.list)) { _, _, isOpen, _, _ -> isOpen }
                     .collectLatest { isOpen -> if (isOpen) state.value = load() }
             }
         }
@@ -372,6 +375,7 @@ class AdminActivity : ComponentActivity() {
             test = graph.deviceTest.results(),
             testRunning = testing,
             server = graph.server.state.value.let { ServerView(it.name, it.code, it.problem?.let { problem -> getString(problem.text()) }, it.keepsOldPassword) },
+            accounts = graph.accounts.list.value.map { it.name },
             missing = buildList {
                 val rights = graph.rights()
                 if (!rights.allFiles) add(MissingRight.FILES)
@@ -477,6 +481,15 @@ class AdminActivity : ComponentActivity() {
 
         override suspend fun syncServer() = graph.server.run()
 
+        // In the scope of the app: a half made account must not stay because this page closes.
+        override suspend fun addAccount(name: String, password: String): String? =
+            graph.scope.async { graph.accounts.add(name, password) }.await()?.let { getString(it.text()) }
+
+        override suspend fun removeAccount(name: String): String? {
+            val account = graph.accounts.list.value.find { it.name == name } ?: return null
+            return if (graph.scope.async { graph.accounts.remove(account) }.await()) null else getString(R.string.accounts_not_removed)
+        }
+
         /** Opens the page of Android on which the admin can give the right. */
         override fun askRight(right: MissingRight) {
             graph.openSettingsForAdmin()
@@ -532,6 +545,7 @@ class AdminActivity : ComponentActivity() {
 
         override suspend fun removeManagement(): Boolean = withContext(Dispatchers.IO) {
             try {
+                if (!graph.accounts.removeAll()) return@withContext false
                 graph.removeManagement()
                 graph.showHome()
                 withContext(Dispatchers.Main) { finish() }

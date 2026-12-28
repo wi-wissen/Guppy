@@ -47,7 +47,7 @@ internal fun checkDevice(c: Checker, root: Node.Obj): DeviceConfig {
     c.bool(root, "cache")
     c.bool(root, "server")
     val role = c.oneOfTwo(root, "role", "teacher", "pupil")
-    c.oneOfTwo(root, "login", "automatic", "screen")
+    val login = c.oneOfTwo(root, "login", "automatic", "screen")
     val updates = c.text(root, "updates")
     if (updates != null && updates != "stable" && updates != "testing" && !UPDATE_VERSION.matches(updates)) {
         c.addAt(
@@ -75,7 +75,7 @@ internal fun checkDevice(c: Checker, root: Node.Obj): DeviceConfig {
             "der Gerätename <Raum>-<Nummer> ist länger als 63 Zeichen.",
         )
     }
-    return DeviceConfig(parts[0], parts[1], if (role == "teacher") DeviceRole.TEACHER else DeviceRole.PUPIL, updates)
+    return DeviceConfig(parts[0], parts[1], if (role == "teacher") DeviceRole.TEACHER else DeviceRole.PUPIL, updates, loginScreen = login == "screen")
 }
 
 internal fun checkAdmin(c: Checker, root: Node.Obj): AdminConfig {

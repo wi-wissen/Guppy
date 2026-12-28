@@ -23,12 +23,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -63,6 +67,7 @@ import io.github.wi_wissen.goldfish.ui.AdminSection
 import io.github.wi_wissen.goldfish.ui.AdminState
 import io.github.wi_wissen.goldfish.ui.AppRow
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
+import io.github.wi_wissen.goldfish.ui.ChooseAccountScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
 import io.github.wi_wissen.goldfish.ui.CutOffScreen
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
@@ -131,7 +136,7 @@ class ScreenshotTest {
 
     private val admin = AdminState(
         name = "r204-07", room = "r204", number = "07", schoolKey = "SHA256:9xK2vYFh0example0example0example0example00w",
-        model = "samsung SM-X210", version = "0.1.0", androidVersion = "16", ssid = "Schule",
+        model = "samsung SM-X210", accounts = listOf("Frau Müller"), version = "0.1.0", androidVersion = "16", ssid = "Schule",
         apps = listOf(
             AppRow("a", "LocalSend", "1.17.0", AppResult.CURRENT), AppRow("b", "GeoGebra", "5.2", AppResult.LOADING),
             AppRow("org.example.app", "org.example.app", null, AppResult.WRONG_SIGNER),
@@ -264,6 +269,38 @@ class ScreenshotTest {
 
     @Test fun stuck() = shot("stuck") { StuckScreen({}, {}) }
 
+    @Test fun accountsChoose() = shot("accounts-choose") { ChooseAccountScreen(listOf("Frau Müller", "Herr Weber"), {}, {}, {}) }
+
+    @Test
+    fun aNewUserNeedsAPasswordTwice() {
+        val sent = mutableListOf<String>()
+        val actions = object : AdminActions {
+            override suspend fun addAccount(name: String, password: String): String? {
+                sent += "$name $password"
+                return null
+            }
+        }
+        compose.setContent { GuppyTheme { AdminScreen(admin.copy(accounts = listOf("Frau Müller")), actions, AdminSection.USERS) } }
+        fun type(field: String, text: String) = compose.onNodeWithText(field).performScrollTo().performTextReplacement(text)
+        val add = compose.onNodeWithText("Hinzufügen")
+        type("Name", "frau müller")
+        type("Passwort", "geheim12")
+        type("Passwort wiederholen", "geheim12")
+        add.assertIsNotEnabled() // the name is taken
+        type("Name", "Herr Weber")
+        add.assertIsEnabled()
+        type("Passwort wiederholen", "geheim13")
+        add.assertIsNotEnabled()
+        type("Passwort", "abc")
+        type("Passwort wiederholen", "abc")
+        add.assertIsNotEnabled() // too short
+        type("Passwort", "geheim12")
+        type("Passwort wiederholen", "geheim12")
+        add.performScrollTo().performClick()
+        compose.waitUntil(10_000) { sent.isNotEmpty() }
+        assertEquals(listOf("Herr Weber geheim12"), sent)
+    }
+
     @Test fun login() = shot("login") { LoginScreen(false, LoginMessage.Wrong, {}, {}) }
 
     @Test
@@ -364,6 +401,7 @@ class ScreenshotTest {
     @Test fun adminDevice() = page(AdminSection.DEVICE)
     @Test fun adminWifi() = page(AdminSection.WIFI)
     @Test fun adminApps() = page(AdminSection.APPS)
+    @Test fun adminUsers() = page(AdminSection.USERS)
     @Test fun adminAppByHand() = shot("admin-app-by-hand") {
         val facts = PackageFacts("org.example.physik", 42, "4.2", setOf("affdb124d3f4720c2f98dbca9eacba0514fba4306e20a2786c861c3c0d6ff292"))
         HandDialog(HandState.Ready("Physik-Labor", facts, null, false, 3), object : AdminActions {})

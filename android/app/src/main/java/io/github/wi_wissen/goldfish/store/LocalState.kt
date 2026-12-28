@@ -129,6 +129,11 @@ class LocalState(context: Context) {
         get() = prefs.getInt("usb_open_boot", -1)
         set(value) = prefs.edit(commit = true) { putInt("usb_open_boot", value) }
 
+    /** The boot in which a further account came to the front, -1: the shared one is there. */
+    var awayBoot: Int
+        get() = prefs.getInt("away_boot", -1)
+        set(value) = prefs.edit(commit = true) { putInt("away_boot", value) }
+
     var temporaryKiosk: TemporaryKiosk?
         get() = prefs.getString("temporary_kiosk", null)?.let(TemporaryKiosk::parse)
         set(value) = prefs.edit(commit = true) { putString("temporary_kiosk", value?.toString()) }
