@@ -40,8 +40,8 @@ interface Packages {
     /** Null if the file is no complete, correctly signed APK. */
     fun inspect(apk: File): PackageFacts?
 
-    /** Installs without asking. Throws [InstallException]. */
-    suspend fun install(apk: File, facts: PackageFacts)
+    /** Installs without asking, [parts] together with [apk]. Throws [InstallException]. */
+    suspend fun install(apk: File, facts: PackageFacts, parts: List<File> = emptyList())
 
     /** The apps this app has installed, itself perhaps too. */
     fun installedByUs(): Set<String>
@@ -84,8 +84,8 @@ class AndroidPackages(private val context: Context, private val policies: Policy
         )
     }
 
-    override suspend fun install(apk: File, facts: PackageFacts) = policies.whileInstallAllowed {
-        withContext(Dispatchers.IO) { session(apk, facts) }
+    override suspend fun install(apk: File, facts: PackageFacts, parts: List<File>) = policies.whileInstallAllowed {
+        withContext(Dispatchers.IO) { session(listOf(apk) + parts, facts) }
     }
 
     override fun installedByUs(): Set<String> = manager.getInstalledPackages(0).map { it.packageName }.filter {
@@ -128,11 +128,12 @@ class AndroidPackages(private val context: Context, private val policies: Policy
         }
     }
 
-    private suspend fun session(apk: File, facts: PackageFacts) {
+    /** Android itself checks that all of them belong together: one package, one version, one signer. */
+    private suspend fun session(apks: List<File>, facts: PackageFacts) {
         val installer = manager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(facts.packageName)
-            setSize(apk.length())
+            setSize(apks.sumOf { it.length() })
             setInstallReason(PackageManager.INSTALL_REASON_POLICY)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
@@ -142,9 +143,11 @@ class AndroidPackages(private val context: Context, private val policies: Policy
         try {
             answered("INSTALLED.$id", id) { done ->
                 installer.openSession(id).use { session ->
-                    session.openWrite("base.apk", 0, apk.length()).use { output ->
-                        apk.inputStream().use { it.copyTo(output) }
-                        session.fsync(output)
+                    apks.forEachIndexed { at, apk ->
+                        session.openWrite("$at.apk", 0, apk.length()).use { output ->
+                            apk.inputStream().use { it.copyTo(output) }
+                            session.fsync(output)
+                        }
                     }
                     session.commit(done)
                 }

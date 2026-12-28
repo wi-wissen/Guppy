@@ -39,8 +39,22 @@ The maintainer, 2026-12-28: finish what is running; what has no end in sight is 
 | Documentation (#152, #157) | B |
 | One full run of all tests at the end | H |
 
-Open, not started: Fossify's keyboard in the product (works as a trial, claude/trial-keyboard; needs a place and a signature for our build),
-XAPK files that bring OBB data (Android 11 refuses it without one more switch), search for F-Droid apps, admin tablet over Wi-Fi, signing key and Google's registration, real tablet.
+Open, not started: Fossify's keyboard in the product (works as a trial, claude/trial-keyboard; needs a place and a signature for our build; the patches and the texts for Fossify lie there, nothing was offered),
+admin tablet over Wi-Fi, signing key and Google's registration, real tablet.
+
+Open, begun and set aside (E):
+
+- *XAPK files that bring extra files (OBB).* Guppy refuses them before anything is installed. Android lets only an app that may install others write
+  to `Android/obb`, and looks at that when a process starts. A trial with adb put a file there on Android 11 and 16, and the app found it, also after
+  a reset and a restart: a process of its own, while the ban on unknown sources is lifted. As device owner Guppy can give itself the right without a
+  person, and on Android 16 that whole way ran up to "installed". On Android 11 Guppy itself was gone from the screen in that moment, probably
+  because Android ends an app whose right for this changes; not proven. Android 12 to 15 were not tried. Code: claude/app-extra-files. Before it
+  comes back: no end of Guppy on Android 11, and a test for each condition: the ban holds again after an error, a killed process and a restart; no other
+  installation gets in meanwhile; nothing is written outside of the app's folder, also not through a link the app has put there.
+- *The school server's half* of "apps in several parts" and of the search for F-Droid's apps: goldfish-os, claude/tablets-app-search, tested, without a
+  pull request until the maintainer has taken #16 there. It still accepts files with OBB; the tablets refuse them, so it should do so too.
+- *Search for F-Droid's apps on the website* is #161. A browser may not load F-Droid's index (no CORS header, 80 MB, 25.6 MB compressed), so the
+  build of the website makes a list of 0.5 MB out of the signed index.
 
 Open in the tests, resting: one restart less in the QR test (claude/e2e-proved-twice), shorter pauses in "rules" and "lessons", checks proved
 twice in "Meine Dateien" and "Classroom", the image test of goldfish-os in three parts (claude/split-image-test there, never run), a build of the
