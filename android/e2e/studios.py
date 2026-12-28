@@ -3,7 +3,6 @@
 import pathlib
 source = pathlib.Path(__file__).with_name("pupil.py").read_text()
 exec(compile(source[:source.index('say("What a pupil leaves")')], "pupil-head", "exec"))
-exec(compile(source[source.index("def helped"):source.index('say("Wi-Fi and Bluetooth")')].split('\nteacher.close')[0], "pupil-watch", "exec")) if False else None
 API = int(shell("getprop ro.build.version.sdk"))
 part = source[source.index("def in_settings"):source.index("def led_away")]
 exec(compile(part, "pupil-part", "exec"))
@@ -49,7 +48,8 @@ for turn in range(7):
     check("after a reset", until(reset_done, 240), state())
     if turn % 2:
         teacher = connect()
-        check("the teacher is there", teacher.state)
+        teacher.send(cmd="pictures", on=True)
+        check("a picture comes", teacher.becomes("picture", "ok", 40), teacher.state)
     print("CLOCK", time.time(), shell("date +%s.%3N; uptime").split("\n"), flush=True)
     measured(f"restart {turn}", 6)
     if turn % 2:
