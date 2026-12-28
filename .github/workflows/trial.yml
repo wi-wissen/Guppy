@@ -26,7 +26,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [35, 36]
-        test: [own_guard]
+        test: [own_wire]
         try: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1]' || '[1]') }}
     env:
       GUPPY_API: ${{ matrix.api }}

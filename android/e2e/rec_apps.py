@@ -37,9 +37,14 @@ MORE = r"""
   /** Sees which page came to the front, and puts the start screen above those of the settings. */
   public static class Guard {
     static HandlerThread t; static Handler h; static volatile int every; static long from; static int rounds;
-    static void set(Context c, int ms) { every = ms; if (t == null) { t = new HandlerThread("guard", -8); t.start(); h = new Handler(t.getLooper()); } h.removeCallbacksAndMessages(null); from = System.currentTimeMillis(); if (ms > 0) h.post(() -> look(c)); }
+    static void set(Context c, int ms) { every = ms; if (t == null) { t = new HandlerThread("guard", -8); t.start(); h = new Handler(t.getLooper()); } h.removeCallbacksAndMessages(null); from = System.currentTimeMillis(); every = ms == 1 ? 0 : ms; wire(c, ms == 1); if (every > 0) h.post(() -> look(c)); }
     static boolean away(String p, String k) { if (p == null || k == null) return false; if (p.equals("com.android.settings")) return !k.contains("ActionDisabledByAdmin") && !k.contains("FallbackHome");
       return p.endsWith("permissioncontroller") && !k.contains("GrantPermissions") && (k.contains("role.ui") || k.contains("safetycenter") || k.contains("ManagePermissions")); }
+    static View wire; static int fired;
+    /** A window nobody sees. Android hides it above its own pages, and says so: only then somebody has to look. */
+    static void wire(Context c, boolean on) { new Handler(Looper.getMainLooper()).post(() -> { WindowManager m = c.getSystemService(WindowManager.class); if (wire != null) { m.removeView(wire); wire = null; } if (!on) return;
+      View v = new View(c); WindowManager.LayoutParams p = new WindowManager.LayoutParams(8, 8, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT); p.gravity = Gravity.BOTTOM | Gravity.START; p.setTitle("WIRE"); m.addView(v, p); wire = v;
+      v.postDelayed(() -> { try { m.registerTrustedPresentationListener(v.getWindowToken(), new android.window.TrustedPresentationThresholds(0.5f, 0.5f, 1), Runnable::run, seen -> { if (!seen) { fired++; from = System.currentTimeMillis() - 1500; for (int d : new int[]{0, 30, 80, 160, 320, 640, 1200}) h.postDelayed(() -> look(c), d); } }); say("wire listens"); } catch (Throwable x) { say("wire ERROR " + x); } }, 500); }); }
     static void look(Context c) { rounds++; try {
         long now = System.currentTimeMillis(); android.app.usage.UsageEvents all = c.getSystemService(android.app.usage.UsageStatsManager.class).queryEvents(from - 50, now + 1000); android.app.usage.UsageEvents.Event e = new android.app.usage.UsageEvents.Event(); String p = null, k = null; long at = 0;
         while (all.getNextEvent(e)) if (e.getEventType() == 1) { p = e.getPackageName(); k = e.getClassName(); at = e.getTimeStamp(); }
@@ -64,7 +69,7 @@ CASES = r"""
         case "data": c.getSystemService(android.telephony.TelephonyManager.class).setDataEnabled(n == 1); return "asked";
         case "guard": Guard.set(c, n); c.getSharedPreferences("s", 0).edit().putInt("guard", n).commit(); return "every " + n;
         case "pushes": String all = String.join(";", log); log.clear(); return all;
-        case "cost": return Process_cpu() + "," + Guard.rounds + "," + SystemClock.elapsedRealtime();
+        case "cost": return Process_cpu() + "," + (Guard.rounds + 1000 * Guard.fired) + "," + SystemClock.elapsedRealtime();
         case "usage": android.app.usage.UsageEvents u = c.getSystemService(android.app.usage.UsageStatsManager.class).queryEvents(System.currentTimeMillis() - 60000, System.currentTimeMillis()); return "may read " + u.hasNextEvent();
         case "tiles": return "" + android.provider.Settings.Secure.putString(c.getContentResolver(), "sysui_qs_tiles", arg);
         case "hide": return "hidden asked " + d.setApplicationHidden(a, arg, n == 1) + ", is " + d.isApplicationHidden(a, arg);
