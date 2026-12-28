@@ -183,6 +183,7 @@ const docs: Docs = {
       blocks: [
         { h: "Die Standard-Apps" },
         { p: "Browser, PDF, Notizen, Kamera, Galerie, Rechner, Uhr, Kalender, Musik, LocalSend, ToonCraft für Trickfilme und Honeydew als Musikstudio. Sie sind kostenlos, brauchen kein Konto und fragen nicht nach Rechten. Die gleiche App des Herstellers bleibt daneben stehen. Nur andere Browser sind auf Schülergeräten ausgeblendet, damit niemand am Webfilter vorbeikommt. Ein Browser, den die Schule nennt, ist da." },
+        { p: "ToonCraft hat einen eigenen Laden für Erweiterungen, der sich nicht abschalten lässt. Was jemand dort lädt, ist nach dem Zurücksetzen weg." },
         { note: "Honeydew ist mit seinen Klängen etwa 800 MB groß. Es wird zuletzt geladen und bei jeder neuen Version noch einmal. Für viele Tablets hilft der [Schulserver](server). Wer es nicht braucht, nimmt es unten aus der Liste." },
         { h: "Weitere Apps" },
         { steps: [

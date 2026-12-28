@@ -183,6 +183,7 @@ const docs: Docs = {
       blocks: [
         { h: "The standard apps" },
         { p: "Browser, PDF, notes, camera, gallery, calculator, clock, calendar, music, LocalSend, ToonCraft for drawn animation and Honeydew as a music studio. They cost nothing, need no account and do not ask for rights. The maker's app for the same stays beside it. Only other browsers are hidden on pupils' devices, so that nobody gets around the web filter. A browser the school names is shown." },
+        { p: "ToonCraft has a store of its own for plugins, which cannot be switched off. Whatever somebody loads there is gone after the reset." },
         { note: "With its sounds, Honeydew is about 800 MB. It is loaded last, and once more with every new version. For many tablets the [school server](server) helps. If you do not need it, take it off the list below." },
         { h: "More apps" },
         { steps: [

@@ -48,6 +48,16 @@ STANDARD = {
 START = {BRAVE} | {f"org.fossify.{name}" for name in ("camera", "gallery", "clock", "calendar", "math", "notes")}
 
 
+def fooled():
+    """The emulator has no ARM processor and translates Honeydew. On the way "is there an exception?" gets the answer yes and
+    "which?" the answer none, and the app ends itself. The same without Guppy, on Android 11, 14 and 16. A tablet translates
+    nothing, so this one end is only told; whether the app runs there is line L in docs/DEVICE-TEST.md."""
+    return "Expected an exception after ExceptionCheck" in shell("logcat -d -s RustStdoutStderr")
+
+
+translated = False      # Honeydew has ended in this way
+
+
 class Web(http.server.BaseHTTPRequestHandler):
     asked = []
 
@@ -166,7 +176,14 @@ for package in sorted(set(STANDARD) & there()):
     name = hook("label", f"--es package {package}")
     where, said_so = (icons, "stands on the start screen") if package in START else (in_list, 'is in "All apps"')
     if check(f"{name} ({package}) {said_so}", where(name), said()):
-        check("  and opens from there", opens(package, name, where), (shell("dumpsys activity activities | grep -m1 ResumedActivity"), said()))
+        opened = opens(package, name, where)
+        if package == LARGE:
+            time.sleep(5)
+            translated = fooled()
+            if translated:
+                print("note  the emulator's translator of ARM code has ended Honeydew", flush=True)
+                continue
+        check("  and opens from there", opened, (shell("dumpsys activity activities | grep -m1 ResumedActivity"), said()))
         time.sleep(3)
         shot(f"standard-{package.rsplit('.', 1)[-1]}")
         if package in STUDIOS:      # they unpack something at the first start
@@ -194,16 +211,20 @@ if check("Android knows the song", row[-1]):
     check("the player opens", opens(MUSIC, "Music Player", in_list), said())
     time.sleep(10)
     shell("input keyevent HOME")
-    for _ in range(4):      # on Android 11 it sometimes keeps a folder from uiautomator that is on the screen, until it starts anew
+    song = None
+    for _ in range(8):      # on Android 11 it sometimes keeps a folder from uiautomator that is on the screen, until it starts anew
         shell("am force-stop com.google.android.documentsui; am force-stop com.android.documentsui")
         shell("am start -a android.intent.action.VIEW -t vnd.android.document/root -d content://com.android.externalstorage.documents/root/primary")
-        if until(lambda: find("Music"), 12):
-            break
-    for name in ("Music", "song.wav"):
-        time.sleep(3)
-        place = until(lambda: find(name), 15) and find(name)
-        if check(f'"{name}" is in the file app', place, said()):
-            finger(place.x, place.y)
+        folder = until(lambda: find("Music"), 12) and find("Music")
+        if folder:
+            time.sleep(3)
+            folder = find("Music") or folder
+            finger(folder.x, folder.y)
+            song = until(lambda: find("song.wav"), 12) and find("song.wav")
+            if song:
+                break
+    if check('"song.wav" is in the folder Music of the file app', song, said()):
+        finger(song.x, song.y)
     check("a song from the folder Music plays", until(lambda: re.search(r"state=PLAYING|state=3\b|PlaybackState \{state=3", shell("dumpsys media_session")) and on_top(MUSIC), 30),
           (shell("dumpsys activity activities | grep -m1 ResumedActivity"), shell("dumpsys media_session | grep -E 'package=|state='"), said()))
     shot("standard-music")
@@ -232,7 +253,7 @@ reports = re.split(r"(?=\*\*\* \*\*\* \*\*\*|FATAL EXCEPTION)", crash)
 translator = [it for it in reports if re.search(r"#00 .*tgkill.*\n.*#01 .*/libndk_translation\.so", it) and "wi_wissen" not in it]
 for it in translator:
     print("      the emulator's translator of ARM code gave up:", re.findall(r">>> (\S+) <<<", it), flush=True)
-real = "".join(it for it in reports if it not in translator)
+real = "".join(it for it in reports if it not in translator and not (translated and f">>> {LARGE} <<<" in it))
 check("nothing has crashed", not any(name in real for name in ("wi_wissen", *STANDARD)),
       (sorted(set(re.findall(r">>> (\S+) <<<|Process: ([\w.:]+)", real))), real[:2200]))
 end()
