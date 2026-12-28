@@ -149,8 +149,10 @@ data class StartState(
     val classroomSignIn: Boolean = false,
     /** "Meine Dateien" is set up. */
     val files: Boolean = false,
-    /** Who is signed in there, null: the guest. */
+    /** Who is signed in there, null: the guest. In a further account of the tablet: its name. */
     val user: String? = null,
+    /** A further account of the tablet. */
+    val account: Boolean = false,
     val blocks: Set<Block> = emptySet(),
     val backdrop: Backdrop? = null,
     /** So many of the apps, from the first on, stand in the school's own order. The others are sorted with the bookmarks. */
@@ -418,9 +420,10 @@ private fun Glance(state: StartState, actions: StartActions, margin: Dp, reset: 
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
             .padding(start = margin, end = margin, top = 20.dp, bottom = 24.dp),
     ) {
-        val hint = stringResource(if (state.user == null) R.string.files_sign_in else R.string.files_title)
+        val hint = stringResource(if (state.account) R.string.settings_account else if (state.user == null) R.string.files_sign_in else R.string.files_title)
+        val person = { if (state.account) actions.openSettings(SettingsSection.ACCOUNT) else actions.files() }
         Row(
-            Modifier.clip(RoundedCornerShape(28.dp)).clickable(state.files, onClickLabel = hint, role = Role.Button, onClick = actions.files).padding(8.dp),
+            Modifier.clip(RoundedCornerShape(28.dp)).clickable(state.files || state.account, onClickLabel = hint, role = Role.Button, onClick = person).padding(8.dp),
             Arrangement.spacedBy(16.dp),
             Alignment.CenterVertically,
         ) {

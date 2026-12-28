@@ -29,7 +29,7 @@ class ModelsTest {
     fun device() {
         assertEquals(DeviceConfig("r204", "07"), valid<DeviceConfig>("device.json"))
         assertEquals("r204-07", valid<DeviceConfig>("device.json").name)
-        assertEquals(DeviceConfig("r204", "01", DeviceRole.TEACHER, "2026.12.20.1"), valid<DeviceConfig>("device-teacher.json"))
+        assertEquals(DeviceConfig("r204", "01", DeviceRole.TEACHER, "2026.12.20.1", loginScreen = true), valid<DeviceConfig>("device-teacher.json"))
         assertEquals("r1-1", valid<DeviceConfig>("device-utf16le-crlf.json").name)
         assertEquals("r1-1", valid<DeviceConfig>("device-key-twice.json").name)
     }

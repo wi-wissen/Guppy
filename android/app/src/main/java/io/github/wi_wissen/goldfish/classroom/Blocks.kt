@@ -134,6 +134,18 @@ class Blocks(
         state.blocks = bootCount() to wanted.map { it.id }
     }
 
+    private var away = false
+
+    /** These two hold for the whole tablet, but not while a further account is in front. */
+    @Synchronized
+    fun setAway(on: Boolean) {
+        if (away == on) return
+        val both = listOf(Block.STORAGE, Block.MEDIA).filter { it in current.value }
+        if (on) both.forEach { runCatching { apply(it, false, null) } }
+        away = on
+        if (!on) both.forEach { set(it, true, null) }
+    }
+
     private fun apply(block: Block, on: Boolean, settings: WebfilterSettings?): Boolean = when (block) {
         Block.INTERNET -> control.setInternetBlocked(on)
         Block.WEBFILTER -> webfilter(on, settings)
@@ -143,8 +155,8 @@ class Blocks(
             check(control.setSuspended(listOf(LOCALSEND), on).isEmpty()) { "not suspended" }
             on
         }
-        Block.STORAGE -> restrict(UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA, on)
-        Block.MEDIA -> restrict(UserManager.DISALLOW_USB_FILE_TRANSFER, on)
+        Block.STORAGE -> if (away) on else restrict(UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA, on)
+        Block.MEDIA -> if (away) on else restrict(UserManager.DISALLOW_USB_FILE_TRANSFER, on)
     }
 
     private fun restrict(key: String, on: Boolean): Boolean {

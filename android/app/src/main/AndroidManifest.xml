@@ -226,6 +226,11 @@
             android:exported="true"
             android:permission="android.permission.DUMP" />
 
+        <!-- Between the shared account and the further ones. Only Android itself may bind it, for the same app. -->
+        <service
+            android:name=".accounts.AccountService"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN" />
         <service
             android:name=".apps.LookService"
             android:exported="false"

@@ -81,9 +81,9 @@ the editor of the website (`docs/SETUP-PROTOCOL.md`), with examples in `shared/h
 ```kotlin
 sealed interface ConfigModel { val file: ConfigFile }
 
-data class DeviceConfig(room: String, number: String, role: DeviceRole, updates: String?) {
+data class DeviceConfig(room: String, number: String, role: DeviceRole, updates: String?, loginScreen: Boolean) {
     val name: String            // "r204-07"; room and number are trimmed and lower case
-}                               // "login", "cache" and "server" are checked but mean nothing on a tablet
+}                               // "cache" and "server" are checked but mean nothing on a tablet; loginScreen: "login" is "screen"
 enum class DeviceRole { PUPIL, TEACHER }     // missing = PUPIL
 // updates: null, "stable", "testing" or a Goldfish OS version such as 2026.12.20.1 (treat as null)
 

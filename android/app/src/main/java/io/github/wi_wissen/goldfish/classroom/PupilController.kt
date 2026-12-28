@@ -111,6 +111,11 @@ class PupilController(private val context: Context, private val graph: AppGraph)
 
     private val privatePages = AtomicInteger()
 
+    /** Before a further account comes to the front: nothing of it may be seen for a moment. */
+    fun setAbsent(on: Boolean) {
+        current.value?.setAbsent(on)
+    }
+
     /** The service before this one, which may still be closing. */
     @Volatile
     internal var ending: Job? = null
@@ -145,6 +150,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
         blocks.forEach { pupil.blockChanged(it, true) }
         pupil.follow(graph.kiosk.screen.value)
         pupil.setPrivate(secluded)
+        pupil.setAbsent(graph.accounts.away.value)
         pupil.setAble(Feature.CONTROL, GuppyAccessibilityService.instance.value != null)
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         val networks = object : ConnectivityManager.NetworkCallback() {
@@ -173,6 +179,9 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             pupil.setPrivate(secluded) // it may have changed in between
             coroutineScope {
                 launch {
+                    graph.accounts.away.collect(pupil::setAbsent)
+                }
+                launch {
                     use.map { it.screenOn }.distinctUntilChanged().collect(pupil::setScreenOn)
                 }
                 launch(Dispatchers.IO) {
@@ -190,7 +199,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
                     }
                 }
                 launch {
-                    combine(pupil.state.map { it.capture }, use.map { it.screenOn }, ::Pair).distinctUntilChanged().collectLatest { (demand, screenOn) ->
+                    combine(pupil.state.map { it.capture }, use.map { it.screenOn }, graph.accounts.away) { demand, on, away -> demand to (on && !away) }.distinctUntilChanged().collectLatest { (demand, screenOn) ->
                         if (!screenOn) return@collectLatest graph.capture.release(pupil)
                         // Trouble with a picture must not end the connection, and with it the lock and the blocks.
                         while (true) {
@@ -207,7 +216,8 @@ class PupilController(private val context: Context, private val graph: AppGraph)
                     }
                 }
                 launch {
-                    GuppyAccessibilityService.instance.collect { pupil.setAble(Feature.CONTROL, it != null) }
+                    // The service of the shared account rests while another one is in front.
+                    combine(GuppyAccessibilityService.instance, graph.accounts.away) { service, away -> service != null || away }.collect { pupil.setAble(Feature.CONTROL, it) }
                 }
                 launch {
                     // An exam without files that Android does not keep closed: the teacher has to know.

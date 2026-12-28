@@ -93,6 +93,7 @@ enum class AdminSection(@StringRes val title: Int) {
     WIFI(R.string.section_wifi),
     APPS(R.string.section_apps),
     KIOSK(R.string.section_kiosk),
+    USERS(R.string.section_users),
     SERVER(R.string.section_server),
     PROTECTION(R.string.section_protection),
     TEST(R.string.section_test),
@@ -139,6 +140,8 @@ data class AdminState(
     val test: Map<TestItem, TestResult> = emptyMap(),
     val testRunning: Boolean = false,
     val server: ServerView = ServerView(),
+    /** The names of the further accounts. */
+    val accounts: List<String> = emptyList(),
     /** Files that are not on a drive yet. */
     val unsaved: Int = 0,
     /** Rights only a setup over USB or the admin can give. */
@@ -172,6 +175,8 @@ interface AdminActions {
     suspend fun pairServer(password: CharArray): String? = null
     suspend fun unpairServer() = Unit
     suspend fun syncServer() = Unit
+    suspend fun addAccount(name: String, password: String): String? = null
+    suspend fun removeAccount(name: String): String? = null
     fun askRight(right: MissingRight) = Unit
 
     /** They close again when the start screen comes, at the latest after [SettingsGuard.OPEN_MINUTES]. */
@@ -331,6 +336,7 @@ private fun AdminSection.icon(): Painter = when (this) {
     AdminSection.WIFI -> painterResource(R.drawable.ic_wifi)
     AdminSection.APPS -> painterResource(R.drawable.ic_apps)
     AdminSection.KIOSK -> rememberVectorPainter(Icons.Filled.Lock)
+    AdminSection.USERS -> painterResource(R.drawable.ic_person)
     AdminSection.SERVER -> painterResource(R.drawable.ic_web)
     AdminSection.PROTECTION -> painterResource(R.drawable.ic_shield)
     AdminSection.TEST -> rememberVectorPainter(Icons.Filled.Build)
@@ -348,6 +354,7 @@ private fun Page(section: AdminSection, state: AdminState, actions: AdminActions
             AdminSection.WIFI -> WifiPage(state, actions, messages)
             AdminSection.APPS -> AppsPage(state, actions)
             AdminSection.KIOSK -> KioskPage(state, actions, messages)
+            AdminSection.USERS -> UsersPage(state.accounts, actions, messages)
             AdminSection.SERVER -> ServerPage(state.server, actions)
             AdminSection.PROTECTION -> ProtectionPage(state, actions)
             AdminSection.TEST -> TestPage(state, actions)
@@ -752,7 +759,7 @@ private fun ManagementPage(state: AdminState, actions: AdminActions, messages: S
 }
 
 @Composable
-private fun Group(content: @Composable ColumnScope.() -> Unit) {
+internal fun Group(content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(vertical = 8.dp), content = content)
     }
@@ -808,7 +815,7 @@ private fun SwitchRow(title: String, hint: String?, checked: Boolean, onChange: 
 }
 
 @Composable
-private fun ActionRow(title: String, hint: String, button: @Composable () -> Unit) {
+internal fun ActionRow(title: String, hint: String, button: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 16.dp)) {
             Text(title)

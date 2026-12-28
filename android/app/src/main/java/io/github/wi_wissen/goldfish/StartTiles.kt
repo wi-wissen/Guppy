@@ -34,10 +34,11 @@ class StartTiles(private val context: Context) {
             first = kiosk?.toList() ?: settings.android.apps.map { it.packageName },
             only = kiosk != null,
         )
-        val teacher = settings.device.role == DeviceRole.TEACHER
+        val account = graph.ownAccount.isHere
+        val teacher = settings.device.role == DeviceRole.TEACHER && !account
         // The start page itself may be what a kiosk allows. It keeps its folders then.
         val home = settings.android.home?.takeIf { kiosk == null || kiosk == it.items.toSet() }
-        val allApps = all || home?.allApps != false || teacher
+        val allApps = all || home?.allApps != false || teacher || account
         val named = home?.items?.mapTo(HashSet(), WebAddress::key).orEmpty()
         return StartState(
             deviceName = settings.device.name,
@@ -58,12 +59,13 @@ class StartTiles(private val context: Context) {
             allApps = allApps,
             kioskUntil = rule.kioskUntil?.let { clockTime(context, inMs = it - SystemClock.elapsedRealtime()) },
             lockMissing = teacher && !graph.control.isScreenLockSet,
-            helpMissing = !graph.control.isAccessibilityEnabled(),
-            noticesMissing = Notices.allowedApps(settings).isNotEmpty() && !NoticeListener.isAccessGranted(context),
+            helpMissing = !account && !graph.control.isAccessibilityEnabled(),
+            noticesMissing = !account && Notices.allowedApps(settings).isNotEmpty() && !NoticeListener.isAccessGranted(context),
             classroom = graph.teacher.isAvailable,
             classroomSignIn = kiosk == null && graph.teacher.canSignIn,
             files = graph.files.services.isNotEmpty() && graph.kiosk.filesAllowed,
-            user = graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,
+            account = account,
+            user = graph.ownAccount.name.value?.takeIf { account } ?: graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,
             blocks = graph.blocks.active.value,
             settings = kiosk == null,
             canBeDark = graph.control.canSetNight,
