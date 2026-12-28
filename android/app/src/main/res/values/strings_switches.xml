@@ -1,16 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="switches_title">Almost done</string>
-    <string name="switches_text">The setup of %1$s is finished when everything here is on.</string>
-    <string name="switches_open">Open setting</string>
-    <string name="switch_on">on</string>
-    <string name="switch_missing">missing</string>
     <string name="switch_remote_control">Remote control</string>
-    <string name="switch_remote_control_text">The teacher can watch and help on the device. The device always shows when someone is watching.</string>
-    <string name="switch_remote_control_how">On the next page, tap “Guppy: remote control”, turn on the switch and choose “Allow”. Then it goes on here by itself.</string>
     <string name="switch_notifications">Notifications</string>
-    <string name="switch_notifications_text">Guppy shows notifications of the apps the school allows, for example a call. Guppy does not read any others.</string>
-    <string name="switch_notifications_how">On the next page, turn on “Allow notification access” and choose “Allow”. Then it goes on here by itself.</string>
     <string name="start_notices_missing">Notifications do not arrive on this device.</string>
     <string name="right_notices">Notifications off</string>
     <string name="right_notices_hint">Guppy may not see notifications. Without this access pupils do not learn about notifications of the allowed apps.</string>

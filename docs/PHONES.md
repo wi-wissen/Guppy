@@ -156,7 +156,7 @@ One run each on emulators on 27 December 2026 (411 × 914 dp on Android 11 and 1
 
 ## Setting up 30 phones
 
-- **QR code:** the same as for tablets: one code for all, then the setup code, the number, and the required switch. The open point is the same too: Google
+- **QR code:** the same as for tablets: one code for all, then the setup code, and the number. Remote control and notifications can be switched on later. The open point is the same too: Google
   must put Guppy on its list first ([PLAY-PROTECT.md](PLAY-PROTECT.md)). USB works without that.
 - **Names:** a trolley is a "room", for example `mathe-01` to `mathe-30`. Nothing has to be built for it.
 - **Every morning:** pupils' phones are emptied at every start; nobody has to sign in.

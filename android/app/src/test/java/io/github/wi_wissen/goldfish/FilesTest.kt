@@ -518,6 +518,8 @@ class FilesTest {
         shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         val uploads = graph.files.uploads
         val connectivity = shadowOf(app.getSystemService(android.net.ConnectivityManager::class.java))
+        // Robolectric keeps one list for all tests: another part of the app, or what a test before left running, may be in it.
+        fun watching() = connectivity.networkCallbacks.filter { it.javaClass.name.contains(".files.") }
         val seen = java.util.Collections.synchronizedList(mutableListOf<Unsaved>())
         val page = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) { uploads.unsaved.collect(seen::add) }
         assertNull(signIn())
@@ -539,7 +541,7 @@ class FilesTest {
         app.server.beforeWrite = {}
         uploads.retry()
         until("by hand it goes on at once") { unsaved == Unsaved() }
-        until("the round of tries has ended") { connectivity.networkCallbacks.isEmpty() }
+        until("the round of tries has ended") { watching().isEmpty() }
 
         tries.set(0)
         uploads.firstPauseMs = 60_000
@@ -547,16 +549,16 @@ class FilesTest {
         save("drei")
         closeArrives()
         until("refused") { unsaved.failed.isNotEmpty() }
-        until("the tablet watches the network") { connectivity.networkCallbacks.isNotEmpty() }
+        until("the tablet watches the network") { watching().isNotEmpty() }
         val network = org.robolectric.shadows.ShadowNetwork.newInstance(7)
-        connectivity.networkCallbacks.forEach { it.onLost(network); it.onAvailable(network) }
+        watching().forEach { it.onLost(network); it.onAvailable(network) }
         until("sent as soon as the network is back") { unsaved == Unsaved() }
         assertEquals("drei", app.server.files["$own/Aufsatz.txt"]!!.decodeToString())
-        until("nobody watches any more") { connectivity.networkCallbacks.isEmpty() }
+        until("nobody watches any more") { watching().isEmpty() }
 
         val chances = mapOf<String, () -> Unit>(
             "Android gives the network back after a rest" to {
-                connectivity.networkCallbacks.forEach { it.onBlockedStatusChanged(network, true); it.onBlockedStatusChanged(network, false) }
+                watching().forEach { it.onBlockedStatusChanged(network, true); it.onBlockedStatusChanged(network, false) }
             },
             "somebody asks for it" to uploads::retry,
             "the screen goes on" to {
@@ -569,12 +571,12 @@ class FilesTest {
             save(what)
             closeArrives()
             until("refused") { unsaved.failed.isNotEmpty() }
-            until("the tablet watches the network") { connectivity.networkCallbacks.isNotEmpty() }
+            until("the tablet watches the network") { watching().isNotEmpty() }
             Thread.sleep(200)
             assertEquals("it waits", 1, tries.get())
             happens()
             until("sent as soon as $what") { unsaved == Unsaved() }
-            until("nobody watches any more") { connectivity.networkCallbacks.isEmpty() }
+            until("nobody watches any more") { watching().isEmpty() }
         }
 
         tries.set(0)

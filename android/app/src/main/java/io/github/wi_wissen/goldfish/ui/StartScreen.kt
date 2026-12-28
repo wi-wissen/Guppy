@@ -104,7 +104,6 @@ import io.github.wi_wissen.goldfish.config.HomeEntry
 import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.config.HomeList
 import io.github.wi_wissen.goldfish.config.WebAddress
-import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.look.AppIcon
 import io.github.wi_wissen.goldfish.look.Backdrop
@@ -127,9 +126,6 @@ class StartTile private constructor(
     constructor(label: String, symbol: Int) : this("", label, null, null, symbol)
     constructor(label: String, inside: List<StartTile>) : this("", label, null, null, null, inside = inside)
 }
-
-/** "Auf Beamer zeigen" is there; [connected] names the projector that is in use. */
-data class ProjectorState(val connected: String? = null)
 
 data class StartState(
     val deviceName: String,
@@ -159,11 +155,6 @@ data class StartState(
     /** False in the kiosk. */
     val settings: Boolean = false,
     val themedIcons: Boolean = false,
-    val controls: ControlsState = ControlsState(),
-    /** Android's quick settings are closed, so Guppy's own come from the top. */
-    val ownQuickSettings: Boolean = false,
-    /** See [AppearanceState.canBeDark]. */
-    val canBeDark: Boolean = true,
     /** What stands where: as the school wants it, an admin on this tablet, or StartPreset. Null in a kiosk with a list of its own. */
     val home: HomeLayout? = null,
     /** The kiosk comes from a teacher in the classroom, for now. */
@@ -173,7 +164,8 @@ data class StartState(
     val lost: Boolean = false,
     /** The person was signed out without wanting it. */
     val cutOff: Boolean = false,
-    val projector: ProjectorState? = null,
+    /** "Auf Beamer zeigen" is in all apps: a teacher may, and this tablet can. */
+    val projector: Boolean = false,
     /** Null: this tablet is in no classroom. */
     val raise: RaiseState? = null,
 ) {
@@ -191,8 +183,6 @@ class StartActions(
     val files: () -> Unit = {},
     val settings: () -> Unit = {},
     val openSettings: (SettingsSection) -> Unit = {},
-    val controls: ControlsActions = ControlsActions(),
-    val dark: (Boolean) -> Unit = {},
     /** Asks first. */
     val signOut: () -> Unit = {},
     val androidShade: () -> Unit = {},
@@ -209,13 +199,12 @@ class StartActions(
  * the grid "6_by_5" for tablets in Launcher3, res/xml/device_profiles.xml. The time is in Android's status bar.
  */
 @Composable
-fun StartScreen(everything: StartState, actions: StartActions, homePressed: Int = 0, topTouched: Int = 0, allAppsOpen: Boolean = false, quickOpen: Boolean = false, helped: Boolean = rememberHelped()) {
+fun StartScreen(everything: StartState, actions: StartActions, homePressed: Int = 0, allAppsOpen: Boolean = false, helped: Boolean = rememberHelped()) {
     val arranger = LocalArranger.current
     // Whoever arranges has all apps to choose from, also where the school shows none but its own.
     val state = if (arranger == null) everything else everything.copy(home = arranger.shown, kiosk = false, blocks = emptySet(), lockMissing = false, helpMissing = false, noticesMissing = false, unsaved = Unsaved(), lost = false)
     var asking by rememberSaveable { mutableStateOf(false) }
     val drawer = rememberDrawer(allAppsOpen)
-    var quick by rememberSaveable { mutableStateOf(quickOpen) }
     var pressed by remember { mutableStateOf<IntOffset?>(null) }
     var folder by remember { mutableStateOf<Pair<Place, Rect>?>(null) }
     var folderCloses by remember { mutableStateOf(false) }
@@ -228,28 +217,20 @@ fun StartScreen(everything: StartState, actions: StartActions, homePressed: Int 
     LaunchedEffect(homePressed) {
         if (homePressed == 0) return@LaunchedEffect
         drawer.close()
-        quick = false
         folderCloses = true
         pressed = null
     }
-    LaunchedEffect(topTouched) { if (topTouched > 0) quick = !quick }
     // An app has grown out of all apps. Nobody comes back to them, as in Launcher3.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         drawer.shut()
         folder = null
     }
-    val down = {
-        when {
-            state.kiosk -> Unit
-            state.ownQuickSettings -> quick = true
-            else -> actions.androidShade()
-        }
-    }
+    val down = { if (!state.kiosk) actions.androidShade() }
     val haptic = LocalHapticFeedback.current
     CompositionLocalProvider(LocalHomePressed provides homePressed, LocalOrigin provides { touched[0] = it; origin(it) }) {
         BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).then(if (arranger == null) Modifier else Modifier.arranging(arranger, drawer))) {
             val height = constraints.maxHeight.toFloat()
-            val swipes = Modifier.verticalSwipes(drawer.takeIf { state.hasDrawer && !quick }, height, { quick = false }, down)
+            val swipes = Modifier.verticalSwipes(drawer.takeIf { state.hasDrawer }, height, down)
             val presses = if (!state.settings || arranger != null) Modifier else Modifier.pointerInput(Unit) {
                 detectTapGestures(onLongPress = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -257,7 +238,7 @@ fun StartScreen(everything: StartState, actions: StartActions, homePressed: Int 
                 })
             }
             if (state.backdrop != null) Image(state.backdrop.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            val aside = if (!drawer.isThere && folder == null && !quick) Modifier else Modifier.clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
+            val aside = if (!drawer.isThere && folder == null) Modifier else Modifier.clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
             Box(
                 Modifier.fillMaxSize().then(swipes).then(presses).then(aside).graphicsLayer {
                     scaleX = 1 - AWAY * drawer.part
@@ -267,7 +248,6 @@ fun StartScreen(everything: StartState, actions: StartActions, homePressed: Int 
             if (state.hasDrawer) AllApps(drawer, state, arrange(state, actions, 6, openFolder).all, actions, height)
             if (arranger == null) folder?.let { (place, from) -> OpenFolder(place, from, folderCloses, state, actions, helped, { folderCloses = true }) { folder = null } }
             else ArrangedFolder(arranger, arrange(state, actions, 6, openFolder), state, actions, helped)
-            QuickPanel(quick, state, actions) { quick = false }
             if (arranger != null) UnderFinger(arranger, state.themedIcons)
             pressed?.let { finger ->
                 val look = PressEntry(stringResource(R.string.start_style), painterResource(R.drawable.ic_palette), tinted = true) { actions.openSettings(SettingsSection.LOOK) }
@@ -290,8 +270,7 @@ private val LocalHomePressed = staticCompositionLocalOf { 0 }
  * Upwards the [drawer] follows the finger. Downwards, or without a drawer, the direction counts once the finger has gone
  * far enough. The pages keep the sideways ones.
  */
-private fun Modifier.verticalSwipes(drawer: Drawer?, height: Float, up: () -> Unit, down: () -> Unit) = composed {
-    val onUp by rememberUpdatedState(up)
+private fun Modifier.verticalSwipes(drawer: Drawer?, height: Float, down: () -> Unit) = composed {
     val onDown by rememberUpdatedState(down)
     val moved by rememberUpdatedState(drawer)
     var way by remember { mutableFloatStateOf(0f) }
@@ -304,7 +283,7 @@ private fun Modifier.verticalSwipes(drawer: Drawer?, height: Float, up: () -> Un
             now.move(-step / height)
         } else if (!done && abs(way) > far) {
             done = true
-            if (way < 0) onUp() else onDown()
+            if (way > 0) onDown()
         }
     }
     draggable(drag, Orientation.Vertical, onDragStarted = { way = 0f; done = false }, onDragStopped = { speed -> moved?.takeIf { it.part > 0f || way < 0 }?.release(-speed / height) })
@@ -338,11 +317,12 @@ internal fun arrange(state: StartState, actions: StartActions, columns: Int, ope
     val classroom = room.takeIf { state.classroom }
     val signIn = room.takeIf { state.classroomSignIn && !state.classroom }
     val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
+    val projector = Place(stringResource(R.string.projector_title), R.drawable.ic_monitor, actions.projector).takeIf { state.projector }
     val apps = state.apps.map { app -> Place(app, piece = Piece(app.id)) { actions.openApp(app.id) } }
     val pages = state.bookmarks.map { page -> Place(page, piece = Piece(page.id)) { actions.openPage(page.id) } }
     val collator = Collator.getInstance()
     val byName = Comparator<Place> { a, b -> collator.compare(a.tile.label, b.tile.label) }
-    val all = (listOfNotNull(classroom, signIn, files, settings) + apps + pages).sortedWith(byName)
+    val all = (listOfNotNull(classroom, signIn, files, settings, projector) + apps + pages).sortedWith(byName)
     state.home?.let { home ->
         val known = apps.associateBy { it.tile.id } + pages.associateBy { WebAddress.key(it.tile.id) }
         fun find(item: String) = known[WebAddress.key(item)]

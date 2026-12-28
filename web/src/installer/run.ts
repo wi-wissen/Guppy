@@ -43,7 +43,7 @@ export interface StepEvent {
 export class SetupRun {
   /** The app's version as the tablet reports it, known after the step "rights". */
   version = "";
-  /** What a person still has to switch on, on the tablet itself. Known after the last step; until then it is not done. */
+  /** What a person can still switch on, on the tablet itself; it is done without them. Known after the last step. */
   missingSwitches: string[] = [];
   readonly serial: string;
   #next = 0;

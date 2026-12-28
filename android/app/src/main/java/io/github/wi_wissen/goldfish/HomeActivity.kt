@@ -21,18 +21,12 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -42,8 +36,6 @@ import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilState
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
-import io.github.wi_wissen.goldfish.config.Style
-import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.files.settled
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
@@ -69,8 +61,6 @@ import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StuckScreen
 import io.github.wi_wissen.goldfish.ui.NamedScreen
 import io.github.wi_wissen.goldfish.ui.StationScreen
-import io.github.wi_wissen.goldfish.ui.SwitchesScreen
-import io.github.wi_wissen.goldfish.ui.actions
 import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.showSystemBars
 import io.github.wi_wissen.goldfish.webapp.StartPages
@@ -99,9 +89,6 @@ class HomeActivity : ComponentActivity() {
         /** Waits for the cable. */
         class Station(val name: String?, val open: Boolean) : Page
 
-        /** The setup is not finished: a person still has to switch something on. */
-        class Switches(val name: String, val missing: List<GuidedSwitch>) : Page
-
         /** Set up, and nobody has seen yet how it is called. */
         class Named(val name: String, val missing: List<GuidedSwitch>) : Page
         class Start(val state: StartState) : Page
@@ -122,7 +109,6 @@ class HomeActivity : ComponentActivity() {
                 graph.accounts.onFront(true) // Android says it a little later
                 graph.stopWaitingForHelp()
                 graph.rights.refresh() // a screen lock may have been set
-                graph.switches.check()
                 // The way back may be so short that the page has never stopped, for example from setting the screen lock.
                 launch { if (graph.reset.status.value is ResetState.Idle && page.value is Page.Start) page.value = load() }
                 // Somebody is back from the repair.
@@ -136,7 +122,7 @@ class HomeActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.rights.teacher, graph.projector.connected, graph.server.teacherPass, graph.switches.missing, graph.nameToShow, graph.station.isOpen, graph.station.name, graph.icons.version, graph.ownAccount.name, graph.accounts.list), changes()) { reset, _, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.rights.teacher, graph.projector.connected, graph.server.teacherPass, graph.nameToShow, graph.station.isOpen, graph.station.name, graph.icons.version, graph.ownAccount.name, graph.accounts.list), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest {
                         if (graph.state.finished && !isHome) {
                             graph.showHome()
@@ -155,8 +141,7 @@ class HomeActivity : ComponentActivity() {
                     runCatching { getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
                     // A new session begins as in Goldfish OS: with the sign-in, which can be skipped.
                     // A class that was locked meanwhile gets it after the lock.
-                    // Nor before the setup is finished, nor above the name of the tablet.
-                    graph.switches.missing.first { it.isEmpty() }
+                    // Nor above the name of the tablet.
                     graph.nameToShow.first { !it }
                     graph.accounts.choosing.first { !it }
                     var rule: ScreenRule
@@ -251,7 +236,6 @@ class HomeActivity : ComponentActivity() {
                         asks -> CutOffScreen(actions.files, actions.reset)
                         shown is Page.SetupNeeded -> SetupNeededScreen(BuildConfig.VERSION_NAME, shown.connected)
                         shown is Page.Station -> StationScreen(shown.name, shown.open, BuildConfig.VERSION_NAME, graph.station::open)
-                        shown is Page.Switches -> SwitchesScreen(shown.name, shown.missing, ::openSwitch, ::openAdmin)
                         shown is Page.Named -> NamedScreen(shown.name, shown.missing, graph::nameSeen, ::openAdmin)
                         shown is Page.Broken -> BrokenScreen(::openAdmin)
                     }
@@ -265,10 +249,9 @@ class HomeActivity : ComponentActivity() {
                     backdrop?.let { SideEffect { darkSystemIcons(it.ink.black) } }
                     val classroom by (pupil?.state ?: NO_CLASSROOM).collectAsStateWithLifecycle()
                     val home by homePressed.collectAsStateWithLifecycle()
-                    val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
                     CompositionLocalProvider(LocalOrigin provides { origin = Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }) {
                         val raise = classroom?.let { RaiseState(it.connected, it.sign) }
-                        StartScreen(state.copy(date = state.date.takeIf { state.kiosk }, raise = raise, controls = controls), actions, home)
+                        StartScreen(state.copy(date = state.date.takeIf { state.kiosk }, raise = raise), actions, home)
                     }
                 }
             }
@@ -310,8 +293,6 @@ class HomeActivity : ComponentActivity() {
             startActivity(Intent(this, page).putExtra(SettingsActivity.SECTION, section.name))
         },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
-        controls = graph.controls.actions(),
-        dark = { on -> graph.look.change { it.with(if (on) Style.DARK else Style.LIGHT) } },
         signOut = { if (graph.ownAccount.isHere) graph.ownAccount.leave() else startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.SECTION, SettingsSection.ACCOUNT.name).putExtra(SettingsActivity.SIGN_OUT, true)) },
         androidShade = { GuppyAccessibilityService.instance.value?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) },
     ) }
@@ -373,12 +354,6 @@ class HomeActivity : ComponentActivity() {
         openAdmin()
     }
 
-    /** The service itself says when it runs, and that brings this page back, see [AppGraph.switches]. */
-    private fun openSwitch(switch: GuidedSwitch) {
-        graph.settingsGuard.open()
-        startActivity(switch.open(this))
-    }
-
     private val opening = MutableStateFlow<Account?>(null)
 
     private fun enter(account: Account) {
@@ -427,8 +402,6 @@ class HomeActivity : ComponentActivity() {
             return@withContext Page.SetupNeeded(connected = graph.control.isDeviceOwner && graph.setupStore.hasFiles())
         }
         val settings = graph.config.settings() ?: return@withContext Page.Broken
-        val missing = graph.switches.check()
-        if (missing.isNotEmpty()) return@withContext Page.Switches(settings.device.name, missing)
         if (graph.nameToShow.value) return@withContext Page.Named(settings.device.name, graph.missingSwitches())
         Page.Start(tiles.state(settings))
     }

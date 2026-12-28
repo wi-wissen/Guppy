@@ -78,7 +78,7 @@ export default defineComponent({
     steps(): string[] {
       const t = this.$t.qr;
       const typed = this.oneTablet ? (this.sealed ? [t.typeCode] : []) : [this.sealed ? t.typeAll : t.typeName];
-      return [...t.how, ...typed, this.switches.step, t.ready];
+      return [...t.how, ...typed, t.ready];
     },
   },
   watch: {

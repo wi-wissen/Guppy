@@ -13,11 +13,6 @@
     <string name="controls_battery">Akku</string>
     <string name="controls_percent">%1$d\u00A0%%</string>
     <string name="controls_charging">%1$d\u00A0%%, lädt</string>
-    <string name="quick_title">Schnelleinstellungen</string>
-    <string name="quick_on">An</string>
-    <string name="quick_off">Aus</string>
-    <string name="quick_dark">Dunkles Design</string>
-    <string name="quick_battery">Akku %1$s</string>
     <string name="sign_out_title">Abmelden?</string>
     <string name="sign_out_text">Das Gerät wird danach geleert. Was nur auf dem Gerät liegt, ist dann weg, auch in den Apps.</string>
 </resources>

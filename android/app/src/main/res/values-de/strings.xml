@@ -411,7 +411,7 @@
     <string name="right_files">Zugriff auf alle Dateien</string>
     <string name="right_files_hint">Ohne ihn kann das Zurücksetzen keine Downloads und Bilder löschen.</string>
     <string name="right_input">Fernsteuerung aus</string>
-    <string name="right_input_hint">Der Bedienungshilfen-Dienst von Guppy läuft nicht. Ohne ihn gibt es im Klassenraum weder Bild noch Fernsteuerung, und auf neueren Geräten kommen Schüler in die Android-Einstellungen.</string>
+    <string name="right_input_hint">Der Bedienungshilfen-Dienst von Guppy läuft nicht. Ohne ihn können Lehrkräfte dieses Gerät nicht fernsteuern. Zusehen geht auch so.</string>
     <string name="right_capture">Bildschirmaufnahme ohne Abfrage</string>
     <string name="right_capture_hint">Guppy konnte sich dieses Recht nicht selbst geben. Die Einrichtung per USB erteilt es. Bis dahin bekommt der Klassenraum höchstens ein Bild pro Sekunde.</string>
     <string name="right_dark">Dunkles Design</string>

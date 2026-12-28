@@ -49,5 +49,4 @@
     <string name="hand_no_space">There is not enough space on the tablet.</string>
     <string name="hand_older">A newer version is on the tablet already.</string>
     <string name="station_title">Connect this tablet to the computer</string>
-    <string name="switch_remote_control_text">The teacher can watch and help on the tablet. The tablet always shows when someone is watching.</string>
 </resources>
