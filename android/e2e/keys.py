@@ -2,7 +2,6 @@
 """A trial, not for main: under which circumstances does Android's password page of another user take keys?"""
 import os
 import re
-import sys
 import time
 
 from tablet import APP, Picture, reset_done, said, set_up, shell, until
@@ -45,7 +44,7 @@ def enter(name, before=lambda: None, unlock=False, wait=6):
     seen = dots()
     print(f"RESULT {'good' if seen == 8 else 'BAD '} {seen} {name}\n    at first {first}\n    then     {ime()}", flush=True)
     if seen != 8:
-        print(shell("logcat -d -v time | grep -E 'InputMethodManager|KeyguardPassword|KeyguardBouncer|KeyguardViewMediator|KeyguardSecurity|StatusBarKeyguard|User switching|onUserSwitch|InputManager|WindowManager.*[Ff]ocus' | grep -v SubInfo | cut -c1-260 | tail -40"), flush=True)
+        if False: print(shell("logcat -d -v time | grep -E 'InputMethodManager|KeyguardPassword|KeyguardBouncer|KeyguardViewMediator|KeyguardSecurity|StatusBarKeyguard|User switching|onUserSwitch|InputManager|WindowManager.*[Ff]ocus' | grep -v SubInfo | cut -c1-260 | tail -40"), flush=True)
         time.sleep(15)
         shell("input text geheim12")
         time.sleep(2)
@@ -60,6 +59,10 @@ def enter(name, before=lambda: None, unlock=False, wait=6):
     back()
 
 
+def hook(command, value):
+    shell(f"am broadcast --user 0 -n {APP}/.E2eUsersReceiver --es do {command} --es value {value}")
+
+
 def reset():
     ask("reset")
     time.sleep(2)
@@ -69,11 +72,16 @@ def reset():
 
 print("add", ask("account_add", "--es name Weber --es password geheim12"))
 user = max(int(n) for n in re.findall(r"UserInfo\{(\d+):", shell("pm list users")))
-for turn in range(2):
-    enter("nothing before")
-    enter("after a reset", reset)
-    enter("after the screen was off", lambda: shell("input keyevent SLEEP; sleep 3; input keyevent WAKEUP; sleep 3"))
-    enter("after a reset, and the keyboard is asleep", lambda: (reset(), shell("am force-stop com.google.android.inputmethod.latin; sleep 2")))
-    enter("after a reset, waits longer", reset, wait=20)
-    enter("then signs in", unlock=True)
-    enter("after somebody was signed in")
+enter("first")
+enter("as it is")
+for turn in range(3):
+    enter("Android's lock page allowed at home", lambda: (hook("keyguard_off", "no"), time.sleep(2)))
+    hook("keyguard_off", "yes")
+    time.sleep(2)
+    enter("status bar allowed at home", lambda: (hook("bar_off", "no"), time.sleep(2)))
+    hook("bar_off", "yes")
+    time.sleep(2)
+    enter("both", lambda: (hook("bar_off", "no"), hook("keyguard_off", "no"), time.sleep(2)))
+    hook("bar_off", "yes"), hook("keyguard_off", "yes")
+    time.sleep(2)
+    enter("as it is")

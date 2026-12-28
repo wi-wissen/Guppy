@@ -64,7 +64,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { test: accounts.py, api: 36 }
+          - { test: bare.py, api: 30, try: 1 }
+          - { test: bare.py, api: 30, try: 2 }
           - { test: keys.py, api: 30, try: 1 }
           - { test: keys.py, api: 30, try: 2 }
     env:

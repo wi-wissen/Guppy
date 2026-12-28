@@ -55,6 +55,8 @@ class E2eUsersReceiver : BroadcastReceiver() {
             "stop" -> return policy.stopUser(admin, other()).toString()
             "remove" -> return policy.removeUser(admin, other()).toString()
             "logout" -> return policy.logoutUser(admin).toString()
+            "keyguard_off" -> return policy.setKeyguardDisabled(admin, intent.getStringExtra("value") == "yes").toString()
+            "bar_off" -> return policy.setStatusBarDisabled(admin, intent.getStringExtra("value") == "yes").toString()
             "capture" -> return "probe=${context.graph.capture.probe()} running=${context.graph.capture.isRunning} received=${context.graph.capture.received}"
             "accessibility" -> { // as the app does it, with the right the installer gives over USB
                 val name = ComponentName(context, GuppyAccessibilityService::class.java).flattenToString()
