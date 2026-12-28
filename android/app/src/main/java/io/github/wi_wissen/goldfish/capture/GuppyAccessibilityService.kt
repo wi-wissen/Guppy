@@ -56,7 +56,11 @@ class GuppyAccessibilityService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
-        guarding = guarding ?: scope.launch { homeGuard.run() }
+        guarding = guarding ?: scope.launch {
+            launch { homeGuard.run() }
+            // A page that has come before the settings were closed, for example while this app started, says nothing any more.
+            graph.settingsGuard.isLeading.collect { if (it) lookAgain() }
+        }
         current.value = this
     }
 
@@ -77,9 +81,9 @@ class GuppyAccessibilityService : AccessibilityService() {
             (guard.leadsAway && event.packageName == settingsPackage || isSystemPage(event)) && !isNotice(event)
         if (!isSettings) {
             changes.trySend(Unit)
-        } else if (graph.stuckApp.isStartingAnew) {
+        } else if (graph.stuckApp.isStartingAnew || SystemClock.uptimeMillis() < quietUntil) { // the page reports itself several times while it closes
             lookAgain()
-        } else if (SystemClock.uptimeMillis() >= quietUntil) { // the page reports itself several times while it closes
+        } else {
             leadAway("the settings")
         }
     }
@@ -173,12 +177,24 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     private var looking: Job? = null
 
-    /** An app starts anew and throws a page of the settings away. If that page is still there afterwards, it was another one. */
+    /**
+     * Whether a page of the settings is in front that nobody has led away from: Android reports a page only when it comes. One
+     * that comes while it is being led away, or while an app starts anew and throws it away, may be there afterwards all the same.
+     */
     private fun lookAgain() {
         if (looking?.isActive == true) return
         looking = scope.launch {
-            while (graph.stuckApp.isStartingAnew) delay(QUIET_MS)
-            if (graph.settingsGuard.leadsAway && appInFront() == settingsPackage) leadAway("the settings")
+            repeat(TRIES) {
+                delay(LOOK_AGAIN_MS) // the start screen needs a moment
+                while (graph.stuckApp.isStartingAnew) delay(QUIET_MS)
+                val guard = graph.settingsGuard
+                if (!guard.leadsAway || guard.onePage) return@launch
+                when (appInFront()) {
+                    settingsPackage -> leadAway("a page of the settings that was still there")
+                    null -> Unit // no answer
+                    else -> return@launch
+                }
+            }
         }
     }
 
@@ -294,6 +310,7 @@ class GuppyAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val QUIET_MS = 400L
+        private const val LOOK_AGAIN_MS = 1_000L
         private const val UNWANTED_MS = 5_000L
         private const val ANSWER_MS = 3_000L // a picture takes some tenths of a second
         private const val TRIES = 10

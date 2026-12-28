@@ -141,6 +141,21 @@ class OnePageTest {
     }
 
     @Test
+    fun `after a crash the page is led away from, whoever is first to notice`() = runTest {
+        guard.close()
+        page().open()
+        val again = settingsGuard(device, settings) // the app starts anew and knows only what it has written down
+        val page = OnePage(backgroundScope, again, { settings }, { false }, projector, { homes++ }, memory) { currentTime }
+        page.leave() // nobody is a teacher
+        assertEquals(1, homes)
+        again.close()
+        page.leave()
+        assertEquals("nobody is taken out of what they do next", 1, homes)
+        assertFalse(again.onePage || memory.isOpen)
+        assertEquals(setOf(settings), device.suspended)
+    }
+
+    @Test
     fun `an alarm brings the app back if it dies meanwhile, and its start closes the page`() = runTest {
         guard.close()
         page().open()
@@ -151,11 +166,11 @@ class OnePageTest {
         val restarted = settingsGuard(device, settings)
         restarted.close()
         val page = OnePage(backgroundScope, restarted, { settings }, { false }, projector, { homes++ }, memory) { currentTime }
-        page.recover()
+        page.leave()
         assertEquals("the page may still be in front", 1, homes)
         assertEquals(setOf(settings), device.suspended)
         assertFalse(memory.isOpen)
-        page.recover()
+        page.leave()
         assertEquals(1, homes)
     }
 
