@@ -76,9 +76,13 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     override fun grantOwn(right: OwnRight) {
         // AppOpsService lets the owner of the device change the app-ops of its user. The method is a system API: not in
         // the SDK, but on Google's list of interfaces every app may call ("sdk,system-api", Android 11 to 16).
+        setOp(right.op, Process.myUid(), context.packageName, AppOpsManager.MODE_ALLOWED)
+    }
+
+    private fun setOp(op: String, uid: Int, packageName: String, mode: Int) {
         AppOpsManager::class.java
             .getMethod("setMode", String::class.java, Integer.TYPE, String::class.java, Integer.TYPE)
-            .invoke(context.getSystemService(AppOpsManager::class.java), right.op, Process.myUid(), context.packageName, AppOpsManager.MODE_ALLOWED)
+            .invoke(context.getSystemService(AppOpsManager::class.java), op, uid, packageName, mode)
     }
 
     override fun setUserControlDisabled(packages: List<String>) =
@@ -501,6 +505,15 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         val asked = context.packageManager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
         for ((right, allowed) in rights) {
             if (right !in asked || !isKnown(right)) continue
+            if (right == Manifest.permission.MANAGE_MEDIA) { // no ordinary right: Android keeps it as an app-op
+                val uid = context.packageManager.getPackageUid(packageName, 0)
+                try {
+                    setOp("android:manage_media", uid, packageName, if (allowed == true) AppOpsManager.MODE_ALLOWED else AppOpsManager.MODE_DEFAULT)
+                } catch (e: ReflectiveOperationException) { // then the app asks, as it would without Guppy
+                    Log.w("Guppy", "MANAGE_MEDIA not set for $packageName: ${e.cause?.javaClass?.simpleName}")
+                }
+                continue
+            }
             val wanted = when (allowed) {
                 true -> DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
                 false -> DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED

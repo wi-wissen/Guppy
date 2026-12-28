@@ -4,6 +4,7 @@ import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.Manifest.permission.ACCESS_MEDIA_LOCATION
 import android.Manifest.permission.CAMERA
+import android.Manifest.permission.MANAGE_MEDIA
 import android.Manifest.permission.READ_CALENDAR
 import android.Manifest.permission.READ_CONTACTS
 import android.Manifest.permission.READ_EXTERNAL_STORAGE
@@ -102,7 +103,7 @@ object StandardApps {
         ),
         StandardApp.LOCALSEND to StandardAppFacts(Blocks.LOCALSEND, "3220c353a73cfbd0c2f3052471c445324cf452bcba26de1c473a52fe5c44e1d6"),
         StandardApp.GALLERY to StandardAppFacts(
-            "org.fossify.gallery", FOSSIFY, allow(PICTURES), view("image/*", "video/*"),
+            "org.fossify.gallery", FOSSIFY, allow(PICTURES + MANAGE_MEDIA), view("image/*", "video/*"),
             setOf("com.google.android.apps.photos", "com.android.gallery3d"),
         ),
         StandardApp.DOCUMENTS to StandardAppFacts("org.fossify.documents", FOSSIFY, opens = view("application/pdf")),
