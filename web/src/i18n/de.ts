@@ -260,6 +260,7 @@ const de: Texts = {
     searchExample: "Zum Beispiel Zeichnen oder Vokabeln",
     searchLoading: "Die Liste wird geladen …",
     searchFailed: "Die Liste lässt sich gerade nicht laden. Es geht auch mit „App hinzufügen“ und der Adresse der App auf f-droid.org.",
+    searchFound: (count) => (count === 1 ? "1 App gefunden" : `${count} Apps gefunden`),
     searchNothing: "Nichts gefunden. Oft hilft ein englisches Wort.",
     notes: { ads: "Zeigt Werbung.", tracking: "Gibt Daten über die Person weiter.", service: "Braucht einen Dienst im Internet, der nicht frei ist.", newer: "Läuft nicht auf Android 11." },
     chosen: "Schon dabei",

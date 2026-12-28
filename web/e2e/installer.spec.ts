@@ -337,8 +337,10 @@ test.describe("forms", () => {
     await search.fill("paint");
     await expect(page.getByText("The list cannot be loaded right now")).toBeVisible();
     there = true;
+    await page.waitForTimeout(3100); // it does not ask with every key
     await search.fill("painti");
     await expect(page.getByTestId("app-found").getByRole("listitem")).toHaveCount(1);
+    await expect(page.getByRole("status").filter({ hasText: "1 app found" })).toHaveCount(1);
     await search.fill("paint");
     await expect(page.getByTestId("app-found").getByRole("listitem").first()).toContainText("Shows advertising.");
     await page.getByRole("button", { name: "Add Krita" }).click();

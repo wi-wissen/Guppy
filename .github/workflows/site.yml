@@ -90,7 +90,7 @@ jobs:
         working-directory: web
       # Without the list the website says so, and everything else works. It must not hold up a release.
       - name: Make the list of F-Droid's apps
-        run: python3 -B scripts/fdroid_apps.py web/dist/apps/fdroid.json || echo "::warning::No list of F-Droid's apps, nobody can search in it until the next build"
+        run: timeout 300 python3 -B scripts/fdroid_apps.py web/dist/apps/fdroid.json || echo "::warning::No list of F-Droid's apps, nobody can search in it until the next build"
       - if: needs.preview.outputs.built == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

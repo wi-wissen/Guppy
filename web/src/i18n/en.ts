@@ -272,6 +272,7 @@ const en = {
     searchExample: "For example drawing or vocabulary",
     searchLoading: "Loading the list …",
     searchFailed: "The list cannot be loaded right now. “Add app” with the app's address on f-droid.org works too.",
+    searchFound: (count: number) => (count === 1 ? "1 app found" : `${count} apps found`),
     searchNothing: "Nothing found. Try another word.",
     notes: { ads: "Shows advertising.", tracking: "Passes on data about the person.", service: "Needs a service on the internet that is not free.", newer: "Does not run on Android 11." },
     chosen: "Already there",
