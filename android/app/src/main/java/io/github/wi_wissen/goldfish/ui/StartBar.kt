@@ -60,7 +60,7 @@ internal val LocalBarHeight = compositionLocalOf { 0.dp }
 
 /** "Fernansicht aktiv" with the space around it, see [ViewedPill]. */
 internal val NOTE_HEIGHT = 44.dp
-private val NOTE_WIDTH = 190.dp
+private val NOTE_WIDTH = 196.dp
 
 /** The note stands in the middle of the bar, or below a camera that is there. */
 @Composable
@@ -83,7 +83,7 @@ internal fun StartBar(state: StartState, ink: Color, veil: Color, modifier: Modi
         val phone = isPhone()
         val wide = maxWidth >= 1000.dp
         val (left, right) = besideCameras(view.rootWindowInsets?.displayCutout?.boundingRects.orEmpty(), constraints.maxWidth)
-        val edge = if (phone) 20.dp else 24.dp
+        val edge = if (!phone) 24.dp else if (state.watched) 12.dp else 20.dp
         Row(
             Modifier.fillMaxWidth().height(NOTE_HEIGHT).padding(start = maxOf(edge, with(density) { left.toDp() } + 4.dp), end = maxOf(edge, with(density) { right.toDp() } + 4.dp)),
             verticalAlignment = Alignment.CenterVertically,
@@ -95,7 +95,7 @@ internal fun StartBar(state: StartState, ink: Color, veil: Color, modifier: Modi
                 // On a phone the card right below says who and where, and there is no room for both.
                 if (!phone) Text("${state.deviceName} · ${state.who()}", Modifier.weight(1f, fill = false), color = ink, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (state.watched) Spacer(Modifier.width(if (phone) NOTE_WIDTH - 16.dp else NOTE_WIDTH + 16.dp))
+            if (state.watched) Spacer(Modifier.width(NOTE_WIDTH))
             Row(Modifier.weight(1f), Arrangement.End, Alignment.CenterVertically) {
                 Row(Modifier.softVeil(veil), Arrangement.spacedBy(if (phone) 6.dp else 10.dp), Alignment.CenterVertically) {
                     // The note has the sign already.
@@ -148,7 +148,7 @@ internal fun MarksPill(marks: Marks) = Row(
 internal fun Tab(open: () -> Unit) {
     val label = stringResource(R.string.panel_open)
     Box(
-        Modifier.size(72.dp, 20.dp).clip(RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp)).background(Brand.Navy.copy(alpha = 0.85f))
+        Modifier.size(72.dp, 20.dp).clip(RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp)).background(Brand.Navy)
             .clickable(role = Role.Button, onClick = open).semantics { contentDescription = label }
             .draggable(rememberDraggableState { }, Orientation.Vertical, onDragStarted = { open() }),
         contentAlignment = Alignment.Center,

@@ -2,20 +2,26 @@ package io.github.wi_wissen.goldfish
 
 import android.graphics.Rect
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import io.github.wi_wissen.goldfish.ui.NoticeSheet
-import io.github.wi_wissen.goldfish.ui.NoticeApp
-import io.github.wi_wissen.goldfish.ui.NoticeActions
-import io.github.wi_wissen.goldfish.notices.Notice
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -24,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.bar.Bar
 import io.github.wi_wissen.goldfish.bar.Side
 import io.github.wi_wissen.goldfish.bar.TopPanel
@@ -31,12 +38,21 @@ import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.classroom.Sign
 import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
+import io.github.wi_wissen.goldfish.notices.Notice
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
+import io.github.wi_wissen.goldfish.ui.Marks
+import io.github.wi_wissen.goldfish.ui.MarksPill
+import io.github.wi_wissen.goldfish.ui.NOTE_HEIGHT
+import io.github.wi_wissen.goldfish.ui.NoticeActions
+import io.github.wi_wissen.goldfish.ui.NoticeApp
+import io.github.wi_wissen.goldfish.ui.NoticeSheet
 import io.github.wi_wissen.goldfish.ui.RaiseState
 import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartState
+import io.github.wi_wissen.goldfish.ui.Tab
 import io.github.wi_wissen.goldfish.ui.TopSheet
+import io.github.wi_wissen.goldfish.ui.ViewedPill
 import io.github.wi_wissen.goldfish.ui.besideCameras
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -198,4 +214,33 @@ class TopPanelTest {
         compose.onNodeWithText("Abmelden", useUnmergedTree = true).performClick()
         assertEquals("files", opened)
     }
+
+    // --- Above another app, put together as the windows of TopPanel lie there
+
+    private val blocks = setOf(Block.INTERNET, Block.LOCALSEND)
+
+    /** An app with Android's own bar. The marks lie in it, below it hangs the tab, or the note. */
+    @Composable
+    private fun AnotherApp(marks: Marks = Marks(blocks, notices = true), watched: Boolean = false, open: Boolean = false) = Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        val ink = MaterialTheme.colorScheme.onSurface
+        Column(Modifier.padding(start = 120.dp, end = 120.dp, top = 80.dp), Arrangement.spacedBy(16.dp)) {
+            Text("Licht und Schatten", color = ink, style = MaterialTheme.typography.headlineMedium)
+            repeat(3) {
+                Text("Licht breitet sich geradlinig aus. Trifft es auf einen Gegenstand, den es nicht durchdringt, entsteht dahinter ein Raum ohne direktes Licht: der Schatten. Je näher die Lichtquelle am Gegenstand ist, desto größer wird er.", color = ink, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        Row(Modifier.fillMaxWidth().height(24.dp).padding(horizontal = 24.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            Text("09:41", Modifier.weight(1f), color = ink, style = MaterialTheme.typography.labelLarge)
+            Icon(painterResource(R.drawable.ic_wifi), null, Modifier.size(16.dp), tint = ink)
+            Icon(painterResource(R.drawable.ic_battery), null, Modifier.size(16.dp), tint = ink)
+        }
+        if (!open) Box(Modifier.align(Alignment.TopCenter).padding(top = 2.dp).size(TopPanel.marksWidth(marks.count, 1f).dp, 20.dp)) { MarksPill(marks) }
+        if (open) TopSheet(true, TopPanel.BOTH, state.copy(blocks = blocks, raise = RaiseState(true)), StartActions(), {}, 24.dp + if (watched) NOTE_HEIGHT else 0.dp) { NoticeSheet(said, { NoticeApp(if (it == "chat") "Schulnachrichten" else "LocalSend", null) }, NoticeActions(), { }) }
+        if (watched) Box(Modifier.align(Alignment.TopCenter).padding(top = 24.dp)) { ViewedPill(false, null) { } }
+        else if (!open) Box(Modifier.align(Alignment.TopCenter).padding(top = 24.dp)) { Tab { } }
+    }
+
+    @Test fun inAnApp() = compose.bothLooks("app-bar") { AnotherApp() }
+    @Test fun inAnAppWatched() = compose.bothLooks("app-bar-watched") { AnotherApp(watched = true) }
+    @Test fun inAnAppOpen() = compose.bothLooks("app-bar-quick-settings") { AnotherApp(watched = true, open = true) }
 }
