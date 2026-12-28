@@ -48,7 +48,7 @@ const twoRows = async (page) => {
 const shots = [
   { name: "start", path: "de/" },
   { name: "start-dark", path: "de/", options: { colorScheme: "dark" }, visible: true },
-  { name: "start-phone", path: "de/", options: PHONE, visible: true },
+  { name: "start-phone", path: "de/", options: PHONE },
   { name: "installer", path: "de/install/", preview: true },
   { name: "installer-phone", path: "de/install/", options: PHONE, preview: true },
   { name: "installer-apps", path: "de/install/", preview: true, act: enterApps },
@@ -145,6 +145,8 @@ try {
       await page.setViewportSize({ width: page.viewportSize().width, height });
       await page.evaluate(() => scrollTo(0, 0));
     }
+    // Those further down load only now.
+    await page.evaluate(() => Promise.all([...document.images].map((it) => it.decode())));
     const pictures = [[name, await page.screenshot({ clip: await clip?.(page) })]];
     if (GUIDES[name]) pictures.push([GUIDES[name][0], await page.locator(GUIDES[name][1]).screenshot()]);
     // The browser itself makes a small WebP of it, on an empty page without the site's policy.

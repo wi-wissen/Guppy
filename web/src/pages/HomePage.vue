@@ -1,16 +1,19 @@
 <script lang="ts">
 import { defineComponent } from "vue";
 import type { IconName } from "../assets/icons";
-import mark from "../assets/mark-dark.svg";
 import AppIcon from "../components/AppIcon.vue";
 import ConceptNote from "../components/ConceptNote.vue";
+import LightBox from "../components/home/LightBox.vue";
+import ScreenShot from "../components/home/ScreenShot.vue";
+import ShotFigure from "../components/home/ShotFigure.vue";
 import SiteFooter from "../components/SiteFooter.vue";
 import SiteHeader from "../components/SiteHeader.vue";
+import { HOME_PICTURES, type HomePicture } from "../home/names";
 
 export default defineComponent({
   name: "HomePage",
-  components: { AppIcon, ConceptNote, SiteFooter, SiteHeader },
-  data: () => ({ mark }),
+  components: { AppIcon, ConceptNote, LightBox, ScreenShot, ShotFigure, SiteFooter, SiteHeader },
+  data: () => ({ shots: HOME_PICTURES, all: Object.values(HOME_PICTURES).flat() }),
   computed: {
     highlights(): { icon: IconName; title: string; text: string }[] {
       return this.$t.home.highlights.map(([icon, title, text]) => ({ icon: icon as IconName, title: title!, text: text! }));
@@ -23,6 +26,12 @@ export default defineComponent({
       ];
     },
   },
+  methods: {
+    enlarge(name: HomePicture): void {
+      (this.$refs.lightbox as InstanceType<typeof LightBox>).open(name);
+    },
+    appName: (name: string): string => ({ "app-brave": "Brave", "app-fossify": "Fossify", "app-localsend": "LocalSend", "app-honeydew": "Honeydew", "app-tooncraft": "ToonCraft" })[name]!,
+  },
 });
 </script>
 
@@ -33,7 +42,7 @@ export default defineComponent({
 
   <main id="main">
     <div class="on-navy bg-navy text-light">
-      <div class="wrap-page grid items-center gap-10 pt-8 pb-16 md:grid-cols-[1.25fr_1fr] md:pt-14 md:pb-24">
+      <div class="wrap-page grid items-center gap-10 pt-8 pb-16 md:grid-cols-2 md:pt-14 md:pb-24">
         <div>
           <h1 class="mb-6 text-5xl font-extrabold tracking-tight sm:text-6xl lg:text-7xl">
             {{ $t.home.title[0] }}<br>{{ $t.home.title[1] }}<em class="text-amber not-italic">{{ $t.home.title[2] }}</em>{{ $t.home.title[3] }}
@@ -45,11 +54,8 @@ export default defineComponent({
           </div>
           <ConceptNote class="mt-6 text-sm" />
         </div>
-        <!-- A tablet with the mark, drawn with plain boxes -->
-        <div class="mx-auto w-full max-w-md rounded-[2.5rem] border-4 border-white/15 bg-white/5 p-3" aria-hidden="true">
-          <div class="grid aspect-4/3 place-items-center rounded-[1.75rem] bg-linear-to-br from-white/20 to-white/5">
-            <img :src="mark" alt="" width="200" height="200" class="w-1/2">
-          </div>
+        <div class="mx-auto w-full max-w-xl rounded-[1.75rem] bg-black p-2.5 ring-2 ring-white/20 sm:p-3.5">
+          <ScreenShot :name="shots.hero[0]" :alt="$t.home.pictures.start.alt" sizes="(min-width: 72rem) 34rem, (min-width: 48rem) 48vw, calc(100vw - 3.25rem)" now class="block overflow-hidden rounded-2xl" />
         </div>
       </div>
     </div>
@@ -61,6 +67,18 @@ export default defineComponent({
         <p class="text-on-surface-variant">{{ it.text }}</p>
       </li>
     </ul>
+
+    <section class="wrap-page mt-20">
+      <h2 class="mb-3 text-3xl sm:text-4xl">{{ $t.home.tabletTitle }}</h2>
+      <p class="mb-8 max-w-3xl text-lg text-on-surface-variant">{{ $t.home.tabletLead }}</p>
+      <ShotFigure :name="shots.featured[0]" class="mx-auto max-w-4xl" sizes="(min-width: 60rem) 56rem, calc(100vw - 2rem)" @open="enlarge" />
+      <!-- A strip to swipe. Part of the next picture shows that it goes on. -->
+      <ul class="-mx-4 mt-8 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:scroll-px-6 sm:px-6" data-testid="strip">
+        <li v-for="name in shots.tablet" :key="name" class="w-[80%] shrink-0 snap-start sm:w-[43%] lg:w-[29.5%]">
+          <ShotFigure :name="name" sizes="(min-width: 64rem) 21rem, (min-width: 40rem) 43vw, 80vw" @open="enlarge" />
+        </li>
+      </ul>
+    </section>
 
     <section class="wrap-page mt-20">
       <h2 class="mb-3 text-3xl sm:text-4xl">{{ $t.home.resetTitle }}</h2>
@@ -75,6 +93,32 @@ export default defineComponent({
           </ul>
         </div>
       </div>
+    </section>
+
+    <section class="wrap-page mt-20">
+      <h2 class="mb-3 text-3xl sm:text-4xl">{{ $t.home.classroomTitle }}</h2>
+      <p class="mb-8 max-w-3xl text-lg text-on-surface-variant">{{ $t.home.classroomLead }}</p>
+      <div class="grid gap-x-4 gap-y-6 sm:grid-cols-3">
+        <ShotFigure
+          v-for="(name, index) in shots.classroom" :key="name" :name="name" :class="{ 'sm:col-span-3': index === 0 }"
+          :sizes="index === 0 ? '(min-width: 72rem) 69rem, calc(100vw - 2rem)' : '(min-width: 72rem) 23rem, (min-width: 40rem) 31vw, calc(100vw - 2rem)'" @open="enlarge"
+        />
+      </div>
+      <p class="mt-5"><a class="link" href="docs/classroom/">{{ $t.home.classroomLink }}</a></p>
+    </section>
+
+    <section class="wrap-page mt-20">
+      <h2 class="mb-3 text-3xl sm:text-4xl">{{ $t.home.appsTitle }}</h2>
+      <p class="mb-8 max-w-3xl text-lg text-on-surface-variant">{{ $t.home.appsLead }}</p>
+      <!-- Three, and two wider ones below them. On a phone pairs, and the last one wide. -->
+      <ul class="grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-6">
+        <li v-for="(name, index) in shots.apps" :key="name" :class="index < 3 ? 'lg:col-span-2' : index === 4 ? 'col-span-2 lg:col-span-3' : 'lg:col-span-3'">
+          <ShotFigure :name="name" :sizes="`(min-width: 64rem) ${index < 3 ? '23rem' : '34rem'}, ${index === 4 ? 'calc(100vw - 2rem)' : '47vw'}`" @open="enlarge">
+            <h3 class="text-lg text-on-surface">{{ appName(name) }}</h3>{{ $t.home.pictures[name].caption }}
+          </ShotFigure>
+        </li>
+      </ul>
+      <p class="mt-5"><a class="link" href="docs/apps/">{{ $t.home.appsLink }}</a></p>
     </section>
 
     <section class="wrap-page mt-20">
@@ -106,6 +150,7 @@ export default defineComponent({
         <p class="max-w-3xl">{{ $t.home.familyText }}</p>
       </section>
     </div>
+    <LightBox ref="lightbox" :names="all" />
   </main>
   <SiteFooter />
 </template>
