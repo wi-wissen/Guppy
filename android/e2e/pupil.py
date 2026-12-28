@@ -126,9 +126,12 @@ def opens_again(how, waits):
     check("and the app opens again", comes_back(), in_front())
     tap("To the settings")
     until(lambda: on_top("HomeActivity"), 10)
-    shell("cmd statusbar expand-notifications")
-    time.sleep(3)
-    note = find("Words of the opener") or find("Opener")  # folded, Android only shows the name of the app
+    def noted():
+        shell("cmd statusbar expand-notifications")  # the way to the start screen, still going on, closes it again
+        time.sleep(3)
+        return find("Words of the opener") or find("Opener")  # folded, Android only shows the name of the app
+
+    note = noted() or noted() or noted()
     if check("its notification is there", note, said()):
         shell(f"input tap {note.x} {note.y}")
     time.sleep(6)
