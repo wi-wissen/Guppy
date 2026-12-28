@@ -29,20 +29,53 @@ class SettingsGuard(
     /** On a pupil tablet, after the reset that begins the session. */
     private val mayClose: () -> Boolean,
 ) {
-    @Volatile
-    private var state = State.UNKNOWN
-
-    private enum class State { UNKNOWN, OPEN, SUSPENDED, LED_AWAY }
-
-    /** The accessibility service or [SettingsWatch] has to lead away from the settings. */
-    val leadsAway: Boolean get() = state == State.LED_AWAY
-
     private val leading = MutableStateFlow(false)
 
     /** [leadsAway], and when that changes. */
     val isLeading: StateFlow<Boolean> = leading.asStateFlow()
 
-    val isClosed: Boolean get() = state == State.SUSPENDED || state == State.LED_AWAY
+    @Volatile
+    private var state = State.UNKNOWN
+        set(value) {
+            field = value
+            leading.value = leadsAway
+        }
+
+    private enum class State { UNKNOWN, OPEN, SUSPENDED, LED_AWAY, ONE_PAGE }
+
+    /** In [State.ONE_PAGE]: the class of that page, and how the settings were closed before. */
+    private var page = ""
+    private var before = State.LED_AWAY
+
+    /** The accessibility service or [SettingsWatch] has to lead away from the settings. */
+    val leadsAway: Boolean get() = state == State.LED_AWAY || state == State.ONE_PAGE
+
+    /** Also while one page of them is open. */
+    val isClosed: Boolean get() = state == State.SUSPENDED || leadsAway
+
+    val onePage: Boolean get() = state == State.ONE_PAGE
+
+    /** A window of the settings that needs no leading away: the open page, or a dialog, which has no name of its own. */
+    fun isOnPage(window: String): Boolean = onePage && (window == page || window.startsWith("android.") || window.startsWith("androidx."))
+
+    /** Everything else stays closed, and the rules hold. See OnePage for who may. */
+    @Synchronized
+    fun openPage(name: String): Boolean {
+        if (!isClosed) return false
+        if (state == State.SUSPENDED && attempt("suspend") { control.setSuspended(listOf(settingsPackage()), false) } == null) return false
+        if (state != State.ONE_PAGE) before = state
+        page = name
+        state = State.ONE_PAGE
+        return true
+    }
+
+    /** False: no page was open. */
+    @Synchronized
+    fun closePage(): Boolean {
+        if (state != State.ONE_PAGE) return false
+        if (before == State.SUSPENDED) suspendSettings() else state = before
+        return true
+    }
 
     @Synchronized
     fun close() {
@@ -53,9 +86,12 @@ class SettingsGuard(
         // After an update of the app in the middle of a session, a pupil may have changed something.
         if (state == State.OPEN || !kept.isKnown) attempt("remember") { kept.remember() }
         rules().forEach { attempt(it) { control.setRestriction(it, true) } }
+        suspendSettings()
+    }
+
+    private fun suspendSettings() {
         val suspended = attempt("suspend") { control.setSuspended(listOf(settingsPackage()), true).isEmpty() } == true
         state = if (suspended) State.SUSPENDED else State.LED_AWAY
-        leading.value = !suspended
     }
 
     /** For an admin, on a teacher tablet, before a restart, and when the tablet is given back. */
@@ -67,7 +103,6 @@ class SettingsGuard(
         attempt("status bar") { control.setStatusBarClosed(false) }
         tiles.open()
         state = State.OPEN
-        leading.value = false
     }
 
     private fun <T> attempt(name: String, action: () -> T): T? = try {

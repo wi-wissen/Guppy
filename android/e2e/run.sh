@@ -343,6 +343,15 @@ shade "Android's own notifications and quick settings open on the start screen"
 sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null; until_ 20 on_top "$VICTIM"
 shade "and in an app"
 sh_ input keyevent HOME; sleep 1
+
+say "The page for the choice of a projector is only for teachers"
+# With a teacher signed in: school.py.
+echo "      this tablet: $(sh_ cmd package resolve-activity --brief -a android.settings.CAST_SETTINGS | tail -1)"
+has "Guppy does not open it for anybody else" "$(do_ projector)" '^READY false$'
+sh_ am start -a android.settings.CAST_SETTINGS >/dev/null 2>&1; sleep 1
+check "nor does it open in another way" until_ 10 led_back
+sleep 2; check "and stays closed" no_settings
+sh_ input keyevent HOME; sleep 1
 words() { sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml"; }
 # As slow as a finger. The tool waits for the app after every step, so a short swipe on a slow emulator has only few.
 swipe_up() { sh_ input swipe 1280 1000 1280 200 900; }

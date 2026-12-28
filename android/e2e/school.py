@@ -91,7 +91,7 @@ def reconnected():
 
 def samba(user, password):
     """The share of one person, with the password of the school server, as goldfish-server keeps it."""
-    own = work / "samba"
+    own = work / f"samba-{user}"
     for name in ("private", "lock", "state", "cache", "pid", "ncalrpc", "home", "schule"):
         (own / name).mkdir(parents=True)
     (own / "home/Aufsatz.txt").write_text("vom Laptop\n")
@@ -145,10 +145,120 @@ teacher, pupil = ready["people"]["dora"], ready["people"]["ben"]
 drive = samba(teacher["username"], teacher["password"])
 
 
-def stop_samba():
-    pid = drive / "pid/smbd.pid"
+def stop_samba(of=None):
+    pid = (of or drive) / "pid/smbd.pid"
     if pid.exists():
         subprocess.run(["sudo", "kill", pid.read_text().strip()], check=False)
+
+
+# --- The page for the choice of a projector (docs/MIRACAST.md)
+
+SERVICE = f"{APP}/{APP}.capture.GuppyAccessibilityService"
+
+
+def shell(command, timeout=90):
+    return adb("shell", command, timeout=timeout)
+
+
+def in_front():
+    return next((it.strip() for it in shell("dumpsys activity activities").splitlines() if "ResumedActivity" in it), "")
+
+
+def settings_shown():
+    return "com.android.settings" in in_front() and "ActionDisabledByAdminDialog" not in in_front()
+
+
+def until(condition, seconds):
+    end = time.monotonic() + seconds
+    while not condition():
+        if time.monotonic() > end:
+            return False
+        time.sleep(1)
+    return True
+
+
+def closed(when):
+    """Neither in front nor to be opened, by this page or by the first one."""
+    good = check(f"{when}: the settings are not in front", until(lambda: not settings_shown(), 20), in_front())
+    for action in ("CAST_SETTINGS", "SETTINGS"):
+        shell(f"am start -a android.settings.{action}")
+        time.sleep(1)
+        good = check(f"{when}: {action} stays closed", until(lambda: not settings_shown(), 10), in_front()) and good
+        time.sleep(1)
+        good = good and not settings_shown()
+        shell("input keyevent HOME")
+        time.sleep(1)
+    return good
+
+
+def sign_in(person):
+    return hook("E2eReceiver", "sign_in", user=person["username"], password=person["password"])
+
+
+def opens(when):
+    """The page is open, and past the first moments, in which the start screen does not count yet."""
+    # After a lost sign-in only Guppy is open, and Android needs a moment to end that.
+    until(lambda: '"lock_task":0' in hook("E2eReceiver", "state"), 15)
+    answer = hook("E2eReceiver", "projector")
+    good = check(f"{when}: the page for the projector opens", answer == "READY true" and until(settings_shown, 15), (answer, in_front()))
+    time.sleep(4)
+    return check(f"{when}: and stays", settings_shown(), in_front()) and good
+
+
+def projector(service):
+    """A teacher is signed in. Without the service only where Android can suspend the settings: later versions have them open then."""
+    kind = "with the service" if service else "without the service"
+    if service:
+        shell(f"settings put secure enabled_accessibility_services {SERVICE}; settings put secure accessibility_enabled 1")
+    else:
+        shell("settings delete secure enabled_accessibility_services")
+    time.sleep(5)
+    shell("input keyevent HOME")
+    if opens(kind):
+        shell("input keyevent HOME")
+        time.sleep(2)
+        closed(f"{kind}, start screen")
+    opens(kind)
+    hook("E2eReceiver", "lock")
+    time.sleep(2)
+    hook("E2eReceiver", "unlock")
+    closed(f"{kind}, lock page")
+    opens(kind)
+    shell("input keyevent SLEEP")
+    time.sleep(3)
+    shell("input keyevent WAKEUP; wm dismiss-keyguard")
+    closed(f"{kind}, screen off")
+    opens(kind)
+    shell(f"kill -9 $(pidof {APP})")
+    # Nobody asks the app anything here: an alarm has to bring it back.
+    check(f"{kind}: after a crash Guppy comes back", until(lambda: not settings_shown() and shell(f"pidof {APP}").strip(), 60), in_front())
+    reconnected()
+    closed(f"{kind}, crash")
+    check(f"{kind}: nobody is a teacher after a crash", hook("E2eReceiver", "projector") == "READY false")
+    closed(f"{kind}, crash, once more")
+    check(f"{kind}: the same teacher signs in again", sign_in(teacher) == "ok")
+    opens(kind)
+    answer = hook("E2eReceiver", "sign_out")
+    check(f"{kind}: closed as soon as the teacher has signed out", answer == "ok" and until(lambda: not settings_shown(), 5), (answer, in_front()))
+    check(f"{kind}: and the tablet is emptied", emptied(), hook("E2eReceiver", "state"))
+    closed(f"{kind}, after the sign-out")
+    check(f"{kind}: nobody opens it now", hook("E2eReceiver", "projector") == "READY false")
+
+
+def projector_restart():
+    check("a teacher signs in once more", sign_in(teacher) == "ok")
+    opens("before a restart")
+    adb("reboot")
+    time.sleep(15)
+    adb("wait-for-device", timeout=300)
+    until(lambda: shell("getprop sys.boot_completed").strip() == "1", 240)
+    reconnected()
+    adb("root")
+    time.sleep(3)
+    adb("wait-for-device")
+    check("the tablet is emptied after the restart", emptied(), hook("E2eReceiver", "state"))
+    closed("after a restart")
+    check("after a restart nobody opens it", hook("E2eReceiver", "projector") == "READY false")
 
 
 def finish():
@@ -194,8 +304,8 @@ def tests():
     check("a wrong password of a person is refused", answer == "drive_sign_in", answer)
     answer = hook("E2eReceiver", "sign_in", user=teacher["username"], password=teacher["password"])
     if check("a teacher signs in", answer == "ok", answer):
-        until = server("state").get("teacher_until") or 0
-        check("may use the classroom until midnight", 0 < until - time.time() <= 24 * 3600, until)
+        end_of_pass = server("state").get("teacher_until") or 0
+        check("may use the classroom until midnight", 0 < end_of_pass - time.time() <= 24 * 3600, end_of_pass)
         roots = adb("shell", f"content query --uri content://{APP}.files/root")
         check("the own drive is in the file dialog", "Row: 0" in roots, roots)
         # The id of the drive changes with every sign-in.
@@ -215,8 +325,27 @@ def tests():
         check("signs out", answer == "ok" and not server("state").get("teacher_until"), answer)
         check("and the tablet is emptied", emptied(), hook("E2eReceiver", "state"))
 
-    # The drives are off, the school server is not.
+    old = int(shell("getprop ro.build.version.sdk")) < 35
+    print("\n== The page for the choice of a projector", flush=True)
+    check("nobody signed in: Guppy does not open it", hook("E2eReceiver", "projector") == "READY false")
+    closed("nobody signed in")
+    for service in (True, False) if old else (True,):
+        if check("a teacher signs in", sign_in(teacher) == "ok"):
+            projector(service)
+    projector_restart()  # without the service where that is possible
     stop_samba()
+    own = samba(pupil["username"], pupil["password"])
+    answer = sign_in(pupil)
+    if check("a pupil signs in", answer == "ok", answer):
+        check("a pupil: Guppy does not open it", hook("E2eReceiver", "projector") == "READY false")
+        closed("a pupil")
+        hook("E2eReceiver", "sign_out")
+        emptied()
+    stop_samba(own)
+    shell(f"settings put secure enabled_accessibility_services {SERVICE}; settings put secure accessibility_enabled 1")
+
+    # The drives are off, the school server is not.
+    print("\n== Without the drives, without the server", flush=True)
     time.sleep(2)
     answer = hook("E2eReceiver", "sign_in", user=teacher["username"], password=teacher["password"])
     check("a teacher hears that the drives do not answer", answer == "signed_in_without_drives", answer)

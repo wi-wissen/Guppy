@@ -76,6 +76,8 @@ import io.github.wi_wissen.goldfish.network.SchoolSockets
 import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.notices.NoticeSound
 import io.github.wi_wissen.goldfish.notices.Notices
+import io.github.wi_wissen.goldfish.projector.OnePage
+import io.github.wi_wissen.goldfish.projector.PageReceiver
 import io.github.wi_wissen.goldfish.projector.Projector
 import io.github.wi_wissen.goldfish.reset.MediaList
 import io.github.wi_wissen.goldfish.reset.NewDay
@@ -121,7 +123,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -267,9 +271,9 @@ class AppGraph(
         }
     }
 
-    /** Not Android's "not allowed", which is only a notice above the app somebody works in. */
+    /** Not the one page that is open for a teacher, and not Android's "not allowed", only a notice above the app in use. */
     private fun isSettingsPage(app: String, page: String) =
-        if (app == catalog.settingsPackage()) AdminNotice().judge(page) == AdminNotice.Page.SETTINGS else systemPages.isSetting(app, page)
+        if (app == catalog.settingsPackage()) !projectorPage.belongs(page) && AdminNotice().judge(page) == AdminNotice.Page.SETTINGS else systemPages.isSetting(app, page)
 
     private var toldAt = 0L
 
@@ -303,6 +307,12 @@ class AppGraph(
 
     @Volatile
     var adminInFront = false
+
+    /** The start screen is in front: what an admin or the choice of a projector has opened closes again. */
+    suspend fun closeSettings() {
+        projectorPage.onHome()
+        settingsGuard.close()
+    }
 
     /** Somebody may lay the tablet aside while the settings are open. Until then the start screen closes them. */
     @Synchronized
@@ -406,6 +416,7 @@ class AppGraph(
         prepare = {
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome() // covers everything, then there is time for the last files
+            projectorPage.end()
             projector.disconnect() // or the next person is on it; the files may take half a minute
             files.leave()
             forgetBefore()
@@ -473,10 +484,25 @@ class AppGraph(
     val pupil = PupilController(context, this)
     val overlays = Overlays(context, this)
     private val monitors = Monitors(context, this)
-    val projector = Projector(
+    val projectorPage: OnePage = OnePage(
+        scope, settingsGuard, catalog::settingsPackage,
+        isTeacher = { rights.teacher.value },
+        projector = flow { emitAll(projector.connected) },
+        showHome = ::showHome,
+        memory = object : OnePage.Memory {
+            override var isOpen by state::pageOpen
+
+            override fun wakeIn(ms: Long?) {
+                val alarm = PendingIntent.getBroadcast(context, 0, Intent(context, PageReceiver::class.java), PendingIntent.FLAG_IMMUTABLE)
+                if (ms == null) alarms.cancel(alarm) else alarms.setExactly(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + ms, alarm)
+            }
+        },
+        clock = SystemClock::elapsedRealtime,
+    )
+    val projector: Projector = Projector(
         context, scope, monitors.isConnected,
         mayOffer = { rights.teacher.value && !kiosk.screen.value.pinned },
-        closed = { if (settingsGuard.isClosed) catalog.settingsPackage() else null },
+        pages = projectorPage,
     )
 
     /** For everything that goes to a computer of the school. */
@@ -511,6 +537,7 @@ class AppGraph(
         context.registerReceiver(
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
+                    if (intent.action == Intent.ACTION_SCREEN_OFF) projectorPage.leave() // laid aside
                     if (intent.action != Intent.ACTION_SCREEN_ON) return onDayMayHaveChanged()
                     onTaken()
                     scope.launch { keepWifiOn() }
@@ -536,9 +563,13 @@ class AppGraph(
         Radios(context, control, scope) { settingsGuard.isClosed }.start()
         BlockNotes(context, blocks.active).follow(scope)
         projector.start()
+        scope.launch { kiosk.screen.map { it.pinned }.distinctUntilChanged().collect { if (it) projectorPage.leave() } }
         scope.launch { // the first value also puts right what a crash left
             rights.teacher.collect { teacher ->
-                if (!teacher) projector.disconnect() // the next person must not be on it
+                if (!teacher) {
+                    projectorPage.leave()
+                    projector.disconnect() // the next person must not be on it
+                }
                 if (state.finished) config.settings()?.let { policies.applyProjector(it.device.role) }
             }
         }
@@ -603,11 +634,16 @@ class AppGraph(
      */
     private fun waitForMidnight() {
         val alarm = PendingIntent.getBroadcast(context, 0, Intent(context, NewDayReceiver::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val alarms = context.getSystemService(AlarmManager::class.java)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
-            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, newDay.next(), alarm)
+        alarms.setExactly(AlarmManager.RTC_WAKEUP, newDay.next(), alarm)
+    }
+
+    private val alarms: AlarmManager get() = context.getSystemService(AlarmManager::class.java)
+
+    private fun AlarmManager.setExactly(type: Int, at: Long, alarm: PendingIntent) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || canScheduleExactAlarms()) {
+            setExactAndAllowWhileIdle(type, at, alarm)
         } else {
-            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, newDay.next(), alarm)
+            setAndAllowWhileIdle(type, at, alarm)
         }
     }
 
@@ -621,6 +657,10 @@ class AppGraph(
         if (!started.compareAndSet(false, true)) return
         keepWatch()
         scope.launch {
+            if (state.pageOpen) { // this app died meanwhile
+                settingsGuard.close()
+                projectorPage.recover()
+            }
             blocks.restore()
             launch { merge(blocks.active, kiosk.screen.map { it.kiosk }.distinctUntilChanged()).drop(1).collect { schoolHome.apply() } }
             val afterSetup = state.policiesPending
@@ -906,7 +946,10 @@ class AppGraph(
      * goes, the app from before comes back.
      */
     fun setScreenLocked(locked: Boolean) {
-        if (locked) projector.disconnect()
+        if (locked) {
+            projectorPage.end()
+            projector.disconnect()
+        }
         if (locked) rememberApp()
         kiosk.setScreenLocked(locked)
         if (locked) showHome()

@@ -1,16 +1,26 @@
 package io.github.wi_wissen.goldfish
 
+import androidx.test.core.app.ApplicationProvider
 import io.github.wi_wissen.goldfish.admin.DeviceControl
-import io.github.wi_wissen.goldfish.admin.Wall
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
+import io.github.wi_wissen.goldfish.admin.KeptSettings
 import io.github.wi_wissen.goldfish.admin.OwnRight
+import io.github.wi_wissen.goldfish.admin.QuickTiles
+import io.github.wi_wissen.goldfish.admin.SettingsGuard
+import io.github.wi_wissen.goldfish.admin.Wall
 import io.github.wi_wissen.goldfish.apps.Opens
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.Wifi
 import io.github.wi_wissen.goldfish.store.AesGcmBox
 import io.github.wi_wissen.goldfish.store.ConfigStore
+import io.github.wi_wissen.goldfish.store.LocalState
 import java.io.File
 import javax.crypto.spec.SecretKeySpec
+
+fun settingsGuard(device: DeviceControl, settings: String): SettingsGuard {
+    val state = LocalState(ApplicationProvider.getApplicationContext())
+    return SettingsGuard(device, { settings }, QuickTiles(device, state), KeptSettings(device, state)) { true }
+}
 
 /** A tablet that remembers what was asked of it. */
 class FakeDevice : DeviceControl {
