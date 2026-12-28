@@ -15,7 +15,7 @@ import tempfile
 import threading
 import time
 
-from tablet import (APP, OUT, Picture, Teacher, adb, boot_count, build_app, check, close, end, find, hook, on_top, reconnect, reset_done, said, say,
+from tablet import (APP, OUT, Picture, Teacher, adb, boot_count, build_app, check, close, end, find, hook, nodes, on_top, reconnect, reset_done, said, say,
                     school_key, sees, set_up, shell, shot, state, tap, until)
 
 CHROME = "com.android.chrome"
@@ -598,11 +598,17 @@ if API >= 35:
     for name, spot in spots.items():
         if check(f"a tile: {name}", spot, "not found"):
             led_away(f"{name}, held", lambda spot=spot: shell(f"cmd statusbar expand-settings; sleep 1.2; input swipe {spot.x} {spot.y} {spot.x} {spot.y} 900"), 8)
+    # The buttons are only there below a notification, and every version calls them something else.
+    shell("cmd notification post -t E2E e2e Words")
     shell("cmd statusbar expand-notifications")
     time.sleep(3)
-    manage = find("Manage", "Notification settings")
+    leads = re.compile(r"(?i)^manage|^history$|notification (settings|history)")
+    manage = next((it for it in nodes() if any(leads.search(word) for word in it.words)), None)
+    there = said()
+    shot("pupil-5d-shade")
     shell("cmd statusbar collapse")
-    if check("\"Manage\" in the shade", manage, "not found"):
+    if check("\"Manage\" in the shade", manage, there):
+        print("note  it is called", manage.words)
         led_away("Manage", lambda: shell(f"cmd statusbar expand-notifications; sleep 1.2; input tap {manage.x} {manage.y}"), 8)
     hook("admin")
     shell("am start -a android.settings.SETTINGS")
