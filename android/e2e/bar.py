@@ -13,7 +13,7 @@ import re
 import tempfile
 import time
 
-from tablet import (APP, OUT, Teacher, adb, build_app, check, end, find, hook, on_top, reset_done, said, say, school_key, sees, set_up, shade, shell, shot, state,
+from tablet import (APP, Teacher, adb, build_app, check, end, find, hook, on_top, reset_done, said, say, school_key, sees, set_up, shade, shell, shot, state,
                     tap, until, windows)
 
 READER = "org.example.reader"
@@ -203,11 +203,7 @@ touch(*middle("note"))
 check("a tap on it opens ours", windows("sheet"), names())
 shot("bar-app-watched-open")
 check("the note can be read above it, so the teacher sees it too", until(lambda: teacher.pictures > before, 30) and teacher.state.get("picture") == "ok", (teacher.pictures - before, teacher.state))
-time.sleep(4)
-with open(os.path.join(OUT, "bar-teacher-sees.webp"), "wb") as f:
-    f.write(teacher.picture)
-print(f"note  the picture has {len(teacher.picture)} bytes")
-check("not only the sentence that it is paused", len(teacher.picture) > 15000, len(teacher.picture))
+check("because it is really in the last one", until(lambda: hook("note_in_picture") == "true", 10), hook("note_in_picture"))
 check("what is blocked stands there by name", find("LocalSend blocked"), said())
 tap("Raise a sign")
 tap("Thumbs up")
