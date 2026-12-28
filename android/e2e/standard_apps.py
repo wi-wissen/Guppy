@@ -26,6 +26,7 @@ from tablet import APP, adb, check, end, find, hook, nodes, on_top, reset_done, 
 
 BRAVE, MUSIC = "com.brave.browser", "org.fossify.musicplayer"
 LARGE = "dev.daijro.honeydew"
+TUBE = "com.github.libretube"
 LATER = {LARGE, "io.github.artcraftandroid.procraft"}      # 800 and 330 MB, they come after the others
 STUDIOS = (LARGE, *(f"io.github.artcraftandroid.{name}" for name in ("tooncraft", "procraft", "capcraft")))
 SOURCE = pathlib.Path(__file__).resolve().parents[1] / "app/src/main/java/io/github/wi_wissen/goldfish/apps/StandardApps.kt"
@@ -34,6 +35,7 @@ STANDARD = {
     BRAVE: (),
     "org.localsend.localsend_app": (),
     MUSIC: ("com.google.android.apps.youtube.music", "com.android.music"),
+    TUBE: ("com.google.android.youtube",),
     "org.fossify.gallery": ("com.google.android.apps.photos", "com.android.gallery3d"),
     "org.fossify.documents": (),
     "org.fossify.camera": (),
@@ -194,6 +196,18 @@ for package in sorted(set(STANDARD) & there()):
             check("  and is still there after half a minute", on_top(package), said())
             shot(f"standard-{package.rsplit('.', 1)[-1]}-later")
             print("note ", package, shell(f"du -sh /sdcard/Android/data/{package} 2>/dev/null").split(), said())
+
+say("YouTube")
+# In German, which can be asked for a single app from Android 13 on. Whether YouTube answers a computer center is not ours.
+if int(shell("getprop ro.build.version.sdk")) >= 33:
+    shell(f"am force-stop {TUBE}; cmd locale set-app-locales {TUBE} --user 0 --locales de-DE")
+if check("LibreTube opens", opens(TUBE, "LibreTube", in_list), said()):
+    time.sleep(20)
+    check("  and asks for nothing", on_top(TUBE), said())
+    print("note ", said())
+    shot("standard-libretube-later")
+shell("input keyevent HOME; am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'https://www.youtube.com/watch?v=jNQXAC9IVRw'")
+check("a link to YouTube opens in Brave without a question", until(lambda: on_top(BRAVE), 30), (shell("dumpsys activity activities | grep -m1 ResumedActivity"), said()))
 
 say("Music")
 # From "Downloads" Fossify's player opens no song, see line K in docs/DEVICE-TEST.md.

@@ -294,6 +294,7 @@ const en = {
       browser: ["Brave", "Browser with an ad blocker"], documents: ["Documents", "Read PDF files"], notes: ["Notes", "Write down short texts and lists"],
       camera: ["Camera", "Photos and videos"], gallery: ["Gallery", "Look at and crop pictures"], calculator: ["Calculator", "For quick sums"],
       clock: ["Clock", "Alarm, timer and stopwatch"], calendar: ["Calendar", "Dates on the tablet"], music: ["Music", "Play music and audio files"],
+      youtube: ["LibreTube", "YouTube videos without an account or ads"],
       localsend: ["LocalSend", "Send files to devices nearby"],
       animation: ["ToonCraft", "Draw animated films frame by frame"], painting: ["ProCraft", "Paint and draw with layers, 330 MB"],
       "video-studio": ["CapCraft", "Cut videos"], "music-studio": ["Honeydew", "Make your own music, 800 MB"],

@@ -1,4 +1,4 @@
 {
   "version": 1,
-  "remove": ["browser", "documents", "notes", "camera", "gallery", "calculator", "clock", "calendar", "music", "localsend", "animation", "painting", "video-studio"]
+  "remove": ["browser", "documents", "notes", "camera", "gallery", "calculator", "clock", "calendar", "music", "youtube", "localsend", "animation", "painting", "video-studio"]
 }
