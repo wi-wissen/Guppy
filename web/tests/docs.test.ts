@@ -7,6 +7,7 @@ import de from "../src/docs/de";
 import en from "../src/docs/en";
 import { editorExample, EXAMPLES, WITHOUT_SECRET } from "../src/docs/files";
 import { WAY_TEXTS } from "../src/installer/ways";
+import { pictures } from "../src/docs/pictures";
 import { type Block, type Page, PICTURES, pieces, SLUGS } from "../src/docs/pages";
 
 const text = (value: string) => new TextEncoder().encode(value);
@@ -30,6 +31,10 @@ describe("the documentation", () => {
       if (it.startsWith("/")) expect(existsSync(new URL(`..${it.replace(/\?.*/, "")}index.html`, import.meta.url)), it).toBe(true);
       else expect(SLUGS, it).toContain(it);
     }
+  });
+
+  it("publishes every picture it shows", () => {
+    for (const name of PICTURES) expect(pictures[name], name).toBeTruthy();
   });
 
   it("shows every picture it publishes, and only those", () => {
