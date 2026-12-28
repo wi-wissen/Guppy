@@ -52,6 +52,15 @@ class StandardAppsTest {
     }
 
     @Test
+    fun `the large one comes last, both studios as releases of GitHub`() {
+        val (animation, music) = StandardApps.resolve(AndroidConfig()).apps.takeLast(2)
+        assertEquals("dev.daijro.honeydew", music.packageName)
+        assertEquals(setOf(music.packageName), StandardApps.large)
+        assertEquals(AppSource.GitHubRelease("daijro/honeydew", "honeydew-android-{version}-arm.apk"), music.source)
+        assertTrue("${animation.source}", (animation.source as AppSource.GitHubRelease).file.startsWith("tooncraft-{version}-android-"))
+    }
+
+    @Test
     fun `ours open the files, and the app of the tablet for the same stays`() = runTest {
         rules.apply()
         assertTrue(device.openers.isEmpty())

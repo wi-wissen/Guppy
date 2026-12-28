@@ -182,6 +182,8 @@ public enum class StandardApp(public val id: String) {
     CALENDAR("calendar"),
     MUSIC("music"),
     LOCALSEND("localsend"),
+    ANIMATION("animation"),
+    MUSIC_STUDIO("music-studio"),
 }
 
 /**
