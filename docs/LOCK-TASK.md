@@ -80,6 +80,9 @@ microphone and the camera; they are gone only where Guppy may choose the tiles (
 | Dark theme, night light, keyboards and voice typing, colours, contrast, magnification, screen reader and other aids | **no**, Android gives the owner no way | yes |
 | Display size | **no** | **no** |
 
+From Android 14 on an app may no longer read which of the keyboards that came with the device are switched off, nor the subtypes of a
+keyboard (its languages). The list of keyboards is put back, the languages of one that was missing are then Android's own choice.
+
 Not put back either: Bluetooth devices a pupil has paired, and the tiles for microphone and camera on Android 12 and newer.
 
 ## Notifications without access to them

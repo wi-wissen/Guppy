@@ -19,7 +19,7 @@ class KeptSettings(private val control: DeviceControl, private val state: LocalS
     /** An admin was here, or the tablet is new: this is how it is meant to be. */
     fun remember() {
         val now = JSONObject()
-        keys().forEach { now.put(it, control.readSetting(it) ?: JSONObject.NULL) }
+        keys().forEach { key -> attempt("not known", key) { now.put(key, control.readSetting(key) ?: JSONObject.NULL) } }
         state.keptSettings = now.toString()
     }
 
@@ -31,17 +31,17 @@ class KeptSettings(private val control: DeviceControl, private val state: LocalS
         }
         keys().filter(meant::has).forEach { key ->
             val value = if (meant.isNull(key)) null else meant.getString(key)
-            attempt(key) { if (control.readSetting(key) != value) control.writeSetting(key, value) }
+            attempt("not put back", key) { if (control.readSetting(key) != value) control.writeSetting(key, value) }
         }
-        attempt("do not disturb") { control.endDoNotDisturb() }
+        attempt("not put back", "do not disturb") { control.endDoNotDisturb() }
     }
 
     private fun keys() = SYSTEM + if (control.canSetAids) SECURE else emptyList()
 
-    private fun attempt(name: String, action: () -> Unit) = try {
+    private fun attempt(trouble: String, name: String, action: () -> Unit) = try {
         action()
     } catch (e: RuntimeException) {
-        Log.w("Guppy", "not put back: $name, ${e.javaClass.simpleName}")
+        Log.w("Guppy", "$trouble: $name, ${e.javaClass.simpleName}")
         Unit
     }
 

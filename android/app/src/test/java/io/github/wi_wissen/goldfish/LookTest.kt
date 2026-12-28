@@ -355,6 +355,17 @@ class LookTest {
     }
 
     @Test
+    fun `the reset puts back the dark theme a pupil has switched on in Android's bar`() {
+        graph.state.finished = true
+        setUp()
+        night(false)
+        app.device.isNight = true
+        graph.look.onAndroidChanged()
+        runBlocking { graph.look.resetWallpaper() }
+        assertFalse(app.device.isNight)
+    }
+
+    @Test
     fun `Android's own switch counts on a teacher tablet`() {
         graph.state.finished = true
         graph.config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r204", "number": "00", "role": "teacher"}""")

@@ -447,7 +447,11 @@ say("Android's own quick settings")
 API = int(shell("getprop ro.build.version.sdk"))
 radio = lambda name: shell(f"settings get global {name}_on").strip() != "0"
 shell("svc wifi disable")
-check("Wi-Fi that was switched off comes back", until(lambda: not radio("wifi"), 10) and until(lambda: radio("wifi"), 20), shell("settings get global wifi_on"))
+if API >= 33:  # a rule for device owners forbids it
+    time.sleep(3)
+    check("the Wi-Fi cannot be switched off", radio("wifi"))
+else:
+    check("Wi-Fi that was switched off comes back", until(lambda: not radio("wifi"), 10) and until(lambda: radio("wifi"), 20), shell("settings get global wifi_on"))
 shell("svc bluetooth enable")
 if until(lambda: radio("bluetooth"), 20):
     time.sleep(3)
@@ -481,23 +485,33 @@ check("and go with them", until(lambda: icons() == [], 20), icons())
 
 say("What a pupil has changed is gone after a reset")
 LEFT = {"system screen_off_timeout": "1800000", "system font_scale": "1.3", "secure ui_night_mode": "2", "secure accessibility_display_inversion_enabled": "1", "secure high_text_contrast_enabled": "1"}
-values = lambda: {key: shell(f"settings get {key}").strip() for key in LEFT}
+values = lambda: {name: shell(f"settings get {name}").strip() for name in LEFT}
 zen = lambda: shell("settings get global zen_mode").strip()
 meant = values()
-for key, value in LEFT.items():
-    if key != "secure ui_night_mode":
-        shell(f"settings put {key} {value}")
+for name, value in LEFT.items():
+    if name != "secure ui_night_mode":
+        shell(f"settings put {name} {value}")
 shell("cmd uimode night yes; cmd notification set_dnd on")
+keyboards = lambda: sorted(shell("ime list -s").split())
+voices = keyboards()
+if len(voices) > 1:
+    shell(f"ime disable {voices[-1]}")
+    check("a keyboard or the voice typing is off", keyboards() == voices[:-1], (voices, keyboards()))
+else:
+    print("note  only one keyboard on this emulator", voices)
 time.sleep(3)
 changed = values()
-check("they are changed", sum(changed[key] != meant[key] for key in LEFT) >= 4 and zen() != "0", (meant, changed, zen()))
+check("they are changed", sum(changed[name] != meant[name] for name in LEFT) >= 4 and zen() != "0", (meant, changed, zen()))
 last = state().get("reset_time")
 hook("reset")
 check("the reset ran", until(lambda: state().get("reset_time") != last and reset_done(), 180), state())
 time.sleep(3)
-off = ("null", "0")  # Android writes both for a switch that is off
-wrong = {key: (meant[key], now) for key, now in values().items() if now != meant[key] and not (now in off and meant[key] in off) and not (key.endswith("font_scale") and now in ("1.0", "null") and meant[key] in ("1.0", "null"))}
+# What Android writes for the same thing: a switch that is off, the usual size, the light theme.
+SAME = ({"null", "0"}, {"null", "1.0"}, {"null", "1"})
+same = lambda name, a, b: a == b or {a, b} <= SAME[1 if name.endswith("font_scale") else 2 if name.endswith("night_mode") else 0]
+wrong = {name: (meant[name], now) for name, now in values().items() if not same(name, now, meant[name])}
 check("all of it is as before", not wrong, wrong)
+check("the keyboards too", keyboards() == voices, (voices, keyboards()))
 check("do not disturb has ended", until(lambda: zen() == "0", 10), zen())
 
 teacher.close()

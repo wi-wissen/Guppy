@@ -101,7 +101,12 @@ class FakeDevice : DeviceControl {
     override fun turnOnWifi() = call("wifi_on")
     override fun turnOnBluetooth() = call("bluetooth_on")
     val androidSettings = mutableMapOf<String, String?>()
-    override fun readSetting(key: String) = androidSettings[key]
+    /** Settings Android lets nobody read. */
+    val unreadable = mutableSetOf<String>()
+    override fun readSetting(key: String): String? {
+        if (key in unreadable) throw SecurityException("Settings key: <$key> is only readable to apps with targetSdkVersion lower than or equal to: 33")
+        return androidSettings[key]
+    }
     override fun writeSetting(key: String, value: String?) {
         call("setting $key")
         androidSettings[key] = value

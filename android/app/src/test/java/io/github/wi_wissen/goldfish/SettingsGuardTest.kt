@@ -101,6 +101,18 @@ class SettingsGuardTest {
     }
 
     @Test
+    fun `a setting that cannot be read is left alone, and all others are put back`() {
+        device.unreadable += "disabled_system_input_methods"
+        device.androidSettings += mapOf("screen_off_timeout" to "60000", "disabled_system_input_methods" to "voice")
+        guard.close()
+        device.androidSettings += mapOf("screen_off_timeout" to "1800000", "night_display_activated" to "1")
+        kept.restore()
+        assertEquals("60000", device.androidSettings["screen_off_timeout"])
+        assertEquals(null, device.androidSettings["night_display_activated"])
+        assertEquals("voice", device.androidSettings["disabled_system_input_methods"])
+    }
+
+    @Test
     fun `without the right of the cable only a part can be put back, and one refusal stops nothing`() {
         device.canSetAids = false
         device.androidSettings += mapOf("screen_off_timeout" to "60000", "enabled_input_methods" to "gboard:voice")

@@ -3,8 +3,8 @@ package io.github.wi_wissen.goldfish.admin
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AppOpsManager
-import android.app.NotificationManager
 import android.app.KeyguardManager
+import android.app.NotificationManager
 import android.app.UiModeManager
 import android.app.WallpaperManager
 import android.app.admin.DevicePolicyManager
@@ -37,6 +37,7 @@ import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import android.provider.Settings
 import android.util.Log
+import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
 import io.github.wi_wissen.goldfish.HomeActivity
 import io.github.wi_wissen.goldfish.apps.Opens
@@ -304,8 +305,13 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         },
     )
 
-    override fun readSetting(key: String): String? =
-        if (key in KeptSettings.SYSTEM) Settings.System.getString(context.contentResolver, key) else Settings.Secure.getString(context.contentResolver, key)
+    override fun readSetting(key: String): String? = when {
+        key in KeptSettings.SYSTEM -> Settings.System.getString(context.contentResolver, key)
+        // From Android 14 on no app may read the list itself, only write it. "disabled_system_input_methods" stays unknown there.
+        key == Settings.Secure.ENABLED_INPUT_METHODS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+            context.getSystemService(InputMethodManager::class.java).enabledInputMethodList.map { it.id }.sorted().joinToString(":").ifEmpty { null }
+        else -> Settings.Secure.getString(context.contentResolver, key)
+    }
 
     override fun writeSetting(key: String, value: String?) {
         if (key in KeptSettings.SYSTEM) Settings.System.putString(context.contentResolver, key, value) else Settings.Secure.putString(context.contentResolver, key, value)
