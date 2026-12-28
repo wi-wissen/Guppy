@@ -86,7 +86,7 @@ There is no shell in this setup, so the app takes the rights itself:
 
 | Right | How |
 | --- | --- |
-| `PROJECT_MEDIA`, `MANAGE_EXTERNAL_STORAGE`, `WRITE_SETTINGS` | The device owner sets these app-ops for itself with `AppOpsManager.setMode(String, …)`, reads them back, and does so again at every start and in the device test. Nothing but these three, only for its own package |
+| `PROJECT_MEDIA`, `MANAGE_EXTERNAL_STORAGE`, `WRITE_SETTINGS`, `SYSTEM_ALERT_WINDOW` | The device owner sets these app-ops for itself with `AppOpsManager.setMode(String, …)`, reads them back, and does so again at every start and in the device test. Nothing but these four, only for its own package |
 | accessibility service | A person: the app opens Android's list, there "Guppy: remote control", the switch, "Allow". The app comes back by itself. Required, see [Switches](#switches) |
 | access to notifications | A person: the app opens Android's page for it, there "Allow notification access" and "Allow". Required too |
 | `WRITE_SECURE_SETTINGS` | Not available: `setPermissionGrantState` refuses it. Guppy therefore cannot turn its accessibility service on again after somebody has turned it off |
@@ -96,8 +96,8 @@ Android 11 to 16; no list for 17 was found), and `AppOpsService` lets the device
 version may refuse it. Then the app opens Android's page for the access to all files and does not finish without it,
 because the reset could not delete downloads and photos. A missing `PROJECT_MEDIA` leaves one picture a second.
 
-Without the accessibility service the tablet cannot show "Fernansicht aktiv", so it sends no picture at all, and
-`control` is missing in `features` of the classroom protocol. From Android 15 on the same service leads pupils away
+Without the accessibility service Guppy shows "Fernansicht aktiv" itself and sends no picture while Android hides that
+note ([LOCK-TASK.md](LOCK-TASK.md)); `control` is missing in `features` of the classroom protocol. From Android 15 on the same service leads pupils away
 from Android's settings, because there the device owner cannot suspend them; without it only the restrictions hold.
 Google Play Protect blocks apps that are not on Google's
 list ([PLAY-PROTECT.md](PLAY-PROTECT.md)).
@@ -130,7 +130,7 @@ the finish and is set with it, as after every setup.
 
 - It installs the app only if `version_code` in the status is lower than its own, and never calls `dpm set-device-owner`. An app with
   another signature (a preview of another build) cannot be replaced: reset the tablet and scan the current QR code.
-- The checks for accounts and users stay. Rights, configuration, status and finish are the same. All rights come over USB, so no
+- Accounts and users are not looked at again: Guppy manages the tablet already. Rights, configuration, status and finish are the same. All rights come over USB, so no
   switch is left for a person.
 - If `status` does not answer, the tablet is set up already: the page says so and leaves it alone.
 

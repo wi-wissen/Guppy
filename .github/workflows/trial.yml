@@ -45,7 +45,7 @@ jobs:
       max-parallel: 6
       matrix:
         api: [30, 36]
-        screen: [rules, arrange, exam]
+        screen: [arrange, pupil, rules]
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk

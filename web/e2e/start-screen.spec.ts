@@ -253,7 +253,7 @@ test("the start screen of the installer goes into its file", async ({ page }) =>
 
 test("the QR code leaves a large start screen to the school server", async ({ page }) => {
   await page.route("**/apk/releases.json", (route) => route.fulfill({
-    json: { stable: { version: "1.0.0", file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) }, signer: "ab".repeat(32) },
+    json: { stable: { version: "1.0.0", code: 1, file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) }, signer: "ab".repeat(32) },
   }));
   const grid = Array.from({ length: 60 }, () => `org.x${crypto.randomUUID().replaceAll("-", "")}`);
   await page.goto("install/?qr");

@@ -49,6 +49,7 @@ class SiteTest(unittest.TestCase):
             for channel, entry in result.items():
                 self.assertEqual((site / f"apk/guppy-{channel}.apk").read_bytes(), (site / "apk" / entry["file"]).read_bytes())
                 self.assertEqual((site / "apk" / entry["file"]).stat().st_size, entry["size"])
+            self.codes = {channel: entry["code"] for channel, entry in result.items()}
             return {channel: entry["version"] for channel, entry in result.items()}
 
     def test_newest_of_each_channel(self):
@@ -57,6 +58,7 @@ class SiteTest(unittest.TestCase):
             self.release("v1.2.0-rc.2", True), self.release("v2.0.0", draft=True), self.release("v3.0.0", True),
             self.release("nightly"),
         ), {"stable": "1.1.0", "testing": "1.2.0-rc.2"})
+        self.assertEqual(self.codes, {"stable": 1010099, "testing": 1020002})
 
     def test_old_candidate_is_left_out(self):
         self.assertEqual(self.build(self.release("v1.0.0-rc.3", True), self.release("v1.0.0")), {"stable": "1.0.0"})
@@ -88,7 +90,7 @@ class SiteTest(unittest.TestCase):
             result = site_releases.build("o/r", root / "a", [], "https://example.org/", None, signer, root / "p")
             self.assertEqual(result, json.loads((root / "a/apk/releases.json").read_text()))
             self.assertEqual(result, {"signer": "cd" * 32, "preview": {
-                "version": "0.1.0-preview.7", "file": "guppy-0.1.0-preview.7.apk", "size": 3, "sha256": hashlib.sha256(b"apk").hexdigest()}})
+                "version": "0.1.0-preview.7", "code": 7, "file": "guppy-0.1.0-preview.7.apk", "size": 3, "sha256": hashlib.sha256(b"apk").hexdigest()}})
             self.assertEqual((root / "a/apk/guppy-0.1.0-preview.7.apk").read_bytes(), b"apk")
             self.assertEqual(list((root / "a/app").iterdir()), [])
             released = site_releases.build("o/r", root / "b", [self.release("v1.0.0")], "https://example.org/", lambda _, asset: self.files[asset], signer, root / "p")

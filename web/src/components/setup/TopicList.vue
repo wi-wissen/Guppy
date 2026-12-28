@@ -83,7 +83,7 @@ export default defineComponent({
     reset(topic: Topic): void {
       const bytes = this.bytes(topic);
       if (topic === "desktop") this.$emit("picture", null);
-      this.change(topic, topic === "apps" && this.readable(topic) ? writeApps({ whole: false, removed: [], own: [] }, bytes) : null);
+      this.change(topic, topic === "apps" && this.readable(topic) ? writeApps({ whole: false, removed: [], own: [], themed: false }, bytes) : null);
     },
     toggle(topic: Topic): void {
       this.open = this.open === topic ? null : topic;
