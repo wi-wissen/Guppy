@@ -116,9 +116,10 @@ archive("large.xapk", large, extra=(f"Android/obb/{LARGE}/main.7.{LARGE}.obb", b
 def extra_file():
     shell("logcat -c; am force-stop " + LARGE)
     shell(f"am start -n {LARGE}/.Main")
-    found = until(lambda: re.search(r"(found|missing) .*", shell("logcat -d -v raw -s Large:I")), 20)
+    answers = []
+    until(lambda: answers.extend(re.findall(r"(?:found|missing) .*", shell("logcat -d -v raw -s Large:I"))) or answers, 20)
     shell("input keyevent HOME")
-    return found and found[0]
+    return answers and answers[0].strip()
 
 
 def banned():
@@ -151,7 +152,8 @@ tap("Install")
 check("the large app is installed", sees("Close", seconds=60) and f"package:{LARGE}" in shell("pm list packages").split(), said())
 tap("Close")
 check("unknown sources are forbidden again", banned())
-check("the app finds its extra file", extra_file() == "found 5000000 7", (extra_file(), shell("logcat -d -s Guppy:W | tail -5")))
+seen = extra_file()
+check("the app finds its extra file", seen == "found 5000000 7", (seen, shell("logcat -d -s Guppy:W | tail -5")))
 splits = re.search(r"splits=\[(.*?)\]", shell(f"dumpsys package {NAME}"))
 check("with the parts for this tablet and no others", splits and {it.strip().split(":")[0] for it in splits[1].split(",")} == {"base", "config.x86_64", "config.de", "config.xhdpi"}, splits and splits[0])
 shell(f"am start -n {NAME}/.Main")
@@ -160,7 +162,8 @@ hook("reset")
 time.sleep(3)
 check("a reset", until(reset_done, 180), state())
 check("keeps the apps, although no list names them", {f"package:{NAME}", f"package:{LARGE}"} <= set(shell("pm list packages").split()))
-check("with the extra file", extra_file() == "found 5000000 7", extra_file())
+seen = extra_file()
+check("with the extra file", seen == "found 5000000 7", seen)
 crash = shell("logcat -d -b crash -v brief")
 check("the app has not crashed", "wi_wissen" not in crash, crash[-800:])
 end()
