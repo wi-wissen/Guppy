@@ -204,6 +204,16 @@ class ArrangeTest {
     }
 
     @Test
+    fun `after a drop all apps still come up`() {
+        show()
+        drag(place("Wikipedia").icon, place("Mathe").icon, 300)
+        assertTrue(now != begun)
+        finger { swipe(Offset(640f, 533f), Offset(640f, 133f), 250) }
+        compose.waitForIdle()
+        assertTrue("all apps are open", arranger.allAppsOpen())
+    }
+
+    @Test
     fun `to the next page at the edge, and to a new one beyond the last`() {
         show()
         val from = place("Kiwix").icon
