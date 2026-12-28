@@ -112,6 +112,7 @@ const en = {
       "app-fossify": { alt: "The gallery of Fossify with pictures of fish, water lilies and landscapes.", caption: "Camera, gallery, notes, PDF, music, calculator, clock and calendar." },
       "app-localsend": { alt: "LocalSend waits for files on the page “Empfangen” (receive); the tablet has a made-up name for it.", caption: "Sends files to devices nearby." },
       "app-tooncraft": { alt: "ToonCraft with a drawn goldfish between water plants, below it the single frames of the film on a timeline.", caption: "Draw animated films frame by frame." },
+      "app-procraft": { alt: "ProCraft with a painted goldfish between water plants, at the top brush, smudge, eraser and layers.", caption: "Paint and draw with layers." },
     },
     resetTitle: "What a restart does",
     resetLead: "Everybody shares one guest account. It is emptied after signing out, at every start and on every new day, or in between with “Reset” on the start screen.",

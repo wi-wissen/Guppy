@@ -56,6 +56,7 @@ const de: Texts = {
       "app-fossify": { alt: "Die Galerie von Fossify mit Bildern von Fischen, Seerosen und Landschaften.", caption: "Kamera, Galerie, Notizen, PDF, Musik, Rechner, Uhr und Kalender." },
       "app-localsend": { alt: "LocalSend wartet auf der Seite „Empfangen“ auf Dateien, das Tablet hat dafür einen Fantasienamen.", caption: "Schickt Dateien an Geräte in der Nähe." },
       "app-tooncraft": { alt: "ToonCraft mit einem gezeichneten Goldfisch zwischen Wasserpflanzen, darunter die einzelnen Bilder des Trickfilms auf einer Zeitleiste.", caption: "Trickfilme Bild für Bild zeichnen." },
+      "app-procraft": { alt: "ProCraft mit einem gemalten Goldfisch zwischen Wasserpflanzen, oben Pinsel, Wischfinger, Radierer und Ebenen.", caption: "Malen und zeichnen mit Ebenen." },
     },
     resetTitle: "Was ein Neustart macht",
     resetLead: "Alle teilen sich ein Gastkonto. Es wird nach dem Abmelden, bei jedem Start und an jedem neuen Tag geleert, zwischendurch auch mit „Zurücksetzen“ auf dem Startbildschirm.",

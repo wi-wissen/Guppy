@@ -30,11 +30,11 @@ export default defineComponent({
     enlarge(name: HomePicture): void {
       (this.$refs.lightbox as InstanceType<typeof LightBox>).open(name);
     },
-    /** Wide pictures stand two in a row, the others three: 3 + 2, or 2 + 2. */
-    isWideApp: (index: number): boolean => HOME_PICTURES.apps.length === 4 || (HOME_PICTURES.apps.length === 5 && index > 2),
+    /** Three in a row, and the last two wider ones below them. */
+    isWideApp: (index: number): boolean => index > 2,
     /** On a phone they stand in pairs, and the last one alone is as wide as the page. */
     isAloneApp: (index: number): boolean => index === HOME_PICTURES.apps.length - 1 && index % 2 === 0,
-    appName: (name: string): string => ({ "app-brave": "Brave", "app-fossify": "Fossify", "app-localsend": "LocalSend", "app-tooncraft": "ToonCraft" })[name]!,
+    appName: (name: string): string => ({ "app-brave": "Brave", "app-fossify": "Fossify", "app-localsend": "LocalSend", "app-tooncraft": "ToonCraft", "app-procraft": "ProCraft" })[name]!,
   },
 });
 </script>
