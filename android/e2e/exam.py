@@ -240,6 +240,7 @@ if check("this Android has a camera app", camera):
     check("the app can take a picture", until(lambda: camera.group(1) in front(), 15), front())
     time.sleep(5)
     check("and the camera stays", camera.group(1) in front(), front())
+    print("\n".join("LOG " + it[:330] for it in shell("logcat -b all -d -v time | grep -E 'START u0|Guppy|goldfish.*(reset|Reset)|wm_(resume|pause|finish|destroy|new_intent|set_resumed|on_resume|on_top)|am_(crash|kill|proc_died|anr)|FATAL|lock_task|LockTask' | tail -70").splitlines()), flush=True)
     shot("exam-camera")
     ask("image")
     check("but still no pictures from the tablet", not elsewhere(), front())
