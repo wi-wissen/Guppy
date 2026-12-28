@@ -151,6 +151,8 @@ public data class AndroidConfig(
     val webApps: List<WebApp> = emptyList(),
     /** Null: Guppy arranges the start screen itself. */
     val home: HomeLayout? = null,
+    /** App icons as drawings in the colour of the theme, as long as nobody chooses otherwise on the tablet. */
+    val themedIcons: Boolean = false,
     /** What a teacher can limit the tablets to. */
     val appSets: List<AppSet> = emptyList(),
     /** The file has the key "apps", perhaps with an empty list. Without it the standard list of Guppy holds. */

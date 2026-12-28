@@ -83,7 +83,7 @@ class E2eReceiver : BroadcastReceiver() {
             "home" -> { // a folder with this app and nothing else, or without an app the start screen as before
                 val app = intent.getStringExtra("package")
                 val folder = JSONObject().put("folder", "E2E").put("items", JSONArray(listOf(app)))
-                val content = JSONObject().put("version", 1).put("kiosk", JSONObject().put("enabled", false).put("packages", JSONArray(listOfNotNull(app))))
+                val content = JSONObject().put("version", 1).put("apps", JSONArray()).put("kiosk", JSONObject().put("enabled", false).put("packages", JSONArray(listOfNotNull(app))))
                 if (app != null) content.put("home", JSONObject().put("pages", JSONArray(listOf(JSONArray(listOf(folder))))).put("all_apps", false))
                 graph.config.take(mapOf(ConfigFile.ANDROID to content.toString().toByteArray()), null, null)
                 graph.applySettings()

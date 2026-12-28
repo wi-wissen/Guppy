@@ -118,6 +118,31 @@ Nothing has been tested on a real tablet yet.
   finished tablet sets up the next ones over Wi-Fi, without ADB.
 - 2026-12-28: Until the maintainer's signing key exists the website offers a preview app with a throw-away key. The permanent key has to come
   before the first real use, and preview tablets are reset then.
+- 2026-12-28: Several users on one tablet are allowed, as in Goldfish OS; this replaces "No local users beside Guppy's". "Schule" is
+  the standard user, without a password and emptied; an admin adds others. With more than one the tablet asks at the start who signs in.
+  A trial decides between Android users and accounts of our own (A).
+- 2026-12-28: Looking at a pupil's screen must work without the accessibility service, the most important function for the maintainer.
+  Shown with a small owner app on Android 11 and 16, also after a restart; while Android hides the note "Fernansicht aktiv", no picture
+  goes out (F). The service stays for remote control and for the picture of a monitor.
+- 2026-12-28: Exactly one allowed app or website opens by itself, whoever chose it. Twins of the standard apps are hidden only at the
+  next reset, never while somebody uses the tablet; an app the school names itself is never hidden.
+- 2026-12-28: The start screen gets one card with person, device, sign-in and "Melden" instead of date and fish head (phone: full width;
+  tablet: drafts). Single-colour icons can be preset with `themed_icons` (#145).
+- 2026-12-28: Fossify's music player and keyboard are to join the standard list. The keyboard needs a small patch: it starts in English.
+  The music player did not play files opened from "Downloads" in the emulator; the maintainer tries it on a device.
+- 2026-12-28: No mirror services (Aptoide, Aurora, APKPure). Apps come from F-Droid, a fixed address of the publisher, the school server
+  or as a website. Google's own way (Android Management API) is a possible later stage: only for providers with customers, and Google's
+  app would manage the tablet instead of Guppy.
+- 2026-12-28: First full run of the sum (52191152126): about a dozen causes, repairs in #136, #142 and F's pull request. Most serious and open: on
+  Android 11 nothing written to a network drive arrived, without a message.
+- 2026-12-28: No permanent lock task. Guppy is the launcher and does not show Android's settings; bar, notifications and quick settings are
+  Android's own. Lock task only for the lock page, "only certain apps" and exams. Guppy closes the ways that lead past the launcher into
+  Android's settings; a small gap that is left is reported (F).
+- 2026-12-28: The launcher behaves like native Android. "All apps" always lists all apps, a new app appears there by itself. On the start
+  screen stands only what somebody put there. The switch `all_apps` goes out; limiting apps is done with "only certain apps".
+- 2026-12-28: "Show on projector" may open Android's settings on Android 11 to 14 for at most five minutes, only while a teacher is signed in.
+- 2026-12-28: With a publisher's permission a school brings the file itself: APK, APKS, XAPK and APKM, by the school server or on one
+  tablet (E, planned).
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
