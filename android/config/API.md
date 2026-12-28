@@ -163,7 +163,7 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | Key | Rule |
 | --- | --- |
 | `apps[].package` | Android application ID, at most 223 characters, not twice, not Guppy itself |
-| `apps[].source` | `"fdroid"`, `"server"` (the school server; needs `server.json`) or an `https://` address without user name and `#` |
+| `apps[].source` | `"fdroid"`, `"server"` (uploaded to the school server as APK, APKS, XAPK or APKM; needs `server.json`) or an `https://` address without user name and `#` |
 | `apps[].signer` | SHA-256 of the signing certificate, 64 hex digits, with or without colons. Required unless the source is `fdroid` |
 | `apps[].settings` | Optional: Android's managed settings for this app, name to value. `true`, `false`, a whole number (32 bits), a text (at most 10,000 characters) or a list of texts (at most 1,000). At most 100 settings, names of 1 to 200 characters. Not for parts of Android (`com.android.…` other than Chrome). An app ignores names it does not know. No place for passwords; messages and logs name a setting, never its value |
 | `apps[].notifications` | `true`: pupils see the notifications of this app, and hear them. `false` (default): from Android 13 on the app may not notify at all, below it does so unseen and unheard. That also silences alarms of its own, so allow an app that has some; the clock of the tablet always keeps its alarm and timer. Teacher tablets keep Android's own notifications |

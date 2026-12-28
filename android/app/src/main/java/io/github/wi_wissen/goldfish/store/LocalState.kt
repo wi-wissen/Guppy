@@ -92,6 +92,11 @@ class LocalState(context: Context) {
         get() = prefs.getBoolean("first_reset_due", false)
         set(value) = prefs.edit(commit = true) { putBoolean("first_reset_due", value) }
 
+    /** Apps an admin has installed from a file. No list names them, and a reset must not remove them. */
+    var handInstalled: Set<String>
+        get() = prefs.getStringSet("hand_installed", null).orEmpty().toSet()
+        set(value) = prefs.edit(commit = true) { putStringSet("hand_installed", value) }
+
     /** The boot and the `elapsedRealtime` at which the session began, see NewDay. */
     var sessionBegan: Pair<Int, Long>?
         get() = prefs.getInt("session_boot", -1).takeIf { it >= 0 }?.let { it to prefs.getLong("session_began", 0) }
