@@ -46,6 +46,7 @@ CASES = r"""
           return "posted " + n;
         case "wifi": return "asked " + c.getSystemService(android.net.wifi.WifiManager.class).setWifiEnabled(n == 1);
         case "blue": android.bluetooth.BluetoothAdapter blue = c.getSystemService(android.bluetooth.BluetoothManager.class).getAdapter(); return "asked " + (n == 1 ? blue.enable() : blue.disable());
+        case "data": c.getSystemService(android.telephony.TelephonyManager.class).setDataEnabled(n == 1); return "asked";
         case "tiles": return "" + android.provider.Settings.Secure.putString(c.getContentResolver(), "sysui_qs_tiles", arg);
         case "hide": return "hidden asked " + d.setApplicationHidden(a, arg, n == 1) + ", is " + d.isApplicationHidden(a, arg);
         case "own": Object ops = c.getSystemService(AppOpsManager.class); for (String o : arg.split(",")) AppOpsManager.class.getMethod("setMode", String.class, int.class, String.class, int.class).invoke(ops, o, android.os.Process.myUid(), c.getPackageName(), n);
