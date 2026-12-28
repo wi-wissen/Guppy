@@ -89,12 +89,13 @@ def write(path, text):
 
 def app_writes(path, text, mode="wt"):
     """An app as any other saves a file somebody has chosen in the file dialog. What it says about it."""
-    shell("logcat -c")
+    count = "logcat -d -v raw -s Writer:I | grep -cE '^(saved|read|refused)'"  # "logcat -c" does not always empty it
+    before = int(shell(count) or 0)
     granted = hook("grant", f"--es package {WRITER} --es uri '{document(path)}'")
     shell(f"am start -n {WRITER}/.Main -d '{document(path)}' --es mode {mode} --es text '{text}'")
-    said = []
-    until(lambda: said.append(shell("logcat -d -v raw -s Writer:I | grep -E '^(saved|read|refused)'").strip()) or said[-1])
-    return said[-1] or f"nothing, {granted}"
+    if not until(lambda: int(shell(count) or 0) > before):
+        return f"nothing, {granted}"
+    return shell("logcat -d -v raw -s Writer:I | grep -E '^(saved|read|refused)' | tail -1").strip()
 
 
 def document(path):
