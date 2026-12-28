@@ -2,12 +2,24 @@ package io.github.wi_wissen.goldfish
 
 import io.github.wi_wissen.goldfish.admin.StuckApp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StuckAppTest {
     private var now = 100_000L
     private val stuck = StuckApp { now }
+
+    @Test
+    fun `the old page may come up once more while the app starts anew`() {
+        assertFalse(stuck.isStartingAnew)
+        stuck.onStartedAnew()
+        now += 300 // measured in the emulator
+        assertTrue(stuck.isStartingAnew)
+        now += StuckApp.CLOSING_MS
+        assertFalse("a page that is there now came later", stuck.isStartingAnew)
+    }
 
     @Test
     fun `starts an app anew only if the settings came with it`() {

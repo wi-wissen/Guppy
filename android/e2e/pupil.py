@@ -146,7 +146,7 @@ def opens_again(how, waits):
         tap("Opener")
     check("and it opens again there", comes_back(), (in_front(), said()))
     hook("kiosk_end")
-    shell("input keyevent HOME")
+    shell(f"am force-stop {OPENER}; input keyevent HOME")  # its notification goes with it
     time.sleep(3)
 
 

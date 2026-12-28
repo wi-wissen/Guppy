@@ -275,7 +275,7 @@ class AppGraph(
     private fun isSettingsPage(app: String, page: String) =
         if (app == catalog.settingsPackage()) !projectorPage.belongs(page) && AdminNotice().judge(page) == AdminNotice.Page.SETTINGS else systemPages.isSetting(app, page)
 
-    private val stuckApp = StuckApp()
+    val stuckApp = StuckApp()
 
     /** After every time Guppy has led away from the settings. */
     fun onLedAway() {
@@ -285,6 +285,7 @@ class AppGraph(
             val screen = kiosk.screen.value
             if (screen.held || screen.covered || reset.status.value !is ResetState.Idle) return@launch
             Log.i(TAG, "a page of the settings lay in the window of an app, it starts anew")
+            stuckApp.onStartedAnew()
             catalog.open(app, anew = true)
         }
     }
@@ -292,6 +293,7 @@ class AppGraph(
     private var toldAt = 0L
 
     private fun sendAway() {
+        if (stuckApp.isStartingAnew) return // it is called again if the page stays
         focusHome()
         onLedAway()
         val now = SystemClock.elapsedRealtime()
