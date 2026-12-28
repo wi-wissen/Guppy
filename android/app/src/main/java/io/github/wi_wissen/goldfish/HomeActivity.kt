@@ -149,7 +149,10 @@ class HomeActivity : ComponentActivity() {
                         rule = graph.kiosk.screen.first { !it.covered && !it.held }
                         delay(300) // lock task mode ends first
                     } while (graph.kiosk.screen.value != rule)
-                    if (graph.files.services.isEmpty() || rule.pinned) {
+                    // Shortly after a start only a touch ends the offer. Whoever has signed in without one is not asked again:
+                    // the sign-in would come over whatever they have opened meanwhile.
+                    val isSignedIn = graph.files.session.value != null || graph.server.teacherPass.value != null
+                    if (graph.files.services.isEmpty() || rule.pinned || isSignedIn) {
                         graph.newSession.value = false
                     } else {
                         // The page itself says when somebody has seen it: shortly after the start Android may open
