@@ -36,8 +36,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 class GuppyAccessibilityService : AccessibilityService() {
     val injector = InputInjector(this)
-    val topStrip = TopStrip(this)
     private var overlay: ClassroomOverlay? = null
+    val topStrip = TopStrip(this) { overlay?.raiseNote() }
     private val settingsPackage by lazy { graph.catalog.settingsPackage() }
     private val notice = AdminNotice()
 

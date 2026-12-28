@@ -45,7 +45,9 @@
       "name": "icons as they are",
       "file": ".guppy.json",
       "text": "{\"version\": 1, \"themed_icons\": false}",
-      "look": {}
+      "look": {
+        "themed_icons": false
+      }
     },
     {
       "name": "icons in the colour",

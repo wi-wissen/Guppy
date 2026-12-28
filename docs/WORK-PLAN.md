@@ -16,6 +16,8 @@ tested digitally; the real tablet comes at the end.
   `docs/screenshots/<area>/` for the maintainer's status page.
 - Never claim something works on a real tablet. List what only a real one can show in the pull request.
 - Look into `goldfish-os` for names, colours, texts, formats and behaviour at any time.
+- A wish of the maintainer is built completely. If a part cannot be done, build nothing half and decide nothing for the maintainer: report what is
+  missing, on which Android version, what people notice, and the ways there are. The maintainer decides. A question is a question, not an order.
 
 ## Tracks
 
