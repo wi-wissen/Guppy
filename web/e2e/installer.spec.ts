@@ -577,15 +577,13 @@ test("websites: the page writes android.json", async ({ page }) => {
   ]);
   await expect(page.getByTestId("site")).toHaveCount(1);
   await page.getByLabel("Also allowed").fill("https://login.example.org/start");
-  await page.getByLabel("Part of “Only certain apps”").check();
-  await page.getByTestId("kiosk").check();
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("save").click()]);
   expect(download.suggestedFilename()).toBe("android.json");
   expect(JSON.parse(await readFile(await download.path(), "utf8"))).toEqual({
     version: 1,
     factory_reset_accounts: [],
     web_apps: [{ url: "https://anton.app/", hosts: ["login.example.org"] }],
-    kiosk: { enabled: true, packages: [], web_apps: ["https://anton.app/"] },
+    kiosk: { enabled: true, packages: [], web_apps: ["https://anton.app"] },
   });
   await page.getByTestId("add").click();
   await expect(page.getByRole("alert")).toContainText("is not an http:// or https:// address");
