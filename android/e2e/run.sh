@@ -419,7 +419,7 @@ fi
 speed "${speeds:-0}"; sh_ input keyevent HOME; sleep 1
 hasnot "nothing of Guppy lies over Android's bar" "$(sh_ dumpsys window windows)" 'Window #[0-9]+ .*Guppy top'
 crash; check "the start screen comes back after a crash" until_ 60 again
-sh_ am start -n $APP/.SettingsActivity >/dev/null; sleep 3; shot 03-controls
+sh_ am start -n $APP/.SettingsActivity --es section CONTROLS >/dev/null; sleep 3; shot 03-controls
 before=$(sh_ settings get system screen_brightness)
 check "a pupil may change the brightness" until_ 15 tap_desc 'Helligkeit|Brightness'
 sleep 1; hasnot "and it changes" "$(sh_ settings get system screen_brightness)" "^$before\$"
