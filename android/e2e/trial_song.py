@@ -16,7 +16,9 @@ def picture(name):
     shell(f"screencap -p /sdcard/{name}.png")
     adb("pull", f"/sdcard/{name}.png", str(folder / f"{name}.png"))
     subprocess.run(["cwebp", "-quiet", "-q", "40", "-resize", "960", "0", str(folder / f"{name}.png"), "-o", str(folder / f"{name}.webp")])
-    print(f"IMG {name} {base64.b64encode((folder / f'{name}.webp').read_bytes()).decode()}", flush=True)
+    data = base64.b64encode((folder / f"{name}.webp").read_bytes()).decode()
+    for part in range(0, len(data), 8000):
+        print(f"IMG {name} {part // 8000} {data[part:part + 8000]}", flush=True)
 
 
 set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"},
