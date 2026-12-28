@@ -291,7 +291,7 @@ if check("the note stands in the bar", note, windows()):
 check("a touch on it opens notifications and quick settings", sees("Brightness"), said())
 shot("pupil-2-signs")
 tap("Raise a sign")
-tap("Question")
+tap("Thumbs up")
 if check("and a sign there reaches the teacher", until(lambda: teacher.state.get("sign"), 10), teacher.state):
     print(f"      {teacher.state['sign']}")
     teacher.send(cmd="clear-sign")

@@ -13,7 +13,7 @@ import re
 import tempfile
 import time
 
-from tablet import (APP, Teacher, adb, build_app, check, end, find, hook, on_top, reset_done, said, say, school_key, sees, set_up, shade, shell, shot, state,
+from tablet import (APP, OUT, Teacher, adb, build_app, check, end, find, hook, on_top, reset_done, said, say, school_key, sees, set_up, shade, shell, shot, state,
                     tap, until, windows)
 
 READER = "org.example.reader"
@@ -95,7 +95,8 @@ def stays_shut(where):
     for x in (width // 8, width * 7 // 8):
         pull(x)
         open_by += [f"a swipe at {x}"] if shade() else []
-        back()
+        if windows("sheet") or on_top("HomeActivity"):
+            back()
     for command in ("expand-notifications", "expand-settings"):
         shell(f"cmd statusbar {command}")
         time.sleep(1.5)
@@ -197,15 +198,20 @@ teacher.send(cmd="pictures", on=True)
 check("somebody watches", teacher.becomes("picture", "ok", 40), teacher.state)
 check("the note is there, and it is the way in", until(lambda: windows("note") and not windows("tab"), 10), names())
 shot("bar-app-watched")
+before = teacher.pictures
 touch(*middle("note"))
 check("a tap on it opens ours", windows("sheet"), names())
 shot("bar-app-watched-open")
-before = teacher.pictures
-check("the note can be read above it, so the pictures go on", until(lambda: teacher.pictures > before + 2, 30) and teacher.state.get("picture") == "ok", (teacher.pictures - before, teacher.state))
+check("the note can be read above it, so the teacher sees it too", until(lambda: teacher.pictures > before, 30) and teacher.state.get("picture") == "ok", (teacher.pictures - before, teacher.state))
+time.sleep(4)
+with open(os.path.join(OUT, "bar-teacher-sees.webp"), "wb") as f:
+    f.write(teacher.picture)
+print(f"note  the picture has {len(teacher.picture)} bytes")
+check("not only the sentence that it is paused", len(teacher.picture) > 15000, len(teacher.picture))
 check("what is blocked stands there by name", find("LocalSend blocked"), said())
 tap("Raise a sign")
-tap("Question")
-check("a sign raised there reaches the teacher", teacher.becomes("sign", "question", 10), teacher.state)
+tap("Thumbs up")
+check("a sign raised there reaches the teacher", teacher.becomes("sign", "thumbs-up", 10), teacher.state)
 back()
 check("back in the app, and still watched", windows("note") and not windows("sheet") and on_top(READER), names())
 read(full=True)

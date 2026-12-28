@@ -273,7 +273,9 @@ class TopPanel(private val context: Context, private val graph: AppGraph, privat
         val open by shown.collectAsState()
         val watched by remember { watched() }.collectAsState(true)
         val actions = remember { actions() }
-        val top = with(LocalDensity.current) { ComposeInsets.safeDrawing.getTop(this).toDp() } + if (watched) NOTE_HEIGHT else 0.dp
+        // Android 16 tells windows of the service nothing about its bar.
+        val known = remember { bar.value?.height ?: 0 }
+        val top = with(LocalDensity.current) { maxOf(known, ComposeInsets.safeDrawing.getTop(this)).toDp() } + if (watched) NOTE_HEIGHT else 0.dp
         TopSheet(open, sides, panelState(graph), actions, ::close, top) { PanelNotices(graph, ::close) }
         LaunchedEffect(open) {
             if (open) return@LaunchedEffect
