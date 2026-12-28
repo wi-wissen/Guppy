@@ -84,7 +84,7 @@ def goes_on(when):
     global process
     now = shell(f"pidof {APP}")
     check(f"{when}: nothing has crashed", "wi_wissen" not in shell("logcat -d -b crash -v brief"), shell("logcat -d -b crash -v brief | tail -40"))
-    check(f"{when}: Guppy goes on at home", process in now.split(), (process, now, shell(f"dumpsys activity exit-info --user 0 {APP} | head -30")))
+    check(f"{when}: Guppy goes on at home", process in now.split(), (process, now, shell(f"logcat -d -b events -v time | grep -E 'am_(kill|proc_died|crash|anr|low_memory)' | grep {APP} | tail -5; logcat -d -v time | grep -E '(Killing|died|Force stopping|LMK|lowmemorykiller).*({APP}|lowmem)' | tail -8")))
     process = home()
 
 
