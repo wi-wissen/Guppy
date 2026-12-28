@@ -8,6 +8,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
+import java.net.MalformedURLException
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.coroutineContext
@@ -25,6 +26,9 @@ interface Downloads {
 
     /** The last [count] bytes with their start position, or null if the server cannot do that. */
     suspend fun range(url: String, from: Long?, count: Int): Part?
+
+    /** Where [url] leads to, without going there and always from the publisher himself. Null if it leads nowhere else. */
+    suspend fun redirect(url: String): String?
 
     class Part(val start: Long, val total: Long, val bytes: ByteArray)
 }
@@ -61,6 +65,25 @@ class HttpDownloads(private val connectMs: Int = 15_000, private val readMs: Int
         }
     }
 
+    override suspend fun redirect(url: String): String? = withContext(Dispatchers.IO) {
+        open(url, {
+            requestMethod = "HEAD"
+            instanceFollowRedirects = false
+        }) { connection ->
+            when (connection.responseCode) {
+                HttpURLConnection.HTTP_OK -> null
+                in REDIRECTS -> connection.getHeaderField("Location")?.let {
+                    try {
+                        URL(connection.url, it).toString()
+                    } catch (_: MalformedURLException) {
+                        null
+                    }
+                }
+                else -> throw HttpStatusException(connection.responseCode)
+            }
+        }
+    }
+
     private inline fun <T> open(
         url: String,
         prepare: HttpURLConnection.() -> Unit = {},
@@ -89,6 +112,7 @@ class HttpDownloads(private val connectMs: Int = 15_000, private val readMs: Int
     internal companion object {
         const val MAX_TEXT = 4 * 1024 * 1024
         const val MAX_FILE = 1024L * 1024 * 1024
+        private val REDIRECTS = setOf(301, 302, 303, 307, 308)
         private val CONTENT_RANGE = Regex("bytes (\\d{1,18})-\\d+/(\\d{1,18})")
 
         fun rangeOf(from: Long?, count: Int): String = if (from == null) "bytes=-$count" else "bytes=$from-${from + count - 1}"

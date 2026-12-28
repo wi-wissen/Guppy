@@ -131,7 +131,8 @@ data class AndroidApp(val packageName: String, val source: AppSource, val signer
                       val settings: Map<String, Any> = emptyMap(),   // Boolean, Int, String or List<String>
                       val notifications: Boolean = false)
 //   signer: 64 lower-case hex digits without colons; null only for FDroid
-sealed interface AppSource { data object FDroid; data object SchoolServer; data class Https(val url: String) }
+sealed interface AppSource { data object FDroid; data object SchoolServer; data class Https(val url: String)
+                             data class GitHubRelease(val repository: String, val file: String) }   // never from a file
 data class Kiosk(val enabled: Boolean, val packages: List<String>, val webApps: List<String>)
 data class WebApp(val url: String, val name: String?, val hosts: List<String>, val open: OpenIn?)
 enum class OpenIn { WINDOW, BROWSER }
