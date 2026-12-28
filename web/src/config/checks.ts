@@ -574,7 +574,7 @@ function checkRemoved(c: Checker, removed: Json[]): void {
 }
 
 function checkAndroid(c: Checker, obj: JsonObject): void {
-  c.keys([], obj, ["version", "apps", "add", "remove", "kiosk", "factory_reset_accounts", "web_apps", "home", "app_sets"]);
+  c.keys([], obj, ["version", "apps", "add", "remove", "kiosk", "factory_reset_accounts", "web_apps", "home", "app_sets", "themed_icons"]);
   for (const key of ["apps", "add"]) {
     const names = new Set<string>();
     const apps = obj.has(key) ? c.list([key], obj.get(key)) : null;
@@ -611,6 +611,7 @@ function checkAndroid(c: Checker, obj: JsonObject): void {
   if (home) checkHome(c, home);
   const sets = obj.has("app_sets") ? c.list(["app_sets"], obj.get("app_sets")) : null;
   if (sets) checkAppSets(c, sets);
+  c.flag([], obj, "themed_icons");
 }
 
 const CHECKS: Record<ConfigFileName, (c: Checker, obj: JsonObject) => void> = {
