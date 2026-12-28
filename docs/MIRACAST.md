@@ -12,7 +12,7 @@ A finding of 27 December 2026. Built since, **but never tried with a projector**
 ## Result
 
 1. **It depends on the tablet, not on Guppy.** Android has Miracast built in but switched off; each maker decides **[C]**. An app cannot add it: connecting needs a right only the system has (`CONFIGURE_WIFI_DISPLAY`) **[C]**.
-2. **Teacher tablets: a tile "Auf Beamer zeigen"** in Guppy's own quick settings (track D). It opens the maker's page and is shown only where the tablet can do it. Android has no way for an app to open the bare choice
+2. **Teacher tablets: "Auf Beamer zeigen"** in "Alle Apps". It opens the maker's page and is shown only where the tablet can do it. Android has no way for an app to open the bare choice
    of projectors; Samsung perhaps does.
 3. **Pupils' tablets: no.** The teacher watches the pupil's screen in full on the teacher's tablet, and that one is on the projector. This needs no new right and no uninvited picture can appear.
 4. **The reset has to end the mirroring.** Teachers share tablets, and otherwise the next person is on the projector. The name of a projector stays behind, see below.
@@ -103,7 +103,7 @@ What this means:
 
 ## Proposal
 
-**Whoever is a teacher**, on a teacher's tablet or signed in on a pupils' one: a tile "Auf Beamer zeigen" in Guppy's quick settings. While it is connected the tile is lit and ends the mirroring with one touch. Before connecting, a short page of our own:
+**Whoever is a teacher**, on a teacher's tablet or signed in on a pupils' one: "Auf Beamer zeigen" in "Alle Apps". While it is connected, the same entry leads to "Trennen". Before connecting, a short page of our own:
 
 - "Alles auf diesem Bildschirm ist dann für die Klasse zu sehen, auch die Übersicht mit den Bildschirmen der Schüler und Benachrichtigungen."
 - "Weiter" opens the choice of the projector.
@@ -152,7 +152,7 @@ The emulator has no Wi-Fi Direct. With one Samsung tablet and one projector, abo
 ## What is built
 
 - `projector/Projector.kt`: whether the tablet offers it, which page opens, the name of the connected projector, and disconnecting.
-- The tile in Guppy's quick settings, for whoever has a teacher's rights (`graph.rights.teacher`). With a projector it is lit, names it and leads to "Trennen".
+- The entry in "Alle Apps", for whoever has a teacher's rights (`graph.rights.teacher`). With a projector it leads to "Trennen".
 - A page before it that says what the class will see, and that ends the connection while there is one.
 - "Bildschirm zeigen" asks first and names the projector it ends. That any recording ends it is read in Android's code, not seen.
 - The pictures of pupils are covered on every second display, by cable too, and while "Bildschirm zeigen" puts the page on the tablets of the class, until "Trotzdem zeigen". Names, seats and signs stay visible: without them nobody can lead the class at the projector.

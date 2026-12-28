@@ -247,15 +247,18 @@ accessible() { [ "$(field "$(state)" accessibility)" = True ]; }
 kiosk_on() { [ "$(field "$(state)" lock_task)" = 1 ]; }
 kiosk_off() { [ "$(field "$(state)" lock_task)" = 0 ]; }
 
-# no_shade <check>: whether notifications or quick settings open, by a swipe or by any other way
+# shade <check>: Android's own notifications and quick settings open, by a swipe and by any other way
 shade_open() { sh_ dumpsys window | grep mCurrentFocus | grep -q NotificationShade; }
-no_shade() {
-    local open=
-    sh_ input swipe 1900 3 1900 1300 250; sleep 1; shade_open && open=swipe
-    sh_ cmd statusbar expand-notifications; sleep 1; shade_open && open="$open notifications"
-    sh_ cmd statusbar expand-settings; sleep 1; shade_open && open="$open settings"
+shade() {
+    local shut=
+    # As slow as a finger, see swipe_up. The second one only tells what kind of failure it is.
+    local bar; bar=$(sh_ dumpsys window | grep -E 'mCurrentFocus|type=statusBars|ITYPE_STATUS_BAR|StatusBar.*isVisible' | cut -c1-200 | sort -u | head -12)
+    sh_ input swipe 1900 3 1900 1300 900
+    until_ 8 shade_open || { echo "      before: $bar"; echo "      after: $(sh_ dumpsys window | grep mCurrentFocus)"; shut=swipe; sh_ input swipe 1900 3 1900 1300 900; sleep 2; shade_open && shut="the first swipe, but the second"; }
     sh_ cmd statusbar collapse; sleep 1
-    if [ -z "$open" ]; then ok "$1"; else bad "$1" "opened by: $open"; fi
+    sh_ cmd statusbar expand-notifications; until_ 8 shade_open || shut="$shut notifications"; sh_ cmd statusbar collapse; sleep 1
+    sh_ cmd statusbar expand-settings; until_ 8 shade_open || shut="$shut settings"; sh_ cmd statusbar collapse; sleep 1
+    if [ -z "$shut" ]; then ok "$1"; else bad "$1" "not by: $shut"; fi
 }
 
 # with_python <script> [arguments...]: runs a script that prints the same lines, and counts them
@@ -340,9 +343,9 @@ camera() { sh_ "dumpsys package $APP | grep 'android.permission.CAMERA: granted'
 granted() { [[ $(camera) == *granted=true* ]]; }
 until_ 10 granted; has "and the answer counts" "$(camera)" 'granted=true'
 sh_ input keyevent HOME; sleep 1
-no_shade "the quick settings stay closed on the start screen"
+shade "Android's own notifications and quick settings open on the start screen"
 sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null; until_ 20 on_top "$VICTIM"
-no_shade "and in an app"
+shade "and in an app"
 sh_ input keyevent HOME; sleep 1
 
 say "The page for the choice of a projector is only for teachers"
@@ -353,20 +356,12 @@ sh_ am start -a android.settings.CAST_SETTINGS >/dev/null 2>&1; sleep 1
 check "nor does it open in another way" until_ 10 led_back
 sleep 2; check "and stays closed" no_settings
 sh_ input keyevent HOME; sleep 1
-# On the start screen Guppy's own come instead, also from the very edge, where Android's status bar lies.
 words() { sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml"; }
-own_panel() { words | grep -q 'Dark theme'; }
 # As slow as a finger. The tool waits for the app after every step, so a short swipe on a slow emulator has only few.
 swipe_up() { sh_ input swipe 1280 1000 1280 200 900; }
 all_apps() { words | grep -q 'Search apps'; }
-no_panel() { ! own_panel; }
 no_all_apps() { ! all_apps; }
 sleep 1; shot 03-home
-sh_ input swipe 1900 3 1900 900 300
-check "a swipe from the edge opens Guppy's quick settings" until_ 10 own_panel
-shot 03-quick; sh_ input keyevent HOME; check "home closes them" until_ 10 no_panel
-sh_ input tap 1900 10; check "a touch on the status bar opens them too" until_ 10 own_panel
-sh_ input keyevent BACK; check "back closes them" until_ 10 no_panel
 swipe_up; check "a swipe up shows all apps" until_ 10 all_apps
 shot 03-all-apps; sh_ input keyevent HOME; check "home closes them" until_ 10 no_all_apps
 no_keyboard() { [ -z "$(sh_ "dumpsys input_method | grep -m1 mInputShown=true")" ]; }
@@ -422,29 +417,10 @@ if [ -n "$at" ]; then
     sh_ input keyevent HOME; for n in 1 2 3; do shot 03-motion-4-close-$n; done; sleep 5
 fi
 speed "${speeds:-0}"; sh_ input keyevent HOME; sleep 1
-# The strip that catches these touches lies nowhere but over the start screen.
-strip() { [ "$(sh_ dumpsys window windows | grep -cE 'Window #[0-9]+ .*Guppy top')" = "$1" ]; }
-check "one strip lies over the start screen" until_ 10 strip 1
-sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null; until_ 20 on_top "$VICTIM"
-check "none over another app" until_ 5 strip 0
-sh_ input keyevent HOME; check "it is back" until_ 10 strip 1
-sh_ input keyevent --longpress POWER; sleep 2
-check "none under Android's power menu" until_ 5 strip 0
-sh_ input keyevent BACK; sleep 1; sh_ input keyevent HOME
-# On some images it is Google's assistant. After the lock page Guppy would lead back to it.
-check "it is back when that has gone" until_ 20 strip 1
-do_ lock >/dev/null; until_ 20 on_top HomeActivity; check "none over the lock page" until_ 10 strip 0
-do_ unlock >/dev/null; check "it is back after the lock page" until_ 15 strip 1
-do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null; check "none in the kiosk" until_ 15 strip 0
-do_ kiosk_end >/dev/null; check "it is back after the kiosk" until_ 15 strip 1
 crash; check "the start screen comes back after a crash" until_ 60 again
-check "and one strip with it" until_ 15 strip 1
-do_ admin >/dev/null
-check "none where Android's bar is open" until_ 15 strip 0
-sh_ input keyevent HOME; check "it is back when the admin is done" until_ 15 strip 1
-sh_ am start -n $APP/.SettingsActivity >/dev/null; sleep 3; shot 03-controls
+sh_ am start -n $APP/.SettingsActivity --es section CONTROLS >/dev/null; sleep 3; shot 03-controls
 before=$(sh_ settings get system screen_brightness)
-check "a pupil may change the brightness" tap_desc 'Helligkeit|Brightness'
+check "a pupil may change the brightness" until_ 15 tap_desc 'Helligkeit|Brightness'
 sleep 1; hasnot "and it changes" "$(sh_ settings get system screen_brightness)" "^$before\$"
 sh_ input keyevent HOME; sleep 1
 sh_ settings put system screen_brightness_mode 0
@@ -456,7 +432,7 @@ sh_ input keyevent SLEEP; sleep 2; sh_ input keyevent WAKEUP
 check "and comes back when the screen goes on" until_ 20 wifi_is 1
 sleep 5; until_ 60 answers
 gaps=$(do_ gaps); if [ "$gaps" = "[]" ]; then ok "the admin sees no gap in this"; else bad "the admin sees no gap in this" "$gaps"; fi
-no_shade "the quick settings are closed again afterwards"
+shade "and the quick settings afterwards"
 for scale in 0.85 1.15 1.3 1.5 1.8 2.0; do has "font size $scale" "$(do_ aids --es scale $scale --ez magnify true)" "^true $scale true$"; sleep 1; done
 # The change reaches the pages a moment later. Without the pause above, Android has once stayed at the size before.
 scales() { sh_ "dumpsys activity activities | grep -oE '[{ ][0-9.]+ [0-9?]+mcc' | sort | uniq -c"; }
@@ -526,7 +502,7 @@ sleep 3; do_ unlock >/dev/null
 unlocked() { [ "$(field "$(state)" locked_page)" = False ] && [ "$(field "$(state)" lock_task)" = 0 ]; }
 check "lifted" until_ 20 unlocked
 has "lock task mode ended" "$(field "$(state)" lock_task)" '^0$'
-sleep 1; no_shade "the quick settings are closed after the lock page"
+sleep 1; shade "the quick settings open after the lock page"
 
 say "Lock while an app is open"
 sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null
@@ -601,7 +577,7 @@ do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null
 check "its only app opens, also over another app" until_ 25 on_top "$VICTIM"
 do_ kiosk_end >/dev/null
 check "kiosk ended" until_ 20 kiosk_off
-sleep 2; no_shade "the quick settings are closed after the kiosk"
+sleep 2; shade "the quick settings open after the kiosk"
 
 say "Reset on demand"
 traces
@@ -695,7 +671,7 @@ check "accessibility service is connected without a touch" until_ 60 accessible
 alive_since
 to_start_screen
 sleep 2; shot 06-after-restart
-no_shade "the quick settings are closed after the restart"
+shade "the quick settings open after the restart"
 taken=$(do_ capture)
 has "a picture of the screen without a question" "$taken" '^true$'
 [ "$taken" = true ] || { shot 06-capture; explain; sh_ dumpsys media_projection | head -30; }

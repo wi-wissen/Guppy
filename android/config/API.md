@@ -163,7 +163,7 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | Key | Rule |
 | --- | --- |
 | `apps[].package` | Android application ID, at most 223 characters, not twice, not Guppy itself |
-| `apps[].source` | `"fdroid"`, `"server"` (the school server; needs `server.json`) or an `https://` address without user name and `#` |
+| `apps[].source` | `"fdroid"`, `"server"` (uploaded to the school server as APK, APKS, XAPK or APKM; needs `server.json`) or an `https://` address without user name and `#` |
 | `apps[].signer` | SHA-256 of the signing certificate, 64 hex digits, with or without colons. Required unless the source is `fdroid` |
 | `apps[].settings` | Optional: Android's managed settings for this app, name to value. `true`, `false`, a whole number (32 bits), a text (at most 10,000 characters) or a list of texts (at most 1,000). At most 100 settings, names of 1 to 200 characters. Not for parts of Android (`com.android.…` other than Chrome). An app ignores names it does not know. No place for passwords; messages and logs name a setting, never its value |
 | `apps[].notifications` | `true`: pupils see the notifications of this app, and hear them. `false` (default): from Android 13 on the app may not notify at all, below it does so unseen and unheard. That also silences alarms of its own, so allow an app that has some; the clock of the tablet always keeps its alarm and timer. Teacher tablets keep Android's own notifications |
@@ -226,14 +226,14 @@ Guppy knows their addresses, signers and settings itself (`apps/StandardApps.kt`
 | `calculator` | Fossify Calculator | `org.fossify.math` |
 | `clock` | Fossify Clock | `org.fossify.clock` |
 | `calendar` | Fossify Calendar | `org.fossify.calendar` |
-| `music` | Gramophone | `org.akanework.gramophone` |
+| `music` | Fossify Music Player | `org.fossify.musicplayer` |
 | `localsend` | LocalSend | `org.localsend.localsend_app` |
 
 - `"add": [...]` puts apps on top. They stand in front, so a browser of the school opens the links. An entry for an app of the standard list replaces Guppy's own, for example with `"source": "server"`.
 - `"remove": ["music"]` leaves some out. The names stay when Guppy changes the app behind one.
 - `"apps": [...]` is the whole list instead; `"apps": []` is none.
 
-The Fossify apps and Gramophone have the rights they need, so they do not ask. They open their files without the
+The Fossify apps have the rights they need, so they do not ask. They open their files without the
 question "open with". The apps of Android or Google for the same stay beside them. That is the same for pupils and
 teachers. Nothing of the list belongs to a kiosk by
 itself: only what is on the list of the kiosk opens. An app that no list names any more goes with the next reset, if

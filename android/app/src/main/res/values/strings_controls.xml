@@ -13,11 +13,6 @@
     <string name="controls_battery">Battery</string>
     <string name="controls_percent">%1$d%%</string>
     <string name="controls_charging">%1$d%%, charging</string>
-    <string name="quick_title">Quick settings</string>
-    <string name="quick_on">On</string>
-    <string name="quick_off">Off</string>
-    <string name="quick_dark">Dark theme</string>
-    <string name="quick_battery">Battery %1$s</string>
     <string name="sign_out_title">Sign out?</string>
     <string name="sign_out_text">The device is emptied afterwards. What is only on the device will be gone, also in the apps.</string>
 </resources>

@@ -26,7 +26,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NoticesTest {
     @get:Rule val folder = TemporaryFolder()
-    private val screen = MutableStateFlow(ScreenRule())
+    private val kiosk = setOf("org.chat", "org.game", "org.unknown")
+    private val screen = MutableStateFlow(ScreenRule(kiosk = kiosk))
     private var sounds = 0
 
     private fun settings(role: String = "pupil", allowed: Boolean = true) = ConfigStore(folder.newFolder(), testBox()).apply {
@@ -68,6 +69,16 @@ class NoticesTest {
     }
 
     @Test
+    fun `outside of a kiosk Android shows it, so Guppy does not say it twice`() = runTest {
+        val notices = notices()
+        screen.value = ScreenRule()
+        notices.post(notice("a"), alert = true)
+        runCurrent()
+        assertNull(notices.card.value)
+        assertEquals(0, sounds)
+    }
+
+    @Test
     fun `an update changes it in place, and a removal removes it`() = runTest {
         val notices = notices()
         notices.post(notice("a"), alert = true)
@@ -85,8 +96,8 @@ class NoticesTest {
     @Test
     fun `nothing lies over the lock page, a shown screen or a reset, and no sound comes`() = runTest {
         val notices = notices()
-        for (rule in listOf(ScreenRule(screenLocked = true), ScreenRule(showing = true), ScreenRule(covered = true))) {
-            screen.value = ScreenRule()
+        for (rule in listOf(ScreenRule(kiosk = kiosk, screenLocked = true), ScreenRule(kiosk = kiosk, showing = true), ScreenRule(kiosk = kiosk, covered = true))) {
+            screen.value = ScreenRule(kiosk = kiosk)
             notices.post(notice("before"), alert = true)
             sounds = 0
             screen.value = rule

@@ -29,6 +29,16 @@ class LocalState(context: Context) {
         get() = prefs.getBoolean("switches_pending", false)
         set(value) = prefs.edit(commit = true) { putBoolean("switches_pending", value) }
 
+    /** Settings of Android as they are meant to be, see KeptSettings. */
+    var keptSettings: String?
+        get() = prefs.getString("kept_settings", null)
+        set(value) = prefs.edit(commit = true) { putString("kept_settings", value) }
+
+    /** The tiles of Android's quick settings before Guppy chose them, empty: Android's own choice. */
+    var tilesBefore: String?
+        get() = prefs.getString("tiles_before", null)
+        set(value) = prefs.edit(commit = true) { putString("tiles_before", value) }
+
     /** The one page of Android's settings is open for a teacher, see OnePage. */
     var pageOpen: Boolean
         get() = prefs.getBoolean("page_open", false)
@@ -86,6 +96,16 @@ class LocalState(context: Context) {
 
     private fun hash(salt: String, person: String): String =
         java.security.MessageDigest.getInstance("SHA-256").digest("$salt $person".toByteArray()).joinToString("") { "%02x".format(it) }
+
+    /** See FirstReset. */
+    var firstResetDue: Boolean
+        get() = prefs.getBoolean("first_reset_due", false)
+        set(value) = prefs.edit(commit = true) { putBoolean("first_reset_due", value) }
+
+    /** Apps an admin has installed from a file. No list names them, and a reset must not remove them. */
+    var handInstalled: Set<String>
+        get() = prefs.getStringSet("hand_installed", null).orEmpty().toSet()
+        set(value) = prefs.edit(commit = true) { putStringSet("hand_installed", value) }
 
     /** The boot and the `elapsedRealtime` at which the session began, see NewDay. */
     var sessionBegan: Pair<Int, Long>?

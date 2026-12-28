@@ -161,9 +161,6 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
     /** Can whoever sits in front of the tablet read in this picture of it that somebody watches? */
     fun showsNoteIn(frame: Frame): Boolean = service != null || drawn.value?.isIn(frame) == true
 
-    /** Something else has come above everything: it would take the touches on the note. */
-    fun raiseNote() = tablet.raiseNote()
-
     fun close() {
         scope.cancel()
         keepOn(false)
@@ -199,13 +196,6 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
 
         fun close() {
             listOf(pill, card, shown, cover).forEach { window -> runCatching { window.show(false, ::pillPlace) } }
-        }
-
-        /** The newest window lies above the others. */
-        fun raiseNote() {
-            if (!pill.isThere) return
-            pill.show(false, ::pillPlace)
-            pill.show(true, ::pillPlace)
         }
 
         private fun moveShown(x: Float, y: Float) = shown.move(x, y)

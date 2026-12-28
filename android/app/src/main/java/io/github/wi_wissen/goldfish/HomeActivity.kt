@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish
 
 import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
 import android.app.ActivityOptions
 import android.app.admin.DevicePolicyManager
 import android.content.BroadcastReceiver
@@ -11,6 +12,8 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -18,18 +21,12 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -39,8 +36,6 @@ import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilState
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
-import io.github.wi_wissen.goldfish.config.Style
-import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.files.settled
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
@@ -65,7 +60,6 @@ import io.github.wi_wissen.goldfish.ui.StuckScreen
 import io.github.wi_wissen.goldfish.ui.NamedScreen
 import io.github.wi_wissen.goldfish.ui.StationScreen
 import io.github.wi_wissen.goldfish.ui.SwitchesScreen
-import io.github.wi_wissen.goldfish.ui.actions
 import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.showSystemBars
 import io.github.wi_wissen.goldfish.webapp.StartPages
@@ -248,12 +242,9 @@ class HomeActivity : ComponentActivity() {
                     backdrop?.let { SideEffect { darkSystemIcons(it.ink.black) } }
                     val classroom by (pupil?.state ?: NO_CLASSROOM).collectAsStateWithLifecycle()
                     val home by homePressed.collectAsStateWithLifecycle()
-                    val top by topTouched.collectAsStateWithLifecycle()
-                    val own by graph.settingsGuard.isStatusBarClosed.collectAsStateWithLifecycle()
-                    val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
-                    if (own && !state.kiosk) TouchesAtTheTop()
                     CompositionLocalProvider(LocalOrigin provides { origin = Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }) {
-                        StartScreen(state.copy(date = state.date.takeIf { own || state.kiosk }, raise = classroom?.let { RaiseState(it.connected, it.sign) }, controls = controls, ownQuickSettings = own), actions, home, top)
+                        val raise = classroom?.let { RaiseState(it.connected, it.sign) }
+                        StartScreen(state.copy(date = state.date.takeIf { state.kiosk }, raise = raise), actions, home)
                     }
                 }
             }
@@ -262,20 +253,6 @@ class HomeActivity : ComponentActivity() {
 
     /** Opened by hand from the app list before the setup, it is an ordinary window and gives way afterwards. */
     private val isHome get() = intent.hasCategory(Intent.CATEGORY_HOME)
-
-    private val topTouched = MutableStateFlow(0)
-
-    /** Only while this page is in front, and gone as soon as a dialog of Android has the focus. */
-    @Composable
-    private fun TouchesAtTheTop() {
-        val service by GuppyAccessibilityService.instance.collectAsStateWithLifecycle()
-        val height = WindowInsets.statusBars.getTop(LocalDensity.current)
-        val focused = LocalWindowInfo.current.isWindowFocused
-        LifecycleResumeEffect(service, height, focused) {
-            if (focused) service?.topStrip?.show(height) { topTouched.value++ }
-            onPauseOrDispose { service?.topStrip?.hide() }
-        }
-    }
 
     /** Closes what lies over the start screen, as in every launcher. */
     private val homePressed = MutableStateFlow(0)
@@ -309,8 +286,6 @@ class HomeActivity : ComponentActivity() {
             startActivity(Intent(this, page).putExtra(SettingsActivity.SECTION, section.name))
         },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
-        controls = graph.controls.actions(),
-        dark = { on -> graph.look.change { it.with(if (on) Style.DARK else Style.LIGHT) } },
         signOut = { startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.SECTION, SettingsSection.ACCOUNT.name).putExtra(SettingsActivity.SIGN_OUT, true)) },
         androidShade = { GuppyAccessibilityService.instance.value?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) },
     ) }
@@ -338,6 +313,17 @@ class HomeActivity : ComponentActivity() {
     private fun options(): Bundle? {
         val from = origin.also { origin = null } ?: return null
         return ActivityOptions.makeClipRevealAnimation(window.decorView, from.left, from.top, from.width(), from.height()).toBundle()
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) graph.firstReset.touched()
+        return super.dispatchTouchEvent(event)
+    }
+
+    @SuppressLint("RestrictedApi") // as in FilesActivity
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) graph.firstReset.touched()
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

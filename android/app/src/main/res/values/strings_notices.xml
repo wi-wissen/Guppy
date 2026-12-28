@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="notice_hide">Hide the notification</string>
-    <string name="notice_remove">Remove the notification</string>
     <string name="notice_listener">Notifications</string>
     <string name="localsend_stay_open">To receive files, keep LocalSend open.</string>
     <string name="test_notices">Guppy may read notifications</string>

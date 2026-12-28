@@ -1,4 +1,4 @@
-name: Trial start screen
+name: Trial without the panel
 on:
   push:
     branches: [claude/arrange-trial]
@@ -45,7 +45,7 @@ jobs:
       max-parallel: 6
       matrix:
         api: [30, 36]
-        screen: [arrange]
+        screen: [rules, pupil, notices]
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk

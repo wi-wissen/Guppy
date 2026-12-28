@@ -29,7 +29,10 @@ enum class AppResult {
 
     /** The APK has code only for other processors. */
     WRONG_PROCESSOR,
-    NOT_FOUND, NO_CONNECTION, REFUSED, NO_SERVER;
+    NOT_FOUND, NO_CONNECTION, REFUSED, NO_SERVER,
+
+    /** It needs extra files (OBB) that Guppy may not put in place on this tablet. */
+    NO_EXTRA_FILES;
 
     val busy: Boolean get() = this == CHECKING || this == LOADING || this == INSTALLING
     val ok: Boolean get() = this == CURRENT || this == UPDATED || busy
@@ -56,6 +59,7 @@ class AppUpdater(
     private val abis: List<String> = android.os.Build.SUPPORTED_ABIS.toList(),
     /** [downloads] once more, if they can come from the network of the school. */
     private val school: SchoolDownloads? = null,
+    private val archive: AppArchive? = null,
 ) {
     private val progress = MutableStateFlow(UpdateState())
     val status: StateFlow<UpdateState> = progress.asStateFlow()
@@ -241,6 +245,7 @@ class AppUpdater(
         val file = File(cache, "$packageName.apk")
         try {
             load(file)
+            if (archive?.isArchive(file) == true) return installParts(archive, packageName, signer, installed, file)
             val facts = packages.inspect(file) ?: return AppResult.DAMAGED
             verdict(packageName, facts, signer, installed)?.let { return it }
             if (!genuine(file, facts)) return AppResult.WRONG_SIGNER
@@ -250,6 +255,30 @@ class AppUpdater(
             return AppResult.UPDATED
         } finally {
             file.delete()
+        }
+    }
+
+    /** The school has uploaded an app as the publisher gave it, in several parts. */
+    private suspend fun installParts(archive: AppArchive, packageName: String, signer: String?, installed: PackageFacts?, file: File): AppResult {
+        val unpacked = try {
+            archive.open(file, file.name, File(cache, "parts"))
+        } catch (e: ArchiveException) {
+            Log.w("Guppy", "$packageName: ${e.problem}")
+            return when (e.problem) {
+                ArchiveProblem.WRONG_PROCESSOR -> AppResult.WRONG_PROCESSOR
+                ArchiveProblem.EXTRA_FILES -> AppResult.NO_EXTRA_FILES
+                else -> AppResult.DAMAGED
+            }
+        }
+        return unpacked.use { app ->
+            // Without a signer nobody has said whose app it is, and there is no publisher to ask as for a single file.
+            if (signer == null && installed == null) return AppResult.WRONG_SIGNER
+            val facts = packages.inspect(app.base) ?: return AppResult.DAMAGED
+            verdict(packageName, facts, signer, installed)?.let { return it }
+            report(packageName, AppResult.INSTALLING)
+            packages.install(app.base, facts, app.parts)
+            onInstalled()
+            AppResult.UPDATED
         }
     }
 

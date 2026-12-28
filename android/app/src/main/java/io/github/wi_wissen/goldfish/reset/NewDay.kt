@@ -18,6 +18,7 @@ class NewDay(
     /** Emptied, and the screen has been off since. After a crash of the app nobody knows. */
     @Volatile
     private var untouched = false
+    val isUntouched: Boolean get() = untouched
 
     /** The tablet was emptied. */
     fun begin(screenOn: Boolean) {

@@ -11,8 +11,8 @@ right. Nothing here has been seen on a real tablet, and makers change the status
 - **No permanent lock task.** Guppy is the start screen and does not show Android's settings; that is how pupils are kept
   out of them. Bar, notifications and quick settings are Android's own.
 - Lock task only for a time: the lock page, "only certain apps" and exams.
-- Guppy closes the ways that lead past the start screen into Android's settings. Each gap that is left goes to the
-  maintainer with version and effect; which there are is still being measured.
+- Guppy closes the ways that lead past the start screen into Android's settings: on Android 11 to 14 the settings app is
+  suspended, on Android 15 and 16 a page of it is led away from as soon as it is in front, see below.
 - Watching works without the accessibility service, see below. Remote control and the picture of a monitor need it.
 - **Android's settings app is never hidden or disabled, on no version.** Android 11 to 15 did not finish starting after
   that (5 minutes each); Android 16 did **[T]**. Suspending it on Android 11 to 14 is harmless.
@@ -53,6 +53,37 @@ single tiles, what can be changed on an open page, and the bars of makers.
 | Tiles held down | refused | refused | open pages of the settings |
 | Links from apps into the settings | refused | refused | open |
 | Pages for default apps and the start screen, opened by an app | open | open | open |
+
+## Led away from the settings, Android 15 and 16
+
+The accessibility service does it where it runs. Without it Guppy looks ten times a second which page is in front
+(`SettingsWatch`, what it reads and what not: [RIGHTS.md](RIGHTS.md)) and puts the start screen above a page of the
+settings. Measured with the small app, 20 tries for each way **[T]**:
+
+- Links from an app, tiles held down, the gear, the recent apps, "default apps", "start screen", "privacy": noticed after
+  0.03 to 0.09 seconds in the middle, at most 0.24. The start screen is back after 0.2 to 0.7 seconds, at most 1.1.
+- Six taps on a switch from the first moment on: one of twenty got through, for example the dark theme. What matters is
+  refused by Android itself: Wi-Fi, airplane mode, language, date, location.
+- Questions for permissions, the file picker, the share sheet and the choice of photos stay.
+- 50 to 70 milliseconds of processor time a minute. With a dark screen it does not look.
+- A window of our own that Android hides above such pages gives no sign of it, so that cannot replace the looking.
+
+**What a pupil can switch in the quick settings:** rotation, on Android 11 to 14 Bluetooth, on 11 Wi-Fi, on 15 and 16
+Bluetooth in its panel. Guppy switches Wi-Fi and Bluetooth on again. On Android 12 and newer there are tiles that block the
+microphone and the camera; they are gone only where Guppy may choose the tiles (Android 11 to 14, set up over USB).
+
+**What the reset puts back**, if a pupil has changed it (`KeptSettings` and the steps of the reset):
+
+| | set up by QR code | set up over USB |
+|---|---|---|
+| Text size, screen timeout, rotation, brightness, volume, 12 or 24 hours, sounds and vibration of the keys, do not disturb, wallpaper, screen lock | yes | yes |
+| Dark theme, night light, keyboards and voice typing, colours, contrast, magnification, screen reader and other aids | **no**, Android gives the owner no way | yes |
+| Display size | **no** | **no** |
+
+From Android 14 on an app may no longer read which of the keyboards that came with the device are switched off, nor the subtypes of a
+keyboard (its languages). The list of keyboards is put back, the languages of one that was missing are then Android's own choice.
+
+Not put back either: Bluetooth devices a pupil has paired, and the tiles for microphone and camera on Android 12 and newer.
 
 ## Notifications without access to them
 

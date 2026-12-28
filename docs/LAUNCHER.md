@@ -20,7 +20,7 @@ Google's own additions are not open; those lines are from general knowledge and 
 | Pages | follow the finger | the same | |
 | Arrow to all apps | none | only with TalkBack, a switch, another aid or a keyboard | they cannot swipe up |
 | Swipe up | all apps follow the finger, open from 30 % of the way or with a flick, can be turned back | the same | |
-| Swipe down | notifications | where Android's are closed: Guppy's quick settings | pupils must not switch the Wi-Fi off |
+| Swipe down | notifications | the same; nothing in a kiosk | |
 | All apps | sheet with 6 columns, by name, letters at the side | the same; letters only when the list is longer than the screen | |
 | Suggested apps* | a row above the list | none | would show what the pupil before used |
 | Search | field on top; enter opens the first hit | the same, finds bookmarks and pages of the settings too; a connected keyboard types at once | no results from the web or from within apps |

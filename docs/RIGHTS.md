@@ -34,7 +34,7 @@ Guppy read more of pupils than today.
 | Display size | `WRITE_SECURE_SETTINGS` and an interface that is not public **[C]** | everything larger, not only text | layouts break; USB only | **no**; text size and magnification cover it |
 | Magnification | `WRITE_SECURE_SETTINGS`, so USB only. The other way, the accessibility service with `canControlMagnification`, was tried **[M]** | the same aid on QR tablets | see "Magnification" below | **no change** |
 | Draw above other apps (`SYSTEM_ALERT_WINDOW`) | owner, app-op **[M]** | "Fernansicht aktiv", the restart notice and the teacher's window without the accessibility service | Android hides such windows above some of its own pages: no picture leaves the tablet then, see [LOCK-TASK.md](LOCK-TASK.md) | **taken** (2026-12-28), used while the service is off |
-| Usage access (`PACKAGE_USAGE_STATS`) | owner, app-op **[M]** | which app was used when | **a record of what pupils do** | **no, never** |
+| Usage access (`PACKAGE_USAGE_STATS`) | owner, app-op **[M]** | the page in front on Android 15 and newer, to lead pupils away from Android's settings without the accessibility service | Android would also tell which app was used when: **a record of what pupils do** | **taken** (2026-12-28) in this form only: Guppy reads nothing but the page in front, only while the screen is on in a pupil's session on Android 15 and newer and the accessibility service is off, compares it with the list of settings pages, keeps nothing, writes nothing to a file or the log and sends nothing; neither a teacher nor a server gets to know it. `SettingsWatchTest` checks that nothing is kept |
 | Exact alarms | in the manifest: `USE_EXACT_ALARM` from Android 13 on **[M]**, `SCHEDULE_EXACT_ALARM` before | the new day at midnight | Google Play allows it only to some kinds of apps; Guppy is not there | **done** in `claude/app-new-day` |
 | Exemption from battery saving | USB: `dumpsys deviceidle whitelist +…`; otherwise one question. The owner is not exempt by itself **[M]** | a connection to the classroom while the tablet lies still with the screen off for a long time | battery | **not now.** Nobody has named the gap. Measure it on a real tablet first |
 | `MANAGE_MEDIA` | owner, app-op (Android 12 and later) | deleting photos without a question | – | **no**: the access to all files already covers it |
@@ -46,7 +46,7 @@ Guppy read more of pupils than today.
 
 | Detour | A right that replaces it? |
 | --- | --- |
-| **#49** leads pupils away from Android's settings with the accessibility service (Android 15 and later) | **None.** Android refuses there to suspend the settings, also for a device owner |
+| **#49** leads pupils away from Android's settings with the accessibility service (Android 15 and later) | Without the service `SettingsWatch` does it: it sees the page in front and puts the start screen above it. Android refuses there to suspend the settings, also for a device owner |
 | **#49** recognises the pages of the app for permissions by their titles | **None.** Android hides the content from accessibility services since Android 14 |
 | **#49** switches the Wi-Fi on again after every reset and whenever the screen goes on | **None needed.** From Android 13 on a rule keeps pupils away; the detour remains for Android 11 and 12 |
 | **#49** resets text size and magnification | Text size: `WRITE_SETTINGS`, done. Magnification: none |
