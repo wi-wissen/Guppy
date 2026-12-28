@@ -124,7 +124,8 @@ time.sleep(2)
 for count in range(1, 11):
     view.press(1, view.width / 2, view.height * .7)
     time.sleep(.4)
-time.sleep(1)
+until(lambda: state().get("clicks", 0) >= 10)  # on a busy tablet the last tap was still waiting for the others
+time.sleep(1)  # and none comes after it
 check("ten taps are ten clicks", state().get("clicks") == 10, state().get("clicks"))
 how = decided()
 print(f"      {how}")
