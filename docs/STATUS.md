@@ -209,3 +209,11 @@ Known problems:
   (1.8.6, Android 16): it starts a song from "Music", but never one opened from "Downloads". By its source it needs the real path of a file and gives up when an
   app hands over only an address, so files of a drive should fail too (not tried). [DEVICE-TEST.md](DEVICE-TEST.md), line K.
 - 2026-12-28, decision: no app is hidden or emptied while somebody may be using the tablet. The tablet's own apps for the same, and other browsers, go with the next reset.
+- 2026-12-28, decisions: Honeydew (800 MB) is not delivered by default. Google's management is not explained any more; APKPure stands among the
+  sources of apps with a note that the school decides and is responsible. The photo of white blossoms is the default wallpaper.
+- 2026-12-28: "exam" was red once on Android 16 because the whole emulator stood still for four seconds. Guppy had closed the choice of pictures of
+  Google Photos one second after it came (#194). The test does not count a standstill any more.
+- 2026-12-28: "pupil" on Android 16 was red once in the full run: a page of the settings still in front 2 s after it was opened, right after a restart.
+  Not seen again in 126 openings after a restart, cause not proven. Found on the way and repaired (#198): after the clock was set back Guppy did
+  not see such a page at all (Android 15 and newer, without the accessibility service). The test now prints how long a page stood.
+- 2026-12-28: LocalSend is named by the accessibility service ([LOCALSEND.md](LOCALSEND.md)). In the emulator its cover stands about 10 s.
