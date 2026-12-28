@@ -370,7 +370,7 @@ class AppGraph(
         mayHide = ::isNobodyThere,
     )
     private val standardApps = StandardAppRules(control, ::standardRules, catalog::isInstalled) { it.signer in packages.installed(it.packageName)?.signers.orEmpty() }
-    val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
+    val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::onTheWeb, context.packageName, scope)
 
     val windows = WebAppWindows(context)
     val icons = SiteIcons(context, NetworkWait(context))
@@ -870,7 +870,7 @@ class AppGraph(
         scope.launch {
             if (state.pageOpen) { // this app died meanwhile
                 settingsGuard.close()
-                projectorPage.recover()
+                projectorPage.leave() // unless it was faster that nobody is a teacher any more, see onProcessStart
             }
             blocks.restore()
             val afterSetup = state.policiesPending

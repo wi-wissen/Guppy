@@ -108,7 +108,7 @@ const docs: Docs = {
           ["Adresse", "Wofür"],
           ["`guppy.wi7.net`", "Diese Seite, Guppy selbst und seine Updates"],
           ["`f-droid.org`", "Apps von F-Droid"],
-          ["`github.com`, `release-assets.githubusercontent.com`", "Der Browser Brave"],
+          ["`github.com`, `release-assets.githubusercontent.com`", "Brave, ToonCraft, ProCraft und CapCraft"],
         ] },
         { p: "Dazu kommen die Adressen eigener Apps und die Websites, die im Unterricht gebraucht werden." },
         { h: "Im Schulnetz" },
@@ -129,8 +129,10 @@ const docs: Docs = {
         { p: "Alle Einstellungen stehen auf der Seite [Tablet einrichten](/install/). Nötig sind nur Admin-Passwort, Raum und Nummer." },
         { table: [
           ["Einstellung", "Der Standard"],
-          ["[Admin-Passwort, Gerät und WLAN](basics)", "Kein Standard: Das fragt die Seite. Das WLAN ist freiwillig."],
-          ["[Apps](apps)", "Zehn freie Apps, vom Browser bis zum Rechner"],
+          ["[Raum, Nummer und Rolle](device)", "Das fragt die Seite."],
+          ["[WLAN](wifi)", "Freiwillig"],
+          ["[Admin-Passwort](admin)", "Das fragt die Seite."],
+          ["[Apps](apps)", "Vierzehn freie Apps, vom Browser bis zum Videoschnitt"],
           ["[Lesezeichen und Aussehen](bookmarks)", "Keine Lesezeichen, helles Design, Hintergrundbild von Guppy"],
           ["[Startbildschirm](start-screen)", "Guppys Vorgabe mit den wichtigsten Apps"],
           ["[Netzlaufwerke](drives)", "Keine"],
@@ -148,23 +150,43 @@ const docs: Docs = {
         { p: "In der ZIP-Datei liegt für jedes Thema eine kleine Textdatei. Es sind dieselben wie bei Goldfish OS, dem System für die Computer der Schule. Ein Goldfish-Stick lässt sich deshalb hier laden. Nur `android.json` gibt es zusätzlich; `apps.json` und `rooms.json` gelten nur für Computer." },
       ],
     },
-    basics: {
-      title: "Admin-Passwort, Gerät und WLAN",
-      lead: "Das Einzige, was sich die Seite nicht selbst denken kann.",
+    device: {
+      title: "Raum, Nummer und Rolle",
+      file: "device.json",
+      lead: "Jedes Tablet braucht einen eigenen Namen. Er entsteht aus Raum und Nummer.",
       blocks: [
-        { h: "Admin-Passwort" },
-        { p: "Es öffnet auf dem Tablet die [Geräte-Einrichtung](device-setup). Am besten dasselbe für alle Tablets und mindestens 12 Zeichen. Das Tablet speichert nur einen Hash davon." },
-        { h: "Raum und Nummer" },
-        { p: "Daraus entsteht der Name: Raum `r204` und Nummer `07` ergeben `r204-07`. Erlaubt sind Buchstaben von a bis z und Ziffern. Der Klassenraum zeigt alle Geräte desselben Raums." },
+        { table: [["Raum", "Nummer", "Name des Tablets"], ["`r204`", "`07`", "`r204-07`"], ["`bibliothek`", "`3`", "`bibliothek-3`"]] },
+        { list: [
+          "Erlaubt sind Buchstaben von a bis z und Ziffern.",
+          "Der [Klassenraum](classroom) zeigt alle Tablets desselben Raums.",
+          "Jede Nummer gibt es in einem Raum nur einmal. Für das nächste Tablet zählt die Seite von selbst weiter.",
+        ] },
+        { picture: "app/admin-device", alt: "Am Tablet stehen Raum r204 und Nummer 07 in der Geräte-Einrichtung unter „Gerät“. Dort lassen sie sich ändern." },
         { h: "Rolle" },
         { list: [
           "**Schülergerät:** für alle, auch zum Ausleihen.",
           "**Lehrertablet:** öffnet den [Klassenraum](classroom) ohne Anmeldung und braucht deshalb eine Bildschirmsperre. Geleert wird es wie jedes andere.",
         ] },
-        { h: "WLAN" },
-        { p: "Das Tablet kennt nur dieses eine Netz. Ohne diese Angabe trägt man es am Tablet in der Geräte-Einrichtung ein." },
+        { file: "device.json", keys: [
+          ["room, number", "Raum und Nummer. Beide Pflicht."],
+          ["role", "`\"pupil\"` oder `\"teacher\"`. Weggelassen: Schülergerät."],
+          ["login", "`\"screen\"`: Das Tablet fragt immer „Wer meldet sich an?“, auch ohne [weitere Benutzer](users)."],
+          ["cache, server, updates", "Gelten nur für Computer mit Goldfish OS."],
+        ] },
+      ],
+    },
+    wifi: {
+      title: "WLAN",
+      file: "network.json",
+      lead: "Das Netz, mit dem sich jedes Tablet von selbst verbindet.",
+      blocks: [
+        { table: [["Angabe", "Beispiel"], ["Name des WLANs", "Schule"], ["WLAN-Passwort", "das Passwort, das alle Geräte benutzen"]] },
+        { p: "Die Angabe ist freiwillig. Fehlt sie, trägt man das WLAN am Tablet ein: [Geräte-Einrichtung](device-setup) → „WLAN“. Ohne Internet kommen keine Apps auf das Tablet." },
         { picture: "app/admin-wifi", alt: "Die Seite „WLAN“ in der Geräte-Einrichtung am Tablet." },
-        { file: "admin.json", keys: [["password", "Das Admin-Passwort. Pflicht."]] },
+        { list: [
+          "Es gibt nur ein Netz je Tablet. Schüler:innen können es nicht wechseln.",
+          "Ein WLAN mit eigenem Benutzernamen je Person geht nicht. Mehr dazu: [Was das Netz erlauben muss](network).",
+        ] },
         { file: "network.json", keys: [
           ["wifi.ssid", "Der Name des WLANs, höchstens 32 Byte. Pflicht, wenn es `wifi` gibt."],
           ["wifi.password", "Das Passwort, 8 bis 63 Zeichen. Leer oder weggelassen: offenes Netz."],
@@ -172,28 +194,64 @@ const docs: Docs = {
         ] },
       ],
     },
+    admin: {
+      title: "Admin-Passwort",
+      file: "admin.json",
+      lead: "Es öffnet auf dem Tablet die Geräte-Einrichtung. Nur wer die Tablets betreut, sollte es kennen.",
+      blocks: [
+        { list: [
+          "Am besten dasselbe für alle Tablets.",
+          "Mindestens 12 Zeichen, zum Beispiel vier Wörter hintereinander.",
+          "Nicht das Passwort nehmen, das schon für etwas anderes gilt.",
+        ] },
+        { p: "Was man damit am Tablet tun kann, steht unter [Geräte-Einrichtung am Tablet](device-setup)." },
+        { note: "Das Tablet speichert das Passwort nicht lesbar. Vergessen? Es steht in der Datei, die beim Einrichten gespeichert wurde. Sonst das Tablet neu einrichten." },
+        { file: "admin.json", keys: [["password", "Das Admin-Passwort. Pflicht."]] },
+      ],
+    },
     apps: {
       title: "Apps",
-      lead: "Vierzehn freie Apps sind auf jedem Tablet, egal von welchem Hersteller. Weitere kommen dazu.",
+      file: "android.json",
+      lead: "Woher die Apps auf den Tablets kommen. Alle Wege lassen sich mischen.",
       blocks: [
-        { h: "Die Standard-Apps" },
-        { p: "Browser, PDF, Notizen, Kamera, Galerie, Rechner, Uhr, Kalender, Musik, LocalSend, ToonCraft für Trickfilme, ProCraft zum Malen, CapCraft für Videos und Honeydew als Musikstudio. Sie sind kostenlos, brauchen kein Konto und fragen nicht nach Rechten. Die gleiche App des Herstellers bleibt daneben stehen. Nur andere Browser sind auf Schülergeräten ausgeblendet, damit niemand am Webfilter vorbeikommt. Ein Browser, den die Schule nennt, ist da." },
-        { p: "ToonCraft hat einen eigenen Laden für Erweiterungen, der sich nicht abschalten lässt. Was jemand dort lädt, ist nach dem Zurücksetzen weg." },
-        { p: "CapCraft lädt für Untertitel aus Sprache und zum Entfernen des Hintergrunds ein Modell aus dem Internet, nach jedem Zurücksetzen neu." },
-        { note: "Honeydew ist mit seinen Klängen etwa 800 MB groß, ProCraft etwa 330 MB. Beide werden zuletzt geladen und bei jeder neuen Version noch einmal. Für viele Tablets hilft der [Schulserver](server). Wer sie nicht braucht, nimmt sie unten aus der Liste." },
-        { h: "Weitere Apps" },
-        { steps: [
-          "Unten bei „Freie Apps suchen“ eintippen, wie die App heißt oder was sie kann.",
-          "Bei der passenden App auf „Hinzufügen“ klicken.",
+        { picture: "app/look-start-all-apps", alt: "„Alle Apps“ auf dem Tablet: Apps und Websites der Schule nebeneinander." },
+        { cards: [
+          { icon: "check_circle", title: "Schon dabei", text: "Vierzehn freie Apps: Browser, PDF, Notizen, Kamera, Galerie, Rechner, Uhr, Kalender, Musik, LibreTube für YouTube, LocalSend, ToonCraft für Trickfilme, ProCraft zum Malen und CapCraft für Videos.", steps: [
+            "Nichts tun: Jedes Tablet lädt sie von selbst.", "Eine soll fehlen? Unten den Haken wegnehmen.",
+          ] },
+          { icon: "apps", title: "Freie Apps", text: "Kostenlose Apps ohne Konto aus dem Verzeichnis [F-Droid](https://f-droid.org/).", steps: [
+            "Unten eintippen, wie die App heißt oder was sie kann.", "„Hinzufügen“ anklicken.",
+          ] },
+          { icon: "upload_file", title: "Datei vom Hersteller", text: "Manche Hersteller und Verlage geben ihre App als Datei heraus.", steps: [
+            "Dort nach der Datei, der Erlaubnis für die Schule und dem Fingerabdruck der Signatur fragen.",
+            "Für alle Tablets: unten die Adresse der Datei eintragen oder sie auf den [Schulserver](server) legen.",
+            "Für ein einzelnes Tablet: in der [Geräte-Einrichtung](device-setup) „App installieren“.",
+          ] },
+          { icon: "download", title: "Über APKPure", text: "Viele Apps, die es sonst nur im Play Store gibt, stehen auch auf [APKPure](https://apkpure.com/de/), als APK oder XAPK.", steps: [
+            "Die App dort suchen und die Datei herunterladen.",
+            "Für alle Tablets: auf den [Schulserver](server) legen und unten als Quelle „Schulserver“ wählen.",
+            "Für ein einzelnes Tablet: in der [Geräte-Einrichtung](device-setup) „App installieren“.",
+          ] },
+          { icon: "language", title: "Websites als Apps", text: "Viele Lernangebote laufen im Browser. Auf dem Tablet sehen sie aus wie eine App.", steps: [
+            "Die Adresse als [Lesezeichen](bookmarks) eintragen.", "Klappt die Anmeldung nicht, hilft [Websites als Apps](/websites/).",
+          ] },
         ] },
-        { p: "Andere Apps gehen auch, wenn der Hersteller die APK-Datei auf seiner Website anbietet. Dann braucht Guppy zusätzlich den Fingerabdruck der Signatur. Apps nur aus dem Play Store gehen nicht, weil die Tablets kein Google-Konto haben. Was es stattdessen gibt: [Apps für die Schule](school-apps)." },
-        { h: "Laden und Aktualisieren" },
-        { p: "Die Tablets laden ihre Apps selbst, nach der Einrichtung und danach einmal am Tag am Ladegerät. Was nicht geklappt hat, steht in der [Geräte-Einrichtung](device-setup) unter „Apps“." },
-        { picture: "app/admin-apps", alt: "Die Seite „Apps“ in der Geräte-Einrichtung: jede App mit ihrem Stand." },
+        { p: "Der Play Store selbst geht mit Guppy nicht." },
+        { note: "**Zu APKPure:** Die Website gehört weder zu uns noch zu Google, und die Dateien sind Kopien von Dritten. Ob die Schule eine App so benutzen darf, entscheidet und verantwortet sie selbst: Lizenz und Datenschutz vorher prüfen. Bezahlte Apps gehören nicht dazu. [Was APKPure zum Urheberrecht schreibt](https://apkpure.com/de/copyright-policy.html)" },
         { editor: "apps" },
+        { h: "Gut zu wissen" },
+        { list: [
+          "Die Tablets laden und aktualisieren ihre Apps selbst, nach der Einrichtung und danach einmal am Tag am Ladegerät.",
+          "ProCraft ist etwa 330 MB groß und kommt nach den anderen. Honeydew, ein Musikstudio mit 800 MB, ist nicht dabei: Ein Haken am Ende der Liste holt es dazu. Bei vielen Tablets hilft der [Schulserver](server).",
+          "Apps des Herstellers bleiben auf dem Tablet. Nur andere Browser sind auf Schülergeräten ausgeblendet, damit niemand am Webfilter vorbeikommt.",
+          "LibreTube zeigt alle Videos von YouTube. Die Regeln für den Browser gelten dort nicht: Wer YouTube nicht will, wählt es oben ab. Solange eine Lehrkraft den Webfilter einschaltet, pausiert es.",
+          "ToonCraft hat einen eigenen Laden für Erweiterungen, der sich nicht abschalten lässt. CapCraft lädt für Untertitel und zum Entfernen des Hintergrunds Daten aus dem Internet. Beides ist nach dem Zurücksetzen weg.",
+        ] },
+        { picture: "app/admin-apps", alt: "In der Geräte-Einrichtung zeigt die Seite „Apps“ den Stand jeder App und was nicht geklappt hat." },
         { file: "android.json", keys: [
           ["add", "Apps zusätzlich zur Standardliste. Jede mit `package`, `source` und, wenn sie nicht von F-Droid kommt, `signer`."],
-          ["remove", "Standard-Apps, die fehlen sollen: `browser`, `documents`, `notes`, `camera`, `gallery`, `calculator`, `clock`, `calendar`, `music`, `localsend`, `animation`, `painting`, `video-studio`, `music-studio`."],
+          ["remove", "Standard-Apps, die fehlen sollen: `browser`, `documents`, `notes`, `camera`, `gallery`, `calculator`, `clock`, `calendar`, `music`, `youtube`, `localsend`, `animation`, `painting`, `video-studio`."],
+          ["extra", "Apps, die Guppy kennt, aber nicht von selbst mitbringt. Bisher nur `music-studio` (Honeydew). Nicht zusammen mit `apps`."],
           ["apps", "Eine ganze eigene Liste statt der Standardliste. Nicht zusammen mit `add` oder `remove`."],
           ["add[].package", "Die Kennung der App, zum Beispiel `org.krita`."],
           ["add[].source", "`\"fdroid\"`, `\"server\"` für den Schulserver oder eine Adresse mit `https://`."],
@@ -207,62 +265,22 @@ const docs: Docs = {
         ] },
       ],
     },
-    "school-apps": {
-      title: "Apps für die Schule",
-      lead: "Woher die Apps kommen, die eine Schule braucht, und was mit Apps aus dem Play Store ist.",
-      blocks: [
-        { h: "1. Freie Apps" },
-        { p: "Für vieles gibt es freie, kostenlose Apps. Sie kommen von [F-Droid](https://f-droid.org/). Suchen und hinzufügen: [Apps](apps)." },
-        { h: "2. Eine Datei vom Hersteller" },
-        { p: "Manche Hersteller und Verlage geben ihre App auch als Datei heraus. Frag dort nach diesen drei Dingen:" },
-        { list: [
-          "**Die Erlaubnis,** die App auf den Tablets der Schule ohne Play Store zu installieren.",
-          "**Die Datei der App** (APK, APKS, XAPK oder APKM) oder eine Adresse mit `https://`, unter der sie liegt. Ohne eigene Adresse kommt sie über den [Schulserver](server), auf ein einzelnes Tablet auch über die [Geräte-Einrichtung](device-setup).",
-          "**Den Fingerabdruck der Signatur** (SHA-256, 64 Zeichen). Damit nimmt das Tablet nur die echte App an.",
-        ] },
-        { note: "Dateien von anderen Websites, die Apps aus dem Play Store kopieren, sind kein Ersatz: Niemand weiß, was darin steckt, und erlaubt ist es meist auch nicht." },
-        { h: "3. Apps aus dem Play Store" },
-        { p: "Mit Guppy gehen sie nicht: Der Play Store braucht Konten oder eine Verwaltung, die Google dafür zugelassen hat. So eine Verwaltung bieten zum Beispiel Google Workspace und Jamf." },
-        { p: "Ein Tablet hat immer nur **eine** Verwaltung: Guppy oder die andere. Beides zusammen geht nicht. Verschiedene Tablets einer Schule können aber verschieden verwaltet werden." },
-        { table: [
-          ["Das ist wichtig", "Das passt"],
-          ["Freie Apps und Websites genügen", "Guppy"],
-          ["Schüler:innen arbeiten ohne eigenes Google-Konto", "Guppy"],
-          ["Das Tablet ist nach jeder Person und jeden Tag wieder leer", "Guppy"],
-          ["Lehrkräfte sehen und sperren die Tablets, auch zusammen mit Laptops mit Goldfish OS", "Guppy"],
-          ["Eine bestimmte App gibt es nur im Play Store", "die andere Verwaltung"],
-        ] },
-        { h: "So geht es mit Google Workspace" },
-        { p: "**Das braucht die Schule:** Google Workspace in einer passenden Edition und eine Person mit der Berechtigung „Mobilgeräteverwaltung“. Für Android-Tablets, die der Schule gehören, nennt Google [Education Standard und Education Plus](https://support.google.com/work/android/answer/9412115?hl=de). **Education Fundamentals** steht dort nicht, auf einer anderen Seite über Apps aber schon. Schau deshalb zuerst in deiner Admin-Konsole nach." },
-        { steps: [
-          "**Erweiterte Verwaltung einschalten.** In der Admin-Konsole: Menü → Geräte → Mobilgeräte und Endpunkte → Einstellungen → Universell → Allgemein → Mobilgeräteverwaltung. „Benutzerdefiniert“ wählen und bei Android „Erweitert“. [Googles Anleitung](https://support.google.com/a/answer/7396025?hl=de)",
-          "**Die Tablets als eigene anmelden.** Menü → Geräte → Mobilgeräte und Endpunkte → Unternehmenseigener Bestand → „Unternehmenseigene Geräte importieren“. Die Vorlage herunterladen, die Seriennummern eintragen, hochladen. [Googles Anleitung](https://support.google.com/a/answer/7129612?hl=de)",
-          "**Apps aus dem Play Store auswählen.** Menü → Apps → Web- und mobile Apps → „App hinzufügen“ → „Nach Apps suchen“. Mit „Installation erzwingen“ kommt die App von selbst auf die Tablets, mit „Verfügbar“ installiert sie jede Person selbst. [Googles Anleitung](https://support.google.com/a/answer/6328701?hl=de)",
-          "**Das Tablet einrichten.** Zurücksetzen und einschalten. Wenn es nach einem Google-Konto fragt, das Konto der Schule und sein Passwort eingeben. Steht das Tablet in der Liste aus Schritt 2, wird es von selbst vollständig verwaltet. [Googles Anleitung](https://support.google.com/work/android/answer/9412115?hl=de)",
-        ] },
-        { h: "Was dabei anders ist" },
-        { list: [
-          "**Konten:** Jedes Tablet braucht ein Google-Konto der Schule. Für Tablets, die sich eine Klasse teilt, haben wir bei Google keinen Weg beschrieben gefunden.",
-          "**Unter 18 Jahren** schränkt Google manche Dienste ein, auch Google Play, und für einige müssen die Eltern zustimmen. [Google über Dienste und Alter](https://support.google.com/a/answer/10651918?hl=de)",
-          "**Bezahlte Apps:** Lizenzen für die ganze Schule verkauft Google nach [eigener Angabe](https://support.google.com/googleplay/work/answer/6150398) nicht mehr. Frag den Hersteller der App nach einer Schullizenz.",
-          "**Viele neue Tablets:** Mit Zero-Touch bereitet ein Händler, der bei Google dafür zugelassen ist, die Tablets vor. [Google über Zero-Touch](https://support.google.com/work/android/answer/7514005?hl=de)",
-          "**QR-Code:** Andere Verwaltungen richten Tablets damit ein. Ob es auch die von Google Workspace kann, haben wir nicht herausgefunden. [Googles Übersicht der Wege](https://support.google.com/work/android/answer/9566881?hl=de)",
-        ] },
-        { p: "Bei Jamf und anderen Anbietern vorher fragen, ob ihr Produkt für Schulen auch Android-Tablets verwaltet." },
-        { note: "Stand 28. Dezember 2026, nach Googles Hilfe. Wir haben diesen Weg nicht selbst ausprobiert, und Google ändert seine Menüs öfter." },
-      ],
-    },
     bookmarks: {
       title: "Lesezeichen und Aussehen",
-      lead: "Websites der Schule stehen wie Apps unter „Alle Apps“ und auf Wunsch auf dem Startbildschirm.",
+      file: "desktop.json",
+      lead: "Websites der Schule stehen neben den Apps und sehen genauso aus.",
       blocks: [
-        { h: "Lesezeichen" },
-        { p: "Ein Lesezeichen öffnet sich auf Schülergeräten in einem eigenen Fenster ohne Adresszeile. Man kommt von dort nicht weiter ins Netz: Links zu fremden Websites öffnen sich nicht, und ein Hinweis nennt den Grund. Auf Lehrertablets öffnet es sich im Browser." },
-        { picture: "app/web-app-note", alt: "Eine Website im eigenen Fenster mit dem Hinweis, dass eine andere Adresse nicht dazugehört." },
-        { p: "Meldet sich eine Website bei einer anderen Adresse an, oder braucht sie die Kamera? Dann hilft die Seite [Websites als Apps](/websites/)." },
-        { h: "Aussehen" },
-        { p: "Design, Farbe und Hintergrundbild sind die Vorgabe der Schule. Jede Person darf sie für sich ändern; beim Zurücksetzen gilt wieder die Vorgabe. Wer ein persönliches [Laufwerk](drives) hat, findet sein eigenes Aussehen auf jedem Tablet wieder." },
+        { picture: "app/start", alt: "Ein Startbildschirm mit den Lesezeichen LernSax und Schulwebsite zwischen den Apps." },
+        { p: "LernSax und die Schulwebsite sind hier Lesezeichen. Neue stehen zuerst unter „Alle Apps“; auf den Startbildschirm legt man sie [beim Anordnen](start-screen)." },
         { editor: "desktop" },
+        { h: "Was beim Antippen passiert" },
+        { list: [
+          "**Auf Schülergeräten** öffnet sich ein eigenes Fenster ohne Adresszeile. Links zu fremden Websites öffnen sich nicht, und ein Hinweis nennt den Grund.",
+          "**Auf Lehrertablets** öffnet sich der Browser.",
+          "Meldet sich eine Website bei einer anderen Adresse an, oder braucht sie die Kamera? Dann hilft [Websites als Apps](/websites/).",
+        ] },
+        { h: "Aussehen" },
+        { p: "Design, Farbe und Hintergrundbild sind die Vorgabe der Schule. Jede Person darf sie für sich ändern, beim Zurücksetzen gilt wieder die Vorgabe. Wer ein persönliches [Laufwerk](drives) hat, findet sein eigenes Aussehen auf jedem Tablet wieder." },
         { file: "desktop.json", keys: [
           ["bookmarks[].title", "Der Name unter dem Symbol."],
           ["bookmarks[].url", "Die Adresse mit `http://` oder `https://`."],
@@ -275,6 +293,7 @@ const docs: Docs = {
     },
     "start-screen": {
       title: "Startbildschirm",
+      file: "android.json",
       lead: "Guppy bringt einen mit den wichtigsten Apps mit. Wer will, legt Seiten, Ordner und die Leiste unten fest.",
       blocks: [
         { picture: "app/start", alt: "Der Startbildschirm eines Schülergeräts mit Apps, Lesezeichen und der Leiste unten." },
@@ -297,8 +316,10 @@ const docs: Docs = {
     },
     drives: {
       title: "Netzlaufwerke",
+      file: "netdrives.json",
       lead: "In „Meine Dateien“ holt sich jede Person ihre Dateien von der Schul-Cloud oder dem Server.",
       blocks: [
+        { picture: "app/files-drives", alt: "So sehen Laufwerke auf dem Tablet aus: „Mein Laufwerk“ und „Klasse 7b“ in „Meine Dateien“." },
         { h: "Was geht" },
         { list: [
           "Windows-Freigaben, Samba und der Schulserver mit `smb://`",
@@ -321,6 +342,7 @@ const docs: Docs = {
     },
     "school-key": {
       title: "Schlüssel für den Klassenraum",
+      file: "classroom.json",
       lead: "Ein Schlüssel für die ganze Schule. Mit ihm sehen und sperren Lehrkräfte die Tablets ihres Raums.",
       blocks: [
         { p: "Die Seite „Tablet einrichten“ erzeugt ihn von selbst. Deshalb musst du deine Einstellungen vor dem ersten Tablet einmal speichern." },
@@ -339,6 +361,7 @@ const docs: Docs = {
     },
     "server-key": {
       title: "Schlüssel für den Schulserver",
+      file: "server.json",
       lead: "Nur für Schulen mit einem Schulserver von Goldfish OS. Die Tablets verbinden sich damit von selbst.",
       blocks: [
         { p: "Die Schule hat schon Computer, die mit dem Schulserver verbunden sind? Dann die `server.json` von deren Stick laden. Es muss derselbe Schlüssel sein." },
@@ -355,6 +378,7 @@ const docs: Docs = {
       title: "Zurücksetzen",
       lead: "Das Tablet vergisst: Danach ist es wieder so, wie die Schule es eingerichtet hat.",
       blocks: [
+        { picture: "app/reset-dialog", alt: "Die Rückfrage „Gerät zurücksetzen?“ auf dem Tablet." },
         { h: "Wann es geschieht" },
         { list: [
           "nach dem Abmelden",
@@ -363,7 +387,6 @@ const docs: Docs = {
           "mit Einstellungen → „Zurücksetzen“ auf dem Tablet",
           "aus dem [Klassenraum](classroom), für ein Tablet oder für alle",
         ] },
-        { picture: "app/reset-dialog", alt: "Die Rückfrage „Gerät zurücksetzen?“ auf dem Tablet." },
         { h: "Was weg ist und was bleibt" },
         { table: [
           ["Weg", "Bleibt"],
@@ -381,6 +404,42 @@ const docs: Docs = {
           ["Dunkles Design, Nachtlicht, Tastaturen und Spracheingabe, Vergrößerung und andere Bedienungshilfen", "Mit dem Kabel eingerichtet: wieder wie vorher. Nur mit QR-Code eingerichtet: bleibt, wie jemand es zuletzt eingestellt hat"],
           ["Anzeigegröße, gekoppelte Bluetooth-Geräte", "bleibt"],
         ] },
+      ],
+    },
+    bar: {
+      title: "Benachrichtigungen und Schnelleinstellungen",
+      lead: "Beides öffnet sich von oben, für Schüler:innen und Lehrkräfte gleich.",
+      blocks: [
+        { picture: "app/start-quick-settings", alt: "Links die Benachrichtigungen, rechts die Schnelleinstellungen mit Helligkeit, Lautstärke, WLAN und „Melden“." },
+        { table: [
+          ["Wo", "So geht es"],
+          ["Auf dem Startbildschirm", "Auf die Leiste oben tippen oder vom oberen Rand nach unten wischen."],
+          ["In anderen Apps", "Auf den kleinen Griff unter der Leiste tippen."],
+          ["In anderen Apps, wenn die Fernsteuerung eingeschaltet ist", "An der Leiste ziehen: links für Benachrichtigungen, rechts für Schnelleinstellungen."],
+          ["In Apps im Vollbild", "Dort gibt es keine Leiste."],
+        ] },
+        { list: [
+          "Die Leiste zeigt, was die Lehrkraft gesperrt hat, und „Fernansicht aktiv“, solange jemand zusieht.",
+          "Benachrichtigungen kommen nur von Apps, denen die Schule es erlaubt, und nur wenn der Zugriff darauf eingeschaltet ist. Mit dem Kabel eingerichtet ist er das, sonst schaltet man ihn in der [Geräte-Einrichtung](device-setup) ein.",
+        ] },
+      ],
+    },
+    pupils: {
+      title: "Was Schüler:innen dürfen",
+      lead: "Sie können das Tablet benutzen, aber nicht verstellen.",
+      blocks: [
+        { table: [
+          ["Das geht", "Das geht nicht"],
+          ["Apps und Lesezeichen der Schule öffnen", "Apps installieren oder entfernen"],
+          ["Lautstärke, Helligkeit, Farbe und Schriftgröße ändern", "Die Einstellungen von Android öffnen"],
+          ["Sich bei „Meine Dateien“ anmelden", "Konten anlegen"],
+          ["Sich bei der Lehrkraft melden", "Das WLAN wechseln"],
+          ["Das Tablet mit „Zurücksetzen“ leeren", "Das Tablet in den Einstellungen von Android löschen"],
+        ] },
+        { picture: "app/admin-protection", alt: "Die Seite „Schutz“ in der Geräte-Einrichtung zeigt, was gesperrt ist: Zurücksetzen, neue Konten und USB-Debugging." },
+        { p: "Öffnet sich doch eine Seite von Androids Einstellungen, führt Guppy sofort zurück zum Startbildschirm. Sie kann dabei kurz aufblitzen." },
+        { note: "**Datenschutz:** Ab Android 15 sieht Guppy dafür nach, welche Seite gerade vorn ist, während Schüler:innen arbeiten. Das dient nur dazu, Seiten der Android-Einstellungen zu schließen. Guppy speichert davon nichts und gibt es an niemanden weiter." },
+        { p: "Noch weniger erlauben, zum Beispiel für eine Klassenarbeit: [Nur bestimmte Apps](certain-apps)." },
       ],
     },
     "device-setup": {
@@ -402,28 +461,22 @@ const docs: Docs = {
           ["Verwaltung", "Zurücksetzen, Neustart, Android-Einstellungen öffnen, aus der Verwaltung entfernen"],
         ] },
         { h: "Eine App aus einer Datei installieren" },
-        { p: "Apps → „App installieren“, dann die Datei wählen: vom USB-Stick, aus „Meine Dateien“ oder aus den Downloads. Es gehen APK, APKS, XAPK und APKM, aber keine App mit Zusatzdateien (OBB). Vor dem Installieren zeigt das Tablet Name, Version und den Fingerabdruck der Signatur. Nur Dateien verwenden, die der Herausgeber der Schule gegeben oder erlaubt hat. Die App bleibt auch nach dem Zurücksetzen. Für alle Tablets geht es über den [Schulserver](server)." },
+        { steps: [
+          "Apps → „App installieren“ antippen.",
+          "Die Datei wählen: vom USB-Stick, aus „Meine Dateien“ oder aus den Downloads. Es gehen APK, APKS, XAPK und APKM, aber keine App mit Zusatzdateien (OBB).",
+          "Name, Version und Fingerabdruck der Signatur vergleichen, dann „Installieren“. Die App bleibt auch nach dem Zurücksetzen.",
+        ] },
+        { p: "Woher solche Dateien kommen und wie eine App auf alle Tablets zugleich kommt: [Apps](apps)." },
         { picture: "app/admin-app-by-hand", alt: "Vor dem Installieren: Name, Version und Fingerabdruck der App." },
         { h: "Ein Tablet abgeben" },
         { p: "Verwaltung → „Aus der Verwaltung entfernen“. Das löscht die Einstellungen und den Schulschlüssel. Danach ist es ein gewöhnliches Tablet." },
-        { h: "Was Schüler:innen nicht können" },
-        { p: "Das Tablet in den Einstellungen zurücksetzen, Konten anlegen, Apps installieren oder entfernen, WLAN und Android-Einstellungen ändern. Lautstärke, Helligkeit, Farbe und Schriftgröße dürfen sie ändern." },
-        { h: "Die Leiste oben und Androids Einstellungen" },
-        { list: [
-          "Benachrichtigungen und Schnelleinstellungen gehören Guppy, für Schüler:innen und Lehrkräfte gleich. Auf dem Startbildschirm tippt man auf die Leiste oben oder wischt vom Rand nach unten.",
-          "In anderen Apps öffnet der kleine Griff unter der Leiste beides. Ist die Fernsteuerung am Gerät eingeschaltet, zieht man stattdessen an der Leiste: links für die Benachrichtigungen, rechts für die Schnelleinstellungen. Apps im Vollbild haben keine Leiste.",
-          "Die Leiste zeigt, was die Lehrkraft gesperrt hat, und „Fernansicht aktiv“, solange jemand zusieht. In den Schnelleinstellungen steht es mit Namen, dort kann man sich auch melden.",
-          "Benachrichtigungen kommen nur von Apps, die die Schule erlaubt, und nur wenn der Zugriff darauf eingeschaltet ist.",
-          "Die Einstellungen von Android bleiben Schüler:innen verschlossen. Öffnet sich doch eine Seite davon, führt Guppy sofort zurück zum Startbildschirm. Sie kann dabei kurz aufblitzen.",
-          "**Datenschutz:** Ab Android 15 sieht Guppy dafür nach, welche Seite gerade vorn ist, während Schüler:innen arbeiten. Das dient nur dazu, Seiten der Android-Einstellungen zu schließen. Guppy speichert davon nichts und gibt es an niemanden weiter.",
-        ] },
-        { picture: "app/admin-protection", alt: "Die Seite „Schutz“: Zurücksetzen, neue Konten und USB-Debugging sind gesperrt." },
       ],
     },
     users: {
       title: "Weitere Benutzer",
       lead: "Für Personen, die auf einem Tablet Dateien behalten wollen, zum Beispiel eine Lehrkraft.",
       blocks: [
+        { picture: "app/accounts-choose", alt: "Die Frage „Wer meldet sich an?“ mit „Schule“ und den angelegten Namen." },
         { p: "Alle teilen sich das Konto „Schule“, das nach jeder Benutzung geleert wird. Ein weiteres Konto hat ein eigenes Passwort, behält seine Apps und Dateien und hat keine der Einschränkungen des gemeinsamen Kontos. Der Klassenraum sieht es nicht." },
         { h: "Anlegen und entfernen" },
         { steps: [
@@ -435,7 +488,6 @@ const docs: Docs = {
         { note: "Niemand kann das Passwort später auslesen. Wer es vergisst, verliert den Inhalt des Kontos." },
         { h: "Beim Start" },
         { p: "Sobald es ein weiteres Konto gibt, fragt das Tablet „Wer meldet sich an?“. Zur Wahl stehen „Schule“ ohne Passwort, die angelegten Namen und die „Geräte-Einrichtung“." },
-        { picture: "app/accounts-choose", alt: "Die Frage „Wer meldet sich an?“ mit „Schule“ und den angelegten Namen." },
         { h: "Gut zu wissen" },
         { list: [
           "**Am Ende „Abmelden“ antippen.** Wer nur den Bildschirm sperrt, hält das Tablet für die nächste Person besetzt. Dann hilft nur ein Neustart.",
@@ -451,13 +503,13 @@ const docs: Docs = {
       title: "Nur bestimmte Apps",
       lead: "Das Tablet öffnet nur, was erlaubt ist: für eine Klassenarbeit, eine Stunde oder für immer.",
       blocks: [
+        { picture: "app/admin-kiosk", alt: "Die Auswahl der erlaubten Apps in der Geräte-Einrichtung." },
         { table: [
           ["Wofür", "Wo einschalten", "Endet"],
           ["Eine Stunde oder Klassenarbeit", "[Klassenraum](classroom): „Nur bestimmte Apps auf allen Geräten …“", "Nach der gewählten Zeit, von Hand oder mit einem Neustart"],
           ["Ein einzelnes Tablet", "[Geräte-Einrichtung](device-setup) → „Nur bestimmte Apps“", "Nach einer Stunde oder nie"],
           ["Alle Tablets der Schule, zum Beispiel als Taschenrechner", "[Startbildschirm anordnen](/start-screen/) → „Nur bestimmte Apps“", "Nie"],
         ] },
-        { picture: "app/admin-kiosk", alt: "Die Auswahl der erlaubten Apps in der Geräte-Einrichtung." },
         { h: "Gut zu wissen" },
         { list: [
           "Ist nur eine App erlaubt, öffnet sie sich gleich von selbst.",
@@ -471,6 +523,7 @@ const docs: Docs = {
       title: "Meine Dateien",
       lead: "Anmelden, arbeiten, abmelden. Auf dem Tablet bleibt nichts zurück.",
       blocks: [
+        { picture: "app/files-sign-in", alt: "Die Anmeldung in „Meine Dateien“." },
         { note: "„Meine Dateien“ mit Laufwerken gibt es, sobald die Schule [Netzlaufwerke](drives) eingetragen oder einen [Schulserver](server) hat." },
         { steps: [
           "Auf dem Startbildschirm „Meine Dateien“ antippen, den Dienst wählen und Benutzername und Passwort eingeben.",
@@ -478,7 +531,6 @@ const docs: Docs = {
           "In einer App erscheint das Laufwerk auch beim Öffnen und Speichern. Sonst im Teilen-Menü „In Meine Dateien speichern“.",
           "Zum Schluss abmelden. Das Tablet speichert noch, was unterwegs ist, und leert sich dann.",
         ] },
-        { picture: "app/files-sign-in", alt: "Die Anmeldung in „Meine Dateien“." },
         { picture: "app/files-drives", alt: "Die Laufwerke nach der Anmeldung." },
         { h: "Wenn das Netz weg ist" },
         { p: "Der Startbildschirm zeigt, welche Dateien noch nicht auf dem Laufwerk sind. Das Tablet versucht es von selbst weiter, bis man sich abmeldet." },
@@ -490,13 +542,13 @@ const docs: Docs = {
       title: "Klassenraum",
       lead: "Lehrkräfte sehen die Tablets ihres Raums, helfen, sperren und zeigen ihren Bildschirm.",
       blocks: [
+        { picture: "app/teacher-overview", alt: "Die Übersicht: eine Kachel für jedes Tablet des Raums." },
         { h: "Wer ihn öffnen kann" },
         { list: [
           "Ein **Lehrertablet** öffnet ihn sofort, nach der Bildschirmsperre.",
           "Auf jedem anderen Tablet meldet sich die Lehrkraft am [Schulserver](server) an. Das gilt bis Mitternacht.",
           "Auch Computer mit Goldfish OS sehen die Tablets, und umgekehrt.",
         ] },
-        { picture: "app/teacher-overview", alt: "Die Übersicht: eine Kachel für jedes Tablet des Raums." },
         { h: "Was geht" },
         { table: [
           ["Knopf", "Was passiert"],

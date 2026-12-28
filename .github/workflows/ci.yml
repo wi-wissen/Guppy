@@ -80,14 +80,14 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: aa7bdcafd9584b706fbd80845e82b38b9098180e # draft goldfish-os#16
+          ref: a8d625559b1a73f3a0e71049d1203fd18fde2be8 # draft goldfish-os#16
           path: goldfish-os-config
           sparse-checkout: system/usr/lib/goldfish
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: aa7bdcafd9584b706fbd80845e82b38b9098180e # draft goldfish-os#16, everything for tablets
+          ref: a8d625559b1a73f3a0e71049d1203fd18fde2be8 # draft goldfish-os#16, everything for tablets
           path: goldfish-os
           sparse-checkout: |
             server
@@ -306,7 +306,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: aa7bdcafd9584b706fbd80845e82b38b9098180e # draft goldfish-os#16
+          ref: a8d625559b1a73f3a0e71049d1203fd18fde2be8 # draft goldfish-os#16
           path: goldfish-os
           sparse-checkout: |
             server
@@ -519,7 +519,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: aa7bdcafd9584b706fbd80845e82b38b9098180e # draft goldfish-os#16
+          ref: a8d625559b1a73f3a0e71049d1203fd18fde2be8 # draft goldfish-os#16
           path: goldfish-os
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -779,7 +779,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: aa7bdcafd9584b706fbd80845e82b38b9098180e # draft goldfish-os#16, everything for tablets
+          ref: a8d625559b1a73f3a0e71049d1203fd18fde2be8 # draft goldfish-os#16, everything for tablets
           path: goldfish-os
           sparse-checkout: |
             server

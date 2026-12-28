@@ -45,6 +45,7 @@ const APPS: Record<string, readonly [name: string, category: Category | null]> =
   "org.fossify.math": ["Fossify Calculator", null],
   "org.fossify.clock": ["Fossify Clock", null],
   "org.fossify.musicplayer": ["Fossify Music Player", null],
+  "com.github.libretube": ["LibreTube", "media"],
   "io.github.artcraftandroid.tooncraft": ["ToonCraft", "media"],
   "io.github.artcraftandroid.procraft": ["ProCraft", "media"],
   "io.github.artcraftandroid.capcraft": ["CapCraft", "media"],

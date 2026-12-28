@@ -78,6 +78,9 @@ class AppCatalog(
         Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")).addCategory(Intent.CATEGORY_BROWSABLE),
     ).filter { it !in notOffered }
 
+    /** What follows the web filter only if it is in AppSettings.FILTERED: the browsers, and our app for YouTube. */
+    fun onTheWeb(): List<String> = browsers() + offered().filter { it == StandardApps.LIBRETUBE }
+
     fun isOffered(packageName: String): Boolean = packageName in offered()
 
     fun aids(): Set<String> = context.getSystemService(AccessibilityManager::class.java)

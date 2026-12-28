@@ -2,7 +2,7 @@
 """What the blocks of the classroom do to apps and devices, not only whether they are set, and that a restart ends all.
 
     GUPPY_APK      the test build
-    ANDROID_HOME   the Android SDK, for a stand-in of LocalSend
+    ANDROID_HOME   the Android SDK, for stand-ins of LocalSend and LibreTube
     GUPPY_OUT      directory for screenshots and logs (default: e2e-out)
 
 For a fresh emulator. The teacher is OpenSSH. The internet block has tests of its own (classroom.py, internet_block.py).
@@ -17,7 +17,7 @@ import time
 
 from tablet import APP, Teacher, adb, boot_count, browsers, check, end, find, on_top, reconnect, reset_done, said, say, school_key, set_up, shell, shot, state, tap, until
 
-LOCALSEND, CHROME = "org.localsend.localsend_app", "com.android.chrome"
+LOCALSEND, TUBE, CHROME = "org.localsend.localsend_app", "com.github.libretube", "com.android.chrome"
 STARTED = f"{LOCALSEND}/android.app.Activity"
 folder = tempfile.mkdtemp()
 key = school_key(folder)
@@ -31,13 +31,13 @@ def newest(pattern):
     return sorted(glob.glob(os.environ["ANDROID_HOME"] + pattern), key=lambda path: [int(n) for n in "".join(c if c.isdigit() else " " for c in path.split("/")[-2]).split()] or [0])[-1]
 
 
-def stand_in():
-    """An app of one empty page under the name of LocalSend."""
-    manifest, bare, apk, store = (f"{folder}/{name}" for name in ("AndroidManifest.xml", "bare.apk", "localsend.apk", "debug.p12"))
+def stand_in(package, label):
+    """An app of one empty page under the name of another."""
+    manifest, bare, apk, store = (f"{folder}/{name}" for name in ("AndroidManifest.xml", "bare.apk", f"{label}.apk", f"{label}.p12"))
     with open(manifest, "w", encoding="utf-8") as f:
-        f.write(f"""<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{LOCALSEND}">
+        f.write(f"""<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}">
             <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34" />
-            <application android:hasCode="false" android:label="LocalSend"><activity android:name="android.app.Activity" android:exported="true">
+            <application android:hasCode="false" android:label="{label}"><activity android:name="android.app.Activity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
             </activity></application></manifest>""")
     subprocess.run([newest("/build-tools/*/aapt2"), "link", "-o", bare, "--manifest", manifest, "-I", newest("/platforms/*/android.jar")], check=True)
@@ -110,8 +110,9 @@ def opens_localsend():
 say("Before the setup")
 adb("wait-for-device")
 until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
-installed = adb("install", "-r", stand_in())
-check("a stand-in for LocalSend", "Success" in installed, installed)
+for package, label in ((LOCALSEND, "LocalSend"), (TUBE, "LibreTube")):
+    installed = adb("install", "-r", stand_in(package, label))
+    check(f"a stand-in for {label}", "Success" in installed, installed)
 has_chrome = "package:" in shell(f"pm path {CHROME}")
 BROWSERS = browsers()
 note(f"Chrome: {'yes, ' + shell(f'dumpsys package {CHROME} | grep -m1 versionName').strip() if has_chrome else 'not on this image'}")
@@ -261,7 +262,7 @@ if has_chrome:
         block("webfilter", False)
         check("everything is open again", in_force(lambda: arrives(FREE, 4) and arrives(BLOCKED, 4)))
     shot("blocks-4-chrome")
-others = sorted(BROWSERS - {CHROME})
+others = sorted(BROWSERS - {CHROME} | {TUBE})
 block("webfilter", True, settings=FILTER)
 for name in others:
     paused = "suspended=true" in shell(f"dumpsys package {name} | grep -m1 'suspended='")
@@ -291,8 +292,8 @@ check("the rules can be read", "no_factory_reset" in rules, rules)
 check("no rule for USB is left", "no_physical_media" not in rules and "no_usb_file_transfer" not in rules, rules)
 check("no VPN is left", "tun0" not in shell("ip -o link show"), shell("ip -o link show"))
 # Chrome as well, and the line has to be there: an empty answer is no proof.
-told = {name: shell(f"dumpsys package {name} | grep -m1 'suspended='").strip() for name in sorted(BROWSERS)}
-check("no browser pauses", told and all("suspended=false" in line for line in told.values()), told)
+told = {name: shell(f"dumpsys package {name} | grep -m1 'suspended='").strip() for name in sorted(BROWSERS | {TUBE})}
+check("no browser and not LibreTube pauses", told and all("suspended=false" in line for line in told.values()), told)
 if has_chrome:
     check("and Chrome opens everything", arrives(BLOCKED, 60), said())
 crash = shell("logcat -d -b crash -v brief")

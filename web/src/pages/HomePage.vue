@@ -13,7 +13,7 @@ import { HOME_PICTURES, type HomePicture } from "../home/names";
 export default defineComponent({
   name: "HomePage",
   components: { AppIcon, ConceptNote, LightBox, ScreenShot, ShotFigure, SiteFooter, SiteHeader },
-  data: () => ({ shots: HOME_PICTURES, all: Object.values(HOME_PICTURES).flat() }),
+  data: () => ({ shots: HOME_PICTURES, all: Object.values(HOME_PICTURES).flat(), }),
   computed: {
     highlights(): { icon: IconName; title: string; text: string }[] {
       return this.$t.home.highlights.map(([icon, title, text]) => ({ icon: icon as IconName, title: title!, text: text! }));
@@ -30,12 +30,11 @@ export default defineComponent({
     enlarge(name: HomePicture): void {
       (this.$refs.lightbox as InstanceType<typeof LightBox>).open(name);
     },
-    /** Rows of three, and two wider ones if there are five. On a phone pairs, and the last one alone is wide. */
-    appSpan(index: number): string {
-      const alone = index === HOME_PICTURES.apps.length - 1 && index % 2 === 0;
-      return `${alone ? "col-span-2" : ""} ${index < 3 ? "lg:col-span-2" : "lg:col-span-3"}`;
-    },
-    appName: (name: string): string => ({ "app-brave": "Brave", "app-fossify": "Fossify", "app-localsend": "LocalSend", "app-honeydew": "Honeydew", "app-tooncraft": "ToonCraft" })[name]!,
+    /** Three in a row, and the last two wider ones below them. */
+    isWideApp: (index: number): boolean => index > 2,
+    /** On a phone they stand in pairs, and the last one alone is as wide as the page. */
+    isAloneApp: (index: number): boolean => index === HOME_PICTURES.apps.length - 1 && index % 2 === 0,
+    appName: (name: string): string => ({ "app-brave": "Brave", "app-fossify": "Fossify", "app-localsend": "LocalSend", "app-tooncraft": "ToonCraft", "app-procraft": "ProCraft" })[name]!,
   },
 });
 </script>
@@ -116,14 +115,13 @@ export default defineComponent({
       <h2 class="mb-3 text-3xl sm:text-4xl">{{ $t.home.appsTitle }}</h2>
       <p class="mb-8 max-w-3xl text-lg text-on-surface-variant">{{ $t.home.appsLead }}</p>
       <ul class="grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-6">
-        <li v-for="(name, index) in shots.apps" :key="name" :class="appSpan(index)">
-          <ShotFigure :name="name" :sizes="`(min-width: 64rem) ${index < 3 ? '23rem' : '34rem'}, ${appSpan(index).startsWith('col') ? 'calc(100vw - 2rem)' : '47vw'}`" @open="enlarge">
+        <li v-for="(name, index) in shots.apps" :key="name" :class="[isWideApp(index) ? 'lg:col-span-3' : 'lg:col-span-2', { 'max-lg:col-span-2': isAloneApp(index) }]">
+          <ShotFigure :name="name" :sizes="`(min-width: 72rem) ${isWideApp(index) ? '34rem' : '23rem'}, ${isAloneApp(index) ? '100vw' : '47vw'}`" @open="enlarge">
             <h3 class="text-lg text-on-surface">{{ appName(name) }}</h3>{{ $t.home.pictures[name].caption }}
           </ShotFigure>
         </li>
       </ul>
       <p class="mt-5"><a class="link" href="docs/apps/">{{ $t.home.appsLink }}</a></p>
-      <p class="mt-2 text-sm text-on-surface-variant">{{ $t.home.appsCredit }} <a class="link" href="https://github.com/daijro/honeydew" target="_blank" rel="noopener noreferrer">© The Honeydew contributors</a>, GPL-3.0-or-later</p>
     </section>
 
     <section class="wrap-page mt-20">
