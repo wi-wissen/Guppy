@@ -9,6 +9,7 @@ import InventoryCard from "../components/install/InventoryCard.vue";
 import RightsPanel from "../components/install/RightsPanel.vue";
 import QrPanel from "../components/install/QrPanel.vue";
 import StationPanel from "../components/install/StationPanel.vue";
+import WayChoice from "../components/install/WayChoice.vue";
 import StepList, { type StepRows } from "../components/install/StepList.vue";
 import BasicsForm, { type Password } from "../components/setup/BasicsForm.vue";
 import TickBox from "../components/setup/TickBox.vue";
@@ -32,10 +33,14 @@ import { StepFailure } from "../installer/failure";
 import { addRights, type Right, setUpTablet } from "../installer/rights";
 import { type SetupInput, SetupRun, type StepEvent, STEPS } from "../installer/run";
 import { Station, type StationRow } from "../installer/station";
+import { type Way, WAY_TEXTS, WAYS } from "../installer/ways";
 import { type ConnectPhase, ConnectionError, type ConnectionProblem, type StationConnector, type Tablet, type TabletConnector } from "../tablet/tablet";
 
-const WAYS = ["cable", "qr"] as const;
-type Way = (typeof WAYS)[number];
+/** The way the address names. Null: the choice. The simulated tablet and a file of a developer need the cable. */
+function wayOf(address: string): Way | null {
+  const query = new URLSearchParams(address);
+  return WAYS.find((it) => query.has(it)) ?? (query.has("demo") || query.has("apk") ? "cable" : null);
+}
 
 const MISSING = ["key", "password", "device", "files", "app", "saved", "tablet"] as const;
 type Missing = (typeof MISSING)[number];
@@ -53,15 +58,17 @@ interface Loaded {
 
 export default defineComponent({
   name: "InstallPage",
-  components: { AdviceBox, AppIcon, BasicsForm, ConceptNote, DeviceCard, FilesCard, InventoryCard, QrPanel, RightsPanel, SiteFooter, SiteHeader, StationPanel, StepList, TickBox, TopicList },
+  components: { AdviceBox, AppIcon, BasicsForm, ConceptNote, DeviceCard, FilesCard, InventoryCard, QrPanel, RightsPanel, SiteFooter, SiteHeader, StationPanel, StepList, TickBox, TopicList, WayChoice },
   data: () => ({
     scenarios: SCENARIOS,
     demo: new URLSearchParams(location.search).has("demo"),
+    path: location.pathname,
+    /** What the address says about the way on show. */
+    query: location.search,
     /** Milliseconds per command of the simulated tablet. The tests set it to 1. */
     demoDelay: Number(new URLSearchParams(location.search).get("delay") ?? 250) || 250,
     scenario: "ok" as Scenario,
-    ways: WAYS,
-    way: (new URLSearchParams(location.search).has("qr") ? "qr" : "cable") as Way,
+    way: wayOf(location.search),
     hasUsb: "usb" in navigator,
     secure: window.isSecureContext,
 
@@ -158,6 +165,9 @@ export default defineComponent({
         ...(this.openDrives.length ? [this.$t.install.openDrives(this.openDrives)] : []),
         ...this.notes,
       ];
+    },
+    title(): string {
+      return this.way ? this.$t.install.withWay(WAY_TEXTS[this.$lang].title[this.way]) : this.$t.install.title;
     },
     name(): string {
       return deviceName(this.identity);
@@ -260,12 +270,14 @@ export default defineComponent({
   },
   async mounted() {
     window.addEventListener("beforeunload", this.beforeUnload);
+    window.addEventListener("popstate", this.followAddress);
     await this.startClassroom();
     if (this.demo) await this.startDemo();
     else await this.readReleases();
   },
   beforeUnmount() {
     window.removeEventListener("beforeunload", this.beforeUnload);
+    window.removeEventListener("popstate", this.followAddress);
     this.station?.stop();
   },
   methods: {
@@ -578,9 +590,29 @@ export default defineComponent({
     loadInventory(entries: InventoryEntry[]): void {
       this.inventory = this.inventory.reduce(addEntry, entries);
     },
-    chooseWay(way: Way): void {
+    /** What was typed stays: both ways need nearly the same. */
+    async chooseWay(way: Way | null): Promise<void> {
       if (this.locked || this.connecting) return;
+      this.query = way ? `?${way}` : "";
+      history.pushState(null, "", this.path + this.query);
+      await this.showWay(way);
+    },
+    /** Back and forward in the browser. A setup under way stays. */
+    async followAddress(): Promise<void> {
+      const way = wayOf(location.search);
+      if (way === this.way) return;
+      if (this.locked || this.connecting) history.pushState(null, "", this.path + this.query);
+      else {
+        this.query = location.search;
+        await this.showWay(way);
+      }
+    },
+    async showWay(way: Way | null): Promise<void> {
+      if (this.way === "cable" && this.tablet) await this.disconnect();
       this.way = way;
+      await this.$nextTick();
+      scrollTo(0, 0);
+      (this.$refs.title as HTMLElement).focus({ preventScroll: true });
     },
     next(): void {
       this.doneAs = "";
@@ -613,13 +645,16 @@ export default defineComponent({
   <main id="main">
     <div class="on-navy bg-navy text-light print:hidden">
       <div class="wrap-page pt-4 pb-10">
-        <h1 class="mb-2 text-4xl font-extrabold sm:text-5xl">{{ $t.install.title }}</h1>
-        <p class="flex max-w-3xl items-start gap-2 text-lg text-mist"><AppIcon name="lock" class="mt-0.5" />{{ $t.install.lead }}</p>
+        <a v-if="way && !demo" :href="path" class="-ml-2 mb-2 inline-flex min-h-12 items-center gap-2 rounded-full px-2 font-semibold text-mist no-underline hover:bg-white/10 hover:text-light" data-testid="other-way" @click.exact.prevent="chooseWay(null)"><AppIcon name="arrow_back" class="size-5" />{{ $t.install.otherWay }}</a>
+        <h1 ref="title" tabindex="-1" class="mb-2 text-4xl font-extrabold outline-none sm:text-5xl">{{ title }}</h1>
+        <p v-if="way" class="flex max-w-3xl items-start gap-2 text-lg text-mist"><AppIcon name="lock" class="mt-0.5" />{{ $t.install.lead }}</p>
+        <p v-else class="max-w-3xl text-lg text-mist">{{ $t.install.choose }}</p>
         <ConceptNote class="mt-3" />
       </div>
     </div>
 
-    <div class="wrap-page mt-6 grid grid-cols-1 gap-4">
+    <WayChoice v-if="!way" class="wrap-page mt-6" @choose="chooseWay" />
+    <div v-else class="wrap-page mt-6 grid grid-cols-1 gap-4">
       <div v-if="demo" class="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-3xl bg-primary-container p-4 text-on-primary-container sm:px-6" data-testid="demo">
         <AppIcon name="science" />
         <p class="grow basis-60"><strong>{{ $t.install.demoOn }}</strong><br>{{ $t.install.demoText }}</p>
@@ -630,7 +665,7 @@ export default defineComponent({
         </label>
         <a href="./" class="btn border border-current">{{ $t.install.demoEnd }}</a>
       </div>
-      <div v-else-if="!canUseUsb" class="flex flex-wrap items-center gap-4 rounded-3xl bg-error-container p-5 text-on-error-container" data-testid="unsupported">
+      <div v-else-if="way === 'cable' && !canUseUsb" class="flex flex-wrap items-center gap-4 rounded-3xl bg-error-container p-5 text-on-error-container" data-testid="unsupported">
         <AppIcon name="warning" />
         <p class="grow basis-60">{{ secure ? $t.install.unsupported : $t.install.insecure }}</p>
         <a href="?demo" class="btn border border-current">{{ $t.common.demo }}</a>
@@ -655,17 +690,7 @@ export default defineComponent({
         </section>
 
         <section class="card lg:sticky lg:top-4 print:static print:p-0" aria-labelledby="setup-title">
-          <h2 id="setup-title" class="mb-3 text-xl print:hidden">{{ $t.install.connectAndSetUp }}</h2>
-          <div class="mb-4 flex overflow-hidden rounded-full border border-outline print:hidden" role="radiogroup" aria-labelledby="setup-title">
-            <label
-              v-for="it in ways" :key="it"
-              class="flex min-h-12 grow basis-0 cursor-pointer items-center justify-center gap-2 px-3 text-center font-semibold not-first:border-l not-first:border-outline has-focus-visible:outline-3 has-focus-visible:-outline-offset-3 has-focus-visible:outline-primary"
-              :class="way === it ? 'bg-primary-container text-on-primary-container' : ''"
-            >
-              <input class="sr-only" type="radio" name="way" :value="it" :checked="way === it" :disabled="locked || connecting !== null" :data-testid="`way-${it}`" @change="chooseWay(it)">
-              <AppIcon :name="it === 'qr' ? 'qr_code' : 'usb'" class="size-5" />{{ it === "qr" ? $t.install.withQr : $t.install.withCable }}
-            </label>
-          </div>
+          <h2 id="setup-title" class="mb-3 text-xl print:hidden">{{ way === "qr" ? $t.install.code : $t.install.connectAndSetUp }}</h2>
           <details v-if="way === 'cable'" class="mb-4 border-b border-outline-variant pb-4">
             <summary class="cursor-pointer font-semibold">{{ $t.install.prepare }}</summary>
             <ol class="mt-3 grid gap-2 text-sm">
@@ -769,7 +794,7 @@ export default defineComponent({
         :files="files" :picture="picture?.name ?? ''" :problems="problems" :fresh="fresh" :can-save="canSave" :disabled="locked"
         @change="changeFile" @picture="choosePicture" @made="fresh.push($event)" @save="saveAll"
       />
-      <InventoryCard v-if="!demo || inventory.length" ref="inventoryCard" class="print:hidden" :entries="inventory" @saved="unsaved = false" @load="loadInventory" />
+      <InventoryCard v-if="way === 'cable' && (!demo || inventory.length)" ref="inventoryCard" class="print:hidden" :entries="inventory" @saved="unsaved = false" @load="loadInventory" />
       <p class="px-2 text-on-surface-variant print:hidden">{{ $t.install.bookmarks }} <a class="link" href="../websites/">{{ $t.websites.title }}</a></p>
     </div>
   </main>

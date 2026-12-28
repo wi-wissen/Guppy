@@ -21,7 +21,7 @@ export const PICTURES = [
   "app/start", "app/reset-dialog", "app/admin-device", "app/admin-wifi", "app/admin-apps", "app/admin-kiosk", "app/admin-users", "app/accounts-choose",
   "app/admin-app-by-hand", "app/admin-protection", "app/admin-server-compare", "app/files-sign-in", "app/files-drives", "app/web-app-note", "app/lock",
   "app/teacher-overview", "app/teacher-view-control", "app/classroom-shown", "app/look-home-folder",
-  "web/guide-cable", "web/guide-qr", "web/guide-many",
+  "web/guide-qr", "web/guide-many",
 ] as const;
 export type PictureName = (typeof PICTURES)[number];
 
@@ -37,6 +37,8 @@ export type Block =
   | { note: string }
   | { picture: PictureName; alt: string }
   | { table: string[][] }
+  /** The two ways to set up a tablet, with the list of what each can do. */
+  | { ways: true }
   /** A button to a page of the site. */
   | { go: string; to: string }
   /** The form of a topic, to try out and to save its file. */

@@ -10,12 +10,15 @@ import io.github.wi_wissen.goldfish.classroom.RemoteInput
 import io.github.wi_wissen.goldfish.classroom.SpecialKey
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
 
 /**
  * Seen on Android 16: an app began the connection to its field twice after a tap. Guppy learned of the second one a
@@ -42,15 +45,14 @@ class TypingAfterTapTest {
     private val service = Robolectric.setupService(Service::class.java)
     private val others = hands()
     private val injector = InputInjector(service) { told }
-    private val hand = shadowOf((hands() - others).single().looper)
+    private val thread = (hands() - others).single()
+    private val hand = shadowOf(thread.looper)
 
     private fun hands() = Thread.getAllStackTraces().keys.filterIsInstance<HandlerThread>().filter { it.name == "remote-input" }.toSet()
 
+    /** The thread ends by itself. Its looper must not be asked for anything after that. */
     @After
-    fun close() {
-        injector.close()
-        pass(0)
-    }
+    fun close() = injector.close()
 
     private fun pass(millis: Long) = hand.idleFor(Duration.ofMillis(millis))
 
@@ -101,5 +103,20 @@ class TypingAfterTapTest {
         assertEquals("", got.toString())
         pass(200)
         assertEquals("ab<66>", got.toString())
+    }
+
+    @Test
+    fun `a tap that comes with the end does nothing`() {
+        var fault: Throwable? = null
+        thread.setUncaughtExceptionHandler { _, it -> fault = it }
+        val busy = CountDownLatch(1)
+        told = object : Connection() { override fun commit(text: String) = busy.await() }
+        injector.input(RemoteInput.Text("a"))
+        injector.close()
+        injector.input(RemoteInput.Press(10, 10))
+        busy.countDown()
+        thread.join(5_000)
+        assertFalse(thread.isAlive)
+        assertNull(fault)
     }
 }
