@@ -1,3 +1,4 @@
+import { SWITCHES } from "../installer/switches.ts";
 import type { Docs } from "./pages";
 
 const docs: Docs = {
@@ -62,13 +63,14 @@ const docs: Docs = {
           "Tap the same place on the first screen six times until the camera opens.",
           "Scan the code. The tablet connects to the Wi-Fi and loads Guppy.",
           "With the code for the whole school: type setup code, room and number. Give out every number only once.",
+          SWITCHES.en.step,
         ] },
         { picture: "web/guide-qr", alt: "The page with the QR code for the tablet r204-01 and the button “Next tablet”." },
         { p: "“Next tablet” or the Enter key counts the number up and shows the next code." },
         { note: "In the code for one tablet the Wi-Fi and the school's keys can be read. Treat it like a password: let nobody take a photo. It goes away by itself after three minutes." },
         { go: "Create QR code", to: "/install/?qr" },
         { h: "What the cable adds" },
-        { p: "Remote control and the dark design come only after the tablet has been on the cable once. Turn on “Allow USB debugging” in [Device setup](device-setup) on the tablet, and connect it on the page “Set up a tablet”." },
+        { p: `${SWITCHES.en.later} Turn on “Allow USB debugging” in [Device setup](device-setup) on the tablet, and connect it on the page “Set up a tablet”.` },
       ],
     },
     many: {
@@ -82,7 +84,7 @@ const docs: Docs = {
           "The page does the rest. When it says “Done, unplug it”: unplug it and stick its name on it.",
           "**Click “Save list” at the end:** name, model and serial number of every tablet as a table.",
         ] },
-        { picture: "web/guide-many", alt: "The list with one tablet done, one in work, one with a problem and one that waits for “Allow”." },
+        { picture: "web/guide-many", alt: "The next name r204-04 in large letters, below it r204-01 with “Done, unplug it” and r204-02 with “Leave it plugged in”." },
         { h: "Numbers" },
         { list: [
           "The number shown goes to the tablet on which “Allow” is tapped first. Then it counts on.",

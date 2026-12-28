@@ -38,7 +38,13 @@ const enterApps = async (page) => {
 };
 /** The part of the installer that the documentation shows, as a picture of its own. */
 const SETUP = "section[aria-labelledby=setup-title]";
-const GUIDES = { installer: ["guide-cable", `div:has(> ${SETUP})`], "qr-tablet": ["guide-qr", SETUP], station: ["guide-many", SETUP] };
+const GUIDES = { installer: ["guide-cable", `div:has(> ${SETUP})`], "qr-tablet": ["guide-qr", SETUP] };
+/** From the name of the next tablet to the second row. */
+const twoRows = async (page) => {
+  const from = await page.getByTestId("next-name").boundingBox();
+  const to = await page.getByTestId("station-row").nth(1).boundingBox();
+  return { x: from.x - 10, y: from.y - 10, width: from.width + 20, height: to.y + to.height - from.y + 20 };
+};
 const shots = [
   { name: "start", path: "de/" },
   { name: "start-dark", path: "de/", options: { colorScheme: "dark" }, visible: true },
@@ -64,7 +70,8 @@ const shots = [
     await start(page);
     await page.getByTestId("failure").waitFor();
   } },
-  ...[["station", {}], ["station-phone", PHONE]].map(([name, options]) => ({ name, path: "de/install/?demo&delay=60", options, async act(page) {
+  ...[["station", {}], ["station-phone", PHONE], ["guide-many", { deviceScaleFactor: 1.5 }]].map(([name, options]) => ({
+    name, path: "de/install/?demo&delay=60", options, clip: name === "guide-many" ? twoRows : undefined, async act(page) {
     await page.locator("select").selectOption("account");
     await page.getByTestId("many").getByRole("checkbox").check();
     await page.getByTestId("station-start").click();
@@ -122,7 +129,7 @@ const server = await preview({ root, preview: { host: "127.0.0.1", port: 4174, s
 const browser = await chromium.launch({ channel: process.env.GITHUB_ACTIONS ? "chrome" : undefined });
 try {
   await mkdir(target, { recursive: true });
-  await Promise.all(shots.map(async ({ name, path, options = {}, act, visible, release, preview: isPreview }) => {
+  await Promise.all(shots.map(async ({ name, path, options = {}, act, visible, release, preview: isPreview, clip }) => {
     const context = await browser.newContext({ locale: "de-DE", viewport: { width: 1280, height: 860 }, ...options });
     const page = await context.newPage();
     if (release || isPreview) {
@@ -139,7 +146,7 @@ try {
       await page.setViewportSize({ width: page.viewportSize().width, height });
       await page.evaluate(() => scrollTo(0, 0));
     }
-    const pictures = [[name, await page.screenshot()]];
+    const pictures = [[name, await page.screenshot({ clip: await clip?.(page) })]];
     if (GUIDES[name]) pictures.push([GUIDES[name][0], await page.locator(GUIDES[name][1]).screenshot()]);
     // The browser itself makes a small WebP of it, on an empty page without the site's policy.
     const canvas = await context.newPage();

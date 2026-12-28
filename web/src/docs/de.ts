@@ -1,3 +1,4 @@
+import { SWITCHES } from "../installer/switches.ts";
 import type { Docs } from "./pages";
 
 const docs: Docs = {
@@ -62,13 +63,14 @@ const docs: Docs = {
           "Auf dem ersten Bildschirm sechsmal auf dieselbe Stelle tippen, bis die Kamera aufgeht.",
           "Den Code scannen. Das Tablet verbindet sich mit dem WLAN und lädt Guppy.",
           "Beim Code für die ganze Schule: Einrichtungscode, Raum und Nummer eintippen. Jede Nummer nur einmal vergeben.",
+          SWITCHES.de.step,
         ] },
         { picture: "web/guide-qr", alt: "Die Seite mit dem QR-Code für das Tablet r204-01 und dem Knopf „Nächstes Tablet“." },
         { p: "„Nächstes Tablet“ oder die Eingabetaste zählt die Nummer hoch und zeigt den nächsten Code." },
         { note: "Im Code für ein Tablet stehen das WLAN und die Schlüssel der Schule offen. Er ist wie ein Passwort: niemanden fotografieren lassen. Er verschwindet nach drei Minuten von selbst." },
         { go: "QR-Code erstellen", to: "/install/?qr" },
         { h: "Was mit dem Kabel mehr geht" },
-        { p: "Fernsteuern und dunkles Design gibt es erst, wenn das Tablet einmal am Kabel war. Dazu am Tablet in der [Geräte-Einrichtung](device-setup) „USB-Debugging erlauben“ einschalten und es auf der Seite „Tablet einrichten“ verbinden." },
+        { p: `${SWITCHES.de.later} Dazu am Tablet in der [Geräte-Einrichtung](device-setup) „USB-Debugging erlauben“ einschalten und es auf der Seite „Tablet einrichten“ verbinden.` },
       ],
     },
     many: {
@@ -82,7 +84,7 @@ const docs: Docs = {
           "Den Rest macht die Seite. Wenn bei dem Tablet „Fertig, abziehen“ steht: abziehen und den Namen daraufkleben.",
           "**Am Ende „Liste speichern“** anklicken: Name, Modell und Seriennummer jedes Tablets als Tabelle.",
         ] },
-        { picture: "web/guide-many", alt: "Die Liste mit einem fertigen Tablet, einem in Arbeit, einem mit Fehler und einem, das auf „Zulassen“ wartet." },
+        { picture: "web/guide-many", alt: "Oben groß der nächste Name r204-04, darunter r204-01 mit „Fertig, abziehen“ und r204-02 mit „Angesteckt lassen“." },
         { h: "Nummern" },
         { list: [
           "Die gezeigte Nummer bekommt das Tablet, an dem zuerst „Zulassen“ angetippt wird. Danach zählt sie weiter.",
