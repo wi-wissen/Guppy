@@ -7,8 +7,10 @@ import FilesCard, { type LoadedRow } from "../components/install/FilesCard.vue";
 import InventoryCard from "../components/install/InventoryCard.vue";
 import RightsPanel from "../components/install/RightsPanel.vue";
 import QrPanel from "../components/install/QrPanel.vue";
+import StationPanel from "../components/install/StationPanel.vue";
 import StepList, { type StepRows } from "../components/install/StepList.vue";
 import BasicsForm, { type Password } from "../components/setup/BasicsForm.vue";
+import TickBox from "../components/setup/TickBox.vue";
 import TopicList from "../components/setup/TopicList.vue";
 import SiteFooter from "../components/SiteFooter.vue";
 import SiteHeader from "../components/SiteHeader.vue";
@@ -16,18 +18,20 @@ import type { ConfigFileName } from "../config/checks";
 import type { Problem } from "../config/json";
 import {
   checkPackage, type DeviceIdentity, deviceFile, deviceName, identityFrom, type InputFile,
-  isDeviceNameShort, isNamePart, appsWithoutSigner, openDrives, sortFiles, templateProblems, wallpaperName,
+  isDeviceNameShort, isNamePart, appsWithoutSigner, openDrives, sortFiles, templateProblems, wallpaperName, wifiOf,
 } from "../config/package";
 import { newSchoolKey } from "../config/school-key";
 import { dataOf, readPassword, readWifi, type Topic, TOPIC_FILES, type Wifi, writePassword, writeSchoolKey, writeWifi } from "../config/topics";
 import { writeZip } from "../config/zip";
 import { demoApk, demoConnector, demoFiles, type Scenario, SCENARIOS } from "../installer/demo";
 import { addEntry, type InventoryEntry, nextNumber } from "../installer/inventory";
+import { isWholeName, nextFree } from "../installer/names";
 import { type Channel, loadApk, loadReleases, looksLikeApk, type Releases } from "../installer/release";
 import { StepFailure } from "../installer/failure";
 import { addRights, type Right, setUpTablet } from "../installer/rights";
-import { SetupRun, type StepEvent, STEPS } from "../installer/run";
-import { type ConnectPhase, ConnectionError, type ConnectionProblem, type Tablet, type TabletConnector } from "../tablet/tablet";
+import { type SetupInput, SetupRun, type StepEvent, STEPS } from "../installer/run";
+import { Station, type StationRow } from "../installer/station";
+import { type ConnectPhase, ConnectionError, type ConnectionProblem, type StationConnector, type Tablet, type TabletConnector } from "../tablet/tablet";
 
 const WAYS = ["cable", "qr"] as const;
 type Way = (typeof WAYS)[number];
@@ -48,7 +52,7 @@ interface Loaded {
 
 export default defineComponent({
   name: "InstallPage",
-  components: { AdviceBox, AppIcon, BasicsForm, DeviceCard, FilesCard, InventoryCard, QrPanel, RightsPanel, SiteFooter, SiteHeader, StepList, TopicList },
+  components: { AdviceBox, AppIcon, BasicsForm, DeviceCard, FilesCard, InventoryCard, QrPanel, RightsPanel, SiteFooter, SiteHeader, StationPanel, StepList, TickBox, TopicList },
   data: () => ({
     scenarios: SCENARIOS,
     demo: new URLSearchParams(location.search).has("demo"),
@@ -81,7 +85,7 @@ export default defineComponent({
     ownApk: null as Loaded | null,
     ownApkWrong: false,
 
-    connector: null as TabletConnector | null,
+    connector: null as (TabletConnector & StationConnector) | null,
     connecting: null as AbortController | null,
     phase: null as ConnectPhase | null,
     connectionProblem: null as ConnectionProblem | null,
@@ -91,6 +95,17 @@ export default defineComponent({
     toAdd: null as Right[] | null,
     /** The model of the tablet whose rights were just added. */
     rightsDone: "",
+
+    /** Many tablets, one after the other or several at the same time. */
+    many: false,
+    station: null as Station | null,
+    stationRows: [] as readonly StationRow[],
+    /** The names this page has given out. */
+    given: [] as string[],
+    /** The name of a tablet that was given up. */
+    freed: "",
+    /** Loaded once for all tablets of the station. */
+    stationApk: null as Promise<Uint8Array> | null,
 
     run: null as SetupRun | null,
     steps: allWaiting(),
@@ -105,9 +120,7 @@ export default defineComponent({
   computed: {
     /** The files for the tablet. device.json always comes from the form. */
     files(): Map<ConfigFileName, Uint8Array> {
-      const files = new Map<ConfigFileName, Uint8Array>([["device.json", deviceFile(this.identity, this.loaded["device.json"]?.bytes)]]);
-      for (const [name, file] of Object.entries(this.loaded)) if (name !== "device.json") files.set(name as ConfigFileName, file.bytes);
-      return files;
+      return this.filesFor(this.identity);
     },
     pictureName(): string | null {
       return wallpaperName(this.files);
@@ -149,7 +162,18 @@ export default defineComponent({
       return deviceName(this.identity);
     },
     nameUsed(): boolean {
+      if (this.many) return this.usedNames.has(this.name);
       return !this.doneAs && this.inventory.some((it) => it.name === this.name && it.serial !== this.tablet?.info.serial);
+    },
+    usedNames(): Set<string> {
+      return new Set([...this.given, ...this.inventory.map((it) => it.name)]);
+    },
+    wifiForQr(): ReturnType<typeof wifiOf> {
+      const network = this.loaded["network.json"];
+      return network && !this.problemText("network.json") ? wifiOf(network.bytes) : null;
+    },
+    isWhole(): boolean {
+      return isWholeName(this.identity);
     },
     channels(): Channel[] {
       return Object.keys(this.releases) as Channel[];
@@ -166,7 +190,7 @@ export default defineComponent({
         device: named || (qr && !number.trim() && (!room.trim() || isNamePart(room))),
         app: qr ? this.channels.length > 0 && this.signer !== "" : this.demo || this.ownApk !== null || this.channels.length > 0,
         saved: this.demo || !this.fresh.length,
-        tablet: qr || this.tablet !== null,
+        tablet: qr || this.many || this.tablet !== null,
       };
       return MISSING.filter((it) => !present[it]);
     },
@@ -193,7 +217,7 @@ export default defineComponent({
     },
     /** The files and the name must not change under a setup that has begun. */
     locked(): boolean {
-      return this.running || this.doneAs !== "";
+      return this.running || this.doneAs !== "" || this.station !== null;
     },
     canUseUsb(): boolean {
       return this.demo || (this.hasUsb && this.secure);
@@ -228,6 +252,7 @@ export default defineComponent({
   },
   watch: {
     identity: { deep: true, handler: "forgetRun" },
+    name: "nameTyped",
     connecting: "keepFocus",
     running: "keepFocus",
     doneAs: "keepFocus",
@@ -241,10 +266,11 @@ export default defineComponent({
   },
   beforeUnmount() {
     window.removeEventListener("beforeunload", this.beforeUnload);
+    this.station?.stop();
   },
   methods: {
     beforeUnload(event: BeforeUnloadEvent): void {
-      if (this.running || (this.unsaved && !this.demo)) event.preventDefault();
+      if (this.running || this.station?.isBusy || (this.unsaved && !this.demo)) event.preventDefault();
     },
 
     /** The button that was pressed gives way to the next one: the keyboard goes on there, not at the top. */
@@ -257,6 +283,11 @@ export default defineComponent({
 
     // --- Files
 
+    filesFor(identity: DeviceIdentity): Map<ConfigFileName, Uint8Array> {
+      const files = new Map<ConfigFileName, Uint8Array>([["device.json", deviceFile(identity, this.loaded["device.json"]?.bytes)]]);
+      for (const [name, file] of Object.entries(this.loaded)) if (name !== "device.json") files.set(name as ConfigFileName, file.bytes);
+      return files;
+    },
     async addFiles(files: File[]): Promise<void> {
       await this.takeFiles(await Promise.all(files.map(async (file) => ({
         name: file.name, bytes: new Uint8Array(await file.arrayBuffer()),
@@ -392,7 +423,7 @@ export default defineComponent({
         this.phase = null;
       }
     },
-    async usb(): Promise<TabletConnector> {
+    async usb(): Promise<TabletConnector & StationConnector> {
       if (!this.connector) {
         const { WebUsbConnector } = await import("../tablet/webusb");
         this.connector = markRaw(new WebUsbConnector(navigator.usb));
@@ -416,6 +447,71 @@ export default defineComponent({
       await tablet?.close();
     },
 
+    // --- The station
+
+    async startStation(): Promise<void> {
+      if (this.station || this.missing.length) return;
+      const station = new Station(await this.usb(), {
+        takeName: () => this.takeName(),
+        input: (identity) => this.inputFor(identity),
+        changed: (rows) => (this.stationRows = markRaw([...rows])),
+        done: ({ identity, model, serial, version }) => {
+          this.inventory = addEntry(this.inventory, { name: deviceName(identity!), model, serial, version, date: new Date() });
+          this.unsaved = true;
+        },
+      });
+      this.station = markRaw(station);
+      this.stationRows = [];
+      await station.start();
+    },
+    stopStation(): void {
+      this.station?.stop();
+      this.station = null;
+      this.stationRows = [];
+      this.stationApk = null;
+      this.freed = "";
+    },
+    async addToStation(): Promise<void> {
+      this.connectionProblem = null;
+      try {
+        await this.station?.add();
+      } catch (error) {
+        this.connectionProblem = error instanceof ConnectionError ? error.problem : "protocol";
+      }
+    },
+    /** The shown name goes to the tablet that is allowed first, and the number counts on. */
+    takeName(): DeviceIdentity | null {
+      const identity = { ...this.identity };
+      if (!isWholeName(identity) || this.usedNames.has(deviceName(identity))) return null;
+      this.given.push(deviceName(identity));
+      this.identity = nextFree(identity, this.usedNames);
+      return identity;
+    },
+    async inputFor(identity: DeviceIdentity): Promise<SetupInput> {
+      this.stationApk ??= this.apk();
+      // The next one tries again.
+      this.stationApk.catch(() => (this.stationApk = null));
+      return { apk: await this.stationApk, versionCode: this.versionCode(), files: this.filesFor(identity), wallpaper: this.pictureName ? this.picture!.bytes : null };
+    },
+    versionCode(): number | undefined {
+      return this.demo || this.ownApk ? undefined : this.releases[this.channel]?.code;
+    },
+    giveUp(key: string): void {
+      const identity = this.station?.giveUp(key);
+      if (!identity) return;
+      this.freed = deviceName(identity);
+      this.given = this.given.filter((it) => it !== this.freed);
+      this.identity = identity;
+    },
+    /** A tablet may be waiting for it. */
+    nameTyped(): void {
+      if (this.station && isWholeName(this.identity) && !this.usedNames.has(this.name)) void this.station.named();
+    },
+    /** A new room starts at the number that somebody types. */
+    changeIdentity(identity: DeviceIdentity): void {
+      this.identity = this.station && identity.room !== this.identity.room ? { ...identity, number: "" } : identity;
+    },
+
     // --- The setup
 
     /** After a change of the files or the name everything starts at the first step. */
@@ -434,7 +530,7 @@ export default defineComponent({
       try {
         if (!this.run) {
           this.releaseFailed = false;
-          const input = { apk: await this.apk(), files: this.files, wallpaper: this.pictureName ? this.picture!.bytes : null };
+          const input = { apk: await this.apk(), versionCode: this.versionCode(), files: this.files, wallpaper: this.pictureName ? this.picture!.bytes : null };
           this.steps = allWaiting();
           this.run = markRaw(new SetupRun(tablet, input, (event) => this.onStep(event)));
         }
@@ -549,7 +645,7 @@ export default defineComponent({
         <section class="card grid grid-cols-1 gap-6 print:hidden" aria-labelledby="basics-title">
           <h2 id="basics-title" class="text-xl">{{ $t.basics.title }}</h2>
           <BasicsForm part="password" :password="password" :wifi="wifi" :problem="passwordProblem" :disabled="locked" @update:password="typePassword" />
-          <DeviceCard v-model="identity" :used="nameUsed" :disabled="locked" />
+          <DeviceCard :model-value="identity" :used="nameUsed" :disabled="locked && !station" @update:model-value="changeIdentity" />
           <BasicsForm part="wifi" :password="password" :wifi="wifi" :problem="problemText('network.json')" :disabled="locked" @update:wifi="typeWifi" />
         </section>
 
@@ -595,7 +691,8 @@ export default defineComponent({
             <p v-if="ownApkWrong" class="mt-2 text-sm text-error">{{ $t.install.notApk }}</p>
           </div>
 
-          <template v-if="way === 'cable'">
+          <TickBox v-if="way === 'cable'" v-model="many" class="mb-4" :label="$t.station.many" :disabled="locked || connecting !== null || tablet !== null" data-testid="many" />
+          <template v-if="way === 'cable' && !many">
             <div
               v-if="doneAs" class="mb-4 rounded-2xl p-4" data-testid="done"
               :class="missingSwitches.length ? 'bg-primary-container text-on-primary-container' : 'bg-success-container text-on-success-container'"
@@ -630,7 +727,12 @@ export default defineComponent({
             <p class="mb-3 text-sm">{{ $t.install.saveFirstText }}</p>
             <button type="button" class="btn-filled" data-testid="save-now" @click="saveAll"><AppIcon name="download" />{{ $t.topics.save }}</button>
           </div>
-          <div v-show="way === 'cable'">
+          <StationPanel
+            v-if="way === 'cable' && many" :rows="stationRows" :started="station !== null" :ready="canUseUsb && missing.length === 0" :next="isWhole ? name : ''" :taken="nameUsed" :freed="freed"
+            :apk="qrApk" :signer="signer" :wifi="wifiForQr" @start="startStation" @stop="stopStation" @add="addToStation" @retry="station?.retry($event)" @give-up="giveUp"
+          />
+          <AdviceBox v-if="many && connectionProblem" class="mt-4" :advice="$t.install.connection[connectionProblem]" />
+          <div v-show="way === 'cable' && !many">
             <p class="sr-only" role="status" data-testid="message">{{ message }}</p>
             <div v-show="!toAdd" ref="actions" class="mt-5 flex flex-wrap items-center gap-3">
               <button v-if="doneAs" type="button" class="btn-filled" data-testid="next" @click="next">{{ $t.install.next(nextName) }}<AppIcon name="arrow_forward" /></button>

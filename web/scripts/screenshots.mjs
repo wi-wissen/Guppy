@@ -61,6 +61,19 @@ const shots = [
     await start(page);
     await page.getByTestId("failure").waitFor();
   } },
+  ...[["station", {}], ["station-phone", PHONE]].map(([name, options]) => ({ name, path: "de/install/?demo&delay=60", options, async act(page) {
+    await page.locator("select").selectOption("account");
+    await page.getByTestId("many").getByRole("checkbox").check();
+    await page.getByTestId("station-start").click();
+    const failed = page.locator("[data-testid=station-row][data-state=failed]");
+    await failed.nth(2).waitFor();
+    await failed.first().getByRole("button", { name: "Erneut versuchen" }).click();
+    await page.locator("[data-testid=station-row][data-state=done]").waitFor();
+    await failed.first().getByRole("button", { name: "Erneut versuchen" }).click();
+    await page.waitForTimeout(500);
+    await page.getByTestId("station-add").click();
+    await page.locator("[data-testid=station-row][data-state=approval]").waitFor();
+  } })),
   { name: "websites", path: "de/websites/", async act(page) {
     await page.getByTestId("files").setInputFiles([
       ["desktop.json", { version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }, { title: "Schulwebsite", url: "https://www.schule.example/" }] }],
@@ -111,7 +124,7 @@ try {
     const context = await browser.newContext({ locale: "de-DE", viewport: { width: 1280, height: 860 }, ...options });
     const page = await context.newPage();
     if (release || isPreview) {
-      const app = { version: "1.0.0", file: "guppy-1.0.0.apk", size: 1, sha256: "0".repeat(64) };
+      const app = { version: "1.0.0", code: 1, file: "guppy-1.0.0.apk", size: 1, sha256: "0".repeat(64) };
       await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { [isPreview ? "preview" : "stable"]: app, signer: "ab".repeat(32) } }));
     }
     await page.goto(base + path);

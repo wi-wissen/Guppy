@@ -138,6 +138,56 @@ test.describe("demo", () => {
   });
 });
 
+test.describe("many tablets", () => {
+  test("three at once, then one more; the numbers count on", async ({ page }) => {
+    const seen = watch(page);
+    await page.goto("install/?demo&delay=5");
+    await expect(page.getByTestId("device-name")).toHaveText("r204-01");
+    await page.getByTestId("many").getByRole("checkbox").check();
+    await expect(page.getByTestId("connect")).toBeHidden();
+    await page.getByTestId("station-start").click();
+    await expect(page.getByLabel("Admin password")).toBeDisabled();
+    const rows = page.getByTestId("station-row");
+    await expect(rows).toHaveCount(3);
+    for (let i = 0; i < 3; i++) await expect(rows.nth(i)).toHaveAttribute("data-state", "done", { timeout: 15_000 });
+    await expect(page.getByTestId("station-count")).toHaveText("3 tablets are set up.");
+    await expect(page.getByTestId("next-name")).toContainText("r204-04");
+    // A new room starts at the number that somebody types.
+    await page.getByLabel("Room").fill("r205");
+    await expect(page.getByTestId("next-name")).toContainText("Enter room and number");
+    await page.getByTestId("station-add").click();
+    await expect(rows.nth(3)).toHaveAttribute("data-state", "name");
+    await page.getByLabel("Number", { exact: true }).fill("7");
+    await expect(rows.nth(3)).toHaveAttribute("data-state", "done", { timeout: 15_000 });
+    await expect(rows.nth(3)).toContainText("r205-7");
+    await expect(page.getByRole("cell", { name: "r205-7" })).toBeVisible();
+    await page.getByLabel("Number", { exact: true }).fill("7");
+    await expect(page.getByTestId("next-name")).toContainText("r205-7 was already given to another tablet.");
+    expect(JSON.parse((await page.getByTestId("policy").textContent())!)).toEqual([{ devices: [{ vendor_id: 1256 }], urls: [new URL(page.url()).origin] }]);
+    await page.getByTestId("station-stop").click();
+    await expect(page.getByLabel("Admin password")).toBeEnabled();
+    expect(seen.console).toEqual([]);
+  });
+
+  test("a failed one keeps its number, given up it is free again", async ({ page }) => {
+    await page.goto("install/?demo&delay=5");
+    await page.getByLabel("What happens").selectOption("account");
+    await page.getByTestId("many").getByRole("checkbox").check();
+    await page.getByTestId("station-start").click();
+    const failed = page.locator("[data-testid=station-row][data-state=failed]");
+    await expect(failed).toHaveCount(3);
+    await failed.filter({ hasText: "r204-01" }).getByRole("button", { name: "Try again" }).click();
+    await expect(page.locator("[data-testid=station-row][data-state=done]")).toContainText("r204-01", { timeout: 15_000 });
+    await failed.filter({ hasText: "r204-02" }).getByRole("button", { name: "Give up" }).click();
+    await expect(page.getByTestId("next-name")).toContainText("r204-02");
+    await expect(page.getByTestId("next-name")).toContainText("is free again");
+    await page.getByTestId("station-add").click();
+    await expect(failed.filter({ hasText: "r204-02" })).toHaveCount(1, { timeout: 15_000 });
+    // 03 is still with the third tablet.
+    await expect(page.getByTestId("next-name")).toContainText("r204-04");
+  });
+});
+
 test.describe("configuration", () => {
   test("names the line of a problem, and takes the corrected file", async ({ page }) => {
     await page.goto("install/?demo&delay=5");
@@ -342,7 +392,7 @@ test.describe("forms", () => {
 });
 
 test.describe("QR code", () => {
-  const release = { version: "1.0.0", file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) };
+  const release = { version: "1.0.0", code: 1, file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) };
   const NETWORK = file("network.json", { version: 1, wifi: { ssid: "School", password: "example-wifi" } });
   const releases = (page: Page, channel = "stable") =>
     page.route("**/apk/releases.json", (route) => route.fulfill({ json: { [channel]: release, signer: "ab".repeat(32) } }));
@@ -481,7 +531,7 @@ test.describe("without the demo", () => {
   });
 
   test("offers the released channels", async ({ page }) => {
-    const release = { version: "1.0.0", file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) };
+    const release = { version: "1.0.0", code: 1, file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) };
     await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { stable: release, testing: { ...release, version: "1.1.0" } } }));
     await page.goto("de/install/");
     await expect(page.getByLabel("Version")).toHaveValue("stable");
@@ -489,7 +539,7 @@ test.describe("without the demo", () => {
   });
 
   test("offers a preview as long as nothing is released", async ({ page }) => {
-    const preview = { version: "0.1.0-preview.7", file: "guppy-0.1.0-preview.7.apk", size: 5, sha256: "0".repeat(64) };
+    const preview = { version: "0.1.0-preview.7", code: 1, file: "guppy-0.1.0-preview.7.apk", size: 5, sha256: "0".repeat(64) };
     await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { preview, signer: "ab".repeat(32) } }));
     await page.goto("install/");
     await expect(page.getByTestId("preview")).toHaveText("Preview, for tests only.");

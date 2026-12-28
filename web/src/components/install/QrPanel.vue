@@ -1,5 +1,4 @@
 <script lang="ts">
-import { encode } from "uqr";
 import { defineComponent, markRaw, type PropType } from "vue";
 import type { ConfigFileName } from "../../config/checks";
 import { type DeviceIdentity, deviceName, wifiOf } from "../../config/package";
@@ -11,18 +10,13 @@ import type { Release } from "../../installer/release";
 import AppIcon from "../AppIcon.vue";
 import TickBox from "../setup/TickBox.vue";
 import AdviceBox from "./AdviceBox.vue";
+import QrPicture from "./QrPicture.vue";
 
 /** An open code is a secret on a screen: it goes away by itself. */
 const VISIBLE_MS = 3 * 60_000;
 
-/** The path of all dark squares, for one SVG path with one unit per square. */
-const squares = (data: boolean[][]): string =>
-  data.flatMap((row, y) => row.flatMap((dark, x) => (dark ? [`M${x} ${y}h1v1h-1z`] : []))).join("");
-
 interface Made {
-  path: string;
-  size: number;
-  bytes: number;
+  bytes: Uint8Array;
   /** "" for an open code. */
   code: string;
   /** Of the tablet, "" for the whole school. */
@@ -34,7 +28,7 @@ interface Made {
 /** One QR code for one tablet, or one for the whole school. */
 export default defineComponent({
   name: "QrPanel",
-  components: { AdviceBox, AppIcon, TickBox },
+  components: { AdviceBox, AppIcon, QrPicture, TickBox },
   props: {
     files: { type: Object as PropType<ReadonlyMap<ConfigFileName, Uint8Array>>, required: true },
     identity: { type: Object as PropType<DeviceIdentity>, required: true },
@@ -143,10 +137,8 @@ export default defineComponent({
           this.tooLarge = true;
           return;
         }
-        // As bytes, so that umlauts stay UTF-8.
-        const { data, size } = encode([...bytes], { ecc: "L", border: 4 });
         this.made = markRaw({
-          path: squares(data), size, bytes: bytes.length, code, name: this.oneTablet ? deviceName(identity) : "", layoutLeftOut, pictureLeftOut,
+          bytes, code, name: this.oneTablet ? deviceName(identity) : "", layoutLeftOut, pictureLeftOut,
         });
         this.show();
         // The button is gone. Enter goes on with the next tablet, or leads to the setup code.
@@ -162,7 +154,7 @@ export default defineComponent({
       await this.$nextTick();
       await this.make();
     },
-    dense: (made: Made): boolean => made.bytes > EASY_QR_BYTES,
+    dense: (made: Made): boolean => made.bytes.length > EASY_QR_BYTES,
     print: () => window.print(),
   },
 });
@@ -187,10 +179,8 @@ export default defineComponent({
       <button v-else-if="hidden" type="button" class="flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl bg-surface-high font-semibold print:hidden" data-testid="show-again" @click="show">
         <AppIcon name="lock" />{{ $t.qr.showAgain }}
       </button>
-      <!-- Always dark on white: cameras need it, also in dark mode. An open code is not for paper. -->
-      <svg v-else :viewBox="`0 0 ${made.size} ${made.size}`" class="w-full rounded-2xl bg-white" :class="{ 'print:hidden': !made.code }" role="img" :aria-label="$t.qr.alt" shape-rendering="crispEdges" data-testid="qr">
-        <path :d="made.path" fill="#000" />
-      </svg>
+      <!-- An open code is not for paper. -->
+      <QrPicture v-else :bytes="made.bytes" :label="$t.qr.alt" :class="{ 'print:hidden': !made.code }" data-testid="qr" />
       <div class="print:hidden">
         <p v-if="!made.code" class="mt-3 flex items-start gap-2 rounded-2xl bg-primary-container p-3 text-sm text-on-primary-container" data-testid="open-warning"><AppIcon name="warning" class="size-5" />{{ $t.qr.openWarning }}</p>
         <p v-if="made.layoutLeftOut" class="mt-3 flex items-start gap-2 rounded-2xl bg-primary-container p-3 text-sm text-on-primary-container" data-testid="layout-left-out"><AppIcon name="warning" class="size-5" />{{ files.has("server.json") ? $t.layout.qrFromServer : $t.layout.qrLeftOut }}</p>
