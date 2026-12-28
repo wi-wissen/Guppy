@@ -14,18 +14,20 @@ time.sleep(5)
 
 page = lambda: shell("am start -a android.settings.SETTINGS")
 led_away("before", page, 5)
-for back in (10, 60):
-    print("CLOCK", back, shell(f"settings put global auto_time 0; date; cmd alarm set-time $(( $(date +%s%3N) - {back}000 )); date"), flush=True)
+for back in (10, 60, 60):
+    print("CLOCK", back, shell(f"settings put global auto_time 0; date; date @$(( $(date +%s) - {back} )); date"), flush=True)
     led_away(f"with the clock set back by {back} s", page, 5)
-    shell(f"cmd alarm set-time $(( $(date +%s%3N) + {back}000 ))")
+    shell(f"date @$(( $(date +%s) + {back} ))")
     led_away("with the clock set forward", page, 3)
 # Does the measuring see a standstill?
 import threading
 def stop_the_world():
-    time.sleep(0.05)
+    time.sleep(0.35)
     for command in ("stop", "start"):
         print("AVD", command, adb("emu", "avd", command).strip(), flush=True)
         time.sleep(5 if command == "stop" else 0)
-threading.Thread(target=stop_the_world).start()
-led_away("with a standstill", page, 1)
+for _ in range(4):
+    threading.Thread(target=stop_the_world).start()
+    led_away("with a standstill", page, 1)
+    time.sleep(4)
 end()

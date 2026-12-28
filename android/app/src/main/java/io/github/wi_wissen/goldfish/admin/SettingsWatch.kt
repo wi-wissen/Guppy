@@ -35,15 +35,13 @@ class SettingsWatch(
                 delay(DARK_MS)
                 continue
             }
-            // The clock was set back: a page that opens now is older than the last one, and nobody would see it.
-            if (since > now() + AHEAD_MS) since = now() - BEFORE_MS
             newest(since)?.let {
                 since = it.at + 1
                 isOpen = isSetting(it.app, it.name)
                 sent = 0
             }
             // Again and again until something else is in front: a start gets lost now and then.
-            if (isOpen && now() - sent !in 0 until AGAIN_MS) {
+            if (isOpen && now() - sent >= AGAIN_MS) {
                 sent = now()
                 sendAway()
             }
@@ -58,9 +56,6 @@ class SettingsWatch(
         private const val AGAIN_MS = 700L
         private const val BEFORE_MS = 5_000L
 
-        /** Android's times of the pages may be ahead of the clock by so much. */
-        private const val AHEAD_MS = 1_000L
-
         fun isNeeded(version: Int = Build.VERSION.SDK_INT) = version >= Build.VERSION_CODES.VANILLA_ICE_CREAM
 
         fun of(context: Context, isSetting: (String, String) -> Boolean, sendAway: () -> Unit): SettingsWatch {
@@ -69,7 +64,7 @@ class SettingsWatch(
             return SettingsWatch(
                 newest = { since ->
                     var page: Page? = null
-                    val events = usage.queryEvents(since, System.currentTimeMillis() + AHEAD_MS)
+                    val events = usage.queryEvents(since, System.currentTimeMillis() + 1_000)
                     while (events?.getNextEvent(event) == true) {
                         if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) page = Page(event.packageName.orEmpty(), event.className.orEmpty(), event.timeStamp)
                     }
