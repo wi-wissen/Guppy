@@ -2,8 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The pictures of apps on the home page: a tablet with the standard list, each app with content that is made here.
 
+    pictures.py [brave] [fossify] [localsend] [tooncraft]      without a name all of them
+
     GUPPY_APK       the test build
-    GUPPY_OUT       directory for the pictures (default: e2e-out): app-<name>.webp and app-<name>-dark.webp, 1280x800
+    GUPPY_OUT       directory for the pictures (default: e2e-out): app-<name>.webp and app-<name>-dark.webp, 1280x800.
+                    ToonCraft is always dark and English, so there is one picture of it.
 
 For a fresh tablet emulator (Android 13 or later, for the language of an app) with internet. Needs Pillow. It is no test,
 it only says when a picture could not be taken. Look at the pictures before they go to docs/screenshots/app.
@@ -15,6 +18,7 @@ import os
 import pathlib
 import random
 import re
+import sys
 import tempfile
 import threading
 import time
@@ -24,7 +28,11 @@ from PIL import Image, ImageDraw, ImageFilter
 from tablet import OUT, adb, check, end, find, on_top, reset_done, said, set_up, shell, state, until
 
 BRAVE, GALLERY, LOCALSEND = "com.brave.browser", "org.fossify.gallery", "org.localsend.localsend_app"
-OTHERS = ["documents", "notes", "camera", "calculator", "clock", "calendar", "music"]
+TOONCRAFT = "io.github.artcraftandroid.tooncraft"
+APPS = {"localsend": LOCALSEND, "fossify": GALLERY, "brave": BRAVE, "tooncraft": TOONCRAFT}
+# What each of them is called in the standard list, and the apps that are never needed here.
+LISTED = {"localsend": "localsend", "fossify": "gallery", "brave": "browser", "tooncraft": "animation"}
+OTHERS = ["documents", "notes", "camera", "calculator", "clock", "calendar", "music", "music-studio"]
 SITE = "www.teichprojekt.example"  # names that end in .example belong to nobody
 ALBUM = "Teichprojekt"
 
@@ -210,10 +218,75 @@ def localsend(name):
     take(name)
 
 
-set_up({"device.json": {"room": "Bio", "number": "07"}, "admin.json": {"password": "e2e-password"}, "android.json": {"remove": OTHERS}}, os.environ["GUPPY_APK"], standard=True)
+# Where ToonCraft 0.0.2 has things on a tablet with 2560x1600: it tells nobody their names.
+ORANGE, AMBER, BLUE, GREEN, WHITE, BLACK = (1746, 1250), (1821, 1250), (2201, 1327), (1974, 1400), (1640, 256), (1640, 876)
+COLOUR, BRUSH, FILL, TIMELINE = (2510, 150), (50, 350), (50, 650), (2510, 1550)
+
+
+def touch(place, wait=1.5):
+    shell(f"input tap {place[0]} {place[1]}")
+    time.sleep(wait)
+
+
+def tooncraft(name):
+    """A fish, drawn as a pupil would: lines with the brush, then colours into them."""
+    start(TOONCRAFT)
+    for place, wait in (((2510, 50), 5), ((1390, 1354), 10), ((755, 1250), 4)):  # "+", "Create", "Skip"
+        touch(place, wait)
+
+    def colour(which):
+        touch(COLOUR)
+        touch(which)
+        touch(COLOUR)
+
+    def line(points):
+        # Piece by piece: of one long movement the emulator loses the half.
+        shell("; ".join(f"input swipe {a[0]} {a[1]} {b[0]} {b[1]} 120" for a, b in zip(points, points[1:])))
+        time.sleep(1)
+
+    def round_(x, y, wide, high, parts):
+        return [(round(x + wide * math.cos(at / parts * math.tau)), round(y + high * math.sin(at / parts * math.tau))) for at in range(parts + 1)]
+
+    touch(BRUSH)  # opens the brushes
+    touch((692, 300))  # "Plain Round"
+    touch(BRUSH)
+    colour(BLUE)
+    touch(FILL)
+    touch((1280, 800), 4)
+    touch(BRUSH)
+    colour(GREEN)
+    for x in (380, 520, 2130):
+        line([(round(x + 40 * math.sin(at * 1.3)), 1380 - at * 75) for at in range(8 if x != 520 else 5)])
+    colour(BLACK)
+    line(round_(1330, 780, 430, 240, 20))
+    line([(910, 720), (640, 540), (720, 780), (640, 1020), (910, 840)])
+    line([(1180, 550), (1330, 400), (1480, 550)])
+    touch(FILL)
+    colour(ORANGE)
+    touch((1330, 780), 4)
+    colour(AMBER)
+    touch((780, 780), 4)
+    touch((1330, 490), 4)
+    touch(BRUSH)
+    colour(WHITE)
+    line(round_(1560, 700, 28, 28, 6))
+    for x, y in ((1880, 640), (1960, 500), (1900, 360)):
+        line(round_(x, y, 14, 14, 4))
+    colour(BLACK)
+    line([(1568, 700), (1572, 704)])
+    line([(1610, 880), (1660, 890), (1700, 860)])
+    touch(TIMELINE, 3)
+    for _ in range(5):
+        touch((1465, 1550), 2)  # "Duplicate"
+    take(name)
+
+
+names = sys.argv[1:] or list(APPS)
+wanted = {APPS[name] for name in names}
+others = OTHERS + [LISTED[name] for name in APPS if name not in names]
+set_up({"device.json": {"room": "Bio", "number": "07"}, "admin.json": {"password": "e2e-password"}, "android.json": {"remove": others}}, os.environ["GUPPY_APK"], standard=True)
 until(reset_done, 180)
 before = state().get("reset_time")
-wanted = {BRAVE, GALLERY, LOCALSEND}
 if not check("the apps are there", until(lambda: wanted <= {it.removeprefix("package:") for it in shell("pm list packages --user 0").split()}, 1200), shell("logcat -d -s Guppy:* | tail -20")):
     end()
 until(lambda: state().get("reset_time") != before and reset_done(), 240)  # nobody has used the tablet, so it resets once more
@@ -234,7 +307,9 @@ for package in wanted:
 for ending, night in (("", "no"), ("-dark", "yes")):
     shell(f"cmd uimode night {night}")
     time.sleep(3)
-    localsend(f"app-localsend{ending}")
-    fossify(f"app-fossify{ending}")
-    brave(f"app-brave{ending}")
+    for name, picture in (("localsend", localsend), ("fossify", fossify), ("brave", brave)):
+        if name in names:
+            picture(f"app-{name}{ending}")
+if "tooncraft" in names:
+    tooncraft("app-tooncraft")
 end()
