@@ -21,7 +21,14 @@ if the signature is the one it already has.
 With a pairing the updater asks the caches of the school first (`apps.SchoolDownloads`), then the internet. If the result is
 anything but good and something came from a cache, it does everything once more without. An app from F-Droid without `signer`
 that is not installed yet is compared with the signature block on f-droid.org (`apps.SigningBlock`); without internet it
-waits. The source `server` is an APK the school has uploaded to its server.
+waits. The source `server` is an app the school has uploaded to its server: an APK or a ZIP file with the parts of one app (`.apks`,
+`.xapk`, `.apkm`), always served as `PACKAGE.apk`. The tablet looks into the file, not at its name.
+
+`apps.AppArchive` reads such a file and trusts nothing in it: names are never used as paths, sizes are counted while reading, all
+parts must be of the same app, version and signer. It chooses base and parts for this tablet; Android checks them again when it
+installs them. `apps.HandInstall` does the same for a file an admin has chosen in "Geräte-Einrichtung", and the reset keeps that app
+(`LocalState.handInstalled`). A file with extra files (OBB) is refused: `docs/WORK-PLAN.md`, open list, says why.
+`android/e2e/archives.py` tests it with apps it builds itself.
 
 `android.json` can come from the school server. It decides about apps and kiosk; `factory_reset_accounts`
 stays as the setup left it unless the server's file names it. An app Guppy has installed and that is no longer listed is
