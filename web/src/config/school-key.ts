@@ -89,3 +89,34 @@ export function parseSchoolKey(text: string): void {
   if (!isText(innerType, "ssh-ed25519") || !same(innerPoint, point) || secret.length !== 64 ||
       !same(secret.subarray(32), point)) throw damaged();
 }
+
+// --- A new key ----------------------------------------------------------------------
+
+const ascii = (text: string): Uint8Array => new TextEncoder().encode(text);
+const join = (parts: readonly Uint8Array[]): Uint8Array => Uint8Array.from(parts.flatMap((it) => [...it]));
+const base64 = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes));
+/** The strings of the SSH wire format, one after the other. */
+const pack = (...parts: Uint8Array[]): Uint8Array => join(parts.flatMap((it) => {
+  const length = new DataView(new ArrayBuffer(4));
+  length.setUint32(0, it.length);
+  return [new Uint8Array(length.buffer), it];
+}));
+
+/** A new school key as ssh-keygen writes one, without a passphrase. The editor of Goldfish OS makes the same. */
+export async function newSchoolKey(): Promise<string> {
+  const pair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]) as CryptoKeyPair;
+  const point = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
+  // PKCS #8 of an Ed25519 key (RFC 8410): 16 bytes of structure, then the seed.
+  const seed = new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey)).slice(-32);
+  const type = ascii("ssh-ed25519");
+  const check = crypto.getRandomValues(new Uint8Array(4));
+  const secret = join([check, check, pack(type, point, join([seed, point]), ascii("goldfish-classroom"))]);
+  const padding = Uint8Array.from({ length: (8 - (secret.length % 8)) % 8 }, (_, i) => i + 1);
+  const none = ascii("none");
+  const data = join([ascii("openssh-key-v1\0"), pack(none, none, new Uint8Array()), Uint8Array.of(0, 0, 0, 1),
+    pack(pack(type, point), join([secret, padding]))]);
+  return `${[BEGIN, ...base64(data).match(/.{1,70}/g)!, END].join("\n")}\n`;
+}
+
+/** The pairing key of server.json. */
+export const newPairingKey = (): string => base64(crypto.getRandomValues(new Uint8Array(32)));
