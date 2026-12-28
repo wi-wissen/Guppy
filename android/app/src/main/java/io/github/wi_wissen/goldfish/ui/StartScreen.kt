@@ -152,22 +152,16 @@ data class StartState(
     val user: String? = null,
     val blocks: Set<Block> = emptySet(),
     val backdrop: Backdrop? = null,
-    /** So many of the apps, from the first on, stand in the school's own order. The others are sorted with the bookmarks. */
-    val first: Int = Int.MAX_VALUE,
     /** False in the kiosk. */
     val settings: Boolean = false,
     val themedIcons: Boolean = false,
-    /** The first installed browser of the school, for the dock. */
-    val browser: String? = null,
     val controls: ControlsState = ControlsState(),
     /** Android's quick settings are closed, so Guppy's own come from the top. */
     val ownQuickSettings: Boolean = false,
     /** See [AppearanceState.canBeDark]. */
     val canBeDark: Boolean = true,
-    /** What the school has put where. Null: Guppy arranges it. */
+    /** What stands where: as the school wants it, an admin on this tablet, or StartPreset. Null in a kiosk with a list of its own. */
     val home: HomeLayout? = null,
-    /** False: there is nothing but the start screen. */
-    val allApps: Boolean = true,
     /** The kiosk comes from a teacher in the classroom, for now. */
     val byTeacher: Boolean = false,
     val unsaved: Unsaved = Unsaved(),
@@ -179,7 +173,7 @@ data class StartState(
     /** Null: this tablet is in no classroom. */
     val raise: RaiseState? = null,
 ) {
-    val hasDrawer get() = allApps && !kiosk
+    val hasDrawer get() = !kiosk
 }
 
 class StartActions(
@@ -214,7 +208,7 @@ class StartActions(
 fun StartScreen(everything: StartState, actions: StartActions, homePressed: Int = 0, topTouched: Int = 0, allAppsOpen: Boolean = false, quickOpen: Boolean = false, helped: Boolean = rememberHelped()) {
     val arranger = LocalArranger.current
     // Whoever arranges has all apps to choose from, also where the school shows none but its own.
-    val state = if (arranger == null) everything else everything.copy(home = arranger.shown, allApps = true, kiosk = false, blocks = emptySet(), lockMissing = false, helpMissing = false, noticesMissing = false, unsaved = Unsaved(), lost = false)
+    val state = if (arranger == null) everything else everything.copy(home = arranger.shown, kiosk = false, blocks = emptySet(), lockMissing = false, helpMissing = false, noticesMissing = false, unsaved = Unsaved(), lost = false)
     var asking by rememberSaveable { mutableStateOf(false) }
     val drawer = rememberDrawer(allAppsOpen)
     var quick by rememberSaveable { mutableStateOf(quickOpen) }
@@ -360,14 +354,10 @@ internal fun arrange(state: StartState, actions: StartActions, columns: Int, ope
         }
         return Arranged(dock.take(columns), if (there.isEmpty()) listOf(rest) else listOf(rest + there[0]) + there.drop(1), all, rest.size)
     }
-    // The school's order, otherwise the browser and then the first ones. A kiosk has few apps, they keep their names.
-    val own = apps.take(state.first.coerceAtMost(apps.size))
-    val favourites = (own.ifEmpty { apps.filter { it.tile.id == state.browser } } + apps).distinct()
-    val dock = if (state.kiosk) emptyList() else (listOfNotNull(classroom, files) + favourites.take(DOCK_APPS)).take(columns)
-    // A single app stands alone. The way to one's files is the card at the top.
-    val ownPages = listOfNotNull(classroom, files.takeUnless { state.kiosk && apps.size + pages.size == 1 })
-    val others = (ownPages + own + ((apps - own.toSet()) + pages).sortedWith(byName)) - dock.toSet()
-    return Arranged(dock, listOf(others), all)
+    // A kiosk has few apps, all of them stand there with their names. A single one stands alone: the way to one's files is
+    // the card at the top.
+    val ownPages = listOfNotNull(classroom, files.takeUnless { apps.size + pages.size == 1 })
+    return Arranged(emptyList(), listOf(ownPages + apps + pages), all)
 }
 
 @Composable
@@ -579,9 +569,6 @@ private val NOTICE = 88.dp
 
 /** Launcher3's workspace_content_scale is 0.97. */
 private const val AWAY = 0.03f
-
-/** Beside "Klassenraum" and "Meine Dateien". */
-internal const val DOCK_APPS = 3
 
 @Composable
 internal fun Dots(pager: PagerState, ink: Color, veil: Color) = Row(

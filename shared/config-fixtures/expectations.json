@@ -1957,15 +1957,15 @@
       "goldfish": "none"
     },
     {
-      "file": "invalid/android-home-pages-nothing.json",
+      "file": "invalid/android-home-all-apps.json",
       "as": "android.json",
       "ok": false,
       "problems": [
         {
           "line": 5,
-          "code": "empty",
-          "en": "without \"all_apps\", \"dock\" or \"pages\" must name something, or no app could be opened.",
-          "de": "ohne \"all_apps\" muss in \"dock\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen."
+          "code": "unknown_key",
+          "en": "unknown key \"all_apps\" (allowed: dock, pages).",
+          "de": "unbekannter Schlüssel \"all_apps\" (erlaubt: dock, pages)."
         }
       ],
       "goldfish": "none"
@@ -1976,10 +1976,10 @@
       "ok": false,
       "problems": [
         {
-          "line": 25,
+          "line": 24,
           "code": "unknown_key",
-          "en": "unknown key \"rows\" (allowed: dock, pages, all_apps).",
-          "de": "unbekannter Schlüssel \"rows\" (erlaubt: dock, pages, all_apps)."
+          "en": "unknown key \"rows\" (allowed: dock, pages).",
+          "de": "unbekannter Schlüssel \"rows\" (erlaubt: dock, pages)."
         },
         {
           "line": 6,
@@ -2106,26 +2106,6 @@
           "code": "type",
           "en": "\"9\" must be a text in quotation marks.",
           "de": "\"9\" muss ein Text in Anführungszeichen sein."
-        },
-        {
-          "line": 24,
-          "code": "type",
-          "en": "\"all_apps\" must be true or false.",
-          "de": "\"all_apps\" muss true oder false sein."
-        }
-      ],
-      "goldfish": "none"
-    },
-    {
-      "file": "invalid/android-home-nothing.json",
-      "as": "android.json",
-      "ok": false,
-      "problems": [
-        {
-          "line": 5,
-          "code": "empty",
-          "en": "without \"all_apps\", \"dock\" or \"pages\" must name something, or no app could be opened.",
-          "de": "ohne \"all_apps\" muss in \"dock\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen."
         }
       ],
       "goldfish": "none"

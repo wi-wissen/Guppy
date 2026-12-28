@@ -51,7 +51,6 @@ class NewAppTest {
         app.graph.state.lastResetBoot = app.graph.bootCount()
         install("org.example.old", "Alt")
         Robolectric.buildActivity(HomeActivity::class.java, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)).setup()
-        appears("Alt")
     }
 
     /** In the row at the bottom an icon has no name below it. */
@@ -59,35 +58,35 @@ class NewAppTest {
 
     private fun appears(label: String) = compose.waitUntil(label, 10_000) { there(label) }
 
-    @Test
-    fun `without an arrangement it stands among the others`() {
-        open("""{"version": 1, "apps": []}""")
-        assertTrue(!there("Neu"))
-        install("org.example.new", "Neu")
-        appears("Neu")
-    }
-
-    @Test
-    fun `without all apps it stands behind the last one`() {
-        fun app(name: String) = """{"package": "$name", "source": "fdroid"}"""
-        open("""{"version": 1, "apps": [${app("org.example.new")}], "home": {"pages": [["org.example.old"]], "all_apps": false}}""")
-        install("org.example.other", "Fremd")
-        install("org.example.new", "Neu")
-        appears("Neu")
-        fun left(label: String) = compose.onNode(hasText(label)).fetchSemanticsNode().boundsInRoot.left
-        assertTrue(left("Alt") < left("Neu"))
-        assertTrue("nobody has asked for it", !there("Fremd"))
-    }
-
-    @Test
-    fun `with the arrangement of a school it is in all apps, and the pages stay as they are`() {
-        open("""{"version": 1, "apps": [], "home": {"pages": [["org.example.old"]]}}""")
-        install("org.example.new", "Neu")
-        install("org.example.other", "Noch eins")
+    private fun allApps() {
         compose.waitForIdle()
-        assertTrue("not on the page", !there("Neu"))
         compose.onRoot().performTouchInput { swipeUp(startY = height * 0.6f, endY = height * 0.1f, durationMillis = 200) }
+        appears("Apps suchen")
+    }
+
+    private val school = """{"version": 1, "apps": [], "home": {"pages": [["org.example.old"]]}}"""
+
+    @Test
+    fun `it is in all apps at once, and not on the start screen of the school`() {
+        open(school)
+        appears("Alt")
+        install("org.example.new", "Neu")
+        compose.waitForIdle()
+        assertTrue("nobody has put it there", !there("Neu"))
+        allApps()
         appears("Neu")
+        install("org.example.other", "Noch eins")
         appears("Noch eins")
+    }
+
+    @Test
+    fun `nor on the one of Guppy`() {
+        open("""{"version": 1, "apps": [{"package": "org.example.new", "source": "fdroid"}]}""")
+        install("com.android.camera2", "Kamera")
+        install("org.example.new", "Neu")
+        appears("Kamera")
+        assertTrue("an app of the school's list neither", !there("Neu") && !there("Alt"))
+        allApps()
+        listOf("Neu", "Alt").forEach(::appears)
     }
 }

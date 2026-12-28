@@ -146,12 +146,12 @@ After a successful finish the provider and the receiver are disabled.
 An admin can arrange the start screen on one tablet and take it over into the editor of the website. The tablet hands out
 
 ```json
-{ "version": 1, "home": { "dock": [], "pages": [["com.android.deskclock"]], "all_apps": true },
+{ "version": 1, "home": { "dock": [], "pages": [["com.android.deskclock"]] },
   "names": { "com.android.deskclock": "Uhr" }, "not_installed": ["org.krita"] }
 ```
 
 UTF-8, at most 256 KiB, `home` with the rules of `android.json`. Any other key is refused. "Classroom", "My files" and "Settings" are left
-out: they stand there by themselves. If nobody has arranged anything by hand, it is `{ "version": 1 }`. `all_apps` is the value in force.
+out: they stand there by themselves. If nobody has arranged anything by hand, it is `{ "version": 1 }`.
 Gaps between tiles are not in the format, because tablets have different numbers of
 columns. A page that does not fit goes on in an extra page right after it.
 

@@ -187,8 +187,6 @@ public data class HomeLayout(
     val dock: List<String> = emptyList(),
     /** In this order, without gaps. What does not fit on a page goes on in one of its own right after it. */
     val pages: List<List<HomeEntry>> = emptyList(),
-    /** False: only what stands here can be opened, and what the school lets the app install, see [withNew]. */
-    val allApps: Boolean = true,
 ) {
     /** All pages one after the other. */
     val entries: List<HomeEntry> get() = pages.flatten()
@@ -201,15 +199,6 @@ public data class HomeLayout(
                 is HomeEntry.Folder -> it.items
             }
         }
-
-    /**
-     * With [apps], which are installed but stand nowhere here, behind the last one. Only without "Alle Apps": there they
-     * would be found otherwise.
-     */
-    public fun withNew(apps: List<String>): HomeLayout {
-        val new = if (allApps) emptyList() else apps.distinct() - items.toSet()
-        return if (new.isEmpty()) this else copy(pages = pages.dropLast(1) + listOf(pages.lastOrNull().orEmpty() + new.map(HomeEntry::Item)))
-    }
 
     /** What a tablet with these [packages] and [bookmarks] leaves out. */
     public fun missing(packages: Set<String>, bookmarks: List<String>): List<String> {

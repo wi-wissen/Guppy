@@ -63,7 +63,7 @@ class IconTest {
         StartState(
             deviceName = "r204-07", files = true, settings = true, user = "mia.muster",
             apps = samples.tiles, bookmarks = samples.pages,
-        )
+        ).arranged()
     }
 
     private fun startShot(name: String, themed: Boolean, dark: Boolean, seed: Int?, picture: String) {
