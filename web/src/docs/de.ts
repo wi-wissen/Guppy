@@ -536,6 +536,7 @@ const docs: Docs = {
         { p: "Der Startbildschirm zeigt, welche Dateien noch nicht auf dem Laufwerk sind. Das Tablet versucht es von selbst weiter, bis man sich abmeldet." },
         { h: "Ohne Laufwerk" },
         { p: "LocalSend schickt Dateien an Geräte in der Nähe, auch an Computer und Handys. Zum Empfangen muss es geöffnet sein." },
+        { p: "Andere sehen dort den Namen des Tablets, nach der Anmeldung auch den der Person: „mia.muster (r204-07)“. Dafür muss die Fernsteuerung am Tablet eingeschaltet sein, sonst zeigt LocalSend einen Zufallsnamen." },
       ],
     },
     classroom: {

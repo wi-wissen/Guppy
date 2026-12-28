@@ -54,7 +54,7 @@ const de: Texts = {
       "start-watched": { alt: "Der Startbildschirm eines Tablets, oben in der Leiste „Fernansicht aktiv“ und Zeichen für gesperrtes Internet und LocalSend, darunter die Meldung „Frage“.", caption: "Das Tablet zeigt an, wenn jemand zusieht. Mit „Melden“ kommt eine Frage zurück." },
       "app-brave": { alt: "Brave mit der Website „Unser Teich“, einem Projekt der Klasse 6b.", caption: "Browser, der Werbung blockiert." },
       "app-fossify": { alt: "Die Galerie von Fossify mit Bildern von Fischen, Seerosen und Landschaften.", caption: "Kamera, Galerie, Notizen, PDF, Musik, Rechner, Uhr und Kalender." },
-      "app-localsend": { alt: "LocalSend wartet auf der Seite „Empfangen“ auf Dateien, das Tablet hat dafür einen Fantasienamen.", caption: "Schickt Dateien an Geräte in der Nähe." },
+      "app-localsend": { alt: "LocalSend wartet auf der Seite „Empfangen“ unter dem Namen des Tablets, „bio-07“, auf Dateien.", caption: "Schickt Dateien an Geräte in der Nähe." },
       "app-tooncraft": { alt: "ToonCraft mit einem gezeichneten Goldfisch zwischen Wasserpflanzen, darunter die einzelnen Bilder des Trickfilms auf einer Zeitleiste.", caption: "Trickfilme Bild für Bild zeichnen." },
       "app-procraft": { alt: "ProCraft mit einem gemalten Goldfisch zwischen Wasserpflanzen, oben Pinsel, Wischfinger, Radierer und Ebenen.", caption: "Malen und zeichnen mit Ebenen." },
     },

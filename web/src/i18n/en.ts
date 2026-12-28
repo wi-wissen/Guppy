@@ -110,7 +110,7 @@ const en = {
       "start-watched": { alt: "The start screen of a tablet, in the bar at the top “Fernansicht aktiv” (being viewed) and signs for blocked internet and LocalSend, below it the raised hand “Frage” (question).", caption: "The tablet shows when someone is watching. A raised hand sends a question back." },
       "app-brave": { alt: "Brave with the website “Unser Teich” (our pond), a project of class 6b.", caption: "A browser that blocks ads." },
       "app-fossify": { alt: "The gallery of Fossify with pictures of fish, water lilies and landscapes.", caption: "Camera, gallery, notes, PDF, music, calculator, clock and calendar." },
-      "app-localsend": { alt: "LocalSend waits for files on the page “Empfangen” (receive); the tablet has a made-up name for it.", caption: "Sends files to devices nearby." },
+      "app-localsend": { alt: "LocalSend waits for files on the page “Empfangen” (receive), under the name of the tablet, “bio-07”.", caption: "Sends files to devices nearby." },
       "app-tooncraft": { alt: "ToonCraft with a drawn goldfish between water plants, below it the single frames of the film on a timeline.", caption: "Draw animated films frame by frame." },
       "app-procraft": { alt: "ProCraft with a painted goldfish between water plants, at the top brush, smudge, eraser and layers.", caption: "Paint and draw with layers." },
     },
