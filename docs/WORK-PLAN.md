@@ -8,11 +8,11 @@ tested digitally; the real tablet comes at the end.
 
 Check every question against these first. What they answer is decided and is not asked again.
 
-1. **Like native Android.** No desktop mode, no rebuilt bar or panel. "All apps" lists all apps, on the start screen stands only what somebody
-   put there. Android's own bar, notifications and quick settings, see 2.
+1. **Like native Android.** No desktop mode, no taskbar. "All apps" lists all apps, on the start screen stands only what somebody
+   put there. One exception, decided on 2026-12-28: the bar at the top, its notifications and quick settings are Guppy's own, so that it can
+   show the user, being watched, "Melden" and the blocks, as Goldfish's taskbar does.
 2. **Android's settings are only left out of our launcher.** The settings app is never hidden or disabled, no permanent lock task. Pupils make no
-   real settings: Guppy puts itself in front when they open. Measured on 2026-12-28 on Android 15 and 16 without the switch: it works,
-   so Android's own bar stays on all versions.
+   real settings: Android's bar cannot be pulled down, and Guppy puts itself in front when a page of the settings opens.
 3. **Otherwise like Goldfish OS:** users, sign-in, rooms and numbers, one configuration for the whole school, one interface for all in which
    teachers only have more rights, start screen fixed by the school. Goldfish OS itself changes only by a draft pull request with tests.
 4. **On as many devices as possible,** Android 11 to 16, tablets and phones, also without Google.
@@ -25,15 +25,24 @@ Check every question against these first. What they answer is decided and is not
 9. **Complete or not at all.** If a wish cannot be met completely, the maintainer decides: what is missing, on which version, which ways there are.
    Ask once, only if these rules do not answer it. A question of the maintainer is a question, not an order.
 
-## Now: finished, nothing new is started
+## Now: the last work before the proof of concept is closed
 
-The maintainer, 2026-12-28: finish what is running; what has no end in sight is listed as open; nothing new for now. Everything that was
-running is on `main`; the full run 52237396552 was green on Android 11 and 16 after its four red jobs (all Android 16) were repeated once.
+Decided by the maintainer on 2026-12-28. After this nothing new is started.
 
-Waits for the maintainer: goldfish-os#16 (draft), the signing key and Google's registration, a real tablet.
+| What | Who |
+|---|---|
+| Guppy's own bar: whole on the start screen; in other apps a small button under Android's bar, with the accessibility service the marks in the bar and our view when it is pulled down | D |
+| Honeydew and ToonCraft in the standard list | A |
+| XAPK and the F-Droid search on the school server, inside goldfish-os#16 (stays a draft) | E |
+| Home page with screenshots as Goldfish OS has it; "Proof of Concept" in README and website | B |
+| Everything together: one full run, website, then closed | coordinator |
 
-Open, not started: Fossify's keyboard in the product (works as a trial, claude/trial-keyboard; needs a place and a signature for our build; the
-patches and the texts for Fossify lie there, nothing was offered), admin tablet over Wi-Fi.
+Waits for the maintainer: goldfish-os#16, a day with a real tablet ([DEVICE-TEST.md](DEVICE-TEST.md)), the signing key and Google's registration,
+and two issues at Fossify Keyboard (start in the tablet's language; managed configuration for the settings). Fossify closes pull requests
+without an issue labelled "help wanted", so the issues come first. The patches lie on claude/trial-keyboard. Until the first one is taken the
+keyboard stays out of the product.
+
+Dropped: an operating system of our own, a small app without device management, the admin tablet over Wi-Fi.
 
 Never tried: a real tablet and everything only it shows (projector, many tablets on one hub, Samsung's Auto Blocker, scanning with the camera,
 battery); Android 12 to 15 with further users and with leading away from the settings; tapping "Abmelden" inside a further account.
