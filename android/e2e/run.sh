@@ -393,13 +393,15 @@ middle_of() { words | grep -oE '<node [^>]*>' | grep -m1 -F "text=\"$1\"" | grep
 press_shortcuts() {
     local app label first at
     swipe_up; until_ 10 all_apps # only there is every app
-    while IFS='=' read -r app first; do
+    no_keyboard || { sh_ input keyevent BACK; until_ 10 no_keyboard; } # it covers the lower half
+    # The list comes on a channel of its own: "adb shell" would read the rest of it.
+    while IFS='=' read -r app first <&3; do
         label=$(do_ label --es package "$app"); at=$(middle_of "$label"); [ -n "$at" ] || continue
         # shellcheck disable=SC2086 # two numbers
         set -- $at; sh_ input swipe "$1" "$2" "$1" "$2" 1200; sleep 1; shot 03-shortcuts
         words | grep -qF "text=\"$first\"" && return 0
         sh_ input keyevent BACK
-    done < <(tr ';' '\n' <<<"$offered")
+    done 3< <(tr ';' '\n' <<<"$offered")
     return 1
 }
 echo "note  offered: $(head -c 400 <<<"$offered")"

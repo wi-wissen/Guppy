@@ -230,6 +230,16 @@ class LauncherTest {
     }
 
     @Test
+    fun `in all apps too`() {
+        live(start.copy(home = HomeLayout()))
+        drag(-450f)
+        compose.onNodeWithText("VLC").performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Audio").performClick()
+        assertEquals(listOf("org.videolan.vlc audio"), opened)
+    }
+
+    @Test
     fun `a long press on the empty screen leads to the background`() {
         live()
         home++ // somebody has pressed home before
