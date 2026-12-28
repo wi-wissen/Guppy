@@ -160,6 +160,7 @@ class AccountsTest {
         assertTrue(graph.enter(graph.accounts.list.value.single()))
         until("lifted") { rules.none { it in listOf(UserManager.DISALLOW_SMS, UserManager.DISALLOW_AIRPLANE_MODE, UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA) } }
         assertTrue("but the tablet stays managed", rules.containsAll(listOf(UserManager.DISALLOW_FACTORY_RESET, UserManager.DISALLOW_SAFE_BOOT, UserManager.DISALLOW_ADD_USER)))
+        assertFalse("nobody is led away from the settings of the other account", graph.settingsGuard.isClosed || graph.settingsGuard.isLeading.value)
         assertTrue("the teacher still wants it", Block.STORAGE in graph.blocks.active.value)
         assertTrue("also a new block waits", graph.blocks.set(Block.MEDIA, true, null))
         assertFalse(UserManager.DISALLOW_USB_FILE_TRANSFER in rules)
@@ -209,6 +210,7 @@ class AccountsTest {
         assertFalse(graph.reset.start())
         assertTrue(app.device.restrictions.isEmpty())
         assertFalse("no teacher on it", graph.teacher.isOffered)
+        assertFalse(graph.settingsGuard.isClosed || graph.settingsGuard.isLeading.value)
 
         val state = StartTiles(app).state(graph.config.settings()!!)
         assertTrue(state.ownAccount && !state.files)

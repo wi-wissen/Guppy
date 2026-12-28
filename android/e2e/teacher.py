@@ -100,8 +100,11 @@ def skip_sign_in():
     """With a network drive a session begins with the page for the sign-in, on every tablet."""
     if not sees("Continue without signing in", "Username", seconds=60):
         return False
-    if "mInputShown=true" in shell("dumpsys input_method | grep -o 'mInputShown=[a-z]*'"):
-        shell("input keyevent BACK")  # after the PIN Android's keyboard is up, and the button is below it
+    # After the PIN Android's keyboard is up or still on its way, and the button is below it.
+    keyboard = lambda: "mInputShown=true" in shell("dumpsys input_method | grep -o 'mInputShown=[a-z]*'")
+    if until(keyboard, 5):
+        shell("input keyevent BACK")
+        until(lambda: not keyboard(), 10)
     return tap("Continue without signing in")
 
 

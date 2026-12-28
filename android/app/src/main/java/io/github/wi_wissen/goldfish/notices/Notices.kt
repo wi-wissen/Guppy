@@ -39,8 +39,8 @@ interface NoticeSource {
 }
 
 /**
- * The status bar of pupils is closed, so Android's own notifications stay unseen. Guppy shows those of the apps the
- * school allows, as a card for some seconds and in a list. Everything is only in the memory, and gone with the session.
+ * Pupils see Android's own notifications. Only in a kiosk Android shows none: there Guppy shows those of its apps, as a card
+ * for some seconds. Everything is only in the memory, and gone with the session.
  */
 class Notices(private val screen: StateFlow<ScreenRule>, private val scope: CoroutineScope, private val sound: () -> Unit) {
     private val all = MutableStateFlow<List<Notice>>(emptyList())
@@ -59,7 +59,7 @@ class Notices(private val screen: StateFlow<ScreenRule>, private val scope: Coro
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** The one that lies above the apps at this moment. */
-    val card: StateFlow<Notice?> = combine(shown, screen) { notice, rule -> notice?.takeIf { mayShow(rule, it) && !rule.held && !rule.covered } }
+    val card: StateFlow<Notice?> = combine(shown, screen) { notice, rule -> notice?.takeIf { rule.kiosk != null && mayShow(rule, it) && !rule.held && !rule.covered } }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
     /** Returns whether other apps count now than before. */
@@ -93,7 +93,7 @@ class Notices(private val screen: StateFlow<ScreenRule>, private val scope: Coro
         if (!isAllowed(notice.app)) return
         all.value = (listOf(notice) + all.value.filter { it.key != notice.key }).take(MOST)
         val rule = screen.value
-        if (alert && mayShow(rule, notice) && !rule.held && !rule.covered) {
+        if (alert && rule.kiosk != null && mayShow(rule, notice) && !rule.held && !rule.covered) {
             shown.value = notice
             hiding?.cancel()
             hiding = scope.launch {

@@ -4,16 +4,19 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AppOpsManager
 import android.app.KeyguardManager
+import android.app.NotificationManager
 import android.app.UiModeManager
 import android.app.WallpaperManager
 import android.app.admin.DevicePolicyManager
 import android.app.admin.FactoryResetProtectionPolicy
+import android.bluetooth.BluetoothManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.database.ContentObserver
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
@@ -25,6 +28,8 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.os.UserManager
@@ -32,19 +37,20 @@ import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import android.provider.Settings
 import android.util.Log
+import android.view.inputmethod.InputMethodManager
 import io.github.wi_wissen.goldfish.HomeActivity
 import io.github.wi_wissen.goldfish.apps.Opens
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.InternetBlockService
 import io.github.wi_wissen.goldfish.classroom.InternetProbe
 import io.github.wi_wissen.goldfish.config.Wifi
-import java.io.File
-import java.util.concurrent.Executor
-import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.File
+import java.util.concurrent.Executor
+import kotlin.coroutines.resume
 
 class AndroidDeviceControl(private val context: Context) : DeviceControl {
     private val dpm = context.getSystemService(DevicePolicyManager::class.java)
@@ -60,7 +66,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         context.getSystemService(UserManager::class.java).hasUserRestriction(key)
 
     override fun holds(right: OwnRight): Boolean = when (right) {
-        OwnRight.PICTURE -> context.getSystemService(AppOpsManager::class.java)
+        OwnRight.PICTURE, OwnRight.PAGE_IN_FRONT -> context.getSystemService(AppOpsManager::class.java)
             .unsafeCheckOpNoThrow(right.op, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
         OwnRight.FILES -> Environment.isExternalStorageManager()
         OwnRight.SETTINGS -> Settings.System.canWrite(context)
@@ -273,6 +279,47 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     override fun turnOnWifi() {
         val manager = context.getSystemService(WifiManager::class.java)
         if (!manager.isWifiEnabled) manager.isWifiEnabled = true
+    }
+
+    @SuppressLint("MissingPermission") // granted right here; before Android 12 it comes with the installation
+    @Suppress("DEPRECATION") // still open to a device owner
+    override fun turnOnBluetooth() {
+        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            dpm.setPermissionGrantState(admin, context.packageName, Manifest.permission.BLUETOOTH_CONNECT, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+        }
+        if (!adapter.isEnabled) check(adapter.enable()) { "refused" }
+    }
+
+    override var quickTiles: String?
+        get() = Settings.Secure.getString(context.contentResolver, QUICK_TILES)
+        set(value) {
+            Settings.Secure.putString(context.contentResolver, QUICK_TILES, value)
+        }
+
+    override fun onQuickTilesChanged(action: () -> Unit) = context.contentResolver.registerContentObserver(
+        Settings.Secure.getUriFor(QUICK_TILES), false,
+        object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) = action()
+        },
+    )
+
+    override fun readSetting(key: String): String? = when {
+        key in KeptSettings.SYSTEM -> Settings.System.getString(context.contentResolver, key)
+        // From Android 14 on no app may read the list itself, only write it. "disabled_system_input_methods" stays unknown there.
+        key == Settings.Secure.ENABLED_INPUT_METHODS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+            context.getSystemService(InputMethodManager::class.java).enabledInputMethodList.map { it.id }.sorted().joinToString(":").ifEmpty { null }
+        else -> Settings.Secure.getString(context.contentResolver, key)
+    }
+
+    override fun writeSetting(key: String, value: String?) {
+        if (key in KeptSettings.SYSTEM) Settings.System.putString(context.contentResolver, key, value) else Settings.Secure.putString(context.contentResolver, key, value)
+    }
+
+    /** The device owner has the access to it, once the permission is in the manifest. */
+    override fun endDoNotDisturb() {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (manager.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL) manager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
     }
 
     override fun setStatusBarClosed(closed: Boolean) = check(dpm.setStatusBarDisabled(admin, closed)) { "status bar refused" }
@@ -491,6 +538,8 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     override fun giveUpOwnership() = dpm.clearDeviceOwnerApp(context.packageName)
 
     private companion object {
+        /** `Settings.Secure.QS_TILES`, not part of the SDK. */
+        private const val QUICK_TILES = "sysui_qs_tiles"
         const val VPN_TIMEOUT_MS = 15_000L
         const val HOLDS_MS = 1_500L
 
