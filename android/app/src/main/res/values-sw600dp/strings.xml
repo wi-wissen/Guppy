@@ -35,7 +35,6 @@
     <string name="qr_name_title">This tablet is called %1$s</string>
     <string name="settings_reset">Delete everything on this tablet</string>
     <string name="settings_about">About this tablet</string>
-    <string name="switch_remote_control_text">The teacher can watch and help on the tablet. The tablet always shows when someone is watching.</string>
     <string name="start_help_missing">Remote control and remote view are off on this tablet.</string>
     <string name="start_notices_missing">Notifications do not arrive on this tablet.</string>
     <string name="web_offline_text">Is the tablet online? Then the website may be down at the moment.</string>
@@ -47,4 +46,6 @@
     <string name="files_cut_off_empty">Empty the tablet</string>
     <string name="projector_refused">This tablet does not open the choice from here. It is usually in Android’s quick settings, on Samsung under “Smart View”.</string>
     <string name="projector_ends_text">Android cannot send to the projector and to the tablets of the class at the same time. The connection to %1$s ends.</string>
+    <string name="station_title">Connect this tablet to the computer</string>
+    <string name="switch_remote_control_text">The teacher can watch and help on the tablet. The tablet always shows when someone is watching.</string>
 </resources>
