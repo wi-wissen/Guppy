@@ -112,7 +112,7 @@ class E2eReceiver : BroadcastReceiver() {
             "account_enter" -> return graph.enter(graph.accounts.list.value.first { it.name == intent.getStringExtra("name") }).toString()
             "account_shared" -> graph.accounts.chooseShared()
             "account_remove" -> return graph.accounts.remove(graph.accounts.list.value.first { it.name == intent.getStringExtra("name") }).toString()
-            "account_leave" -> graph.ownAccount.leave()
+            "account_leave" -> graph.leaveAccount()
             "accounts" -> return JSONObject()
                 .put("names", JSONArray(graph.accounts.list.value.map { it.name }))
                 .put("choosing", graph.accounts.choosing.value)

@@ -66,7 +66,10 @@ class FakeAccounts : AccountControl {
     override fun setOwnPassword(password: String) = takesPassword
     override suspend fun fetch() = handout
     override fun takeOver(packageName: String) { taken += packageName }
-    override fun leave() { left = true }
+    override suspend fun leave() = true.also { left = true }
+    var closed = 0L
+    override suspend fun bringBack(user: Long) = switches.also { if (it) front = 0L }
+    override suspend fun close(user: Long) { closed = user }
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -240,6 +243,22 @@ class AccountsTest {
         assertThrows(SecurityException::class.java) { runBlocking { graph.enter(graph.accounts.list.value.single()) } }
         assertFalse(graph.accounts.away.value)
         assertFalse(device.serviceRests)
+    }
+
+    @Test
+    fun `the shared account comes back where Android does not sign out`() {
+        setUp()
+        add()
+        val account = graph.accounts.list.value.single()
+        var changes = 0
+        assertTrue(runBlocking { graph.accounts.enter(account) { changes++ } })
+        assertTrue(runBlocking { graph.accounts.enter(account) { changes++ } })
+        assertEquals("touched twice is one change", 1, changes)
+        assertEquals(account.user, android.front)
+        assertFalse("only for an account of here", runBlocking { graph.accounts.bringBack(99, graph.scope) })
+        assertTrue(runBlocking { graph.accounts.bringBack(account.user, graph.scope) })
+        assertEquals(0L, android.front)
+        until("its files are closed") { android.closed == account.user }
     }
 
     @Test

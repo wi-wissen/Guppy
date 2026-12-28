@@ -711,6 +711,11 @@ class AppGraph(
         }
     }
 
+    /** In the scope of the app: the page goes away in the middle of it. */
+    fun leaveAccount() {
+        scope.launch { ownAccount.leave() }
+    }
+
     /** "Trotzdem trennen": the person has read that files get lost. */
     fun signOutAnyway() {
         reset.announce()

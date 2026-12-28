@@ -6,10 +6,12 @@ import io.github.wi_wissen.goldfish.config.toJson
 import io.github.wi_wissen.goldfish.store.Arranged
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -76,6 +78,7 @@ class Accounts(
 
     /** False: Android does not switch. [prepare] comes after everything knows that the shared account is leaving. */
     suspend fun enter(account: Account, prepare: suspend () -> Unit): Boolean {
+        if (gone.value) return true // touched twice: Android would forget where to go back to
         var done = false
         try {
             onFront(false) // before the other account shows anything
@@ -93,6 +96,12 @@ class Accounts(
         if (gone.value == !front) return
         state.awayBoot = if (front) -1 else bootCount()
         gone.value = !front
+    }
+
+    /** Asked by the Guppy of [user] that cannot sign out by itself. */
+    suspend fun bringBack(user: Long, scope: CoroutineScope): Boolean {
+        if (known.value.none { it.user == user }) return false
+        return control.bringBack(user).also { if (it) scope.launch { control.close(user) } }
     }
 
     /** An account whose setting up was interrupted has no password, and one Android no longer has is only a name. */
