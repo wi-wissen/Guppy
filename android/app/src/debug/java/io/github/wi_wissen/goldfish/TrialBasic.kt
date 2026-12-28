@@ -53,6 +53,7 @@ fun trialBasic(context: Context, intent: Intent): String {
         "imes" -> context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).run {
             "installed " + inputMethodList.joinToString { it.id } + "; enabled " + enabledInputMethodList.joinToString { it.id + ' ' + getEnabledInputMethodSubtypeList(it, true).map { sub -> sub.languageTag.ifEmpty { sub.locale } } }
         }
+        "restrict" -> dpm.setApplicationRestrictions(admin, app, android.os.Bundle().apply { putBoolean(intent.getStringExtra("value"), true) }).let { "ok" }
         "unprefer" -> { dpm.clearPackagePersistentPreferredActivities(admin, app); "ok" }
         "hide" -> dpm.setApplicationHidden(admin, app, intent.getBooleanExtra("on", true)).toString()
         "updates" -> context.graph.updater.status.value.toString()

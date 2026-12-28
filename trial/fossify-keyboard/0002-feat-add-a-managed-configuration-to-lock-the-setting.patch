@@ -1,0 +1,173 @@
+From e5cb8775555ecaf87c00784e2378d29ce5fe9f99 Mon Sep 17 00:00:00 2001
+From: Guppy <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 00:47:11 +0000
+Subject: [PATCH 2/2] feat: add a managed configuration to lock the settings
+
+---
+ CHANGELOG.md                                          |  3 +++
+ app/src/main/AndroidManifest.xml                      |  4 ++++
+ .../org/fossify/keyboard/activities/SimpleActivity.kt |  9 +++++++++
+ .../org/fossify/keyboard/extensions/ContextExt.kt     |  8 ++++++++
+ .../fossify/keyboard/services/SimpleKeyboardIME.kt    |  3 ++-
+ .../org/fossify/keyboard/views/MyKeyboardView.kt      |  3 +++
+ app/src/main/res/values/strings.xml                   |  3 +++
+ app/src/main/res/xml/app_restrictions.xml             | 11 +++++++++++
+ 8 files changed, 43 insertions(+), 1 deletion(-)
+ create mode 100644 app/src/main/res/xml/app_restrictions.xml
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 62844b5..b5a3c9b 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+ 
+ ## [Unreleased]
++### Added
++- Added a managed configuration for administrators to lock the settings
++
+ ### Changed
+ - The default keyboard language now follows the system languages, not only for Russian
+ 
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index dff7fb1..2fc1f78 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -21,6 +21,10 @@
+         android:supportsRtl="true"
+         android:theme="@style/AppTheme">
+ 
++        <meta-data
++            android:name="android.content.APP_RESTRICTIONS"
++            android:resource="@xml/app_restrictions" />
++
+         <activity
+             android:name=".activities.SplashActivity"
+             android:exported="false"
+diff --git a/app/src/main/kotlin/org/fossify/keyboard/activities/SimpleActivity.kt b/app/src/main/kotlin/org/fossify/keyboard/activities/SimpleActivity.kt
+index be1509e..d58ac4a 100644
+--- a/app/src/main/kotlin/org/fossify/keyboard/activities/SimpleActivity.kt
++++ b/app/src/main/kotlin/org/fossify/keyboard/activities/SimpleActivity.kt
+@@ -1,9 +1,18 @@
+ package org.fossify.keyboard.activities
+ 
++import android.os.Bundle
+ import org.fossify.commons.activities.BaseSimpleActivity
+ import org.fossify.keyboard.R
++import org.fossify.keyboard.extensions.areSettingsLocked
+ 
+ open class SimpleActivity : BaseSimpleActivity() {
++    override fun onCreate(savedInstanceState: Bundle?) {
++        super.onCreate(savedInstanceState)
++        if (areSettingsLocked) {
++            finish()
++        }
++    }
++
+     override fun getAppIconIDs() = arrayListOf(
+         R.mipmap.ic_launcher_red,
+         R.mipmap.ic_launcher_pink,
+diff --git a/app/src/main/kotlin/org/fossify/keyboard/extensions/ContextExt.kt b/app/src/main/kotlin/org/fossify/keyboard/extensions/ContextExt.kt
+index 6c86598..3cf4ef3 100644
+--- a/app/src/main/kotlin/org/fossify/keyboard/extensions/ContextExt.kt
++++ b/app/src/main/kotlin/org/fossify/keyboard/extensions/ContextExt.kt
+@@ -3,6 +3,7 @@ package org.fossify.keyboard.extensions
+ import android.app.KeyguardManager
+ import android.content.ClipboardManager
+ import android.content.Context
++import android.content.RestrictionsManager
+ import android.inputmethodservice.InputMethodService
+ import android.os.IBinder
+ import android.os.UserManager
+@@ -57,6 +58,13 @@ val Context.isDeviceLocked: Boolean
+         return keyguardManager.isDeviceLocked || keyguardManager.isKeyguardLocked || isDeviceInDirectBootMode
+     }
+ 
++// set by the administrator of a managed device
++val Context.areSettingsLocked: Boolean
++    get() {
++        val restrictionsManager = getSystemService(Context.RESTRICTIONS_SERVICE) as RestrictionsManager
++        return restrictionsManager.applicationRestrictions?.getBoolean("settings_locked") ?: false
++    }
++
+ val Context.inputMethodManager: InputMethodManager
+     get() = getSystemService(InputMethodService.INPUT_METHOD_SERVICE) as InputMethodManager
+ 
+diff --git a/app/src/main/kotlin/org/fossify/keyboard/services/SimpleKeyboardIME.kt b/app/src/main/kotlin/org/fossify/keyboard/services/SimpleKeyboardIME.kt
+index 73472a4..a23eef9 100644
+--- a/app/src/main/kotlin/org/fossify/keyboard/services/SimpleKeyboardIME.kt
++++ b/app/src/main/kotlin/org/fossify/keyboard/services/SimpleKeyboardIME.kt
+@@ -67,6 +67,7 @@ import org.fossify.commons.helpers.isPiePlus
+ import org.fossify.keyboard.R
+ import org.fossify.keyboard.activities.SettingsActivity
+ import org.fossify.keyboard.databinding.KeyboardViewKeyboardBinding
++import org.fossify.keyboard.extensions.areSettingsLocked
+ import org.fossify.keyboard.extensions.config
+ import org.fossify.keyboard.extensions.getKeyboardBackgroundColor
+ import org.fossify.keyboard.extensions.getKeyboardLanguageText
+@@ -725,7 +726,7 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
+                 val currentKeys = keyboard.mKeys ?: return keyboard
+                 val toolsKey = currentKeys.firstOrNull { it.role == MyKeyboard.KEY_ROLE_TOOLS }
+                 if (toolsKey != null) {
+-                    toolsKey.popupResId = R.xml.popup_tools
++                    toolsKey.popupResId = if (areSettingsLocked) 0 else R.xml.popup_tools
+                     toolsKey.secondaryIcon = null
+                 }
+             }
+diff --git a/app/src/main/kotlin/org/fossify/keyboard/views/MyKeyboardView.kt b/app/src/main/kotlin/org/fossify/keyboard/views/MyKeyboardView.kt
+index 3126313..49d11b0 100644
+--- a/app/src/main/kotlin/org/fossify/keyboard/views/MyKeyboardView.kt
++++ b/app/src/main/kotlin/org/fossify/keyboard/views/MyKeyboardView.kt
+@@ -77,6 +77,7 @@ import org.fossify.keyboard.databinding.KeyboardPopupKeyboardBinding
+ import org.fossify.keyboard.databinding.KeyboardViewKeyboardBinding
+ import org.fossify.keyboard.dialogs.SwitchLanguageDialog
+ import org.fossify.keyboard.extensions.clipsDB
++import org.fossify.keyboard.extensions.areSettingsLocked
+ import org.fossify.keyboard.extensions.config
+ import org.fossify.keyboard.extensions.getCurrentClip
+ import org.fossify.keyboard.extensions.getCurrentVoiceInputMethod
+@@ -381,6 +382,7 @@ class MyKeyboardView @JvmOverloads constructor(
+                 mOnKeyboardActionListener?.changeInputMethod(im.id, type)
+             }
+ 
++            settingsCog.beGoneIf(context.areSettingsLocked)
+             settingsCog.setOnLongClickListener { context.toast(R.string.settings); true; }
+             settingsCog.setOnClickListener {
+                 vibrateIfNeeded()
+@@ -437,6 +439,7 @@ class MyKeyboardView @JvmOverloads constructor(
+                 closeClipboardManager()
+             }
+ 
++            clipboardManagerManage.beGoneIf(context.areSettingsLocked)
+             clipboardManagerManage.setOnLongClickListener { context.toast(R.string.manage_clipboard_items); true; }
+             clipboardManagerManage.setOnClickListener {
+                 Intent(context, ManageClipboardItemsActivity::class.java).apply {
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index cceb4dc..b610cdb 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -64,4 +64,7 @@
+         Haven't found some strings? There's more at
+         https://github.com/FossifyOrg/Commons/tree/master/commons/src/main/res
+     -->
++    <!-- Shown to administrators of managed devices only -->
++    <string name="restriction_settings_locked">Lock settings</string>
++    <string name="restriction_settings_locked_description">Users cannot open the settings and other screens of the keyboard</string>
+ </resources>
+diff --git a/app/src/main/res/xml/app_restrictions.xml b/app/src/main/res/xml/app_restrictions.xml
+new file mode 100644
+index 0000000..7e525ea
+--- /dev/null
++++ b/app/src/main/res/xml/app_restrictions.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<restrictions xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <restriction
++        android:defaultValue="false"
++        android:description="@string/restriction_settings_locked_description"
++        android:key="settings_locked"
++        android:restrictionType="bool"
++        android:title="@string/restriction_settings_locked" />
++
++</restrictions>

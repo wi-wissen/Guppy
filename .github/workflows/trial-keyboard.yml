@@ -1,17 +1,17 @@
 # Trial on a branch of its own, never for main: the standard list, the music player of Fossify, HeliBoard. One emulator at a time.
-name: Trial music, keyboard, standard list
+name: Trial keyboard
 on:
   push:
-    branches: [claude/trial-music]
+    branches: [claude/trial-keyboard]
 permissions:
   contents: read
 concurrency:
-  group: trial-file-app # waits for the other trial: one emulator at a time
+  group: trial-keyboard
   cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,10 +25,21 @@ jobs:
           cache-read-only: true
       - run: ./gradlew :app:assembleDebug
         working-directory: android
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: FossifyOrg/Keyboard
+          ref: 84fc7c68ea811ede381806cec40d5ba9dc473275
+          path: keyboard
+      - run: |
+          git apply --verbose ../trial/fossify-keyboard/*.patch
+          ./gradlew :app:assembleFossDebug
+          cp "$(find app/build/outputs/apk/foss/debug -name '*.apk' | head -1)" ../android/app/build/outputs/apk/debug/keyboard.apk
+        working-directory: keyboard
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: trial-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/debug/*.apk
           retention-days: 3
   trial:
     name: ${{ matrix.trial }} (API ${{ matrix.api }}, sound ${{ matrix.sound }})
@@ -37,17 +48,11 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 2
       matrix:
         include:
-          - { api: 36, trial: standard_apps, sound: "off" }
-          - { api: 36, trial: exam, sound: "off" }
-          - { api: 36, trial: brave, sound: "off" }
-          - { api: 36, trial: trial_keyboard, sound: "off" }
-          - { api: 30, trial: standard_apps, sound: "off" }
-          - { api: 30, trial: exam, sound: "off" }
-          - { api: 30, trial: brave, sound: "off" }
           - { api: 30, trial: trial_keyboard, sound: "off" }
+          - { api: 36, trial: trial_keyboard, sound: "off" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,6 +86,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           GUPPY_APK: ${{ github.workspace }}/apk/app-debug.apk
+          KEYBOARD_APK: ${{ github.workspace }}/apk/keyboard.apk
           TRIAL_SOUND: ${{ matrix.sound }}
           QEMU_AUDIO_DRV: pa
         with:

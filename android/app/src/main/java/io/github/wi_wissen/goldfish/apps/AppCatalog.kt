@@ -81,7 +81,7 @@ class AppCatalog(
 
     /** What anybody finds on a start screen without a layout of the school. */
     fun offered(): List<String> =
-        query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it !in hidden() }
+        query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it !in hidden() } - keyboards().toSet() // its icon opens only its own settings
 
     /** What learns the words somebody types. Android keeps which one is chosen, and its languages. Not what only listens. */
     fun keyboards(): List<String> = inputMethods()

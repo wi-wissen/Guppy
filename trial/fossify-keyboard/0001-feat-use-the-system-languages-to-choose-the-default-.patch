@@ -1,0 +1,124 @@
+From 5fa10e16ca2d906d8e57b16baf50b66d4a6161be Mon Sep 17 00:00:00 2001
+From: Guppy <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 00:45:55 +0000
+Subject: [PATCH 1/2] feat: use the system languages to choose the default
+ keyboard language
+
+---
+ CHANGELOG.md                                  |  3 ++
+ .../extensions/KeyboardLanguageExt.kt         | 41 +++++++++++++++++++
+ .../org/fossify/keyboard/helpers/Config.kt    | 13 +++---
+ 3 files changed, 50 insertions(+), 7 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 0ca16d5..62844b5 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+ 
+ ## [Unreleased]
++### Changed
++- The default keyboard language now follows the system languages, not only for Russian
++
+ ### Fixed
+ - Fixed the letter ё being untypeable on the Russian keyboard; long-press the е key to type it ([#405])
+ 
+diff --git a/app/src/main/kotlin/org/fossify/keyboard/extensions/KeyboardLanguageExt.kt b/app/src/main/kotlin/org/fossify/keyboard/extensions/KeyboardLanguageExt.kt
+index d7aa20c..6186838 100644
+--- a/app/src/main/kotlin/org/fossify/keyboard/extensions/KeyboardLanguageExt.kt
++++ b/app/src/main/kotlin/org/fossify/keyboard/extensions/KeyboardLanguageExt.kt
+@@ -20,6 +20,7 @@ import org.fossify.keyboard.helpers.LANGUAGE_ENGLISH_COLEMAK
+ import org.fossify.keyboard.helpers.LANGUAGE_ENGLISH_COLEMAKDH
+ import org.fossify.keyboard.helpers.LANGUAGE_ENGLISH_DVORAK
+ import org.fossify.keyboard.helpers.LANGUAGE_ENGLISH_NIRO
++import org.fossify.keyboard.helpers.LANGUAGE_ENGLISH_QWERTY
+ import org.fossify.keyboard.helpers.LANGUAGE_ENGLISH_QWERTZ
+ import org.fossify.keyboard.helpers.LANGUAGE_ENGLISH_SOUL
+ import org.fossify.keyboard.helpers.LANGUAGE_ENGLISH_WORKMAN
+@@ -47,6 +48,7 @@ import org.fossify.keyboard.helpers.LANGUAGE_TURKISH
+ import org.fossify.keyboard.helpers.LANGUAGE_TURKISH_Q
+ import org.fossify.keyboard.helpers.LANGUAGE_UKRAINIAN
+ import org.fossify.keyboard.helpers.LANGUAGE_VIETNAMESE_TELEX
++import java.util.Locale
+ 
+ fun Context.getSelectedLanguagesSorted(): List<Int> {
+     return config.selectedLanguages
+@@ -110,3 +112,42 @@ fun Context.getKeyboardLanguageText(language: Int): String {
+         else -> "${getString(R.string.translation_english)} (QWERTY)"
+     }
+ }
++
++// null if there is no layout for this language
++@Suppress("CyclomaticComplexMethod")
++fun Locale.getKeyboardLanguage(): Int? {
++    return when (language) {
++        "ar" -> LANGUAGE_ARABIC
++        "be" -> if (script == "Latn") LANGUAGE_BELARUSIAN_LATN else LANGUAGE_BELARUSIAN_CYRL
++        "bg" -> LANGUAGE_BULGARIAN
++        "bn" -> LANGUAGE_BENGALI
++        "ckb" -> LANGUAGE_CENTRAL_KURDISH
++        "cs" -> LANGUAGE_CZECH_QWERTZ
++        "cv" -> LANGUAGE_CHUVASH
++        "da" -> LANGUAGE_DANISH
++        "de" -> LANGUAGE_GERMAN
++        "el" -> LANGUAGE_GREEK
++        "en" -> LANGUAGE_ENGLISH_QWERTY
++        "eo" -> LANGUAGE_ESPERANTO
++        "es" -> LANGUAGE_SPANISH
++        // Canada and Switzerland do not use AZERTY
++        "fr" -> if (country in arrayOf("CA", "CH")) null else LANGUAGE_FRENCH_AZERTY
++        "he", "iw" -> LANGUAGE_HEBREW
++        "it" -> LANGUAGE_ITALIAN
++        "kab" -> LANGUAGE_KABYLE_AZERTY
++        "lt" -> LANGUAGE_LITHUANIAN
++        "lv" -> LANGUAGE_LATVIAN
++        "nb", "nn", "no" -> LANGUAGE_NORWEGIAN
++        "nl" -> LANGUAGE_DUTCH
++        "pl" -> LANGUAGE_POLISH
++        "pt" -> LANGUAGE_PORTUGUESE
++        "ro" -> LANGUAGE_ROMANIAN
++        "ru" -> LANGUAGE_RUSSIAN
++        "sl" -> LANGUAGE_SLOVENIAN
++        "sv" -> LANGUAGE_SWEDISH
++        "tr" -> LANGUAGE_TURKISH_Q
++        "uk" -> LANGUAGE_UKRAINIAN
++        "vi" -> LANGUAGE_VIETNAMESE_TELEX
++        else -> null
++    }
++}
+diff --git a/app/src/main/kotlin/org/fossify/keyboard/helpers/Config.kt b/app/src/main/kotlin/org/fossify/keyboard/helpers/Config.kt
+index 46003b5..78e51f5 100644
+--- a/app/src/main/kotlin/org/fossify/keyboard/helpers/Config.kt
++++ b/app/src/main/kotlin/org/fossify/keyboard/helpers/Config.kt
+@@ -1,10 +1,11 @@
+ package org.fossify.keyboard.helpers
+ 
+ import android.content.Context
++import androidx.core.os.ConfigurationCompat
+ import org.fossify.commons.helpers.BaseConfig
++import org.fossify.keyboard.extensions.getKeyboardLanguage
+ import org.fossify.keyboard.extensions.isDeviceLocked
+ import org.fossify.keyboard.extensions.safeStorageContext
+-import java.util.Locale
+ 
+ class Config(context: Context) : BaseConfig(context) {
+     companion object {
+@@ -78,13 +79,11 @@ class Config(context: Context) : BaseConfig(context) {
+             prefs.edit().putStringSet(SELECTED_LANGUAGES, stringSet).apply()
+         }
+ 
++    // the layout of the first system language that has one
+     fun getDefaultLanguage(): Int {
+-        val conf = context.resources.configuration
+-        return if (conf.locale.toString().lowercase(Locale.getDefault()).startsWith("ru_")) {
+-            LANGUAGE_RUSSIAN
+-        } else {
+-            LANGUAGE_ENGLISH_QWERTY
+-        }
++        val locales = ConfigurationCompat.getLocales(context.resources.configuration)
++        return (0 until locales.size()).firstNotNullOfOrNull { locales[it]?.getKeyboardLanguage() }
++            ?: LANGUAGE_ENGLISH_QWERTY
+     }
+ 
+     var recentlyUsedEmojis: List<String>
