@@ -196,7 +196,8 @@ def standard_without(*kept):
     the middle of a test, and the tablet resets once more by itself."""
     models = os.path.join(os.path.dirname(__file__), "../config/src/main/kotlin/io/github/wi_wissen/goldfish/config/Models.kt")
     with open(models, encoding="utf-8") as f:
-        names = re.findall(r'\("([\w-]+)"\)', re.search(r"enum class StandardApp\b.*?\n}", f.read(), re.S)[0])
+        names = re.findall(  # those only on request are written differently and stay out
+            r'\("([\w-]+)"\)', re.search(r"enum class StandardApp\b.*?\n}", f.read(), re.S)[0])
     assert set(kept) <= set(names), names
     return [name for name in names if name not in kept]
 
@@ -217,7 +218,7 @@ def set_up(files, apk, standard=False):
           f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS; cmd notification allow_listener {APP}/.notices.NoticeListener")
     # Else not the ten apps of the standard list, loaded from the internet in the middle of a test.
     android = files.get("android.json", {})
-    if not standard and not {"apps", "add", "remove"} & set(android):
+    if not standard and not {"apps", "add", "remove", "extra"} & set(android):
         files = {**files, "android.json": {**android, "apps": []}}
     for name, content in files.items():
         adb("shell", f"content write --uri content://{APP}.setup/{name}", data=json.dumps({"version": 1, **content}).encode())

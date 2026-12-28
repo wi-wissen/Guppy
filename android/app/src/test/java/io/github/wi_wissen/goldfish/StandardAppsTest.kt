@@ -30,7 +30,8 @@ class StandardAppsTest {
     @Test
     fun `every tablet has the standard list, and the school changes or replaces it`() {
         val all = names(AndroidConfig())
-        assertEquals("one app for each", StandardApp.entries.size, all.distinct().size)
+        assertEquals("one app for each but those on request", StandardApp.entries.size - 1, all.distinct().size)
+        assertEquals("on request, after the others", all + "dev.daijro.honeydew", names(AndroidConfig(extra = setOf(StandardApp.MUSIC_STUDIO))))
         assertEquals(AppSettings.BRAVE, all.first())
         assertEquals(all - "org.fossify.musicplayer", names(AndroidConfig(remove = setOf(StandardApp.MUSIC))))
         val own = AndroidApp("org.fossify.math", AppSource.SchoolServer, "ab".repeat(32))
@@ -53,12 +54,14 @@ class StandardAppsTest {
     }
 
     @Test
-    fun `the large one comes last, both studios as releases of GitHub`() {
-        val (animation, music) = StandardApps.resolve(AndroidConfig()).apps.takeLast(2)
+    fun `the large ones come later, the studios as releases of GitHub`() {
+        val (animation, painting, video, music) = StandardApps.resolve(AndroidConfig(extra = setOf(StandardApp.MUSIC_STUDIO))).apps.takeLast(4)
         assertEquals("dev.daijro.honeydew", music.packageName)
-        assertEquals(setOf(music.packageName), StandardApps.large)
+        assertEquals(setOf(painting.packageName, music.packageName), StandardApps.large)
         assertEquals(AppSource.GitHubRelease("daijro/honeydew", "honeydew-android-{version}-arm.apk"), music.source)
         assertTrue("${animation.source}", (animation.source as AppSource.GitHubRelease).file.startsWith("tooncraft-{version}-android-"))
+        assertTrue("${painting.source}", (painting.source as AppSource.GitHubRelease).file.startsWith("procraft-{version}-android-"))
+        assertEquals(AppSource.GitHubRelease("bearcraft-studios/capcraft-android", "capcraft-android-{version}.apk"), video.source)
     }
 
     @Test

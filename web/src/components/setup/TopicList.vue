@@ -63,8 +63,8 @@ export default defineComponent({
       const bytes = this.bytes(topic);
       const t = this.$t.topics.summaries;
       if (topic === "apps") {
-        const { whole, removed, own } = readApps(bytes);
-        return t.apps(whole ? 0 : STANDARD_IDS.length - removed.length, own.length);
+        const { whole, removed, extra, own } = readApps(bytes);
+        return t.apps(whole ? 0 : STANDARD_IDS.length - removed.length + extra.length, own.length);
       }
       if (topic === "desktop") {
         const { bookmarks, wallpaper } = readDesktop(bytes);
@@ -83,7 +83,7 @@ export default defineComponent({
     reset(topic: Topic): void {
       const bytes = this.bytes(topic);
       if (topic === "desktop") this.$emit("picture", null);
-      this.change(topic, topic === "apps" && this.readable(topic) ? writeApps({ whole: false, removed: [], own: [], themed: false }, bytes) : null);
+      this.change(topic, topic === "apps" && this.readable(topic) ? writeApps({ whole: false, removed: [], extra: [], own: [], themed: false }, bytes) : null);
     },
     toggle(topic: Topic): void {
       this.open = this.open === topic ? null : topic;
