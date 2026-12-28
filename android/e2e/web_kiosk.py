@@ -11,7 +11,7 @@ import os
 import re
 import time
 
-from tablet import APP, adb, check, end, hook, on_top, reset_done, said, say, set_up, shell, shot, state, until
+from tablet import APP, adb, browsers, check, end, hook, on_top, reset_done, said, say, set_up, shell, shot, state, until
 from webpages import FOREIGN, OWN, WINDOW, arrives, asked, bridge, forget, in_page, more, page, sees, tap
 
 API = int(os.environ["GUPPY_API"])
@@ -63,8 +63,9 @@ def begin():
 say("Before the setup")
 adb("wait-for-device")
 until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
-BROWSERS = set(re.findall(r"^\s*([\w.]+)/", shell("cmd package query-activities --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d https://example.org"), re.M))
-check("the tablet has a browser", BROWSERS, "nothing below would prove anything")
+BROWSERS = browsers()
+if not check("the tablet has a browser", BROWSERS, "nothing below would prove anything"):
+    end()
 shell("logcat -b events -c; am start -a android.intent.action.VIEW -d https://example.org")
 check("which the log names when it comes to the front", until(lambda: BROWSERS & to_front(), 30), shell("logcat -b events -d | grep wm_ | tail -5"))
 shell("input keyevent KEYCODE_HOME")

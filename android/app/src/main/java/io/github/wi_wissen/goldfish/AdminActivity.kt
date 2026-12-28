@@ -338,7 +338,7 @@ class AdminActivity : ComponentActivity() {
             updating = updates.running,
             selfUpdate = updates.results[packageName],
             kioskEnabled = kiosk?.enabled ?: false,
-            kioskIdle = kiosk?.enabled == true && rule.kiosk == null && !graph.switches.pending,
+            kioskIdle = kiosk?.enabled == true && rule.kiosk == null && !graph.switches.pending && !graph.nameToShow.value,
             kioskPackages = (kiosk?.packages.orEmpty() + kioskPages).toSet(),
             kioskChoices = installed.map { KioskChoice(it.packageName, it.label) } +
                 kiosk?.packages.orEmpty().filter { it !in labels }.map { KioskChoice(it, it) } +

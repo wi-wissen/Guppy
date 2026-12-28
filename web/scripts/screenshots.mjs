@@ -36,6 +36,15 @@ const enterApps = async (page) => {
   await page.locator("#app-0").fill("org.krita");
   await page.getByTestId("save-first").waitFor();
 };
+/** The part of the installer that the documentation shows, as a picture of its own. */
+const SETUP = "section[aria-labelledby=setup-title]";
+const GUIDES = { installer: ["guide-cable", `div:has(> ${SETUP})`], "qr-tablet": ["guide-qr", SETUP] };
+/** From the name of the next tablet to the second row. */
+const twoRows = async (page) => {
+  const from = await page.getByTestId("next-name").boundingBox();
+  const to = await page.getByTestId("station-row").nth(1).boundingBox();
+  return { x: from.x - 10, y: from.y - 10, width: from.width + 20, height: to.y + to.height - from.y + 20 };
+};
 const shots = [
   { name: "start", path: "de/" },
   { name: "start-dark", path: "de/", options: { colorScheme: "dark" }, visible: true },
@@ -61,6 +70,23 @@ const shots = [
     await start(page);
     await page.getByTestId("failure").waitFor();
   } },
+  ...[["station", {}], ["station-phone", PHONE], ["guide-many", { deviceScaleFactor: 1.5 }]].map(([name, options]) => ({
+    name, path: "de/install/?demo&delay=60", options, clip: name === "guide-many" ? twoRows : undefined, async act(page) {
+    await page.locator("select").selectOption("account");
+    await page.getByTestId("many").getByRole("checkbox").check();
+    await page.getByTestId("station-start").click();
+    const failed = page.locator("[data-testid=station-row][data-state=failed]");
+    await failed.nth(2).waitFor();
+    await failed.first().getByRole("button", { name: "Erneut versuchen" }).click();
+    await page.locator("[data-testid=station-row][data-state=done]").waitFor();
+    await failed.first().getByRole("button", { name: "Erneut versuchen" }).click();
+    await page.waitForTimeout(500);
+    await page.getByTestId("station-add").click();
+    await page.locator("[data-testid=station-row][data-state=approval]").waitFor();
+  } })),
+  ...["", "cable", "many", "apps", "school-apps"].flatMap((slug) => [["", {}], ["-phone", PHONE]].map(([end, options]) => ({
+    name: `docs${slug && `-${slug}`}${end}`, path: `de/docs/${slug && `${slug}/`}`, options,
+  }))),
   { name: "websites", path: "de/websites/", async act(page) {
     await page.getByTestId("files").setInputFiles([
       ["desktop.json", { version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }, { title: "Schulwebsite", url: "https://www.schule.example/" }] }],
@@ -103,11 +129,11 @@ const server = await preview({ root, preview: { host: "127.0.0.1", port: 4174, s
 const browser = await chromium.launch({ channel: process.env.GITHUB_ACTIONS ? "chrome" : undefined });
 try {
   await mkdir(target, { recursive: true });
-  await Promise.all(shots.map(async ({ name, path, options = {}, act, visible, release, preview: isPreview }) => {
+  await Promise.all(shots.map(async ({ name, path, options = {}, act, visible, release, preview: isPreview, clip }) => {
     const context = await browser.newContext({ locale: "de-DE", viewport: { width: 1280, height: 860 }, ...options });
     const page = await context.newPage();
     if (release || isPreview) {
-      const app = { version: "1.0.0", file: "guppy-1.0.0.apk", size: 1, sha256: "0".repeat(64) };
+      const app = { version: "1.0.0", code: 1, file: "guppy-1.0.0.apk", size: 1, sha256: "0".repeat(64) };
       await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { [isPreview ? "preview" : "stable"]: app, signer: "ab".repeat(32) } }));
     }
     await page.goto(base + path);
@@ -120,17 +146,18 @@ try {
       await page.setViewportSize({ width: page.viewportSize().width, height });
       await page.evaluate(() => scrollTo(0, 0));
     }
-    const png = await page.screenshot();
+    const pictures = [[name, await page.screenshot({ clip: await clip?.(page) })]];
+    if (GUIDES[name]) pictures.push([GUIDES[name][0], await page.locator(GUIDES[name][1]).screenshot()]);
     // The browser itself makes a small WebP of it, on an empty page without the site's policy.
     const canvas = await context.newPage();
-    const webp = await canvas.evaluate(async (data) => {
+    const toWebp = (png) => canvas.evaluate(async (data) => {
       const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
       const surface = new OffscreenCanvas(picture.width, picture.height);
       surface.getContext("2d").drawImage(picture, 0, 0);
       const blob = await surface.convertToBlob({ type: "image/webp", quality: 0.85 });
       return btoa(Array.from(new Uint8Array(await blob.arrayBuffer()), (byte) => String.fromCharCode(byte)).join(""));
     }, png.toString("base64"));
-    await writeFile(`${target}${name}.webp`, Buffer.from(webp, "base64"));
+    for (const [file, png] of pictures) await writeFile(`${target}${file}.webp`, Buffer.from(await toWebp(png), "base64"));
     await context.close();
   }));
 } finally {

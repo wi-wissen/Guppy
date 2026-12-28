@@ -313,11 +313,13 @@ def tests():
         file = f"content://{APP}.files/document/" + urllib.parse.quote(root + "Aufsatz.txt", safe="")
         text = adb("shell", f"content read --uri '{file}'")
         check("a file opens over SMB", text == "vom Laptop\n", text)
-        adb("shell", f"echo 'vom Tablet' | content write --uri '{file}'")
+        wrote = adb("shell", f"echo 'vom Tablet' | content write --uri '{file}'")
         end = time.monotonic() + 20
         while time.monotonic() < end and (drive / "home/Aufsatz.txt").read_text() != "vom Tablet\n":
             time.sleep(0.5)
-        check("and is stored over SMB", (drive / "home/Aufsatz.txt").read_text() == "vom Tablet\n", (drive / "home/Aufsatz.txt").read_text())
+        # If not: was it refused, is it still waiting, or does it stand beside the old one, as after a change by somebody else?
+        check("and is stored over SMB", (drive / "home/Aufsatz.txt").read_text() == "vom Tablet\n",
+              (wrote, hook("E2eReceiver", "unsaved"), {it.name: it.read_text() for it in (drive / "home").iterdir() if it.is_file()}))
         check("the person's appearance is read", hook("E2eReceiver", "look") == "DARK beach", hook("E2eReceiver", "look"))
         answer = hook("E2eReceiver", "sign_out")
         check("signs out", answer == "ok" and not server("state").get("teacher_until"), answer)
