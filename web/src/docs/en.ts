@@ -1,4 +1,3 @@
-import { SWITCHES } from "../installer/switches.ts";
 import type { Docs } from "./pages";
 
 const docs: Docs = {
@@ -14,32 +13,36 @@ const docs: Docs = {
   pages: {
     cable: {
       title: "Set up a tablet",
-      lead: "A computer with Chrome or Edge, a USB cable and a few minutes.",
+      lead: "With a QR code or with a USB cable. Both work, one is enough.",
       blocks: [
-        { note: "Guppy is a proof of concept, for tests only. So far everything ran in emulators, never on a real tablet." },
-        { h: "Before" },
-        { list: [
-          "A tablet with Android 11 or later. Everything on it is erased.",
-          "A computer with Chrome or Edge. An Android device with Chrome works too.",
-          "A USB cable that carries data. Some charging cables do not.",
-        ] },
-        { h: "Step by step" },
+        { ways: true },
+        { note: "Guppy is a proof of concept, for tests only. So far everything ran in emulators, never on a real tablet. The setup erases everything on the tablet." },
+        { h: "With a QR code" },
         { steps: [
-          "**Reset.** Settings → System → Reset options. Then go through the assistant **without a Google account**.",
-          "**Turn on USB debugging.** Tap Settings → About tablet → Build number seven times. Then Settings → System → Developer options → USB debugging.",
-          "**Enter the basics.** On the page [Set up a tablet](/install/): admin password, room and number. The Wi-Fi is optional, but without the internet no apps get onto the tablet.",
-          "**Save the settings.** The page asks for it once. This file holds the key of your school, which every further tablet needs.",
-          "**Connect and set up.** Plug in the cable, click “Connect tablet”, tap “Allow” on the tablet, then “Set up”.",
-          "**Done.** The tablet resets itself and shows the start screen. The apps follow by themselves in the next minutes.",
+          "On the page [With a QR code](/install/?qr), enter admin password and Wi-Fi, save the settings and create the code.",
+          "Reset the tablet, or switch a new one on.",
+          "Tap the same place on the first screen six times until the camera opens.",
+          "Scan the code. If the tablet asks for room and number, type both.",
         ] },
-        { picture: "web/guide-cable", alt: "The page “Set up a tablet”: the entries on the left, the steps with the button “Connect tablet” on the right." },
-        { go: "Set up a tablet", to: "/install/" },
-        { h: "The next time" },
-        { p: "Click “Load settings” at the top of the page and choose the saved file. Then only room and number are left to enter." },
+        { h: "With a USB cable" },
+        { steps: [
+          "Reset the tablet and go through the assistant **without a Google account**.",
+          "Tap Settings → About tablet → Build number seven times. Then turn on Settings → System → Developer options → USB debugging.",
+          "On the page [With a USB cable](/install/?cable), enter admin password, Wi-Fi, room and number, and save the settings.",
+          "Plug in the cable, click “Connect tablet”, tap “Allow” on the tablet, then “Set up”.",
+        ] },
+        { h: "Afterwards" },
+        { list: [
+          "The tablet shows the start screen. The apps follow by themselves in the next minutes.",
+          "For the next tablet click “Load settings” at the top of the page and choose the saved file. Every tablet needs the key in it.",
+          "The extras of the cable can follow later: turn on “Allow USB debugging” in [Device setup](device-setup) on the tablet, plug it in, and click “Connect tablet” on the page [With a USB cable](/install/?cable).",
+        ] },
         { h: "If something does not work" },
         { table: [
           ["What happens", "What helps"],
-          ["The tablet is not in the browser's window.", "Take another cable. Check USB debugging. Unlock the screen."],
+          ["The camera for the QR code does not open.", "That works only on the very first screen. Reset the tablet once more."],
+          ["Google blocks the installation after the scan.", "Google is still checking Guppy. Take the cable until then."],
+          ["The tablet is not in the browser's window.", "Take a cable that carries data, some charging cables do not. Check USB debugging. Unlock the screen."],
           ["“Another program is using the tablet.”", "Close Android Studio, other tabs with this page and programs of the maker, then plug the cable in again."],
           ["“There is still an account on the tablet.”", "Reset it once more and finish the assistant without an account."],
           ["The cable was out for a moment.", "Connect again. The setup goes on where it stopped."],
@@ -47,37 +50,29 @@ const docs: Docs = {
       ],
     },
     qr: {
-      title: "Set up with a QR code",
-      lead: "Without a cable: the tablet scans the code and fetches the rest.",
+      title: "QR code: one per tablet or one for all",
+      lead: "There are two kinds of QR codes. The steps on the tablet are the same.",
       blocks: [
-        { h: "Two kinds of codes" },
+        { p: "How to scan the code stands in [Set up a tablet](cable)." },
         { table: [
           ["", "For one tablet", "For the whole school"],
           ["On the page", "Enter room and number", "Leave room and number empty"],
-          ["To type on the tablet", "nothing", "Setup code, room and number"],
+          ["To type on the tablet", "nothing", "Setup code, room and number. Give out every number only once."],
           ["Where to show it", "on the screen only", "also on paper"],
-        ] },
-        { h: "On the tablet" },
-        { steps: [
-          "Reset the tablet, or switch a new one on.",
-          "Tap the same place on the first screen six times until the camera opens.",
-          "Scan the code. The tablet connects to the Wi-Fi and loads Guppy.",
-          "With the code for the whole school: type setup code, room and number. Give out every number only once.",
         ] },
         { picture: "web/guide-qr", alt: "The page with the QR code for the tablet r204-01 and the button “Next tablet”." },
         { p: "“Next tablet” or the Enter key counts the number up and shows the next code." },
         { note: "In the code for one tablet the Wi-Fi and the school's keys can be read. Treat it like a password: let nobody take a photo. It goes away by itself after three minutes." },
         { go: "Create QR code", to: "/install/?qr" },
-        { h: "What the cable adds" },
-        { p: `${SWITCHES.en.later} Turn on “Allow USB debugging” in [Device setup](device-setup) on the tablet, and connect it on the page “Set up a tablet”.` },
       ],
     },
     many: {
       title: "Set up many tablets",
       lead: "A whole class set: one after the other, or several at once on a hub.",
       blocks: [
+        { p: "Without a cable: one [QR code for the whole school](qr), also on paper. With the cable like this:" },
         { steps: [
-          "On the page [Set up a tablet](/install/), enter admin password, Wi-Fi, room and the **first** number, and save the settings.",
+          "On the page [With a USB cable](/install/?cable), enter admin password, Wi-Fi, room and the **first** number, and save the settings.",
           "Tick “Many tablets” and click “Start”. The page shows in large letters what the next tablet will be called.",
           "Plug in a tablet and choose it with “Add tablet”. Tap “Allow” on the tablet.",
           "The page does the rest. When it says “Done, unplug it”: unplug it and stick its name on it.",
