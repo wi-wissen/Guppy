@@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.WindowInsets as ComposeInsets
 
 /** Android's status bar as it stands on the screen now. [clock]: only the accessibility service can tell. */
-data class Bar(val height: Int, val clock: Rect?, val cutouts: List<Rect>)
+data class Bar(val width: Int, val height: Int, val clock: Rect?, val cutouts: List<Rect>)
 
 /**
  * Guppy's own instead of Android's notifications and quick settings, above every app: the app below is neither paused
@@ -136,19 +136,25 @@ class TopPanel(private val context: Context, private val graph: AppGraph, privat
             if (root.packageName != SYSTEM_UI) continue
             val clock = root.findAccessibilityNodeInfosByViewId("$SYSTEM_UI:id/clock").firstOrNull { it.isVisibleToUser } ?: continue
             val place = Rect().also(window::getBoundsInScreen)
-            return Bar(place.height(), Rect().also(clock::getBoundsInScreen), manager.maximumWindowMetrics.windowInsets.displayCutout?.boundingRects.orEmpty())
+            return Bar(place.width(), place.height(), Rect().also(clock::getBoundsInScreen), manager.maximumWindowMetrics.windowInsets.displayCutout?.boundingRects.orEmpty())
         }
         return null
     }
 
     /** Without the service: a window nobody sees or feels, which Android tells when the app in front hides the bar. */
     private fun watchInsets() {
-        val view = View(context)
-        view.setOnApplyWindowInsetsListener { _, insets ->
+        fun told(insets: WindowInsets) {
             val bars = WindowInsets.Type.statusBars()
             val height = insets.getInsetsIgnoringVisibility(bars).top
-            bar.value = Bar(height, null, insets.displayCutout?.boundingRects.orEmpty()).takeIf { insets.isVisible(bars) && height > 0 }
-            insets
+            bar.value = Bar(manager.maximumWindowMetrics.bounds.width(), height, null, insets.displayCutout?.boundingRects.orEmpty()).takeIf { insets.isVisible(bars) && height > 0 }
+        }
+        val view = object : View(context) {
+            override fun onApplyWindowInsets(insets: WindowInsets) = insets.also(::told)
+
+            /** The tablet was turned. */
+            override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+                rootWindowInsets?.let(::told)
+            }
         }
         val params = params("watcher", 1, LayoutParams.MATCH_PARENT, BESIDE or LayoutParams.FLAG_NOT_TOUCHABLE).apply { alpha = 0f }
         if (attempt("watcher") { manager.addView(view, params) }) watcher = view
@@ -167,8 +173,7 @@ class TopPanel(private val context: Context, private val graph: AppGraph, privat
         val place = if (bar == null || shown.marks.count == 0) null else {
             val density = context.resources.displayMetrics.density
             val size = Rect(0, 0, marksWidth(shown.marks.count, density), minOf((MARKS_DP * density).toInt(), bar.height))
-            val width = manager.maximumWindowMetrics.bounds.width()
-            marksPlace(bar, width, size, (8 * density).toInt())
+            marksPlace(bar, size, (8 * density).toInt())
         }
         marksPlace = place
         marks.show(place?.let { it to shown.marks }, { params("marks", place!!.width(), place.height(), BESIDE or LayoutParams.FLAG_NOT_TOUCHABLE).at(place) }) { MarksPill(shown.marks) }
@@ -336,9 +341,9 @@ class TopPanel(private val context: Context, private val graph: AppGraph, privat
         fun marksWidth(count: Int, density: Float) = ((count * MARK_DP + 12) * density).toInt()
 
         /** Right of the clock, or in the middle where nobody knows the clock, and past a camera that is in the way. */
-        fun marksPlace(bar: Bar, width: Int, size: Rect, gap: Int): Rect {
+        fun marksPlace(bar: Bar, size: Rect, gap: Int): Rect {
             val clock = bar.clock
-            val left = if (clock == null) (width - size.width()) / 2 else clock.right + gap
+            val left = if (clock == null) (bar.width - size.width()) / 2 else clock.right + gap
             val place = Rect(size).apply { offsetTo(left, (clock?.centerY() ?: (bar.height / 2)) - size.height() / 2) }
             bar.cutouts.sortedBy { it.left }.forEach { if (Rect.intersects(place, it)) place.offsetTo(it.right + gap, place.top) }
             return place

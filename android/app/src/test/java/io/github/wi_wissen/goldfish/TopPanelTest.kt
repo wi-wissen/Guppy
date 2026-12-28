@@ -162,7 +162,7 @@ class TopPanelTest {
     @Test
     fun `the marks stand beside the clock and never under a camera`() {
         val clock = Rect(16, 0, 85, 48)
-        fun place(vararg cameras: Rect) = TopPanel.marksPlace(Bar(48, clock, cameras.toList()), 2560, Rect(0, 0, 100, 40), 8)
+        fun place(vararg cameras: Rect) = TopPanel.marksPlace(Bar(2560, 48, clock, cameras.toList()), Rect(0, 0, 100, 40), 8)
         assertEquals(Rect(93, 4, 193, 44), place())
         assertEquals("a notch far away", 93, place(Rect(1184, 0, 1376, 96)).left)
         assertEquals("a hole in the way", 168, place(Rect(120, 0, 160, 60)).left)
@@ -171,7 +171,7 @@ class TopPanelTest {
 
     @Test
     fun `where nobody knows the clock they stand in the middle, beside a camera there`() {
-        fun place(vararg cameras: Rect) = TopPanel.marksPlace(Bar(48, null, cameras.toList()), 1080, Rect(0, 0, 100, 40), 8)
+        fun place(vararg cameras: Rect) = TopPanel.marksPlace(Bar(1080, 48, null, cameras.toList()), Rect(0, 0, 100, 40), 8)
         assertEquals(Rect(490, 4, 590, 44), place())
         assertEquals(588, place(Rect(500, 0, 580, 90)).left)
     }
