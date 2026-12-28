@@ -33,8 +33,12 @@ import io.github.wi_wissen.goldfish.admin.SchoolHome
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.admin.SystemPages
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
+import io.github.wi_wissen.goldfish.apps.AppArchive
 import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
+import io.github.wi_wissen.goldfish.apps.DeviceTraits
+import io.github.wi_wissen.goldfish.apps.ExtraFiles
+import io.github.wi_wissen.goldfish.apps.HandInstall
 import io.github.wi_wissen.goldfish.apps.StandardApps
 import io.github.wi_wissen.goldfish.apps.DroppedApps
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
@@ -364,6 +368,29 @@ class AppGraph(
         config = { config.settings()?.android },
         kiosk = { kiosk.screen.value.kiosk.orEmpty() },
         ownPackage = context.packageName,
+        byHand = { state.handInstalled },
+    )
+    private val archive = AppArchive(
+        context.resources.configuration.let { now ->
+            val own = (0 until now.locales.size()).map { now.locales[it].language }
+            DeviceTraits(Build.VERSION.SDK_INT, Build.SUPPORTED_ABIS.toList(), now.densityDpi, own.toSet() + "de" + "en")
+        },
+    )
+    private val extraFiles = ExtraFiles(context.packageManager, File(Environment.getExternalStorageDirectory(), "Android/obb"))
+    val handInstall = HandInstall(
+        packages, archive, extraFiles,
+        folder = File(context.cacheDir, "by-hand"),
+        ownPackage = context.packageName,
+        listed = { config.settings()?.android?.apps.orEmpty() },
+        label = { apk ->
+            context.packageManager.getPackageArchiveInfo(apk.path, 0)?.applicationInfo?.let {
+                it.sourceDir = apk.path
+                it.publicSourceDir = apk.path
+                it.loadLabel(context.packageManager).toString()
+            }
+        },
+        remember = { state.handInstalled += it },
+        onInstalled = ::afterInstallation,
     )
     private val downloads = SchoolDownloads(HttpDownloads(), look = { server.appSources() })
     val updater = AppUpdater(
@@ -378,6 +405,8 @@ class AppGraph(
         channel = { server.channel },
         onInstalled = ::afterInstallation,
         school = downloads,
+        archive = archive,
+        extras = extraFiles,
     )
     val nightlyLook = NightlyLook(context, state)
 

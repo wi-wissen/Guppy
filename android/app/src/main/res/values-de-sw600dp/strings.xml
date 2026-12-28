@@ -48,4 +48,7 @@
     <string name="files_cut_off_empty">Tablet leeren</string>
     <string name="projector_refused">Dieses Tablet öffnet die Auswahl nicht von hier. Sie steht meist in den Schnelleinstellungen von Android, bei Samsung unter „Smart View“.</string>
     <string name="projector_ends_text">Android kann nicht zugleich auf den Beamer und auf die Tablets der Klasse übertragen. Die Verbindung zu %1$s endet.</string>
+    <string name="hand_no_space">Auf dem Tablet ist nicht genug Platz.</string>
+    <string name="hand_older">Auf dem Tablet ist schon eine neuere Version.</string>
+    <string name="app_no_extra_files">Die App braucht Zusatzdateien (OBB), die Guppy auf diesem Tablet nicht ablegen darf</string>
 </resources>

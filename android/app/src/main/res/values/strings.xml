@@ -102,6 +102,34 @@
     <string name="app_no_server">Not connected to a school server</string>
     <string name="app_installed">Installed</string>
     <string name="app_missing">Not installed</string>
+    <string name="hand_title">Install an app</string>
+    <string name="hand_reading">Checking the file…</string>
+    <string name="hand_install">Install</string>
+    <string name="hand_done">Version %1$s is installed. The app stays after a reset, too.</string>
+    <string name="hand_version">Version %1$s</string>
+    <string name="hand_update">%2$s replaces version %1$s.</string>
+    <string name="hand_signer_known">The signature is the expected one.</string>
+    <string name="hand_signer_new">This app is new here. With the fingerprint of its signature you can ask the publisher whether it is genuine:</string>
+    <string name="hand_permission">Only use files the publisher has given to the school or allowed.</string>
+    <string name="hand_damaged">There is no complete app in this file. APK, APKS, XAPK and APKM work.</string>
+    <string name="hand_encrypted">This APKM file is encrypted, only the app of APKMirror can open it. Please ask the publisher for another file.</string>
+    <string name="hand_too_large">The file is too large.</string>
+    <string name="hand_no_space">There is not enough space on the device.</string>
+    <string name="hand_only_a_part">This file is only one part of an app. The file with all parts is needed.</string>
+    <string name="hand_mixed">The parts in this file do not belong together.</string>
+    <string name="hand_too_old">The app needs a newer version of Android.</string>
+    <string name="hand_other_signer">Refused: the app is signed by somebody else than the installed one or the one in the list of the school.</string>
+    <string name="hand_older">A newer version is on the device already.</string>
+    <string name="hand_guppy">Guppy updates itself.</string>
+    <string name="app_no_extra_files">The app needs extra files (OBB) that Guppy may not put in place on this device</string>
+    <plurals name="hand_parts">
+        <item quantity="one">%d part</item>
+        <item quantity="other">%d parts that fit</item>
+    </plurals>
+    <plurals name="hand_extras">
+        <item quantity="one">%d extra file (OBB)</item>
+        <item quantity="other">%d extra files (OBB)</item>
+    </plurals>
     <string name="kiosk_not_listed">This app is locked at the moment.</string>
     <string name="kiosk_no_files">Files and pictures are locked at the moment.</string>
     <string name="kiosk_files_gap">On this device the file app cannot be stopped. Apps in the kiosk may still reach files.</string>
