@@ -11,7 +11,8 @@ class InputOrderTest {
     private var field = true
     private val waiting = ArrayList<Pair<Long, () -> Unit>>()
     private val done = ArrayList<String>()
-    private val order = InputOrder({ millis, action -> waiting += now + millis to action }, { now }, { field })
+    private var answerMs = 0L
+    private val order = InputOrder({ millis, action -> waiting += now + millis to action }, { now }, { now += answerMs; field })
 
     private fun pass(millis: Long) {
         val end = now + millis
@@ -73,6 +74,17 @@ class InputOrderTest {
         tap("next"); type("e")
         pass(500)
         assertEquals("the next teacher waits for nothing of the last one", listOf("tap", "next", "e"), done)
+    }
+
+    @Test
+    fun `the control can end while the app takes its time to answer`() {
+        answerMs = 300
+        tap(); type("b")
+        pass(600) // the app has answered twice, slowly
+        assertEquals(listOf("tap"), done)
+        order.forget()
+        pass(5_000)
+        assertEquals(listOf("tap"), done)
     }
 
     @Test

@@ -87,8 +87,9 @@ def round_icon(size=192):
             + part(b"IDAT", zlib.compress(lines)) + part(b"IEND", b""))
 
 
-def app(package, version, store, abi=None, icon=None):
-    """An app without code; [abi]: as if it had code for this processor only; [icon]: on the start screen, with this PNG."""
+def app(package, version, store, abi=None, icon=None, split=None):
+    """An app without code; [abi]: as if it had code for this processor only; [icon]: on the start screen, with this PNG;
+    [split]: only this part of the app."""
     folder = pathlib.Path(tempfile.mkdtemp(dir=work))
     look, page, more = "", "", []
     if icon:
@@ -100,7 +101,7 @@ def app(package, version, store, abi=None, icon=None):
         page = ('<activity android:name="android.app.Activity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/>'
                 '<category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>')
     (folder / "AndroidManifest.xml").write_text(
-        f'<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}">'
+        f'<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}"{f' split="{split}"' if split else ''}>'
         f'<application {look}android:label="E2E" android:hasCode="false" android:extractNativeLibs="true">{page}</application></manifest>')
     run(newest("build-tools/*/aapt2"), "link", "-o", folder / "raw.apk", "-I", newest("platforms/android-*/android.jar"),
         "--manifest", folder / "AndroidManifest.xml", "--min-sdk-version", "30", "--target-sdk-version", "35",
@@ -115,7 +116,7 @@ def app(package, version, store, abi=None, icon=None):
 
 # --- The servers
 
-files, log, cut = {}, [], set()      # address → contents; (address, answer); addresses whose answer breaks off
+files, log, cut = {}, [], set()      # address → contents, or the text of another address it leads to; (address, answer); addresses whose answer breaks off
 agents = []                          # (program, address, answer): "Guppy" is the tablet, "goldfish-os" a cache
 offline = threading.Event()          # the internet is off
 pause = [0]                          # seconds before an APK is sent
@@ -133,6 +134,8 @@ class Site(http.server.BaseHTTPRequestHandler):
         data = files.get(address)
         if data is None:
             return self.answer(address, 404, b"")
+        if isinstance(data, str) and data.startswith("https://"):
+            return self.answer(address, 302, b"", Location=data)
         if self.path.endswith(".apk"):
             time.sleep(pause[0])
         mark = '"' + hashlib.sha256(data).hexdigest()[:16] + '"'
@@ -145,6 +148,8 @@ class Site(http.server.BaseHTTPRequestHandler):
             return self.answer(address, 206, data[start:end], Content_Range=f"bytes {start}-{end - 1}/{len(data)}")
         self.answer(address, 200, data, ETag=mark)
 
+    do_HEAD = do_GET
+
     def answer(self, address, code, body, **headers):
         log.append((address, code))
         agents.append((self.headers.get("User-Agent"), address, code))
@@ -155,7 +160,8 @@ class Site(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         if address in cut:
             body, self.close_connection = body[:len(body) // 2], True
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
 
 class Proxy(http.server.BaseHTTPRequestHandler):
@@ -341,7 +347,7 @@ def offer(contents, digest=None):
 
 
 maker, maker_signer = key("maker")
-other, _ = key("other")
+other, other_signer = key("other")
 contexts = {}
 good, forged, damaged, renamed, missing, broken, unknown = (
     f"org.example.e2e.{it}" for it in ("good", "forged", "damaged", "renamed", "missing", "broken", "unknown"))
@@ -486,7 +492,7 @@ def internet():
     """The sites of this test and the proxy that leads to them."""
     authority("trusted")
     authority("stranger")
-    contexts.update({it: site(it, "trusted") for it in ("downloads.example.org", "f-droid.org", UPDATES[1])})
+    contexts.update({it: site(it, "trusted") for it in ("downloads.example.org", "f-droid.org", "github.com", UPDATES[1])})
     contexts["untrusted.example.org"] = site("untrusted.example.org", "stranger")
     http.server.ThreadingHTTPServer.daemon_threads = True
     proxy = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Proxy)

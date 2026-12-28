@@ -692,13 +692,19 @@ if API >= 35:
             led_away(f"{name}, held", lambda spot=spot: shell(f"cmd statusbar expand-settings; sleep 1.2; input swipe {spot.x} {spot.y} {spot.x} {spot.y} 900"), 8)
     # The buttons are only there below a notification, and every version calls them something else.
     shell("cmd notification post -t E2E e2e Words")
-    shell("cmd statusbar expand-notifications")
-    time.sleep(3)
     leads = re.compile(r"(?i)^manage|^history$|notification (settings|history)")
-    manage = next((it for it in nodes() if any(leads.search(word) for word in it.words)), None)
-    there = said()
-    shot("pupil-5d-shade")
-    shell("cmd statusbar collapse")
+    # Right after the tiles Android 16 once showed the notifications without the button, with room enough for it.
+    for attempt in range(1, 4):
+        shell("cmd statusbar expand-notifications")
+        time.sleep(3)
+        manage = next((it for it in nodes() if any(leads.search(word) for word in it.words)), None)
+        there = said()
+        shot("pupil-5d-shade")
+        shell("cmd statusbar collapse")
+        if manage:
+            break
+        print(f"note  the shade came without the button (attempt {attempt})", flush=True)
+        time.sleep(2)
     if check("\"Manage\" in the shade", manage, there):
         print("note  it is called", manage.words)
         led_away("Manage", lambda: shell(f"cmd statusbar expand-notifications; sleep 1.2; input tap {manage.x} {manage.y}"), 8)
