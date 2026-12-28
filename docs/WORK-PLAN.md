@@ -11,8 +11,8 @@ Check every question against these first. What they answer is decided and is not
 1. **Like native Android.** No desktop mode, no rebuilt bar or panel. "All apps" lists all apps, on the start screen stands only what somebody
    put there. Android's own bar, notifications and quick settings, see 2.
 2. **Android's settings are only left out of our launcher.** The settings app is never hidden or disabled, no permanent lock task. Pupils make no
-   real settings: Guppy puts itself in front when they open. If that is not reliable without the switch on Android 15 and 16, our own bar stays
-   there.
+   real settings: Guppy puts itself in front when they open. Measured on 2026-12-28 on Android 15 and 16 without the switch: it works,
+   so Android's own bar stays on all versions.
 3. **Otherwise like Goldfish OS:** users, sign-in, rooms and numbers, one configuration for the whole school, one interface for all in which
    teachers only have more rights, start screen fixed by the school. Goldfish OS itself changes only by a draft pull request with tests.
 4. **On as many devices as possible,** Android 11 to 16, tablets and phones, also without Google.
