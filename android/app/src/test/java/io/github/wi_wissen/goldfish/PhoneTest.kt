@@ -64,6 +64,8 @@ class PhoneTest(private val name: String, private val qualifiers: String) {
         "files" to { FolderScreen(FolderState("Mein Laufwerk", "mia.muster", rows), object : FolderActions {}) },
         "admin" to { AdminScreen(admin, object : AdminActions {}, AdminSection.APPS) },
         "admin-device" to { AdminScreen(admin, object : AdminActions {}, AdminSection.DEVICE) },
+        "users" to { AdminScreen(admin, object : AdminActions {}, AdminSection.USERS) },
+        "choose" to { ChooseAccountScreen(listOf("Frau Müller", "Herr Weber"), {}, {}, {}) },
         "login" to { LoginScreen(false, LoginMessage.Wrong, {}, {}) },
     )
 

@@ -33,7 +33,8 @@ class StartTiles(private val context: Context) {
             first = kiosk?.toList() ?: settings.android.apps.map { it.packageName },
             only = kiosk != null,
         )
-        val teacher = settings.device.role == DeviceRole.TEACHER
+        val account = graph.ownAccount.isHere
+        val teacher = settings.device.role == DeviceRole.TEACHER && !account
         // The start page itself may be what a kiosk allows. It keeps its folders then.
         val home = if (kiosk != null) settings.android.home?.takeIf { kiosk == it.items.toSet() } else settings.android.home ?: StartPreset.layout(apps.map { it.packageName }, graph.catalog.browsers())
         return StartState(
@@ -54,12 +55,13 @@ class StartTiles(private val context: Context) {
             home = home,
             kioskUntil = rule.kioskUntil?.let { clockTime(context, inMs = it - SystemClock.elapsedRealtime()) },
             lockMissing = teacher && !graph.control.isScreenLockSet,
-            helpMissing = graph.isLost(GuidedSwitch.REMOTE_CONTROL),
-            noticesMissing = Notices.allowedApps(settings).isNotEmpty() && graph.isLost(GuidedSwitch.NOTIFICATIONS),
+            helpMissing = !account && graph.isLost(GuidedSwitch.REMOTE_CONTROL),
+            noticesMissing = !account && Notices.allowedApps(settings).isNotEmpty() && graph.isLost(GuidedSwitch.NOTIFICATIONS),
             classroom = graph.teacher.isAvailable,
             classroomSignIn = kiosk == null && graph.teacher.canSignIn,
             files = graph.files.services.isNotEmpty() && graph.kiosk.filesAllowed,
-            user = graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,
+            ownAccount = account,
+            user = graph.ownAccount.name.value?.takeIf { account } ?: graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,
             blocks = graph.blocks.active.value,
             settings = kiosk == null,
             projector = graph.projector.connected.value != null || graph.projector.isAvailable,

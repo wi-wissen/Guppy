@@ -66,8 +66,10 @@ enum class SettingsSection(val title: Int, val icon: Int) {
     ADMIN(R.string.admin_title, R.drawable.ic_admin),
     ;
 
-    fun isThere(files: Boolean) = when (this) {
-        ACCOUNT -> files
+    /** [account]: in a further account of the tablet, which has no reset and no device setup. */
+    fun isThere(files: Boolean, account: Boolean = false) = when (this) {
+        ACCOUNT -> files || account
+        RESET, ADMIN -> !account
         else -> true
     }
 }
@@ -77,6 +79,8 @@ data class SettingsState(
     val files: Boolean = false,
     /** Null: the guest. */
     val user: String? = null,
+    /** A further account of the tablet, [user] is its name. */
+    val account: Boolean = false,
     val signingOut: Boolean = false,
     val deviceName: String = "",
     val room: String = "",
@@ -161,10 +165,10 @@ fun SettingsScreen(
 @Composable
 private fun Entries(state: SettingsState, open: SettingsSection?, modifier: Modifier, choose: (SettingsSection) -> Unit) {
     val groups = listOf(
-        listOfNotNull(SettingsSection.ACCOUNT.takeIf { state.files }),
-        listOfNotNull(SettingsSection.CONTROLS, SettingsSection.LOOK),
+        listOf(SettingsSection.ACCOUNT),
+        listOf(SettingsSection.CONTROLS, SettingsSection.LOOK),
         listOf(SettingsSection.RESET, SettingsSection.ABOUT, SettingsSection.ADMIN),
-    ).filter { it.isNotEmpty() }
+    ).map { group -> group.filter { it.isThere(state.files, state.account) } }.filter { it.isNotEmpty() }
     Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(20.dp)) {
         groups.forEach { group ->
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
@@ -213,7 +217,7 @@ private fun Page(section: SettingsSection, state: SettingsState, actions: Settin
                 Button(actions.signOut, ButtonDefaults.shapes(), enabled = !state.signingOut) {
                     Text(stringResource(if (state.signingOut) R.string.files_signing_out else R.string.files_sign_out))
                 }
-                FilledTonalButton(actions.files, ButtonDefaults.shapes()) { Text(stringResource(R.string.files_title)) }
+                if (state.files) FilledTonalButton(actions.files, ButtonDefaults.shapes()) { Text(stringResource(R.string.files_title)) }
             }
         }
         SettingsSection.CONTROLS -> ControlsPane(state.controls, actions.controls)

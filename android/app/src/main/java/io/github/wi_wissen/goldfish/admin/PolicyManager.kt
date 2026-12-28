@@ -64,6 +64,13 @@ class PolicyManager(
         return failures
     }
 
+    /** They hold for the whole tablet, so they are lifted while a further account is in front. */
+    fun setPupilRules(role: DeviceRole, away: Boolean) {
+        val failures = mutableListOf<String>()
+        PUPIL.forEach { rule -> failures.guarded(rule) { control.setRestriction(rule, role == DeviceRole.PUPIL && !away) } }
+        if (away) PROJECTOR.forEach { rule -> failures.guarded(rule) { control.setRestriction(rule, false) } } else applyProjector(role)
+    }
+
     /** Again after every sign-in and sign-out: a teacher may use a projector on a pupils' tablet as well. */
     fun applyProjector(role: DeviceRole): List<String> {
         val failures = mutableListOf<String>()

@@ -43,6 +43,8 @@ public data class DeviceConfig(
     val role: DeviceRole = DeviceRole.PUPIL,
     /** "stable", "testing", a version of Goldfish OS, or null. */
     val updates: String? = null,
+    /** "login": "screen", the device asks at every start who signs in. */
+    val loginScreen: Boolean = false,
 ) : ConfigModel {
     override val file: ConfigFile get() = ConfigFile.DEVICE
 

@@ -33,6 +33,8 @@ class ResetController(
     private val prepare: suspend () -> Unit = {},
     private val afterwards: suspend (ResetReport) -> Unit = {},
     private val minimumMs: Long = 1_500,
+    /** Never in a further account of the tablet: what is in it belongs to a person. */
+    private val isAllowed: () -> Boolean = { true },
 ) {
     private val progress = MutableStateFlow<ResetState>(ResetState.Idle)
     val status: StateFlow<ResetState> = progress.asStateFlow()
@@ -46,7 +48,7 @@ class ResetController(
      */
     @Synchronized
     fun announce() {
-        if (progress.value is ResetState.Idle) state.lastResetBoot = -1
+        if (isAllowed() && progress.value is ResetState.Idle) state.lastResetBoot = -1
     }
 
     /** They have changed their mind. */
@@ -65,7 +67,7 @@ class ResetController(
     /** From the start screen, the admin area and the page of [ResetState.Stuck]. False while one is running. */
     @Synchronized
     fun start(): Boolean {
-        if (progress.value is ResetState.Running) return false
+        if (!isAllowed() || progress.value is ResetState.Running) return false
         progress.value = ResetState.Running(null, 0, runner.stepIds.size)
         state.resetAttempts = ResetAttempts(bootCount(), attempts() + 1)
         state.lastResetBoot = -1 // if the app dies now, the next one to ask starts over

@@ -146,8 +146,10 @@ data class StartState(
     val classroomSignIn: Boolean = false,
     /** "Meine Dateien" is set up. */
     val files: Boolean = false,
-    /** Who is signed in there, null: the guest. */
+    /** Who is signed in there, null: the guest. In a further account of the tablet: its name. */
     val user: String? = null,
+    /** A further account of the tablet. */
+    val ownAccount: Boolean = false,
     val blocks: Set<Block> = emptySet(),
     val backdrop: Backdrop? = null,
     /** False in the kiosk. */

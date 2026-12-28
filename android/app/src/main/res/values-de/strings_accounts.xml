@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Further users of the tablet beside the shared account. -->
+    <string name="section_users">Benutzer</string>
+    <string name="accounts_hint">Weitere Konten sind für Personen, die auf diesem Gerät Dateien behalten wollen, zum Beispiel eine Lehrkraft. Jedes hat ein eigenes Passwort, behält seine Apps und Dateien und hat keine der Einschränkungen des gemeinsamen Kontos. Der Klassenraum sieht es nicht.</string>
+    <string name="accounts_shared">Schule</string>
+    <string name="accounts_shared_hint">Gemeinsames Konto ohne Passwort, wird nach jeder Benutzung geleert</string>
+    <string name="accounts_own_hint">Eigenes Konto mit Passwort</string>
+    <string name="accounts_new">Neuer Benutzer</string>
+    <string name="accounts_name">Name</string>
+    <string name="accounts_password">Passwort</string>
+    <string name="accounts_again">Passwort wiederholen</string>
+    <string name="accounts_password_hint">Mindestens 4 Zeichen. Niemand kann es später auslesen: Wer es vergisst, verliert den Inhalt des Kontos.</string>
+    <string name="accounts_differ">Die beiden Passwörter sind nicht gleich.</string>
+    <string name="accounts_taken">Diesen Namen gibt es schon.</string>
+    <string name="accounts_add">Hinzufügen</string>
+    <string name="accounts_adding">Wird angelegt …</string>
+    <string name="accounts_added">Angelegt. Das Gerät fragt jetzt, wer sich anmeldet.</string>
+    <string name="accounts_remove_ask">„%s“ entfernen?</string>
+    <string name="accounts_remove_text">Alles in diesem Konto wird gelöscht. Das lässt sich nicht rückgängig machen.</string>
+    <string name="accounts_removed">Entfernt.</string>
+    <string name="accounts_not_removed">Android hat das Konto nicht entfernt. Starte das Gerät neu und versuche es noch einmal.</string>
+    <string name="accounts_too_many">Dieses Gerät erlaubt keinen weiteren Benutzer. Das legt der Hersteller fest.</string>
+    <string name="accounts_no_space">Für einen weiteren Benutzer ist nicht genug Speicher frei.</string>
+    <string name="accounts_password_refused">Android hat dieses Passwort nicht angenommen. Das Konto wurde nicht angelegt.</string>
+    <string name="accounts_refused">Android hat einen weiteren Benutzer abgelehnt.</string>
+    <string name="accounts_choose">Wer meldet sich an?</string>
+    <string name="accounts_not_open">Android hat das Konto nicht geöffnet. Versuche es noch einmal.</string>
+    <string name="look_lasts_account">Bleibt in deinem Konto auf diesem Gerät.</string>
+</resources>

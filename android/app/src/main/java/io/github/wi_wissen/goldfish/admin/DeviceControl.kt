@@ -85,6 +85,12 @@ interface DeviceControl {
     fun registerScreenLockToken(token: ByteArray): Boolean
     fun removeScreenLock(token: ByteArray): Boolean
 
+    /**
+     * Ends the accessibility service for as long as another account of the tablet is in front, or lets it come back. It stays
+     * switched on in Android's settings where Guppy could not switch it on again.
+     */
+    fun setAccessibilityPaused(paused: Boolean)
+
     /** Turns the accessibility service on. Returns whether it already was. */
     fun enableAccessibility(): Boolean
 
