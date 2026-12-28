@@ -135,6 +135,11 @@ Nothing has been tested on a real tablet yet.
   app would manage the tablet instead of Guppy.
 - 2026-12-28: First full run of the sum (52191152126): about a dozen causes, repairs in #136, #142 and F's pull request. Most serious and open: on
   Android 11 nothing written to a network drive arrived, without a message.
+- 2026-12-28: No permanent lock task. Guppy is the launcher and does not show Android's settings; bar, notifications and quick settings are
+  Android's own. Lock task only for the lock page, "only certain apps" and exams. Guppy closes the ways that lead past the launcher into
+  Android's settings; a small gap that is left is reported (F).
+- 2026-12-28: With a publisher's permission a school brings the file itself: APK, APKS, XAPK and APKM, by the school server or on one
+  tablet (E, planned).
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
