@@ -13,11 +13,6 @@ const file = (name: string, data: object): InputFile => ({
 export const demoFiles = (): InputFile[] => [
   file("admin.json", { version: 1, password: "demo-password" }),
   file("network.json", { version: 1, wifi: { ssid: "School", password: "demo-password" } }),
-  file("android.json", {
-    version: 1,
-    apps: [{ package: "org.localsend.localsend_app", source: "fdroid" }],
-    kiosk: { enabled: false, packages: [] },
-  }),
 ];
 
 /** The start of a ZIP file and nothing more: the simulated tablet does not look into it. */

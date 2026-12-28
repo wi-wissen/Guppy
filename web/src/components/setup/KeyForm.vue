@@ -12,6 +12,8 @@ export default defineComponent({
   props: {
     topic: { type: String as PropType<"classroom" | "server">, required: true },
     bytes: { type: Object as PropType<Uint8Array | null>, default: null },
+    /** The key was made on this page and is saved nowhere yet. */
+    fresh: Boolean,
   },
   emits: {
     change: (bytes: Uint8Array | null) => bytes === null || bytes.length > 0,
@@ -19,7 +21,7 @@ export default defineComponent({
     made: () => true,
   },
   data() {
-    return { model: { key: "", server: "" } as Server, sent: null as Uint8Array | null, fresh: false, failed: false };
+    return { model: { key: "", server: "" } as Server, sent: null as Uint8Array | null, failed: false };
   },
   watch: {
     bytes(now: Uint8Array | null): void {
@@ -32,7 +34,6 @@ export default defineComponent({
   methods: {
     read(): void {
       this.model = this.topic === "server" ? readServer(this.bytes) : { key: readSchoolKey(this.bytes), server: "" };
-      this.fresh = false;
     },
     send(): void {
       this.sent = this.topic === "server" ? writeServer(this.model) : writeSchoolKey(this.model.key);
@@ -47,13 +48,11 @@ export default defineComponent({
         this.failed = true;
         return;
       }
-      this.fresh = true;
       this.send();
       this.$emit("made");
     },
     removeKey(): void {
       this.model = { key: "", server: "" };
-      this.fresh = false;
       this.send();
     },
   },

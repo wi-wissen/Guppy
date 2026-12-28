@@ -28,14 +28,15 @@ export default defineComponent({
     disabled: Boolean,
     /** Which files this page takes, if not all. */
     hint: { type: String, default: "" },
-    /** Offers everything that was entered as one ZIP. */
-    canSave: Boolean,
-    /** Why it should be saved now. */
-    urge: { type: String, default: "" },
+    /** One line instead of a card with a field to drop files on. Files can be dropped on it all the same. */
+    line: { type: String, default: "" },
   },
-  emits: { save: () => true, add: (files: File[]) => files.length > 0, remove: (key: string) => key.length > 0 },
-  data: () => ({ dragging: false }),
+  emits: { add: (files: File[]) => files.length > 0, remove: (key: string) => key.length > 0 },
+  data: () => ({ dragging: false, listed: false }),
   computed: {
+    wrong(): boolean {
+      return this.rows.some((it) => it.problems.length > 0);
+    },
     /** For screen readers: what became of the files. */
     summary(): string {
       const t = this.$t.install;
@@ -70,8 +71,16 @@ export default defineComponent({
 
 <template>
   <section class="card" aria-labelledby="files-title">
-    <h2 id="files-title" class="mb-4 text-xl">{{ $t.install.files }}</h2>
+    <h2 v-if="!line" id="files-title" class="mb-4 text-xl">{{ $t.install.files }}</h2>
     <div
+      v-if="line" class="-m-2 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl p-2" :class="{ 'bg-primary-container text-on-primary-container': dragging }"
+      @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="dropped"
+    >
+      <div class="grow basis-60"><h2 id="files-title" class="text-lg">{{ line }}</h2><p class="text-sm" :class="{ 'text-on-surface-variant': !dragging }">{{ hint }}</p></div>
+      <button ref="choose" type="button" class="btn-tonal" :disabled="disabled" @click="choose"><AppIcon name="upload_file" />{{ $t.install.load }}</button>
+    </div>
+    <div
+      v-else
       class="rounded-2xl border-2 border-dashed p-5 text-center"
       :class="dragging ? 'border-primary bg-primary-container text-on-primary-container' : 'border-outline-variant'"
       @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="dropped"
@@ -80,12 +89,15 @@ export default defineComponent({
         <span class="max-sm:hidden">{{ $t.install.filesDrop }}</span>
         <button ref="choose" type="button" class="btn-tonal" :disabled="disabled" @click="choose"><AppIcon name="upload_file" />{{ $t.install.filesChoose }}</button>
       </p>
-      <input ref="input" type="file" multiple hidden accept=".json,.zip,.jpg,.jpeg,.png,.txt" data-testid="files" @change="chosen">
       <p class="mt-3 text-sm text-on-surface-variant">{{ hint || $t.install.filesHint }}</p>
     </div>
+    <input ref="input" type="file" multiple hidden accept=".json,.zip,.jpg,.jpeg,.png,.txt" data-testid="files" @change="chosen">
 
     <p class="sr-only" role="status" data-testid="summary">{{ summary }}</p>
-    <ul v-if="rows.length" class="mt-4 grid grid-cols-1 gap-2">
+    <button
+      v-if="line && rows.length && !wrong" type="button" class="mt-2 flex min-h-12 cursor-pointer items-center gap-2 font-semibold text-success" :aria-expanded="listed" data-testid="loaded" @click="listed = !listed"
+    ><AppIcon name="check_circle" />{{ $t.install.loaded(rows.length) }}<AppIcon name="arrow_forward" class="size-5" :class="listed ? '-rotate-90' : 'rotate-90'" /></button>
+    <ul v-if="rows.length && (!line || wrong || listed)" class="mt-4 grid grid-cols-1 gap-2">
       <li v-for="row in rows" :key="row.key" class="rounded-2xl bg-surface p-3" :data-testid="`file-${row.key}`">
         <div class="flex items-center gap-3">
           <AppIcon :name="icon(row)" class="text-on-surface-variant" />
@@ -111,10 +123,6 @@ export default defineComponent({
     </ul>
     <div role="status">
       <p v-for="note in notes" :key="note" class="mt-3 flex items-start gap-2 text-sm text-on-surface-variant"><AppIcon name="info" class="size-5" />{{ note }}</p>
-    </div>
-    <div v-if="canSave" class="mt-4 rounded-2xl p-4" :class="urge ? 'bg-primary-container text-on-primary-container' : 'bg-surface'">
-      <p class="mb-3 text-sm">{{ urge || $t.install.saveText }}</p>
-      <button type="button" class="btn-tonal" data-testid="save-all" @click="$emit('save')"><AppIcon name="download" />{{ $t.install.save }}</button>
     </div>
   </section>
 </template>

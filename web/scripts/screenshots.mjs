@@ -31,6 +31,7 @@ const enterApps = async (page) => {
   await page.getByTestId("standard-music").getByRole("checkbox").uncheck();
   await page.getByTestId("add-app").click();
   await page.locator("#app-0").fill("org.krita");
+  await page.getByTestId("save-first").waitFor();
 };
 const shots = [
   { name: "start", path: "de/" },

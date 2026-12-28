@@ -205,6 +205,8 @@ export const TOPIC_FILES: Record<Topic, ConfigFileName> = {
 
 /** Whether a part differs from the standard. */
 export function isChanged(topic: Topic, bytes: File): boolean {
+  // The page makes the key by itself: without one the classroom has been switched off.
+  if (topic === "classroom") return !readSchoolKey(bytes);
   if (!bytes) return false;
   if (topic === "apps") {
     const { whole, removed, own } = readApps(bytes);

@@ -17,7 +17,8 @@ import {
   checkPackage, type DeviceIdentity, deviceFile, deviceName, identityFrom, type InputFile,
   isDeviceNameShort, isNamePart, appsWithoutSigner, openDrives, sortFiles, templateProblems, wallpaperName,
 } from "../config/package";
-import { dataOf, readPassword, readWifi, type Wifi, writePassword, writeWifi } from "../config/topics";
+import { newSchoolKey } from "../config/school-key";
+import { dataOf, readPassword, readWifi, type Topic, TOPIC_FILES, type Wifi, writePassword, writeSchoolKey, writeWifi } from "../config/topics";
 import { writeZip } from "../config/zip";
 import { demoApk, demoConnector, demoFiles, type Scenario, SCENARIOS } from "../installer/demo";
 import { addEntry, type InventoryEntry, nextNumber } from "../installer/inventory";
@@ -27,7 +28,7 @@ import { addRights, type Right, setUpTablet } from "../installer/rights";
 import { SetupRun, type StepEvent, STEPS } from "../installer/run";
 import { type ConnectPhase, ConnectionError, type ConnectionProblem, type Tablet, type TabletConnector } from "../tablet/tablet";
 
-const MISSING = ["password", "device", "files", "app", "tablet"] as const;
+const MISSING = ["password", "device", "files", "app", "saved", "tablet"] as const;
 type Missing = (typeof MISSING)[number];
 
 const allWaiting = (): StepRows =>
@@ -59,8 +60,8 @@ export default defineComponent({
     identity: { room: "", number: "", role: "pupil" } as DeviceIdentity,
     password: { first: "", again: "" } as Password,
     wifi: { ssid: "", password: "", hidden: false } as Wifi,
-    /** A key of the school was made here and is saved nowhere yet. */
-    keyMade: false,
+    /** Whose key was made here and is saved nowhere yet. No tablet gets one before that: all devices need the same. */
+    fresh: [] as Topic[],
 
     releases: {} as Releases,
     chosenChannel: null as Channel | null,
@@ -127,6 +128,7 @@ export default defineComponent({
     fileNotes(): string[] {
       const t = this.$t.install;
       return [
+        ...(this.loaded["admin.json"] && !this.loaded["admin.json"].made && !this.loaded["classroom.json"] ? [t.noSchoolKey] : []),
         ...(this.picture && this.loaded["desktop.json"] && !this.pictureName ? [t.pictureUnused] : []),
         ...(this.picture && !this.loaded["desktop.json"] ? [t.pictureUnused] : []),
         ...(this.appsWithoutSigner.length && this.loaded["server.json"] ? [this.$t.install.noSigner(this.appsWithoutSigner)] : []),
@@ -150,6 +152,7 @@ export default defineComponent({
         files: this.problems.every((it) => it.file === "admin.json" && it.code === "missing_file"),
         device: isNamePart(room) && isNamePart(number) && isDeviceNameShort(this.identity),
         app: this.demo || this.ownApk !== null || this.channels.length > 0,
+        saved: this.demo || !this.fresh.length,
         tablet: this.tablet !== null,
       };
       return MISSING.filter((it) => !present[it]);
@@ -162,6 +165,10 @@ export default defineComponent({
     },
     passwordProblem(): string {
       return this.loaded["admin.json"] ? this.problemText("admin.json") : "";
+    },
+    /** Everything is entered: now the settings have to be saved, once. */
+    mustSave(): boolean {
+      return this.missing.includes("saved") && !this.missing.some((it) => ["password", "device", "files"].includes(it));
     },
     /** The files and the name must not change under a setup that has begun. */
     locked(): boolean {
@@ -207,6 +214,7 @@ export default defineComponent({
   },
   async mounted() {
     window.addEventListener("beforeunload", this.beforeUnload);
+    await this.startClassroom();
     if (this.demo) await this.startDemo();
     else await this.readReleases();
   },
@@ -215,7 +223,7 @@ export default defineComponent({
   },
   methods: {
     beforeUnload(event: BeforeUnloadEvent): void {
-      if (this.running || ((this.unsaved || this.keyMade) && !this.demo)) event.preventDefault();
+      if (this.running || (this.unsaved && !this.demo)) event.preventDefault();
     },
 
     /** The button that was pressed gives way to the next one: the keyboard goes on there, not at the top. */
@@ -235,8 +243,12 @@ export default defineComponent({
     },
     async takeFiles(files: InputFile[]): Promise<void> {
       const sorted = await sortFiles(files);
+      if (sorted.config.has("classroom.json")) this.fresh = this.fresh.filter((it) => it !== "classroom");
+      if (sorted.config.has("server.json")) this.fresh = this.fresh.filter((it) => it !== "server");
+      // The settings of a school that has no key: its other tablets have none either, and a new one would fit none of them.
+      if (sorted.config.has("admin.json") && this.fresh.includes("classroom") && !this.demo) this.changeFile("classroom.json", null);
       for (const [name, file] of sorted.config) {
-        this.loaded = { ...this.loaded, [name]: markRaw(file) };
+        this.loaded = { ...this.loaded, [name]: markRaw({ ...file, made: false }) };
         if (name === "admin.json") this.password = { first: readPassword(file.bytes), again: readPassword(file.bytes) };
         if (name === "network.json") this.wifi = readWifi(file.bytes);
         if (name === "device.json") this.identity = { ...this.identity, ...identityFrom(file.bytes) };
@@ -257,11 +269,19 @@ export default defineComponent({
       this.forgetRun();
     },
 
+    /** The classroom is on from the start, so the page makes the key. A browser that cannot leaves it off. */
+    async startClassroom(): Promise<void> {
+      const key = await newSchoolKey().catch(() => "");
+      if (!key || this.loaded["classroom.json"]) return;
+      this.changeFile("classroom.json", writeSchoolKey(key));
+      this.fresh.push("classroom");
+    },
     problemText(name: ConfigFileName): string {
       return this.problems.filter((it) => it.file === name).map((it) => this.$lang === "de" ? it.de : it.en).join(" ");
     },
     /** What a form has made of a file. Null: back to the standard. */
     changeFile(name: ConfigFileName, bytes: Uint8Array | null): void {
+      if (!bytes) this.fresh = this.fresh.filter((it) => TOPIC_FILES[it] !== name);
       const { [name]: before, ...rest } = this.loaded;
       const { version: _version, ...content } = dataOf(name, bytes);
       this.loaded = bytes && Object.keys(content).length
@@ -286,10 +306,10 @@ export default defineComponent({
       if (this.picture && this.pictureName) files.push({ name: this.pictureName, bytes: this.picture.bytes });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob([writeZip(files, new Date())], { type: "application/zip" }));
-      link.download = "guppy.zip";
+      link.download = this.$t.install.saveName;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-      this.keyMade = false;
+      this.fresh = [];
     },
 
     // --- The app
@@ -443,6 +463,8 @@ export default defineComponent({
       this.connector = markRaw(demoConnector(this.scenario, this.demoDelay));
       this.identity = { room: "r204", number: "01", role: "pupil" };
       await this.takeFiles(demoFiles());
+      // As if somebody had typed it.
+      this.loaded = Object.fromEntries(Object.entries(this.loaded).map(([name, it]) => [name, markRaw({ ...it, made: true })]));
     },
     async changeScenario(): Promise<void> {
       await this.disconnect();
@@ -482,14 +504,7 @@ export default defineComponent({
         <a href="?demo" class="btn border border-current">{{ $t.common.demo }}</a>
       </div>
 
-      <details class="card">
-        <summary class="cursor-pointer text-xl font-semibold">{{ $t.install.prepare }}<span class="mt-1 block pl-5 text-base font-normal text-on-surface-variant">{{ $t.install.prepareShort }}</span></summary>
-        <ol class="mt-4 grid gap-2">
-          <li v-for="(step, index) in $t.install.prepareSteps" :key="step" class="flex gap-3">
-            <span class="grid size-7 shrink-0 place-items-center rounded-full bg-surface-high text-sm font-semibold" aria-hidden="true">{{ index + 1 }}</span>{{ step }}
-          </li>
-        </ol>
-      </details>
+      <FilesCard :line="$t.install.again" :hint="$t.install.againText" :rows="rows" :notes="fileNotes" :disabled="locked" @add="addFiles" @remove="removeFile" />
 
       <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1.2fr_1fr]">
         <section class="card grid grid-cols-1 gap-6" aria-labelledby="basics-title">
@@ -500,7 +515,19 @@ export default defineComponent({
         </section>
 
         <section class="card lg:sticky lg:top-4" aria-labelledby="setup-title">
-          <h2 id="setup-title" class="mb-4 text-xl">{{ $t.install.connectAndSetUp }}</h2>
+          <h2 id="setup-title" class="mb-3 text-xl">{{ $t.install.connectAndSetUp }}</h2>
+          <nav class="mb-4 flex overflow-hidden rounded-full border border-outline" :aria-label="$t.install.connectAndSetUp">
+            <span class="flex min-h-12 grow basis-0 items-center justify-center gap-2 bg-primary-container px-3 font-semibold text-on-primary-container" aria-current="page"><AppIcon name="usb" class="size-5" />{{ $t.install.withCable }}</span>
+            <a href="../qr/" class="flex min-h-12 grow basis-0 items-center justify-center gap-2 border-l border-outline px-3 font-semibold no-underline hover:bg-surface-high focus-visible:-outline-offset-3"><AppIcon name="apps" class="size-5" />{{ $t.install.withQr }}</a>
+          </nav>
+          <details class="mb-4 border-b border-outline-variant pb-4">
+            <summary class="cursor-pointer font-semibold">{{ $t.install.prepare }}</summary>
+            <ol class="mt-3 grid gap-2 text-sm">
+              <li v-for="(step, index) in $t.install.prepareSteps" :key="step" class="flex gap-3">
+                <span class="grid size-6 shrink-0 place-items-center rounded-full bg-surface-high font-semibold" aria-hidden="true">{{ index + 1 }}</span>{{ step }}
+              </li>
+            </ol>
+          </details>
 
           <div v-if="!demo && releasesRead && !(choosesApk && ownApk) && (channels.length !== 1 || channel !== 'stable' || releaseFailed)" class="mb-4 border-b border-outline-variant pb-4">
             <label v-if="channels.length > 1" class="flex flex-wrap items-center gap-3">
@@ -552,6 +579,11 @@ export default defineComponent({
           />
           <AdviceBox v-if="connectionProblem" class="mt-4" :advice="$t.install.connection[connectionProblem]" data-testid="connection-problem" />
 
+          <div v-if="mustSave && !running" class="mt-4 rounded-2xl bg-primary-container p-4 text-on-primary-container" data-testid="save-first">
+            <p class="mb-1 flex items-center gap-2 font-semibold"><AppIcon name="key" />{{ $t.install.saveFirst }}</p>
+            <p class="mb-3 text-sm">{{ $t.install.saveFirstText }}</p>
+            <button type="button" class="btn-filled" data-testid="save-now" @click="saveAll"><AppIcon name="download" />{{ $t.topics.save }}</button>
+          </div>
           <p class="sr-only" role="status" data-testid="message">{{ message }}</p>
           <div v-show="!toAdd" ref="actions" class="mt-5 flex flex-wrap items-center gap-3">
             <button v-if="doneAs" type="button" class="btn-filled" data-testid="next" @click="next">{{ $t.install.next(nextName) }}<AppIcon name="arrow_forward" /></button>
@@ -576,15 +608,10 @@ export default defineComponent({
       </div>
 
       <TopicList
-        :files="files" :picture="picture?.name ?? ''" :problems="problems" :disabled="locked"
-        @change="changeFile" @picture="choosePicture" @made="keyMade = true"
-      />
-      <FilesCard
-        :rows="rows" :notes="fileNotes" :disabled="locked" :can-save="canSave" :urge="keyMade ? $t.install.saveKey : ''"
-        @add="addFiles" @remove="removeFile" @save="saveAll"
+        :files="files" :picture="picture?.name ?? ''" :problems="problems" :fresh="fresh" :can-save="canSave" :disabled="locked"
+        @change="changeFile" @picture="choosePicture" @made="fresh.push($event)" @save="saveAll"
       />
       <InventoryCard v-if="!demo || inventory.length" :entries="inventory" @saved="unsaved = false" @load="loadInventory" />
-      <p v-if="!demo" class="px-2 text-on-surface-variant">{{ $t.install.manyTablets }} <a class="link" href="../qr/">{{ $t.qr.title }}</a></p>
       <p class="px-2 text-on-surface-variant">{{ $t.install.bookmarks }} <a class="link" href="../websites/">{{ $t.websites.title }}</a></p>
     </div>
   </main>

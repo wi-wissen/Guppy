@@ -22,12 +22,17 @@ export default defineComponent({
     files: { type: Object as PropType<ReadonlyMap<ConfigFileName, Uint8Array>>, required: true },
     picture: { type: String, default: "" },
     problems: { type: Array as PropType<Problem[]>, required: true },
+    /** Those whose key was made on this page and is saved nowhere yet. */
+    fresh: { type: Array as PropType<Topic[]>, required: true },
+    /** There is something to save. */
+    canSave: Boolean,
     disabled: Boolean,
   },
   emits: {
+    save: () => true,
     change: (name: ConfigFileName, _bytes: Uint8Array | null) => name.length > 0,
     picture: (file: File | null) => file === null || file.size >= 0,
-    made: () => true,
+    made: (topic: Topic) => topic.length > 0,
   },
   data: () => ({ topics: TOPICS, open: null as Topic | null }),
   computed: {
@@ -50,6 +55,9 @@ export default defineComponent({
     state(topic: Topic): "standard" | "changed" | "problem" {
       if (this.problemsOf(topic).length) return "problem";
       return isChanged(topic, this.bytes(topic)) ? "changed" : "standard";
+    },
+    label(topic: Topic): string {
+      return this.$t.topics.states[this.state(topic)];
     },
     summary(topic: Topic): string {
       const bytes = this.bytes(topic);
@@ -100,7 +108,7 @@ export default defineComponent({
             <span
               class="shrink-0 rounded-full px-3 py-1 text-sm font-semibold"
               :class="{ standard: 'bg-surface-high text-on-surface-variant', changed: 'bg-primary-container text-on-primary-container', problem: 'bg-error-container text-on-error-container' }[state(topic)]"
-            >{{ $t.topics.states[state(topic)] }}</span>
+            >{{ label(topic) }}</span>
             <AppIcon name="arrow_forward" class="transition-transform" :class="open === topic ? '-rotate-90' : 'rotate-90'" />
           </button>
         </h3>
@@ -114,7 +122,7 @@ export default defineComponent({
             <DesktopForm v-else-if="topic === 'desktop'" :bytes="bytes(topic)" :picture="picture" @change="change(topic, $event)" @picture="$emit('picture', $event)" />
             <DrivesForm v-else-if="topic === 'netdrives'" :bytes="bytes(topic)" @change="change(topic, $event)" />
             <StartScreenEditor v-else-if="topic === 'layout'" :android="bytes(topic)" :desktop="desktop" :disabled="disabled" @change="change(topic, $event)" />
-            <KeyForm v-else :topic="topic" :bytes="bytes(topic)" @change="change(topic, $event)" @made="$emit('made')" />
+            <KeyForm v-else :topic="topic" :bytes="bytes(topic)" :fresh="fresh.includes(topic)" @change="change(topic, $event)" @made="$emit('made', topic)" />
           </fieldset>
           <button v-if="canReset(topic)" type="button" class="btn-outlined mt-5" data-testid="to-standard" :disabled="disabled" @click="reset(topic)">
             <AppIcon name="restart_alt" />{{ $t.topics.reset }}
@@ -122,5 +130,9 @@ export default defineComponent({
         </div>
       </li>
     </ul>
+    <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-outline-variant pt-5">
+      <p class="grow basis-60 text-sm text-on-surface-variant">{{ $t.topics.saveText }}</p>
+      <button type="button" class="btn-tonal" data-testid="save-all" :disabled="!canSave" @click="$emit('save')"><AppIcon name="download" />{{ $t.topics.save }}</button>
+    </div>
   </section>
 </template>
