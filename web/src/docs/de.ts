@@ -1,4 +1,3 @@
-import { SWITCHES } from "../installer/switches.ts";
 import type { Docs } from "./pages";
 
 const docs: Docs = {
@@ -14,32 +13,36 @@ const docs: Docs = {
   pages: {
     cable: {
       title: "Ein Tablet einrichten",
-      lead: "Ein Computer mit Chrome oder Edge, ein USB-Kabel und ein paar Minuten.",
+      lead: "Mit QR-Code oder mit USB-Kabel. Beides geht, eines genügt.",
       blocks: [
-        { note: "Guppy ist ein Proof of Concept, nur für Tests. Bisher lief alles in Emulatoren, noch nie auf einem echten Tablet." },
-        { h: "Vorher" },
-        { list: [
-          "Ein Tablet mit Android 11 oder neuer. Alles darauf wird gelöscht.",
-          "Ein Computer mit Chrome oder Edge. Auch ein Android-Gerät mit Chrome geht.",
-          "Ein USB-Kabel, das Daten überträgt. Manche Ladekabel können das nicht.",
-        ] },
-        { h: "Schritt für Schritt" },
+        { ways: true },
+        { note: "Guppy ist ein Proof of Concept, nur für Tests. Bisher lief alles in Emulatoren, noch nie auf einem echten Tablet. Beim Einrichten wird alles auf dem Tablet gelöscht." },
+        { h: "Mit QR-Code" },
         { steps: [
-          "**Zurücksetzen.** Einstellungen → System → Optionen zum Zurücksetzen. Danach den Assistenten durchgehen, **ohne Google-Konto**.",
-          "**USB-Debugging einschalten.** Siebenmal auf Einstellungen → Über das Tablet → Build-Nummer tippen. Dann Einstellungen → System → Entwickleroptionen → USB-Debugging.",
-          "**Das Nötigste eintragen.** Auf der Seite [Tablet einrichten](/install/): Admin-Passwort, Raum und Nummer. Das WLAN ist freiwillig, aber ohne Internet kommen keine Apps auf das Tablet.",
-          "**Einstellungen speichern.** Die Seite fragt einmal danach. In dieser Datei steht der Schlüssel deiner Schule, den jedes weitere Tablet braucht.",
-          "**Verbinden und einrichten.** Kabel anstecken, „Tablet verbinden“ anklicken, am Tablet „Zulassen“ antippen, dann „Einrichten“.",
-          "**Fertig.** Das Tablet setzt sich zurück und zeigt den Startbildschirm. Die Apps kommen in den nächsten Minuten von selbst.",
+          "Auf der Seite [Mit QR-Code](/install/?qr) Admin-Passwort und WLAN eintragen, die Einstellungen speichern und den Code erstellen.",
+          "Das Tablet zurücksetzen oder ein neues einschalten.",
+          "Auf dem ersten Bildschirm sechsmal auf dieselbe Stelle tippen, bis die Kamera aufgeht.",
+          "Den Code scannen. Fragt das Tablet nach Raum und Nummer, beides eintippen.",
         ] },
-        { picture: "web/guide-cable", alt: "Die Seite „Tablet einrichten“: links die Angaben, rechts die Schritte mit dem Knopf „Tablet verbinden“." },
-        { go: "Tablet einrichten", to: "/install/" },
-        { h: "Beim nächsten Mal" },
-        { p: "Auf der Seite oben „Einstellungen laden“ anklicken und die gespeicherte Datei auswählen. Dann nur noch Raum und Nummer eintragen." },
+        { h: "Mit USB-Kabel" },
+        { steps: [
+          "Das Tablet zurücksetzen und den Assistenten durchgehen, **ohne Google-Konto**.",
+          "Siebenmal auf Einstellungen → Über das Tablet → Build-Nummer tippen. Dann Einstellungen → System → Entwickleroptionen → USB-Debugging einschalten.",
+          "Auf der Seite [Mit USB-Kabel](/install/?cable) Admin-Passwort, WLAN, Raum und Nummer eintragen und die Einstellungen speichern.",
+          "Kabel anstecken, „Tablet verbinden“ anklicken, am Tablet „Zulassen“ antippen, dann „Einrichten“.",
+        ] },
+        { h: "Danach" },
+        { list: [
+          "Das Tablet zeigt den Startbildschirm. Die Apps kommen in den nächsten Minuten von selbst.",
+          "Für das nächste Tablet oben auf der Seite „Einstellungen laden“ anklicken und die gespeicherte Datei auswählen. Alle Tablets brauchen den Schlüssel darin.",
+          "Die Extras des Kabels kommen auch später dazu: am Tablet in der [Geräte-Einrichtung](device-setup) „USB-Debugging erlauben“ einschalten, anstecken und auf der Seite [Mit USB-Kabel](/install/?cable) „Tablet verbinden“ anklicken.",
+        ] },
         { h: "Wenn etwas nicht klappt" },
         { table: [
           ["Was passiert", "Was hilft"],
-          ["Das Tablet steht nicht im Fenster des Browsers.", "Anderes Kabel nehmen. USB-Debugging prüfen. Den Bildschirm entsperren."],
+          ["Die Kamera für den QR-Code geht nicht auf.", "Das geht nur auf dem allerersten Bildschirm. Das Tablet noch einmal zurücksetzen."],
+          ["Google blockiert die Installation nach dem Scannen.", "Guppy ist bei Google noch nicht angemeldet. Bis dahin das Kabel nehmen."],
+          ["Das Tablet steht nicht im Fenster des Browsers.", "Ein Kabel nehmen, das Daten überträgt, manche Ladekabel können das nicht. USB-Debugging prüfen. Den Bildschirm entsperren."],
           ["„Ein anderes Programm benutzt das Tablet.“", "Android Studio, andere Tabs dieser Seite und Programme des Herstellers schließen, das Kabel neu anstecken."],
           ["„Auf dem Tablet ist noch ein Konto.“", "Noch einmal zurücksetzen und den Assistenten ohne Konto abschließen."],
           ["Das Kabel war kurz ab.", "Neu verbinden. Die Einrichtung geht an derselben Stelle weiter."],
@@ -47,37 +50,29 @@ const docs: Docs = {
       ],
     },
     qr: {
-      title: "Mit einem QR-Code einrichten",
-      lead: "Ohne Kabel: Das Tablet scannt den Code und holt sich den Rest.",
+      title: "QR-Code: einer pro Tablet oder für alle",
+      lead: "Beim QR-Code gibt es zwei Arten. Die Schritte am Tablet sind dieselben.",
       blocks: [
-        { h: "Zwei Arten von Codes" },
+        { p: "Wie man den Code scannt, steht unter [Ein Tablet einrichten](cable)." },
         { table: [
           ["", "Für ein Tablet", "Für die ganze Schule"],
           ["Auf der Seite", "Raum und Nummer eintragen", "Raum und Nummer leer lassen"],
-          ["Am Tablet eintippen", "nichts", "Einrichtungscode, Raum und Nummer"],
+          ["Am Tablet eintippen", "nichts", "Einrichtungscode, Raum und Nummer. Jede Nummer nur einmal vergeben."],
           ["Zeigen", "nur auf dem Bildschirm", "auch auf Papier"],
-        ] },
-        { h: "Am Tablet" },
-        { steps: [
-          "Das Tablet zurücksetzen oder ein neues einschalten.",
-          "Auf dem ersten Bildschirm sechsmal auf dieselbe Stelle tippen, bis die Kamera aufgeht.",
-          "Den Code scannen. Das Tablet verbindet sich mit dem WLAN und lädt Guppy.",
-          "Beim Code für die ganze Schule: Einrichtungscode, Raum und Nummer eintippen. Jede Nummer nur einmal vergeben.",
         ] },
         { picture: "web/guide-qr", alt: "Die Seite mit dem QR-Code für das Tablet r204-01 und dem Knopf „Nächstes Tablet“." },
         { p: "„Nächstes Tablet“ oder die Eingabetaste zählt die Nummer hoch und zeigt den nächsten Code." },
         { note: "Im Code für ein Tablet stehen das WLAN und die Schlüssel der Schule offen. Er ist wie ein Passwort: niemanden fotografieren lassen. Er verschwindet nach drei Minuten von selbst." },
         { go: "QR-Code erstellen", to: "/install/?qr" },
-        { h: "Was mit dem Kabel mehr geht" },
-        { p: `${SWITCHES.de.later} Dazu am Tablet in der [Geräte-Einrichtung](device-setup) „USB-Debugging erlauben“ einschalten und es auf der Seite „Tablet einrichten“ verbinden.` },
       ],
     },
     many: {
       title: "Viele Tablets einrichten",
       lead: "Ein ganzer Klassensatz: eins nach dem anderen oder mehrere zugleich an einem Hub.",
       blocks: [
+        { p: "Ohne Kabel: ein [QR-Code für die ganze Schule](qr), auch auf Papier. Mit Kabel so:" },
         { steps: [
-          "Auf der Seite [Tablet einrichten](/install/) Admin-Passwort, WLAN, Raum und die **erste** Nummer eintragen, die Einstellungen speichern.",
+          "Auf der Seite [Mit USB-Kabel](/install/?cable) Admin-Passwort, WLAN, Raum und die **erste** Nummer eintragen, die Einstellungen speichern.",
           "„Viele Tablets“ ankreuzen und „Starten“ anklicken. Die Seite zeigt groß, wie das nächste Tablet heißen wird.",
           "Ein Tablet anstecken und mit „Tablet hinzufügen“ auswählen. Am Tablet „Zulassen“ antippen.",
           "Den Rest macht die Seite. Wenn bei dem Tablet „Fertig, abziehen“ steht: abziehen und den Namen daraufkleben.",

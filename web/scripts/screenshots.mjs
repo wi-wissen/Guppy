@@ -38,7 +38,7 @@ const enterApps = async (page) => {
 };
 /** The part of the installer that the documentation shows, as a picture of its own. */
 const SETUP = "section[aria-labelledby=setup-title]";
-const GUIDES = { installer: ["guide-cable", `div:has(> ${SETUP})`], "qr-tablet": ["guide-qr", SETUP] };
+const GUIDES = { "qr-tablet": ["guide-qr", SETUP] };
 /** From the name of the next tablet to the second row. */
 const twoRows = async (page) => {
   const from = await page.getByTestId("next-name").boundingBox();
@@ -49,10 +49,13 @@ const shots = [
   { name: "start", path: "de/" },
   { name: "start-dark", path: "de/", options: { colorScheme: "dark" }, visible: true },
   { name: "start-phone", path: "de/", options: PHONE },
-  { name: "installer", path: "de/install/", preview: true },
-  { name: "installer-phone", path: "de/install/", options: PHONE, preview: true },
-  { name: "installer-apps", path: "de/install/", preview: true, act: enterApps },
-  { name: "installer-apps-phone", path: "de/install/", options: PHONE, preview: true, act: enterApps },
+  { name: "ways", path: "de/install/" },
+  { name: "ways-phone", path: "de/install/", options: PHONE },
+  { name: "ways-dark", path: "install/", options: { colorScheme: "dark" } },
+  { name: "installer", path: "de/install/?cable", preview: true },
+  { name: "installer-phone", path: "de/install/?cable", options: PHONE, preview: true },
+  { name: "installer-apps", path: "de/install/?cable", preview: true, act: enterApps },
+  { name: "installer-apps-phone", path: "de/install/?cable", options: PHONE, preview: true, act: enterApps },
   { name: "installer-running", path: "de/install/?demo", async act(page) {
     await connect(page);
     await start(page);

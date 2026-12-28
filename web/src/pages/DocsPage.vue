@@ -4,6 +4,7 @@ import AppIcon from "../components/AppIcon.vue";
 import ConceptNote from "../components/ConceptNote.vue";
 import FileReference from "../components/docs/FileReference.vue";
 import RichText from "../components/docs/RichText.vue";
+import WayChoice from "../components/install/WayChoice.vue";
 import SiteFooter from "../components/SiteFooter.vue";
 import SiteHeader from "../components/SiteHeader.vue";
 import { type Block, type Docs, GROUPS, type Group, type Page, type Slug, SLUGS } from "../docs/pages";
@@ -12,7 +13,7 @@ import { pictures } from "../docs/pictures";
 /** A page of the documentation, or their list. */
 export default defineComponent({
   name: "DocsPage",
-  components: { AppIcon, ConceptNote, FileReference, RichText, SiteFooter, SiteHeader, TopicEditor: defineAsyncComponent(() => import("../components/docs/TopicEditor.vue")) },
+  components: { AppIcon, ConceptNote, FileReference, RichText, SiteFooter, SiteHeader, WayChoice, TopicEditor: defineAsyncComponent(() => import("../components/docs/TopicEditor.vue")) },
   props: {
     docs: { type: Object as PropType<Docs>, required: true },
     /** "" is the list of all pages. */
@@ -101,6 +102,7 @@ export default defineComponent({
               <tbody><tr v-for="row in block.table.slice(1)" :key="row[0]" class="border-b border-outline-variant align-top last:border-0"><td v-for="(it, cell) in row" :key="cell" class="px-4 py-3"><RichText :text="it" /></td></tr></tbody>
             </table>
           </div>
+          <WayChoice v-else-if="'ways' in block" base="../../install/" />
           <p v-else-if="'go' in block"><a :href="`../..${block.to}`" class="btn-filled">{{ block.go }}<AppIcon name="arrow_forward" /></a></p>
           <section v-else-if="'editor' in block" class="mt-2">
             <h2 class="mb-1 text-2xl">{{ docs.words.editor }}</h2>

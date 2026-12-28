@@ -5,6 +5,7 @@ import { checkFile } from "../src/config/package";
 import de from "../src/docs/de";
 import en from "../src/docs/en";
 import { EXAMPLES, WITHOUT_SECRET } from "../src/docs/files";
+import { WAY_TEXTS } from "../src/installer/ways";
 import { type Block, type Page, PICTURES, pieces, SLUGS } from "../src/docs/pages";
 
 const text = (value: string) => new TextEncoder().encode(value);
@@ -41,6 +42,12 @@ describe("the documentation", () => {
     }
     expect(mistakes.length).toBeGreaterThan(0);
     for (const it of mistakes) expect(checkFile(name as ConfigFileName, text(it)).length, it).toBeGreaterThan(0);
+  });
+
+  it("has the same list of the two ways in both languages", () => {
+    const { de: german, en: english } = WAY_TEXTS;
+    expect(german.bothList.length).toBe(english.bothList.length);
+    expect(german.moreList.map((it) => it.length)).toEqual(english.moreList.map((it) => it.length));
   });
 
   it("reads code, bold words and links out of a text", () => {
