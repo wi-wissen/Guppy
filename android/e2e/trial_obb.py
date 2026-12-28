@@ -48,6 +48,7 @@ def apart(more=""):
     return shell("logcat -d -v raw -s TrialObb:I | tail -1").strip()
 
 
+print("rights", shell(f"pm grant {APP} android.permission.READ_EXTERNAL_STORAGE; pm grant {APP} android.permission.WRITE_EXTERNAL_STORAGE; dumpsys package {APP} | grep EXTERNAL_STORAGE"))
 print("== without the appop, apart:", apart("--ez open true"), "|", reads(), flush=True)
 hook("unknown_sources")
 time.sleep(4)
