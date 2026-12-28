@@ -247,7 +247,7 @@ const en = {
     standard: {
       browser: ["Brave", "Browser with an ad blocker"], documents: ["Documents", "Read PDF files"], notes: ["Notes", "Write down short texts and lists"],
       camera: ["Camera", "Photos and videos"], gallery: ["Gallery", "Look at and crop pictures"], calculator: ["Calculator", "For quick sums"],
-      clock: ["Clock", "Alarm, timer and stopwatch"], calendar: ["Calendar", "Dates on the tablet"], music: ["Gramophone", "Play music and audio files"],
+      clock: ["Clock", "Alarm, timer and stopwatch"], calendar: ["Calendar", "Dates on the tablet"], music: ["Music", "Play music and audio files"],
       localsend: ["LocalSend", "Send files to devices nearby"],
     } as Record<string, [name: string, use: string]>,
     whole: "The loaded file brings its own list. The standard apps are left out.",

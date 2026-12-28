@@ -11,22 +11,26 @@ change.
 """
 import http.server
 import json
+import math
 import os
 import pathlib
 import re
+import struct
+import tempfile
 import threading
 import time
 import urllib.request
+import wave
 
-from tablet import APP, check, end, find, hook, nodes, on_top, reset_done, said, say, set_up, shell, shot, state, until
+from tablet import APP, adb, check, end, find, hook, nodes, on_top, reset_done, said, say, set_up, shell, shot, state, until
 
-BRAVE = "com.brave.browser"
+BRAVE, MUSIC = "com.brave.browser", "org.fossify.musicplayer"
 SOURCE = pathlib.Path(__file__).resolve().parents[1] / "app/src/main/java/io/github/wi_wissen/goldfish/apps/StandardApps.kt"
 # Name of the app: what came with the tablet for the same and is hidden.
 STANDARD = {
     BRAVE: (),
     "org.localsend.localsend_app": (),
-    "org.akanework.gramophone": ("com.google.android.apps.youtube.music", "com.android.music"),
+    MUSIC: ("com.google.android.apps.youtube.music", "com.android.music"),
     "org.fossify.gallery": ("com.google.android.apps.photos", "com.android.gallery3d"),
     "org.fossify.documents": (),
     "org.fossify.camera": (),
@@ -108,6 +112,9 @@ say("Setup without android.json")
 set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}}, os.environ["GUPPY_APK"], standard=True)
 check("the first reset is done", until(reset_done, 180), state())
 width, height = map(int, re.search(r"cur=(\d+)x(\d+)", shell("dumpsys window displays")).groups())
+chrome = "com.android.chrome" in there()
+if chrome:
+    shell("am start -n com.android.chrome/com.google.android.apps.chrome.Main")
 begun = time.monotonic()
 complete = until(lambda: updates().get("running") is False and set(STANDARD) <= there(), 1500)
 now = updates()
@@ -116,7 +123,15 @@ print(f"note  after {time.monotonic() - begun:.0f} s: {now.get('results')}")
 check("and no other", set(now.get("results", {})) - {APP} == set(STANDARD), now)
 check("each of them without a fault", set(now.get("results", {}).values()) <= {"UPDATED", "CURRENT"}, now)
 twins = {twin for those in STANDARD.values() for twin in those}
-check("the apps of the tablet for the same are hidden", until(lambda: not twins & there(), 60), sorted(twins & there()))
+was = twins & there()
+check("the apps of the tablet for the same are still there, somebody may be using one", was, there())
+if chrome:
+    check("Chrome, which somebody has in front, stays", on_top("com.android.chrome"), shell("dumpsys activity activities | grep -m1 ResumedActivity"))
+hook("reset")
+time.sleep(3)
+check("a reset", until(reset_done, 180), state())
+check("they are hidden with it", not twins & there(), sorted(twins & there()))
+check("and Chrome too", "com.android.chrome" not in there())
 
 say("The start screen")
 shell("input keyevent HOME")
@@ -128,6 +143,25 @@ for package in sorted(set(STANDARD) & there()):
         check("  and opens from there", opens(package, name), (shell("dumpsys activity activities | grep -m1 ResumedActivity"), said()))
         time.sleep(3)
         shot(f"standard-{package.rsplit('.', 1)[-1]}")
+
+say("Music")
+# From "Downloads" Fossify's player opens no song, see line K in docs/DEVICE-TEST.md.
+song = pathlib.Path(tempfile.mkdtemp()) / "song.wav"
+with wave.open(str(song), "wb") as file:
+    file.setnchannels(1)
+    file.setsampwidth(2)
+    file.setframerate(8000)
+    file.writeframes(b"".join(struct.pack("<h", int(8000 * math.sin(number / 3))) for number in range(8000 * 60)))
+adb("push", str(song), "/sdcard/Music/song.wav")
+shell("content call --uri content://media --method scan_volume --arg external_primary")
+row = []
+until(lambda: row.append(re.search(r"_id=(\d+)", shell("content query --uri content://media/external/audio/media --projection _id:title | grep song"))) or row[-1], 20)
+if check("Android knows the song", row[-1]):
+    shell(f"am start -a android.intent.action.VIEW -t audio/x-wav -d content://media/external/audio/media/{row[-1][1]} --grant-read-uri-permission")
+    check("a song from the folder Music plays", until(lambda: re.search(r"state=PLAYING|state=3\b|PlaybackState \{state=3", shell("dumpsys media_session")) and on_top(MUSIC), 30),
+          (shell("dumpsys activity activities | grep -m1 ResumedActivity"), shell("dumpsys media_session | grep -E 'package=|state='"), said()))
+    shot("standard-music")
+    shell(f"am force-stop {MUSIC}")
 
 say("The browser")
 page = f"/{time.time():.2f}"

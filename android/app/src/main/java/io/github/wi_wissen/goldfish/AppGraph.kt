@@ -109,7 +109,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -262,9 +261,9 @@ class AppGraph(
     }
     private val browser = SchoolBrowser(
         control, state, ::browserRules, catalog::isInstalled, catalog::browsers,
-        mayHide = { reset.status.value is ResetState.Idle },
+        mayHide = ::isNobodyThere,
     )
-    private val standardApps = StandardAppRules(control, state, ::standardRules, catalog::isInstalled, catalog::isPartOfAndroid) { reset.status.value is ResetState.Idle }
+    private val standardApps = StandardAppRules(control, state, ::standardRules, catalog::isInstalled, catalog::isPartOfAndroid, ::isNobodyThere)
     val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
     private val schoolHome: SchoolHome = SchoolHome(
         control, state,
@@ -293,7 +292,7 @@ class AppGraph(
     /** Also for apps that were installed a moment ago. */
     private fun applyNotifications() {
         val settings = config.settings() ?: return
-        policies.applyNotifications(settings, catalog.allApps(), catalog.clocks())
+        policies.applyNotifications(settings, catalog.allApps(), catalog.clocks(), notWithout = setOf(StandardApps.MUSIC_PLAYER))
         if (notices.follow(settings)) NoticeListener.instance.value?.reload()
     }
 
@@ -350,6 +349,9 @@ class AppGraph(
             controls.forget()
             kiosk.forgetOpened()
             droppedApps.remove()
+            // Behind the cover, so that nobody loses an app they are using.
+            browser.apply(covered = true)
+            standardApps.apply(covered = true)
         },
         afterwards = {
             newSession.value = true
@@ -562,13 +564,6 @@ class AppGraph(
         guarding?.cancel()
         guarding = scope.launch {
             launch { kiosk.screen.map { it.kiosk }.distinctUntilChanged().collect { prepareStandardApps() } }
-            // Nothing is hidden during a reset. Whoever was at it when one began left the rest undone.
-            launch {
-                reset.status.map { it is ResetState.Idle }.distinctUntilChanged().drop(1).filter { it }.collect {
-                    launch { chooseBrowser() }
-                    launch { prepareStandardApps() }
-                }
-            }
             fileGuard.follow(kiosk.screen)
         }
     }
@@ -632,6 +627,9 @@ class AppGraph(
         val android = settings?.android
         return SchoolBrowser.Rules(settings?.device?.role == DeviceRole.PUPIL, android?.apps?.map { it.packageName }.orEmpty(), android?.named.orEmpty().toList())
     }
+
+    /** The tablet is empty and nobody has taken it since. Only then an app may go, or with the next reset. */
+    private fun isNobodyThere() = reset.status.value is ResetState.Idle && !power.isInteractive && newDay.isUntouched
 
     private suspend fun chooseBrowser() {
         reset.status.first { it is ResetState.Idle }

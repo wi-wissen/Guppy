@@ -44,7 +44,7 @@ const APPS: Record<string, readonly [name: string, category: Category | null]> =
   "org.fossify.gallery": ["Fossify Gallery", null],
   "org.fossify.math": ["Fossify Calculator", null],
   "org.fossify.clock": ["Fossify Clock", null],
-  "org.akanework.gramophone": ["Gramophone", null],
+  "org.fossify.musicplayer": ["Fossify Music Player", null],
 };
 
 /** Websites by their server. Servers below it count as well. */

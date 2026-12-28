@@ -19,7 +19,8 @@ val AndroidConfig.named: Set<String>
 
 /**
  * Makes the standard apps ready for use: they have their rights and open their files without a question, and the app that
- * came with the tablet for the same is hidden as long as ours is there. Pupils and teachers see the same.
+ * came with the tablet for the same is hidden as long as ours is there. Pupils and teachers see the same. Like in
+ * [SchoolBrowser] nothing goes while somebody may be using the tablet.
  */
 class StandardAppRules(
     private val control: DeviceControl,
@@ -27,7 +28,7 @@ class StandardAppRules(
     private val rules: () -> Rules?,
     private val isInstalled: (String) -> Boolean,
     private val isPartOfAndroid: (String) -> Boolean,
-    /** Not while the tablet is being emptied: the reset empties what it sees. */
+    /** Nobody uses the tablet, and it is not being emptied: the reset empties what it sees. */
     private val mayHide: () -> Boolean,
 ) {
     /** [kiosk]: the list in force, null if there is none. */
@@ -41,8 +42,11 @@ class StandardAppRules(
     /** The tablet is given back, perhaps while something was about to be hidden. */
     @Volatile private var over = false
 
-    /** After a change of the configuration or the kiosk, at every start and when an app was installed. */
-    suspend fun apply() = single.withLock {
+    /**
+     * After a change of the configuration or the kiosk, at every start and when an app was installed, and [covered]
+     * before the tablet is emptied.
+     */
+    suspend fun apply(covered: Boolean = false) = single.withLock {
         val rules = rules() ?: return@withLock
         over = false
         val present = StandardApps.chosen(rules.android).filter { isInstalled(it.packageName) }
@@ -54,7 +58,7 @@ class StandardAppRules(
         }
         val twins = present.flatMapTo(HashSet()) { it.twins } - rules.named
         show(state.hiddenTwins - twins)
-        hide(twins.filter { it !in state.hiddenTwins && isInstalled(it) && isPartOfAndroid(it) }, empty = rules.pupil)
+        hide(twins.filter { it !in state.hiddenTwins && isInstalled(it) && isPartOfAndroid(it) }, empty = rules.pupil, covered)
     }
 
     /** Before the app gives the tablet back. */
@@ -67,12 +71,13 @@ class StandardAppRules(
         show(state.hiddenTwins)
     }
 
-    private suspend fun hide(packages: List<String>, empty: Boolean) {
-        if (packages.isEmpty() || !mayHide()) return
+    private suspend fun hide(packages: List<String>, empty: Boolean, covered: Boolean) {
+        fun may() = covered || mayHide()
+        if (packages.isEmpty() || !may()) return
         // What a pupil has left in it would come back with it. A teacher's tablet keeps what is on it.
         if (empty) packages.forEach { name -> runCatching { withTimeoutOrNull(CLEAR_MS) { control.clearAppData(name) } } }
         synchronized(this) {
-            if (over || !mayHide()) return
+            if (over || !may()) return
             state.hiddenTwins += packages // first written down, so that nothing stays hidden unnoticed
             packages.forEach { guarded("hiding", it) { control.setHidden(listOf(it), true) } }
         }

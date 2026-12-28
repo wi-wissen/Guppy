@@ -235,7 +235,7 @@ const de: Texts = {
     standard: {
       browser: ["Brave", "Browser mit Werbeblocker"], documents: ["Dokumente", "PDF-Dateien lesen"], notes: ["Notizen", "Kurze Texte und Listen aufschreiben"],
       camera: ["Kamera", "Fotos und Videos"], gallery: ["Galerie", "Bilder ansehen und zuschneiden"], calculator: ["Rechner", "Für schnelle Rechnungen"],
-      clock: ["Uhr", "Wecker, Timer und Stoppuhr"], calendar: ["Kalender", "Termine auf dem Tablet"], music: ["Gramophone", "Musik und Tondateien abspielen"],
+      clock: ["Uhr", "Wecker, Timer und Stoppuhr"], calendar: ["Kalender", "Termine auf dem Tablet"], music: ["Musik", "Musik und Tondateien abspielen"],
       localsend: ["LocalSend", "Dateien an Geräte in der Nähe senden"],
     },
     whole: "Die geladene Datei bringt eine eigene Liste mit. Die Standard-Apps fehlen dadurch.",

@@ -44,7 +44,7 @@ class StandardAppsTest {
         val all = names(AndroidConfig())
         assertEquals("one app for each", StandardApp.entries.size, all.distinct().size)
         assertEquals(AppSettings.BRAVE, all.first())
-        assertEquals(all - "org.akanework.gramophone", names(AndroidConfig(remove = setOf(StandardApp.MUSIC))))
+        assertEquals(all - "org.fossify.musicplayer", names(AndroidConfig(remove = setOf(StandardApp.MUSIC))))
         val own = AndroidApp("org.fossify.math", AppSource.SchoolServer, "ab".repeat(32))
         val changed = StandardApps.resolve(AndroidConfig(add = listOf(AndroidApp("org.example.app", AppSource.FDroid, null), own))).apps
         assertEquals("the school's own first", listOf("org.example.app", "org.fossify.math", AppSettings.BRAVE), changed.take(3).map { it.packageName })
@@ -129,11 +129,16 @@ class StandardAppsTest {
     }
 
     @Test
-    fun `not hidden during a reset, nor what was installed later`() = runTest {
+    fun `not hidden while somebody may use it, nor what was installed later`() = runTest {
         device.installed += GALLERY
         mayHide = false
         rules.apply()
-        assertTrue(device.hidden.isEmpty() && state.hiddenTwins.isEmpty())
+        assertTrue(device.hidden.isEmpty() && state.hiddenTwins.isEmpty() && device.cleared.isEmpty())
+        assertEquals("ours is ready at once", setOf(GALLERY), device.openers.keys)
+        rules.apply(covered = true)
+        assertEquals("with the next reset", setOf(PHOTOS), device.hidden)
+        device.hidden.clear()
+        state.hiddenTwins = emptySet()
         mayHide = true
         ofAndroid -= PHOTOS
         rules.apply()
