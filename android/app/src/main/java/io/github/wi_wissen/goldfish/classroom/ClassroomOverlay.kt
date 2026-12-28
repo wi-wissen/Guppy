@@ -33,6 +33,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalView
+import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -168,8 +169,8 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
     /** Can whoever sits in front of the tablet read in this picture of it that somebody watches? */
     fun showsNoteIn(frame: Frame): Boolean = if (service != null) !refused else drawn.value?.isIn(frame) == true
 
-    /** Something else of Guppy lies above the apps now, and the note must not be below it. */
-    fun noteToFront() = tablet.noteToFront()
+    /** Something else of Guppy lies above the apps now, and the note must not be below it. [then]: it is there, if there is one. */
+    fun noteToFront(then: () -> Unit = {}) = tablet.noteToFront(then)
 
     fun close() {
         scope.cancel()
@@ -207,7 +208,7 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
             listOf(pill, card, shown, cover).forEach { window -> runCatching { window.show(false, ::pillPlace) } }
         }
 
-        fun noteToFront() = pill.toFront(::pillPlace)
+        fun noteToFront(then: () -> Unit) = pill.toFront(::pillPlace, then)
 
         private fun moveShown(x: Float, y: Float) = shown.move(x, y)
 
@@ -240,11 +241,15 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
         private inner class Window(private val name: String, private val content: @Composable () -> Unit) {
             private var view: ComposeView? = null
             private var owner: Owner? = null
+
+            /** Stays until its successor is drawn, so that the note is never missing. */
+            private var former: (() -> Unit)? = null
             val isThere get() = view != null
 
             fun show(visible: Boolean, place: () -> LayoutParams) {
                 if (visible == (view != null)) return
                 if (!visible) {
+                    former?.invoke()
                     val old = view
                     view = null
                     owner?.end()
@@ -266,11 +271,36 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
                 this.view = view
             }
 
-            fun toFront(place: () -> LayoutParams) {
-                if (view == null) return
+            fun toFront(place: () -> LayoutParams, then: () -> Unit) {
+                val old = view ?: return then()
                 try {
-                    show(false, place)
-                    show(true, place)
+                    if (service == null) { // the picture is compared with the one note there is
+                        show(false, place)
+                        show(true, place)
+                        return then()
+                    }
+                    former?.invoke()
+                    val oldOwner = owner
+                    view = null
+                    try {
+                        show(true, place)
+                    } catch (e: RuntimeException) {
+                        view = old // it is still there, only not in front
+                        throw e
+                    }
+                    former = {
+                        former = null
+                        oldOwner?.end()
+                        manager.removeView(old)
+                    }
+                    view?.let { new ->
+                        new.doOnPreDraw {
+                            new.post {
+                                if (view === new) former?.invoke()
+                                then()
+                            }
+                        }
+                    }
                 } catch (e: RuntimeException) {
                     refused = true // no picture until it is there again
                     Log.w("Guppy", "the note is not in front: ${e.javaClass.simpleName}")

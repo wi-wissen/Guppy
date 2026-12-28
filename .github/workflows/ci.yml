@@ -20,7 +20,7 @@ on:
       # Before a merge: the tests the change concerns and those that were red lately.
       tests:
         description: >-
-          Or only these several times, the others once: rules, lessons, setups (all three: emulator), pupil, blocks, exam, tap, arrange, bar, teacher, finding, school_apps, notices, websites, web_kiosk, archives, accounts.
+          Or only these several times, the others once: rules, lessons, setups (all three: emulator), pupil, blocks, exam, tap, arrange, bar, localsend, teacher, finding, school_apps, notices, websites, web_kiosk, archives, accounts.
           Name what the change concerns and what was red lately
         type: string
         default: ""
@@ -571,7 +571,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
-        test: [blocks, pupil, exam, notices, tap, arrange, bar, web_kiosk, archives, accounts]
+        test: [blocks, pupil, exam, notices, tap, arrange, bar, localsend, web_kiosk, archives, accounts]
         try: ${{ fromJSON(needs.parts.outputs.try_pupil) }}
         exclude: ${{ fromJSON(needs.parts.outputs.pupil_leaves_out) }}
     env:

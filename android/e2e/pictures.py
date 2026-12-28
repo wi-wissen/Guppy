@@ -25,7 +25,7 @@ import time
 
 from PIL import Image, ImageDraw, ImageFilter
 
-from tablet import OUT, adb, check, end, find, on_top, reset_done, said, set_up, shell, standard_without, state, tap, until
+from tablet import OUT, adb, check, end, find, on_top, reset_done, said, set_up, shell, standard_without, state, tap, until, windows
 
 BRAVE, GALLERY, LOCALSEND = "com.brave.browser", "org.fossify.gallery", "org.localsend.localsend_app"
 TOONCRAFT, PROCRAFT = "io.github.artcraftandroid.tooncraft", "io.github.artcraftandroid.procraft"
@@ -216,6 +216,10 @@ def fossify(name):
 
 def localsend(name):
     start(LOCALSEND)
+    # Guppy enters the name of the tablet below a cover, and whoever looks at the page with uiautomator stops it.
+    until(lambda: windows("preparing"), 6)
+    until(lambda: not windows("preparing"), 20)
+    check("LocalSend has the name of the tablet", "bio-07" in said(), (said(), shell("logcat -d -v time -s Guppy:* | tail -5")))
     check("LocalSend is in the network", until(lambda: any(word.startswith("#") for word in said()), 30), said())
     time.sleep(3)
     take(name)
