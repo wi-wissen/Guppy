@@ -194,7 +194,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("version", graph.packages.installed(graph.context.packageName)?.versionCode)
             .put("owner", graph.control.isDeviceOwner)
             .put("finished", graph.state.finished)
-            .put("missing_switches", JSONArray(graph.switches.check().map { it.id }))
+            .put("missing_switches", JSONArray(graph.missingSwitches().map { it.id }))
             .put("name", graph.config.settings()?.device?.name)
             .put("boot", graph.bootCount())
             .put("reset_boot", graph.state.lastResetBoot)

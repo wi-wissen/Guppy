@@ -32,7 +32,7 @@ sealed interface FinishOutcome {
         override val resultCode = 1
         override fun toJson() = toJson(emptyList())
 
-        /** [missing]: what a person still has to switch on, on the tablet. */
+        /** [missing]: what a person can still switch on, on the tablet. The setup is complete without it. */
         fun toJson(missing: List<GuidedSwitch>): String = JSONObject().put("ok", true).apply {
             if (missing.isNotEmpty()) put("missing_switches", JSONArray(missing.map { it.id }))
         }.toString()
@@ -67,6 +67,8 @@ class SetupFinisher(
     private val config: ConfigStore,
     private val state: LocalState,
     private val rights: () -> SetupRights,
+    /** The tablet shows its name afterwards. */
+    private val showsName: () -> Boolean = { false },
     private val hash: (String) -> String = PasswordHash::create,
 ) {
     /** [adminHash]: of a QR setup, which brings no password and no admin.json. */
@@ -118,7 +120,7 @@ class SetupFinisher(
         state.lastResetBoot = -1
         state.resetAttempts = null
         state.policiesPending = true
-        state.switchesPending = true
+        state.nameToShow = showsName()
         state.finished = true
         staged.clear()
         return FinishOutcome.Accepted
