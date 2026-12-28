@@ -80,10 +80,10 @@ class LookScreenshotTest {
     private val samples = Samples(ApplicationProvider.getApplicationContext())
 
     private val start = StartState(
-        deviceName = "r204-07", date = "Montag, 28. Dezember", files = true, settings = true,
+        deviceName = "r204-07", files = true, settings = true,
         apps = samples.tiles,
         bookmarks = samples.pages,
-    )
+    ).arranged()
 
     private fun looks(choice: Choice) = Look.of(choice, null, null).let { if (it.color == LookColor.Picture) it.copy(seed = pictures.seed(it.picture)) else it }
 
@@ -214,7 +214,7 @@ class LookScreenshotTest {
 
     @Test
     fun `a kiosk has neither`() {
-        live(start.copy(kiosk = true, settings = false, ownQuickSettings = true))
+        live(start.copy(kiosk = true, home = null, settings = false, ownQuickSettings = true))
         swipe(up = true)
         swipe(up = false)
         compose.onNodeWithText("Apps suchen").assertDoesNotExist()
@@ -225,8 +225,8 @@ class LookScreenshotTest {
     }
 
     @Test
-    fun `the dock has names for TalkBack and follows the school`() {
-        live(start.copy(classroom = true, teacher = true, first = 0, browser = "org.kiwix.kiwixmobile"))
+    fun `the dock has names for TalkBack`() {
+        live(start.copy(classroom = true, teacher = true))
         listOf("Klassenraum", "Meine Dateien", "Kiwix", "LocalSend", "phyphox").forEach { compose.onNodeWithContentDescription(it).assertIsDisplayed() }
         compose.onNodeWithText("Kiwix").assertDoesNotExist()
         compose.onNodeWithText("AnkiDroid").assertExists()
@@ -324,7 +324,7 @@ class LookScreenshotTest {
     fun pages() {
         val many = (1..60).map { samples.tile(Samples.App("App $it", "org.example.$it", samples.old(Samples.Kind.entries[it % 4], "$it", android.graphics.Color.HSVToColor(floatArrayOf(it * 37f % 360, 0.6f, 0.65f))))) }
         var signIns = 0
-        compose.setContent { Themed(Look()) { StartScreen(start.copy(apps = many, backdrop = pictures.backdrop(Look().picture, false)), StartActions(files = { signIns++ })) } }
+        compose.setContent { Themed(Look()) { StartScreen(start.copy(apps = many, backdrop = pictures.backdrop(Look().picture, false)).arranged(), StartActions(files = { signIns++ })) } }
         compose.onNodeWithContentDescription("App 1").assertIsDisplayed()
         compose.onNodeWithText("App 5").assertIsDisplayed()
         compose.onNodeWithText("Einstellungen").assertIsDisplayed()
@@ -332,8 +332,8 @@ class LookScreenshotTest {
         compose.onNodeWithText("App 5").performTouchInput { swipeLeft(startX = 700f, endX = -100f) }
         compose.waitForIdle()
         compose.onNodeWithText("App 5").assertIsNotDisplayed()
-        compose.onNodeWithText("Gast", substring = true).performClick()
-        assertEquals("the name leads to the sign-in", 1, signIns)
+        compose.onNodeWithText("Anmelden").performClick()
+        assertEquals("the card leads to the sign-in", 1, signIns)
     }
 
     @Test

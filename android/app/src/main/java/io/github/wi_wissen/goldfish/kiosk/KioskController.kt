@@ -58,8 +58,6 @@ class KioskController(
     private val scope: CoroutineScope,
     /** What belongs to "Meine Dateien": the file app of Android, where it shows the drives. */
     private val companions: () -> Set<String> = { emptySet() },
-    /** Before these apps open: some may be paused. */
-    private val beforeOpen: (Set<String>) -> Unit = { },
     /** An installed app, or the address of a website of the school. */
     private val isThere: (String) -> Boolean,
 ) {
@@ -167,7 +165,6 @@ class KioskController(
 
     private fun update(next: ScreenRule) {
         // This app always stays on the list: Android closes the screens of an app it takes off.
-        if (next.kiosk != null && next.kiosk != rule.value.kiosk) beforeOpen(next.kiosk)
         val packages = next.kiosk.orEmpty().filterNot(StartPages::isAddress).toSet() + ownPackage +
             if (ownPackage in next.kiosk.orEmpty()) companions() else emptySet()
         val features = if (next.shut) HELD_FEATURES else KIOSK_FEATURES

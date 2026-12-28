@@ -52,10 +52,10 @@ import kotlin.math.sqrt
 /** The first four of [tiles] in small, on a ground in the shape of every icon. */
 @Composable
 internal fun FolderPicture(tiles: List<StartTile>, themed: Boolean, modifier: Modifier) {
-    Column(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, IconShape).padding(9.dp)) {
+    Column(modifier.background(MaterialTheme.colorScheme.iconGround, IconShape).padding(9.dp)) {
         tiles.take(4).chunked(2).forEach { row ->
             Row(Modifier.weight(1f)) {
-                row.forEach { TilePicture(it, themed, Modifier.weight(1f).padding(1.5.dp).fillMaxSize()) }
+                row.forEach { TilePicture(it, themed, Modifier.weight(1f).padding(1.5.dp).fillMaxSize(), plain = MaterialTheme.colorScheme.primaryContainer) }
                 if (row.size < 2) Box(Modifier.weight(1f))
             }
         }

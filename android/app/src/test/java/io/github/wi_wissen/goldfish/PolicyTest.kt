@@ -289,21 +289,6 @@ class PolicyTest {
     }
 
     @Test
-    fun `the file app that the school's start screen pauses stays paused after an exam`() = runTest {
-        val kiosk = kiosk()
-        val guard = FileGuard(device, "own", { "files" }, { setOf("pictures") }, pausedElsewhere = { setOf("files") })
-        device.suspended += "files"
-        backgroundScope.launch { guard.follow(kiosk.screen) }
-        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
-        runCurrent()
-        assertEquals("the start screen must not let them go on meanwhile", setOf("files", "pictures"), guard.held)
-        kiosk.setPermanent(null)
-        runCurrent()
-        assertEquals(setOf("files"), device.suspended)
-        assertEquals(emptySet<String>(), guard.held)
-    }
-
-    @Test
     fun `a file app that is still stopped after a restart comes back`() = runTest {
         device.suspended += "files"
         backgroundScope.launch { FileGuard(device, "own", { "files" }).follow(kiosk().screen) }

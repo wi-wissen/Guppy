@@ -15,18 +15,13 @@ export const MAX_SETS = 100;
 export const MAX_NAME = 40;
 
 export function checkHome(c: Checker, home: JsonObject): void {
-  c.keys(["home"], home, ["dock", "pages", "all_apps"]);
+  c.keys(["home"], home, ["dock", "pages"]);
   const seen = new Set<string>();
   const dock = home.has("dock") ? c.list(["home", "dock"], home.get("dock")) : null;
   dock?.forEach((item, at) => checkItem(c, ["home", "dock", at], item, seen));
   if (dock) atMost(c, ["home", "dock"], dock, MAX_DOCK);
   const pages = home.has("pages") ? c.list(["home", "pages"], home.get("pages")) : null;
   if (pages) checkPages(c, pages, seen);
-  if (c.flag(["home"], home, "all_apps") === false && !dock?.length && !pages?.length) {
-    c.add(["home", "all_apps"], "empty",
-      'without "all_apps", "dock" or "pages" must name something, or no app could be opened.',
-      'ohne "all_apps" muss in "dock" oder "pages" etwas stehen, sonst ließe sich keine App öffnen.');
-  }
 }
 
 function checkEntries(c: Checker, path: Path, entries: Json[], seen: Set<string>, names: Set<string>): void {

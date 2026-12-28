@@ -22,8 +22,7 @@
           [
             "com.android.deskclock"
           ]
-        ],
-        "all_apps": true
+        ]
       },
       "names": {
         "com.android.deskclock": "Uhr"
@@ -37,7 +36,7 @@
       "missing": [
         "org.krita"
       ],
-      "text": "{\n  \"version\": 1,\n  \"home\": {\n    \"dock\": [],\n    \"pages\": [\n      [\n        \"com.android.deskclock\"\n      ]\n    ],\n    \"all_apps\": true\n  },\n  \"names\": {\n    \"com.android.deskclock\": \"Uhr\"\n  },\n  \"not_installed\": [\"org.krita\"]\n}\n"
+      "text": "{\n  \"version\": 1,\n  \"home\": {\n    \"dock\": [],\n    \"pages\": [\n      [\n        \"com.android.deskclock\"\n      ]\n    ]\n  },\n  \"names\": {\n    \"com.android.deskclock\": \"Uhr\"\n  },\n  \"not_installed\": [\"org.krita\"]\n}\n"
     },
     {
       "name": "dock, folder, bookmarks, and names of all kinds",
@@ -57,8 +56,7 @@
             },
             "org.example.three"
           ]
-        ],
-        "all_apps": false
+        ]
       },
       "names": {
         "org.example.one": "  \u202eEins\n",
@@ -79,7 +77,7 @@
       "missing": [
         "org.example.gone"
       ],
-      "text": "{\n  \"version\": 1,\n  \"home\": {\n    \"dock\": [\"org.example.one\", \"https://moodle.example.org/\"],\n    \"pages\": [\n      [\n        { \"folder\": \"Mathe \\\"7b\\\" \\\\ \u00dcbung\", \"items\": [\"org.example.two\", \"https://example.org/a?b=c&d=e\"] },\n        \"org.example.three\"\n      ]\n    ],\n    \"all_apps\": false\n  },\n  \"names\": {\n    \"org.example.one\": \"Eins\",\n    \"org.example.two\": \"Ma\\\"the\\\\ \\ud83d\\ude00\"\n  },\n  \"not_installed\": [\"org.example.gone\"]\n}\n"
+      "text": "{\n  \"version\": 1,\n  \"home\": {\n    \"dock\": [\"org.example.one\", \"https://moodle.example.org/\"],\n    \"pages\": [\n      [\n        { \"folder\": \"Mathe \\\"7b\\\" \\\\ \u00dcbung\", \"items\": [\"org.example.two\", \"https://example.org/a?b=c&d=e\"] },\n        \"org.example.three\"\n      ]\n    ]\n  },\n  \"names\": {\n    \"org.example.one\": \"Eins\",\n    \"org.example.two\": \"Ma\\\"the\\\\ \\ud83d\\ude00\"\n  },\n  \"not_installed\": [\"org.example.gone\"]\n}\n"
     },
     {
       "name": "pages",
@@ -98,14 +96,13 @@
           [
             "https://example.org/"
           ]
-        ],
-        "all_apps": true
+        ]
       },
       "names": {},
       "not_installed": [],
       "said": {},
       "missing": [],
-      "text": "{\n  \"version\": 1,\n  \"home\": {\n    \"dock\": [],\n    \"pages\": [\n      [\n        \"org.example.one\",\n        { \"folder\": \"Mathe\", \"items\": [\"org.example.two\"] }\n      ],\n      [\n        \"https://example.org/\"\n      ]\n    ],\n    \"all_apps\": true\n  }\n}\n"
+      "text": "{\n  \"version\": 1,\n  \"home\": {\n    \"dock\": [],\n    \"pages\": [\n      [\n        \"org.example.one\",\n        { \"folder\": \"Mathe\", \"items\": [\"org.example.two\"] }\n      ],\n      [\n        \"https://example.org/\"\n      ]\n    ]\n  }\n}\n"
     }
   ]
 }

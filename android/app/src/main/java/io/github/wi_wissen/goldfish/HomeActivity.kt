@@ -33,9 +33,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.Block
+import io.github.wi_wissen.goldfish.classroom.Blocks
+import io.github.wi_wissen.goldfish.classroom.PupilState
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.config.Style
@@ -53,6 +54,7 @@ import io.github.wi_wissen.goldfish.ui.CutOffScreen
 import io.github.wi_wissen.goldfish.ui.KeyboardWaker
 import io.github.wi_wissen.goldfish.ui.LocalOrigin
 import io.github.wi_wissen.goldfish.ui.LockScreen
+import io.github.wi_wissen.goldfish.ui.RaiseState
 import io.github.wi_wissen.goldfish.ui.SettingsSection
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
 import io.github.wi_wissen.goldfish.ui.ShownScreen
@@ -244,10 +246,12 @@ class HomeActivity : ComponentActivity() {
                     val state = shown.state.copy(backdrop = backdrop, themedIcons = look.themedIcons, unsaved = unsaved, lost = lost, cutOff = cutOff)
                     // The clock of Android stands on the picture too.
                     backdrop?.let { SideEffect { darkSystemIcons(it.ink.black) } }
+                    val classroom by (pupil?.state ?: NO_CLASSROOM).collectAsStateWithLifecycle()
                     val home by homePressed.collectAsStateWithLifecycle()
                     val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
                     CompositionLocalProvider(LocalOrigin provides { origin = Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }) {
-                        StartScreen(state.copy(controls = controls), actions, home)
+                        val raise = classroom?.let { RaiseState(it.connected, it.sign) }
+                        StartScreen(state.copy(date = state.date.takeIf { state.kiosk }, raise = raise, controls = controls), actions, home)
                     }
                 }
             }
@@ -276,6 +280,7 @@ class HomeActivity : ComponentActivity() {
         openPage = { if (!openPage(it)) failed() },
         openShortcut = { if (!graph.shortcuts.open(it.packageName, it.id, origin, options())) failed() },
         projector = { graph.projector.open() },
+        raise = { graph.pupil.service.value?.setSign(it) },
         reset = { graph.reset.start() },
         admin = ::openAdmin,
         saveAgain = { graph.files.uploads.retry() },
@@ -390,5 +395,6 @@ class HomeActivity : ComponentActivity() {
         const val REPAIR_MS = 10_000L
         const val OPENED_MS = 2_500L
         val NOTHING = MutableStateFlow<ShownPicture?>(null)
+        val NO_CLASSROOM = MutableStateFlow<PupilState?>(null)
     }
 }

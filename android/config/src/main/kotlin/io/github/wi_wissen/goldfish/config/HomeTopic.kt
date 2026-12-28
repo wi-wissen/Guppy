@@ -17,22 +17,12 @@ private const val MAX_SETS = 100
 internal const val MAX_NAME = 40
 
 internal fun checkHome(c: Checker, node: Node.Obj): HomeLayout {
-    c.keys(node, listOf("dock", "pages", "all_apps"))
+    c.keys(node, listOf("dock", "pages"))
     val seen = HashSet<String>()
     val dockList = c.list(node, "dock")
     val dock = dockList?.items.orEmpty().mapIndexedNotNull { at, item -> checkItem(c, at, item, seen) }
     if (dockList != null) atMost(c, dockList, "dock", MAX_DOCK)
-    val pagesList = c.list(node, "pages")
-    val pages = checkPages(c, pagesList, seen)
-    val allApps = c.bool(node, "all_apps") ?: true
-    if (!allApps && dockList?.items.isNullOrEmpty() && pagesList?.items.isNullOrEmpty()) {
-        c.addAt(
-            node, "all_apps", EMPTY,
-            "without \"all_apps\", \"dock\" or \"pages\" must name something, or no app could be opened.",
-            "ohne \"all_apps\" muss in \"dock\" oder \"pages\" etwas stehen, sonst ließe sich keine App öffnen.",
-        )
-    }
-    return HomeLayout(dock, pages, allApps)
+    return HomeLayout(dock, checkPages(c, c.list(node, "pages"), seen))
 }
 
 private fun checkEntries(c: Checker, list: Node.Arr, seen: MutableSet<String>, names: MutableSet<String>): List<HomeEntry> =
