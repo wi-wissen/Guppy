@@ -22,7 +22,8 @@ class StandardAppsTest {
     private val device = FakeDevice().apply { installed = mutableSetOf(PHOTOS) }
     private var android = StandardApps.resolve(AndroidConfig())
     private var kiosk: Set<String>? = null
-    private val rules = StandardAppRules(device, { StandardAppRules.Rules(android, kiosk) }, { it in device.installed })
+    private var genuine = true
+    private val rules = StandardAppRules(device, { StandardAppRules.Rules(android, kiosk) }, { it in device.installed }) { genuine }
 
     private fun names(android: AndroidConfig) = StandardApps.resolve(android).apps.map { it.packageName }
 
@@ -63,6 +64,21 @@ class StandardAppsTest {
         android = StandardApps.resolve(AndroidConfig(remove = setOf(StandardApp.GALLERY)))
         rules.apply()
         assertTrue(device.openers.isEmpty())
+    }
+
+    @Test
+    fun `the right for albums is only for the gallery of the standard list`() = runTest {
+        val special = setOf("android.permission.MANAGE_MEDIA", "android.permission.MANAGE_EXTERNAL_STORAGE")
+        fun has() = device.given.mapValues { (_, rights) -> rights.filter { it.key in special && it.value == true }.keys }.filterValues { it.isNotEmpty() }
+        device.installed += StandardApps.packages + "org.example.gallery"
+        android = StandardApps.resolve(AndroidConfig(add = listOf(AndroidApp("org.example.gallery", AppSource.FDroid, null))))
+        rules.apply()
+        assertEquals(setOf(GALLERY), has().keys)
+        assertEquals("one of the two", 1, has().getValue(GALLERY).size)
+        genuine = false // the school lists another app of this name
+        rules.apply()
+        assertTrue(has().isEmpty())
+        assertEquals("the others as before", true, device.given[GALLERY]!!["android.permission.READ_MEDIA_IMAGES"])
     }
 
     @Test
