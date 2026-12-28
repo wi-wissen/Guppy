@@ -48,6 +48,16 @@ STANDARD = {
 START = {BRAVE} | {f"org.fossify.{name}" for name in ("camera", "gallery", "clock", "calendar", "math", "notes")}
 
 
+def fooled():
+    """The emulator has no ARM processor and translates Honeydew. On the way "is there an exception?" gets the answer yes and
+    "which?" the answer none, and the app ends itself. The same without Guppy, on Android 11, 14 and 16. A tablet translates
+    nothing, so this one end is only told; whether the app runs there is line L in docs/DEVICE-TEST.md."""
+    return "Expected an exception after ExceptionCheck" in shell("logcat -d -s RustStdoutStderr")
+
+
+translated = False      # Honeydew has ended in this way
+
+
 class Web(http.server.BaseHTTPRequestHandler):
     asked = []
 
@@ -166,7 +176,14 @@ for package in sorted(set(STANDARD) & there()):
     name = hook("label", f"--es package {package}")
     where, said_so = (icons, "stands on the start screen") if package in START else (in_list, 'is in "All apps"')
     if check(f"{name} ({package}) {said_so}", where(name), said()):
-        check("  and opens from there", opens(package, name, where), (shell("dumpsys activity activities | grep -m1 ResumedActivity"), said()))
+        opened = opens(package, name, where)
+        if package == LARGE:
+            time.sleep(5)
+            translated = fooled()
+            if translated:
+                print("note  the emulator's translator of ARM code has ended Honeydew", flush=True)
+                continue
+        check("  and opens from there", opened, (shell("dumpsys activity activities | grep -m1 ResumedActivity"), said()))
         time.sleep(3)
         shot(f"standard-{package.rsplit('.', 1)[-1]}")
         if package in STUDIOS:      # they unpack something at the first start
@@ -232,7 +249,7 @@ reports = re.split(r"(?=\*\*\* \*\*\* \*\*\*|FATAL EXCEPTION)", crash)
 translator = [it for it in reports if re.search(r"#00 .*tgkill.*\n.*#01 .*/libndk_translation\.so", it) and "wi_wissen" not in it]
 for it in translator:
     print("      the emulator's translator of ARM code gave up:", re.findall(r">>> (\S+) <<<", it), flush=True)
-real = "".join(it for it in reports if it not in translator)
+real = "".join(it for it in reports if it not in translator and not (translated and f">>> {LARGE} <<<" in it))
 check("nothing has crashed", not any(name in real for name in ("wi_wissen", *STANDARD)),
       (sorted(set(re.findall(r">>> (\S+) <<<|Process: ([\w.:]+)", real))), real[:2200]))
 end()
