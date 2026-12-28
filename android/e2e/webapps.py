@@ -25,7 +25,9 @@ set_up({
     "desktop.json": {"bookmarks": [{"title": "Schule", "url": f"{OWN}/start"}, {"title": "Online", "url": "http://example.com/"},
                                    {"title": "Im Browser", "url": f"{OWN}/browser"}]},
     "android.json": {"web_apps": [{"url": f"{OWN}/start", "hosts": ["login.localhost"]}, {"url": f"{OWN}/browser", "open": "browser"},
-                                  {"url": f"{OWN}/extra", "name": "Nur Tablet"}]},
+                                  {"url": f"{OWN}/extra", "name": "Nur Tablet"}],
+                     # Without an arrangement by the school they are only among all apps.
+                     "home": {"dock": ["com.android.chrome"], "pages": [[f"{OWN}/start", "http://example.com/", f"{OWN}/browser", f"{OWN}/extra"]]}},
 }, os.environ["GUPPY_APK"])
 # The touchscreen of the emulator says that it is for a stylus, too. So Google's keyboard on Android 16 can lay its page
 # "Try out your stylus" over a text field and swallow what is typed. With this setting it does not.
