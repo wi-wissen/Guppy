@@ -376,6 +376,13 @@ const docs: Docs = {
         ] },
         { note: "What lies only on the tablet is lost after a reset. Important things belong on a [network drive](drives), or go to another device with LocalSend." },
         { p: "A teacher tablet is emptied in the same way. It stays a teacher tablet, and its screen lock stays too." },
+        { h: "What was changed in Android itself" },
+        { table: [
+          ["Changed", "After the reset"],
+          ["Brightness, volume, text size, rotation, “Do not disturb”, wallpaper", "as the school has set it again"],
+          ["Dark theme, night light, keyboards and voice typing, magnification and other aids", "Set up with the cable: as before again. Set up with a QR code only: stays as somebody left it"],
+          ["Display size, paired Bluetooth devices", "stays"],
+        ] },
       ],
     },
     "device-setup": {
@@ -402,6 +409,12 @@ const docs: Docs = {
         { p: "Management → “Remove from management”. That deletes the settings and the school's key. Then it is an ordinary tablet." },
         { h: "What pupils cannot do" },
         { p: "Reset the tablet in the settings, add accounts, install or remove apps, change the Wi-Fi or Android's settings. They may change volume, brightness, colour and text size." },
+        { h: "Android’s bar and settings" },
+        { list: [
+          "Everybody uses the bar, the notifications and the quick settings of Android. If somebody switches Wi-Fi or Bluetooth off on a pupil device, Guppy switches it on again.",
+          "Android’s settings stay closed for pupils. If a page of them opens all the same, Guppy leads back to the start screen at once. The page can flash up for a moment.",
+          "**Data protection:** on Android 15 and newer Guppy looks which page is in front while a pupil works. It does so only to close pages of Android’s settings. It keeps nothing of it and tells nobody.",
+        ] },
         { picture: "app/admin-protection", alt: "The page “Protection”: reset, new accounts and USB debugging are locked." },
       ],
     },
