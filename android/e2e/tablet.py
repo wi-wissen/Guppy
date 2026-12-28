@@ -173,6 +173,16 @@ def browsers():
     return found
 
 
+def standard_without(*kept):
+    """What android.json has to "remove" so that only these of the standard list stay. Otherwise a new app of the list comes in
+    the middle of a test, and the tablet resets once more by itself."""
+    models = os.path.join(os.path.dirname(__file__), "../config/src/main/kotlin/io/github/wi_wissen/goldfish/config/Models.kt")
+    with open(models, encoding="utf-8") as f:
+        names = re.findall(r'\("([\w-]+)"\)', re.search(r"enum class StandardApp\b.*?\n}", f.read(), re.S)[0])
+    assert set(kept) <= set(names), names
+    return [name for name in names if name not in kept]
+
+
 def set_up(files, apk, standard=False):
     """The setup over USB with [files], name to content, up to the start screen. A fresh emulator. [standard]: with the apps
     every school gets."""

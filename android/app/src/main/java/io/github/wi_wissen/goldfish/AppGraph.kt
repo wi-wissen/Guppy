@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.app.AlarmManager
+import android.app.Application
+import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -92,6 +94,7 @@ import io.github.wi_wissen.goldfish.reset.FirstReset
 import io.github.wi_wissen.goldfish.reset.MediaList
 import io.github.wi_wissen.goldfish.reset.NewDay
 import io.github.wi_wissen.goldfish.reset.NewDayReceiver
+import io.github.wi_wissen.goldfish.reset.OwnPages
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -499,6 +502,11 @@ class AppGraph(
             mayInstall = { reset.status.first { it is ResetState.Idle } },
         )
     }
+    private val ownPages = OwnPages()
+
+    /** Another app is in front, and somebody can see it. A window of a website counts as one. */
+    internal suspend fun isAppInUse(): Boolean = power.isInteractive && !ownPages.isOneInFront() &&
+        !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
     val nightlyLook = NightlyLook(context, state)
     val firstReset = FirstReset(
         state,
@@ -509,10 +517,9 @@ class AppGraph(
         isUnused = {
             largeAppAtRest()
             reset.status.first { it is ResetState.Idle }
-            val inFront = GuppyAccessibilityService.instance.value?.appInFront()
             // In a kiosk something may have opened by itself, and nobody can say whether a person is at it.
             kiosk.screen.value.kiosk == null && !state.hasOwner && files.session.value == null && server.teacherPass.value == null &&
-                (inFront == null || inFront == context.packageName)
+                !isAppInUse()
         },
         reset = { reset.start() },
     )
@@ -664,6 +671,7 @@ class AppGraph(
 
     fun onProcessStart() {
         if (ownAccount.isHere) return onAccountStart()
+        (context.applicationContext as Application).registerActivityLifecycleCallbacks(ownPages)
         followFront()
         station.appear()
         listenForPower()
