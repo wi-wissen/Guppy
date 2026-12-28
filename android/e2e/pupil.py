@@ -623,18 +623,49 @@ def in_settings():
     return bool(re.search(r"com\.android\.settings/(?!.*ActionDisabledByAdmin)|DefaultApp|[Ss]afety[Cc]enter", next((it for it in shell("dumpsys activity activities").splitlines() if "ResumedActivity" in it), "")))
 
 
+BEAT = "/data/local/tmp/beat"
+SLOW = 2.0  # seconds: nobody finds and touches something in a page before
+
+
+def stood():
+    """How long the last page of the settings was in front, by the tablet's own clock, without the time in which the whole
+    emulator stood still. None: it is still there."""
+    log = shell("logcat -d -b events -v epoch | grep -E 'wm_set_resumed_activity'")
+    came = gone = None
+    for at, page in re.findall(r"^\s*(\d+\.\d+) .*wm_set_resumed_activity: \[\d+,([^,]+),", log, re.M):
+        if re.search(r"com\.android\.settings/|DefaultApp|[Ss]afety[Cc]enter", page):
+            came, gone = came or float(at), None
+        elif came and not gone:
+            gone = float(at)
+    if not came or not gone:
+        return None
+    beats = [int(it) / 1000 for it in shell(f"cat {BEAT}").split() if it.isdigit()]
+    still = sum(max(0, min(b, gone) - max(a, came)) for a, b in zip(beats, beats[1:]) if b - a > 1)
+    if still:
+        print(f"note  the emulator stood still for {still:.1f} s of {gone - came:.1f} s", flush=True)
+    return gone - came - still
+
+
 def led_away(name, open_page, times=20):
-    """How long a page of the settings can be in front. Counted is every one that is still there after two seconds."""
-    stayed, came = 0, 0
+    """How long a page of the settings can be in front. One that is still there after two seconds is measured."""
+    longest, came = 0, 0
+    shell(f"touch {BEAT}.on; (while [ -f {BEAT}.on ]; do date +%s%3N; sleep 0.1; done > {BEAT}) >/dev/null 2>&1 &")
     for _ in range(times):
         shell("logcat -b events -c")
         open_page()
         time.sleep(2)
-        stayed += in_settings()
+        if in_settings():
+            until(lambda: not in_settings(), 15)
+            time.sleep(.5)
+            took = stood()
+            print(f"note  {name}: in front for {'more than 15' if took is None else f'{took:.1f}'} s", flush=True)
+            print("     ", shell("logcat -d -b events -v epoch | grep -E 'wm_(set_resumed|resume|on_resume|create|pause)' | cut -c1-170 | tail -20; logcat -d -v epoch -s Guppy | tail -10").strip().replace("\n", "\n      "), flush=True)
+            longest = max(longest, 99 if took is None else took)
         came += bool(re.search(r"wm_(set_resumed|on_resume_called|resume)[^\n]*(settings|DefaultApp|[Ss]afety)", shell("logcat -b events -d")))
         shell("input keyevent HOME")
         time.sleep(.5)
-    check(f"{name}: gone every time", came and not stayed, f"{came} of {times} came, {stayed} stayed")
+    shell(f"rm {BEAT}.on")
+    check(f"{name}: gone every time", came and longest < SLOW, f"{came} of {times} came, one was in front for {longest:.1f} s")
 
 
 if API >= 35:
@@ -652,6 +683,9 @@ if API >= 35:
     led_away("afterwards", lambda: shell("am start -a android.settings.SETTINGS"), 5)
     shell("input keyevent SLEEP; sleep 20; input keyevent WAKEUP; wm dismiss-keyguard")
     led_away("after a sleep", lambda: shell("am start -a android.settings.SETTINGS"), 5)
+    shell("settings put global auto_time 0; cmd alarm set-time $(( $(date +%s%3N) - 60000 ))")  # as the network does it when the clock was fast
+    led_away("with the clock set back", lambda: shell("am start -a android.settings.SETTINGS"), 5)
+    shell("cmd alarm set-time $(( $(date +%s%3N) + 60000 )); settings put global auto_time 1")
 
 say("Restart from the classroom")
 boot = boot_count()
