@@ -36,11 +36,10 @@ import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.config.Arrangement
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
-import io.github.wi_wissen.goldfish.config.WebAddress
-import io.github.wi_wissen.goldfish.webapp.StartPages
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.config.Problem
+import io.github.wi_wissen.goldfish.config.WebAddress
 import io.github.wi_wissen.goldfish.devicetest.TestItem
 import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.server.Peer
@@ -69,6 +68,7 @@ import io.github.wi_wissen.goldfish.ui.beginning
 import io.github.wi_wissen.goldfish.ui.clockTime
 import io.github.wi_wissen.goldfish.ui.dateAndTime
 import io.github.wi_wissen.goldfish.ui.rememberAction
+import io.github.wi_wissen.goldfish.webapp.StartPages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -308,7 +308,7 @@ class AdminActivity : ComponentActivity() {
         val report = graph.state.resetReport
         val kiosk = settings?.android?.kiosk
         val listed = settings?.android?.apps.orEmpty()
-        val installed = graph.catalog.startApps(listed.map { it.packageName } + kiosk?.packages.orEmpty(), only = false)
+        val installed = graph.catalog.kioskApps(listed.map { it.packageName } + kiosk?.packages.orEmpty(), graph.files.services.isNotEmpty())
         val labels = installed.associate { it.packageName to it.label }
         val pages = settings?.let(StartPages::of).orEmpty().filter { !it.inBrowser }
         // An address can be written in several ways; the one of the start screen counts here.
@@ -338,14 +338,16 @@ class AdminActivity : ComponentActivity() {
             updating = updates.running,
             selfUpdate = updates.results[packageName],
             kioskEnabled = kiosk?.enabled ?: false,
+            kioskIdle = kiosk?.enabled == true && rule.kiosk == null && !graph.switches.pending,
             kioskPackages = (kiosk?.packages.orEmpty() + kioskPages).toSet(),
             kioskChoices = installed.map { KioskChoice(it.packageName, it.label) } +
                 kiosk?.packages.orEmpty().filter { it !in labels }.map { KioskChoice(it, it) } +
-                (pages.map { KioskChoice(it.url, it.name) } + kioskPages.map { KioskChoice(it, WebAddress.host(it) ?: it) }).distinctBy { it.packageName },
+                (pages.map { KioskChoice(it.url, it.name) } + kioskPages.map { KioskChoice(it, getString(R.string.kiosk_no_page, WebAddress.host(it) ?: it)) }).distinctBy { it.packageName },
             kioskUntil = rule.kioskUntil?.let { clockTime(this@AdminActivity, inMs = it - SystemClock.elapsedRealtime()) },
+            kioskFilesGap = graph.fileGuard.gap.value,
             rules = RULES.map { (key, text) -> text to graph.policies.isActive(key) },
             recovery = graph.policies.factoryResetProtection,
-            settingsGaps = if (settings?.device?.role == DeviceRole.TEACHER) listOf("status bar").takeIf { graph.settingsGuard.statusBarRefused } else graph.settingsGaps(),
+            settingsGaps = graph.settingsGaps().takeUnless { settings?.device?.role == DeviceRole.TEACHER },
             unsaved = graph.files.uploads.unsaved.value.count,
             usbOpen = graph.policies.usbOpen,
             lastReset = report?.let { done ->
@@ -369,11 +371,8 @@ class AdminActivity : ComponentActivity() {
     private val actions = object : AdminActions {
         override fun close() = finish()
 
-        override suspend fun saveDevice(room: String, number: String, teacher: Boolean) = save {
-            val problems = graph.editor.setDevice(room, number, teacher)
-            if (problems.isEmpty()) graph.state.resetsAtBoot = !teacher
-            problems
-        }
+        override suspend fun saveDevice(room: String, number: String, teacher: Boolean) =
+            save { graph.editor.setDevice(room, number, teacher) }
 
         override suspend fun saveWifi(ssid: String, password: String?, hidden: Boolean) = save {
             val problems = graph.editor.setWifi(ssid, password, hidden)

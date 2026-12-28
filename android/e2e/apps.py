@@ -275,9 +275,9 @@ def until(condition, seconds):
 
 
 def reconnected():
-    """The app locks USB debugging after the setup and at every start; the test receiver opens it after ten seconds."""
+    """The app locks USB debugging after the setup and at every start; the test build opens it again after some seconds."""
     for _ in range(5):
-        if until(lambda: asked("E2eReceiver", "state").get("finished"), 25):
+        if until(lambda: asked("E2eReceiver", "state").get("usb_opened"), 25):
             adb("root")
             time.sleep(2)
             return True
@@ -383,7 +383,6 @@ def set_up(apps, room="apps", **more):
     answer = shell(f"am broadcast -n {APP}/.setup.FinishReceiver")
     if not check("the setup is accepted", "result=1" in answer, answer):
         return False
-    time.sleep(13)
     return reconnected()
 
 
@@ -467,7 +466,6 @@ def tests():
     offer(following)
     search()
     check("the new version runs", until(lambda: asked("E2eReceiver", "state").get("version") == 2, 180), asked("E2eReceiver", "state"))
-    time.sleep(13)
     if not reconnected():
         return
     state = asked("E2eReceiver", "state")

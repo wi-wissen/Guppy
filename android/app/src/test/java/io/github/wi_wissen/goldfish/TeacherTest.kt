@@ -8,6 +8,7 @@ import io.github.wi_wissen.goldfish.capture.Handover
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.capture.handedOver
 import io.github.wi_wissen.goldfish.classroom.Frame
+import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,40 @@ class TeacherTest {
     private val graph = app.graph
     private val key = File("../../shared/config-fixtures/valid/classroom-test-only-key.json").readText()
 
+    private fun pupilTablet(paired: Boolean) {
+        graph.state.finished = true
+        graph.config.fill(ConfigFile.DEVICE to TEACHER_JSON.replace("teacher", "pupil"), ConfigFile.CLASSROOM to key)
+        if (paired) {
+            val state = """{"version": 1, "address": "10.0.0.2", "fingerprint": "${"ab".repeat(32)}", "name": "server", "token": "example-token"}"""
+            graph.config.putSecret("server-state", state.toByteArray())
+        }
+    }
+
+    @Test
+    fun `without a teacher's rights the classroom is only a way to the sign-in`() {
+        pupilTablet(paired = true)
+        assertTrue(graph.teacher.isOffered)
+        assertFalse(graph.teacher.isAvailable)
+        val page = Robolectric.buildActivity(TeacherActivity::class.java).setup()
+        assertFalse(page.get().isFinishing)
+        assertNull("nothing of the room, and no connection", graph.teacher.classroom.value)
+
+        graph.kiosk.setScreenLocked(true)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("not above the lock page", page.get().isFinishing)
+        page.pause().stop().destroy()
+        val second = Robolectric.buildActivity(TeacherActivity::class.java).setup()
+        assertTrue("nor from behind it", second.get().isFinishing)
+    }
+
+    @Test
+    fun `without a school server nobody is sent to a sign-in that leads nowhere`() {
+        pupilTablet(paired = false)
+        assertFalse(graph.teacher.isOffered)
+        assertTrue(Robolectric.buildActivity(TeacherActivity::class.java).setup().get().isFinishing)
+        assertNull(graph.teacher.classroom.value)
+    }
+
     @Test
     fun `the page of the classroom ends with the permission`() {
         graph.state.finished = true
@@ -57,6 +92,47 @@ class TeacherTest {
         assertNotSame(first, next)
         assertEquals("the page before does not end the room of the next", next, graph.teacher.classroom.value)
         graph.teacher.end()
+    }
+
+    @Suppress("DEPRECATION") // the way Android itself leaves the state of the battery behind
+    private fun power(screenOn: Boolean, plugged: Boolean, action: String) {
+        shadowOf(app.getSystemService(android.os.PowerManager::class.java)).turnScreenOn(screenOn)
+        app.sendStickyBroadcast(android.content.Intent(android.content.Intent.ACTION_BATTERY_CHANGED).putExtra(android.os.BatteryManager.EXTRA_PLUGGED, if (plugged) 1 else 0))
+        app.sendBroadcast(android.content.Intent(action))
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun `an open class ends some time after the screen has gone off, on battery only`() {
+        val teacher = graph.teacher
+        graph.state.finished = true
+        graph.config.fill(ConfigFile.DEVICE to TEACHER_JSON, ConfigFile.CLASSROOM to key)
+        app.device.isScreenLockSet = true
+        power(screenOn = true, plugged = true, android.content.Intent.ACTION_SCREEN_ON)
+        val classroom = checkNotNull(teacher.open())
+        val alarms = shadowOf(app.getSystemService(android.app.AlarmManager::class.java))
+        fun planned() = alarms.scheduledAlarms.count { shadowOf(it.operation).savedIntent.action == TeacherController.REST }
+        fun until(what: String, condition: () -> Boolean) {
+            val end = System.nanoTime() + 10_000_000_000
+            while (!condition()) { assertTrue(what, System.nanoTime() < end); Thread.sleep(20) }
+        }
+        power(screenOn = false, plugged = true, android.content.Intent.ACTION_SCREEN_OFF)
+        assertEquals("on the charger it goes on", 0, planned())
+        power(screenOn = false, plugged = false, android.content.Intent.ACTION_POWER_DISCONNECTED)
+        assertEquals(1, planned())
+        power(screenOn = true, plugged = false, android.content.Intent.ACTION_SCREEN_ON)
+        assertEquals("somebody is back in time", 0, planned())
+        power(screenOn = false, plugged = false, android.content.Intent.ACTION_SCREEN_OFF)
+        assertEquals(1, planned())
+        assertFalse(classroom.isResting)
+        app.sendBroadcast(android.content.Intent(TeacherController.REST).setPackage(app.packageName))
+        shadowOf(Looper.getMainLooper()).idle()
+        until("it rests") { classroom.isResting }
+        assertTrue("the class is still there", teacher.classroom.value === classroom)
+        power(screenOn = true, plugged = false, android.content.Intent.ACTION_SCREEN_ON)
+        until("and is back with the screen") { !classroom.isResting }
+        teacher.end()
+        assertEquals(0, planned())
     }
 
     @Test

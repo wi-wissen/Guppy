@@ -88,7 +88,6 @@ class E2eReceiver : BroadcastReceiver() {
                 graph.config.take(mapOf(ConfigFile.ANDROID to content.toString().toByteArray()), null, null)
                 graph.applySettings()
             }
-            "desktop" -> graph.desktop.choose(intent.getBooleanExtra("on", true)) // an emulator has a keyboard
             "gaps" -> return graph.settingsGaps().toString()
             "label" -> return graph.context.packageManager.let { it.getApplicationInfo(intent.getStringExtra("package")!!, 0).loadLabel(it).toString() }
             "shortcuts" -> return graph.shortcuts.all().map { (app, those) -> "$app=${those.first().label}" }.joinToString(";")
@@ -109,6 +108,10 @@ class E2eReceiver : BroadcastReceiver() {
                 return "ok"
             }
             "repair" -> graph.startRepair() // as if an admin had signed in
+            "lose_home" -> { // as if Android had closed the page that began the lock task mode
+                val tasks = graph.context.getSystemService(ActivityManager::class.java).appTasks
+                return tasks.filter { it.taskInfo?.baseActivity?.className == HomeActivity::class.java.name }.onEach { it.finishAndRemoveTask() }.size.toString()
+            }
             "notices" -> return graph.notices.run { "card=${card.value?.text} list=${list.value.map { it.text }} bound=${NoticeListener.instance.value != null}" }
             "notice" -> { // as a tap on the newest one, or on one of its buttons
                 val notice = graph.notices.list.value.firstOrNull() ?: return "none"
@@ -148,7 +151,7 @@ class E2eReceiver : BroadcastReceiver() {
                 intent.getStringExtra("user")!!,
                 intent.getStringExtra("password")!!.toCharArray(),
             ).let { if (it is SignInAnswer.Refused) graph.context.resources.getResourceEntryName(it.text) else null }
-            "sign_out" -> return if (graph.files.signOut()) null else "busy"
+            "sign_out" -> return if (graph.signOut()) null else "busy"
             "unsaved" -> return graph.files.uploads.unsaved.value.let { "${it.waiting} ${it.failed} ${it.problem} lost=${graph.files.uploads.lost.value}" }
             "look" -> return graph.files.look.value?.let { "${it.account.style} ${it.wallpaper}" }
             "settings" -> graph.context.startActivity(Intent(graph.context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -157,7 +160,7 @@ class E2eReceiver : BroadcastReceiver() {
                 Thread.getAllStackTraces().filterValues { calls -> calls.any { "goldfish" in it.className } }.entries
                     .joinToString(" # ") { (thread, calls) -> "${thread.name} ${thread.state}: " + calls.take(9).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" } }
             "choose_color" -> graph.look.change { it.with(LookColor.Seed(intent.getStringExtra("color")!!.toInt(16))) }
-            "home" -> return graph.config.arranged(Arranged.IN_FORCE)?.toJson() ?: "school"
+            "arranged" -> return graph.config.arranged(Arranged.IN_FORCE)?.toJson() ?: "school"
             // As the arranging page stores it. Without "home": back to the school's.
             "arrange" -> {
                 val home = intent.getStringExtra("home")?.let { json ->
@@ -207,6 +210,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("lock_task", lockTask)
             .put("failed_logins", graph.state.failedLogins)
             .put("locked_page", graph.kiosk.screen.value.held)
+            .put("files_gap", graph.fileGuard.gap.value)
             .put("leads_away", graph.settingsGuard.leadsAway)
             .put("screen_lock", graph.control.isScreenLockSet)
             .put("new_session", graph.newSession.value)
@@ -218,6 +222,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("swiped", E2eFieldActivity.swiped)
             .put("shown_pixel", graph.pupil.service.value?.shown?.value?.frame?.let { "%08x".format(it.pixels[it.pixels.size / 2]) })
             .put("usb", prefs(graph.context).getString("usb_evidence", ""))
+            .put("usb_opened", BuildHooks.usbOpened)
             .toString()
     }
 

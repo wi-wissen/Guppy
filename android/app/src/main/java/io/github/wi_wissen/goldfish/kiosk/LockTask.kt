@@ -36,11 +36,41 @@ fun ComponentActivity.followScreenRule() {
     }
 }
 
+/**
+ * Which page began the lock task mode. Android ends it only for that one. Any other that tries is closed, Android opens
+ * a new start screen in its place, that one tries as well, and so on without end.
+ */
+class Pin {
+    private var owner: Int? = null
+    private var tried: Int? = null
+
+    fun began(task: Int) = synchronized(this) {
+        owner = task
+        tried = null
+    }
+
+    /** After a crash nobody knows the owner. Then one page may try, once. */
+    fun mayEnd(task: Int): Boolean = synchronized(this) {
+        if (owner != null) return owner == task
+        if (tried != null && tried != task) return false
+        tried = task
+        true
+    }
+}
+
 /** Returns whether the mode is as wanted. */
 private fun ComponentActivity.setPinned(pinned: Boolean): Boolean {
     if (pinned == isPinned() || !graph.control.isDeviceOwner) return true
     try {
-        if (pinned) startLockTask() else stopLockTask()
+        if (pinned) {
+            startLockTask()
+            if (isPinned()) graph.pin.began(taskId)
+        } else if (graph.pin.mayEnd(taskId)) {
+            stopLockTask()
+        } else {
+            Log.w("Guppy", "lock task mode belongs to a page that is gone")
+            graph.kiosk.release()
+        }
     } catch (e: RuntimeException) {
         Log.w("Guppy", "lock task not changed to $pinned: ${e.javaClass.simpleName} ${e.message}")
     }
@@ -49,13 +79,18 @@ private fun ComponentActivity.setPinned(pinned: Boolean): Boolean {
 
 /**
  * Whatever begins to hold the pupil works only when the home screen comes to the front, and after a restart somebody
- * may be faster and have an app open. So it is brought there until Android's lock task mode is on.
+ * may be faster and have an app open. So it is brought there until Android's lock task mode is on. The same when a lock
+ * page or a cover ends: the mode does not end by itself while something else is in front.
  */
 suspend fun AppGraph.keepPupilHeld() {
-    kiosk.screen.map { it.pinned }.distinctUntilChanged().collectLatest { pinned ->
-        if (!pinned || !control.isDeviceOwner) return@collectLatest
+    var wasShut = false
+    kiosk.screen.map { it.pinned to it.shut }.distinctUntilChanged().collectLatest { (pinned, shut) ->
+        // The end of a kiosk waits until somebody comes home: Android closes its apps with it.
+        val ends = !pinned && wasShut
+        wasShut = shut
+        if (!pinned && !ends || !control.isDeviceOwner) return@collectLatest
         delay(BESIDE_MS) // usually it is there already, or on its way
-        while (!context.isPinned()) {
+        while (context.isPinned() != pinned && repair.value == AppGraph.Repair.NONE) {
             if (isSetUp()) focusHome()
             delay(AGAIN_MS)
         }

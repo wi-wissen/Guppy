@@ -3,7 +3,6 @@
 <resources>
     <string name="controls_title">Sound and brightness</string>
     <string name="controls_hint">Volume, screen, Wi-Fi and battery</string>
-    <string name="controls_open">%1$s, sound and brightness</string>
     <string name="controls_sound">Sound</string>
     <string name="controls_brightness">Brightness</string>
     <string name="controls_rotation">Auto-rotate</string>
@@ -20,18 +19,5 @@
     <string name="quick_dark">Dark theme</string>
     <string name="quick_battery">Battery %1$s</string>
     <string name="sign_out_title">Sign out?</string>
-    <string name="sign_out_text">Your drives are disconnected. Then you can also reset the device.</string>
-    <string name="panel_notices">Notifications</string>
-    <string name="panel_remove_all">Remove all</string>
-    <string name="panel_no_notices">No notifications</string>
-    <string name="panel_by_teacher">Set by the teacher</string>
-    <string name="panel_webfilter_also">Web filter on as well</string>
-    <string name="panel_internet">Websites and apps cannot reach the internet.</string>
-    <string name="panel_webfilter">Not every website opens.</string>
-    <string name="panel_drives">Network drives cannot be opened at the moment.</string>
-    <string name="panel_localsend">LocalSend neither sends nor receives.</string>
-    <string name="panel_storage">Storage that is plugged in cannot be opened.</string>
-    <string name="panel_media">No files can be transferred over the USB cable.</string>
-    <string name="panel_more">Explain</string>
-    <string name="panel_less">Less</string>
+    <string name="sign_out_text">The device is emptied afterwards. What is only on the device will be gone, also in the apps.</string>
 </resources>

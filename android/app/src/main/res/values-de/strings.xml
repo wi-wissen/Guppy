@@ -64,7 +64,7 @@
     <string name="device_number">Nummer</string>
     <string name="device_name">Gerätename</string>
     <string name="device_teacher">Lehrergerät</string>
-    <string name="device_teacher_hint">Es verlangt eine Bildschirmsperre und wird nicht beim Start geleert.</string>
+    <string name="device_teacher_hint">Es verlangt eine Bildschirmsperre.</string>
     <string name="device_school_key">Schulschlüssel</string>
     <string name="device_school_key_missing">Nicht eingerichtet: keine classroom.json.</string>
     <string name="device_model">Modell</string>
@@ -101,8 +101,11 @@
     <string name="app_no_server">Nicht mit einem Schulserver verbunden</string>
     <string name="app_installed">Installiert</string>
     <string name="app_missing">Nicht installiert</string>
+    <string name="kiosk_not_listed">Diese App ist gerade gesperrt.</string>
+    <string name="kiosk_no_files">Dateien und Bilder sind gerade gesperrt.</string>
+    <string name="kiosk_files_gap">Auf diesem Gerät lässt sich die Datei-App nicht anhalten. Apps im Kiosk kommen vielleicht an Dateien.</string>
     <string name="kiosk_on">Nur bestimmte Apps</string>
-    <string name="kiosk_hint">Schüler:innen können nur die gewählten Apps öffnen. Diese Seite bleibt mit dem Admin-Passwort erreichbar.</string>
+    <string name="kiosk_hint">Schüler:innen können nur die gewählten Apps öffnen. Diese Seite bleibt mit dem Admin-Passwort erreichbar. Ohne „Meine Dateien“ können die Apps keine Dateien öffnen oder speichern.</string>
     <string name="kiosk_choose">Mindestens eine App auswählen.</string>
     <string name="kiosk_temporary">Für eine Stunde</string>
     <string name="kiosk_temporary_hint">Startet jetzt mit den gewählten Apps und endet von selbst oder mit einem Neustart.</string>
@@ -144,7 +147,6 @@
     <string name="test_factory_reset">Zurücksetzen ist in den Einstellungen und im Recovery-Menü gesperrt</string>
     <string name="test_lock_page">Die Sperrseite lässt sich nicht verlassen</string>
     <string name="test_lock_page_show">15 Sekunden zeigen</string>
-    <string name="test_desktop">Desktop-Modus startet am Monitor oder mit Tastatur</string>
     <string name="management_reset">Gerät jetzt zurücksetzen</string>
     <string name="management_reset_hint">Leert Apps und Dateien. Die Konfiguration bleibt.</string>
     <string name="management_settings">Android-Einstellungen</string>
@@ -180,7 +182,8 @@
     <string name="devices">Geräte</string>
     <string name="more">Mehr</string>
     <string name="device_gone">Ausgeschaltet oder nicht im Netz</string>
-    <string name="device_asleep">Bereitschaft</string>
+    <string name="device_asleep">Schläft</string>
+    <string name="not_reached_asleep">Diese Geräte schlafen und haben das nicht bekommen: %1$s</string>
     <string name="device_unreachable">Nicht erreichbar</string>
     <string name="device_connecting">Verbindung wird aufgebaut …</string>
     <string name="picture_off">Bildschirm ist aus</string>
@@ -216,6 +219,7 @@
     <string name="show_start">Bildschirm zeigen</string>
     <string name="show_stop">Zeigen beenden</string>
     <string name="show_refused">Android hat die Bildschirmaufnahme abgelehnt.</string>
+    <string name="show_ended_dark">Der Bildschirm war eine Minute lang aus. Deshalb wird er nicht mehr gezeigt.</string>
     <string name="show_active">Bildschirm wird gezeigt</string>
     <string name="group_signs">Meldungen</string>
     <string name="signs_clear">Alle Meldungen entfernen</string>
@@ -224,14 +228,23 @@
     <string name="wake_all">Alle Geräte einschalten</string>
     <string name="reboot_all">Alle Geräte neu starten</string>
     <string name="reset_all">Alle Geräte zurücksetzen</string>
-    <string name="kiosk_all">Kiosk für alle Geräte …</string>
+    <string name="kiosk_all">Nur bestimmte Apps auf allen Geräten …</string>
     <string name="poweroff_all">Alle Geräte ausschalten</string>
     <string name="wake">Einschalten</string>
     <string name="poweroff">Ausschalten</string>
-    <string name="kiosk_one">Kiosk …</string>
-    <string name="kiosk_end">Kiosk beenden</string>
-    <string name="kiosk_dialog_text">Nur die gewählten Apps lassen sich öffnen, für eine Stunde.</string>
-    <string name="kiosk_dialog_none">Die Geräte bieten keine Apps für den Kiosk an.</string>
+    <string name="kiosk_one">Nur bestimmte Apps …</string>
+    <string name="kiosk_end">Alle Apps wieder erlauben</string>
+    <string name="kiosk_dialog_text">Nur das lässt sich öffnen.</string>
+    <string name="kiosk_dialog_none">Die Geräte bieten dafür keine Apps an.</string>
+    <string name="kiosk_home">Nur Startseite</string>
+    <string name="kiosk_own">Eigene Auswahl</string>
+    <string name="kiosk_duration">Endet nach</string>
+    <string name="kiosk_minutes">%1$d Min.</string>
+    <string name="kiosk_not">Nicht eingeschränkt, nichts davon ist dort: %1$s</string>
+    <string name="kiosk_without_files">Ohne „Meine Dateien“ können die Apps keine Dateien öffnen oder speichern.</string>
+    <string name="gap_files">Apps kommen vielleicht an Dateien, weil sich die Datei-App nicht anhalten lässt</string>
+    <string name="gap_other">der Grund steht auf dem Gerät</string>
+    <string name="event_incomplete">%1$s: nicht vollständig gesperrt, %2$s</string>
     <string name="ask_reboot">%1$s neu starten?</string>
     <string name="ask_reset">%1$s zurücksetzen?</string>
     <string name="ask_poweroff">%1$s ausschalten?</string>
@@ -241,6 +254,7 @@
     <string name="event_restarted">Gerät %1$s wurde neu gestartet</string>
     <string name="event_sign">Platz %1$s: %2$s</string>
     <string name="event_reapplied">%1$s: wieder gesperrt</string>
+    <string name="event_restricted">%1$s: Apps wieder eingeschränkt</string>
     <string name="event_evaded">%1$s: Firefox lief ohne den Webfilter und wurde geschlossen</string>
     <string name="webfilter_set">Webfilter einstellen</string>
     <string name="webfilter_block">Seiten sperren</string>
@@ -269,15 +283,15 @@
     <string name="files_signed_in">Angemeldet als %1$s</string>
     <string name="files_sign_out">Abmelden</string>
     <string name="files_signing_out">Dateien werden noch gespeichert …</string>
+    <string name="files_other_person">Auf dem Gerät ist noch etwas von einer anderen Person. Es wird jetzt geleert. Melde dich danach noch einmal an.</string>
     <string name="files_not_out">Nicht abgemeldet</string>
     <string name="files_not_out_text">Dateien werden noch übertragen. „Trotzdem trennen“ verliert ungespeicherte Änderungen.</string>
     <string name="files_force">Trotzdem trennen</string>
-    <string name="files_out">Abgemeldet</string>
-    <string name="files_out_text">Auch das Gerät zurücksetzen? Dann bleibt nichts von dir darauf.</string>
-    <string name="files_out_keep">Nicht zurücksetzen</string>
     <string name="files_drive">Netzlaufwerk</string>
     <string name="files_empty">Dieser Ordner ist leer.</string>
     <string name="files_folder_up">Nach oben</string>
+    <string name="files_tablet">Dateien auf diesem Gerät</string>
+    <string name="files_search_part">Nicht alles wurde durchsucht. Öffne einen Ordner und suche dort, oder tippe mehr vom Namen.</string>
     <string name="files_new_folder">Neuer Ordner</string>
     <string name="files_new_folder_name">Name des Ordners</string>
     <string name="files_create">Anlegen</string>
@@ -289,6 +303,10 @@
     <string name="files_not_saved">Nicht auf dem Netzlaufwerk gespeichert</string>
     <string name="files_lost">Guppy wurde neu gestartet, bevor alles auf dem Laufwerk war. Bitte die letzte Datei prüfen.</string>
     <string name="files_again">Erneut versuchen</string>
+    <string name="files_cut_off">Du bist nicht mehr angemeldet.</string>
+    <string name="files_cut_off_text">Melde dich wieder an, dann ist alles noch da. Bist du jemand anderes, wird das Gerät zuerst geleert.</string>
+    <string name="files_cut_off_again">Wieder anmelden</string>
+    <string name="files_cut_off_empty">Gerät leeren</string>
     <string name="files_lost_before">Dateien der letzten Sitzung konnten nicht gespeichert werden.</string>
     <string name="files_lost_ok">Verstanden</string>
     <string name="files_not_out_failed">Einige Dateien sind nicht auf dem Netzlaufwerk. „Trotzdem trennen“ verwirft sie.</string>
@@ -318,10 +336,7 @@
     <string name="drive_bad_name">Diesen Namen kann das Netzlaufwerk nicht speichern.</string>
     <string name="drive_closed">Abgemeldet. Bitte noch einmal anmelden.</string>
     <string name="drive_other">Das Netzlaufwerk hat das abgelehnt.</string>
-    <string name="desktop_open">Desktop</string>
-    <string name="desktop_leave">Normale Ansicht</string>
-    <string name="desktop_menu">Startmenü</string>
-    <string name="desktop_search">Apps suchen</string>
+    <string name="start_search">Apps suchen</string>
     <string name="section_server">Server</string>
     <string name="server_none">Nicht verbunden</string>
     <string name="server_none_hint">Ein Schulserver ist freiwillig. Mit server.json verbindet sich das Gerät von selbst.</string>
@@ -349,6 +364,9 @@
     <string name="signed_in_without_drives">Angemeldet, der Klassenraum lässt sich öffnen. Die Laufwerke gehen nicht: %1$s</string>
     <string name="without_drives">Angemeldet, der Klassenraum lässt sich öffnen. Laufwerke sind nicht verbunden.</string>
     <string name="without_drives_go_on">Ohne Laufwerke weiter</string>
+    <string name="teacher_sign_in">Als Lehrkraft anmelden</string>
+    <string name="teacher_sign_in_text">Den Klassenraum öffnen nur Lehrkräfte.</string>
+    <string name="teacher_sign_in_other">Angemeldet ist %1$s. Den Klassenraum öffnen nur Lehrkräfte. Bitte zuerst in „Meine Dateien“ abmelden.</string>
     <string name="new_password_title">Neues Passwort</string>
     <string name="new_password_text">Das war dein erstes Passwort. Wähle jetzt ein eigenes.</string>
     <string name="new_password_repeat">Wiederholen</string>
@@ -367,9 +385,12 @@
     <string name="right_allow">Erlauben</string>
     <string name="file_error">Die Änderung wurde nicht gespeichert: %1$s</string>
     <string name="test_files">Zugriff auf alle Dateien</string>
+    <string name="test_drives">Laufwerke aus „Meine Dateien“ öffnen sich in</string>
     <string name="control_off">Fernsteuerung aus</string>
 
     <!-- Websites in eigenen Fenstern -->
+    <string name="kiosk_idle">Nichts davon lässt sich auf diesem Gerät öffnen, deshalb gilt es im Moment nicht.</string>
+    <string name="kiosk_no_page">%1$s – keine Website der Schule, öffnet sich nicht</string>
     <string name="web_again">Erneut versuchen</string>
     <string name="web_not_part">%1$s gehört nicht zu %2$s.</string>
     <string name="web_no_page">Dieser Link führt zu einer anderen App und öffnet sich hier nicht.</string>
@@ -383,6 +404,7 @@
     <string name="web_foreign_text">Die Website führt zu einer Adresse, die in diesem Fenster nicht erlaubt ist.</string>
     <string name="web_dangerous">Android warnt vor dieser Seite, deshalb öffnet sie sich nicht.</string>
     <string name="web_no_camera">Kamera und Mikrofon funktionieren hier nicht.</string>
+    <string name="web_no_files">Dateien sind gerade gesperrt.</string>
     <string name="web_sign_in">Anmelden</string>
     <string name="web_sign_in_text">%1$s fragt nach Benutzername und Passwort.</string>
     <string name="web_downloading">Datei wird geladen …</string>

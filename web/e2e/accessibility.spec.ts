@@ -34,6 +34,11 @@ const states: { name: string; path: string; act?: (page: Page) => Promise<unknow
     await setUp(page);
     await expect(page.getByTestId("failure")).toBeVisible();
   } },
+  { name: "installer, rights to add", path: "de/install/?demo&delay=5", act: async (page) => {
+    await page.locator("select").selectOption("rights");
+    await page.getByTestId("connect").click();
+    await expect(page.getByTestId("rights")).toBeVisible();
+  } },
   { name: "installer, done", path: "install/?demo&delay=5", act: async (page) => {
     await setUp(page);
     await expect(page.getByTestId("done")).toBeVisible({ timeout: 15_000 });
@@ -43,6 +48,11 @@ const states: { name: string; path: string; act?: (page: Page) => Promise<unknow
     await page.getByTestId("files").setInputFiles([APPS]);
     await page.getByTestId("suggest").click();
     await expect(page.getByTestId("proposal")).toBeVisible();
+  } },
+  { name: "start screen, the arrangement of a tablet", path: "de/start-screen/", act: async (page) => {
+    await page.getByTestId("files").setInputFiles([APPS]);
+    await page.getByTestId("take-file").setInputFiles([json("guppy-startseite.json", { version: 1, home: { pages: [["org.krita", "com.android.camera2"]], all_apps: false } })]);
+    await expect(page.getByTestId("strangers")).toBeVisible();
   } },
   { name: "start screen, a folder and a set open", path: "de/start-screen/", act: async (page) => {
     await page.getByTestId("files").setInputFiles([APPS]);

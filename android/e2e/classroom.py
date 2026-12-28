@@ -320,12 +320,6 @@ def monitor():
     if not check("a monitor is there", until(displays), shell("dumpsys display | grep DisplayInfo")):
         return
     number = max(displays(), key=int)
-    if '"allowed":true' in shell(f"am broadcast -n {APP}/.E2eDesktopReceiver --es do state"):
-        # On a busy computer it comes only after five seconds, and would then lie above the app opened below.
-        def desktop_page():
-            return any(re.search(rf"mDisplayId={number}\b", window) and "DesktopActivity" in window.splitlines()[0]
-                       for window in re.split(r"(?m)^  Window #", shell("dumpsys window windows"))[1:])
-        check("taskbar and start menu come first", until(desktop_page, 40), overlays())
     time.sleep(3)
     # Chrome's welcome and its questions lie over a darkened screen. The emulator lets a file switch them off.
     shell("echo '_ --disable-fre --no-first-run' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line;"
@@ -455,8 +449,12 @@ def crash_while_blocked():
         adb("kill-server")
         until(again, 60)
     adb("forward", "tcp:47100", "tcp:47100")
-    time.sleep(12)  # it closes USB debugging, and the test opens it again
-    until(again, 60)
+
+    def opened():
+        """It closes USB debugging when it starts, and the test build opens it again."""
+        return again() and bool(re.search(r'"usb_opened":[1-9]', shell(f"am broadcast -n {APP}/.E2eReceiver --es do state")))
+
+    until(opened, 60)
     adb("root")
     time.sleep(3)
     adb("wait-for-device")

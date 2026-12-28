@@ -2,10 +2,12 @@ package io.github.wi_wissen.goldfish.webapp
 
 import android.annotation.SuppressLint
 import android.app.ActivityManager
+import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.IntentFilter
 import android.content.RestrictionsManager
 import android.graphics.Bitmap
@@ -264,6 +266,7 @@ class WebAppActivity : ComponentActivity() {
 
     private fun add(view: WebView) {
         views += view
+        closeMenus()
         frame.addView(view, if (view in empty) 0 else -1, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         readTopOnly()
     }
@@ -346,11 +349,18 @@ class WebAppActivity : ComponentActivity() {
     private fun tellMissing(text: Int) {
         val page = top?.url?.takeIf { rules.page(it) == Verdict.OPEN } ?: url
         val browser = Intent(Intent.ACTION_VIEW, Uri.parse(page)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val inKiosk = getSystemService(ActivityManager::class.java).lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
         val possible = !inKiosk && rules.page(page) == Verdict.OPEN && browser.resolveActivity(packageManager) != null
         tell(getString(text), if (possible) getString(R.string.web_in_browser) else null) {
             runCatching { startActivity(browser) }.onFailure { tell(getString(R.string.start_app_failed)) }
         }
+    }
+
+    private val inKiosk get() = getSystemService(ActivityManager::class.java).lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
+
+    /** Selected text could be sent to other apps, or searched for in the browser. Some of them would open in this very window. */
+    private fun closeMenus() = views.forEach { view ->
+        view.settings.disabledActionModeMenuItems =
+            if (inKiosk) WebSettings.MENU_ITEM_SHARE or WebSettings.MENU_ITEM_WEB_SEARCH or WebSettings.MENU_ITEM_PROCESS_TEXT else WebSettings.MENU_ITEM_NONE
     }
 
     private fun tell(text: String, action: String? = null, onAction: () -> Unit = {}) {
@@ -533,6 +543,12 @@ class WebAppActivity : ComponentActivity() {
                 .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
             // Endings such as ".pdf" have no type here. Then every file can be chosen; the page checks it anyway.
             if (types.size > 1 && types.size == params.acceptTypes.orEmpty().flatMap { it.split(',') }.size) open.putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
+            if (isOutOfUse(open)) {
+                files = null
+                filePathCallback.onReceiveValue(null) // as if nothing was chosen: the page can ask again
+                tell(getString(R.string.web_no_files))
+                return true
+            }
             try {
                 chooser.launch(open)
             } catch (_: ActivityNotFoundException) {
@@ -581,14 +597,28 @@ class WebAppActivity : ComponentActivity() {
             } catch (_: IOException) {
                 return@launch tell(getString(R.string.web_download_failed))
             }
-            tell(getString(R.string.web_downloaded, done.name), done.uri?.let { getString(R.string.web_open) }) { done.uri?.let(::openFile) }
+            val file = done.uri?.takeIf(::opens)
+            tell(getString(R.string.web_downloaded, done.name), file?.let { getString(R.string.web_open) }) { file?.let(::openFile) }
         }
     }
 
+    /**
+     * While pupils have only certain apps and "Meine Dateien" is none of them, Android's file app is suspended. This
+     * process sees no more of that rule. Android itself would show its own page about a suspended app.
+     */
+    private fun isOutOfUse(intent: Intent): Boolean =
+        packageManager.resolveActivity(intent, 0)?.activityInfo?.applicationInfo?.let { it.flags and ApplicationInfo.FLAG_SUSPENDED != 0 } ?: false
+
+    private fun view(file: Uri) = Intent(Intent.ACTION_VIEW).setDataAndType(file, contentResolver.getType(file))
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /** In the kiosk only an app that belongs to it, and Android's question which one never does. */
+    private fun opens(file: Uri): Boolean = !inKiosk || view(file).resolveActivity(packageManager)
+        ?.let { getSystemService(DevicePolicyManager::class.java).isLockTaskPermitted(it.packageName) } ?: false
+
     private fun openFile(file: Uri) {
-        val view = Intent(Intent.ACTION_VIEW).setDataAndType(file, contentResolver.getType(file)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
-            startActivity(view)
+            startActivity(view(file))
         } catch (_: ActivityNotFoundException) {
             tell(getString(R.string.files_no_app))
         } catch (_: SecurityException) {
@@ -601,6 +631,11 @@ class WebAppActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         views.forEach(WebView::onResume)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        closeMenus()
     }
 
     override fun onStop() {

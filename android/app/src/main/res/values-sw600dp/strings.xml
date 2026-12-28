@@ -24,18 +24,15 @@
     <string name="management_reboot_hint">Restarts the tablet now.</string>
     <string name="management_remove_hint">Lifts every protection and deletes the configuration, the school key too. Afterwards this is an ordinary tablet.</string>
     <string name="management_remove_ask">Remove this tablet from management?</string>
-    <string name="files_out_text">Reset the tablet as well? Then nothing of you is left on it.</string>
     <string name="files_none">No network drives are set up on this tablet.</string>
-    <string name="desktop_leave">Tablet view</string>
     <string name="server_none_hint">A school server is optional. With server.json the tablet connects by itself.</string>
     <string name="server_not_paired">The school server no longer knows this tablet. Connect it again.</string>
     <string name="server_bad_settings">The settings of the school server are not valid. The tablet keeps its own.</string>
-    <string name="sign_out_text">Your drives are disconnected. Then you can also reset the tablet.</string>
+    <string name="sign_out_text">The tablet is emptied afterwards. What is only on the tablet will be gone, also in the apps.</string>
     <string name="look_lasts_guest">Lasts until the next reset of the tablet.</string>
     <string name="qr_title">Set up tablet</string>
     <string name="qr_code_text">Enter the setup code and the number of this tablet. The code is on the page that shows the QR code.</string>
     <string name="qr_name_title">This tablet is called %1$s</string>
-    <string name="settings_desktop_text">With a keyboard, a mouse or a monitor the tablet works like a small computer. The start menu leads back to the tablet view.</string>
     <string name="settings_reset">Delete everything on this tablet</string>
     <string name="settings_about">About this tablet</string>
     <string name="switch_remote_control_text">The teacher can watch and help on the tablet. The tablet always shows when someone is watching.</string>
@@ -43,4 +40,11 @@
     <string name="start_notices_missing">Notifications do not arrive on this tablet.</string>
     <string name="web_offline_text">Is the tablet online? Then the website may be down at the moment.</string>
     <string name="web_certificate_text">The website cannot prove who it is, so it does not open. Please tell the person who looks after the tablets.</string>
+    <string name="kiosk_files_gap">On this tablet the file app cannot be stopped. Apps in the kiosk may still reach files.</string>
+    <string name="files_tablet">Files on this tablet</string>
+    <string name="files_other_person">Something of another person is still on the tablet. It is emptied now. Please sign in again afterwards.</string>
+    <string name="files_cut_off_text">Sign in again and everything is still there. If you are somebody else, the tablet is emptied first.</string>
+    <string name="files_cut_off_empty">Empty the tablet</string>
+    <string name="projector_refused">This tablet does not open the choice from here. It is usually in Android’s quick settings, on Samsung under “Smart View”.</string>
+    <string name="projector_ends_text">Android cannot send to the projector and to the tablets of the class at the same time. The connection to %1$s ends.</string>
 </resources>

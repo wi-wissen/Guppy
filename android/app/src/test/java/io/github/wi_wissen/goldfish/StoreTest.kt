@@ -92,7 +92,7 @@ class StoreTest {
         assertFalse("five in the dock", store.arrange(Arranged.IN_FORCE, HomeLayout(List(5) { "a.b$it" })))
         assertEquals(own, home())
 
-        store.take(mapOf(ConfigFile.ANDROID to android(""", "home": { "all_apps": true, "dock": ["a.b"] }, "desktop_mode": false""").toByteArray()), null, null)
+        store.take(mapOf(ConfigFile.ANDROID to android(""", "home": { "all_apps": true, "dock": ["a.b"] }""").toByteArray()), null, null)
         assertEquals("the same start screen, written differently", own, home())
         store.take(mapOf(ConfigFile.ANDROID to android(""", "home": {"dock": ["c.d"]}""").toByteArray()), null, null)
         assertEquals(listOf("c.d"), home()!!.dock)
