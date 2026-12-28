@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import vue from "@vitejs/plugin-vue";
 import type { Plugin } from "vite";
+import { imagetools } from "vite-imagetools";
 import { defineConfig } from "vitest/config";
 import de from "./src/docs/de.ts";
 import en from "./src/docs/en.ts";
@@ -70,7 +71,7 @@ export default defineConfig({
   base: "./",
   // A few pages, no router: an address that does not exist is a 404, as on GitHub Pages.
   appType: "mpa",
-  plugins: [vue(), tailwindcss(), contentSecurityPolicy],
+  plugins: [vue(), tailwindcss(), imagetools(), contentSecurityPolicy],
   build: {
     target: "es2024",
     // Small pictures would become data: addresses, which the policy does not allow.
