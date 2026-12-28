@@ -34,13 +34,10 @@ A finding of 27 December 2026. Built since, **but never tried with a projector**
 
 ## Can this tablet do it?
 
-There is no public question for it. Together these three come close, and the button appears only if all hold:
+There is no public question for it, and the maintainer wants it on as many tablets as possible. So the tile is there wherever **a page to open exists** (`resolveActivity` finds one that is open to apps), on
+every maker's tablet. Whether that page finds projectors with Miracast, with Google Cast (Pixel) or both, only the page itself shows. Where there is none, the tile is missing and "Device setup" says why.
 
-- `PackageManager.FEATURE_WIFI_DIRECT`: Miracast needs Wi-Fi Direct.
-- Android's own setting `config_enableWifiDisplay`, which an app can read as a resource of the system **[C]**; or, on Samsung, the app `com.samsung.android.smartmirroring` is there and enabled. Whether Samsung also sets Android's value is unknown **[?]**.
-- A page to open exists: `resolveActivity` finds one.
-
-What is left is a wrong "yes". So the button's page says what to do if no projector appears, and the device test gets a line that a person confirms.
+Two signs were tried as a condition first and dropped, because each would hide tablets that can do it: `FEATURE_WIFI_DIRECT` (Google Cast needs none) and Android's value `config_enableWifiDisplay` (whether Samsung sets it is unknown **[?]**).
 
 ## Which page
 
@@ -63,7 +60,7 @@ Asked for because the tile comes down over every app and teachers share their ta
 
 | Rule | Teacher's tablet | Pupil's tablet |
 | --- | --- | --- |
-| Settings closed (`SettingsGuard`) | open **[G]** | Android's page is closed; up to Android 14 the whole settings app is suspended **[G]** |
+| Settings closed (`SettingsGuard`) | open **[G]** | closed but for this one page, while a teacher is signed in **[G]** |
 | `DISALLOW_CONFIG_WIFI`, `DISALLOW_CHANGE_WIFI_STATE` | not set **[G]** | set. Whether a maker's mirroring asks for them: **[?]** |
 | Quick settings | open | closed with #52 (open pull request). **Until then the tile "Cast" is a way for pupils** where the tablet has it **[?]** |
 | Lock task (kiosk, lock page) | not in ordinary use | the page would have to be on the list, for Android's page the whole settings app: not acceptable |
@@ -162,10 +159,15 @@ The emulator has no Wi-Fi Direct. With one Samsung tablet and one projector, abo
 - The classroom page leaves no picture in the recent apps, from Android 13 on.
 - Pupils: `DISALLOW_WIFI_DIRECT` from Android 13 on, lifted while a teacher is signed in there and set again at every start.
 
-Where Android's settings are closed, the tile is there only if the tablet has Samsung's page, which is an app of its own. For the others the guard of the
-settings has to open that one page (`SettingsGuard`, track A); not built.
+- Where Android's settings are closed, only this page of them opens (`projector/OnePage.kt`), **and only while a teacher is signed in** (`graph.rights.teacher`). With a pupil or nobody signed in there is no tile, and Guppy opens the
+  page in no other way. The restrictions stay in force. Guppy's accessibility service leads back from every other page, also from one reached from this page.
+- **Without that service**, decided by the maintainer on 2026-12-28: Android 11 to 14 can open the settings only as a whole, so for these minutes all of them are open to the teacher, except what the restrictions close (Wi-Fi, apps, accounts,
+  reset and more). From Android 15 on they are open without the service anyway.
+- It closes when the picture is there, after five minutes at the latest, when the start screen comes, when the screen goes off, at the sign-out, with every lock, with a reset and a restart; with the service also when another app comes. If Guppy
+  dies meanwhile, an alarm starts it again within about 20 seconds, and its start closes the settings.
+- A tablet set up as a teachers' tablet has Android's settings open, as before.
+- Samsung's page is an app of its own and comes first where it is there. Pages of other makers beside Android's are not named: no reliable source for them was found. A maker's app that answers to `ACTION_CAST_SETTINGS` opens as well.
 
 ## Next steps
 
-1. One page of the closed settings (track A).
-2. The hour with a real tablet. Before that nothing about it in the README or on the website.
+1. The hour with a real tablet: also whether the page opens and stays on each maker's tablet, what its window is called there, and whether it closes when the picture comes. Before that nothing about it in the README or on the website.

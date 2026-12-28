@@ -32,6 +32,9 @@ The next time that file is loaded at the top. The files in it are those of Goldf
 `netdrives.json`, `desktop.json`, `server.json`), plus `android.json` for the tablets ([rules](android/config/API.md#androidjson)); files of
 a Goldfish stick can be loaded as well. The installer has a [demo](https://guppy.wi7.net/install/?demo) that needs no tablet.
 
+The [documentation](https://guppy.wi7.net/docs/) explains every step and setting with pictures, in German and English. Most topics can be edited
+on their page, each file on its own. Its texts lie in `web/src/docs`.
+
 ["Arrange the start screen"](https://guppy.wi7.net/start-screen/) on the same site sorts apps and bookmarks into dock, pages and folders, by dragging or by
 keyboard, and makes the app sets for lessons. The result is an `android.json` for the cable, the QR code or the school
 server. A start screen of 40 apps adds about 220 bytes to the QR code. If the code gets too fine with it (over 1500

@@ -26,6 +26,7 @@ class SetupProvider : ContentProvider() {
         enforceShell()
         val graph = requireContext().graph
         if (graph.state.finished) throw FileNotFoundException("the setup is finished")
+        graph.station.touched()
         val name = uri.pathSegments.singleOrNull() ?: throw FileNotFoundException("unknown name")
         return when (mode) {
             "r" -> {
@@ -68,6 +69,7 @@ class SetupProvider : ContentProvider() {
             } catch (e: Exception) {
                 Log.w("Guppy", "setup file not stored: ${e.javaClass.simpleName}")
             } finally {
+                requireContext().graph.station.touched() // the name may be there now
                 writes.arriveAndDeregister()
             }
         }
@@ -77,7 +79,17 @@ class SetupProvider : ContentProvider() {
     override fun query(uri: Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?) = null
     override fun getType(uri: Uri): String? = null
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
-    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<String>?) = 0
+    /** `content delete --uri …/files`: nothing of an earlier try stays. */
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<String>?): Int {
+        enforceShell()
+        val graph = requireContext().graph
+        if (graph.state.finished || uri.pathSegments.singleOrNull() != "files") return 0
+        awaitWrites()
+        graph.setupStore.clear()
+        graph.station.touched()
+        return 1
+    }
+
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<String>?) = 0
 
     companion object {

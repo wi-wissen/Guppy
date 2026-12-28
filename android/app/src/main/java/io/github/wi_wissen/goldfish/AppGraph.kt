@@ -47,6 +47,8 @@ import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.capture.Monitors
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
+import io.github.wi_wissen.goldfish.classroom.ClassroomNetwork
+import io.github.wi_wissen.goldfish.classroom.Overlays
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.config.AndroidConfig
@@ -71,6 +73,8 @@ import io.github.wi_wissen.goldfish.reset.NewDayReceiver
 import io.github.wi_wissen.goldfish.look.LookController
 import io.github.wi_wissen.goldfish.look.ReadingAids
 import io.github.wi_wissen.goldfish.network.SchoolSockets
+import io.github.wi_wissen.goldfish.projector.OnePage
+import io.github.wi_wissen.goldfish.projector.PageReceiver
 import io.github.wi_wissen.goldfish.projector.Projector
 import io.github.wi_wissen.goldfish.reset.MediaList
 import io.github.wi_wissen.goldfish.reset.ResetController
@@ -83,6 +87,7 @@ import io.github.wi_wissen.goldfish.server.ServerController
 import io.github.wi_wissen.goldfish.setup.FinishReceiver
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.setup.GuidedSwitches
+import io.github.wi_wissen.goldfish.setup.Station
 import io.github.wi_wissen.goldfish.setup.SetupFinisher
 import io.github.wi_wissen.goldfish.setup.SetupProvider
 import io.github.wi_wissen.goldfish.setup.SetupRights
@@ -107,10 +112,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -126,6 +135,8 @@ class AppGraph(
     val control: DeviceControl = AndroidDeviceControl(context),
     private val box: SecretBox = AesGcmBox.androidKeystore("guppy"),
     drives: DriveFactory? = null,
+    /** 0: any free one, so that tests do not wait for each other. */
+    val classroomPort: Int = ClassroomNetwork.PORT,
 ) {
     val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
@@ -138,7 +149,7 @@ class AppGraph(
     val editor = ConfigEditor(config)
     val setupStore = SetupStore(File(context.filesDir, "setup"), box)
     private val qrStore = SetupStore(File(context.filesDir, "setup-qr"), box)
-    val finisher = SetupFinisher(setupStore, config, state, ::rights)
+    val finisher = SetupFinisher(setupStore, config, state, ::rights, showsName = { state.station })
     val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
     val policies = PolicyManager(control, state, box, context.packageName, ::bootCount) { rights.teacher.value }
     val catalog = AppCatalog(context, ::fileAppBehind)
@@ -180,7 +191,43 @@ class AppGraph(
         }
     }
 
-    /** The switch, not the service behind it: that may be away for a moment, and nobody should be asked again then. */
+    /** What only a person can switch on and is not on. */
+    fun missingSwitches(): List<GuidedSwitch> = GuidedSwitch.entries.filterNot(::isOn)
+
+    /** It was on and is lost. Whoever never switched it on is not reminded. */
+    fun isLost(switch: GuidedSwitch): Boolean = switch.id in state.switchesSeen && !isOn(switch)
+
+    private fun rememberSwitches() {
+        val on = GuidedSwitch.entries.filter(::isOn).map { it.id }
+        if (!state.switchesSeen.containsAll(on)) state.switchesSeen += on
+    }
+
+    private val listens = AtomicBoolean(false)
+
+    /** Many tablets are scanned first and plugged in much later. */
+    fun listenForPower() {
+        if (!station.isWaiting || listens.getAndSet(true)) return
+        context.registerReceiver(
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = station.open()
+            },
+            IntentFilter(Intent.ACTION_POWER_CONNECTED),
+        )
+    }
+
+    val station = Station(scope, control, setupStore, state, ::bootCount, SystemClock::elapsedRealtime)
+    private val naming = MutableStateFlow(state.nameToShow)
+
+    /** After a setup the home screen shows how this tablet is called, until somebody has seen it. */
+    val nameToShow: StateFlow<Boolean> = naming.asStateFlow()
+
+    fun nameSeen() {
+        state.nameToShow = false
+        naming.value = false
+        applyKiosk()
+    }
+
+    /** The switch, not the service behind it: that may be away for a moment. */
     private fun isOn(switch: GuidedSwitch) = when (switch) {
         GuidedSwitch.REMOTE_CONTROL -> control.isAccessibilityEnabled()
         GuidedSwitch.NOTIFICATIONS -> NoticeListener.isAccessGranted(context)
@@ -198,10 +245,10 @@ class AppGraph(
         return GuidedSwitch.entries.filterNot(::isOn)
     }
 
-    /** A kiosk would close Android's pages, on which a switch is still missing. */
+    /** A kiosk would close Android's pages, on which a switch is still missing, and open its only app above the name of the tablet. */
     @Synchronized
     private fun applyKiosk() {
-        kiosk.setPermanent(config.settings()?.android?.kiosk.takeUnless { switches.pending })
+        kiosk.setPermanent(config.settings()?.android?.kiosk.takeUnless { switches.pending || state.nameToShow })
     }
 
     val permissionPages = PermissionPages.of(context)
@@ -237,6 +284,12 @@ class AppGraph(
 
     @Volatile
     var adminInFront = false
+
+    /** The start screen is in front: what an admin or the choice of a projector has opened closes again. */
+    suspend fun closeSettings() {
+        projectorPage.onHome()
+        settingsGuard.close()
+    }
 
     /** Somebody may lay the tablet aside while the settings are open. Until then the start screen closes them. */
     @Synchronized
@@ -339,6 +392,7 @@ class AppGraph(
         prepare = {
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome() // covers everything, then there is time for the last files
+            projectorPage.end()
             projector.disconnect() // or the next person is on it; the files may take half a minute
             files.leave()
             forgetBefore()
@@ -420,11 +474,27 @@ class AppGraph(
 
     val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
+    val overlays = Overlays(context, this)
     private val monitors = Monitors(context, this)
-    val projector = Projector(
+    val projectorPage: OnePage = OnePage(
+        scope, settingsGuard, catalog::settingsPackage,
+        isTeacher = { rights.teacher.value },
+        projector = flow { emitAll(projector.connected) },
+        showHome = ::showHome,
+        memory = object : OnePage.Memory {
+            override var isOpen by state::pageOpen
+
+            override fun wakeIn(ms: Long?) {
+                val alarm = PendingIntent.getBroadcast(context, 0, Intent(context, PageReceiver::class.java), PendingIntent.FLAG_IMMUTABLE)
+                if (ms == null) alarms.cancel(alarm) else alarms.setExactly(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + ms, alarm)
+            }
+        },
+        clock = SystemClock::elapsedRealtime,
+    )
+    val projector: Projector = Projector(
         context, scope, monitors.isConnected,
         mayOffer = { rights.teacher.value && !kiosk.screen.value.pinned },
-        closed = { if (settingsGuard.isClosed) catalog.settingsPackage() else null },
+        pages = projectorPage,
     )
 
     /** For everything that goes to a computer of the school. */
@@ -439,6 +509,8 @@ class AppGraph(
     private val started = AtomicBoolean(false)
 
     fun onProcessStart() {
+        station.appear()
+        listenForPower()
         // The cover and the lock page must not be left, so both change what Android allows.
         scope.launch {
             reset.status.map { it !is ResetState.Idle }.distinctUntilChanged().collect(kiosk::setCovered)
@@ -457,6 +529,7 @@ class AppGraph(
         context.registerReceiver(
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
+                    if (intent.action == Intent.ACTION_SCREEN_OFF) projectorPage.leave() // laid aside
                     if (intent.action != Intent.ACTION_SCREEN_ON) return onDayMayHaveChanged()
                     onTaken()
                     scope.launch { keepWifiOn() }
@@ -469,14 +542,19 @@ class AppGraph(
             },
         )
         waitForMidnight()
-        scope.launch { GuppyAccessibilityService.instance.collect { switches.check() } }
-        scope.launch { NoticeListener.instance.collect { switches.check() } }
+        scope.launch { GuppyAccessibilityService.instance.collect { switches.check(); rememberSwitches() } }
+        scope.launch { NoticeListener.instance.collect { switches.check(); rememberSwitches() } }
         onUnlocked()
         monitors.start()
+        overlays.start()
         projector.start()
+        scope.launch { kiosk.screen.map { it.pinned }.distinctUntilChanged().collect { if (it) projectorPage.leave() } }
         scope.launch { // the first value also puts right what a crash left
             rights.teacher.collect { teacher ->
-                if (!teacher) projector.disconnect() // the next person must not be on it
+                if (!teacher) {
+                    projectorPage.leave()
+                    projector.disconnect() // the next person must not be on it
+                }
                 if (state.finished) config.settings()?.let { policies.applyProjector(it.device.role) }
             }
         }
@@ -541,11 +619,16 @@ class AppGraph(
      */
     private fun waitForMidnight() {
         val alarm = PendingIntent.getBroadcast(context, 0, Intent(context, NewDayReceiver::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val alarms = context.getSystemService(AlarmManager::class.java)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
-            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, newDay.next(), alarm)
+        alarms.setExactly(AlarmManager.RTC_WAKEUP, newDay.next(), alarm)
+    }
+
+    private val alarms: AlarmManager get() = context.getSystemService(AlarmManager::class.java)
+
+    private fun AlarmManager.setExactly(type: Int, at: Long, alarm: PendingIntent) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || canScheduleExactAlarms()) {
+            setExactAndAllowWhileIdle(type, at, alarm)
         } else {
-            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, newDay.next(), alarm)
+            setAndAllowWhileIdle(type, at, alarm)
         }
     }
 
@@ -559,6 +642,10 @@ class AppGraph(
         if (!started.compareAndSet(false, true)) return
         keepWatch()
         scope.launch {
+            if (state.pageOpen) { // this app died meanwhile
+                settingsGuard.close()
+                projectorPage.recover()
+            }
             blocks.restore()
             launch { merge(blocks.active, kiosk.screen.map { it.kiosk }.distinctUntilChanged()).drop(1).collect { schoolHome.apply() } }
             val afterSetup = state.policiesPending
@@ -600,6 +687,7 @@ class AppGraph(
     fun applySettings() {
         val settings = config.settings() ?: return
         policies.apply(settings)
+        overlays.refresh()
         BuildHooks.onUsbLocked(this)
         rights.refresh()
         settingsGuard.close() // or open them, for example after the change to a teacher tablet
@@ -667,11 +755,14 @@ class AppGraph(
         if (!started.getAndSet(true)) keepWatch()
         setSetupOpen(false)
         switches.check()
+        station.end()
+        naming.value = state.nameToShow
         qrStore.clear() // of a setup with a QR code that was broken off
         scope.launch {
             val settings = config.settings() ?: return@launch
             policies.apply(settings, lockUsb = false) // from here on this app is the home screen
             firstReset.begin()
+            overlays.refresh()
             showHome()
             appSettings.apply()
             applyKiosk()
@@ -698,7 +789,7 @@ class AppGraph(
      * to all files the configuration is not taken over. What a person has to switch on follows on the home screen.
      */
     fun qrSetup(sealed: String): QrSetupFlow {
-        val finisher = SetupFinisher(qrStore, config, state, { rights().copy(projectMedia = true, secureSettings = true) })
+        val finisher = SetupFinisher(qrStore, config, state, { rights().copy(projectMedia = true, secureSettings = true) }, showsName = { true })
         return QrSetupFlow(sealed, qrStore, finisher, QrTablet(), ::afterQrSetup)
     }
 
@@ -733,6 +824,8 @@ class AppGraph(
         firstReset.begin()
         setSetupOpen(false)
         switches.check()
+        station.end()
+        naming.value = state.nameToShow
         applySettings()
     }
 
@@ -762,6 +855,8 @@ class AppGraph(
         state.clear()
         nightlyLook.forget()
         switches.check()
+        station.end()
+        naming.value = false
         server.forget()
         look.forgetAll()
         setSetupOpen(true)
@@ -843,7 +938,10 @@ class AppGraph(
      * goes, the app from before comes back.
      */
     fun setScreenLocked(locked: Boolean) {
-        if (locked) projector.disconnect()
+        if (locked) {
+            projectorPage.end()
+            projector.disconnect()
+        }
         if (locked) rememberApp()
         kiosk.setScreenLocked(locked)
         if (locked) showHome()
