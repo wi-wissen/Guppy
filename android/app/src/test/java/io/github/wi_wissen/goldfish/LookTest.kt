@@ -163,7 +163,7 @@ class LookTest {
     @Test
     fun `the pictures are there and every one gives a colour`() {
         val files = app.assets.list("wallpapers")!!.filter { it.endsWith(".webp") }.toSet()
-        assertEquals((Wallpapers.IDS + Wallpapers.OWN.map { "$it-dark" } - Wallpapers.TONES - "${Wallpapers.TONES}-dark").map { "$it.webp" }.toSet(), files)
+        assertEquals((Wallpapers.IDS + Wallpapers.OWN.map { "$it-dark" } - Wallpapers.TONES - "${Wallpapers.TONES}-dark" - "${Wallpapers.DEFAULT}-dark").map { "$it.webp" }.toSet(), files)
         val pictures = Pictures(app)
         val seeds = Wallpapers.IDS.map { pictures.seed(Picture.Collection(it)) }
         assertTrue(seeds.none { it == null })
