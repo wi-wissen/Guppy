@@ -64,10 +64,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { test: pupil.py, api: 36, try: 1 }
-          - { test: pupil.py, api: 36, try: 2 }
-          - { test: pupil.py, api: 36, try: 3 }
-          - { test: pupil.py, api: 30, try: 1 }
+          - { test: toon.py, api: 36, try: 1 }
     env:
       GUPPY_API: ${{ matrix.api }}
       TURN: ${{ matrix.try }}
@@ -107,7 +104,7 @@ jobs:
           script: ./android/e2e/${{ matrix.test }}
       - name: Pictures into the log
         if: always()
-        run: for f in e2e-out/app-*.webp; do [ -f "$f" ] && echo "WEBP $(basename "$f") $(base64 -w0 "$f")"; done; true
+        run: python3 -c "import glob;from PIL import Image;[Image.open(p).convert('RGB').resize((1280,800)).save(p[:-3]+'webp',quality=60) for p in glob.glob('e2e-out/app-toon*.png')]"; for f in e2e-out/app-*.webp; do [ -f "$f" ] && echo "WEBP $(basename "$f") $(base64 -w0 "$f")"; done; true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
