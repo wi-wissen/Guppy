@@ -105,7 +105,7 @@ export default defineComponent({
       <section class="card flex flex-wrap items-center gap-4" :aria-label="$t.layout.save">
         <button type="button" class="btn-filled" :disabled="!ready" data-testid="save" @click="save"><AppIcon name="download" />{{ $t.layout.save }}</button>
         <p class="grow basis-60 text-on-surface-variant">{{ $t.layout.saveHint }}
-          <a class="link" href="../install/">{{ $t.common.install }}</a> · <a class="link" href="../qr/">{{ $t.qr.title }}</a></p>
+          <a class="link" href="../install/">{{ $t.common.install }}</a></p>
       </section>
     </div>
   </main>

@@ -152,6 +152,27 @@ def build_app(folder, package, manifest, source):
     return apk
 
 
+def applied():
+    """After new settings: they lock USB debugging again, and the test build opens it after some seconds."""
+    def open_again():
+        return (state().get("usb_opened") or 0) > 0
+    for _ in range(4):
+        if until(open_again, 25):
+            return root()
+        adb("kill-server")  # it keeps the dead connection
+    give_up("the emulator answers again", adb("devices"))
+
+
+def browsers():
+    """The apps that open a website. Right after the boot Android can still name none, so an empty answer is asked again:
+    a test that goes on with it finds no browser anywhere, whatever happens."""
+    began, found = time.monotonic(), set()
+    until(lambda: found.update(re.findall(r"^\s*([\w.]+)/", shell(
+        "cmd package query-activities --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d https://example.org"), re.M)) or found, 90)
+    print(f"note  browsers: {' '.join(sorted(found)) or 'none'}, after {time.monotonic() - began:.0f} s", flush=True)
+    return found
+
+
 def set_up(files, apk):
     """The setup over USB with [files], name to content, up to the start screen. A fresh emulator."""
     adb("wait-for-device")

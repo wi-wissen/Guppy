@@ -43,6 +43,8 @@ public data class DeviceConfig(
     val role: DeviceRole = DeviceRole.PUPIL,
     /** "stable", "testing", a version of Goldfish OS, or null. */
     val updates: String? = null,
+    /** "login": "screen", the device asks at every start who signs in. */
+    val loginScreen: Boolean = false,
 ) : ConfigModel {
     override val file: ConfigFile get() = ConfigFile.DEVICE
 
@@ -151,6 +153,8 @@ public data class AndroidConfig(
     val webApps: List<WebApp> = emptyList(),
     /** Null: Guppy arranges the start screen itself. */
     val home: HomeLayout? = null,
+    /** App icons as drawings in the colour of the theme, as long as nobody chooses otherwise on the tablet. */
+    val themedIcons: Boolean = false,
     /** What a teacher can limit the tablets to. */
     val appSets: List<AppSet> = emptyList(),
     /** The file has the key "apps", perhaps with an empty list. Without it the standard list of Guppy holds. */

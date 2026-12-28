@@ -106,7 +106,7 @@ class SettingsActivity : ComponentActivity() {
     private val actions by lazy { SettingsActions(
         close = ::finish,
         files = { startActivity(Intent(this, FilesActivity::class.java)) },
-        signOut = { leaving.value = leaving.value ?: Leaving.ASKED },
+        signOut = { if (graph.ownAccount.isHere) graph.ownAccount.leave() else leaving.value = leaving.value ?: Leaving.ASKED },
         reset = {
             graph.reset.start()
             finish()
@@ -118,13 +118,15 @@ class SettingsActivity : ComponentActivity() {
     @Composable
     private fun state(): SettingsState {
         val session by graph.files.session.collectAsStateWithLifecycle()
+        val account by graph.ownAccount.name.collectAsStateWithLifecycle()
         val pass by graph.server.teacherPass.collectAsStateWithLifecycle()
         val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
         val unsaved by graph.files.uploads.unsaved.collectAsStateWithLifecycle()
         val device = remember { graph.config.settings()?.device }
         return SettingsState(
             files = graph.files.services.isNotEmpty(),
-            user = session?.user ?: pass?.user,
+            user = account ?: session?.user ?: pass?.user,
+            account = graph.ownAccount.isHere,
             deviceName = device?.name.orEmpty(),
             room = device?.room.orEmpty(),
             model = "${Build.MANUFACTURER} ${Build.MODEL}",
@@ -150,6 +152,7 @@ class SettingsActivity : ComponentActivity() {
         val lasts = when {
             open != null && open.drives.any { it.personal && it.problem == null } -> R.string.look_lasts_person
             open != null -> R.string.look_lasts_session
+            graph.ownAccount.isHere -> R.string.look_lasts_account
             else -> R.string.look_lasts_guest
         }
         val pictures = graph.look.pictures

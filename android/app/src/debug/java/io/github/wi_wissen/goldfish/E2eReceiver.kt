@@ -83,7 +83,7 @@ class E2eReceiver : BroadcastReceiver() {
             "home" -> { // a folder with this app and nothing else, or without an app the start screen as before
                 val app = intent.getStringExtra("package")
                 val folder = JSONObject().put("folder", "E2E").put("items", JSONArray(listOf(app)))
-                val content = JSONObject().put("version", 1).put("kiosk", JSONObject().put("enabled", false).put("packages", JSONArray(listOfNotNull(app))))
+                val content = JSONObject().put("version", 1).put("apps", JSONArray()).put("kiosk", JSONObject().put("enabled", false).put("packages", JSONArray(listOfNotNull(app))))
                 if (app != null) content.put("home", JSONObject().put("pages", JSONArray(listOf(JSONArray(listOf(folder))))).put("all_apps", false))
                 graph.config.take(mapOf(ConfigFile.ANDROID to content.toString().toByteArray()), null, null)
                 graph.applySettings()
@@ -107,6 +107,21 @@ class E2eReceiver : BroadcastReceiver() {
                 }
                 return "ok"
             }
+            "account_add" -> return graph.accounts.add(intent.getStringExtra("name")!!, intent.getStringExtra("password")!!)?.name ?: "added"
+            "account_enter" -> return graph.enter(graph.accounts.list.value.first { it.name == intent.getStringExtra("name") }).toString()
+            "account_shared" -> graph.accounts.chooseShared()
+            "account_remove" -> return graph.accounts.remove(graph.accounts.list.value.first { it.name == intent.getStringExtra("name") }).toString()
+            "account_leave" -> graph.ownAccount.leave()
+            "accounts" -> return JSONObject()
+                .put("names", JSONArray(graph.accounts.list.value.map { it.name }))
+                .put("choosing", graph.accounts.choosing.value)
+                .put("away", graph.accounts.away.value)
+                .put("here", graph.ownAccount.isHere)
+                .put("name", graph.ownAccount.name.value)
+                .put("rules", JSONArray((PolicyManager.ALL + PolicyManager.PUPIL + io.github.wi_wissen.goldfish.admin.SettingsGuard.rules()).filter(graph.policies::isActive)))
+                .put("apps", JSONArray(graph.catalog.startApps(emptyList(), only = false).map { it.packageName }))
+                .put("finished", graph.state.finished)
+                .toString()
             "repair" -> graph.startRepair() // as if an admin had signed in
             "lose_home" -> { // as if Android had closed the page that began the lock task mode
                 val tasks = graph.context.getSystemService(ActivityManager::class.java).appTasks

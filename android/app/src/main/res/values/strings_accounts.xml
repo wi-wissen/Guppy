@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Further users of the tablet beside the shared account. -->
+    <string name="section_users">Users</string>
+    <string name="accounts_hint">Further accounts are for people who want to keep files on this device, for example a teacher. Each has its own password, keeps its apps and files, and has none of the restrictions of the shared account. The classroom does not see it.</string>
+    <string name="accounts_shared">School</string>
+    <string name="accounts_shared_hint">Shared account without a password, emptied after every use</string>
+    <string name="accounts_own_hint">Own account with a password</string>
+    <string name="accounts_new">New user</string>
+    <string name="accounts_name">Name</string>
+    <string name="accounts_password">Password</string>
+    <string name="accounts_again">Repeat password</string>
+    <string name="accounts_password_hint">At least 4 characters. Nobody can read it later: whoever forgets it loses what is in the account.</string>
+    <string name="accounts_differ">The two passwords are not the same.</string>
+    <string name="accounts_taken">This name is taken.</string>
+    <string name="accounts_add">Add</string>
+    <string name="accounts_adding">Adding …</string>
+    <string name="accounts_added">Added. The device now asks who signs in.</string>
+    <string name="accounts_remove_ask">Remove \"%s\"?</string>
+    <string name="accounts_remove_text">Everything in this account is deleted. This cannot be undone.</string>
+    <string name="accounts_removed">Removed.</string>
+    <string name="accounts_not_removed">Android has not removed the account. Restart the device and try again.</string>
+    <string name="accounts_too_many">This device allows no further user. Its maker decides that.</string>
+    <string name="accounts_no_space">There is not enough free storage for a further user.</string>
+    <string name="accounts_password_refused">Android has not accepted this password. The account was not added.</string>
+    <string name="accounts_refused">Android has refused a further user.</string>
+    <string name="accounts_choose">Who is signing in?</string>
+    <string name="accounts_not_open">Android has not opened the account. Try again.</string>
+    <string name="look_lasts_account">Stays in your account on this device.</string>
+</resources>

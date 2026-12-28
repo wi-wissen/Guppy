@@ -180,6 +180,9 @@ public class PupilService(
     /** A page is open that nobody may see or control from afar. */
     private var secluded = false
 
+    /** Another account of the tablet is in front, which no teacher sees or controls. */
+    private var absent = false
+
     /** The pictures of the time shortly after may still show that page; the newest of them counts at the end. */
     private var secludedEnd: ScheduledFuture<*>? = null
     private var held: Frame? = null
@@ -269,7 +272,7 @@ public class PupilService(
     public fun offerFrame(frame: Frame) {
         val open = synchronized(lock) {
             if (demand == CaptureDemand.NONE || dark) return
-            if (secluded || secludedEnd != null) {
+            if (hidden()) {
                 held = frame
                 if (newest.let { it != null && it.width == frame.width && it.height == frame.height }) return
                 null
@@ -302,9 +305,25 @@ public class PupilService(
         change { true }
     }
 
+    /**
+     * Another account of the tablet is in front, or no longer: teachers get no picture and their input is refused, as at a
+     * computer on which nobody uses the shared account ([PictureState.NONE]). Call it before that account comes.
+     */
+    public fun setAbsent(on: Boolean) {
+        val size = synchronized(lock) {
+            if (absent == on) return
+            absent = on
+            newest?.takeIf { on }
+        }
+        if (on) releaseKeys()
+        size?.let { offerNeutral(it.width, it.height) }
+        change { true }
+        if (!on) showAgain()
+    }
+
     private fun showAgain() {
         val frame = synchronized(lock) {
-            if (secluded) return
+            if (secluded || absent) return
             secludedEnd = null
             held.also { held = null }
         }
@@ -421,7 +440,7 @@ public class PupilService(
     }
 
     private fun stateMessage(): Message = synchronized(lock) {
-        val header = linkedMapOf<String, Any?>("type" to "state", "locked" to locked, "picture" to (if (hidden()) PictureState.PRIVATE else picture).id)
+        val header = linkedMapOf<String, Any?>("type" to "state", "locked" to locked, "picture" to (if (absent) PictureState.NONE else if (hidden()) PictureState.PRIVATE else picture).id)
         for (block in Block.entries) header[block.id] = block in blocks
         header += listOf(
             "webfilter_closed" to 0, "sign" to (sign?.id ?: ""), "user" to user,
@@ -440,7 +459,7 @@ public class PupilService(
     /** No input reaches the tablet: locked, filled by the teacher's screen, or the device setup is open. Under the lock. */
     private fun closed() = locked || showing == ShowMode.FULLSCREEN || hidden()
 
-    private fun hidden() = secluded || secludedEnd != null
+    private fun hidden() = secluded || secludedEnd != null || absent
 
     /** Returns whether that is new. */
     private fun lockTo(on: Boolean): Boolean {
