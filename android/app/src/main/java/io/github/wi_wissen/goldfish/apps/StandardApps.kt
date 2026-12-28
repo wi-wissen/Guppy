@@ -147,7 +147,7 @@ object StandardApps {
             source = AppSource.GitHubRelease("bearcraft-studios/tooncraft", "tooncraft-{version}-android-$ARM"),
         ),
         StandardApp.PAINTING to StandardAppFacts(
-            "io.github.artcraftandroid.procraft", BEARCRAFT, source = AppSource.GitHubRelease("bearcraft-studios/procraft", "procraft-{version}-android-$ARM"), large = true,
+            "io.github.artcraftandroid.procraft", BEARCRAFT, source = AppSource.GitHubRelease("bearcraft-studios/procraft", "procraft-{version}-android-$ARM"), large = true, // 330 MB
         ),
         // Only for 64 bits.
         StandardApp.VIDEO_STUDIO to StandardAppFacts(

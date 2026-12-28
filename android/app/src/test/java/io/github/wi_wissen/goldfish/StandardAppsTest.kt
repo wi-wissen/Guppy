@@ -53,7 +53,7 @@ class StandardAppsTest {
     }
 
     @Test
-    fun `the large ones come last, the studios as releases of GitHub`() {
+    fun `the large ones come later, the studios as releases of GitHub`() {
         val (animation, painting, video, music) = StandardApps.resolve(AndroidConfig()).apps.takeLast(4)
         assertEquals("dev.daijro.honeydew", music.packageName)
         assertEquals(setOf(painting.packageName, music.packageName), StandardApps.large)

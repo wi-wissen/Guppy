@@ -294,7 +294,7 @@ const en = {
       camera: ["Camera", "Photos and videos"], gallery: ["Gallery", "Look at and crop pictures"], calculator: ["Calculator", "For quick sums"],
       clock: ["Clock", "Alarm, timer and stopwatch"], calendar: ["Calendar", "Dates on the tablet"], music: ["Music", "Play music and audio files"],
       localsend: ["LocalSend", "Send files to devices nearby"],
-      animation: ["ToonCraft", "Draw animated films frame by frame"], painting: ["ProCraft", "Paint and draw with layers"],
+      animation: ["ToonCraft", "Draw animated films frame by frame"], painting: ["ProCraft", "Paint and draw with layers, 330 MB"],
       "video-studio": ["CapCraft", "Cut videos"], "music-studio": ["Honeydew", "Make your own music, 800 MB"],
     } as Record<string, [name: string, use: string]>,
     whole: "The loaded file brings its own list. The standard apps are left out.",

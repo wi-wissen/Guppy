@@ -25,8 +25,8 @@ import wave
 from tablet import APP, adb, check, end, find, hook, nodes, on_top, reset_done, said, say, set_up, shell, shot, state, until
 
 BRAVE, MUSIC = "com.brave.browser", "org.fossify.musicplayer"
-LARGE = "dev.daijro.honeydew"     # 800 MB, comes after the others
-LATER = {LARGE, "io.github.artcraftandroid.procraft"}      # with 330 MB the other one that nothing waits for
+LARGE = "dev.daijro.honeydew"
+LATER = {LARGE, "io.github.artcraftandroid.procraft"}      # 800 and 330 MB, they come after the others
 STUDIOS = (LARGE, *(f"io.github.artcraftandroid.{name}" for name in ("tooncraft", "procraft", "capcraft")))
 SOURCE = pathlib.Path(__file__).resolve().parents[1] / "app/src/main/java/io/github/wi_wissen/goldfish/apps/StandardApps.kt"
 # Name of the app: what came with the tablet for the same. It stays beside ours.
