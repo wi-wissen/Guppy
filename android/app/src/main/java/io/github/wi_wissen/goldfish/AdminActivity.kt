@@ -33,7 +33,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.config.Arrangement
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
@@ -42,7 +41,6 @@ import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.config.Problem
 import io.github.wi_wissen.goldfish.config.WebAddress
 import io.github.wi_wissen.goldfish.devicetest.TestItem
-import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.server.Peer
 import io.github.wi_wissen.goldfish.server.ServerException
 import io.github.wi_wissen.goldfish.server.text
@@ -377,8 +375,10 @@ class AdminActivity : ComponentActivity() {
             missing = buildList {
                 val rights = graph.rights()
                 if (!rights.allFiles) add(MissingRight.FILES)
-                if (GuppyAccessibilityService.instance.value == null) add(MissingRight.INPUT)
-                if (!NoticeListener.isAccessGranted(this@AdminActivity)) add(MissingRight.NOTICES)
+                // The switches as everywhere else: the service behind one may be away for a moment.
+                val off = graph.missingSwitches()
+                if (GuidedSwitch.REMOTE_CONTROL in off) add(MissingRight.INPUT)
+                if (GuidedSwitch.NOTIFICATIONS in off) add(MissingRight.NOTICES)
                 if (!rights.projectMedia) add(MissingRight.CAPTURE)
                 if (!graph.control.canSetNight) add(MissingRight.DARK)
             },

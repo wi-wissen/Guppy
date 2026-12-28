@@ -103,6 +103,9 @@ fresh
 
 say "A QR code without settings: the tablet waits for the cable"
 sh_ am broadcast -n $APP/.E2eQrReceiver >/dev/null
+# Android's assistant ends later than that: the home key counts once Guppy is the start screen.
+is_home() { sh_ cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | grep -q "^$APP/"; }
+until_ 40 is_home
 sh_ input keyevent HOME
 waits() { on_top HomeActivity && shows "Connect this tablet to the computer"; }
 if until_ 40 waits; then ok "Guppy is the start screen and waits"; else bad "Guppy is the start screen and waits" "$(top)"; on_screen; fi
