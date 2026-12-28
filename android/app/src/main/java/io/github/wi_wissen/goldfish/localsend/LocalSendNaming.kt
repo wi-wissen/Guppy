@@ -7,6 +7,7 @@ import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import androidx.core.view.doOnPreDraw
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.bar.overlayView
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
@@ -71,7 +72,8 @@ class LocalSendNaming(private val service: GuppyAccessibilityService, private va
             owner.end()
             return { }
         }
-        graph.overlays.overlay.value?.noteToFront()
+        // Not before the cover is drawn: until then the note stands where it was, and a new window is empty for a moment.
+        view.doOnPreDraw { view.post { if (view.isAttachedToWindow) graph.overlays.overlay.value?.noteToFront() } }
         return {
             owner.end()
             runCatching { manager.removeView(view) }
