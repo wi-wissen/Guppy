@@ -83,21 +83,18 @@ def finger(x, y):
 
 
 def in_list(name):
-    """Where "All apps" has it."""
+    """Where "All apps" has it. It opens with the search, so the name is typed there."""
     shell("input keyevent HOME")
     time.sleep(2)
-    entry = find("All apps")
+    entry = until(lambda: find("All apps"), 10) and find("All apps")
     if not entry:
         return []
     shell(f"input tap {entry.x} {entry.y}")
-    time.sleep(2)
-    for _ in range(6):
-        found = [it for it in nodes() if name in it.words and height // 8 < it.y < height - height // 12]
-        if found:
-            return found
-        shell(f"input swipe {width // 2} {height * 3 // 4} {width // 2} {height // 3} 400")
-        time.sleep(1.5)
-    return []
+    time.sleep(3)
+    shell("input text '" + name.replace(" ", "%s") + "'")
+    time.sleep(3)
+    found = sorted((it for it in nodes() if name in it.words), key=lambda it: it.y)
+    return found[1:] if len(found) > 1 else found       # the field itself is the uppermost
 
 
 def icons(name):
@@ -189,7 +186,7 @@ if check("Android knows the song", row[-1]):
     shell("am start -a android.intent.action.VIEW -t vnd.android.document/root -d content://com.android.externalstorage.documents/root/primary")
     for name in ("Music", "song.wav"):
         time.sleep(3)
-        place = find(name)
+        place = until(lambda: find(name), 15) and find(name)
         if check(f'"{name}" is in the file app', place, said()):
             finger(place.x, place.y)
     check("a song from the folder Music plays", until(lambda: re.search(r"state=PLAYING|state=3\b|PlaybackState \{state=3", shell("dumpsys media_session")) and on_top(MUSIC), 30),
