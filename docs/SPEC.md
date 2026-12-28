@@ -95,6 +95,7 @@ In der „Geräte-Einrichtung“ lässt sich der Startbildschirm eines Tablets a
 
 - `android.json` nennt jede App mit Paketname, Quelle und Signatur (SHA-256 des Zertifikats).
 - Quellen sind F-Droid, eine feste Adresse des Herstellers oder der Schulserver.
+- Apps von F-Droid lassen sich auf der Website suchen, nach Name und Zweck, deutsch und englisch. Kennung und Signatur trägt die Suche selbst ein. Dazu liegt eine kleine Liste neben den Seiten, die der Bau der Website aus dem signierten Index von F-Droid macht, bei jeder Veröffentlichung und einmal in der Woche.
 - Installation und Updates laufen still. Eine APK mit anderer Signatur wird abgelehnt.
 - Eine APK für andere Prozessoren wird abgelehnt.
 - `settings` gibt einer App die Einstellungen vor, die sie sich zentral vorgeben lässt.
