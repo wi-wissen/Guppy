@@ -81,6 +81,33 @@ class SignInState(
     val locked: Boolean = false,
 )
 
+/**
+ * "Klassenraum" for somebody without a teacher's rights: says who may open it and leads to the sign-in. [user]: who is
+ * signed in and is no teacher. An admin finds the device setup here, which asks for its password.
+ */
+@Composable
+fun TeacherSignInScreen(user: String?, onSignIn: () -> Unit, onAdmin: () -> Unit, onClose: () -> Unit) {
+    Surface(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        ) {
+            Image(painterResource(R.drawable.mark), null, Modifier.size(88.dp))
+            Text(stringResource(R.string.classroom), style = MaterialTheme.typography.headlineMedium)
+            Text(
+                if (user == null) stringResource(R.string.teacher_sign_in_text) else stringResource(R.string.teacher_sign_in_other, user),
+                Modifier.widthIn(max = 420.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Button(onSignIn) { Text(stringResource(if (user == null) R.string.teacher_sign_in else R.string.files_title)) }
+            TextButton(onAdmin) { Text(stringResource(R.string.admin_title)) }
+            TextButton(onClose) { Text(stringResource(R.string.close)) }
+        }
+    }
+}
+
 /** A teacher whose drives do not answer. The classroom is open, so signing out must stay possible. */
 @Composable
 fun WithoutDrivesScreen(user: String, problem: String?, onClose: () -> Unit, onTablet: (() -> Unit)? = null, onSignOut: () -> Unit) {

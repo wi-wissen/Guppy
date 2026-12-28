@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wi_wissen.goldfish.admin.AppSettings
 import io.github.wi_wissen.goldfish.admin.StandardAppRules
+import io.github.wi_wissen.goldfish.admin.named
 import io.github.wi_wissen.goldfish.apps.StandardApps
 import io.github.wi_wissen.goldfish.config.AndroidApp
 import io.github.wi_wissen.goldfish.config.AndroidConfig
@@ -94,6 +95,7 @@ class StandardAppsTest {
             all.copy(appSets = listOf(AppSet("Mathe", listOf(CALCULATOR)))),
         )) {
             android = named
+            assertTrue("also a browser, see AppGraph.browserRules", CALCULATOR in named.named)
             rules.apply()
             assertEquals(setOf(PHOTOS, CLOCK), device.hidden)
             android = all

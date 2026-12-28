@@ -113,7 +113,7 @@ complete = until(lambda: updates().get("running") is False and set(STANDARD) <= 
 now = updates()
 check("the tablet has loaded every app of the standard list", complete, (sorted(set(STANDARD) - there()), now, shell("logcat -d -s Guppy:* | tail -30")))
 print(f"note  after {time.monotonic() - begun:.0f} s: {now.get('results')}")
-check("and no other", set(now.get("results", {})) == set(STANDARD), now)
+check("and no other", set(now.get("results", {})) - {APP} == set(STANDARD), now)
 check("each of them without a fault", set(now.get("results", {}).values()) <= {"UPDATED", "CURRENT"}, now)
 twins = {twin for those in STANDARD.values() for twin in those}
 check("the apps of the tablet for the same are hidden", until(lambda: not twins & there(), 60), sorted(twins & there()))

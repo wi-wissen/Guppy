@@ -54,4 +54,6 @@
     <string name="start_all_apps">All apps</string>
     <string name="start_nothing_found">Nothing found</string>
     <string name="start_who_where">%1$s · %2$s</string>
+    <string name="look_aids_last">Lasts until somebody signs out or resets.</string>
+    <string name="look_aids_refused">Android does not allow this change.</string>
 </resources>

@@ -8,6 +8,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** Every app the school names, wherever it is. Websites are among them. */
+val AndroidConfig.named: Set<String>
+    get() = buildSet {
+        apps.forEach { add(it.packageName) }
+        addAll(kiosk.packages)
+        addAll(home?.items.orEmpty())
+        appSets.forEach { addAll(it.items) }
+    }
+
 /**
  * Makes the standard apps ready for use: they have their rights and open their files without a question, and the app that
  * came with the tablet for the same is hidden as long as ours is there. Pupils and teachers see the same.
@@ -24,14 +33,7 @@ class StandardAppRules(
     /** [kiosk]: the list in force, null if there is none. */
     class Rules(val pupil: Boolean, val android: AndroidConfig, val kiosk: Set<String>?) {
         /** Whatever the school or a teacher names stays, wherever it is named. */
-        val named: Set<String>
-            get() = buildSet {
-                android.apps.forEach { add(it.packageName) }
-                addAll(android.kiosk.packages)
-                addAll(android.home?.items.orEmpty())
-                android.appSets.forEach { addAll(it.items) }
-                addAll(kiosk.orEmpty())
-            }
+        val named: Set<String> get() = android.named + kiosk.orEmpty()
     }
 
     private val single = Mutex()

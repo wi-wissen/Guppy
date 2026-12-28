@@ -5,7 +5,7 @@
 #   GUPPY_API                  API level of the emulator (default: asked from it)
 #   GUPPY_OUT                  directory for screenshots and logs (default: e2e-out)
 #   GUPPY_PART                 only one of the two parts that CI runs side by side, each on a tablet of its own:
-#                              "rules" (what a pupil can and cannot do, resets, desktop mode, a new day, update) or "lessons"
+#                              "rules" (what a pupil can and cannot do, resets, a monitor, a new day, update) or "lessons"
 #                              (real restarts, "Meine Dateien", the classroom, a monitor). Without it everything, one after the other.
 #   GUPPY_ONLY=internet-block  after the setup only the long measurement of internet_block.py, GUPPY_ROUNDS rounds
 #
@@ -228,6 +228,7 @@ wifi_is_connected() { sh_ cmd wifi status | grep -q 'is connected to.*AndroidWif
 check "and the tablet is connected to it" until_ 60 wifi_is_connected
 has "every rule was accepted" "$(field "$s" policy_failures)" '^\[\]$'
 has "no calls and text messages from a pupil's device" "$(sh_ dumpsys user)" "no_outgoing_calls"
+[ "$API" -lt 33 ] || has "no Wi-Fi Direct from a pupil's device" "$(sh_ dumpsys user)" "no_wifi_direct"
 has "only the opened USB rule is missing" "$(field "$s" missing_rules)" "^\['no_debugging_features'\]$"
 hasnot "the status is closed" "$(status)" '"protocol"'
 has "the finish is closed" "$(finish)" 'result=0'
@@ -300,14 +301,34 @@ for page in SETTINGS WIFI_SETTINGS ACCESSIBILITY_SETTINGS DATE_SETTINGS APPLICAT
 done
 # These pages belong to the app for permissions.
 no_page() { ! top | grep -q permissioncontroller; }
-for action in android.intent.action.SAFETY_CENTER android.intent.action.MANAGE_PERMISSIONS android.settings.MANAGE_DEFAULT_APPS_SETTINGS android.intent.action.REVIEW_PERMISSION_USAGE android.intent.action.MANAGE_UNUSED_APPS; do
+for action in android.intent.action.SAFETY_CENTER android.intent.action.MANAGE_PERMISSIONS android.settings.MANAGE_DEFAULT_APPS_SETTINGS android.settings.HOME_SETTINGS android.intent.action.REVIEW_PERMISSION_USAGE android.intent.action.MANAGE_UNUSED_APPS; do
     answer=$(sh_ am start -W -a $action)
     if grep -qE 'unable to resolve|Error' <<<"$answer"; then echo "note  ${action##*.}: not on this version"; continue; fi
     sleep 2; check "${action##*.} leads nowhere" until_ 10 no_page
     sleep 2; check "and stays closed" no_page
     sh_ input keyevent HOME; sleep 1
 done
-# The same app asks for permissions, and that must go on.
+# And these to other parts of Android.
+no_other() { ! top | grep -qE 'android\.gms|storagemanager'; }
+for action in com.google.android.gms.autofill.ACTION_SETTINGS com.android.settings.action.EXTRA_SETTINGS android.os.storage.action.MANAGE_STORAGE; do
+    answer=$(sh_ am start -W -a $action)
+    if grep -qE 'unable to resolve|Error' <<<"$answer"; then echo "note  ${action##*.}: not on this version"; continue; fi
+    sleep 2; check "${action##*.} of ${action%.*} leads nowhere" until_ 10 no_other
+    sleep 2; check "and stays closed" no_other
+    sh_ input keyevent HOME; sleep 1
+done
+# Nobody is thrown out of an app, neither from its pages nor by the notice that something is blocked.
+led() { sh_ "logcat -d -s Guppy:I | grep -c 'led away'"; }
+before=$(led); sh_ monkey -p com.android.chrome -c android.intent.category.LAUNCHER 1 >/dev/null
+check "Chrome opens" until_ 20 on_top com.android.chrome
+sleep 6; check "and stays" on_top com.android.chrome
+sh_ am start -a android.settings.SHOW_ADMIN_SUPPORT_DETAILS >/dev/null
+check "a notice of the admin opens" until_ 10 on_top ActionDisabledByAdminDialog
+sleep 4; check "and stays" on_top ActionDisabledByAdminDialog
+sh_ input keyevent BACK; check "Chrome comes back" until_ 10 on_top com.android.chrome
+has "nobody was led away" "$(($(led) - before))" '^0$'
+sh_ input keyevent HOME; sleep 1
+# The app for permissions also asks a pupil, and that must go on.
 sh_ am start -n $APP/.E2eFieldActivity --ez ask true >/dev/null
 question() { top | grep -q GrantPermissionsActivity; }
 check "an app may ask for the camera" until_ 15 question
@@ -325,21 +346,18 @@ no_shade "and in an app"
 sh_ input keyevent HOME; sleep 1
 # On the start screen Guppy's own come instead, also from the very edge, where Android's status bar lies.
 words() { sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml"; }
-# Seen by its window: uiautomator would end Guppy's service, and the sheet with it.
-own_panel() { [ "$(sh_ "dumpsys window windows | grep -cE 'Window #[0-9]+ .*Guppy sheet'")" -gt 0 ] 2>/dev/null; }
+own_panel() { words | grep -q 'Dark theme'; }
 # As slow as a finger. The tool waits for the app after every step, so a short swipe on a slow emulator has only few.
 swipe_up() { sh_ input swipe 1280 1000 1280 200 900; }
 all_apps() { words | grep -q 'Search apps'; }
 no_panel() { ! own_panel; }
 no_all_apps() { ! all_apps; }
-do_ desktop --ez on false >/dev/null; sleep 2; shot 03-home
+sleep 1; shot 03-home
 sh_ input swipe 1900 3 1900 900 300
 check "a swipe from the edge opens Guppy's quick settings" until_ 10 own_panel
 shot 03-quick; sh_ input keyevent HOME; check "home closes them" until_ 10 no_panel
 sh_ input tap 1900 10; check "a touch on the status bar opens them too" until_ 10 own_panel
 sh_ input keyevent BACK; check "back closes them" until_ 10 no_panel
-sh_ input swipe 400 3 400 900 300; check "the left half opens the notifications" until_ 10 own_panel
-shot 03-notices; sh_ input tap 1900 1400; check "a touch beside them closes them" until_ 10 no_panel
 swipe_up; check "a swipe up shows all apps" until_ 10 all_apps
 shot 03-all-apps; sh_ input keyevent HOME; check "home closes them" until_ 10 no_all_apps
 no_keyboard() { [ -z "$(sh_ "dumpsys input_method | grep -m1 mInputShown=true")" ]; }
@@ -392,20 +410,11 @@ if [ -n "$at" ]; then
     sh_ input keyevent HOME; for n in 1 2 3; do shot 03-motion-4-close-$n; done; sleep 5
 fi
 speed "${speeds:-0}"; sh_ input keyevent HOME; sleep 1
-# The strip that catches these touches lies over every app, as long as Android's bar is visible.
+# The strip that catches these touches lies nowhere but over the start screen.
 strip() { [ "$(sh_ dumpsys window windows | grep -cE 'Window #[0-9]+ .*Guppy top')" = "$1" ]; }
 check "one strip lies over the start screen" until_ 10 strip 1
-sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null; until_ 20 on_top "$VICTIM"; sleep 2
-check "and over another app" until_ 10 strip 1
-sh_ logcat -b events -c
-sh_ input swipe 1900 3 1900 900 300; check "there Guppy's quick settings come too" until_ 10 own_panel
-shot 03-panel-over-app; sh_ input keyevent BACK; check "back closes them, not the app" until_ 10 no_panel
-check "the app is still in front" on_top "$VICTIM"
-hasnot "and was not paused meanwhile" "$(sh_ logcat -b events -d | grep -E 'wm_on_paused_called' | grep -v goldfish)" 'paused'
-sh_ input swipe 1900 3 1900 900 300; until_ 10 own_panel; sh_ input keyevent HOME; check "home closes both" until_ 10 no_panel
-check "and leads to the start screen" until_ 10 on_top HomeActivity
-sh_ am start -a android.media.action.STILL_IMAGE_CAMERA >/dev/null; sleep 6
-check "none over an app in full screen" until_ 10 strip 0
+sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null; until_ 20 on_top "$VICTIM"
+check "none over another app" until_ 5 strip 0
 sh_ input keyevent HOME; check "it is back" until_ 10 strip 1
 sh_ input keyevent --longpress POWER; sleep 2
 check "none under Android's power menu" until_ 5 strip 0
@@ -414,15 +423,13 @@ sh_ input keyevent BACK; sleep 1; sh_ input keyevent HOME
 check "it is back when that has gone" until_ 20 strip 1
 do_ lock >/dev/null; until_ 20 on_top HomeActivity; check "none over the lock page" until_ 10 strip 0
 do_ unlock >/dev/null; check "it is back after the lock page" until_ 15 strip 1
-do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null; until_ 20 on_top "$VICTIM"; check "also with only certain apps" until_ 15 strip 1
-sh_ input swipe 1900 3 1900 900 300; check "and the quick settings" until_ 10 own_panel; shot 03-panel-kiosk; sh_ input keyevent BACK
-do_ kiosk_end >/dev/null; check "and after that" until_ 15 strip 1
+do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null; check "none in the kiosk" until_ 15 strip 0
+do_ kiosk_end >/dev/null; check "it is back after the kiosk" until_ 15 strip 1
 crash; check "the start screen comes back after a crash" until_ 60 again
-do_ desktop --ez on false >/dev/null; check "and one strip with it" until_ 15 strip 1
+check "and one strip with it" until_ 15 strip 1
 do_ admin >/dev/null
 check "none where Android's bar is open" until_ 15 strip 0
 sh_ input keyevent HOME; check "it is back when the admin is done" until_ 15 strip 1
-do_ desktop --ez on true >/dev/null; sleep 1; check "none in the desktop mode" until_ 10 strip 0
 sh_ am start -n $APP/.SettingsActivity >/dev/null; sleep 3; shot 03-controls
 before=$(sh_ settings get system screen_brightness)
 check "a pupil may change the brightness" tap_desc 'Helligkeit|Brightness'
@@ -465,7 +472,7 @@ settled() { sleep 5; until_ 60 answers; }
 do_ home --es package "$VICTIM" >/dev/null; settled
 [ -z "$other" ] || check "what is not on it pauses ($other)" until_ 20 paused "$other"
 check "what is on it does not" runs "$VICTIM"
-do_ desktop --ez on false >/dev/null; sh_ input keyevent HOME
+sh_ input keyevent HOME
 folder() { words | grep -q 'Folder E2E'; }
 check "it has a folder" until_ 15 folder; shot 03-school
 swipe_up; sleep 2; check "and no way to all apps" no_all_apps
@@ -481,7 +488,6 @@ check "and the app in it" until_ 20 on_top "$VICTIM"
 sh_ input keyevent HOME; sleep 1; check "home leads back, the folder is closed" until_ 10 folder
 do_ home >/dev/null; settled
 [ -z "$other" ] || check "without a layout every app opens again" until_ 20 runs "$other"
-do_ desktop --ez on true >/dev/null; sleep 1
 
 say "Lock page"
 do_ lock >/dev/null
@@ -709,15 +715,15 @@ if part rules; then
 alive_since
 adb forward tcp:47100 tcp:47100 >/dev/null
 
-say "Desktop mode, and a monitor that repeats the tablet"
-with_python desktop.py "$KEYS/school" e2e-01 "$VICTIM"
+say "A monitor that repeats the tablet"
+with_python monitor.py "$KEYS/school" e2e-01
 until_ 60 reset_done
 
 say "A new day"
 with_python new_day.py "$VICTIM"
 until_ 60 reset_done
 
-no_crash "after the desktop mode and the new day"
+no_crash "after the monitor and the new day"
 
 say "The app dies while the internet is blocked"
 with_python classroom.py "$KEYS/school" e2e-01 "$VICTIM" crash

@@ -35,7 +35,6 @@ import io.github.wi_wissen.goldfish.config.HomeEntry
 import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.look.Look
 import io.github.wi_wissen.goldfish.look.Pictures
-import io.github.wi_wissen.goldfish.ui.DesktopScreen
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.LocalOrigin
 import io.github.wi_wissen.goldfish.ui.StartActions
@@ -373,19 +372,6 @@ class LauncherTest {
         save("look-home-limited")
         drag(-450f)
         search.assertDoesNotExist()
-    }
-
-    @Test
-    fun `folders in the start menu of the desktop`() {
-        compose.setContent { GuppyTheme { DesktopScreen(school.copy(desktop = true, time = "09:41"), StartActions({ opened += it }), menuOpen = true) } }
-        compose.onNodeWithText("Kiwix").assertIsDisplayed()
-        compose.onNodeWithText("Physik und Medien").assertIsDisplayed()
-        save("desktop-menu-home")
-        compose.onNodeWithText("Physik und Medien").performClick()
-        compose.onNodeWithText("Kiwix").assertDoesNotExist()
-        save("desktop-menu-folder")
-        compose.onNodeWithText("phyphox").performClick()
-        assertEquals(listOf(app("phyphox")), opened)
     }
 
     @Test

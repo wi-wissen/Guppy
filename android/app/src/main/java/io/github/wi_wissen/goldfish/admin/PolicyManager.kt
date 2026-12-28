@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish.admin
 
+import android.os.Build
 import android.os.UserManager
 import android.util.Log
 import io.github.wi_wissen.goldfish.config.AndroidConfig
@@ -23,6 +24,8 @@ class PolicyManager(
     private val box: SecretBox,
     private val ownPackage: String,
     private val bootCount: () -> Int,
+    /** The person at the tablet has a teacher's rights at this moment. */
+    private val isTeacherHere: () -> Boolean = { false },
 ) {
     private val installs = Mutex()
 
@@ -41,6 +44,7 @@ class PolicyManager(
             USB_LOCK.forEach { failures.guarded(it) { control.setRestriction(it, true) } }
         }
         failures += grantOwnRights().map { it.op }
+        failures += applyProjector(settings.device.role)
         PUPIL.forEach { rule -> failures.guarded(rule) { control.setRestriction(rule, settings.device.role == DeviceRole.PUPIL) } }
         failures.guarded("user_control") { control.setUserControlDisabled(listOf(ownPackage)) }
         failures.guarded("notifications") { control.allowOwnNotifications() }
@@ -60,14 +64,22 @@ class PolicyManager(
         return failures
     }
 
+    /** Again after every sign-in and sign-out: a teacher may use a projector on a pupils' tablet as well. */
+    fun applyProjector(role: DeviceRole): List<String> {
+        val failures = mutableListOf<String>()
+        PROJECTOR.forEach { rule -> failures.guarded(rule) { control.setRestriction(rule, role == DeviceRole.PUPIL && !isTeacherHere()) } }
+        return failures
+    }
+
     /**
-     * Only the allowed apps notify, and [clocks], whose alarm would be silent without the right.
+     * On a pupil tablet only the allowed apps notify, and [clocks], whose alarm would be silent without the right.
      * Repeated after every installation.
      */
     fun applyNotifications(settings: DeviceSettings, apps: List<String>, clocks: Set<String>) {
+        val pupil = settings.device.role == DeviceRole.PUPIL
         val allowed = Notices.allowedApps(settings)
         val failed = apps.filter { app ->
-            mutableListOf<String>().also { it.guarded("notifications of an app") { control.setMayNotify(app, app in allowed || app in clocks) } }.isNotEmpty()
+            mutableListOf<String>().also { it.guarded("notifications of an app") { control.setMayNotify(app, if (pupil) app in allowed || app in clocks else null) } }.isNotEmpty()
         }
         if (failed.isNotEmpty()) Log.w("Guppy", "notifications not set for ${failed.size} apps")
     }
@@ -138,7 +150,7 @@ class PolicyManager(
         failures.guarded("keyguard") { control.setKeyguardDisabled(false) }
         failures.guarded("screen_lock_required") { control.setScreenLockRequired(false) }
         failures.guarded("user_control") { control.setUserControlDisabled(emptyList()) }
-        (ALL + PUPIL).forEach { failures.guarded(it) { control.setRestriction(it, false) } }
+        (ALL + PUPIL + PROJECTOR).forEach { failures.guarded(it) { control.setRestriction(it, false) } }
         control.giveUpOwnership()
     }
 
@@ -188,6 +200,9 @@ class PolicyManager(
          * rules (measured on Android 11 and 16). Everything else does not leave the device. Teachers may call.
          */
         val PUPIL = listOf(UserManager.DISALLOW_OUTGOING_CALLS, UserManager.DISALLOW_SMS)
+
+        /** No pupil appears on a projector uninvited: Miracast needs Wi-Fi Direct (docs/MIRACAST.md). */
+        val PROJECTOR = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) listOf(UserManager.DISALLOW_WIFI_DIRECT) else emptyList()
 
         /** Set last, because the installer still talks to the tablet until then. */
         val USB_LOCK = listOf(

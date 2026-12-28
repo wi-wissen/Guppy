@@ -1,17 +1,19 @@
 package io.github.wi_wissen.goldfish
 
 import android.view.KeyEvent
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -64,6 +67,9 @@ import io.github.wi_wissen.goldfish.ui.KioskDialog
 import io.github.wi_wissen.goldfish.ui.LargeView
 import io.github.wi_wissen.goldfish.ui.LargeViewActions
 import io.github.wi_wissen.goldfish.ui.LargeViewState
+import io.github.wi_wissen.goldfish.ui.PicturesCovered
+import io.github.wi_wissen.goldfish.ui.ProjectorDialog
+import io.github.wi_wissen.goldfish.ui.ShowEndsProjectorDialog
 import io.github.wi_wissen.goldfish.ui.WebfilterDialog
 import io.github.wi_wissen.goldfish.ui.toPicture
 import org.junit.Assert.assertEquals
@@ -82,20 +88,23 @@ import org.robolectric.annotation.GraphicsMode
 class ClassroomScreenTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun desktop(color: Int, width: Int = 480, height: Int = 300) = Frame(
+    /** The screen of a tablet with an app in full: a head in [color], a picture and lines of text. */
+    private fun app(color: Int, width: Int = 480, height: Int = 300) = Frame(
         IntArray(width * height) { i ->
-            val x = i % width
-            val y = i / width
+            val x = i % width * 480 / width
+            val y = i / width * 300 / height
             when {
-                y > height - 20 -> 0xFF1B2B4B.toInt()
-                x in width / 6..width * 5 / 6 && y in height / 8..height * 3 / 4 -> if (y < height / 8 + 14) 0xFFDDE3EE.toInt() else -1
-                else -> color
+                y < 48 -> color
+                x in 40..190 && y in 80..200 -> 0xFFDDE3EE.toInt()
+                x in 220..(if (y > 170) 360 else 440) && y in 80..190 && (y - 80) % 24 < 9 -> 0xFFC4CCDA.toInt()
+                x in 40..(if (y > 240) 300 else 440) && y in 224..260 && (y - 224) % 24 < 9 -> 0xFFC4CCDA.toInt()
+                else -> 0xFFF2F4F8.toInt()
             }
         },
         width, height,
     )
 
-    private val pictures = listOf(0xFF3B78E7, 0xFF009688, 0xFF6557D2, 0xFFF5821F, 0xFF2E7D32).map { desktop(it.toInt()).toBitmap().asImageBitmap() }
+    private val pictures = listOf(0xFF3B78E7, 0xFF009688, 0xFF6557D2, 0xFFF5821F, 0xFF2E7D32).map { app(it.toInt()).toBitmap().asImageBitmap() }
     private val android = Feature.ANDROID
     private fun device(seat: Int, change: ClassroomDevice.() -> ClassroomDevice = { this }) = ClassroomDevice(
         "r204-%02d".format(seat), "r204", "%02d".format(seat), Connection.CONNECTED, "android", android, picture = PictureState.OK,
@@ -137,6 +146,34 @@ class ClassroomScreenTest {
     @Test
     @Config(qualifiers = "de-w800dp-h1280dp-port-mdpi")
     fun portrait() = shot("teacher-overview-portrait") { ClassroomScreen(room, true, object : ClassroomActions {}, pictureOf = pictureOf) }
+
+    @Test
+    fun `no picture of a pupil on a second display`() {
+        var asked = 0
+        val count: @Composable (ClassroomDevice) -> ImageBitmap? = { asked++; pictureOf(it) }
+        var covered by mutableStateOf(true)
+        compose.setContent {
+            GuppyTheme {
+                Column {
+                    if (covered) PicturesCovered { covered = false }
+                    ClassroomScreen(room, false, object : ClassroomActions {}, covered = covered, pictureOf = count)
+                }
+            }
+        }
+        save("teacher-overview-covered")
+        assertEquals("not even decoded", 0, asked)
+        compose.onAllNodesWithText("Bild verdeckt").onFirst().assertIsDisplayed()
+        compose.onNodeWithText("Trotzdem zeigen").performClick()
+        compose.waitForIdle()
+        assertTrue(asked > 0)
+        compose.onAllNodesWithText("Bild verdeckt").assertCountEquals(0)
+    }
+
+    @Test fun coveredView() = shot("teacher-view-covered") { LargeView(view.copy(covered = true), object : LargeViewActions {}) }
+
+    @Test fun projector() = shot("projector") { ProjectorDialog(null, false, {}, {}) {} }
+
+    @Test fun projectorEnds() = shot("projector-ends") { ShowEndsProjectorDialog("Beamer Raum 204", {}) {} }
 
     @Test fun empty() = shot("teacher-empty") { ClassroomScreen(room.copy(devices = emptyList()), false, object : ClassroomActions {}) }
 
@@ -323,9 +360,9 @@ class ClassroomScreenTest {
         assertEquals(listOf("example.org/a"), settings.block)
     }
 
-    private val view = LargeViewState("r204-02", "02", ViewMode.CONTROL, desktop(0xFF3B78E7.toInt(), 1280, 800))
+    private val view = LargeViewState("r204-02", "02", ViewMode.CONTROL, app(0xFF3B78E7.toInt(), 1280, 800))
 
-    @Test fun privateView() = shot("teacher-view-private") { LargeView(view.copy(secluded = true, frame = desktop(0xFF1B2B4B.toInt(), 1280, 800)), object : LargeViewActions {}) }
+    @Test fun privateView() = shot("teacher-view-private") { LargeView(view.copy(secluded = true, frame = app(0xFF1B2B4B.toInt(), 1280, 800)), object : LargeViewActions {}) }
 
     @Test fun largeView() = shot("teacher-view-control") { LargeView(view, object : LargeViewActions {}) }
 

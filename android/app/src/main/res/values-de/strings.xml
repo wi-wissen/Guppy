@@ -64,7 +64,7 @@
     <string name="device_number">Nummer</string>
     <string name="device_name">Gerätename</string>
     <string name="device_teacher">Lehrergerät</string>
-    <string name="device_teacher_hint">Es verlangt eine Bildschirmsperre und wird nicht beim Start geleert.</string>
+    <string name="device_teacher_hint">Es verlangt eine Bildschirmsperre.</string>
     <string name="device_school_key">Schulschlüssel</string>
     <string name="device_school_key_missing">Nicht eingerichtet: keine classroom.json.</string>
     <string name="device_model">Modell</string>
@@ -147,7 +147,6 @@
     <string name="test_factory_reset">Zurücksetzen ist in den Einstellungen und im Recovery-Menü gesperrt</string>
     <string name="test_lock_page">Die Sperrseite lässt sich nicht verlassen</string>
     <string name="test_lock_page_show">15 Sekunden zeigen</string>
-    <string name="test_desktop">Desktop-Modus startet am Monitor oder mit Tastatur</string>
     <string name="management_reset">Gerät jetzt zurücksetzen</string>
     <string name="management_reset_hint">Leert Apps und Dateien. Die Konfiguration bleibt.</string>
     <string name="management_settings">Android-Einstellungen</string>
@@ -337,10 +336,7 @@
     <string name="drive_bad_name">Diesen Namen kann das Netzlaufwerk nicht speichern.</string>
     <string name="drive_closed">Abgemeldet. Bitte noch einmal anmelden.</string>
     <string name="drive_other">Das Netzlaufwerk hat das abgelehnt.</string>
-    <string name="desktop_open">Desktop</string>
-    <string name="desktop_leave">Normale Ansicht</string>
-    <string name="desktop_menu">Startmenü</string>
-    <string name="desktop_search">Apps suchen</string>
+    <string name="start_search">Apps suchen</string>
     <string name="section_server">Server</string>
     <string name="server_none">Nicht verbunden</string>
     <string name="server_none_hint">Ein Schulserver ist freiwillig. Mit server.json verbindet sich das Gerät von selbst.</string>
@@ -368,6 +364,9 @@
     <string name="signed_in_without_drives">Angemeldet, der Klassenraum lässt sich öffnen. Die Laufwerke gehen nicht: %1$s</string>
     <string name="without_drives">Angemeldet, der Klassenraum lässt sich öffnen. Laufwerke sind nicht verbunden.</string>
     <string name="without_drives_go_on">Ohne Laufwerke weiter</string>
+    <string name="teacher_sign_in">Als Lehrkraft anmelden</string>
+    <string name="teacher_sign_in_text">Den Klassenraum öffnen nur Lehrkräfte.</string>
+    <string name="teacher_sign_in_other">Angemeldet ist %1$s. Den Klassenraum öffnen nur Lehrkräfte. Bitte zuerst in „Meine Dateien“ abmelden.</string>
     <string name="new_password_title">Neues Passwort</string>
     <string name="new_password_text">Das war dein erstes Passwort. Wähle jetzt ein eigenes.</string>
     <string name="new_password_repeat">Wiederholen</string>
