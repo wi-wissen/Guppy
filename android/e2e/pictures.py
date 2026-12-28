@@ -163,8 +163,12 @@ class Web(http.server.BaseHTTPRequestHandler):
         pass
 
 
+def screen():
+    return Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", raw=True))).convert("RGB")
+
+
 def take(name):
-    picture = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", raw=True))).convert("RGB")
+    picture = screen()
     if picture.width < picture.height:
         check(f"{name} is wide", False, picture.size)
     picture.resize((1280, 800), Image.LANCZOS).save(f"{OUT}/{name}.webp", quality=85, method=6)
@@ -227,10 +231,10 @@ def touch(place, wait=1.5):
     time.sleep(wait)
 
 
-def line(points):
+def line(points, speed=250):
     # Piece by piece, there and back: the emulator loses the end of each movement, and the colour would run out.
     for way in (points, points[::-1]):
-        shell("; ".join(f"input swipe {a[0]} {a[1]} {b[0]} {b[1]} 250" for a, b in zip(way, way[1:])))
+        shell("; ".join(f"input swipe {a[0]} {a[1]} {b[0]} {b[1]} {speed}" for a, b in zip(way, way[1:])))
     time.sleep(1)
 
 
@@ -286,7 +290,7 @@ def tooncraft(name):
 # The same for ProCraft 0.0.9. The colours are those under the colour wheel.
 CANVAS, SCREEN_SIZE, PAINT = (2476, 65), (2050, 320), (2434, 43)
 BASICS = {name: (1840 + 72 * column, 1067 + 72 * row) for name, column, row in (
-    ("white", 0, 0), ("black", 9, 0), ("orange", 1, 1), ("amber", 2, 1), ("green", 3, 1), ("teal", 4, 1), ("peach", 1, 2), ("sky", 5, 2))}
+    ("white", 0, 0), ("black", 9, 0), ("orange", 1, 1), ("amber", 2, 1), ("green", 3, 1), ("teal", 4, 1), ("sky", 5, 2))}
 
 
 def procraft(name):
@@ -306,7 +310,7 @@ def procraft(name):
             shell(f"input swipe 50 380 50 {size + 26} 800")
         time.sleep(1)
 
-    def fill(points, step=45):
+    def fill(points, step=38):
         """Around it and then across. The points are where the middle of the brush goes."""
         line([*points, points[0]])
         for y in range(min(y for _, y in points) + step, max(y for _, y in points), step):
@@ -317,8 +321,17 @@ def procraft(name):
                     line([(left, y), (right, y)])
 
     brush("sky", 380)
-    for y in range(140, 1560, 70):
-        line([(140, y), (1300, y), (2500, y)])
+    # A stroke may end on the slider but not begin there. The app misses some, so whatever is still white is painted again.
+    strokes = [(a, b, y) for y in range(130, 1580, 60) for a, b in ((720, 5), (620, 1340), (1240, 1960), (1860, 2555))]
+    for _ in range(6):
+        now = screen()
+        strokes = [(a, b, y) for a, b, y in strokes if any(now.getpixel((x, y))[0] > 200 for x in range(max(min(a, b), 140), max(a, b) - 30, 60))]
+        if not strokes:
+            break
+        for a, b, y in strokes:
+            shell(f"input swipe {a} {y} {b} {y} 400")
+        time.sleep(3)
+    check("the water is painted", not strokes, strokes)
     brush("teal", 470)
     for x, tall in ((330, 9), (2200, 7), (2330, 10)):
         line([(round(x + 45 * math.sin(at * 1.2)), 1530 - at * 85) for at in range(tall)])
@@ -339,10 +352,10 @@ def procraft(name):
     line(round_(1610, 770, 22, 22, 6))
     brush("white", 520)
     for x, y, r in ((1900, 700, 34), (1985, 560, 26), (1920, 430, 18), (2010, 320, 26)):
-        line(round_(x, y, r, r, 8))
+        line(round_(x, y, r, r, 8), 70)      # a slow finger would pick up the colour
     brush("black", 500)
     line(round_(1622, 770, 8, 8, 4))
-    brush("black", 560)
+    brush("black", 520)
     line([(1690, 900), (1650, 930), (1600, 935)])
     take(name)
 
