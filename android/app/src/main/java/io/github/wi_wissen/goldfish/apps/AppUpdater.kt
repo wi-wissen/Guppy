@@ -285,6 +285,7 @@ class AppUpdater(
             return when (e.problem) {
                 ArchiveProblem.WRONG_PROCESSOR -> AppResult.WRONG_PROCESSOR
                 ArchiveProblem.EXTRA_FILES -> AppResult.NO_EXTRA_FILES
+                ArchiveProblem.NO_SPACE -> AppResult.NO_SPACE
                 else -> AppResult.DAMAGED
             }
         }

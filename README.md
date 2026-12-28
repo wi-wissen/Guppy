@@ -91,3 +91,5 @@ Material Symbols (Apache 2.0). The app computes its colours with
 [CREDITS.md](android/app/src/main/assets/wallpapers/CREDITS.md). Drawings of app icons come from
 [Lawnicons](https://github.com/LawnchairLauncher/lawnicons), and the way icons are made alike follows Android's Launcher3
 (both [Apache 2.0](LICENSES/Apache-2.0.txt)).
+The picture of Honeydew (`docs/screenshots/app/app-honeydew.webp`) is cut from one of the
+[Honeydew](https://github.com/daijro/honeydew) project, © The Honeydew contributors, GPL-3.0-or-later.
