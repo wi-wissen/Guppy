@@ -38,6 +38,7 @@ Guppy read more of pupils than today.
 | Exact alarms | in the manifest: `USE_EXACT_ALARM` from Android 13 on **[M]**, `SCHEDULE_EXACT_ALARM` before | the new day at midnight | Google Play allows it only to some kinds of apps; Guppy is not there | **done** in `claude/app-new-day` |
 | Exemption from battery saving | USB: `dumpsys deviceidle whitelist +…`; otherwise one question. The owner is not exempt by itself **[M]** | a connection to the classroom while the tablet lies still with the screen off for a long time | battery | **not now.** Nobody has named the gap. Measure it on a real tablet first |
 | `MANAGE_MEDIA` | owner, app-op (Android 12 and later) | deleting photos without a question | – | **no**: the access to all files already covers it |
+| The same for the gallery of the standard list | owner, app-op `MANAGE_MEDIA`; on Android 11, which does not have it, `MANAGE_EXTERNAL_STORAGE` | it does not ask every pupil for the access to all files after each reset | on Android 11 it reaches all files of the shared storage, which a reset empties | **taken** (2026-12-28), only for the app of Fossify's own signer |
 | `READ_PHONE_STATE` | owner grants it | the serial number, so that a tablet finds its number (#55) | on Android 11 and 12 it stays after its use | **only in #55**, if Google agrees |
 | Wake the screen (`TURN_SCREEN_ON`) | app-op (Android 13 and later) | wake tablets from the classroom | – | **no**: nobody has asked for it |
 | `READ_LOGS`, `DUMP` | USB | – | reads what other apps write | **no**, excluded |

@@ -12,7 +12,7 @@ class StuckApp(private val now: () -> Long = SystemClock::elapsedRealtime) {
     private var app: String? = null
     private var at = 0L
 
-    /** From the start screen. */
+    /** From the start screen, by a kiosk with one app, or after a lock. */
     @Synchronized
     fun onOpened(app: String) {
         this.app = app

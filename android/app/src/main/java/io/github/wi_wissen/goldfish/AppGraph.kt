@@ -169,7 +169,7 @@ class AppGraph(
     val ownAccount: OwnAccount = OwnAccount(accountControl, control, config, state) { onAccountSettings() }
     val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
     val policies = PolicyManager(control, state, box, context.packageName, ::bootCount) { rights.teacher.value }
-    val catalog = AppCatalog(context, ::fileAppBehind) { config.settings()?.android?.named.orEmpty() }
+    val catalog = AppCatalog(context, ::fileAppBehind, { stuckApp.onOpened(it) }) { config.settings()?.android?.named.orEmpty() }
     val shortcuts = Shortcuts(context)
     val kiosk: KioskController = KioskController(
         control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope,
@@ -275,7 +275,7 @@ class AppGraph(
     private fun isSettingsPage(app: String, page: String) =
         if (app == catalog.settingsPackage()) !projectorPage.belongs(page) && AdminNotice().judge(page) == AdminNotice.Page.SETTINGS else systemPages.isSetting(app, page)
 
-    val stuckApp = StuckApp()
+    private val stuckApp = StuckApp()
 
     /** After every time Guppy has led away from the settings. */
     fun onLedAway() {
@@ -356,7 +356,7 @@ class AppGraph(
         control, state, ::browserRules, catalog::isInstalled, catalog::browsers,
         mayHide = ::isNobodyThere,
     )
-    private val standardApps = StandardAppRules(control, ::standardRules, catalog::isInstalled)
+    private val standardApps = StandardAppRules(control, ::standardRules, catalog::isInstalled) { it.signer in packages.installed(it.packageName)?.signers.orEmpty() }
     val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
 
     val windows = WebAppWindows(context)
