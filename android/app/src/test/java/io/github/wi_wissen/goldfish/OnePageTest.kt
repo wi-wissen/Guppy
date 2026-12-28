@@ -4,10 +4,10 @@ import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.projector.OnePage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,14 +24,25 @@ class OnePageTest {
     private val home = "$settings.homepage.SettingsHomepageActivity"
     private val device = FakeDevice()
     private val guard = SettingsGuard(device, { settings }, { true })
-    private val watched = MutableStateFlow(true)
     private val projector = MutableStateFlow<String?>(null)
+    private var teacher = true
     private var started = 0
     private var homes = 0
+    private val memory = object : OnePage.Memory {
+        override var isOpen = false
+        var wake: Long? = null
+        override fun wakeIn(ms: Long?) { wake = ms }
+    }
 
-    private fun TestScope.page() = OnePage(backgroundScope, guard, { settings }, watched, projector, { homes++ }) { currentTime }
+    private fun TestScope.page() = OnePage(backgroundScope, guard, { settings }, { teacher }, projector, { homes++ }, memory) { currentTime }
 
     private fun OnePage.open() = open(settings, cast) { started++ }
+
+    private fun assertClosed() {
+        assertEquals(setOf(settings), device.suspended)
+        assertFalse(guard.onePage || memory.isOpen)
+        assertEquals(null, memory.wake)
+    }
 
     @Test
     fun `only this page opens, and every other one still leads back`() = runTest {
@@ -49,9 +60,32 @@ class OnePageTest {
         advanceTimeBy(5_000)
         assertFalse("later it is a person who goes up", page.belongs(home))
         assertTrue(page.end())
-        assertEquals(setOf(settings), device.suspended)
+        assertClosed()
         assertFalse(guard.leadsAway || page.belongs(cast))
         assertFalse("only once", page.end())
+    }
+
+    @Test
+    fun `never for a pupil or for nobody, on no version`() = runTest {
+        teacher = false
+        for (refuses in listOf(false, true)) {
+            if (refuses) device.notSuspendable += settings
+            guard.open()
+            guard.close()
+            val page = page()
+            assertFalse(page.mayOpen(settings) || page.open())
+            assertFalse(guard.onePage || memory.isOpen)
+            assertTrue(guard.isClosed)
+        }
+        assertEquals(0, started)
+        assertTrue("an app of its own is no matter of the settings", page().mayOpen("com.samsung.android.smartmirroring"))
+    }
+
+    @Test
+    fun `a sign-out in the moment of opening leaves nothing open`() = runTest {
+        guard.close()
+        assertFalse(page().open(settings, cast) { teacher = false })
+        assertClosed()
     }
 
     @Test
@@ -63,40 +97,17 @@ class OnePageTest {
         projector.value = "Epson"
         advanceTimeBy(2_000)
         assertEquals(1, homes)
-        assertFalse(guard.onePage)
-        assertEquals(setOf(settings), device.suspended)
+        assertClosed()
     }
 
     @Test
-    fun `closes after some minutes, and when nobody leads away any more`() = runTest {
+    fun `closes after some minutes, as it was before`() = runTest {
         device.notSuspendable += settings
         guard.close()
-        val page = page()
-        page.open()
+        page().open()
         advanceTimeBy(OnePage.MINUTES * 60_000L + 1)
         assertEquals(1, homes)
-        assertTrue("as before", guard.leadsAway && !guard.onePage)
-        page.open()
-        runCurrent()
-        watched.value = false
-        runCurrent()
-        assertEquals(2, homes)
-        assertFalse(guard.onePage)
-        started = 0
-        assertTrue("without the service all of them are open on this version", page.mayOpen(settings) && page.open())
-        assertEquals(1, started)
-        assertFalse(guard.onePage)
-        assertTrue("an app of its own is no matter of the settings", page.mayOpen("com.samsung.android.smartmirroring"))
-    }
-
-    @Test
-    fun `without the service a suspended app stays closed`() = runTest {
-        guard.close()
-        watched.value = false
-        val page = page()
-        assertFalse(page.mayOpen(settings) || page.open())
-        assertEquals(setOf(settings), device.suspended)
-        assertEquals(0, started)
+        assertTrue(guard.leadsAway && !guard.onePage)
     }
 
     @Test
@@ -104,36 +115,58 @@ class OnePageTest {
         guard.close()
         val page = page()
         page.open()
-        page.onHome()
-        assertTrue(guard.onePage)
+        val passing = launch { page.onHome() } // the start screen for a moment
+        advanceTimeBy(1_000)
+        passing.cancel()
         advanceTimeBy(4_000)
+        assertTrue(guard.onePage)
         page.onHome()
-        assertFalse(guard.onePage)
+        assertClosed()
+        page.open()
+        page.onHome() // it stays: somebody has pressed home at once
+        assertClosed()
         advanceTimeBy(OnePage.MINUTES * 60_000L)
         assertEquals("nobody is taken out of what they do next", 0, homes)
     }
 
     @Test
+    fun `an alarm brings the app back if it dies meanwhile, and its start closes the page`() = runTest {
+        guard.close()
+        page().open()
+        assertEquals(OnePage.WAKE_MS, memory.wake)
+        memory.wake = 1
+        advanceTimeBy(OnePage.WAKE_MS / 2 + 1)
+        assertEquals("put off while the app lives", OnePage.WAKE_MS, memory.wake)
+        val restarted = SettingsGuard(device, { settings }, { true })
+        restarted.close()
+        val page = OnePage(backgroundScope, restarted, { settings }, { false }, projector, { homes++ }, memory) { currentTime }
+        page.recover()
+        assertEquals("the page may still be in front", 1, homes)
+        assertEquals(setOf(settings), device.suspended)
+        assertFalse(memory.isOpen)
+        page.recover()
+        assertEquals(1, homes)
+    }
+
+    @Test
     fun `where the settings are open, nothing closes them`() = runTest {
-        watched.value = false
+        teacher = false // a teacher's tablet without a screen lock
         val page = page()
         guard.open()
         assertTrue(page.open())
-        assertFalse(guard.onePage || guard.isClosed)
+        assertFalse(guard.onePage || guard.isClosed || memory.isOpen)
+        teacher = true
         guard.close()
-        watched.value = true
         page.open()
         guard.open() // an admin
         assertFalse(page.end())
-        assertFalse(guard.isClosed)
+        assertFalse(guard.isClosed || memory.isOpen)
     }
 
     @Test
     fun `a page that does not start leaves nothing open`() = runTest {
         guard.close()
-        val page = page()
-        assertTrue(runCatching { page.open(settings, cast) { throw SecurityException() } }.isFailure)
-        assertFalse(guard.onePage)
-        assertEquals(setOf(settings), device.suspended)
+        assertTrue(runCatching { page().open(settings, cast) { throw SecurityException() } }.isFailure)
+        assertClosed()
     }
 }

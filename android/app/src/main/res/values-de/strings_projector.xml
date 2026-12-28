@@ -14,5 +14,4 @@
     <string name="device_projector">Beamer</string>
     <string name="device_projector_ready">Lehrkräfte können einen in den Schnelleinstellungen auswählen. Was er können muss, Miracast oder Google Cast, legt der Hersteller fest.</string>
     <string name="device_projector_none">Nicht möglich: Der Hersteller hat die Seite von Android dafür weggelassen.</string>
-    <string name="device_projector_help">Nur mit dem Schalter „Guppy: Fernsteuerung“. Ohne ihn ließen sich die Einstellungen von Android nicht geschlossen halten.</string>
 </resources>

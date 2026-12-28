@@ -28,10 +28,14 @@ class ProjectorTest {
     private val packages = shadowOf(context.packageManager)
     private val monitor = MutableStateFlow(false)
     private var offered = true
-    private val watched = MutableStateFlow(false)
+    private var teacher = false
     private val page = ComponentName("com.android.settings", "com.android.settings.Settings\$WifiDisplaySettingsActivity")
     private val guard = SettingsGuard(FakeDevice(), { page.packageName }, { true })
-    private val pages = OnePage(MainScope(), guard, { page.packageName }, watched, emptyFlow(), {}) { 0 }
+    private val memory = object : OnePage.Memory {
+        override var isOpen = false
+        override fun wakeIn(ms: Long?) = Unit
+    }
+    private val pages = OnePage(MainScope(), guard, { page.packageName }, { teacher }, emptyFlow(), {}, memory) { 0 }
     private val projector = Projector(context, MainScope(), monitor, { offered }, pages)
 
     private fun install(name: String, activity: String, open: Boolean = true) {
@@ -69,16 +73,16 @@ class ProjectorTest {
     }
 
     @Test
-    fun `while Android's settings are closed, somebody has to lead away from the others`() {
+    fun `while Android's settings are closed, only for a teacher`() {
         android()
         guard.close()
-        assertEquals(Projector.State.NO_HELP, projector.state)
+        assertEquals(Projector.State.READY, projector.state)
         assertFalse(projector.isAvailable || projector.openChoice() || guard.onePage)
-        watched.value = true
+        teacher = true
         assertTrue(projector.isAvailable && projector.openChoice() && guard.onePage)
         assertTrue(guard.isOnPage(page.className))
         guard.closePage()
-        watched.value = false
+        teacher = false
         install(samsung.packageName, samsung.className)
         assertTrue("an app of its own", projector.isAvailable && projector.openChoice())
         assertFalse(guard.onePage)

@@ -92,12 +92,6 @@ class E2eReceiver : BroadcastReceiver() {
             "label" -> return graph.context.packageManager.let { it.getApplicationInfo(intent.getStringExtra("package")!!, 0).loadLabel(it).toString() }
             "shortcuts" -> return graph.shortcuts.all().map { (app, those) -> "$app=${those.first().label}" }.joinToString(";")
             "projector" -> return graph.projector.run { "$state ${openChoice()}" }
-            "one_page" -> { // no emulator has a projector, and not each the page for it
-                val page = Intent(intent.getStringExtra("text")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                val found = graph.context.packageManager.resolveActivity(page, 0)?.activityInfo ?: return "none"
-                val name = found.targetActivity ?: found.name
-                return "$name ${graph.projectorPage.open(found.packageName, name) { graph.context.startActivity(page) }}"
-            }
             "admin" -> graph.settingsGuard.open() // the first thing after the sign-in of an admin
             "memory" -> { // in MB, after a cleanup of its own
                 repeat(2) {

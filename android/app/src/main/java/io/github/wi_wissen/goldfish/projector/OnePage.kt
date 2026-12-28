@@ -5,63 +5,78 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The page of Android's settings on which a projector is chosen, while all the others stay closed. The accessibility
- * service leads away from any other page. Without it Android 11 to 14 keep the page closed, because opening it would open
- * all of them; from Android 15 on they are open then anyway.
+ * The page of Android's settings on which a projector is chosen, for a teacher at a tablet whose settings are closed.
+ * Never for anybody else: whether a teacher is here is asked in this place, whoever wants to open it.
  *
- * It closes when the picture is there, after some minutes, when the start screen or another app comes, at the sign-out
- * and with every lock.
+ * The accessibility service leads away from any other page. Without it Android 11 to 14 can open the settings only as a
+ * whole, so then all of them are open for these minutes, within the rules that stay in force (decided by the
+ * maintainer). It closes when the picture is there, after some minutes, when the start screen or another app comes, when
+ * the screen goes off, at the sign-out and with every lock. If this app dies meanwhile, an alarm brings it back soon.
  */
 class OnePage(
     private val scope: CoroutineScope,
     private val guard: SettingsGuard,
     private val settingsPackage: () -> String,
-    /** The accessibility service is there. */
-    private val isWatched: StateFlow<Boolean>,
+    private val isTeacher: () -> Boolean,
     private val projector: Flow<String?>,
     private val showHome: () -> Unit,
+    private val memory: Memory,
     private val clock: () -> Long,
 ) {
+    /** What outlives this process. */
+    interface Memory {
+        /** The page is open. */
+        var isOpen: Boolean
+
+        /** Starts this app in [ms], again and again put off while it lives. Null: no more. */
+        fun wakeIn(ms: Long?)
+    }
+
     private var ending: Job? = null
 
     @Volatile
     private var openedAt = 0L
 
-    fun mayOpen(app: String): Boolean = app != settingsPackage() || isWatched.value || !guard.isSuspended && !guard.onePage
-
-    /** Closed, and somebody leads away: only then there is something to keep closed. */
-    private val needsGuard get() = guard.isClosed && isWatched.value
+    fun mayOpen(app: String): Boolean = app != settingsPackage() || !guard.isClosed || isTeacher()
 
     /** [page] is the name of the page's class. */
     @Synchronized
     fun open(app: String, page: String, start: () -> Unit): Boolean {
         if (!mayOpen(app)) return false
-        if (app != settingsPackage() || !needsGuard) {
+        if (app != settingsPackage() || !guard.isClosed) {
             start()
             return true
         }
-        if (!guard.openPage(page)) return false
+        memory.isOpen = true // before anything is open
+        memory.wakeIn(WAKE_MS)
         openedAt = clock()
-        try {
-            start()
+        val opened = try {
+            guard.openPage(page).also { if (it) start() }
         } catch (e: RuntimeException) {
-            guard.closePage()
+            end()
             throw e
+        }
+        if (!opened || !isTeacher()) { // signed out in this moment
+            end()
+            return false
         }
         ending?.cancel()
         ending = scope.launch {
-            val connected = withTimeoutOrNull(MINUTES * 60_000L) {
-                merge(projector.map { if (it != null) true else null }, isWatched.map { if (!it) false else null }).first { it != null }
+            val waking = launch {
+                while (true) {
+                    delay(WAKE_MS / 2)
+                    memory.wakeIn(WAKE_MS)
+                }
             }
+            val connected = withTimeoutOrNull(MINUTES * 60_000L) { projector.map { it != null }.first { it } }
             if (connected == true) delay(SEEN_MS) // the page says so as well
+            waking.cancel()
             leave()
         }
         return true
@@ -73,18 +88,34 @@ class OnePage(
     }
 
     /** False: it was not open. */
-    fun end(): Boolean = guard.closePage()
+    @Synchronized
+    fun end(): Boolean {
+        val wasOpen = guard.closePage()
+        if (memory.isOpen) {
+            memory.isOpen = false
+            memory.wakeIn(null)
+        }
+        return wasOpen
+    }
+
+    /** This app has started and closed the settings. If it had died while the page was open, that may still be in front. */
+    fun recover() {
+        if (!memory.isOpen) return
+        end()
+        showHome()
+    }
 
     /** What a window of the settings means: true if it belongs to the page. */
     fun belongs(window: String): Boolean =
-        guard.isOnPage(window) || guard.onePage && window.endsWith(HOME_PAGE) && justOpened
+        guard.isOnPage(window) || guard.onePage && window.endsWith(HOME_PAGE) && leftToOpen > 0
 
-    /** The start screen is in front. It can be so once more for a moment while the page is only opening. */
-    fun onHome() {
-        if (!justOpened) end()
+    /** The start screen is in front, and stays there: while the page is only opening it can be so for a moment. */
+    suspend fun onHome() {
+        if (guard.onePage) delay(leftToOpen)
+        end()
     }
 
-    private val justOpened get() = clock() - openedAt < OPENING_MS
+    private val leftToOpen get() = OPENING_MS - (clock() - openedAt)
 
     companion object {
         const val MINUTES = 5
@@ -93,5 +124,6 @@ class OnePage(
         private const val HOME_PAGE = ".SettingsHomepageActivity"
         private const val OPENING_MS = 3_000L
         private const val SEEN_MS = 1_500L
+        const val WAKE_MS = 20_000L
     }
 }

@@ -389,7 +389,6 @@ private fun DevicePage(state: AdminState, actions: AdminActions, messages: Snack
                 when (state.projector) {
                     Projector.State.READY -> R.string.device_projector_ready
                     Projector.State.NO_PAGE -> R.string.device_projector_none
-                    Projector.State.NO_HELP -> R.string.device_projector_help
                 },
             ),
         )

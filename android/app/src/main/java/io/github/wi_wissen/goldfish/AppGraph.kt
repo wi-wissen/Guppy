@@ -70,6 +70,7 @@ import io.github.wi_wissen.goldfish.look.LookController
 import io.github.wi_wissen.goldfish.look.ReadingAids
 import io.github.wi_wissen.goldfish.network.SchoolSockets
 import io.github.wi_wissen.goldfish.projector.OnePage
+import io.github.wi_wissen.goldfish.projector.PageReceiver
 import io.github.wi_wissen.goldfish.projector.Projector
 import io.github.wi_wissen.goldfish.reset.MediaList
 import io.github.wi_wissen.goldfish.reset.ResetController
@@ -106,7 +107,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -115,7 +115,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -242,9 +241,9 @@ class AppGraph(
     var adminInFront = false
 
     /** The start screen is in front: what an admin or the choice of a projector has opened closes again. */
-    fun closeSettings() {
+    suspend fun closeSettings() {
         projectorPage.onHome()
-        if (!settingsGuard.onePage) settingsGuard.close()
+        settingsGuard.close()
     }
 
     /** Somebody may lay the tablet aside while the settings are open. Until then the start screen closes them. */
@@ -416,10 +415,17 @@ class AppGraph(
     private val monitors = Monitors(context, this)
     val projectorPage: OnePage = OnePage(
         scope, settingsGuard, catalog::settingsPackage,
-        isWatched = GuppyAccessibilityService.instance.map { it != null }
-            .stateIn(scope, SharingStarted.Eagerly, GuppyAccessibilityService.instance.value != null),
+        isTeacher = { rights.teacher.value },
         projector = flow { emitAll(projector.connected) },
         showHome = ::showHome,
+        memory = object : OnePage.Memory {
+            override var isOpen by state::pageOpen
+
+            override fun wakeIn(ms: Long?) {
+                val alarm = PendingIntent.getBroadcast(context, 0, Intent(context, PageReceiver::class.java), PendingIntent.FLAG_IMMUTABLE)
+                if (ms == null) alarms.cancel(alarm) else alarms.setExactly(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + ms, alarm)
+            }
+        },
         clock = SystemClock::elapsedRealtime,
     )
     val projector: Projector = Projector(
@@ -458,6 +464,7 @@ class AppGraph(
         context.registerReceiver(
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
+                    if (intent.action == Intent.ACTION_SCREEN_OFF) projectorPage.leave() // laid aside
                     if (intent.action != Intent.ACTION_SCREEN_ON) return onDayMayHaveChanged()
                     onTaken()
                     scope.launch { keepWifiOn() }
@@ -546,11 +553,16 @@ class AppGraph(
      */
     private fun waitForMidnight() {
         val alarm = PendingIntent.getBroadcast(context, 0, Intent(context, NewDayReceiver::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val alarms = context.getSystemService(AlarmManager::class.java)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
-            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, newDay.next(), alarm)
+        alarms.setExactly(AlarmManager.RTC_WAKEUP, newDay.next(), alarm)
+    }
+
+    private val alarms: AlarmManager get() = context.getSystemService(AlarmManager::class.java)
+
+    private fun AlarmManager.setExactly(type: Int, at: Long, alarm: PendingIntent) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || canScheduleExactAlarms()) {
+            setExactAndAllowWhileIdle(type, at, alarm)
         } else {
-            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, newDay.next(), alarm)
+            setAndAllowWhileIdle(type, at, alarm)
         }
     }
 
@@ -564,6 +576,10 @@ class AppGraph(
         if (!started.compareAndSet(false, true)) return
         keepWatch()
         scope.launch {
+            if (state.pageOpen) { // this app died meanwhile
+                settingsGuard.close()
+                projectorPage.recover()
+            }
             blocks.restore()
             launch { merge(blocks.active, kiosk.screen.map { it.kiosk }.distinctUntilChanged()).drop(1).collect { schoolHome.apply() } }
             val afterSetup = state.policiesPending

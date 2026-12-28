@@ -159,8 +159,13 @@ The emulator has no Wi-Fi Direct. With one Samsung tablet and one projector, abo
 - The classroom page leaves no picture in the recent apps, from Android 13 on.
 - Pupils: `DISALLOW_WIFI_DIRECT` from Android 13 on, lifted while a teacher is signed in there and set again at every start.
 
-- Where Android's settings are closed, only this page of them opens (`projector/OnePage.kt`), the restrictions stay in force. Every other page leads back to Guppy, also one reached from the page. It closes when the picture is there, after five
-  minutes, when the start screen or another app comes, at the sign-out and with every lock. The leading back is done by Guppy's accessibility service. Without it: on Android 11 to 14 the page stays closed on a pupils' tablet, because opening it would open all settings; from Android 15 on they are open then anyway, and the page opens.
+- Where Android's settings are closed, only this page of them opens (`projector/OnePage.kt`), **and only while a teacher is signed in** (`graph.rights.teacher`). With a pupil or nobody signed in there is no tile, and Guppy opens the
+  page in no other way. The restrictions stay in force. Guppy's accessibility service leads back from every other page, also from one reached from this page.
+- **Without that service**, decided by the maintainer on 2026-12-28: Android 11 to 14 can open the settings only as a whole, so for these minutes all of them are open to the teacher, except what the restrictions close (Wi-Fi, apps, accounts,
+  reset and more). From Android 15 on they are open without the service anyway.
+- It closes when the picture is there, after five minutes at the latest, when the start screen comes, when the screen goes off, at the sign-out, with every lock, with a reset and a restart; with the service also when another app comes. If Guppy
+  dies meanwhile, an alarm starts it again within about 20 seconds, and its start closes the settings.
+- A tablet set up as a teachers' tablet has Android's settings open, as before.
 - Samsung's page is an app of its own and comes first where it is there. Pages of other makers beside Android's are not named: no reliable source for them was found. A maker's app that answers to `ACTION_CAST_SETTINGS` opens as well.
 
 ## Next steps

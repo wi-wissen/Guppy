@@ -29,6 +29,11 @@ class LocalState(context: Context) {
         get() = prefs.getBoolean("switches_pending", false)
         set(value) = prefs.edit(commit = true) { putBoolean("switches_pending", value) }
 
+    /** The one page of Android's settings is open for a teacher, see OnePage. */
+    var pageOpen: Boolean
+        get() = prefs.getBoolean("page_open", false)
+        set(value) = prefs.edit(commit = true) { putBoolean("page_open", value) }
+
     /** `Settings.Global.BOOT_COUNT` of the last completed reset. */
     var lastResetBoot: Int
         get() = prefs.getInt("last_reset_boot", -1)

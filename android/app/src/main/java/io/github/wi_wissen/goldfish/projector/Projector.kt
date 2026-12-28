@@ -58,16 +58,13 @@ class Projector(
     }
 
     /** Miracast, Google Cast or both: that is up to the maker, and Android has no question for it. Where the page exists it is offered. */
-    val isAvailable: Boolean get() = mayOffer() && state == State.READY
+    val isAvailable: Boolean get() = mayOffer() && page()?.let { (_, found) -> pages.mayOpen(found.packageName) } == true
 
-    enum class State { READY, NO_PAGE, NO_HELP }
+    enum class State { READY, NO_PAGE }
 
     /** Whether this tablet could, for a teacher. For "Device setup". */
     val state: State
-        get() {
-            val page = page() ?: return State.NO_PAGE
-            return if (pages.mayOpen(page.second.packageName)) State.READY else State.NO_HELP
-        }
+        get() = if (page() == null) State.NO_PAGE else State.READY
 
     private fun isEnabled(name: String): Boolean = try {
         packages.getApplicationInfo(name, 0).enabled
