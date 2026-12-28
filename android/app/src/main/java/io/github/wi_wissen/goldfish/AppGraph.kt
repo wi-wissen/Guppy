@@ -586,11 +586,12 @@ class AppGraph(
 
     /**
      * While an accessibility service runs in the account that is left, Android 11 does not tell the password page of the
-     * other one that it has the focus: no keyboard comes and no key arrives (measured 27 of 32 times, never without it).
+     * other one that it has the focus: no keyboard comes and no key arrives (measured, never without the service). Android 16
+     * does; the versions between them were not tried.
      */
     private suspend fun endService() {
         val runs = GuppyAccessibilityService.instance
-        if (runs.value == null) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA || runs.value == null) return
         pauseService(true)
         if (withTimeoutOrNull(SERVICE_END_MS) { runs.first { it == null } } == null) Log.w(TAG, "the accessibility service has not ended")
     }

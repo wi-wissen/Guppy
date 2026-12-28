@@ -185,12 +185,12 @@ class AccountsTest {
         fun component() = app.packageManager.getComponentEnabledSetting(service)
 
         shadowOf(app).grantPermissions(Manifest.permission.WRITE_SECURE_SETTINGS)
-        Settings.Secure.putString(settings, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, "org.example/.Reader")
+        Settings.Secure.putString(settings, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, "org.example/org.example.Reader")
         control.enableAccessibility()
         control.setAccessibilityPaused(true)
-        assertEquals("another service stays", "org.example/.Reader", named())
+        assertEquals("another service stays", "org.example/org.example.Reader", named())
         control.setAccessibilityPaused(false)
-        assertTrue(control.isAccessibilityEnabled() && "org.example/.Reader" in named())
+        assertTrue(control.isAccessibilityEnabled() && "org.example/org.example.Reader" in named())
 
         // After a setup with a QR code only a person could switch it on again.
         shadowOf(app).denyPermissions(Manifest.permission.WRITE_SECURE_SETTINGS)
