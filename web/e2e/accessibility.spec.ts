@@ -1,10 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { SLUGS } from "../src/docs/pages";
 
 /* axe finds missing names, wrong roles and weak contrast. What it cannot judge (order of the keyboard, what is
    read out) is tested below. */
 
-const release = { version: "1.0.0", file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) };
+const release = { version: "1.0.0", code: 1, file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) };
 const json = (name: string, data: unknown) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
 const ADMIN = json("admin.json", { version: 1, password: "example-secret" });
 const NETWORK = json("network.json", { version: 1, wifi: { ssid: "School", password: "example-wifi" } });
@@ -21,6 +22,7 @@ const setUp = async (page: Page) => {
 const states: { name: string; path: string; act?: (page: Page) => Promise<unknown> }[] = [
   { name: "start page", path: "de/" },
   { name: "installer", path: "install/" },
+  ...["", ...SLUGS].map((slug) => ({ name: `documentation ${slug}`, path: `de/docs/${slug && `${slug}/`}` })),
   { name: "installer, problem in a file", path: "de/install/?demo&delay=5", act: async (page) => {
     await page.getByTestId("files").setInputFiles([json("network.json", { version: 2 }), json("rooms.json", {})]);
     await page.getByLabel("Raum").fill("r 7");
@@ -47,6 +49,15 @@ const states: { name: string; path: string; act?: (page: Page) => Promise<unknow
     await page.locator("select").selectOption("rights");
     await page.getByTestId("connect").click();
     await expect(page.getByTestId("rights")).toBeVisible();
+  } },
+  { name: "station, tablets in every state", path: "de/install/?demo&delay=5", act: async (page) => {
+    await page.locator("select").selectOption("account");
+    await page.getByTestId("many").getByRole("checkbox").check();
+    await page.getByTestId("station-start").click();
+    const failed = page.locator("[data-testid=station-row][data-state=failed]");
+    await expect(failed).toHaveCount(3);
+    await failed.first().getByRole("button", { name: "Erneut versuchen" }).click();
+    await expect(page.locator("[data-testid=station-row][data-state=done]")).toHaveCount(1, { timeout: 15_000 });
   } },
   { name: "installer, done", path: "install/?demo&delay=5", act: async (page) => {
     await setUp(page);

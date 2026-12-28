@@ -89,5 +89,6 @@ export default defineComponent({
       </ul>
       <button type="button" class="btn-tonal mt-3" data-testid="add-app" @click="add">{{ $t.apps.add }}</button>
     </div>
+    <TickBox v-model="model.themed" :label="$t.apps.themed" :text="$t.apps.themedText" data-testid="themed" @update:model-value="send" />
   </div>
 </template>

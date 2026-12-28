@@ -90,6 +90,7 @@ export default defineComponent({
         <a href="install/?demo" class="btn-tonal">{{ $t.common.demo }}</a>
         <a href="start-screen/" class="btn-tonal">{{ $t.layout.pageTitle }}</a>
       </div>
+      <p class="mt-5">{{ $t.home.guides }} <a class="link" href="docs/cable/">{{ $t.home.guideOne }}</a> · <a class="link" href="docs/many/">{{ $t.home.guideMany }}</a> · <a class="link" href="docs/">{{ $t.home.guideAll }}</a></p>
     </section>
 
     <div class="wrap-page mt-20 grid gap-4 md:grid-cols-2">
