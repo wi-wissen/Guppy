@@ -3,8 +3,8 @@ package io.github.wi_wissen.goldfish.projector
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
-import android.content.res.Resources
 import android.media.MediaRouter
 import android.provider.Settings
 import android.util.Log
@@ -28,8 +28,8 @@ class Projector(
     val secondDisplay: StateFlow<Boolean>,
     /** A teacher is here, and nothing is locked. */
     private val mayOffer: () -> Boolean,
-    /** The app of Android's settings while it is closed: its page would not open. */
-    private val closed: () -> String? = { null },
+    /** The only way into Android's settings while they are closed. */
+    private val pages: OnePage,
 ) {
     private val packages get() = context.packageManager
 
@@ -53,18 +53,18 @@ class Projector(
 
     private fun refresh() {
         current.value = router.getSelectedRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO)
-            ?.takeIf { it != router.defaultRoute && it.deviceType == MediaRouter.RouteInfo.DEVICE_TYPE_TV }?.name?.toString()
+            ?.takeIf { it != router.defaultRoute && (it.deviceType == MediaRouter.RouteInfo.DEVICE_TYPE_TV || it.supportedTypes and REMOTE_DISPLAY != 0) }
+            ?.name?.toString()
     }
 
-    /** Three signs, because Android has no question for it. They can still be wrong. */
-    val isAvailable: Boolean
-        get() = mayOffer() && packages.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT) && (isInAndroid() || isEnabled(SAMSUNG.packageName)) && page() != null
+    /** Miracast, Google Cast or both: that is up to the maker, and Android has no question for it. Where the page exists it is offered. */
+    val isAvailable: Boolean get() = mayOffer() && page()?.let { (_, found) -> pages.mayOpen(found.packageName) } == true
 
-    /** Android's own value, which a maker sets. */
-    private fun isInAndroid(): Boolean = Resources.getSystem().run {
-        val id = getIdentifier("config_enableWifiDisplay", "bool", "android")
-        id != 0 && getBoolean(id)
-    }
+    enum class State { READY, NO_PAGE }
+
+    /** Whether this tablet could, for a teacher. For "Device setup". */
+    val state: State
+        get() = if (page() == null) State.NO_PAGE else State.READY
 
     private fun isEnabled(name: String): Boolean = try {
         packages.getApplicationInfo(name, 0).enabled
@@ -73,16 +73,19 @@ class Projector(
     }
 
     /** The first page this tablet has: Samsung's choice of the projector, then Android's page by its new and old name. */
-    fun page(): Intent? = PAGES.map { it().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }.firstOrNull { page ->
-        packages.resolveActivity(page, 0)?.activityInfo?.run { exported && isEnabled(packageName) && packageName != closed() } == true
+    fun page(): Pair<Intent, ActivityInfo>? = PAGES.firstNotNullOfOrNull { page ->
+        val intent = page().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        packages.resolveActivity(intent, 0)?.activityInfo?.takeIf { it.exported && isEnabled(it.packageName) }?.let { intent to it }
     }
 
     /** From anywhere, also from above another app: first says what the class will see. */
     fun open() = context.startActivity(Intent(context, ProjectorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
-    /** The choice of the projector. False: there is no page, or it does not let itself be opened. */
+    /** The choice of the projector. False: nobody may, there is no page, or it does not let itself be opened. */
     fun openChoice(): Boolean = try {
-        page()?.let(context::startActivity) != null
+        if (!mayOffer()) false else page()?.let { (intent, found) ->
+            pages.open(found.packageName, found.targetActivity ?: found.name) { context.startActivity(intent) }
+        } == true
     } catch (e: RuntimeException) {
         Log.w("Guppy", "projector page refused: ${e.javaClass.simpleName}")
         false
@@ -102,6 +105,9 @@ class Projector(
     private val router: MediaRouter get() = context.getSystemService(MediaRouter::class.java)
 
     companion object {
+        /** MediaRouter.ROUTE_TYPE_REMOTE_DISPLAY, not in the SDK: any display by radio, whatever the maker calls the device. */
+        private const val REMOTE_DISPLAY = 1 shl 2
+
         /** Seen in reports of kiosk software, not documented by Samsung. */
         val SAMSUNG = ComponentName("com.samsung.android.smartmirroring", "com.samsung.android.smartmirroring.CastingActivity")
 
