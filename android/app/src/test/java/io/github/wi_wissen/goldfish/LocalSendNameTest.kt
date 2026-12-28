@@ -30,7 +30,9 @@ class LocalSendNameTest {
         var scrolled = false
         var isTransferring = false
         var isAway = false
-        var restartWorks = true
+        var ignoredRestarts = 0
+        var isOnline = true
+        var settingsDrawnAt = 0L
         val pressed = mutableListOf<String>()
 
         fun page(): LocalSendPage {
@@ -57,8 +59,9 @@ class LocalSendNameTest {
                 else -> {
                     listOf("Prejmi", "Pošlji", "Nastavitve").forEachIndexed { at, name -> add(0, "$name\nZavihek", clicks = true, selected = tab == at, does = "tab $at") }
                     if (tab == 0) add(0, server)
+                    if (tab == 0) add(0, if (isOnline) "#16 #15" else "Brez povezave")
                     if (tab == 0) add(0, "Povezava", button = true)
-                    if (tab == 2) add(0, scrolls = true)
+                    if (tab == 2 && scope.currentTime >= settingsDrawnAt) add(0, scrolls = true)
                     if (tab == 2 && scrolled) {
                         add(4, button = true, does = "restart")
                         add(4, button = true, does = "stop")
@@ -75,10 +78,13 @@ class LocalSendNameTest {
             pressed += what
             delay(200) // a page needs a moment
             when (what) {
-                "restart" -> if (restartWorks) server = stored
+                "restart" -> if (ignoredRestarts > 0) ignoredRestarts-- else server = stored
                 "name" -> typed = stored
                 "confirm" -> { stored = typed!!; typed = null }
-                "tab 0", "tab 1", "tab 2" -> tab = what.last().digitToInt()
+                "tab 0", "tab 1", "tab 2" -> {
+                    tab = what.last().digitToInt()
+                    settingsDrawnAt = scope.currentTime + 500
+                }
                 else -> error(what)
             }
             return true
@@ -112,7 +118,7 @@ class LocalSendNameTest {
     @Test
     fun `after LocalSend was emptied it is due again`() = runTest {
         namer.run("r204-07", Fake(this))
-        memory.given = null
+        namer.forget()
         assertEquals("r204-07", namer.next())
     }
 
@@ -138,15 +144,52 @@ class LocalSendNameTest {
     @Test
     fun `files shared a moment after the start are left alone too`() = runTest {
         val app = Fake(this, drawnAfter = 0)
-        launch { delay(200); app.tab = 1 }
+        launch { delay(100); app.tab = 1 }
         assertEquals(Outcome.NOT_NOW, namer.run("r204-07", app))
         assertEquals(emptyList<String>(), app.pressed)
     }
 
     @Test
+    fun `at a cold start shared files come only after the server`() = runTest {
+        val app = Fake(this, drawnAfter = 1_000)
+        app.isOnline = false
+        launch { delay(2_500); app.isOnline = true; delay(700); app.tab = 1 }
+        assertEquals(Outcome.NOT_NOW, namer.run("r204-07", app))
+        assertEquals(emptyList<String>(), app.pressed)
+    }
+
+    @Test
+    fun `files shared while it works end it, and nobody is led away from them`() = runTest {
+        val app = Fake(this)
+        launch {
+            while ("tab 2" !in app.pressed) delay(50)
+            delay(300)
+            app.tab = 1
+        }
+        assertEquals(Outcome.NOT_NOW, namer.run("r204-07", app))
+        assertEquals(1, app.tab)
+    }
+
+    @Test
+    fun `without a network it waits for the next time`() = runTest {
+        val app = Fake(this, stored = "r204-07")
+        app.isOnline = false
+        assertEquals("the page shows the name although nobody can see it", Outcome.NOT_NOW, namer.run("r204-07", app))
+        assertEquals("r204-07", namer.next())
+    }
+
+    @Test
+    fun `a new start of the server that came to nothing is asked for again`() = runTest {
+        val app = Fake(this)
+        app.ignoredRestarts = 1
+        assertEquals(Outcome.DONE, namer.run("r204-07", app))
+        assertEquals("r204-07", app.server)
+    }
+
+    @Test
     fun `it never takes long, and is not tried for ever`() = runTest {
         val app = Fake(this)
-        app.restartWorks = false
+        app.ignoredRestarts = Int.MAX_VALUE
         repeat(LocalSendNamer.TRIES) {
             val began = currentTime
             assertEquals(Outcome.FAILED, namer.run(namer.next()!!, app))
@@ -156,6 +199,9 @@ class LocalSendNameTest {
         assertNull(namer.next())
         wanted = "mia (r204-07)"
         assertEquals("another person is another matter", "mia (r204-07)", namer.next())
+        wanted = "r204-07"
+        namer.forget()
+        assertEquals("so is the time after a reset", "r204-07", namer.next())
     }
 
     @Test

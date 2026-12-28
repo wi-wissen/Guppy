@@ -37,7 +37,8 @@ there. The rules, in `localsend/`:
 - After 15 seconds the cover goes in any case. After three failures LocalSend is left alone until the next reset or until somebody
   else signs in.
 - If files were shared to LocalSend or a transfer has a page open, nothing is touched. It is tried again when LocalSend
-  comes to the front the next time. As long as LocalSend stays on its page for sending, it keeps the old name.
+  comes to the front the next time. As long as LocalSend stays on its page for sending, it keeps the old name. LocalSend looks for shared files only after its server
+  has started, so Guppy waits for the server and one more second first.
 - Whoever changes the name later keeps the change until the reset or the next sign-in.
 - "Fernansicht aktiv" stands above the cover, and a block, the lock page or another app ends it.
 

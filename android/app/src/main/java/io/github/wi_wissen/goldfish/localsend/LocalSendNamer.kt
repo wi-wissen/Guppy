@@ -45,10 +45,18 @@ class LocalSendNamer(
     /** The name to set, null: nothing to do, or it has gone wrong too often. */
     fun next(): String? = wanted()?.takeIf { name -> name != memory.given && failed?.takeIf { it.first == name }.let { (it?.second ?: 0) < TRIES } }
 
+    /** LocalSend was emptied and makes up a new name. */
+    fun forget() {
+        memory.given = null
+        failed = null
+    }
+
     suspend fun run(name: String, screen: LocalSendScreen): Outcome {
         val outcome = withTimeoutOrNull(MOST_MS) {
             try {
                 steps(name, screen)
+            } catch (_: Shared) {
+                Outcome.NOT_NOW
             } finally {
                 withContext(NonCancellable) { withTimeoutOrNull(TIDY_MS) { tidy(screen) } }
             }
@@ -61,49 +69,61 @@ class LocalSendNamer(
         return outcome
     }
 
+    /** Something was shared to LocalSend, so it has gone to its page for sending. */
+    private class Shared : Exception()
+
     private suspend fun steps(name: String, screen: LocalSendScreen): Outcome {
         step = "start"
-        val start = screen.until(START_MS) { !it.isEmpty } ?: return Outcome.FAILED
-        if (start.answersAs(name)) return Outcome.DONE
+        val first = screen.until(START_MS) { !it.isEmpty } ?: return Outcome.FAILED
         if (midway) tidy(screen)
-        // Shared files wait on the page for sending, a transfer has a page of its own without the tabs. They may need a moment for it.
-        step = "tabs"
-        if (screen.until(PAGE_MS) { it.hasTabs }?.isSending != false) return Outcome.NOT_NOW
-        delay(STILL_MS)
-        val page = screen.look()?.takeIf { it.hasTabs && !it.isSending } ?: return Outcome.NOT_NOW
-        if (page.answersAs(name)) return Outcome.DONE
-
-        midway = true
-        step = "settings"
-        if (!screen.press(page.settings!!)) return Outcome.FAILED
-        screen.until(PAGE_MS) { it.settings?.selected == true } ?: return Outcome.FAILED
-        step = "name"
-        val found = find(screen) ?: return Outcome.FAILED
-        if (found.name!!.label != name) {
-            step = "dialog"
-            if (!screen.press(found.name)) return Outcome.FAILED
-            val dialog = screen.until(PAGE_MS) { it.field != null } ?: return Outcome.FAILED
-            if (!screen.type(dialog.field!!, name)) return Outcome.FAILED
-            step = "typing"
-            val typed = screen.until(PAGE_MS) { it.field?.label == name && it.confirm != null } ?: return Outcome.FAILED
-            if (!screen.press(typed.confirm!!)) return Outcome.FAILED
+        step = "tabs" // a transfer has a page of its own without them
+        val page = screen.until(PAGE_MS) { it.hasTabs } ?: return Outcome.NOT_NOW
+        if (page.receive?.selected == true) {
+            step = "network" // LocalSend looks for shared files only when its server runs
+            screen.until(SERVER_MS) { it.isOnline } ?: return Outcome.NOT_NOW
+            delay(if (first.isOnline) STILL_MS else SHARE_MS)
+            if ((screen.until(PAGE_MS) { it.hasTabs } ?: return Outcome.NOT_NOW).answersAs(name)) return Outcome.DONE
         }
-        step = "stored"
-        // A server that runs keeps the old name.
-        val stored = screen.until(PAGE_MS) { it.field == null && it.name?.label == name } ?: return Outcome.FAILED
-        if (!screen.press(stored.restart!!)) return Outcome.FAILED
-        if (!screen.press(stored.receive ?: return Outcome.FAILED)) return Outcome.FAILED
-        step = "server"
-        return if (screen.until(SERVER_MS) { it.answersAs(name) } != null) Outcome.DONE else Outcome.FAILED
+        midway = true
+        // A new start of the server, asked for right after the dialog, sometimes comes to nothing.
+        repeat(SERVER_TRIES) { if (enter(name, screen)) return Outcome.DONE }
+        return Outcome.FAILED
     }
 
-    /** Somebody may have left the page of settings anywhere. */
+    /** From wherever to the receive page. True: others see the name. */
+    private suspend fun enter(name: String, screen: LocalSendScreen): Boolean {
+        step = "settings"
+        val page = screen.until(PAGE_MS) { it.hasTabs } ?: return false
+        if (page.settings?.selected != true && !screen.press(page.settings!!)) return false
+        step = "name"
+        val found = find(screen) ?: return false
+        if (found.name!!.label != name) {
+            step = "dialog"
+            if (!screen.press(found.name)) return false
+            val dialog = screen.until(PAGE_MS) { it.field != null } ?: return false
+            step = "typing"
+            if (!screen.type(dialog.field!!, name)) return false
+            val typed = screen.until(PAGE_MS) { it.field?.label == name && it.confirm != null } ?: return false
+            if (!screen.press(typed.confirm!!)) return false
+        }
+        step = "stored" // a server that runs keeps the old name
+        screen.until(PAGE_MS) { it.field == null && it.name?.label == name } ?: return false
+        delay(STILL_MS)
+        val stored = screen.until(PAGE_MS) { it.name?.label == name } ?: return false
+        if (!screen.press(stored.restart!!)) return false
+        step = "server"
+        val back = screen.until(PAGE_MS) { it.receive != null } ?: return false
+        if (!screen.press(back.receive!!)) return false
+        return screen.until(SERVER_MS) { it.answersAs(name) } != null
+    }
+
+    /** Somebody may have left the page of settings anywhere, and it needs a moment to be drawn. */
     private suspend fun find(screen: LocalSendScreen): LocalSendPage? {
         for (down in listOf(true, false)) {
             for (step in 0..MOST_STEPS) {
-                val page = screen.until(PAGE_MS) { it.settings?.selected == true } ?: return null
+                val page = screen.until(PAGE_MS) { it.settings?.selected == true && (it.name != null || it.scroller != null) } ?: return null
                 if (page.name != null) return page
-                if (!screen.scroll(page.scroller ?: return null, down)) break
+                if (!screen.scroll(page.scroller!!, down)) break
                 delay(SCROLL_MS)
             }
         }
@@ -115,17 +135,22 @@ class LocalSendNamer(
         if (!midway) return
         val page = screen.look() ?: return // it is no longer in front: the next time
         page.dismiss?.let { screen.dismiss(it) }
-        val last = if (page.dismiss == null) page else screen.until(PAGE_MS) { it.hasTabs } ?: return
+        val last = if (page.dismiss == null) page else screen.wait(PAGE_MS) { it.hasTabs } ?: return
         if (last.settings?.selected == true && !screen.press(last.receive!!)) return
         midway = false
     }
 
-    private suspend fun LocalSendScreen.until(millis: Long, test: (LocalSendPage) -> Boolean): LocalSendPage? = withTimeoutOrNull(millis) {
-        while (true) {
-            look()?.takeIf(test)?.let { return@withTimeoutOrNull it }
+    /** Ends everything as soon as something was shared. */
+    private suspend fun LocalSendScreen.until(millis: Long, test: (LocalSendPage) -> Boolean): LocalSendPage? =
+        wait(millis) { if (it.isSending) throw Shared() else test(it) }
+
+    private suspend fun LocalSendScreen.wait(millis: Long, test: (LocalSendPage) -> Boolean): LocalSendPage? = withTimeoutOrNull(millis) {
+        var page = look()
+        while (page == null || !test(page)) {
             delay(LOOK_MS)
+            page = look()
         }
-        @Suppress("UNREACHABLE_CODE") null
+        page
     }
 
     companion object {
@@ -134,8 +159,12 @@ class LocalSendNamer(
         const val TRIES = 3
         private const val START_MS = 8_000L
         private const val PAGE_MS = 2_000L
-        private const val SERVER_MS = 4_000L
-        private const val STILL_MS = 400L
+        private const val SERVER_MS = 3_000L
+        private const val SERVER_TRIES = 2
+        private const val STILL_MS = 300L
+
+        /** After a start of LocalSend, until it has looked for shared files. */
+        private const val SHARE_MS = 1_000L
         private const val SCROLL_MS = 250L
         private const val LOOK_MS = 100L
         private const val TIDY_MS = 2_500L

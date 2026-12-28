@@ -46,10 +46,14 @@ class LocalSendPage(private val nodes: List<UiNode>) {
     val restart: UiNode? = server?.get(0)
     val name: UiNode? = server?.get(2)
 
-    /** On the receive page: under which name others see this device now. */
-    fun answersAs(name: String) = hasTabs && receive?.selected == true && nodes.any { it.label == name }
+    /** The receive page names the last numbers of the addresses, "#16 #15", as soon as the server runs. */
+    val isOnline = hasTabs && receive?.selected == true && nodes.any { NUMBERS.matches(it.label) }
+
+    /** Others see this device under [name] now. Without the server the page shows only what would be its name. */
+    fun answersAs(name: String) = isOnline && nodes.any { it.label == name }
 
     private companion object {
         const val TABS = 3
+        val NUMBERS = Regex("#\\d+( #\\d+)*")
     }
 }

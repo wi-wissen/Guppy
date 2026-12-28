@@ -391,7 +391,7 @@ class AppGraph(
     /** Nothing an app has told one person stays for the next. */
     fun forgetNotices() {
         localSendTold.set(false)
-        state.localSendName = null // LocalSend is emptied and makes up a new one
+        localSend.forget()
         NoticeListener.instance.value?.removeAll()
         notices.clear()
     }

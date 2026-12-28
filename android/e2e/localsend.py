@@ -78,6 +78,9 @@ def reset():
     return until(lambda: state().get("reset_time") != before and reset_done(), 120)
 
 
+stood = []
+
+
 def named(who, name):
     """Opens LocalSend, which has another name yet, and looks from outside."""
     before = len(outcomes())
@@ -87,6 +90,7 @@ def named(who, name):
     print(f"note  {who}: the cover stood there for {seconds} s, {outcomes()[before:]}")
     check(f"{who}: the cover goes, and soon", not windows("preparing") and seconds < 16, (seconds, windows()))
     check(f"{who}: LocalSend is in front", on_top(LOCALSEND + "/"), shell("dumpsys activity activities | grep ResumedActivity"))
+    stood.append(seconds)
     home()
 
 
@@ -128,6 +132,12 @@ named("signed in", f"{dav.USER} ({DEVICE})")
 say("After a reset")
 check("reset", reset(), state())
 named("after the reset", DEVICE)
+
+hook("sign_in", f"--es user {dav.USER} --es password {dav.PASSWORD}")
+named("signed in after it", f"{dav.USER} ({DEVICE})")
+check("reset", reset(), state())
+named("after another reset", DEVICE)
+print(f"note  the cover: {sorted(stood)[len(stood) // 2]} s in the middle of {len(stood)} times, {stood}")
 
 say("Shared to LocalSend")
 check("reset", reset(), state())
