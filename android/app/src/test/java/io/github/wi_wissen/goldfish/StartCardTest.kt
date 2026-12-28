@@ -53,9 +53,9 @@ class StartCardTest {
         raise = { sign -> done += "raise $sign"; state = state.copy(raise = state.raise?.copy(raised = sign)) },
     )
 
-    private fun show(first: StartState) {
+    private fun show(first: StartState, dark: Boolean = false) {
         state = first
-        compose.setContent { GuppyTheme(false) { StartScreen(state.copy(backdrop = pictures.backdrop(Look().picture, false)), actions, helped = false) } }
+        compose.setContent { GuppyTheme(dark) { StartScreen(state.copy(backdrop = pictures.backdrop(Look().picture, dark)), actions, helped = false) } }
     }
 
     private fun touch(text: String) = compose.onNodeWithText(text).performClick()
@@ -157,11 +157,15 @@ class StartCardTest {
     fun `pictures on a tablet`() = pictures("tablet")
 
     @Test
+    @Config(qualifiers = "de-w1280dp-h800dp-land-mdpi")
+    fun `dark pictures on a tablet`() = pictures("dark", dark = true)
+
+    @Test
     @Config(qualifiers = "de-w800dp-h1280dp-port-mdpi")
     fun `pictures on an upright tablet`() = pictures("upright")
 
-    private fun pictures(screen: String) {
-        show(guest)
+    private fun pictures(screen: String, dark: Boolean = false) {
+        show(guest, dark)
         listOf(
             "guest" to guest,
             "signed-in" to signedIn,

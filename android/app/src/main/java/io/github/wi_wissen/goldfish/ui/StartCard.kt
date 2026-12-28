@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -161,12 +162,12 @@ private fun ActionWidget(state: StartState, actions: StartActions, modifier: Mod
         Box(modifier) {
             Raise(raise, actions.raise) { spoken, touch ->
                 val sign = raise.raised
-                Widget(touch, if (sign != null) Brand.Amber else if (raise.connected) MaterialTheme.colorScheme.iconGround else raise.ground(), if (sign != null) Brand.DeepNavy else raise.ink(), spoken.fillMaxSize()) {
+                Widget(touch, if (sign != null) Brand.Amber else if (raise.connected) colors.secondaryContainer else colors.surface.copy(alpha = 0.5f), if (sign != null) Brand.DeepNavy else raise.ink(), spoken.fillMaxSize()) {
                     if (sign != null) {
                         Told(sign.icon(), sign.label(), stringResource(R.string.sign_raised))
                         Icon(Icons.Filled.Close, null, Modifier.padding(end = 4.dp).size(24.dp))
                     } else {
-                        Told(Sign.QUESTION.icon(), stringResource(R.string.sign_menu), stringResource(if (raise.connected) R.string.sign_examples else R.string.sign_nobody))
+                        Told(Sign.QUESTION.icon(), stringResource(R.string.sign_menu), stringResource(if (raise.connected) R.string.sign_examples else R.string.sign_nobody), marked = raise.connected)
                     }
                 }
             }
@@ -181,12 +182,16 @@ private fun Widget(onClick: (() -> Unit)?, ground: Color, ink: Color, modifier: 
     }
     val shape = RoundedCornerShape(28.dp)
     if (onClick == null) Surface(modifier, shape, ground, ink, shadowElevation = 1.dp, content = row)
-    else Surface(onClick, modifier.semantics { role = Role.Button }, shape = shape, color = ground, contentColor = ink, shadowElevation = 1.dp, content = row)
+    else Surface(onClick, modifier.semantics { role = Role.Button }, shape = shape, color = ground, contentColor = ink, shadowElevation = if (ground.alpha < 1f) 0.dp else 1.dp, content = row)
 }
 
 @Composable
-private fun RowScope.Told(icon: Int, title: String, text: String) {
-    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(painterResource(icon), null, Modifier.size(28.dp)) }
+private fun RowScope.Told(icon: Int, title: String, text: String, marked: Boolean = false) {
+    // [marked]: filled as a button. The ground alone is too close to the wallpaper to say that it can be touched.
+    val colors = MaterialTheme.colorScheme
+    Box(if (marked) Modifier.size(48.dp).background(colors.primary, CircleShape) else Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), null, Modifier.size(28.dp), tint = if (marked) colors.onPrimary else LocalContentColor.current)
+    }
     Column(Modifier.weight(1f)) {
         Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
