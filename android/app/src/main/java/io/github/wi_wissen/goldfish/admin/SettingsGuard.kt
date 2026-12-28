@@ -12,8 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * restart. Android 15 and newer refuse it: there the most important pages are closed one by one, and the accessibility
  * service leads back to the start screen, or without it [SettingsWatch].
  *
- * Android's own bar, notifications and quick settings stay open. Up to Android 14 every way from there into the settings
- * ends at Android's "not allowed", because the app is suspended.
+ * Android's own bar is closed and opened together with them, see [AndroidBar]: on every tablet, not only for pupils.
  *
  * Never hide the app: until the first unlock after a restart, Android's stand-in for the start screen is part of it.
  * Without it Android 11, 14 and 15 do not finish starting ("No home screen found").
@@ -24,7 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 class SettingsGuard(
     private val control: DeviceControl,
     private val settingsPackage: () -> String,
-    private val tiles: QuickTiles,
+    private val bar: AndroidBar,
     private val kept: KeptSettings,
     /** On a pupil tablet, after the reset that begins the session. */
     private val mayClose: () -> Boolean,
@@ -79,9 +78,8 @@ class SettingsGuard(
 
     @Synchronized
     fun close() {
-        if (!mayClose()) return open()
-        attempt("status bar") { control.setStatusBarClosed(false) } // an older version of Guppy has closed it for good
-        tiles.close()
+        bar.close()
+        if (!mayClose()) return openSettings()
         if (isClosed) return
         // After an update of the app in the middle of a session, a pupil may have changed something.
         if (state == State.OPEN || !kept.isKnown) attempt("remember") { kept.remember() }
@@ -94,14 +92,17 @@ class SettingsGuard(
         state = if (suspended) State.SUSPENDED else State.LED_AWAY
     }
 
-    /** For an admin, on a teacher tablet, before a restart, and when the tablet is given back. */
+    /** For an admin, before a restart, and when the tablet is given back. */
     @Synchronized
     fun open() {
+        bar.open()
+        openSettings()
+    }
+
+    private fun openSettings() {
         if (state == State.OPEN) return
         attempt("suspend") { control.setSuspended(listOf(settingsPackage()), false) }
         rules().forEach { attempt(it) { control.setRestriction(it, false) } }
-        attempt("status bar") { control.setStatusBarClosed(false) }
-        tiles.open()
         state = State.OPEN
     }
 

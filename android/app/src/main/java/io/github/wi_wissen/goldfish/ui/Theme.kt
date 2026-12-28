@@ -48,5 +48,14 @@ fun Activity.hideSystemBars() {
     }
 }
 
+/** Only that at the top: Guppy draws its own there. A swipe from the edge reaches the page, and Android shows its bar for a moment. */
+fun Activity.hideStatusBar() {
+    WindowCompat.getInsetsController(window, window.decorView).apply {
+        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        show(WindowInsetsCompat.Type.navigationBars())
+        hide(WindowInsetsCompat.Type.statusBars())
+    }
+}
+
 fun Activity.showSystemBars() =
     WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())

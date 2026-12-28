@@ -27,15 +27,20 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.Block
+import io.github.wi_wissen.goldfish.bar.PanelNotices
 import io.github.wi_wissen.goldfish.classroom.Blocks
+import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.PupilState
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
+import io.github.wi_wissen.goldfish.config.Style
+import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.files.settled
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
@@ -61,6 +66,8 @@ import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StuckScreen
 import io.github.wi_wissen.goldfish.ui.NamedScreen
 import io.github.wi_wissen.goldfish.ui.StationScreen
+import io.github.wi_wissen.goldfish.ui.actions
+import io.github.wi_wissen.goldfish.ui.hideStatusBar
 import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.showSystemBars
 import io.github.wi_wissen.goldfish.webapp.StartPages
@@ -206,7 +213,14 @@ class HomeActivity : ComponentActivity() {
             LaunchedEffect(asks) { graph.kiosk.setAsking(asks) }
             // Like the sign-in of Goldfish OS. An exam or a kiosk has its apps and nothing else.
             val chooses = choosing && !covered && !asks && current is Page.Start && rule.kiosk == null
-            LaunchedEffect(covered) { if (covered) hideSystemBars() else showSystemBars() }
+            val isBarClosed by graph.androidBar.isClosed.collectAsStateWithLifecycle()
+            // Nowhere else would the whole bar be missing: these pages have none of their own.
+            val hasBar = isBarClosed && !covered && !asks && !chooses && current is Page.Start
+            LaunchedEffect(covered, hasBar) { if (covered) hideSystemBars() else if (hasBar) hideStatusBar() else showSystemBars() }
+            LifecycleResumeEffect(hasBar) {
+                graph.startBar.value = hasBar
+                onPauseOrDispose { graph.startBar.value = false }
+            }
             val pupil by graph.pupil.service.collectAsStateWithLifecycle()
             val teacher by (pupil?.shown ?: NOTHING).collectAsStateWithLifecycle()
             // The teacher's screen stands above the lock page.
@@ -254,7 +268,15 @@ class HomeActivity : ComponentActivity() {
                     val home by homePressed.collectAsStateWithLifecycle()
                     CompositionLocalProvider(LocalOrigin provides { origin = Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }) {
                         val raise = classroom?.let { RaiseState(it.connected, it.sign) }
-                        StartScreen(state.copy(date = state.date.takeIf { state.kiosk }, raise = raise), actions, home)
+                        val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
+                        val recording by graph.capture.recording.collectAsStateWithLifecycle()
+                        val notices by graph.notices.list.collectAsStateWithLifecycle()
+                        val panel by graph.startPanel.collectAsStateWithLifecycle()
+                        val asked = remember { panel } // what was wanted before this page was there is over
+                        StartScreen(
+                            state.copy(raise = raise, bar = hasBar, controls = controls, watched = ClassroomOverlay.showsNote(classroom, recording), hasNotices = notices.isNotEmpty()),
+                            actions, home, panelAsked = panel - asked,
+                        ) { close -> PanelNotices(graph, close) }
                     }
                 }
             }
@@ -281,7 +303,10 @@ class HomeActivity : ComponentActivity() {
     private val actions by lazy { StartActions(
         openApp = { if (graph.catalog.open(it, options())) tellAbout(it) else failed() },
         openPage = { if (!openPage(it)) failed() },
-        openShortcut = { if (!graph.shortcuts.open(it.packageName, it.id, origin, options())) failed() },
+        openShortcut = {
+            graph.stuckApp.onOpened(it.packageName)
+            if (!graph.shortcuts.open(it.packageName, it.id, origin, options())) failed()
+        },
         projector = { graph.projector.open() },
         raise = { graph.pupil.service.value?.setSign(it) },
         reset = { graph.reset.start() },
@@ -295,6 +320,8 @@ class HomeActivity : ComponentActivity() {
             val page = if (section == SettingsSection.ADMIN) AdminActivity::class.java else SettingsActivity::class.java
             startActivity(Intent(this, page).putExtra(SettingsActivity.SECTION, section.name))
         },
+        controls = graph.controls.actions(),
+        dark = { on -> graph.look.change { it.with(if (on) Style.DARK else Style.LIGHT) } },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
         signOut = { if (graph.ownAccount.isHere) graph.leaveAccount() else startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.SECTION, SettingsSection.ACCOUNT.name).putExtra(SettingsActivity.SIGN_OUT, true)) },
         androidShade = { GuppyAccessibilityService.instance.value?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) },

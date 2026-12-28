@@ -29,11 +29,6 @@ class LocalState(context: Context) {
         get() = prefs.getString("kept_settings", null)
         set(value) = prefs.edit(commit = true) { putString("kept_settings", value) }
 
-    /** The tiles of Android's quick settings before Guppy chose them, empty: Android's own choice. */
-    var tilesBefore: String?
-        get() = prefs.getString("tiles_before", null)
-        set(value) = prefs.edit(commit = true) { putString("tiles_before", value) }
-
     /** The one page of Android's settings is open for a teacher, see OnePage. */
     var pageOpen: Boolean
         get() = prefs.getBoolean("page_open", false)

@@ -1,11 +1,11 @@
 package io.github.wi_wissen.goldfish
 
 import androidx.test.core.app.ApplicationProvider
+import io.github.wi_wissen.goldfish.admin.AndroidBar
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.admin.KeptSettings
 import io.github.wi_wissen.goldfish.admin.OwnRight
-import io.github.wi_wissen.goldfish.admin.QuickTiles
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.admin.Wall
 import io.github.wi_wissen.goldfish.apps.Opens
@@ -19,7 +19,7 @@ import javax.crypto.spec.SecretKeySpec
 
 fun settingsGuard(device: DeviceControl, settings: String): SettingsGuard {
     val state = LocalState(ApplicationProvider.getApplicationContext())
-    return SettingsGuard(device, { settings }, QuickTiles(device, state), KeptSettings(device, state)) { true }
+    return SettingsGuard(device, { settings }, AndroidBar(device) { true }, KeptSettings(device, state)) { true }
 }
 
 /** A tablet that remembers what was asked of it. */
@@ -61,8 +61,8 @@ class FakeDevice : DeviceControl {
         return if (accounts.isEmpty()) FactoryResetProtection.NO_ACCOUNTS else FactoryResetProtection.ACTIVE
     }
     override fun allowOwnNotifications() = call("notifications")
-    val mayNotify = mutableMapOf<String, Boolean?>()
-    override fun setMayNotify(packageName: String, allowed: Boolean?) {
+    val mayNotify = mutableMapOf<String, Boolean>()
+    override fun setMayNotify(packageName: String, allowed: Boolean) {
         call("may_notify $packageName")
         mayNotify[packageName] = allowed
     }
@@ -112,14 +112,6 @@ class FakeDevice : DeviceControl {
         androidSettings[key] = value
     }
     override fun endDoNotDisturb() = call("do_not_disturb_off")
-    private var onTiles: () -> Unit = {}
-    override var quickTiles: String? = null
-        set(value) {
-            call("tiles")
-            field = value
-            onTiles()
-        }
-    override fun onQuickTilesChanged(action: () -> Unit) { onTiles = action }
     override fun isScreenLockTokenActive() = tokenActive
     override fun registerScreenLockToken(token: ByteArray): Boolean {
         call("token_registered")

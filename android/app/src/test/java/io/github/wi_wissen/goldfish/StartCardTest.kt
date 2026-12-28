@@ -192,10 +192,11 @@ class StartCardTest {
     }
 
     @Test
-    fun `the date is there where Android does not show it`() {
-        show(guest.copy(date = DATE))
+    fun `the date is below the card where Android's bar is there and tells nobody`() {
+        val kiosk = guest.copy(bar = false, kiosk = true, home = null)
+        show(kiosk)
         compose.onNodeWithText(DATE).assertIsDisplayed()
-        next(guest)
+        next(kiosk.copy(kiosk = false))
         compose.onNodeWithText(DATE).assertDoesNotExist()
     }
 
