@@ -74,7 +74,7 @@ export default defineComponent({
     steps(): string[] {
       const t = this.$t.qr;
       const typed = this.oneTablet ? (this.sealed ? [t.typeCode] : []) : [this.sealed ? t.typeAll : t.typeName];
-      return [...t.how, ...typed, ...t.howSwitches];
+      return [...t.how, ...typed, t.ready];
     },
   },
   watch: {
@@ -207,12 +207,12 @@ export default defineComponent({
           <span class="grid size-6 shrink-0 place-items-center rounded-full bg-surface-high font-semibold" aria-hidden="true">{{ index + 1 }}</span>{{ step }}
         </li>
       </ol>
-      <p class="mt-4 flex items-start gap-2 text-sm text-on-surface-variant"><AppIcon name="info" class="size-5" />{{ $t.qr.playProtect }}</p>
       <details class="mt-4" data-testid="add-later">
         <summary class="cursor-pointer font-semibold">{{ $t.rights.howTitle }}</summary>
         <p class="my-2 text-sm">{{ $t.rights.howLead }}</p>
         <ol class="grid list-decimal gap-1 pl-6 text-sm"><li v-for="step in $t.rights.how" :key="step">{{ step }}</li></ol>
       </details>
+      <p class="mt-4 flex items-start gap-2 text-sm text-on-surface-variant"><AppIcon name="info" class="size-5" />{{ $t.qr.playProtect }}</p>
     </div>
   </div>
 </template>
