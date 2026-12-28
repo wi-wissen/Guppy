@@ -15,8 +15,8 @@ import tempfile
 import threading
 import time
 
-from tablet import (APP, Picture, Teacher, adb, boot_count, check, close, end, find, hook, on_top, reconnect, reset_done, say, school_key, set_up,
-                    shell, shot, state, until)
+from tablet import (APP, OUT, Picture, Teacher, adb, boot_count, build_app, check, close, end, find, hook, on_top, reconnect, reset_done, say, school_key,
+                    set_up, shell, shot, state, until)
 
 CHROME = "com.android.chrome"
 SECRET = "geheime-seite"
@@ -42,6 +42,23 @@ class Web(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, *_):
         pass
+
+
+ASKING = "org.example.asking"
+
+
+def asking_app():
+    """An app that asks for the camera as soon as it opens."""
+    folder = tempfile.mkdtemp()
+    os.makedirs(f"{folder}/src")
+    with open(f"{folder}/src/Main.java", "w", encoding="utf-8") as f:
+        f.write(f"""package {ASKING};
+            public class Main extends android.app.Activity {{
+                protected void onCreate(android.os.Bundle b) {{ super.onCreate(b); if (b == null) requestPermissions(new String[] {{"android.permission.CAMERA"}}, 1); }}
+            }}""")
+    return build_app(folder, ASKING, '<uses-permission android:name="android.permission.CAMERA" /><application android:label="Asking"><activity android:name=".Main" '
+                     'android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" />'
+                     "</intent-filter></activity></application>", f"{folder}/src")
 
 
 def connect():
@@ -133,6 +150,10 @@ def files_app():
     return next((name for name in ("com.google.android.documentsui", "com.android.documentsui") if name in shell("pm list packages documentsui")), None)
 
 
+adb("wait-for-device")
+until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
+installed = adb("install", "-r", asking_app())
+check("an app that asks for the camera", "Success" in installed, installed)
 set_up(FILES, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180), state())
 check("every step of it worked", state().get("reset_failures") == [], state().get("reset_failures"))
@@ -388,6 +409,67 @@ check("nothing asks the pupil", on_top("HomeActivity"), shell("dumpsys activity 
 shell(f"cmd appops set {APP} PROJECT_MEDIA allow")
 shell("input keyevent BACK; input keyevent HOME")
 
+say("Watched without the accessibility service")
+
+
+def helped():
+    """Is the service there, or the window it draws the note in?"""
+    return APP in shell("dumpsys accessibility | grep -A3 -i 'bound services'") or "ty=ACCESSIBILITY_OVERLAY" in shell("dumpsys window windows")
+
+
+def note_shown():
+    return any("ty=APPLICATION_OVERLAY" in block and APP in block for block in shell("dumpsys window windows").split("Window #")[1:])
+
+
+def watch(when):
+    """The teacher looks at the overview, and the pupil can see that."""
+    teacher.send(cmd="pictures", on=True)
+    check(f"{when}: a picture comes", teacher.becomes("picture", "ok", 40), teacher.state)
+    check(f"{when}: the note is there without the service", until(note_shown, 10) and not helped(), shell("dumpsys window windows | grep -E 'Window #|ty='"))
+
+
+def picture(name):
+    """The newest picture, once no other follows."""
+    for _ in range(8):
+        seen = teacher.pictures
+        time.sleep(4)
+        if seen == teacher.pictures:
+            break
+    with open(os.path.join(OUT, f"pupil-{name}.webp"), "wb") as f:
+        f.write(teacher.picture)
+    return teacher.picture
+
+
+teacher.close()
+shell(f"pm revoke {APP} android.permission.WRITE_SECURE_SETTINGS")  # otherwise Guppy switches the service on again
+shell("settings delete secure enabled_accessibility_services; settings put secure accessibility_enabled 0")
+time.sleep(5)
+shell("input keyevent HOME")
+teacher = connect()
+check("the service is off", until(lambda: not helped(), 20), shell("dumpsys accessibility | head -40"))
+watch("the start screen")
+shell(f"am start -n {CHROME}/com.google.android.apps.chrome.Main")
+check("the pupil stays in an app", until(lambda: on_top(CHROME)) and note_shown())
+shot("pupil-5a-note-without-service")
+in_app = picture("5a-app")
+shell(f"pm revoke {ASKING} android.permission.CAMERA; pm clear-permission-flags {ASKING} android.permission.CAMERA user-set user-fixed; am start -n {ASKING}/.Main")
+check("Android asks a question", until(lambda: on_top("GrantPermissionsActivity"), 20), shell("dumpsys activity activities | grep -m1 ResumedActivity"))
+shot("pupil-5b-question")
+paused = picture("5b-paused")
+shell("am force-stop com.google.android.permissioncontroller; input keyevent HOME")
+until(lambda: on_top("HomeActivity"))
+home = picture("5c-home")
+check("three different pictures", len({in_app, paused, home}) == 3 and all((in_app, paused, home)), [len(it) for it in (in_app, paused, home)])
+shell(f"am force-stop {ASKING}; am start -n {ASKING}/.Main")
+until(lambda: on_top("GrantPermissionsActivity"), 20)
+check("while Android hides the note there is the same sentence every time", picture("5d-paused") == paused, len(teacher.picture))
+shell("am force-stop com.google.android.permissioncontroller; input keyevent HOME")
+before = teacher.pictures
+shell(f"am stopservice {APP}/.capture.CaptureService")  # what "Stop sharing" of newer versions does
+check("a recording that was stopped starts again", until(lambda: teacher.pictures > before + 1 and "CaptureService" in shell(f"dumpsys activity services {APP}"), 30), teacher.pictures - before)
+again = picture("5e-again")
+check("and shows the tablet", again not in (paused, b""), len(again))
+
 say("Restart from the classroom")
 boot = boot_count()
 teacher.send(cmd="power", action="reboot")
@@ -396,6 +478,10 @@ if check("the tablet restarts", until(lambda: "device" not in adb("devices").spl
     check("and is there again", until(lambda: boot_count() == boot + 1, 240), boot_count())
     reconnect(boot + 1)
     check("after a reset", until(reset_done, 240), state())
+    teacher.close()
+    teacher = connect()
+    watch("after the restart")
+    shot("pupil-5f-after-restart")
 
 say("A kiosk for good, from android.json")
 hook("remove")

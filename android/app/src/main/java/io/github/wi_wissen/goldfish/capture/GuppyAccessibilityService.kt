@@ -12,7 +12,6 @@ import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.admin.AdminNotice
-import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.files.FileApp
 import io.github.wi_wissen.goldfish.graph
@@ -31,13 +30,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Remote control, single pictures of the screen, and the note "Fernansicht aktiv" above every app. It asks for
- * no events but that windows open: Android's settings are closed for pupils, and in an exam the choice of pictures.
+ * Remote control, single pictures of the screen, and windows Android hides nowhere, for the note "Fernansicht aktiv"
+ * (see [io.github.wi_wissen.goldfish.classroom.Overlays]). It asks for no events but that windows open: Android's settings are closed for pupils, and in an exam the choice of pictures.
  */
 class GuppyAccessibilityService : AccessibilityService() {
     val injector = InputInjector(this)
     val topStrip = TopStrip(this)
-    private var overlay: ClassroomOverlay? = null
     private val settingsPackage by lazy { graph.catalog.settingsPackage() }
     private val notice = AdminNotice()
 
@@ -59,7 +57,6 @@ class GuppyAccessibilityService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
-        overlay = overlay ?: ClassroomOverlay(this, graph)
         guarding = guarding ?: scope.launch { homeGuard.run() }
         current.value = this
     }
@@ -227,8 +224,6 @@ class GuppyAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         current.compareAndSet(this, null)
         topStrip.hide()
-        overlay?.close()
-        overlay = null
         scope.cancel()
         injector.close()
         super.onDestroy()

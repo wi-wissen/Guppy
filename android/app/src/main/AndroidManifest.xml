@@ -21,6 +21,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- "Fernansicht aktiv" above every app. Guppy takes the right as device owner, see OwnRight. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Empties the shared storage at the reset. Granted by the installer. -->
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
