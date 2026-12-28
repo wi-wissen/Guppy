@@ -15,11 +15,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          gh run download 52288501833 --repo "$GITHUB_REPOSITORY" --name tap-36-1 --dir out
-          ls -la out | head -60
-          f=out/failed-1-logcat.txt
-          grep -an "GuppyTap" "$f" | tail -14 | cut -c1-200
-          at=$(grep -an "GuppyTap.*gesture" "$f" | tail -1 | cut -d: -f1)
-          tail -n +$((at - 20)) "$f" | cut -c1-260 | head -1500
+          for r in 52292888342 52237396552; do
+            gh run download $r --repo "$GITHUB_REPOSITORY" --name pupil-36-1 --dir $r
+            f=$(find $r -name 'pupil-5d-shade.png'); convert "$f" -resize 900x -quality 45 $r.jpg
+            echo "BEGIN $r"; base64 -w 1000 $r.jpg; echo "END $r"
+          done
         env:
           GH_TOKEN: ${{ github.token }}
