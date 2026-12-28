@@ -285,12 +285,19 @@ class AppGraph(
     fun onLedAway() {
         val app = stuckApp.onLedAway() ?: return
         scope.launch {
+            // The start screen has to be there first: on a slow tablet it would else come over the app that has just started.
+            ownPages.isOneInFront(StuckApp.CLOSING_MS)
             delay(AFTER_HOME_MS)
-            val screen = kiosk.screen.value
-            if (screen.held || screen.covered || reset.status.value !is ResetState.Idle) return@launch
-            Log.i(TAG, "a page of the settings lay in the window of an app, it starts anew")
-            stuckApp.onStartedAnew()
-            catalog.open(app, anew = true)
+            // Once more if the start screen has come over it all the same.
+            repeat(2) { time ->
+                val screen = kiosk.screen.value
+                if (screen.held || screen.covered || reset.status.value !is ResetState.Idle) return@launch
+                if (time > 0 && !ownPages.isOneNow) return@launch
+                Log.i(TAG, "a page of the settings lay in the window of an app, it starts anew")
+                stuckApp.onStartedAnew()
+                catalog.open(app, anew = true)
+                delay(STARTED_MS)
+            }
         }
     }
 
@@ -1224,8 +1231,10 @@ class AppGraph(
     }
 
     companion object {
-        /** The start screen has to be there first, or the settings would come back above it. */
-        const val AFTER_HOME_MS = 500L
+        const val AFTER_HOME_MS = 300L
+
+        /** By then an app that starts anew has taken the place of the start screen. */
+        const val STARTED_MS = 1_200L
         private const val TOLD_MS = 3_000L
         const val TAG = "Guppy"
         private const val KEYBOARD_WAIT_MS = 25_000L

@@ -12,8 +12,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 class OwnPages : Application.ActivityLifecycleCallbacks {
     private val inFront = MutableStateFlow(emptySet<Activity>())
 
+    val isOneNow: Boolean get() = inFront.value.isNotEmpty()
+
     /** Between two pages there is none for a moment. */
-    suspend fun isOneInFront(): Boolean = withTimeoutOrNull(CHANGE_MS) { inFront.first { it.isNotEmpty() } } != null
+    suspend fun isOneInFront(withinMs: Long = CHANGE_MS): Boolean = withTimeoutOrNull(withinMs) { inFront.first { it.isNotEmpty() } } != null
 
     override fun onActivityResumed(activity: Activity) = inFront.update { it + activity }
     override fun onActivityPaused(activity: Activity) = inFront.update { it - activity }

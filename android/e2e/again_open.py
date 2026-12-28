@@ -13,9 +13,9 @@ if os.environ["TURN"] == "2":
     shell("settings delete secure enabled_accessibility_services; settings put secure accessibility_enabled 0")
     time.sleep(3)
 print("RESULT service", state().get("accessibility"), flush=True)
-from_all_apps("Opener")
+shell(f"am start -n {OPENER}/.Main")
 bad = 0
-for at in range(25):
+for at in range(40):
     if not comes_back():
         bad += 1
         print(f"RESULT {at}: did not come back", flush=True)
@@ -29,5 +29,5 @@ for at in range(25):
         bad += 1
     if not on_top(f"{OPENER}/"):
         from_all_apps("Opener")
-print(f"RESULT {bad} of 25 bad")
+print(f"RESULT {bad} of 40 bad")
 end()
