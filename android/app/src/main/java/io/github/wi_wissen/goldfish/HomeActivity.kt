@@ -279,7 +279,10 @@ class HomeActivity : ComponentActivity() {
     }
 
     private val actions by lazy { StartActions(
-        openApp = { if (graph.catalog.open(it, options())) tellAbout(it) else failed() },
+        openApp = {
+            graph.stuckApp.onOpened(it)
+            if (graph.catalog.open(it, options())) tellAbout(it) else failed()
+        },
         openPage = { if (!openPage(it)) failed() },
         openShortcut = { if (!graph.shortcuts.open(it.packageName, it.id, origin, options())) failed() },
         projector = { graph.projector.open() },
