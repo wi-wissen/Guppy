@@ -79,6 +79,20 @@ def why():
     return shell("logcat -d -v time | grep -E 'Guppy|DevicePolicyManager|UserManagerService|UserController' | grep -vE 'Timing|StorageManager' | tail -25")
 
 
+def goes_on(when):
+    """The Guppy of the shared account has a teacher on the line: it must not die when somebody else comes to the front."""
+    global process
+    now = shell(f"pidof {APP}")
+    check(f"{when}: nothing has crashed", "wi_wissen" not in shell("logcat -d -b crash -v brief"), shell("logcat -d -b crash -v brief | tail -40"))
+    check(f"{when}: Guppy goes on at home", process in now.split(), (process, now, shell(f"dumpsys activity exit-info --user 0 {APP} | head -30")))
+    process = home()
+
+
+def home():
+    """The process of the shared account."""
+    return next((line.split()[1] for line in shell("ps -A -o USER,PID,NAME").splitlines() if line.endswith(APP) and line.startswith("u0_")), "")
+
+
 def connected():
     adb("forward", "tcp:47100", "tcp:47100")
     for _ in range(8):
@@ -119,6 +133,8 @@ until(lambda: facts(0, "state").get("resetting") is False, 120)
 check("the tablet asks after signing out", sees(*WHO), said())
 shot("accounts-1-who")
 teacher = connected()
+shell("logcat -b crash -c")
+process = home()
 teacher.send(cmd="pictures", on=True)
 check("the teacher sees the tablet before", until(lambda: teacher.pictures > 0 and teacher.state.get("picture") == "ok", 40), teacher.state)
 tap(NAME)
@@ -134,6 +150,8 @@ check("Guppy is the start screen there", until(lambda: f"u{user} {APP}/.HomeActi
 check("and has the settings of the school", until(lambda: facts(user).get("finished"), 90), (facts(user), why()))
 check("with the name of the account", until(lambda: any(NAME in words for words in said()), 20), said())
 shot("accounts-3-there")
+
+goes_on("in the account")
 
 say("No rule for pupils there")
 rules = set(facts(user).get("rules", []))
@@ -200,6 +218,8 @@ check("\"School\" needs no password", until(lambda: not facts(0).get("choosing")
 check("the rules for pupils are back", until(lambda: {"no_airplane_mode", "no_sms", "no_config_wifi"} <= set(facts(0).get("rules", [])), 20), facts(0).get("rules"))
 check("and the picture for the teacher", teacher.becomes("picture", "ok", 40), teacher.state)
 teacher.close()
+
+goes_on("back again")
 
 say("A restart")
 boot = facts(0, "state")["boot"]
