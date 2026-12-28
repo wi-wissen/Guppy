@@ -12,23 +12,27 @@ import base64
 import concurrent.futures
 import hashlib
 import http.client
+import io
 import json
 import os
 import pathlib
+import re
 import shutil
 import signal
 import ssl
 import subprocess
 import sys
 import time
+import zipfile
 
 import apps as web
-from apps import APP, HOST, NEXT, asked, check, free, good, hook, installed, maker, maker_signer, other, until
+from apps import APP, HOST, NEXT, asked, check, free, good, hook, installed, maker, maker_signer, other, other_signer, until
 
 HERE = pathlib.Path(__file__).resolve().parent
 GOLDFISH = pathlib.Path(os.environ["GOLDFISH_OS"]).resolve()
 HERE_IS = "10.0.2.2"                    # this computer, as the emulator sees it
 own = "org.example.e2e.own"
+large = "org.example.e2e.large"          # comes in several parts
 folder = web.work / "school"
 folder.mkdir()
 GOOD, BUILD = f"{HOST}/{good}.apk", f"https://f-droid.org/repo/{free}_2.apk"
@@ -59,13 +63,42 @@ def page(command, **more):
 
 def hand_out(*names, **more):
     entries = {good: {"package": good, "source": GOOD, "signer": maker_signer}, free: {"package": free, "source": "fdroid"},
-               own: {"package": own, "source": "server", "signer": maker_signer}}
+               own: {"package": own, "source": "server", "signer": maker_signer},
+               large: {"package": large, "source": "server", "signer": maker_signer}}
     answer = page("put", text=json.dumps({"version": 1, "apps": [entries[it] for it in names], **more}))
     check(f"the school server takes the list of {len(names)} apps", answer == {"ok": True}, answer)
 
 
+def take(contents):
+    return page("upload", data=base64.b64encode(contents).decode(), first=True, last=True)
+
+
 def upload(version, store=maker):
-    return page("upload", data=base64.b64encode(web.app(own, version, store)).decode(), first=True, last=True)
+    return take(web.app(own, version, store))
+
+
+def xapk(version, foreign=None, more=()):
+    """As a publisher gives it to the school: the app and its parts for processors and languages. [foreign]: this part is
+    signed by somebody else."""
+    inside = io.BytesIO()
+    with zipfile.ZipFile(inside, "w") as file:
+        file.writestr("manifest.json", json.dumps({"xapk_version": 2, "package_name": large}))
+        file.writestr(f"{large}.apk", web.app(large, version, maker))
+        for part, abi in (("config.x86_64", "x86_64"), ("config.arm64_v8a", "arm64-v8a"), ("config.de", None), ("config.fr", None)):
+            file.writestr(f"{part}.apk", web.app(large, version, other if part == foreign else maker, abi, split=part))
+        for name in more:
+            file.writestr(name, bytes(1000))
+    return inside.getvalue()
+
+
+def refuses():
+    """What the school server does not even keep, with a reason in German."""
+    for contents, reason, name in (
+            (xapk(3, foreign="config.de"), "gehören nicht zusammen", "parts by different makers"),
+            (xapk(3, more=[f"Android/obb/{large}/main.3.{large}.obb"]), "Zusatzdateien (OBB)", "an app with extra files"),
+            (b"\x01" + os.urandom(5000), "verschlüsselt", "an encrypted APKM")):
+        answer = take(contents)
+        check(f"the school server refuses {name}", reason in answer.get("error", ""), answer)
 
 
 # --- The other tablets of the room
@@ -168,6 +201,38 @@ def tests():
     check("the tablet itself loaded none of them from the internet", not whole, whole)
     check("but compared the signature of the app without a signer in the list", loads("Guppy", BUILD, 206) == 1, web.agents)
 
+    print("\n== An app in several parts", flush=True)
+
+    def search():
+        """With the list as it is on the server now."""
+        hook("E2eServerReceiver", "run")
+        web.reconnected()
+        web.search()
+    hand_out(*everything, large)
+    answer = take(xapk(1))
+    check("the school server takes an XAPK", answer.get("app", {}).get("version_code") == 1, answer)
+    search()
+    web.results({large: ("UPDATED", 1, "the tablet installs it")}, 240)
+
+    def parts():
+        found = re.search(r"splits=\[(.*?)\]", web.shell(f"dumpsys package {large}"))
+        return found and {it.strip().split(":")[0] for it in found[1].split(",")}
+    check("with the parts for its processor and languages only", parts() == {"base", "config.x86_64", "config.de"}, parts())
+    refuses()
+    answer = take(xapk(2))
+    check("and takes the next version", answer.get("app", {}).get("version_code") == 2, answer)
+    signed = page("get")["text"]
+    list_ = json.loads(signed)
+    next(it for it in list_["apps"] if it["package"] == large)["signer"] = other_signer
+    page("put", text=json.dumps(list_))
+    search()
+    web.results({large: ("WRONG_SIGNER", 1, "signed by somebody else than the list says: the tablet refuses it")}, 240)
+    page("put", text=signed)
+    search()
+    web.results({large: ("UPDATED", 2, "with the right signer it is updated")}, 240)
+    check("again only with its own parts", parts() == {"base", "config.x86_64", "config.de"}, parts())
+    hand_out(*everything)
+
     print("\n== A cache with wrong files", flush=True)
     web.files[GOOD] = web.app(good, 2, maker)
     later()
@@ -267,6 +332,9 @@ def rehearsal():
     check("without internet", classmate(GOOD) == web.files[GOOD])
     nginx(signal.SIGSTOP)
     nginx(signal.SIGCONT)
+    hand_out(own, large)
+    check("an app in several parts", take(xapk(1)).get("app", {}).get("package") == large)
+    refuses()
     check("the app of the school", upload(2).get("app", {}).get("version_code") == 2)
     stop_school()
 
@@ -310,6 +378,7 @@ def main():
         else:
             status = web.end("Apps by way of the school", "logcat-school-apps.txt", complete)
             web.adb("uninstall", own)
+            web.adb("uninstall", large)
         shutil.rmtree(web.work, ignore_errors=True)
     return status
 

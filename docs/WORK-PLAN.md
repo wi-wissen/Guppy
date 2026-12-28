@@ -63,8 +63,8 @@ Open, begun and set aside (E):
   because Android ends an app whose right for this changes; not proven. Android 12 to 15 were not tried. Code: claude/app-extra-files. Before it
   comes back: no end of Guppy on Android 11, and a test for each condition: the ban holds again after an error, a killed process and a restart; no other
   installation gets in meanwhile; nothing is written outside of the app's folder, also not through a link the app has put there.
-- *The school server's half* of "apps in several parts" and of the search for F-Droid's apps: goldfish-os, claude/tablets-app-search, tested, without a
-  pull request until the maintainer has taken #16 there. It still accepts files with OBB; the tablets refuse them, so it should do so too.
+- *The school server's half* of "apps in several parts" and of the search for F-Droid's apps is in goldfish-os#16, which only the maintainer merges.
+  The server refuses files with OBB as the tablets do. `android/e2e/school_apps.py` tests the way from the upload of an XAPK to the tablet.
 - *Search for F-Droid's apps on the website* is on `main` (#161). A browser may not load F-Droid's index (no CORS header, 80 MB, 25.6 MB compressed), so the
   build of the website makes a list of 0.5 MB out of the signed index.
 

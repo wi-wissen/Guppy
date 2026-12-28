@@ -87,8 +87,9 @@ def round_icon(size=192):
             + part(b"IDAT", zlib.compress(lines)) + part(b"IEND", b""))
 
 
-def app(package, version, store, abi=None, icon=None):
-    """An app without code; [abi]: as if it had code for this processor only; [icon]: on the start screen, with this PNG."""
+def app(package, version, store, abi=None, icon=None, split=None):
+    """An app without code; [abi]: as if it had code for this processor only; [icon]: on the start screen, with this PNG;
+    [split]: only this part of the app."""
     folder = pathlib.Path(tempfile.mkdtemp(dir=work))
     look, page, more = "", "", []
     if icon:
@@ -100,7 +101,7 @@ def app(package, version, store, abi=None, icon=None):
         page = ('<activity android:name="android.app.Activity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/>'
                 '<category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>')
     (folder / "AndroidManifest.xml").write_text(
-        f'<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}">'
+        f'<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}"{f' split="{split}"' if split else ''}>'
         f'<application {look}android:label="E2E" android:hasCode="false" android:extractNativeLibs="true">{page}</application></manifest>')
     run(newest("build-tools/*/aapt2"), "link", "-o", folder / "raw.apk", "-I", newest("platforms/android-*/android.jar"),
         "--manifest", folder / "AndroidManifest.xml", "--min-sdk-version", "30", "--target-sdk-version", "35",
@@ -341,7 +342,7 @@ def offer(contents, digest=None):
 
 
 maker, maker_signer = key("maker")
-other, _ = key("other")
+other, other_signer = key("other")
 contexts = {}
 good, forged, damaged, renamed, missing, broken, unknown = (
     f"org.example.e2e.{it}" for it in ("good", "forged", "damaged", "renamed", "missing", "broken", "unknown"))
