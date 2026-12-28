@@ -294,7 +294,7 @@ BASICS = {name: (1840 + 72 * column, 1067 + 72 * row) for name, column, row in (
 
 
 def procraft(name):
-    """The same fish, painted: broad strokes, no lines around."""
+    """The same fish, painted: broad strokes, no lines around. White paper, because the app takes no more strokes after many broad ones."""
     start(PROCRAFT)
     time.sleep(10)
     touch(CANVAS, 5)
@@ -305,9 +305,10 @@ def procraft(name):
         touch(PAINT, 2.5)
         touch(BASICS[colour])
         touch(PAINT, 2.5)
-        shell("input swipe 50 650 50 250 500")
+        shell("input swipe 50 650 50 250 1000")
+        time.sleep(1)
         if size > 380:
-            shell(f"input swipe 50 380 50 {size + 26} 800")
+            shell(f"input swipe 50 380 50 {size + 26} 1200")
         time.sleep(1)
 
     def fill(points, step=38):
@@ -320,25 +321,15 @@ def procraft(name):
                 if right - left > 20:
                     line([(left, y), (right, y)])
 
-    brush("sky", 380)
-    # A stroke may end on the slider but not begin there. The app misses some, so whatever is still white is painted again.
-    strokes = [(a, b, y) for y in range(130, 1580, 60) for a, b in ((720, 5), (620, 1340), (1240, 1960), (1860, 2555))]
-    for _ in range(6):
-        now = screen()
-        strokes = [(a, b, y) for a, b, y in strokes if any(now.getpixel((x, y))[0] > 200 for x in range(max(min(a, b), 140), max(a, b) - 30, 60))]
-        if not strokes:
-            break
-        for a, b, y in strokes:
-            shell(f"input swipe {a} {y} {b} {y} 400")
-        time.sleep(3)
-    check("the water is painted", not strokes, strokes)
-    take("app-pc1")
+    brush("sky", 470)
+    for y in (190, 290):
+        line([(x, round(y + 38 * math.sin(x / 95 + y))) for x in range(150, 2490, 75)])
     brush("teal", 470)
     for x, tall in ((330, 9), (2200, 7), (2330, 10)):
-        line([(round(x + 45 * math.sin(at * 1.2)), 1530 - at * 85) for at in range(tall)])
+        line([(round(x + 45 * math.sin(at * 1.2)), 1530 - at * 85) for at in range(tall)], 350)
     brush("green", 470)
     for x, tall in ((230, 6), (430, 5), (2080, 4)):
-        line([(round(x + 45 * math.sin(at * 1.2 + 2)), 1530 - at * 85) for at in range(tall)])
+        line([(round(x + 45 * math.sin(at * 1.2 + 2)), 1530 - at * 85) for at in range(tall)], 350)
     brush("amber", 447)
     fill([(960, 800), (700, 560), (610, 600), (700, 820), (610, 1040), (700, 1080), (960, 860)])
     fill([(1150, 600), (1290, 420), (1460, 440), (1520, 620)])
@@ -351,7 +342,7 @@ def procraft(name):
             line([(x + 30, y - 40), (x, y), (x + 30, y + 40)])
     brush("white", 447)
     line(round_(1610, 770, 22, 22, 6))
-    brush("white", 520)
+    brush("sky", 520)
     for x, y, r in ((1900, 700, 34), (1985, 560, 26), (1920, 430, 18), (2010, 320, 26)):
         line(round_(x, y, r, r, 8), 70)      # a slow finger would pick up the colour
     brush("black", 500)
