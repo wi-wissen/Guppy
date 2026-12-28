@@ -13,6 +13,8 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.click
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -183,20 +185,43 @@ class LookScreenshotTest {
     }
 
     @Test
-    fun `swiping down opens those of Android`() {
-        live()
+    fun `swiping down opens those of Android where its bar is there`() {
+        live(start.copy(bar = false))
         swipe(up = false)
         assertEquals(listOf("Android"), opened)
+        compose.onNodeWithContentDescription("Helligkeit").assertDoesNotExist()
     }
 
     @Test
-    fun `a kiosk has neither`() {
+    fun `everywhere else a swipe down and a tap on the bar open ours, and home and a tap beside it close them`() {
+        live()
+        fun open() = compose.onNodeWithContentDescription("Helligkeit").assertIsDisplayed()
+        fun shut() = compose.onNodeWithContentDescription("Helligkeit").assertDoesNotExist()
+        swipe(up = false)
+        open()
+        compose.onNodeWithText("AnkiDroid").assertDoesNotExist() // hidden from TalkBack
+        home++
+        shut()
+        compose.onRoot().performTouchInput { swipeDown(1f, height * 0.4f) }
+        open()
+        compose.onRoot().performTouchInput { click(Offset(width / 2f, height * 0.9f)) }
+        shut()
+        compose.onNodeWithText("09:41", useUnmergedTree = true).performClick()
+        open()
+        assertEquals(emptyList<String>(), opened)
+    }
+
+    @Test
+    fun `a kiosk has no list of all apps, and no way to the settings`() {
         live(start.copy(kiosk = true, home = null, settings = false))
         swipe(up = true)
         swipe(up = false)
         compose.onNodeWithText("Apps suchen").assertDoesNotExist()
         compose.onNodeWithContentDescription("Alle Apps").assertDoesNotExist()
         assertEquals(emptyList<String>(), opened)
+        compose.onNodeWithContentDescription("Helligkeit").assertExists()
+        compose.onNodeWithContentDescription("Einstellungen").assertDoesNotExist()
+        home++
         compose.onNodeWithText("Kiwix").assertExists()
     }
 

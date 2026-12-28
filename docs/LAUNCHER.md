@@ -12,7 +12,7 @@ Google's own additions are not open; those lines are from general knowledge and 
 | --- | --- | --- | --- |
 | Grid | 6 × 5, icons 60 dp, names 14 sp, margins 120 dp (portrait 54 dp) | the same; fewer columns with large text, names on two lines | names of schools are long and must be readable at 200 % |
 | Filled from | the bottom rows | the same | |
-| Top left | date and weather* | a card: person, device, signing in or out, "Melden" | the school needs to know whose tablet it is; the date is in Android's own bar |
+| Top left | date and weather* | a card: person, device, signing in or out, "Melden" | the school needs to know whose tablet it is; the date is in the bar above |
 | Dock | up to 6, without names, the same on every page | the same, with "Meine Dateien" and three apps, on teacher tablets the classroom | |
 | A new tablet | a few basic apps* | the same: three in the dock, four on the page, everything else in all apps | |
 | A new app | in all apps; on the screen too if the owner wants it* | in all apps only | only what somebody has put there stands on the screen |
@@ -20,7 +20,8 @@ Google's own additions are not open; those lines are from general knowledge and 
 | Pages | follow the finger | the same | |
 | Arrow to all apps | none | only with TalkBack, a switch, another aid or a keyboard | they cannot swipe up |
 | Swipe up | all apps follow the finger, open from 30 % of the way or with a flick, can be turned back | the same | |
-| Swipe down | notifications | the same; nothing in a kiosk | |
+| Bar at the top | Android's | Guppy's own, with tablet, person, blocks and "Fernansicht aktiv" | decided on 2026-12-28; Android offers no place for it in its own |
+| Swipe down | notifications | Guppy's notifications and quick settings together | |
 | All apps | sheet with 6 columns, by name, letters at the side | the same; letters only when the list is longer than the screen | |
 | Suggested apps* | a row above the list | none | would show what the pupil before used |
 | Search | field on top; enter opens the first hit | the same, finds bookmarks and pages of the settings too; a connected keyboard types at once | no results from the web or from within apps |

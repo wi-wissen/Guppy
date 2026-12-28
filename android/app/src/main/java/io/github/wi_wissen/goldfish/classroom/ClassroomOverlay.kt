@@ -168,6 +168,9 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
     /** Can whoever sits in front of the tablet read in this picture of it that somebody watches? */
     fun showsNoteIn(frame: Frame): Boolean = if (service != null) !refused else drawn.value?.isIn(frame) == true
 
+    /** Something else of Guppy lies above the apps now, and the note must not be below it. */
+    fun noteToFront() = tablet.noteToFront()
+
     fun close() {
         scope.cancel()
         keepOn(false)
@@ -179,10 +182,10 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
     /** The windows of this app on one display. */
     private inner class Screen(private val context: Context, private val isMonitor: Boolean) {
         private val manager = context.getSystemService(WindowManager::class.java)
-        private val pill = Window { Pill(isMonitor) }
-        private val shown: Window = Window { Shown { x, y -> moveShown(x, y) } }
-        private val cover = Window { Cover() }
-        private val card = Window { Card() }
+        private val pill = Window("note") { Pill(isMonitor) }
+        private val shown: Window = Window("picture") { Shown { x, y -> moveShown(x, y) } }
+        private val cover = Window("cover") { Cover() }
+        private val card = Window("card") { Card() }
 
         /** False: Android does not take windows for this display now. What is there already stays, so it may be asked again. */
         fun show(wanted: Wanted): Boolean = try {
@@ -203,6 +206,8 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
         fun close() {
             listOf(pill, card, shown, cover).forEach { window -> runCatching { window.show(false, ::pillPlace) } }
         }
+
+        fun noteToFront() = pill.toFront(::pillPlace)
 
         private fun moveShown(x: Float, y: Float) = shown.move(x, y)
 
@@ -232,7 +237,7 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
         }
 
         /** A Compose view in a window of its own, which needs what an activity otherwise provides. */
-        private inner class Window(private val content: @Composable () -> Unit) {
+        private inner class Window(private val name: String, private val content: @Composable () -> Unit) {
             private var view: ComposeView? = null
             private var owner: Owner? = null
             val isThere get() = view != null
@@ -256,9 +261,20 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
                         GuppyTheme(look.isDark(), look.seed) { content() }
                     }
                 }
-                manager.addView(view, place())
+                manager.addView(view, place().apply { title = "Guppy $name" })
                 this.owner = owner
                 this.view = view
+            }
+
+            fun toFront(place: () -> LayoutParams) {
+                if (view == null) return
+                try {
+                    show(false, place)
+                    show(true, place)
+                } catch (e: RuntimeException) {
+                    refused = true // no picture until it is there again
+                    Log.w("Guppy", "the note is not in front: ${e.javaClass.simpleName}")
+                }
             }
 
             fun move(dx: Float, dy: Float) {
@@ -307,10 +323,12 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
             val state by current.state.collectAsStateWithLifecycle()
             val recording by graph.capture.recording.collectAsStateWithLifecycle()
             if (!showsNote(state, recording)) return@Column
+            // The whole view has "Melden" as well. Where it cannot open, and on a monitor, there is the small menu.
+            val touched = { if (isMonitor || !graph.openPanel()) open = !open }
             if (service != null || isMonitor) {
-                ViewedPill(state.controlled, state.sign) { open = !open }
+                ViewedPill(state.controlled, state.sign, touched)
             } else {
-                Watched(state.controlled, state.sign) { ViewedPill(state.controlled, state.sign) { open = !open } }
+                Watched(state.controlled, state.sign) { ViewedPill(state.controlled, state.sign, touched) }
             }
             if (open && state.connected) { // a sign needs somebody who sees it
                 SignMenu(state.sign, state.blocks) {

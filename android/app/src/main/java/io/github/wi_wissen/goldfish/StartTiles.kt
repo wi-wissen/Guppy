@@ -41,6 +41,7 @@ class StartTiles(private val context: Context) {
             deviceName = settings.device.name,
             teacher = teacher,
             date = longDate(),
+            time = clockTime(context),
             apps = apps.map { app ->
                 val icon = icons.getOrPut(app.packageName) { maker.of(app.packageName, app.icon) }
                 StartTile(app.packageName, app.label, icon, shortcuts[app.packageName].orEmpty())
@@ -64,6 +65,7 @@ class StartTiles(private val context: Context) {
             user = graph.ownAccount.name.value?.takeIf { account } ?: graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,
             blocks = graph.blocks.active.value,
             settings = kiosk == null,
+            canBeDark = graph.control.canSetNight,
             projector = graph.projector.connected.value != null || graph.projector.isAvailable,
         )
     }

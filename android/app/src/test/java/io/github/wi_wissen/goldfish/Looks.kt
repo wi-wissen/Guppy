@@ -61,7 +61,12 @@ private fun ComposeContentTestRule.pale(): List<String> {
 
 private fun Bitmap.isEmpty() = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }.let { all -> all.all { it == all[0] } }
 
-private fun SemanticsNode.panes(): List<SemanticsNode> = if (config.getOrNull(SemanticsProperties.PaneTitle) != null) listOf(this) else children.flatMap { it.panes() }
+/** Not what is hidden: the list of all apps lies ready before anybody opens it. */
+private fun SemanticsNode.panes(): List<SemanticsNode> = when {
+    config.isClearingSemantics -> emptyList()
+    config.getOrNull(SemanticsProperties.PaneTitle) != null -> listOf(this)
+    else -> children.flatMap { it.panes() }
+}
 
 private fun SemanticsNode.texts(): List<SemanticsNode> = when {
     config.getOrNull(SemanticsProperties.Disabled) != null -> emptyList()

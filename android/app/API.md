@@ -127,6 +127,17 @@ the configuration or the kiosk and after every installation, but never during a 
 on the list opens nothing by default: Android would prefer it to the one that is. If another app starts it all the same,
 the accessibility service closes it (`FileGuard.strangers`).
 
+## The bar at the top
+
+- `AndroidBar` (`admin`) closes Android's: `isClosed` says that nobody can pull it down, and only then Guppy shows its own. It follows
+  `SettingsGuard.close()` and `open()`, on every tablet.
+- The start screen hides Android's bar and draws `StartBar`. `AppGraph.startBar` is true while it is in front.
+- Above other apps `TopPanel` puts windows of its own, one per `Overlays`: "Guppy marks" in Android's bar, and with the accessibility
+  service "Guppy top" over it, which hears every pull, or without it "Guppy tab" below it. They are there while Android's bar is to be seen.
+- Both open the same `TopSheet`: notifications, quick settings, or both. `AppGraph.openPanel()` opens it wherever somebody is.
+- "Fernansicht aktiv" stays a window of `ClassroomOverlay`, also on the start screen, whose bar leaves the middle free. When a sheet opens,
+  the note is put above it again (`noteToFront`): no picture leaves the tablet while it cannot be read.
+
 ## Notifications
 
 `notices/NoticeListener` is Android's way to read the notifications of other apps. It works only after somebody has allowed
@@ -139,7 +150,7 @@ Android's page (`ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS`). A device owner 
   Contents are only in the memory, never in the log, a file or the classroom protocol. The teacher sees the card if it is
   on the screen that is being watched, as everything else.
 - Only apps with `"notifications": true`, and in the kiosk only its apps. No card over the lock page, the teacher's
-  screen in full or a reset. A sign-out and a reset remove everything, also at Android. Teacher tablets show nothing here.
+  screen in full or a reset. A sign-out and a reset remove everything, also at Android. Teacher tablets show the same.
 - Android's levels: "default" and "high" bring a card and a sound, "low" only a place in the list, "min" nothing.
   A button that wants a written answer is left out; the app itself has a field for it.
 - From Android 13 on every other app loses the right to notify, except those that can set an alarm or a timer.

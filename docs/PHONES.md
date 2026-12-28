@@ -103,7 +103,7 @@ and gets them again from the teacher's device, so that it can always be used.
 | --- | --- |
 | Other apps, browser, recent apps | closed: Android's kiosk opens only what is on the list **[P]** |
 | Internet | closed by "Block the internet"; the school's network stays open, the classroom needs it **[P]** |
-| Notifications, quick settings | closed: the kiosk does not allow them **[P]** |
+| Notifications, quick settings | Android's are closed. Guppy's own open there too, with the notifications of the allowed apps only and without a way out **[P]** |
 | Assistant, Circle to Search | the search gesture is off in the kiosk **[P]**; the keys for it did nothing **[M]** |
 | Android's settings, second user, safe mode, factory reset from the settings | closed always, also outside an exam **[P]** |
 | Files, sticks, computer over USB, LocalSend | can be blocked from the classroom **[P]** |
