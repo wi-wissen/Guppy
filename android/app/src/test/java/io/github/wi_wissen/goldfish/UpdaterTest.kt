@@ -10,6 +10,7 @@ import io.github.wi_wissen.goldfish.apps.AppUpdater
 import io.github.wi_wissen.goldfish.apps.Downloads
 import io.github.wi_wissen.goldfish.apps.DroppedApps
 import io.github.wi_wissen.goldfish.apps.FDroid
+import io.github.wi_wissen.goldfish.apps.GitHubReleases
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.HttpStatusException
 import io.github.wi_wissen.goldfish.apps.InstallException
@@ -21,7 +22,9 @@ import io.github.wi_wissen.goldfish.apps.SchoolDownloads
 import io.github.wi_wissen.goldfish.apps.SchoolNetwork
 import io.github.wi_wissen.goldfish.apps.SigningBlock
 import io.github.wi_wissen.goldfish.apps.StandardApps
+import io.github.wi_wissen.goldfish.config.AndroidApp
 import io.github.wi_wissen.goldfish.config.AndroidConfig
+import io.github.wi_wissen.goldfish.config.AppSource
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.server.AppCache
@@ -31,6 +34,7 @@ import io.github.wi_wissen.goldfish.server.ServerProblem
 import io.github.wi_wissen.goldfish.server.UploadedApp
 import io.github.wi_wissen.goldfish.server.keepRules
 import io.github.wi_wissen.goldfish.store.ConfigStore
+import io.github.wi_wissen.goldfish.store.DeviceSettings
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -112,6 +116,7 @@ class UpdaterTest {
             return "mark $content"
         }
         override suspend fun range(url: String, from: Long?, count: Int): Downloads.Part? = null
+        override suspend fun redirect(url: String): String? = null
     }
 
     private val packages = FakePackages()
@@ -226,6 +231,7 @@ class UpdaterTest {
     @Test
     fun `without internet the reason names what the cache sent`() = runTest {
         val offline = object : Downloads {
+            override suspend fun redirect(url: String): String? = null
             override suspend fun text(url: String) = throw IOException()
             override suspend fun file(url: String, target: File, etag: String?) = throw IOException()
             override suspend fun range(url: String, from: Long?, count: Int) = throw IOException()
@@ -553,6 +559,7 @@ class UpdaterTest {
         )
         val apks = mapOf("23" to "x86_64", "22" to "arm64-v8a", "21" to "armeabi-v7a").mapValues { apk("lib/${it.value}/a.so") }
         val downloads = object : Downloads {
+            override suspend fun redirect(url: String): String? = null
             override suspend fun text(url: String) = listing
             override suspend fun file(url: String, target: File, etag: String?) = error("not needed")
             override suspend fun range(url: String, from: Long?, count: Int): Downloads.Part {
@@ -617,5 +624,98 @@ class UpdaterTest {
         assertEquals(setOf("arm64-v8a", "x86"), ApkContents.abis(downloads, "$base/app.apk"))
         val status = runCatching { downloads.text("$base/broken") }.exceptionOrNull() as HttpStatusException
         assertEquals(500, status.status)
+    }
+
+    @Test
+    fun `the newest release at GitHub`() = runTest {
+        val leadsTo = mutableMapOf<String, String>()
+        val files = mutableMapOf<String, String>()
+        val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
+        server.createContext("/") { request ->
+            val path = request.requestURI.path
+            asked += "${request.requestMethod} $path"
+            val content = files[path]?.toByteArray()
+            val known = request.requestHeaders.getFirst("If-None-Match") == "\"$path\""
+            request.responseHeaders.add("ETag", "\"$path\"")
+            leadsTo[path]?.let { request.responseHeaders.add("Location", it) }
+            val status = when {
+                path == "/busy/app/releases/latest" -> 429
+                path in leadsTo -> 302
+                path == "/plain/app/releases/latest" -> 200
+                content == null -> 404
+                known -> 304
+                else -> 200
+            }
+            val body = content.takeIf { status == 200 && request.requestMethod == "GET" }
+            request.sendResponseHeaders(status, body?.size?.toLong() ?: -1)
+            body?.let(request.responseBody::write)
+            request.close()
+        }
+        server.start()
+        val base = "http://127.0.0.1:${server.address.port}"
+        val github = GitHubReleases(HttpDownloads(tlsOnly = false), base)
+        suspend fun find(repository: String, file: String = "app-{version}-arm.apk") = try {
+            github.find(AppSource.GitHubRelease(repository, file)).removePrefix(base)
+        } catch (e: HttpStatusException) {
+            e.status
+        }
+
+        // GitHub itself leaves out prereleases: "latest" leads past them.
+        leadsTo["/school/app/releases/latest"] = "$base/school/app/releases/tag/v0.5.6"
+        assertEquals("/school/app/releases/download/v0.5.6/app-0.5.6-arm.apk", find("school/app"))
+        leadsTo["/beta/app/releases/latest"] = "/beta/app/releases/tag/0.0.2-beta"
+        assertEquals("a tag without v, an address without the host", "/beta/app/releases/download/0.0.2-beta/app-0.0.2-beta-arm.apk", find("beta/app"))
+        leadsTo["/old/name/releases/latest"] = "$base/school/app/releases/latest"
+        assertEquals("a project with a new name", "/school/app/releases/download/v0.5.6/app-0.5.6-arm.apk", find("old/name"))
+
+        leadsTo["/none/app/releases/latest"] = "$base/none/app/releases"
+        assertEquals("only prereleases, or none at all", 404, find("none/app"))
+        assertEquals("no such project", 404, find("no/project"))
+        assertEquals("a page instead", 404, find("plain/app"))
+        for (tag in listOf("v1%2F..%2Fx", "v1.0%20beta", "v1?x=1", ".", "", "v0.0.2-beta-nightly.20261226.1", "1".repeat(80))) {
+            leadsTo["/odd/app/releases/latest"] = "$base/odd/app/releases/tag/$tag"
+            assertEquals(tag, 404, find("odd/app"))
+        }
+        for (elsewhere in listOf("https://example.org/school/app/releases/tag/v9", "$base.example.org/school/app/releases/tag/v9", "http://[")) {
+            leadsTo["/odd/app/releases/latest"] = elsewhere
+            assertEquals(elsewhere, 404, find("odd/app"))
+        }
+        leadsTo["/odd/app/releases/latest"] = "$base/odd/app/releases/latest"
+        assertEquals("in a circle", 404, find("odd/app"))
+        assertEquals("too many questions", 429, find("busy/app"))
+
+        // The whole way, by way of a school without a cache.
+        val config = ConfigStore(folder.root.resolve("config"), testBox())
+        config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to """{"version": 1, "apps": [$listed]}""")
+        var app = AndroidApp("org.example.app", AppSource.GitHubRelease("school/app", "app-{version}-arm.apk"), SIGNER)
+        val direct = HttpDownloads(tlsOnly = false)
+        val school = SchoolDownloads(direct, { SchoolNetwork() })
+        val updater = AppUpdater(
+            packages, school, {}, folder.root.resolve("apk"),
+            { config.settings()!!.let { DeviceSettings(it.device, it.android.copy(apps = listOf(app)), it.network, it.desktop) } },
+            "own", 5, "", FDroid(school, listOf("arm64-v8a")), Random(1), school = school, abis = listOf("arm64-v8a"), github = GitHubReleases(school, base),
+        )
+        suspend fun result(): AppResult? {
+            updater.run()
+            return updater.result()
+        }
+        files["/school/app/releases/download/v0.5.6/app-0.5.6-arm.apk"] = "org.example.app 56 $SIGNER"
+        assertEquals(AppResult.UPDATED, result())
+        assertEquals(AppResult.CURRENT, result())
+        leadsTo["/school/app/releases/latest"] = "$base/school/app/releases/tag/v0.6.0"
+        assertEquals("the release has no such file yet", AppResult.NOT_FOUND, result())
+        files["/school/app/releases/download/v0.6.0/app-0.6.0-arm.apk"] = "org.example.app 60 ${"cd".repeat(32)}"
+        assertEquals("somebody else has signed it", AppResult.WRONG_SIGNER, result())
+        files["/school/app/releases/download/v0.6.0/app-0.6.0-arm.apk"] = "org.example.app 60 $SIGNER"
+        assertEquals(AppResult.UPDATED, result())
+        assertEquals(60L, packages.present["org.example.app"]?.versionCode)
+        leadsTo["/school/app/releases/latest"] = "$base/school/app/releases/tag/v0.5.6"
+        assertEquals("a release was taken back", AppResult.CURRENT, result().takeIf { packages.present["org.example.app"]?.versionCode == 60L })
+        app = app.copy(source = AppSource.GitHubRelease("busy/app", "app.apk"))
+        assertEquals("tried again later", AppResult.NO_CONNECTION, result())
+        asked.clear()
+        app = app.copy(source = AppSource.GitHubRelease("school/app", "app.apk"), signer = null)
+        assertEquals("never without the signer", AppResult.WRONG_SIGNER, result())
+        assertTrue(asked.isEmpty())
     }
 }
