@@ -81,6 +81,8 @@ import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StuckScreen
 import io.github.wi_wissen.goldfish.ui.TeacherSignInScreen
+import io.github.wi_wissen.goldfish.ui.NamedScreen
+import io.github.wi_wissen.goldfish.ui.StationScreen
 import io.github.wi_wissen.goldfish.ui.SwitchesScreen
 import io.github.wi_wissen.goldfish.ui.ViewedPill
 import io.github.wi_wissen.goldfish.ui.WithoutDrivesScreen
@@ -219,6 +221,20 @@ class ScreenshotTest {
     @Test fun cover() = shot("cover") { CoverScreen(ResetState.Running(ResetStepId.STORAGE, 1, 7)) }
 
     @Test fun lock() = shot("lock") { LockScreen("09:41" to "Montag, 28. Dezember") }
+
+    @Test fun station() = shot("station") { StationScreen(null, true, "0.1.0", {}) }
+
+    @Test
+    @Config(qualifiers = "de-w600dp-h960dp-port-mdpi")
+    fun stationClosed() = shot("station-closed-portrait") { StationScreen(null, false, "0.1.0", {}) }
+
+    @Test fun stationAtWork() = shot("station-name") { StationScreen("r204-07", true, "0.1.0", {}) }
+
+    @Test fun named() = shot("named") { NamedScreen("r204-07", emptyList(), {}, {}) }
+
+    @Test
+    @Config(qualifiers = "en-w600dp-h960dp-port-mdpi")
+    fun namedEnglish() = shot("named-english-portrait") { NamedScreen("r204-07", GuidedSwitch.entries, {}, {}) }
 
     @androidx.compose.runtime.Composable
     private fun switches() = SwitchesScreen("r204-07", GuidedSwitch.entries, {}, {})

@@ -62,7 +62,7 @@ class PolicyComplianceActivity : ComponentActivity() {
         val sealed = IntentCompat.getParcelableExtra(
             intent, DevicePolicyManager.EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE, PersistableBundle::class.java,
         )?.getString(CONFIGURATION)
-        if (sealed == null || graph.state.finished) return end()
+        if (sealed == null || graph.state.finished) return waitForCable()
         enableEdgeToEdge()
         // Leaving without an answer would make Android give up the setup and reset the tablet.
         onBackPressedDispatcher.addCallback(this) { }
@@ -78,7 +78,7 @@ class PolicyComplianceActivity : ComponentActivity() {
         model.viewModelScope.launch { flow.start() }
         lifecycleScope.launch {
             flow.state.first { it == QrState.Done }
-            end()
+            waitForCable()
         }
         setContent {
             val state by flow.state.collectAsStateWithLifecycle()
@@ -89,6 +89,13 @@ class PolicyComplianceActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         model.flow?.let { model.viewModelScope.launch { it.returned() } }
+    }
+
+    /** Without settings, or if somebody wants the cable instead, the home screen asks for it. Does nothing after a finish. */
+    private fun waitForCable() {
+        graph.station.begin()
+        graph.listenForPower()
+        end()
     }
 
     private fun end() {

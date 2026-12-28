@@ -6,6 +6,7 @@ app: `docs/SETUP-PROTOCOL.md`. Change it there first, then in both parts.
 
 ## Rules
 
+- The maintainer's rules are at the top of `docs/WORK-PLAN.md`. Check every question against them before asking.
 - Implement the stages in order, without waiting for a real tablet: the maintainer decided on
   2026-12-27 that everything is built and tested digitally first (unit, screenshot, emulator and
   interoperability tests). The acceptance on a real tablet comes at the end. Until then a stage is
