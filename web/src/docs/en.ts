@@ -132,7 +132,7 @@ const docs: Docs = {
           ["[Room, number and role](device)", "The page asks for them."],
           ["[Wi-Fi](wifi)", "Optional"],
           ["[Admin password](admin)", "The page asks for it."],
-          ["[Apps](apps)", "Thirteen free apps, from the browser to cutting videos"],
+          ["[Apps](apps)", "Fourteen free apps, from the browser to cutting videos"],
           ["[Bookmarks and appearance](bookmarks)", "No bookmarks, light style, a wallpaper of Guppy"],
           ["[Start screen](start-screen)", "The one that Guppy brings, with the most important apps"],
           ["[Network drives](drives)", "None"],
@@ -216,7 +216,7 @@ const docs: Docs = {
       blocks: [
         { picture: "app/look-start-all-apps", alt: "“All apps” on the tablet: apps and websites of the school side by side." },
         { cards: [
-          { icon: "check_circle", title: "Already there", text: "Thirteen free apps: browser, PDF, notes, camera, gallery, calculator, clock, calendar, music, LocalSend, ToonCraft for drawn animation, ProCraft for painting and CapCraft for videos.", steps: [
+          { icon: "check_circle", title: "Already there", text: "Fourteen free apps: browser, PDF, notes, camera, gallery, calculator, clock, calendar, music, LibreTube for YouTube, LocalSend, ToonCraft for drawn animation, ProCraft for painting and CapCraft for videos.", steps: [
             "Do nothing: every tablet loads them by itself.", "One should be missing? Take away its tick below.",
           ] },
           { icon: "apps", title: "Free apps", text: "Apps that cost nothing and need no account, from the directory [F-Droid](https://f-droid.org/).", steps: [
@@ -244,12 +244,13 @@ const docs: Docs = {
           "The tablets load and update their apps themselves, after the setup and then once a day on the charger.",
           "ProCraft is about 330 MB and comes after the others. Honeydew, a music studio of 800 MB, is not among them: a tick at the end of the list adds it. With many tablets the [school server](server) helps.",
           "The maker's own apps stay on the tablet. Only other browsers are hidden on pupils' devices, so that nobody gets around the web filter.",
+          "LibreTube shows every video of YouTube. The rules for the browser do not reach it: if you do not want YouTube, untick it above. While a teacher has the web filter on, it pauses.",
           "ToonCraft has a shop of its own for extensions that cannot be switched off. CapCraft loads data from the internet for captions and for removing the background. Both are gone after a reset.",
         ] },
         { picture: "app/admin-apps", alt: "In Device setup the page “Apps” shows the state of every app and what did not work." },
         { file: "android.json", keys: [
           ["add", "Apps on top of the standard list. Each with `package`, `source` and, unless it comes from F-Droid, `signer`."],
-          ["remove", "Standard apps to leave out: `browser`, `documents`, `notes`, `camera`, `gallery`, `calculator`, `clock`, `calendar`, `music`, `localsend`, `animation`, `painting`, `video-studio`."],
+          ["remove", "Standard apps to leave out: `browser`, `documents`, `notes`, `camera`, `gallery`, `calculator`, `clock`, `calendar`, `music`, `youtube`, `localsend`, `animation`, `painting`, `video-studio`."],
           ["extra", "Apps that Guppy knows but does not bring by itself. So far only `music-studio` (Honeydew). Not together with `apps`."],
           ["apps", "A whole list of your own instead of the standard list. Not together with `add` or `remove`."],
           ["add[].package", "The ID of the app, for example `org.krita`."],
