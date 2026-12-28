@@ -144,7 +144,7 @@ class AdminActivity : ComponentActivity() {
         open.value = graph.repair.value == AppGraph.Repair.OPEN
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.updater.status, graph.kiosk.screen, open, reload, merge(graph.server.state, graph.accounts.list)) { _, _, isOpen, _, _ -> isOpen }
+                combine(graph.updater.status, graph.kiosk.screen, open, reload, merge(graph.server.state, graph.accounts.list, graph.largeUpdater.status)) { _, _, isOpen, _, _ -> isOpen }
                     .collectLatest { isOpen -> if (isOpen) state.value = load() }
             }
         }
@@ -320,7 +320,7 @@ class AdminActivity : ComponentActivity() {
 
     private suspend fun load(): AdminState = withContext(Dispatchers.IO) {
         val settings = graph.config.settings()
-        val updates = graph.updater.status.value
+        val updates = graph.updater.status.value.let { it.copy(results = it.results + graph.largeUpdater.status.value.results) }
         val rule = graph.kiosk.screen.value
         val report = graph.state.resetReport
         val kiosk = settings?.android?.kiosk
@@ -416,7 +416,10 @@ class AdminActivity : ComponentActivity() {
         }
 
         override fun checkUpdates() {
-            graph.scope.launch { graph.updater.run() }
+            graph.scope.launch {
+                graph.updater.run()
+                graph.largeUpdater.run()
+            }
         }
 
         override fun chooseApp() {
