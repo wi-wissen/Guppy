@@ -163,6 +163,8 @@ public data class AndroidConfig(
     val add: List<AndroidApp> = emptyList(),
     /** Not wanted from the standard list. */
     val remove: Set<StandardApp> = emptySet(),
+    /** Wanted on top: apps Guppy knows, but does not bring by itself ([StandardApp.onRequest]). */
+    val extra: Set<StandardApp> = emptySet(),
 ) : ConfigModel {
     override val file: ConfigFile get() = ConfigFile.ANDROID
     /** Every app the school names, wherever it is. Among them can be addresses of bookmarks. */
@@ -171,7 +173,11 @@ public data class AndroidConfig(
 }
 
 /** The standard list, by what each app is for. Which app that is, is up to Guppy. */
-public enum class StandardApp(public val id: String) {
+public enum class StandardApp(
+    public val id: String,
+    /** Only where the school names it in "extra", for example because it is large. */
+    public val onRequest: Boolean = false,
+) {
     BROWSER("browser"),
     DOCUMENTS("documents"),
     NOTES("notes"),
@@ -185,7 +191,7 @@ public enum class StandardApp(public val id: String) {
     ANIMATION("animation"),
     PAINTING("painting"),
     VIDEO_STUDIO("video-studio"),
-    MUSIC_STUDIO("music-studio"),
+    MUSIC_STUDIO("music-studio", onRequest = true),
 }
 
 /**

@@ -276,13 +276,13 @@ const de: Texts = {
     saveText: "Alles Eingetragene in einer Datei für das nächste Mal. Darin stehen die Passwörter und der Schlüssel der Schule: sicher aufbewahren.",
   },
   apps: {
-    standardText: "Diese freien Apps bekommt jedes Tablet. Was nicht gebraucht wird, einfach abwählen.",
+    standardText: "Die angehakten freien Apps bekommt jedes Tablet. Was nicht gebraucht wird, einfach abwählen.",
     standard: {
       browser: ["Brave", "Browser mit Werbeblocker"], documents: ["Dokumente", "PDF-Dateien lesen"], notes: ["Notizen", "Kurze Texte und Listen aufschreiben"],
       camera: ["Kamera", "Fotos und Videos"], gallery: ["Galerie", "Bilder ansehen und zuschneiden"], calculator: ["Rechner", "Für schnelle Rechnungen"],
       clock: ["Uhr", "Wecker, Timer und Stoppuhr"], calendar: ["Kalender", "Termine auf dem Tablet"], music: ["Musik", "Musik und Tondateien abspielen"],
       localsend: ["LocalSend", "Dateien an Geräte in der Nähe senden"],
-      animation: ["ToonCraft", "Trickfilme Bild für Bild zeichnen"], painting: ["ProCraft", "Malen und zeichnen mit Ebenen"],
+      animation: ["ToonCraft", "Trickfilme Bild für Bild zeichnen"], painting: ["ProCraft", "Malen und zeichnen mit Ebenen, 330 MB"],
       "video-studio": ["CapCraft", "Videos schneiden"], "music-studio": ["Honeydew", "Eigene Musik machen, 800 MB"],
     },
     whole: "Die geladene Datei bringt eine eigene Liste mit. Die Standard-Apps fehlen dadurch.",

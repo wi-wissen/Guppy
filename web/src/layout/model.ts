@@ -3,7 +3,7 @@
  * to change it. No function changes its argument, so that a step can be undone.
  */
 import { addressKey, splitWebAddress } from "../config/address";
-import { APP, STANDARD_APPS } from "../config/checks";
+import { APP, ON_REQUEST, STANDARD_APPS } from "../config/checks";
 import { MAX_DOCK, MAX_GRID, MAX_ITEMS, MAX_NAME, MAX_PAGES } from "../config/home";
 import { checkFile } from "../config/package";
 import { type Json, parseDocument, plain, type Problem, strip } from "../config/json";
@@ -308,7 +308,9 @@ const ownApps = (data: ReadonlyMap<string, Json>): Json[] => [...listIn(data.get
 /** What Guppy installs without an entry. */
 const standardApps = (data: ReadonlyMap<string, Json>): string[] => {
   const removed = texts(data.get("remove"));
-  return data.has("apps") ? [] : Object.entries(STANDARD_APPS).filter(([id]) => !removed.includes(id)).map(([, name]) => name);
+  const extra = texts(data.get("extra"));
+  return data.has("apps") ? [] : [...Object.entries(STANDARD_APPS).filter(([id]) => !removed.includes(id)),
+    ...Object.entries(ON_REQUEST).filter(([id]) => extra.includes(id))].map(([, name]) => name);
 };
 
 /** The browsers whose names this page knows. The tablet asks Android. */

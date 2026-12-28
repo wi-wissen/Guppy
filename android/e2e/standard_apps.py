@@ -25,8 +25,8 @@ import wave
 from tablet import APP, adb, check, end, find, hook, nodes, on_top, reset_done, said, say, set_up, shell, shot, state, until
 
 BRAVE, MUSIC = "com.brave.browser", "org.fossify.musicplayer"
-LARGE = "dev.daijro.honeydew"     # 800 MB, comes after the others
-LATER = {LARGE, "io.github.artcraftandroid.procraft"}      # with 330 MB the other one that nothing waits for
+LARGE = "dev.daijro.honeydew"
+LATER = {LARGE, "io.github.artcraftandroid.procraft"}      # 800 and 330 MB, they come after the others
 STUDIOS = (LARGE, *(f"io.github.artcraftandroid.{name}" for name in ("tooncraft", "procraft", "capcraft")))
 SOURCE = pathlib.Path(__file__).resolve().parents[1] / "app/src/main/java/io/github/wi_wissen/goldfish/apps/StandardApps.kt"
 # Name of the app: what came with the tablet for the same. It stays beside ours.
@@ -151,8 +151,8 @@ for name in re.findall(r'"(Brave\w+\.apk)"', source):
     except OSError as error:
         check(f"{name} is there", False, error)
 
-say("Setup without android.json")
-set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}}, os.environ["GUPPY_APK"], standard=True)
+say("Setup with the standard list, and Honeydew as a school asks for it")
+set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}, "android.json": {"extra": ["music-studio"]}}, os.environ["GUPPY_APK"], standard=True)
 check("the first reset is done", until(reset_done, 180), state())
 width, height = map(int, re.search(r"cur=(\d+)x(\d+)", shell("dumpsys window displays")).groups())
 before = state().get("reset_time")

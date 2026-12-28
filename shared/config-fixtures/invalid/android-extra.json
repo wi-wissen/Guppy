@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "remove": ["music-studio"],
+  "extra": [
+    "music",
+    "music-studio",
+    "music-studio",
+    7
+  ]
+}

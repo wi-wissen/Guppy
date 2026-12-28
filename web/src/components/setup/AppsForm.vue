@@ -1,12 +1,15 @@
 <script lang="ts">
 import { defineComponent, type PropType } from "vue";
 import type { FreeApp } from "../../config/fdroid";
-import { STANDARD_APPS } from "../../config/checks";
-import { type Apps, newApp, type OwnApp, packageFrom, readApps, STANDARD_IDS, withScheme, writeApps } from "../../config/topics";
+import { ON_REQUEST, STANDARD_APPS } from "../../config/checks";
+import { type Apps, newApp, type OwnApp, packageFrom, readApps, REQUEST_IDS, STANDARD_IDS, withScheme, writeApps } from "../../config/topics";
 import AppIcon from "../AppIcon.vue";
 import AppSearch from "./AppSearch.vue";
 import TextField from "./TextField.vue";
 import TickBox from "./TickBox.vue";
+
+/** Those that Guppy knows. The ones on request stand at the end and have no tick at first. */
+const KNOWN = { ...STANDARD_APPS, ...ON_REQUEST };
 
 /** The apps: the standard list with ticks, and apps of the school on top. */
 export default defineComponent({
@@ -15,12 +18,12 @@ export default defineComponent({
   props: { bytes: { type: Object as PropType<Uint8Array | null>, default: null } },
   emits: { change: (bytes: Uint8Array | null) => bytes === null || bytes.length > 0 },
   data() {
-    return { ids: STANDARD_IDS, sources: ["fdroid", "address", "server"] as const, model: readApps(this.bytes) as Apps, sent: null as Uint8Array | null, names: {} as Record<string, string> };
+    return { ids: [...STANDARD_IDS, ...REQUEST_IDS], sources: ["fdroid", "address", "server"] as const, model: readApps(this.bytes) as Apps, sent: null as Uint8Array | null, names: {} as Record<string, string> };
   },
   computed: {
     /** What the tablets get already, so that nobody adds it twice. */
     chosen(): string[] {
-      return [...this.model.own.map((it) => it.package), ...(this.model.whole ? [] : this.ids.filter((it) => !this.model.removed.includes(it)).map((it) => STANDARD_APPS[it]!))];
+      return [...this.model.own.map((it) => it.package), ...(this.model.whole ? [] : this.ids.filter(this.isTicked).map((it) => KNOWN[it]!))];
     },
   },
   watch: {
@@ -33,8 +36,13 @@ export default defineComponent({
       this.sent = writeApps(this.model, this.bytes);
       this.$emit("change", this.sent);
     },
+    isTicked(id: string): boolean {
+      return REQUEST_IDS.includes(id) ? this.model.extra.includes(id) : !this.model.removed.includes(id);
+    },
     tick(id: string, wanted: boolean): void {
-      this.model.removed = this.ids.filter((it) => (it === id ? !wanted : this.model.removed.includes(it)));
+      const now = (it: string) => (it === id ? wanted : this.isTicked(it));
+      const [removed, extra] = [STANDARD_IDS.filter((it) => !now(it)), REQUEST_IDS.filter(now)];
+      Object.assign(this.model, { removed, extra });
       this.send();
     },
     tidy(app: OwnApp): void {
@@ -48,10 +56,10 @@ export default defineComponent({
       this.send();
     },
     choose(app: FreeApp): void {
-      const standard = this.model.whole ? undefined : this.ids.find((it) => STANDARD_APPS[it] === app.package);
+      const standard = this.model.whole ? undefined : this.ids.find((it) => KNOWN[it] === app.package);
       this.names[app.package] = app.name;
-      if (standard) this.model.removed = this.model.removed.filter((it) => it !== standard);
-      else this.model.own.push({ ...newApp(), package: app.package, signer: app.signer });
+      if (standard) return this.tick(standard, true);
+      this.model.own.push({ ...newApp(), package: app.package, signer: app.signer });
       this.send();
     },
     async add(): Promise<void> {
@@ -82,7 +90,7 @@ export default defineComponent({
       <ul class="grid gap-x-4 sm:grid-cols-2">
         <li v-for="id in ids" :key="id">
           <TickBox
-            :model-value="!model.removed.includes(id)" :label="$t.apps.standard[id]?.[0] ?? id" :text="$t.apps.standard[id]?.[1]"
+            :model-value="isTicked(id)" :label="$t.apps.standard[id]?.[0] ?? id" :text="$t.apps.standard[id]?.[1]"
             :data-testid="`standard-${id}`" @update:model-value="tick(id, $event)"
           />
         </li>
