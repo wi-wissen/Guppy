@@ -9,15 +9,47 @@ permissions:
   actions: read
 
 jobs:
-  read:
-    name: Logs of a run
+  exam:
+    name: Exam alone (API ${{ matrix.api }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 36]
+    env:
+      GUPPY_API: ${{ matrix.api }}
+      GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
+      GUPPY_APK_NEXT: ${{ github.workspace }}/apk/guppy-next.apk
+      GUPPY_OUT: ${{ github.workspace }}/e2e-out
     steps:
-      - run: |
-          gh run download 52299336692 --repo "$GITHUB_REPOSITORY" --name exam-30-1 --dir out
-          ls -la out
-          f=out/failed-1-logcat.txt
-          grep -aE "^12-28 13:02:[12345]" "$f" | grep -aiE "START u0|Displayed|wm_|goldfish|Guppy|documentsui|LockTask|e2e|org.example|FATAL|am_crash|Force|Slow|onTop|am_proc|Skipped" | cut -c1-250 | tail -420
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: 32bbe70c81cb590274128003c4f7e97d5d4d0354
+      - run: gh run download 52299336692 --repo "$GITHUB_REPOSITORY" --name apk-e2e --dir apk
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          # adb forwards this port of the classroom. It lies in the range from which Linux takes ports for connections.
+          sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=47100
+          mkdir -p "$GUPPY_OUT"
+      - run: scripts/load-system-image.sh ${{ matrix.api }}
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          cores: 4
+          ram-size: 4096M
+          disk-size: 8G
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
+          disable-animations: true
+          script: ./android/e2e/exam.py
