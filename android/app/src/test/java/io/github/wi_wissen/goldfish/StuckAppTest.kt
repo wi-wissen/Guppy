@@ -14,6 +14,12 @@ class StuckAppTest {
     @Test
     fun `the old page may come up once more while the app starts anew`() {
         assertFalse(stuck.isStartingAnew)
+        assertNull(stuck.onLedAway())
+        assertFalse("no app is about to start", stuck.isStartingAnew)
+        stuck.onOpened("gallery")
+        assertEquals("gallery", stuck.onLedAway())
+        now += 500
+        assertTrue("already before it starts", stuck.isStartingAnew)
         stuck.onStartedAnew()
         now += 300 // measured in the emulator
         assertTrue(stuck.isStartingAnew)
