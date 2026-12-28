@@ -2385,8 +2385,8 @@
         {
           "line": 9,
           "code": "value",
-          "en": "\"recorder\" is not in the standard list (there are: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend).",
-          "de": "\"recorder\" steht nicht in der Standardliste (es gibt: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend)."
+          "en": "\"recorder\" is not in the standard list (there are: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend, animation, music-studio).",
+          "de": "\"recorder\" steht nicht in der Standardliste (es gibt: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend, animation, music-studio)."
         },
         {
           "line": 11,

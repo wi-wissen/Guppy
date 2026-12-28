@@ -3,12 +3,13 @@ import { defineComponent } from "vue";
 import type { IconName } from "../assets/icons";
 import mark from "../assets/mark-dark.svg";
 import AppIcon from "../components/AppIcon.vue";
+import ConceptNote from "../components/ConceptNote.vue";
 import SiteFooter from "../components/SiteFooter.vue";
 import SiteHeader from "../components/SiteHeader.vue";
 
 export default defineComponent({
   name: "HomePage",
-  components: { AppIcon, SiteFooter, SiteHeader },
+  components: { AppIcon, ConceptNote, SiteFooter, SiteHeader },
   data: () => ({ mark }),
   computed: {
     highlights(): { icon: IconName; title: string; text: string }[] {
@@ -42,7 +43,7 @@ export default defineComponent({
             <a href="install/" class="btn-filled"><AppIcon name="usb" />{{ $t.common.install }}</a>
             <a href="install/?demo" class="btn border border-mist"><AppIcon name="play_arrow" />{{ $t.common.demo }}</a>
           </div>
-          <p class="mt-6 flex max-w-xl items-start gap-2 text-sm text-mist"><AppIcon name="science" class="size-5" />{{ $t.home.preview }}</p>
+          <ConceptNote class="mt-6 text-sm" />
         </div>
         <!-- A tablet with the mark, drawn with plain boxes -->
         <div class="mx-auto w-full max-w-md rounded-[2.5rem] border-4 border-white/15 bg-white/5 p-3" aria-hidden="true">
@@ -100,13 +101,7 @@ export default defineComponent({
           <li v-for="item in $t.home.needs" :key="item" class="flex items-start gap-3"><AppIcon name="check_circle" class="text-success" />{{ item }}</li>
         </ul>
       </section>
-      <section class="card">
-        <h2 class="mb-4 text-2xl">{{ $t.home.untriedTitle }}</h2>
-        <ul class="grid gap-3">
-          <li v-for="item in $t.home.untried" :key="item" class="flex items-start gap-3"><AppIcon name="build" class="text-on-surface-variant" />{{ item }}</li>
-        </ul>
-      </section>
-      <section class="rounded-3xl bg-primary-container p-6 text-on-primary-container md:col-span-2">
+      <section class="rounded-3xl bg-primary-container p-6 text-on-primary-container">
         <h2 class="mb-2 text-2xl">{{ $t.home.familyTitle }}</h2>
         <p class="max-w-3xl">{{ $t.home.familyText }}</p>
       </section>

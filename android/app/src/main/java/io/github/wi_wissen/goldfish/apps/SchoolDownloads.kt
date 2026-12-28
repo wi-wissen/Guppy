@@ -62,6 +62,7 @@ class SchoolDownloads(
         val mark = cached(url, etag) { sent ->
             if (sent.status == 304) return@cached Mark(null)
             target.parentFile?.mkdirs()
+            target.requireSpace(sent.length)
             val written = sent.content.copyAtMost(target)
             if (sent.length >= 0 && sent.length != written) throw IOException("file incomplete")
             Mark(sent.etag)
@@ -73,6 +74,9 @@ class SchoolDownloads(
         cached(url, range = HttpDownloads.rangeOf(from, count)) { sent ->
             if (sent.status == 206) HttpDownloads.part(sent.contentRange, sent.content, count) else null
         } ?: direct.range(url, from, count)
+
+    /** A cache keeps files, not where a page leads to. */
+    override suspend fun redirect(url: String): String? = direct.redirect(url)
 
     /** Null: no cache could help. */
     private suspend fun <T : Any> cached(url: String, etag: String? = null, range: String? = null, use: (SentFile) -> T?): T? {

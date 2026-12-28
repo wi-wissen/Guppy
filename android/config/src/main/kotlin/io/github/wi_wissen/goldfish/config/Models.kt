@@ -182,6 +182,8 @@ public enum class StandardApp(public val id: String) {
     CALENDAR("calendar"),
     MUSIC("music"),
     LOCALSEND("localsend"),
+    ANIMATION("animation"),
+    MUSIC_STUDIO("music-studio"),
 }
 
 /**
@@ -243,6 +245,12 @@ public sealed interface AppSource {
     public data class Https(val url: String) : AppSource {
         override fun toString(): String = "Https(${redactAddress(url)})"
     }
+
+    /**
+     * Only for the standard list inside Guppy, no file can name it. [repository]: "owner/name" at GitHub. [file]: the APK of
+     * a release, where "{version}" stands for its tag without a leading "v".
+     */
+    public data class GitHubRelease(val repository: String, val file: String) : AppSource
 }
 
 /** How a website opens on the start screen. */

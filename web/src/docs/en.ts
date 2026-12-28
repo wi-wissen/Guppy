@@ -16,7 +16,7 @@ const docs: Docs = {
       title: "Set up a tablet",
       lead: "A computer with Chrome or Edge, a USB cable and a few minutes.",
       blocks: [
-        { note: "Guppy is a preview, for tests only. So far everything ran on simulated tablets, not yet on real ones." },
+        { note: "Guppy is a proof of concept, for tests only. So far everything ran in emulators, never on a real tablet." },
         { h: "Before" },
         { list: [
           "A tablet with Android 11 or later. Everything on it is erased.",
@@ -179,10 +179,11 @@ const docs: Docs = {
     },
     apps: {
       title: "Apps",
-      lead: "Ten free apps are on every tablet, whatever its maker. More can be added.",
+      lead: "Twelve free apps are on every tablet, whatever its maker. More can be added.",
       blocks: [
         { h: "The standard apps" },
-        { p: "Browser, PDF, notes, camera, gallery, calculator, clock, calendar, music and LocalSend. They cost nothing, need no account and do not ask for rights. The maker's app for the same stays beside it. Only other browsers are hidden on pupils' devices, so that nobody gets around the web filter. A browser the school names is shown." },
+        { p: "Browser, PDF, notes, camera, gallery, calculator, clock, calendar, music, LocalSend, ToonCraft for drawn animation and Honeydew as a music studio. They cost nothing, need no account and do not ask for rights. The maker's app for the same stays beside it. Only other browsers are hidden on pupils' devices, so that nobody gets around the web filter. A browser the school names is shown." },
+        { note: "With its sounds, Honeydew is about 800 MB. It is loaded last, and once more with every new version. For many tablets the [school server](server) helps. If you do not need it, take it off the list below." },
         { h: "More apps" },
         { steps: [
           "Below at “Search free apps”, type what the app is called or what it does.",
@@ -195,7 +196,7 @@ const docs: Docs = {
         { editor: "apps" },
         { file: "android.json", keys: [
           ["add", "Apps on top of the standard list. Each with `package`, `source` and, unless it comes from F-Droid, `signer`."],
-          ["remove", "Standard apps to leave out: `browser`, `documents`, `notes`, `camera`, `gallery`, `calculator`, `clock`, `calendar`, `music`, `localsend`."],
+          ["remove", "Standard apps to leave out: `browser`, `documents`, `notes`, `camera`, `gallery`, `calculator`, `clock`, `calendar`, `music`, `localsend`, `animation`, `music-studio`."],
           ["apps", "A whole list of your own instead of the standard list. Not together with `add` or `remove`."],
           ["add[].package", "The ID of the app, for example `org.krita`."],
           ["add[].source", "`\"fdroid\"`, `\"server\"` for the school server, or an address with `https://`."],

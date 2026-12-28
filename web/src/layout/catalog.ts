@@ -45,6 +45,8 @@ const APPS: Record<string, readonly [name: string, category: Category | null]> =
   "org.fossify.math": ["Fossify Calculator", null],
   "org.fossify.clock": ["Fossify Clock", null],
   "org.fossify.musicplayer": ["Fossify Music Player", null],
+  "io.github.artcraftandroid.tooncraft": ["ToonCraft", "media"],
+  "dev.daijro.honeydew": ["Honeydew", "media"],
 };
 
 /** Websites by their server. Servers below it count as well. */

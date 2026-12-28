@@ -6,7 +6,7 @@ and opens from there, and Brave opens a page.
     GUPPY_APK       the test build
     GUPPY_OUT       directory for screenshots and logs (default: e2e-out)
 
-For a fresh emulator with internet. Loads the real files from F-Droid and GitHub, about 600 MB, so it is not for every
+For a fresh emulator with internet. Loads the real files from F-Droid and GitHub, about 1.5 GB, so it is not for every
 change.
 """
 import http.server
@@ -25,6 +25,8 @@ import wave
 from tablet import APP, adb, check, end, find, hook, nodes, on_top, reset_done, said, say, set_up, shell, shot, state, until
 
 BRAVE, MUSIC = "com.brave.browser", "org.fossify.musicplayer"
+LARGE = "dev.daijro.honeydew"     # 800 MB, comes after the others
+STUDIOS = (LARGE, "io.github.artcraftandroid.tooncraft")
 SOURCE = pathlib.Path(__file__).resolve().parents[1] / "app/src/main/java/io/github/wi_wissen/goldfish/apps/StandardApps.kt"
 # Name of the app: what came with the tablet for the same. It stays beside ours.
 STANDARD = {
@@ -38,6 +40,8 @@ STANDARD = {
     "org.fossify.calendar": ("com.google.android.calendar", "com.android.calendar"),
     "org.fossify.math": ("com.google.android.calculator", "com.android.calculator2"),
     "org.fossify.notes": ("com.google.android.keep",),
+    "io.github.artcraftandroid.tooncraft": (),
+    LARGE: (),
 }
 
 # Where nobody has arranged anything (apps/StartPreset.kt). The others are in "All apps".
@@ -141,15 +145,17 @@ width, height = map(int, re.search(r"cur=(\d+)x(\d+)", shell("dumpsys window dis
 before = state().get("reset_time")
 begun = time.monotonic()
 came = there()
-complete = until(lambda: updates().get("running") is False and set(STANDARD) <= there(), 1500)
+complete = until(lambda: updates().get("running") is False and set(STANDARD) - {LARGE} <= there(), 1500)
 now = updates()
-check("the tablet has loaded every app of the standard list", complete, (sorted(set(STANDARD) - there()), now, shell("logcat -d -s Guppy:* | tail -30")))
+check("the tablet has loaded every app of the standard list but the large one", complete, (sorted(set(STANDARD) - {LARGE} - there()), now, shell("logcat -d -s Guppy:* | tail -30")))
 print(f"note  after {time.monotonic() - begun:.0f} s: {now.get('results')}")
-check("and no other", set(now.get("results", {})) - {APP} == set(STANDARD), now)
+check("and no other", set(now.get("results", {})) - {APP} == set(STANDARD) - {LARGE}, now)
 check("each of them without a fault", set(now.get("results", {}).values()) <= {"UPDATED", "CURRENT"}, now)
 twins = {twin for those in STANDARD.values() for twin in those}
 check("nobody has used the tablet, so it resets once more by itself", until(lambda: state().get("reset_time") != before and reset_done(), 240), state())
 check("the apps of the tablet for the same stay beside ours", twins & came == twins & there(), sorted(twins & (came ^ there())))
+check("the large app comes by itself, too", until(lambda: LARGE in there(), 900), (updates(), shell("df -h /data"), shell("logcat -d -s Guppy:* | tail -30")))
+print(f"note  after {time.monotonic() - begun:.0f} s: {updates().get('large')}; {shell('df -h /data').splitlines()[-1:]}")
 check("only Chrome is hidden, for Brave", "com.android.chrome" not in there())
 
 say("The start screen")
@@ -163,6 +169,11 @@ for package in sorted(set(STANDARD) & there()):
         check("  and opens from there", opens(package, name, where), (shell("dumpsys activity activities | grep -m1 ResumedActivity"), said()))
         time.sleep(3)
         shot(f"standard-{package.rsplit('.', 1)[-1]}")
+        if package in STUDIOS:      # they unpack something at the first start
+            time.sleep(25)
+            check("  and is still there after half a minute", on_top(package), said())
+            shot(f"standard-{package.rsplit('.', 1)[-1]}-later")
+            print("note ", package, shell(f"du -sh /sdcard/Android/data/{package} 2>/dev/null").split(), said())
 
 say("Music")
 # From "Downloads" Fossify's player opens no song, see line K in docs/DEVICE-TEST.md.

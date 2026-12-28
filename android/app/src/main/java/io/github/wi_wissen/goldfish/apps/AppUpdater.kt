@@ -32,7 +32,10 @@ enum class AppResult {
     NOT_FOUND, NO_CONNECTION, REFUSED, NO_SERVER,
 
     /** It needs extra files (OBB) that Guppy may not put in place on this tablet. */
-    NO_EXTRA_FILES;
+    NO_EXTRA_FILES,
+
+    /** Not loaded: the file and the app would not fit. */
+    NO_SPACE;
 
     val busy: Boolean get() = this == CHECKING || this == LOADING || this == INSTALLING
     val ok: Boolean get() = this == CURRENT || this == UPDATED || busy
@@ -60,6 +63,13 @@ class AppUpdater(
     /** [downloads] once more, if they can come from the network of the school. */
     private val school: SchoolDownloads? = null,
     private val archive: AppArchive? = null,
+    private val github: GitHubReleases = GitHubReleases(downloads),
+    /** Which of the listed apps this one looks after. */
+    private val mine: (AndroidApp) -> Boolean = { true },
+    /** Not for the one that looks after a few apps only. */
+    private val updatesItself: Boolean = true,
+    /** Waits until an app may be installed. */
+    private val mayInstall: suspend () -> Unit = {},
 ) {
     private val progress = MutableStateFlow(UpdateState())
     val status: StateFlow<UpdateState> = progress.asStateFlow()
@@ -117,9 +127,10 @@ class AppUpdater(
             progress.update { UpdateState(running = true, if (only == null) emptyMap() else it.results) }
             cache.listFiles { file -> file.name.endsWith(".apk") }?.forEach(File::delete)
             school?.prepare()
-            settings.android.apps.filter { only == null || it.packageName in only }.forEach { app -> guarded(app.packageName) { update(app) } }
+            cache.forgetOldRemains(KEEP_MS)
+            settings.android.apps.filter { mine(it) && (only == null || it.packageName in only) }.forEach { app -> guarded(app.packageName) { update(app) } }
             // Last, because Android ends this app when it is replaced.
-            if (only == null || ownPackage in only) {
+            if (updatesItself && (only == null || ownPackage in only)) {
                 guarded(ownPackage) { updateSelf(channel() ?: if (settings.device.updates == "testing") "testing" else "stable") }
             }
         } finally {
@@ -152,6 +163,8 @@ class AppUpdater(
         AppResult.REFUSED
     } catch (e: HttpStatusException) {
         if (e.status == 404 || e.status == 410) AppResult.NOT_FOUND else AppResult.NO_CONNECTION
+    } catch (_: NoSpaceException) {
+        AppResult.NO_SPACE
     } catch (e: IOException) {
         Log.w("Guppy", "no connection: ${e.javaClass.simpleName}") // not the message, it may name the address
         AppResult.NO_CONNECTION
@@ -178,16 +191,20 @@ class AppUpdater(
                     ?: return if (installed == null) AppResult.NOT_FOUND else AppResult.CURRENT
                 loadAndInstall(app.packageName, found.url, signer, installed, null).first
             }
-            is AppSource.Https -> {
-                // A file for other processors stays wrong until it changes, so it is not loaded at every start.
-                val name = if (installed == null) app.packageName + UNFIT else app.packageName
-                val known = etag(name, source.url)
-                val (result, mark) = loadAndInstall(app.packageName, source.url, signer, installed, known)
-                if (mark != null && result.ok) storeEtag(app.packageName, source.url, mark)
-                if (mark != null && result == AppResult.WRONG_PROCESSOR && installed == null) storeEtag(name, source.url, mark)
-                if (known != null && installed == null && result == AppResult.CURRENT) AppResult.WRONG_PROCESSOR else result
-            }
+            is AppSource.Https -> fromAddress(app.packageName, source.url, signer, installed)
+            // Whoever may publish there could publish anything, so the signer has to be known.
+            is AppSource.GitHubRelease -> if (signer == null) AppResult.WRONG_SIGNER else fromAddress(app.packageName, github.find(source), signer, installed)
         }
+    }
+
+    private suspend fun fromAddress(packageName: String, url: String, signer: String?, installed: PackageFacts?): AppResult {
+        // A file for other processors stays wrong until it changes, so it is not loaded at every start.
+        val name = if (installed == null) packageName + UNFIT else packageName
+        val known = etag(name, url)
+        val (result, mark) = loadAndInstall(packageName, url, signer, installed, known)
+        if (mark != null && result.ok) storeEtag(packageName, url, mark)
+        if (mark != null && result == AppResult.WRONG_PROCESSOR && installed == null) storeEtag(name, url, mark)
+        return if (known != null && installed == null && result == AppResult.CURRENT) AppResult.WRONG_PROCESSOR else result
     }
 
     private suspend fun updateSelf(channel: String): AppResult {
@@ -249,6 +266,7 @@ class AppUpdater(
             val facts = packages.inspect(file) ?: return AppResult.DAMAGED
             verdict(packageName, facts, signer, installed)?.let { return it }
             if (!genuine(file, facts)) return AppResult.WRONG_SIGNER
+            mayInstall()
             report(packageName, AppResult.INSTALLING)
             packages.install(file, facts)
             onInstalled()
@@ -267,6 +285,7 @@ class AppUpdater(
             return when (e.problem) {
                 ArchiveProblem.WRONG_PROCESSOR -> AppResult.WRONG_PROCESSOR
                 ArchiveProblem.EXTRA_FILES -> AppResult.NO_EXTRA_FILES
+                ArchiveProblem.NO_SPACE -> AppResult.NO_SPACE
                 else -> AppResult.DAMAGED
             }
         }
@@ -334,6 +353,9 @@ class AppUpdater(
     companion object {
         const val MAX_WAIT_MS = 10 * 60_000L
         private const val UNFIT = "!"
+
+        /** So long the beginning of a file that broke off is kept. */
+        const val KEEP_MS = 14 * 24 * 60 * 60_000L
 
         /** Without internet for this long: is there a cache? */
         const val SCHOOL_AFTER_MS = 60_000L

@@ -38,7 +38,8 @@ class E2eAppsReceiver : BroadcastReceiver() {
         }
         val state = updater.status.value
         val results = JSONObject(state.results.mapValues { it.value.name })
-        setResult(1, JSONObject().put("running", state.running).put("results", results).toString(), null)
+        val large = JSONObject(context.graph.largeUpdater.status.value.results.mapValues { it.value.name })
+        setResult(1, JSONObject().put("running", state.running).put("results", results).put("large", large).toString(), null)
     }
 
     /** How many places of the icon differ from the common shape: clear inside it or filled outside. */
