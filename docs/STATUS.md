@@ -125,7 +125,7 @@ Nothing has been tested on a real tablet yet.
   Shown with a small owner app on Android 11 and 16, also after a restart; while Android hides the note "Fernansicht aktiv", no picture
   goes out (F). The service stays for remote control and for the picture of a monitor.
   What a device owner can do alone: [LOCK-TASK.md](LOCK-TASK.md).
-- 2026-12-28: Exactly one allowed app or website opens by itself, whoever chose it. Twins of the standard apps are hidden only at the
+- 2026-12-28: Exactly one allowed app or website opens by itself, whoever chose it. Other browsers are hidden only at the
   next reset, never while somebody uses the tablet; an app the school names itself is never hidden.
 - 2026-12-28: The start screen gets one card with person, device, sign-in and "Melden" instead of date and fish head (phone: full width;
   tablet: drafts). Single-colour icons can be preset with `themed_icons` (#145).
@@ -197,3 +197,7 @@ Known problems:
   NullPointerException, "start failure"). Seen in 1 of 60 rounds and once in CI.
 - Android 11 itself restarted in one trial in the emulator (run 52141123068), twice: a `SecurityException` in its permission
   service the second time, no log of the first. No code of the app is in it. Not seen again in 60 rounds with a full log.
+- 2026-12-28, decision of the maintainer: Fossify's music player replaces Gramophone in the standard list; he tries it on a real tablet. Known from the emulator
+  (1.8.6, Android 16): it starts a song from "Music", but never one opened from "Downloads". By its source it needs the real path of a file and gives up when an
+  app hands over only an address, so files of a drive should fail too (not tried). [DEVICE-TEST.md](DEVICE-TEST.md), line K.
+- 2026-12-28, decision: no app is hidden or emptied while somebody may be using the tablet. The tablet's own apps for the same, and other browsers, go with the next reset.

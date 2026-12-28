@@ -53,7 +53,7 @@ teacher's device in the school network, encrypted, and are not recorded by Guppy
 | Device owner | Rules of the school: no other accounts, no factory reset, only the school's apps |
 | `MANAGE_EXTERNAL_STORAGE` | Deletes the files of the last pupil at every reset |
 | Screen recording (`PROJECT_MEDIA`) | The teacher's view described above |
-| Accessibility service | The teacher's help by remote control, the note that somebody watches, and leading pupils away from Android's settings. It is switched on by a person during the setup |
+| Accessibility service | The teacher's help by remote control, the note that somebody watches, and leading pupils away from Android's settings; the last two also work without it. A person can switch it on, during the setup or later |
 | `WRITE_SETTINGS`, `WRITE_SECURE_SETTINGS` | Text size and magnification; the accessibility service when the setup runs over USB |
 | `QUERY_ALL_PACKAGES` | The start screen and the reset have to know the school's apps |
 | VPN service | Blocks the internet on the tablet when the teacher asks for it. It forwards no traffic to anybody |

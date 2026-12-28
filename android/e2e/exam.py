@@ -187,7 +187,9 @@ check('"Meine Dateien" is there', sees("My files", "Meine Dateien"), said())
 ask("open")
 check("the app opens Android's file dialog", files_open(20), front())
 check("nothing is stopped", not stopped())
-check("the clock and the calendar of the tablet are hidden", until(lambda: not present(twins), 60), present(twins))
+check("the clock and the calendar of the tablet are still there", present(twins) == twins, present(twins))
+for name in twins:
+    shell(f"mkdir -p /data/data/{name}/files; echo x > /data/data/{name}/files/left-by-a-pupil")
 rights = shell("dumpsys package org.fossify.calendar")
 check("the calendar may read dates", "READ_CALENDAR: granted=true" in rights and "READ_CONTACTS: granted=false" in rights, re.findall(r".*granted=.*", rights))
 ask("pdf")
@@ -199,13 +201,11 @@ check("the file dialog once more", files_open(20), front())
 say("An exam with one app")
 kiosk(EXAM)
 check("the kiosk is on", state().get("lock_task") == 1, state())
-shell(f"am start -n {EXAM}/.Main")
 check("a file dialog from before is gone", not files_open(), front())
 check("the file app is stopped, without a gap", stopped() and state().get("files_gap") is False, state())
-# On some versions the app is there, but the storage for media answers instead; there the service closes it, see "pick" below.
-answering = shell("cmd package query-activities --brief -a android.provider.action.PICK_IMAGES -t 'image/*'") + \
-    shell("cmd package query-activities --brief -a android.provider.action.PICK_IMAGES")
-for name in sorted(set(re.findall(r"^\s*(\S*\.photopicker)/", answering, re.M))):
+# Also where it does not answer yet: Android switches its pages on some time after a start. Before Android 15 there is none,
+# there the service closes the one of the storage for media, see "pick" below.
+for name in re.findall(r"^package:(\S*\.photopicker)$", shell("pm list packages -s photopicker"), re.M):
     held = re.findall(r"User 0:.*", shell(f"dumpsys package {name}"))
     check(f"and Android's choice of pictures, {name}", any("suspended=true" in it for it in held), held)
 shot("exam-before")
@@ -294,7 +294,7 @@ check("the exam is over", state().get("lock_task") == 0, state())
 check("the file app is not stopped any more", until(lambda: not stopped(), 20))
 ask("open")
 check("the file dialog is back", files_open(20), front())
-check("the twins are still hidden", not present(twins), present(twins))
+check("the clock and the calendar of the tablet are emptied too", not [it for it in twins if "left-by-a-pupil" in shell(f"ls /data/data/{it}/files 2>/dev/null")])
 crash = shell("logcat -d -b crash -v brief")
 check("the app has not crashed", "wi_wissen" not in crash, crash[-600:])
 end()

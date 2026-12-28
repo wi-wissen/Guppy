@@ -19,7 +19,7 @@ class ArrangementTest {
         if (it is Node.Obj) HomeEntry.Folder(text(it.entries["folder"]), texts(it.entries["items"])) else HomeEntry.Item(text(it))
     }
     private fun layout(node: Node?) = (node as? Node.Obj)?.entries?.let { home ->
-        HomeLayout(texts(home["dock"]), (home["pages"] as Node.Arr).items.map(::entries), (home["all_apps"] as Node.Bool).value)
+        HomeLayout(texts(home["dock"]), (home["pages"] as Node.Arr).items.map(::entries))
     }
 
     private fun read(json: String) =
@@ -46,9 +46,9 @@ class ArrangementTest {
     @Test
     fun theFingerprintIsThatOfTheContent() {
         val print = read("""{"dock": ["a.b"], "pages": [["c.d", "e.f"]]}""")!!.fingerprint
-        assertEquals(print, read("""{ "all_apps": true, "pages": [["c.d","e.f"]],
+        assertEquals(print, read("""{ "pages": [["c.d","e.f"]],
             "dock": ["a.b"] }""")!!.fingerprint)
-        for (other in listOf("""{"dock": ["a.b"], "pages": [["e.f", "c.d"]]}""", """{"dock": ["a.b"], "pages": [["c.d"], ["e.f"]]}""", """{"dock": ["a.b"], "pages": [["c.d", "e.f"]], "all_apps": false}""")) {
+        for (other in listOf("""{"dock": ["a.b"], "pages": [["e.f", "c.d"]]}""", """{"dock": ["a.b"], "pages": [["c.d"], ["e.f"]]}""")) {
             assertNotEquals(print, read(other)!!.fingerprint)
         }
     }

@@ -46,5 +46,7 @@
     <string name="files_cut_off_empty">Empty the tablet</string>
     <string name="projector_refused">This tablet does not open the choice from here. It is usually in Android’s quick settings, on Samsung under “Smart View”.</string>
     <string name="projector_ends_text">Android cannot send to the projector and to the tablets of the class at the same time. The connection to %1$s ends.</string>
+    <string name="hand_no_space">There is not enough space on the tablet.</string>
+    <string name="hand_older">A newer version is on the tablet already.</string>
     <string name="station_title">Connect this tablet to the computer</string>
 </resources>

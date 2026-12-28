@@ -34,6 +34,8 @@ class AppCatalog(
     private val context: Context,
     /** Android's file app where "Meine Dateien" opens it: one sign for files is enough. */
     private val behindOurs: () -> String? = { null },
+    /** Whatever the school names, it is always shown. */
+    private val named: () -> Set<String> = { emptySet() },
 ) {
     private val packages = context.packageManager
 
@@ -62,7 +64,7 @@ class AppCatalog(
     }
 
     /**
-     * What the start screen offers is what a pupil can leave something in, so the reset empties
+     * What "Alle Apps" offers is what a pupil can leave something in, so the reset empties
      * the same list, and every browser. Some things are not in the apps that show them, see [STORES].
      */
     fun emptiedPackages(): List<String> = (browsers() + offered() + stores()).distinct()
@@ -79,7 +81,7 @@ class AppCatalog(
     fun aids(): Set<String> = context.getSystemService(AccessibilityManager::class.java)
         ?.installedAccessibilityServiceList.orEmpty().map { it.resolveInfo.serviceInfo.packageName }.toSet() - notOffered - settingsPackage()
 
-    /** What anybody finds on a start screen without a layout of the school. */
+    /** What anybody finds in "Alle Apps". */
     fun offered(): List<String> =
         query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it !in hidden() }
 
@@ -115,12 +117,12 @@ class AppCatalog(
             .map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
             .filter { it.packageName != context.packageName && it.packageName != settingsPackage() }
 
-    private fun hidden(): Set<String> = buildSet {
-        addAll(notOffered)
-        add(settingsPackage())
-        inputMethods().forEach { add(it.packageName) }
-        addAll(homeScreens())
-    }
+    /**
+     * What "Alle Apps" leaves out, and nothing else: docs/SPEC.md, "Startbildschirm der Schule". A keyboard that came with
+     * the tablet only opens settings of its own.
+     */
+    private fun hidden(): Set<String> = notOffered + settingsPackage() +
+        (inputMethods().map { it.packageName }.filter(::isPartOfAndroid) + homeScreens() - named())
 
     private val notOffered = setOf(
         context.packageName,

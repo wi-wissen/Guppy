@@ -76,11 +76,12 @@ was die installierte Version schon anbietet.
 | H | Klassenraum im Schul-WLAN | zwei Tablets im selben Raum, dazu ein Lehrergerät | sich die Geräte ohne Eingabe finden. Manche WLANs sperren Geräte voneinander ab |
 | I | Einrichten per QR-Code | ein zurückgesetztes Tablet, sechsmal auf den ersten Bildschirm tippen | der Assistent bis zum Startbildschirm läuft, der Schalter „Guppy: Fernsteuerung“ sich einschalten lässt und danach im Klassenraum Bild und Steuern gehen. Hält Google die Installation auf oder nennt Android den Schalter „eingeschränkt“, den Text notieren |
 | J | Internet sperren mit Web-Proxy | nur an Schulen, deren WLAN einen Proxy verlangt: den Proxy im WLAN des Tablets eintragen, als Lehrkraft „Internet sperren“, dann im Browser eine Seite öffnen | die Seite nicht lädt **oder** das Lehrergerät „nicht gesperrt“ zeigt. Lädt sie trotz „gesperrt“, bitte melden |
+| K | Musik | eine MP3 im Browser herunterladen und in „Dateien“ unter „Downloads“ antippen; dieselbe Datei in den Ordner „Music“ kopieren und dort antippen; eine MP3 aus „Meine Dateien“ von einem Laufwerk öffnen; den Musikplayer selbst öffnen und ein Lied wählen | sie jedes Mal spielt. Im Emulator ging es aus „Downloads“ nie („unbekannter Fehler“ oder Absturz), aus „Music“ nur, wenn der Musikplayer selbst einmal offen war, seit die Datei da ist. Sonst kam „column 'date_added' does not exist“ oder das vorige Lied, auf Android 11 und 16. Nach jedem Zurücksetzen gilt das neu. Ein Lied im Player selbst antippen ging immer; vom Laufwerk hat es noch niemand versucht. Bitte für jeden Weg notieren, was geschah |
 
 ```text
 A Zurücksetzen [ ]   B Windows [ ]   C Passwort [ ]   D Verknüpfung [ ]   E Ordner [ ]
 F Nextcloud    [ ]   G Server  [ ]   H WLAN     [ ]   I QR-Code     [ ]
-J Proxy        [ ]
+J Proxy        [ ]   K Musik   [ ]
 ```
 
 Fehlt A oder D, darf das Tablet nicht in den Unterricht: Dann bleiben oder verschwinden Dateien anderer.

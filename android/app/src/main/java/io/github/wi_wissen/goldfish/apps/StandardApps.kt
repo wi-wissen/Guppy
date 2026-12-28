@@ -29,7 +29,7 @@ import io.github.wi_wissen.goldfish.config.StandardApp
 data class Opens(val action: String, val type: String? = null)
 
 /**
- * One app of the standard list. The apps of Fossify and Gramophone were tried on Android 11 and 16: they work without the
+ * One app of the standard list. The apps of Fossify were tried on Android 11 and 16: they work without the
  * internet and an account, and what is granted here holds over a reset.
  */
 class StandardAppFacts(
@@ -40,7 +40,7 @@ class StandardAppFacts(
     val rights: Map<String, Boolean> = emptyMap(),
     /** What it opens without the question "open with". */
     val opens: List<Opens> = emptyList(),
-    /** Apps of Android and Google for the same, which would stand beside it. Other makers follow with a real tablet. */
+    /** Apps of Android and Google for the same. They stand beside it, and in its place on the start screen where it is missing. */
     val twins: Set<String> = emptySet(),
     val source: AppSource = AppSource.FDroid,
     val settings: Map<String, Any> = emptyMap(),
@@ -54,7 +54,9 @@ class StandardAppFacts(
  */
 object StandardApps {
     private const val FOSSIFY = "affdb124d3f4720c2f98dbca9eacba0514fba4306e20a2786c861c3c0d6ff292"
-    private const val GRAMOPHONE = "f451197ad7b80bd1bc981ba38a2c49d471856fb38bcc333676d6e8f8f3ce5d6e"
+
+    /** Does not play a note without the right to notify: it shows a page about it instead. */
+    const val MUSIC_PLAYER = "org.fossify.musicplayer"
 
     /** Up to Android 12 the rights for the storage, then those for media. An app gets of them what it asks for. */
     private val PICTURES = listOf(
@@ -65,9 +67,12 @@ object StandardApps {
     private fun refuse(vararg rights: String) = rights.associateWith { false }
     private fun view(vararg types: String) = types.map { Opens(Intent.ACTION_VIEW, it) }
 
-    /** Brave has a file for each kind of processor. Whatever is no 32-bit tablet gets that for ARM. */
-    private val BRAVE = "https://github.com/brave/brave-browser/releases/latest/download/" +
-        if (Build.SUPPORTED_64_BIT_ABIS.isEmpty() && "armeabi-v7a" in Build.SUPPORTED_ABIS) "BraveMonoarm.apk" else "Bravearm64Universal.apk"
+    /** Brave has a file for each kind of processor. */
+    private val BRAVE = "https://github.com/brave/brave-browser/releases/latest/download/" + when (Build.SUPPORTED_ABIS.firstOrNull()) {
+        "armeabi-v7a" -> "BraveMonoarm.apk"
+        "x86_64" -> "BraveMonox64.apk" // emulators
+        else -> "Bravearm64Universal.apk"
+    }
 
     /** No private tabs, no AI, no wallet, no news. The same as in shared/config-fixtures/valid/android-brave.json. */
     private val BRAVE_SETTINGS = mapOf(
@@ -100,7 +105,7 @@ object StandardApps {
         ),
         StandardApp.DOCUMENTS to StandardAppFacts("org.fossify.documents", FOSSIFY, opens = view("application/pdf")),
         StandardApp.MUSIC to StandardAppFacts(
-            "org.akanework.gramophone", GRAMOPHONE, allow(PICTURES + READ_MEDIA_AUDIO), view("audio/*"),
+            MUSIC_PLAYER, FOSSIFY, allow(listOf(READ_MEDIA_AUDIO, READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE)), view("audio/*"),
             setOf("com.google.android.apps.youtube.music", "com.android.music"),
         ),
         // The camera of the maker stays beside it: it often can do more, for example read texts.
@@ -124,6 +129,7 @@ object StandardApps {
     )
 
     val all: Collection<StandardAppFacts> = facts.values
+    fun of(app: StandardApp): StandardAppFacts = facts.getValue(app)
     val packages: Set<String> = all.mapTo(LinkedHashSet()) { it.packageName }
 
     /** Those that belong on the tablet. Also if the school lists one of them itself: it works the same way. */

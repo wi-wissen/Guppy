@@ -71,6 +71,32 @@ class SchoolBrowserTest {
     }
 
     @Test
+    fun `a browser in use stays until the next reset`() = runTest {
+        mayHide = false // somebody has Chrome in front
+        install(BRAVE)
+        browser().apply()
+        assertTrue("neither gone nor emptied", device.hidden.isEmpty() && device.cleared.isEmpty() && state.hiddenApps.isEmpty())
+        assertEquals("nor does it hide for a moment", CHROME, device.browser)
+        browser().apply(covered = true)
+        assertEquals(setOf(CHROME, MAKER), device.hidden)
+        assertEquals(listOf(CHROME, MAKER), device.cleared)
+        assertEquals(BRAVE, device.browser)
+
+        rules = SchoolBrowser.Rules(true, listOf(BRAVE), kept = listOf(CHROME))
+        browser().apply()
+        assertEquals("what is wanted again comes back at once", setOf(MAKER), device.hidden)
+    }
+
+    @Test
+    fun `a browser that Android needs itself stays`() = runTest {
+        install(BRAVE)
+        device.needed += MAKER
+        browser().apply(covered = true)
+        assertEquals(setOf(CHROME), device.hidden)
+        assertEquals(listOf(CHROME), device.cleared)
+    }
+
+    @Test
     fun `nothing hides during a reset`() = runTest {
         install(BRAVE)
         mayHide = false

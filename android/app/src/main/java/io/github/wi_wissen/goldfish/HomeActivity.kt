@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish
 
 import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
 import android.app.ActivityOptions
 import android.app.admin.DevicePolicyManager
 import android.content.BroadcastReceiver
@@ -11,6 +12,8 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -33,9 +36,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.Block
+import io.github.wi_wissen.goldfish.classroom.Blocks
+import io.github.wi_wissen.goldfish.classroom.PupilState
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.config.Style
@@ -53,6 +57,7 @@ import io.github.wi_wissen.goldfish.ui.CutOffScreen
 import io.github.wi_wissen.goldfish.ui.KeyboardWaker
 import io.github.wi_wissen.goldfish.ui.LocalOrigin
 import io.github.wi_wissen.goldfish.ui.LockScreen
+import io.github.wi_wissen.goldfish.ui.RaiseState
 import io.github.wi_wissen.goldfish.ui.SettingsSection
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
 import io.github.wi_wissen.goldfish.ui.ShownScreen
@@ -237,13 +242,12 @@ class HomeActivity : ComponentActivity() {
                     val state = shown.state.copy(backdrop = backdrop, themedIcons = look.themedIcons, unsaved = unsaved, lost = lost, cutOff = cutOff)
                     // The clock of Android stands on the picture too.
                     backdrop?.let { SideEffect { darkSystemIcons(it.ink.black) } }
+                    val classroom by (pupil?.state ?: NO_CLASSROOM).collectAsStateWithLifecycle()
                     val home by homePressed.collectAsStateWithLifecycle()
-                    val top by topTouched.collectAsStateWithLifecycle()
-                    val own by graph.settingsGuard.isStatusBarClosed.collectAsStateWithLifecycle()
                     val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
-                    if (own && !state.kiosk) TouchesAtTheTop()
                     CompositionLocalProvider(LocalOrigin provides { origin = Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }) {
-                        StartScreen(state.copy(controls = controls, ownQuickSettings = own), actions, home, top)
+                        val raise = classroom?.let { RaiseState(it.connected, it.sign) }
+                        StartScreen(state.copy(date = state.date.takeIf { state.kiosk }, raise = raise, controls = controls), actions, home)
                     }
                 }
             }
@@ -252,20 +256,6 @@ class HomeActivity : ComponentActivity() {
 
     /** Opened by hand from the app list before the setup, it is an ordinary window and gives way afterwards. */
     private val isHome get() = intent.hasCategory(Intent.CATEGORY_HOME)
-
-    private val topTouched = MutableStateFlow(0)
-
-    /** Only while this page is in front, and gone as soon as a dialog of Android has the focus. */
-    @Composable
-    private fun TouchesAtTheTop() {
-        val service by GuppyAccessibilityService.instance.collectAsStateWithLifecycle()
-        val height = WindowInsets.statusBars.getTop(LocalDensity.current)
-        val focused = LocalWindowInfo.current.isWindowFocused
-        LifecycleResumeEffect(service, height, focused) {
-            if (focused) service?.topStrip?.show(height) { topTouched.value++ }
-            onPauseOrDispose { service?.topStrip?.hide() }
-        }
-    }
 
     /** Closes what lies over the start screen, as in every launcher. */
     private val homePressed = MutableStateFlow(0)
@@ -286,6 +276,7 @@ class HomeActivity : ComponentActivity() {
         openPage = { if (!openPage(it)) failed() },
         openShortcut = { if (!graph.shortcuts.open(it.packageName, it.id, origin, options())) failed() },
         projector = { graph.projector.open() },
+        raise = { graph.pupil.service.value?.setSign(it) },
         reset = { graph.reset.start() },
         admin = ::openAdmin,
         saveAgain = { graph.files.uploads.retry() },
@@ -327,6 +318,17 @@ class HomeActivity : ComponentActivity() {
     private fun options(): Bundle? {
         val from = origin.also { origin = null } ?: return null
         return ActivityOptions.makeClipRevealAnimation(window.decorView, from.left, from.top, from.width(), from.height()).toBundle()
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) graph.firstReset.touched()
+        return super.dispatchTouchEvent(event)
+    }
+
+    @SuppressLint("RestrictedApi") // as in FilesActivity
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) graph.firstReset.touched()
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -392,5 +394,6 @@ class HomeActivity : ComponentActivity() {
         const val REPAIR_MS = 10_000L
         const val OPENED_MS = 2_500L
         val NOTHING = MutableStateFlow<ShownPicture?>(null)
+        val NO_CLASSROOM = MutableStateFlow<PupilState?>(null)
     }
 }

@@ -114,6 +114,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         val appearance = graph.config.settings()?.desktop?.appearance
         val look = Look.of(Choice(), appearance, schoolPicture()).asAndroid()
         val shown = Shown(look, look.style == Style.DARK)
+        followNight(shown.dark) // a pupil may have switched it in Android's bar, and for Guppy nothing has changed then
         graph.state.systemWallpaper = shown.stamp
         hang(shown, newPicture = true)
     }

@@ -20,7 +20,7 @@ on:
       # Before a merge: the tests the change concerns and those that were red lately.
       tests:
         description: >-
-          Or only these several times, the others once: rules, lessons, setups (all three: emulator), pupil, blocks, exam, tap, arrange, teacher, finding, school_apps, notices, websites, web_kiosk.
+          Or only these several times, the others once: rules, lessons, setups (all three: emulator), pupil, blocks, exam, tap, arrange, teacher, finding, school_apps, notices, websites, web_kiosk, archives.
           Name what the change concerns and what was red lately
         type: string
         default: ""
@@ -80,14 +80,14 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: 0b694f13d550a573e67ca058c287d3878b074d44 # draft goldfish-os#16
+          ref: 54ca5e28fdd733b37e4c60c65f6ed641e4fbb0f4 # draft goldfish-os#16
           path: goldfish-os-config
           sparse-checkout: system/usr/lib/goldfish
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: 0b694f13d550a573e67ca058c287d3878b074d44 # draft goldfish-os#16, everything for tablets
+          ref: 54ca5e28fdd733b37e4c60c65f6ed641e4fbb0f4 # draft goldfish-os#16, everything for tablets
           path: goldfish-os
           sparse-checkout: |
             server
@@ -306,7 +306,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: 0b694f13d550a573e67ca058c287d3878b074d44 # draft goldfish-os#16
+          ref: 54ca5e28fdd733b37e4c60c65f6ed641e4fbb0f4 # draft goldfish-os#16
           path: goldfish-os
           sparse-checkout: |
             server
@@ -368,9 +368,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Loads the real Brave from GitHub, so only at night and by hand.
+  # Load the real apps from GitHub and F-Droid, so only at night and by hand.
   brave:
-    name: Brave (API ${{ matrix.api }})
+    name: ${{ matrix.test == 'brave' && 'Brave' || 'Standard apps' }} (API ${{ matrix.api }})
     needs: app
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -379,6 +379,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
+        test: [brave, standard_apps]
         api: [36, 30]
     env:
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -392,6 +393,7 @@ jobs:
           name: apk-e2e
           path: apk
       - name: Load the version of Brave before the current one
+        if: matrix.test == 'brave'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -423,11 +425,11 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: ./android/e2e/brave.py
+          script: ./android/e2e/${{ matrix.test }}.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: brave-${{ matrix.api }}
+          name: ${{ matrix.test }}-${{ matrix.api }}
           path: e2e-out
           if-no-files-found: ignore
           retention-days: 14
@@ -517,7 +519,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: 0b694f13d550a573e67ca058c287d3878b074d44 # draft goldfish-os#16
+          ref: 54ca5e28fdd733b37e4c60c65f6ed641e4fbb0f4 # draft goldfish-os#16
           path: goldfish-os
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -557,8 +559,8 @@ jobs:
           retention-days: 14
 
   # What the blocks do to other apps and to a USB stick, what is left of a pupil after a reset, that an exam with one
-  # app has no way to files, and what the taps of a teacher do. Each needs a fresh emulator. blocks.py, exam.py, notices.py
-  # and tap.py build stand-ins of apps with the Android SDK of the runner.
+  # app has no way to files, what the taps of a teacher do, and an app from a file. Each needs a fresh emulator. archives.py,
+  # blocks.py, exam.py, notices.py and tap.py build stand-ins of apps with the Android SDK of the runner.
   pupil:
     name: Pupil tablet, ${{ matrix.test }} (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
     needs: [parts, app]
@@ -569,7 +571,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
-        test: [blocks, pupil, exam, notices, tap, arrange, web_kiosk]
+        test: [blocks, pupil, exam, notices, tap, arrange, web_kiosk, archives]
         try: ${{ fromJSON(needs.parts.outputs.try_pupil) }}
         exclude: ${{ fromJSON(needs.parts.outputs.pupil_leaves_out) }}
     env:
@@ -776,7 +778,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: 0b694f13d550a573e67ca058c287d3878b074d44 # draft goldfish-os#16, everything for tablets
+          ref: 54ca5e28fdd733b37e4c60c65f6ed641e4fbb0f4 # draft goldfish-os#16, everything for tablets
           path: goldfish-os
           sparse-checkout: |
             server

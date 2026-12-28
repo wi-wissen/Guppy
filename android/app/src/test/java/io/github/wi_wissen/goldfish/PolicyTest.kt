@@ -1,6 +1,8 @@
 package io.github.wi_wissen.goldfish
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,6 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(AndroidJUnit4::class)
 class PolicyTest {
@@ -113,10 +116,10 @@ class PolicyTest {
         assertEquals(listOf(OwnRight.FILES), policies.grantOwnRights())
         device.rights.clear()
         device.ignoresRights = true
-        assertEquals("Android says nothing and does nothing", OwnRight.entries, policies.grantOwnRights())
+        assertEquals("Android says nothing and does nothing", OwnRight.wanted(), policies.grantOwnRights())
         device.calls.clear()
         device.isDeviceOwner = false
-        assertEquals(OwnRight.entries, policies.grantOwnRights())
+        assertEquals(OwnRight.wanted(), policies.grantOwnRights())
         assertEquals("only as device owner", emptyList<String>(), device.calls)
     }
 
@@ -249,6 +252,20 @@ class PolicyTest {
     }
 
     @Test
+    fun `the choice of pictures counts before Android has switched its pages on`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val packages = shadowOf(context.packageManager)
+        fun install(name: String, system: Boolean) = packages.installPackage(PackageInfo().apply {
+            packageName = name
+            applicationInfo = ApplicationInfo().apply { packageName = name; flags = if (system) ApplicationInfo.FLAG_SYSTEM else 0 }
+        })
+        assertEquals(emptySet<String>(), FileApp(context).pictureChoosers())
+        install("com.google.android.photopicker", system = true)
+        install("com.android.photopicker", system = false)
+        assertEquals(setOf("com.google.android.photopicker"), FileApp(context).pictureChoosers())
+    }
+
+    @Test
     fun `nor Android's choice of pictures`() = runTest {
         val kiosk = kiosk()
         val guard = FileGuard(device, "own", { "files" }, { setOf("pictures") })
@@ -286,21 +303,6 @@ class PolicyTest {
         kiosk.stop()
         runCurrent()
         assertEquals(emptySet<String>(), guard.strangers)
-    }
-
-    @Test
-    fun `the file app that the school's start screen pauses stays paused after an exam`() = runTest {
-        val kiosk = kiosk()
-        val guard = FileGuard(device, "own", { "files" }, { setOf("pictures") }, pausedElsewhere = { setOf("files") })
-        device.suspended += "files"
-        backgroundScope.launch { guard.follow(kiosk.screen) }
-        kiosk.setPermanent(Kiosk(true, listOf("org.a")))
-        runCurrent()
-        assertEquals("the start screen must not let them go on meanwhile", setOf("files", "pictures"), guard.held)
-        kiosk.setPermanent(null)
-        runCurrent()
-        assertEquals(setOf("files"), device.suspended)
-        assertEquals(emptySet<String>(), guard.held)
     }
 
     @Test

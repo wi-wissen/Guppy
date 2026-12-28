@@ -106,14 +106,19 @@ open class FilesActivity : ComponentActivity() {
 
     // Not onUserInteraction: Android calls it as well when another page takes over without a touch.
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) graph.newSession.value = false
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) taken()
         return super.dispatchTouchEvent(event)
     }
 
     @SuppressLint("RestrictedApi") // public in Android; only the one of androidx in between is marked
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) graph.newSession.value = false
+        if (event.action == KeyEvent.ACTION_DOWN) taken()
         return super.dispatchKeyEvent(event)
+    }
+
+    private fun taken() {
+        graph.newSession.value = false
+        graph.firstReset.touched()
     }
 
     @Composable

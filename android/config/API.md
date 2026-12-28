@@ -136,7 +136,7 @@ data class Kiosk(val enabled: Boolean, val packages: List<String>, val webApps: 
 data class WebApp(val url: String, val name: String?, val hosts: List<String>, val open: OpenIn?)
 enum class OpenIn { WINDOW, BROWSER }
 //   belongs to the bookmark with the same WebAddress.key(url)
-data class HomeLayout(val dock: List<String>, val pages: List<List<HomeEntry>>, val allApps: Boolean)
+data class HomeLayout(val dock: List<String>, val pages: List<List<HomeEntry>>)
 //   entries: those of all pages as one list
 //   items: everything in it as one list, dock first, folders at their place
 sealed interface HomeEntry { data class Item(val item: String); data class Folder(val name: String, val items: List<String>) }
@@ -163,7 +163,7 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | Key | Rule |
 | --- | --- |
 | `apps[].package` | Android application ID, at most 223 characters, not twice, not Guppy itself |
-| `apps[].source` | `"fdroid"`, `"server"` (the school server; needs `server.json`) or an `https://` address without user name and `#` |
+| `apps[].source` | `"fdroid"`, `"server"` (uploaded to the school server as APK, APKS, XAPK or APKM; needs `server.json`) or an `https://` address without user name and `#` |
 | `apps[].signer` | SHA-256 of the signing certificate, 64 hex digits, with or without colons. Required unless the source is `fdroid` |
 | `apps[].settings` | Optional: Android's managed settings for this app, name to value. `true`, `false`, a whole number (32 bits), a text (at most 10,000 characters) or a list of texts (at most 1,000). At most 100 settings, names of 1 to 200 characters. Not for parts of Android (`com.android.…` other than Chrome). An app ignores names it does not know. No place for passwords; messages and logs name a setting, never its value |
 | `apps[].notifications` | `true`: pupils see the notifications of this app, and hear them. `false` (default): from Android 13 on the app may not notify at all, below it does so unseen and unheard. That also silences alarms of its own, so allow an app that has some; the clock of the tablet always keeps its alarm and timer. Teacher tablets keep Android's own notifications |
@@ -179,7 +179,6 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `home.dock` | at most 4 items. "Klassenraum" and "Meine Dateien" stand in front of them by themselves |
 | `home.pages` | the pages of the start screen: at most 20 lists of items and folders, none empty, at most 200 entries together. In the order of the screen, without gaps; what does not fit on a screen goes on in a page of its own right after it |
 | `home.pages[][].folder`, `.items` | name of the folder, and 1 to 200 items; no folder in a folder |
-| `home.all_apps` | `true` (default) or `false`: on pupil tablets nothing but `dock` and `pages` can be opened, so they must not both be empty. A bookmark in them keeps the browser open |
 | `app_sets` | at most 100 sets for a teacher to choose from |
 | `app_sets[].name`, `.items` | name of the set, and 1 to 200 items |
 | `apps` | the whole list of apps. Not together with `add` or `remove` |
@@ -193,7 +192,9 @@ An item is an application ID as in `kiosk.packages`, or the address of a bookmar
 name; `https://Anton.app` and `https://anton.app/` are the same. In `home` an item stands once, in the dock, a page
 or one folder; in a set once, but in as many sets as the school likes. Names have at most 40 characters in one line and
 occur once, whatever their capitals. What is not installed, not allowed or no bookmark is no error: the tablet leaves it
-out, and "Geräte-Einrichtung" names it. Without `home` Guppy arranges the start screen itself.
+out, and "Geräte-Einrichtung" names it. Nothing comes onto the
+start screen by itself: every other app, also a new one, is in "Alle Apps". Without `home` Guppy shows a fixed selection
+(`apps/StartPreset.kt` in the app).
 
 The dock has room for 4 on the screen. The other numbers have no technical reason, they only guard against broken files.
 What counts in the end is the size of the file, 256 KiB: enough for 100 sets of 60 apps and 200 apps on the start
@@ -204,8 +205,7 @@ screen.
   "version": 1,
   "home": {
     "dock": ["com.brave.browser", "https://anton.app"],
-    "pages": [["org.localsend.localsend_app", { "folder": "Mathe", "items": ["org.geogebra.android", "de.rwth_aachen.phyphox"] }], ["org.kiwix.kiwixmobile"]],
-    "all_apps": true
+    "pages": [["org.localsend.localsend_app", { "folder": "Mathe", "items": ["org.geogebra.android", "de.rwth_aachen.phyphox"] }], ["org.kiwix.kiwixmobile"]]
   },
   "app_sets": [{ "name": "Klassenarbeit", "items": ["org.geogebra.android"] }]
 }
@@ -226,17 +226,16 @@ Guppy knows their addresses, signers and settings itself (`apps/StandardApps.kt`
 | `calculator` | Fossify Calculator | `org.fossify.math` |
 | `clock` | Fossify Clock | `org.fossify.clock` |
 | `calendar` | Fossify Calendar | `org.fossify.calendar` |
-| `music` | Gramophone | `org.akanework.gramophone` |
+| `music` | Fossify Music Player | `org.fossify.musicplayer` |
 | `localsend` | LocalSend | `org.localsend.localsend_app` |
 
 - `"add": [...]` puts apps on top. They stand in front, so a browser of the school opens the links. An entry for an app of the standard list replaces Guppy's own, for example with `"source": "server"`.
 - `"remove": ["music"]` leaves some out. The names stay when Guppy changes the app behind one.
 - `"apps": [...]` is the whole list instead; `"apps": []` is none.
 
-The Fossify apps and Gramophone have the rights they need, so they do not ask. They open their files without the
-question "open with", and the app of Android or Google for the same is hidden as long as ours is there, except the
-camera. That is the same for pupils and teachers; on a teacher's tablet the hidden app keeps its data. An app that the
-school names anywhere in this file, or a teacher in a kiosk, is never hidden. Nothing of the list belongs to a kiosk by
+The Fossify apps have the rights they need, so they do not ask. They open their files without the
+question "open with". The apps of Android or Google for the same stay beside them. That is the same for pupils and
+teachers. Nothing of the list belongs to a kiosk by
 itself: only what is on the list of the kiosk opens. An app that no list names any more goes with the next reset, if
 Guppy installed it.
 

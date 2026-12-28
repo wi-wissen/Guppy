@@ -86,7 +86,7 @@ There is no shell in this setup, so the app takes the rights itself:
 
 | Right | How |
 | --- | --- |
-| `PROJECT_MEDIA`, `MANAGE_EXTERNAL_STORAGE`, `WRITE_SETTINGS`, `SYSTEM_ALERT_WINDOW` | The device owner sets these app-ops for itself with `AppOpsManager.setMode(String, …)`, reads them back, and does so again at every start and in the device test. Nothing but these four, only for its own package |
+| `PROJECT_MEDIA`, `MANAGE_EXTERNAL_STORAGE`, `WRITE_SETTINGS`, `SYSTEM_ALERT_WINDOW`, on Android 15 and newer `GET_USAGE_STATS` | The device owner sets these app-ops for itself with `AppOpsManager.setMode(String, …)`, reads them back, and does so again at every start and in the device test. Nothing but these five, only for its own package |
 | accessibility service | A person: the app opens Android's list, there "Guppy: remote control", the switch, "Allow". The app comes back by itself. An extra, see [Switches](#switches) |
 | access to notifications | A person: the app opens Android's page for it, there "Allow notification access" and "Allow". An extra too |
 | `WRITE_SECURE_SETTINGS` | Not available: `setPermissionGrantState` refuses it. Guppy therefore cannot turn its accessibility service on again after somebody has turned it off |
@@ -97,8 +97,8 @@ version may refuse it. Then the app opens Android's page for the access to all f
 because the reset could not delete downloads and photos. A missing `PROJECT_MEDIA` leaves one picture a second.
 
 Without the accessibility service Guppy shows "Fernansicht aktiv" itself and sends no picture while Android hides that
-note ([LOCK-TASK.md](LOCK-TASK.md)); `control` is missing in `features` of the classroom protocol. From Android 15 on the same service leads pupils away
-from Android's settings, because there the device owner cannot suspend them; without it only the restrictions hold.
+note ([LOCK-TASK.md](LOCK-TASK.md)); `control` is missing in `features` of the classroom protocol. From Android 15 on, where the device owner cannot
+suspend Android's settings, Guppy leads pupils away from them with the service and without it.
 Google Play Protect blocks apps that are not on Google's
 list ([PLAY-PROTECT.md](PLAY-PROTECT.md)).
 
@@ -214,12 +214,12 @@ After a successful finish the provider and the receiver are disabled.
 An admin can arrange the start screen on one tablet and take it over into the editor of the website. The tablet hands out
 
 ```json
-{ "version": 1, "home": { "dock": [], "pages": [["com.android.deskclock"]], "all_apps": true },
+{ "version": 1, "home": { "dock": [], "pages": [["com.android.deskclock"]] },
   "names": { "com.android.deskclock": "Uhr" }, "not_installed": ["org.krita"] }
 ```
 
 UTF-8, at most 256 KiB, `home` with the rules of `android.json`. Any other key is refused. "Classroom", "My files" and "Settings" are left
-out: they stand there by themselves. If nobody has arranged anything by hand, it is `{ "version": 1 }`. `all_apps` is the value in force.
+out: they stand there by themselves. If nobody has arranged anything by hand, it is `{ "version": 1 }`.
 Gaps between tiles are not in the format, because tablets have different numbers of
 columns. A page that does not fit goes on in an extra page right after it.
 

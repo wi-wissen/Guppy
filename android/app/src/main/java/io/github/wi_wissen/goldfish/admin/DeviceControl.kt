@@ -65,10 +65,19 @@ interface DeviceControl {
     /** From Android 13 on nobody else can on a pupil tablet. Does nothing if it is on. */
     fun turnOnWifi()
 
-    /**
-     * Android's notifications and quick settings, everywhere. Lifted by Android itself in lock task mode, which has its
-     * own rules, and in force again afterwards; survives a restart.
-     */
+    /** Does nothing if it is on, or if the tablet has none. */
+    fun turnOnBluetooth()
+
+    /** The tiles of Android's quick settings in its own words, null: Android's choice. Writing needs the right of [canSetAids]. */
+    var quickTiles: String?
+    fun onQuickTilesChanged(action: () -> Unit)
+
+    /** A setting of Android, one of [KeptSettings]. */
+    fun readSetting(key: String): String?
+    fun writeSetting(key: String, value: String?)
+    fun endDoNotDisturb()
+
+    /** Android's notifications and quick settings, everywhere. Outside of lock task mode they stay open. */
     fun setStatusBarClosed(closed: Boolean)
 
     /** Prepares [removeScreenLock]. Works at once while no screen lock is set. */
@@ -130,6 +139,9 @@ interface DeviceControl {
 
     /** Hidden apps are as good as not installed, but keep their data. This app and the WebView of Android stay. */
     fun setHidden(packages: List<String>, hidden: Boolean)
+
+    /** False: Android needs this package itself, so it is not hidden, and must not be emptied for that either. */
+    fun mayHide(packageName: String): Boolean
 
     /** Grants (true) or refuses rights beforehand; null leaves them to the person. What the app does not ask for is left out. */
     fun setRights(packageName: String, rights: Map<String, Boolean?>)

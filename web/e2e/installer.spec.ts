@@ -323,6 +323,43 @@ test.describe("forms", () => {
     expect(await saved(page)).toEqual({ "admin.json": { version: 1, password: "example-secret" } });
   });
 
+  test("find a free app", async ({ page }) => {
+    const signer = "ab".repeat(32);
+    let there = false;
+    await page.route("**/guppy/apps/fdroid.json", (route) => (there ? route.fulfill({ json: { version: 1, time: 1, apps: [
+      ["org.krita", signer, "Krita", "", "Professional painting program", "", ""], ["org.example.paint", signer, "Paint", "", "Draw", "", "a"],
+      ["org.fossify.calendar", signer, "Calendar", "", "Plan your days", "", ""],
+    ] } }) : route.fulfill({ status: 404 })));
+    await page.goto("install/");
+    await open(page, "apps");
+    const search = page.getByTestId("app-search");
+    await search.fill("paint");
+    await expect(page.getByText("The list cannot be loaded right now")).toBeVisible();
+    there = true;
+    await page.waitForTimeout(3100); // it does not ask with every key
+    await search.fill("painti");
+    await expect(page.getByTestId("app-found").getByRole("listitem")).toHaveCount(1);
+    await expect(page.getByRole("status").filter({ hasText: "1 app found" })).toHaveCount(1);
+    await search.fill("paint");
+    await expect(page.getByTestId("app-found").getByRole("listitem").first()).toContainText("Shows advertising.");
+    await page.getByRole("button", { name: "Add Krita" }).click();
+    await expect(search).toBeFocused();
+    await expect(page.locator("#app-0")).toHaveValue("org.krita");
+    await expect(page.getByTestId("own-app")).toContainText("Krita");
+    await search.fill("krita");
+    await expect(page.getByTestId("app-found")).toContainText("Already there");
+    expect((await saved(page))["android.json"]).toEqual({ version: 1, add: [{ package: "org.krita", source: "fdroid", signer }] });
+    // Another name typed over it: the fingerprint was for Krita.
+    await page.locator("#app-0").fill("org.example.other");
+    expect((await saved(page))["android.json"]).toEqual({ version: 1, add: [{ package: "org.example.other", source: "fdroid" }] });
+    // A standard app is only ticked again.
+    await page.getByTestId("standard-calendar").getByRole("checkbox").uncheck();
+    await search.fill("calendar");
+    await page.getByRole("button", { name: "Add Calendar" }).click();
+    await expect(page.getByTestId("standard-calendar").getByRole("checkbox")).toBeChecked();
+    await expect(page.getByTestId("own-app")).toHaveCount(1);
+  });
+
   test("write the files, and take them back", async ({ page }) => {
     const seen = watch(page);
     await page.goto("install/");

@@ -24,6 +24,16 @@ class LocalState(context: Context) {
         get() = prefs.getBoolean("policies_pending", false)
         set(value) = prefs.edit(commit = true) { putBoolean("policies_pending", value) }
 
+    /** Settings of Android as they are meant to be, see KeptSettings. */
+    var keptSettings: String?
+        get() = prefs.getString("kept_settings", null)
+        set(value) = prefs.edit(commit = true) { putString("kept_settings", value) }
+
+    /** The tiles of Android's quick settings before Guppy chose them, empty: Android's own choice. */
+    var tilesBefore: String?
+        get() = prefs.getString("tiles_before", null)
+        set(value) = prefs.edit(commit = true) { putString("tiles_before", value) }
+
     /** The one page of Android's settings is open for a teacher, see OnePage. */
     var pageOpen: Boolean
         get() = prefs.getBoolean("page_open", false)
@@ -81,6 +91,16 @@ class LocalState(context: Context) {
 
     private fun hash(salt: String, person: String): String =
         java.security.MessageDigest.getInstance("SHA-256").digest("$salt $person".toByteArray()).joinToString("") { "%02x".format(it) }
+
+    /** See FirstReset. */
+    var firstResetDue: Boolean
+        get() = prefs.getBoolean("first_reset_due", false)
+        set(value) = prefs.edit(commit = true) { putBoolean("first_reset_due", value) }
+
+    /** Apps an admin has installed from a file. No list names them, and a reset must not remove them. */
+    var handInstalled: Set<String>
+        get() = prefs.getStringSet("hand_installed", null).orEmpty().toSet()
+        set(value) = prefs.edit(commit = true) { putStringSet("hand_installed", value) }
 
     /** The boot and the `elapsedRealtime` at which the session began, see NewDay. */
     var sessionBegan: Pair<Int, Long>?
@@ -141,16 +161,6 @@ class LocalState(context: Context) {
     var hiddenApps: Set<String>
         get() = prefs.getStringSet("hidden_apps", null)?.toSet().orEmpty()
         set(value) = prefs.edit(commit = true) { putStringSet("hidden_apps", value) }
-
-    /** The apps of the tablet that StandardAppRules has hidden, because one of the standard list does the same. */
-    var hiddenTwins: Set<String>
-        get() = prefs.getStringSet("hidden_twins", null)?.toSet().orEmpty()
-        set(value) = prefs.edit(commit = true) { putStringSet("hidden_twins", value) }
-
-    /** The apps that SchoolHome has paused. */
-    var pausedApps: Set<String>
-        get() = prefs.getStringSet("paused_apps", null)?.toSet().orEmpty()
-        set(value) = prefs.edit(commit = true) { putStringSet("paused_apps", value) }
 
     /** The apps that have managed settings from here. */
     var settledApps: Set<String>

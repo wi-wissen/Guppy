@@ -21,8 +21,6 @@ class FileGuard(
     private val fileApp: () -> String?,
     /** Android's choice of pictures, where it is an app of its own. It opens in every kiosk, also if it is not on the list. */
     private val pictures: () -> Set<String> = { emptySet() },
-    /** What the start screen of the school pauses is its own matter. */
-    private val pausedElsewhere: () -> Set<String> = { emptySet() },
     /** Apps that offer their files to others. */
     private val givers: () -> Set<String> = { emptySet() },
 ) {
@@ -64,7 +62,7 @@ class FileGuard(
     private fun doors(): List<String> = (setOfNotNull(fileApp()) + pictures()).toList()
 
     private fun suspend(apps: List<String>, on: Boolean): Boolean = try {
-        control.setSuspended(if (on) apps else apps - pausedElsewhere(), on).isEmpty()
+        control.setSuspended(apps, on).isEmpty()
     } catch (e: RuntimeException) {
         Log.w("Guppy", "file app: ${e.javaClass.simpleName}")
         false

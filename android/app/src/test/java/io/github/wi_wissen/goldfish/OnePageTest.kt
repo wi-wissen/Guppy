@@ -23,7 +23,7 @@ class OnePageTest {
     private val cast = "$settings.Settings\$WifiDisplaySettingsActivity"
     private val home = "$settings.homepage.SettingsHomepageActivity"
     private val device = FakeDevice()
-    private val guard = SettingsGuard(device, { settings }, { true })
+    private val guard = settingsGuard(device, settings)
     private val projector = MutableStateFlow<String?>(null)
     private var teacher = true
     private var started = 0
@@ -130,6 +130,17 @@ class OnePageTest {
     }
 
     @Test
+    fun `without the service, the look at the page in front goes on while the page is open`() = runTest {
+        guard.close()
+        assertFalse("suspended", guard.isLeading.value)
+        val page = page()
+        page.open()
+        assertTrue(guard.isLeading.value)
+        page.end()
+        assertFalse(guard.isLeading.value)
+    }
+
+    @Test
     fun `an alarm brings the app back if it dies meanwhile, and its start closes the page`() = runTest {
         guard.close()
         page().open()
@@ -137,7 +148,7 @@ class OnePageTest {
         memory.wake = 1
         advanceTimeBy(OnePage.WAKE_MS / 2 + 1)
         assertEquals("put off while the app lives", OnePage.WAKE_MS, memory.wake)
-        val restarted = SettingsGuard(device, { settings }, { true })
+        val restarted = settingsGuard(device, settings)
         restarted.close()
         val page = OnePage(backgroundScope, restarted, { settings }, { false }, projector, { homes++ }, memory) { currentTime }
         page.recover()

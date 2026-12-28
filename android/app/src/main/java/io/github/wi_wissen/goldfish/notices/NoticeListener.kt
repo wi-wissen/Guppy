@@ -47,6 +47,7 @@ class NoticeListener : NotificationListenerService(), NoticeSource {
     /** Other apps are allowed now, or the service has just started. */
     fun reload() {
         val active = asked("list") { activeNotifications }.orEmpty()
+        active.filterNot { notices.isAllowed(it.packageName) }.forEach(::holdBack)
         notices.replaceAll(active.filter { notices.isAllowed(it.packageName) && importance(it) >= NotificationManager.IMPORTANCE_LOW }.mapNotNull(::read))
     }
 
@@ -62,15 +63,19 @@ class NoticeListener : NotificationListenerService(), NoticeSource {
     }
 
     /**
-     * Before Android 13 nobody can take the notifications from an app. Those nobody sees do no harm, but
-     * while the screen is off Android opens the page of a full-screen one, above everything. So that is closed again.
+     * Before Android 13 nobody can take the right to notify from an app, so its notifications are taken away one by one.
+     * While the screen is off Android opens the page of a full-screen one, above everything. That is closed again.
      */
     private fun holdBack(posted: StatusBarNotification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU || posted.notification.fullScreenIntent == null) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return
         val app = posted.packageName
-        if (notices.mayComeForward(app, posted.notification.category) || graph.catalog.isPartOfAndroid(app) || app in graph.catalog.clocks()) return
-        GuppyAccessibilityService.instance.value?.sendBack(app)
-        remove(posted.key)
+        if (notices.mayComeForward(app, posted.notification.category) || app in graph.catalog.clocks()) return
+        if (posted.notification.fullScreenIntent != null && !graph.catalog.isPartOfAndroid(app)) {
+            GuppyAccessibilityService.instance.value?.sendBack(app)
+            remove(posted.key)
+        } else if (app in graph.catalog.allApps()) { // not what Android itself says, for example about the battery
+            if (posted.isClearable) remove(posted.key) else asked("put away") { snoozeNotification(posted.key, AWAY_MS) }
+        }
     }
 
     override fun onNotificationRemoved(removed: StatusBarNotification) = notices.remove(removed.key)
@@ -143,6 +148,7 @@ class NoticeListener : NotificationListenerService(), NoticeSource {
 
     companion object {
         private const val MOST_LETTERS = 500
+        private const val AWAY_MS = 24 * 60 * 60_000L // that of a running service cannot be removed
         private const val MOST_ACTIONS = 3
         private val current = MutableStateFlow<NoticeListener?>(null)
 

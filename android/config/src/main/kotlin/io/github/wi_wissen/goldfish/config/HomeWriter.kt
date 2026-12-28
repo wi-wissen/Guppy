@@ -13,7 +13,7 @@ public fun HomeLayout.toJson(): String {
         }
     }
     val shown = if (pages.isEmpty()) "[]" else "[\n" + pages.joinToString(",\n") { "      [\n${rows(it, "        ")}\n      ]" } + "\n    ]"
-    return "{\n    \"dock\": ${list(dock.map(::jsonText))},\n    \"pages\": $shown,\n    \"all_apps\": $allApps\n  }"
+    return "{\n    \"dock\": ${list(dock.map(::jsonText))},\n    \"pages\": $shown\n  }"
 }
 
 /** Changes only with the content, not with how a file is written. */
