@@ -37,11 +37,11 @@ class PhoneTest(private val name: String, private val qualifiers: String) {
     private val controls = ControlsState(sound = 6, brightness = 0.7f, rotates = true, wifi = ControlsState.Wifi.INTERNET, battery = 82, charging = true)
     private val start = StartState(
         deviceName = "r204-07", files = true, settings = true, user = "mia.muster", backdrop = backdrop,
-        apps = samples.tiles, bookmarks = samples.pages, date = "Montag, 28. Dezember",
+        apps = samples.standardTiles, bookmarks = samples.pages, date = "Montag, 28. Dezember",
     ).arranged()
-    private val ids = samples.tiles.associate { it.label to it.id }
+    private val ids = samples.standardTiles.associate { it.label to it.id }
     private val school = start.copy(
-        home = HomeLayout(listOf(ids.getValue("Kiwix"), ids.getValue("LocalSend")), listOf(listOf(HomeEntry.Folder("Physik und Medien", ids.values.drop(2)), HomeEntry.Item(samples.pages[0].id), HomeEntry.Item(samples.pages[1].id)))),
+        home = HomeLayout(listOf(ids.getValue("Brave"), ids.getValue("LocalSend")), listOf(listOf(HomeEntry.Folder("Kreativ", ids.values.drop(2)), HomeEntry.Item(samples.pages[0].id), HomeEntry.Item(samples.pages[1].id)))),
     )
     private val calculator = start.copy(kiosk = true, home = null, byTeacher = true, kioskUntil = "10:30", settings = false, bookmarks = emptyList(), apps = start.apps.take(1))
     private val settings = SettingsState(files = true, user = "mia.muster", deviceName = "r204-07", room = "r204", model = "Google Pixel 8a", version = "0.1.0", androidVersion = "16", controls = controls)
@@ -78,7 +78,7 @@ class PhoneTest(private val name: String, private val qualifiers: String) {
             at = which
             compose.waitForIdle()
             if (page == "folder") {
-                compose.onNodeWithText("Physik und Medien").performClick()
+                compose.onNodeWithText("Kreativ").performClick()
                 compose.waitForIdle()
             }
             captureScreenRoboImage("build/outputs/screenshots/phone-$name-$page.png")
