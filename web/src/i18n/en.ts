@@ -330,8 +330,6 @@ const en = {
     running: "Up to 20 seconds …",
     done: (model: string) => `${model} has all rights.`,
     doneText: "The tablet restarts now and closes USB debugging again. You can unplug the cable.",
-    howTitle: "Add remote control and the dark design",
-    howLead: "Both are missing after a setup with a QR code. They can be added with the cable, without a new setup:",
     how: [
       "On the tablet, open “Device setup” and turn on “Allow USB debugging”. If “Only certain apps” is on, turn it off there first.",
       "Connect the cable, open the page “Set up a tablet” and click “Connect tablet”.",

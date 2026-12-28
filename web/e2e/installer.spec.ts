@@ -374,6 +374,7 @@ test.describe("QR code", () => {
     await page.getByTestId("files").setInputFiles([ADMIN, NETWORK, file("device.json", { version: 1, room: "R7", number: "09", role: "teacher" })]);
     await page.getByTestId("key-none").click();
     await expect(page.getByTestId("qr-for")).toHaveText("For one tablet");
+    await expect(page.locator("ol").filter({ hasText: "Scan the QR code" })).toContainText("“Guppy: remote control”");
     await page.getByTestId("make").click();
     await expect(page.getByTestId("qr-name")).toHaveText("r7-09");
     await expect(page.getByTestId("next-code")).toBeFocused();
