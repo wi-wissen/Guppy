@@ -10,8 +10,11 @@ import java.io.File
 
 /** The pictures a person or the school can choose. The files are in assets/wallpapers. */
 object Wallpapers {
-    /** Guppy's own collection, drawn by scripts/wallpapers.py. Each has a second file for the dark theme. */
-    val OWN = listOf(TONES, "goldfish", "reef", "waves", "bubbles", "shapes", "seabed", "lilies", "scales")
+    /** The photo every tablet begins with. The same in the dark theme. */
+    const val DEFAULT = "blossoms"
+
+    /** Guppy's own collection. The pictures drawn by scripts/wallpapers.py have a second file for the dark theme. */
+    val OWN = listOf(DEFAULT, TONES, "goldfish", "reef", "waves", "bubbles", "shapes", "lilies", "scales")
 
     /** The selection of Goldfish OS. Only these ids can stand in `.goldfish.json`. */
     val GOLDFISH = listOf("beach", "mountains-sunset", "elephant", "kitten", "mountains-stars", "flowers", "jellyfish")
@@ -19,7 +22,6 @@ object Wallpapers {
 
     /** No file: [tones] draws it in the colours of the theme. */
     const val TONES = "tones"
-    const val DEFAULT = TONES
 }
 
 /** A picture for the start screen. */
@@ -27,7 +29,7 @@ sealed interface Picture {
     data class Collection(val id: String) : Picture {
         val isDrawn get() = id == Wallpapers.TONES
 
-        fun asset(dark: Boolean) = "wallpapers/$id${if (dark && id in Wallpapers.OWN) "-dark" else ""}.webp"
+        fun asset(dark: Boolean) = "wallpapers/$id${if (dark && id in Wallpapers.OWN && id != Wallpapers.DEFAULT) "-dark" else ""}.webp"
     }
 
     /** The school's own file. [changed] tells a new picture from the one before. */

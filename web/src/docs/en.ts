@@ -174,12 +174,13 @@ const docs: Docs = {
     },
     apps: {
       title: "Apps",
-      lead: "Twelve free apps are on every tablet, whatever its maker. More can be added.",
+      lead: "Fourteen free apps are on every tablet, whatever its maker. More can be added.",
       blocks: [
         { h: "The standard apps" },
-        { p: "Browser, PDF, notes, camera, gallery, calculator, clock, calendar, music, LocalSend, ToonCraft for drawn animation and Honeydew as a music studio. They cost nothing, need no account and do not ask for rights. The maker's app for the same stays beside it. Only other browsers are hidden on pupils' devices, so that nobody gets around the web filter. A browser the school names is shown." },
+        { p: "Browser, PDF, notes, camera, gallery, calculator, clock, calendar, music, LocalSend, ToonCraft for drawn animation, ProCraft for painting, CapCraft for videos and Honeydew as a music studio. They cost nothing, need no account and do not ask for rights. The maker's app for the same stays beside it. Only other browsers are hidden on pupils' devices, so that nobody gets around the web filter. A browser the school names is shown." },
         { p: "ToonCraft has a store of its own for plugins, which cannot be switched off. Whatever somebody loads there is gone after the reset." },
-        { note: "With its sounds, Honeydew is about 800 MB. It is loaded last, and once more with every new version. For many tablets the [school server](server) helps. If you do not need it, take it off the list below." },
+        { p: "For captions from speech and for removing the background, CapCraft loads a model from the internet, again after every reset." },
+        { note: "With its sounds, Honeydew is about 800 MB, ProCraft about 330 MB. Both are loaded last, and once more with every new version. For many tablets the [school server](server) helps. If you do not need them, take them off the list below." },
         { h: "More apps" },
         { steps: [
           "Below at “Search free apps”, type what the app is called or what it does.",
@@ -192,7 +193,7 @@ const docs: Docs = {
         { editor: "apps" },
         { file: "android.json", keys: [
           ["add", "Apps on top of the standard list. Each with `package`, `source` and, unless it comes from F-Droid, `signer`."],
-          ["remove", "Standard apps to leave out: `browser`, `documents`, `notes`, `camera`, `gallery`, `calculator`, `clock`, `calendar`, `music`, `localsend`, `animation`, `music-studio`."],
+          ["remove", "Standard apps to leave out: `browser`, `documents`, `notes`, `camera`, `gallery`, `calculator`, `clock`, `calendar`, `music`, `localsend`, `animation`, `painting`, `video-studio`, `music-studio`."],
           ["apps", "A whole list of your own instead of the standard list. Not together with `add` or `remove`."],
           ["add[].package", "The ID of the app, for example `org.krita`."],
           ["add[].source", "`\"fdroid\"`, `\"server\"` for the school server, or an address with `https://`."],

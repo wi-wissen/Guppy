@@ -58,6 +58,7 @@ import io.github.wi_wissen.goldfish.devicetest.TestResult
 import io.github.wi_wissen.goldfish.devicetest.TestVerdict
 import io.github.wi_wissen.goldfish.look.Picture
 import io.github.wi_wissen.goldfish.look.Pictures
+import io.github.wi_wissen.goldfish.look.Wallpapers
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.reset.ResetStepId
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
@@ -115,7 +116,7 @@ class ScreenshotTest {
 
     /** The picture behind the icons has a dark side too. */
     @Composable
-    private fun StartState.here() = copy(backdrop = Pictures(ApplicationProvider.getApplicationContext()).backdrop(Picture.Collection("tones"), isSystemInDarkTheme()))
+    private fun StartState.here() = copy(backdrop = Pictures(ApplicationProvider.getApplicationContext()).backdrop(Picture.Collection(Wallpapers.DEFAULT), isSystemInDarkTheme()))
 
     private fun shot(name: String, content: @Composable () -> Unit) = compose.bothLooks(name.removeSuffix("-dark"), content)
 
@@ -131,10 +132,13 @@ class ScreenshotTest {
         files = true,
         settings = true,
         backdrop = io.github.wi_wissen.goldfish.look.Pictures(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-            .backdrop(io.github.wi_wissen.goldfish.look.Picture.Collection("tones"), dark = false),
-        apps = samples.tiles,
+            .backdrop(Picture.Collection(Wallpapers.DEFAULT), dark = false),
+        apps = samples.standardTiles,
         bookmarks = samples.pages,
     ).arranged()
+
+    /** One row of apps: nothing lies under what stands above the start screen. */
+    private val oneRow = start.copy(apps = start.apps.take(6)).arranged()
 
     private val admin = AdminState(
         name = "r204-07", room = "r204", number = "07", schoolKey = "SHA256:9xK2vYFh0example0example0example0example00w",
@@ -344,7 +348,7 @@ class ScreenshotTest {
 
     private fun above(content: @Composable () -> Unit): @Composable () -> Unit = {
         Box {
-            StartScreen(start.copy(blocks = setOf(Block.INTERNET, Block.WEBFILTER, Block.LOCALSEND)), StartActions())
+            StartScreen(oneRow.copy(blocks = setOf(Block.INTERNET, Block.WEBFILTER, Block.LOCALSEND)), StartActions())
             Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) { content() }
         }
     }
@@ -366,7 +370,7 @@ class ScreenshotTest {
 
     @Test fun shownWindow() = shot("classroom-shown-window") {
         Box {
-            StartScreen(start.here(), StartActions())
+            StartScreen(oneRow.here(), StartActions())
             Box(Modifier.align(Alignment.CenterEnd).size(560.dp, 398.dp)) {
                 ShownWindow(ShownPicture(Lessons.slide(), ShowMode.WINDOW, "r204-00"), Modifier) {}
             }

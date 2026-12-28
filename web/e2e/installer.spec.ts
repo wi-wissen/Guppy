@@ -431,6 +431,19 @@ test.describe("forms", () => {
     await expect(page.getByTestId("own-app")).toHaveCount(1);
   });
 
+  test("bring a large app only where the school ticks it", async ({ page }) => {
+    await page.goto("install/?apk");
+    await open(page, "apps");
+    const honeydew = page.getByTestId("standard-music-studio");
+    await expect(honeydew).toContainText("800 MB");
+    await expect(honeydew.getByRole("checkbox")).not.toBeChecked();
+    await honeydew.getByRole("checkbox").check();
+    await expect(topic(page, "apps")).toContainText("14 standard apps");
+    expect((await saved(page))["android.json"]).toEqual({ version: 1, extra: ["music-studio"] });
+    await honeydew.getByRole("checkbox").uncheck();
+    expect(await saved(page)).not.toHaveProperty(["android.json"]);
+  });
+
   test("write the files, and take them back", async ({ page }) => {
     const seen = watch(page);
     await page.goto("install/?cable");
@@ -442,7 +455,7 @@ test.describe("forms", () => {
     await page.getByTestId("standard-music").getByRole("checkbox").uncheck();
     await page.getByTestId("add-app").click();
     await page.locator("#app-0").fill("https://f-droid.org/de/packages/org.krita/");
-    await expect(topic(page, "apps")).toContainText("11 standard apps, 1 of your own");
+    await expect(topic(page, "apps")).toContainText("12 standard apps, 1 of your own");
     await open(page, "desktop");
     await page.getByTestId("add-bookmark").click();
     await page.getByLabel("Name", { exact: true }).fill("Moodle");

@@ -82,7 +82,7 @@ class LookScreenshotTest {
 
     private val start = StartState(
         deviceName = "r204-07", files = true, settings = true,
-        apps = samples.tiles,
+        apps = samples.standardTiles,
         bookmarks = samples.pages,
     ).arranged()
 
@@ -199,7 +199,7 @@ class LookScreenshotTest {
         fun shut() = compose.onNodeWithContentDescription("Helligkeit").assertDoesNotExist()
         swipe(up = false)
         open()
-        compose.onNodeWithText("AnkiDroid").assertDoesNotExist() // hidden from TalkBack
+        compose.onNodeWithText("Rechner").assertDoesNotExist() // hidden from TalkBack
         home++
         shut()
         compose.onRoot().performTouchInput { swipeDown(1f, height * 0.4f) }
@@ -222,7 +222,7 @@ class LookScreenshotTest {
         compose.onNodeWithContentDescription("Helligkeit").assertExists()
         compose.onNodeWithContentDescription("Einstellungen").assertDoesNotExist()
         home++
-        compose.onNodeWithText("Kiwix").assertExists()
+        compose.onNodeWithText("Brave").assertExists()
     }
 
     @Test
@@ -236,9 +236,9 @@ class LookScreenshotTest {
     @Test
     fun `the dock has names for TalkBack`() {
         live(start.copy(classroom = true, teacher = true))
-        listOf("Klassenraum", "Meine Dateien", "Kiwix", "LocalSend", "phyphox").forEach { compose.onNodeWithContentDescription(it).assertIsDisplayed() }
-        compose.onNodeWithText("Kiwix").assertDoesNotExist()
-        compose.onNodeWithText("AnkiDroid").assertExists()
+        listOf("Klassenraum", "Meine Dateien", "Brave", "Kamera", "Galerie").forEach { compose.onNodeWithContentDescription(it).assertIsDisplayed() }
+        compose.onNodeWithText("Brave").assertDoesNotExist()
+        compose.onNodeWithText("Rechner").assertExists()
     }
 
     @Test fun startFromAPhoto() = startShot("look-start-photo", Choice().with(LookColor.Picture).withWallpaper("jellyfish"))

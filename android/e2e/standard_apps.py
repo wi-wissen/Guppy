@@ -6,7 +6,7 @@ and opens from there, and Brave opens a page.
     GUPPY_APK       the test build
     GUPPY_OUT       directory for screenshots and logs (default: e2e-out)
 
-For a fresh emulator with internet. Loads the real files from F-Droid and GitHub, about 1.5 GB, so it is not for every
+For a fresh emulator with internet. Loads the real files from F-Droid and GitHub, about 2 GB, so it is not for every
 change.
 """
 import http.server
@@ -25,8 +25,10 @@ import wave
 from tablet import APP, adb, check, end, find, hook, nodes, on_top, reset_done, said, say, set_up, shell, shot, state, until
 
 BRAVE, MUSIC = "com.brave.browser", "org.fossify.musicplayer"
-LARGE = "dev.daijro.honeydew"     # 800 MB, comes after the others
-STUDIOS = (LARGE, "io.github.artcraftandroid.tooncraft")
+LARGE = "dev.daijro.honeydew"
+CAPCRAFT = "io.github.artcraftandroid.capcraft"
+LATER = {LARGE, "io.github.artcraftandroid.procraft"}      # 800 and 330 MB, they come after the others
+STUDIOS = (LARGE, *(f"io.github.artcraftandroid.{name}" for name in ("tooncraft", "procraft", "capcraft")))
 SOURCE = pathlib.Path(__file__).resolve().parents[1] / "app/src/main/java/io/github/wi_wissen/goldfish/apps/StandardApps.kt"
 # Name of the app: what came with the tablet for the same. It stays beside ours.
 STANDARD = {
@@ -41,6 +43,8 @@ STANDARD = {
     "org.fossify.math": ("com.google.android.calculator", "com.android.calculator2"),
     "org.fossify.notes": ("com.google.android.keep",),
     "io.github.artcraftandroid.tooncraft": (),
+    "io.github.artcraftandroid.procraft": (),
+    "io.github.artcraftandroid.capcraft": (),
     LARGE: (),
 }
 
@@ -56,6 +60,19 @@ def fooled():
 
 
 translated = False      # Honeydew has ended in this way
+
+
+def capcraft_end(report):
+    """CapCraft ends itself in the emulator while it loads its own library: always the same null pointer in the same thread, in
+    translated code. The same without Guppy, on Android 11 and 16. Only exactly this end is told, any other counts."""
+    return (f">>> {CAPCRAFT} <<<" in report and "name: DefaultDispatch " in report
+            and re.search(r"signal 11 \(SIGSEGV\), code 1 \(SEGV_MAPERR\), fault addr 0x0*8\s", report)
+            and re.search(r"#00 pc \w+  (?:/memfd:exec|<anonymous:)", report))
+
+
+def crashes():
+    """The reports of ended programs, one by one."""
+    return re.split(r"(?=\*\*\* \*\*\* \*\*\*|FATAL EXCEPTION)", shell("logcat -d -b crash -v brief"))
 
 
 class Web(http.server.BaseHTTPRequestHandler):
@@ -148,23 +165,23 @@ for name in re.findall(r'"(Brave\w+\.apk)"', source):
     except OSError as error:
         check(f"{name} is there", False, error)
 
-say("Setup without android.json")
-set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}}, os.environ["GUPPY_APK"], standard=True)
+say("Setup with the standard list, and Honeydew as a school asks for it")
+set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}, "android.json": {"extra": ["music-studio"]}}, os.environ["GUPPY_APK"], standard=True)
 check("the first reset is done", until(reset_done, 180), state())
 width, height = map(int, re.search(r"cur=(\d+)x(\d+)", shell("dumpsys window displays")).groups())
 before = state().get("reset_time")
 begun = time.monotonic()
 came = there()
-complete = until(lambda: updates().get("running") is False and set(STANDARD) - {LARGE} <= there(), 1500)
+complete = until(lambda: updates().get("running") is False and set(STANDARD) - LATER <= there(), 1500)
 now = updates()
-check("the tablet has loaded every app of the standard list but the large one", complete, (sorted(set(STANDARD) - {LARGE} - there()), now, shell("logcat -d -s Guppy:* | tail -30")))
+check("the tablet has loaded every app of the standard list but the large ones", complete, (sorted(set(STANDARD) - LATER - there()), now, shell("logcat -d -s Guppy:* | tail -30")))
 print(f"note  after {time.monotonic() - begun:.0f} s: {now.get('results')}")
-check("and no other", set(now.get("results", {})) - {APP} == set(STANDARD) - {LARGE}, now)
+check("and no other", set(now.get("results", {})) - {APP} == set(STANDARD) - LATER, now)
 check("each of them without a fault", set(now.get("results", {}).values()) <= {"UPDATED", "CURRENT"}, now)
 twins = {twin for those in STANDARD.values() for twin in those}
 check("nobody has used the tablet, so it resets once more by itself", until(lambda: state().get("reset_time") != before and reset_done(), 240), state())
 check("the apps of the tablet for the same stay beside ours", twins & came == twins & there(), sorted(twins & (came ^ there())))
-check("the large app comes by itself, too", until(lambda: LARGE in there(), 900), (updates(), shell("df -h /data"), shell("logcat -d -s Guppy:* | tail -30")))
+check("the large apps come by themselves, too", until(lambda: LATER <= there(), 1200), (updates(), shell("df -h /data"), shell("logcat -d -s Guppy:* | tail -30")))
 print(f"note  after {time.monotonic() - begun:.0f} s: {updates().get('large')}; {shell('df -h /data').splitlines()[-1:]}")
 check("only Chrome is hidden, for Brave", "com.android.chrome" not in there())
 
@@ -188,6 +205,9 @@ for package in sorted(set(STANDARD) & there()):
         shot(f"standard-{package.rsplit('.', 1)[-1]}")
         if package in STUDIOS:      # they unpack something at the first start
             time.sleep(25)
+            if package == CAPCRAFT and not on_top(package) and any(map(capcraft_end, crashes())):
+                print("note  CapCraft has ended itself, as it does in the emulator without Guppy, too", flush=True)
+                continue
             check("  and is still there after half a minute", on_top(package), said())
             shot(f"standard-{package.rsplit('.', 1)[-1]}-later")
             print("note ", package, shell(f"du -sh /sdcard/Android/data/{package} 2>/dev/null").split(), said())
@@ -246,14 +266,13 @@ for _ in range(6):      # it greets everybody whose data are empty, with one or 
 check("and the page is there", page in Web.asked and until(lambda: find("the website"), 30), (said(), Web.asked))
 shot("standard-page")
 
-crash = shell("logcat -d -b crash -v brief")
 # The emulator has no ARM processor. Android 11 there translates the ARM code of an app and gives up at some instructions, in
 # the translator itself. No tablet has it, so this alone is only told. Everything else counts.
-reports = re.split(r"(?=\*\*\* \*\*\* \*\*\*|FATAL EXCEPTION)", crash)
+reports = crashes()
 translator = [it for it in reports if re.search(r"#00 .*tgkill.*\n.*#01 .*/libndk_translation\.so", it) and "wi_wissen" not in it]
 for it in translator:
     print("      the emulator's translator of ARM code gave up:", re.findall(r">>> (\S+) <<<", it), flush=True)
-real = "".join(it for it in reports if it not in translator and not (translated and f">>> {LARGE} <<<" in it))
+real = "".join(it for it in reports if it not in translator and not capcraft_end(it) and not (translated and f">>> {LARGE} <<<" in it))
 check("nothing has crashed", not any(name in real for name in ("wi_wissen", *STANDARD)),
       (sorted(set(re.findall(r">>> (\S+) <<<|Process: ([\w.:]+)", real))), real[:2200]))
 end()

@@ -27,16 +27,21 @@ private val HOST = Regex("[a-z0-9]([a-z0-9.-]*[a-z0-9])?")
 private val ACCOUNT_ID = Regex("[0-9]{10,30}")
 
 internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
-    c.keys(root, listOf("version", "apps", "add", "remove", "kiosk", "factory_reset_accounts", "web_apps", "home", "app_sets", "themed_icons"))
+    c.keys(root, listOf("version", "apps", "add", "remove", "extra", "kiosk", "factory_reset_accounts", "web_apps", "home", "app_sets", "themed_icons"))
     val packages = HashSet<String>()
     val apps = c.list(root, "apps")?.items.orEmpty().mapIndexedNotNull { index, item ->
         checkApp(c, index, item, packages)
     }
     val added = HashSet<String>()
     val add = c.list(root, "add")?.items.orEmpty().mapIndexedNotNull { index, item -> checkApp(c, index, item, added) }
-    val remove = c.list(root, "remove")?.let { checkRemoved(c, it) }.orEmpty()
+    val remove = c.list(root, "remove")?.let {
+        checkNames(c, it, onRequest = false, "is not in the standard list", "steht nicht in der Standardliste")
+    }.orEmpty()
+    val extra = c.list(root, "extra")?.let {
+        checkNames(c, it, onRequest = true, "is not an app that Guppy brings only on request", "ist keine App, die Guppy nur auf Wunsch mitbringt")
+    }.orEmpty()
     if ("apps" in root.entries) {
-        for (key in listOf("add", "remove")) {
+        for (key in listOf("add", "remove", "extra")) {
             val node = root.entries[key] ?: continue
             c.add(
                 node, VALUE,
@@ -65,13 +70,14 @@ internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
         wholeList = "apps" in root.entries,
         add = add,
         remove = remove,
+        extra = extra,
     )
 }
 
-/** What the school does not want of the standard list. */
-private fun checkRemoved(c: Checker, node: Node.Arr): Set<StandardApp> {
-    val known = StandardApp.entries.associateBy(StandardApp::id)
-    val removed = HashSet<StandardApp>()
+/** Apps by what they are for: those of the standard list, or those [onRequest]. */
+private fun checkNames(c: Checker, node: Node.Arr, onRequest: Boolean, unknown: String, unknownDe: String): Set<StandardApp> {
+    val known = StandardApp.entries.filter { it.onRequest == onRequest }.associateBy(StandardApp::id)
+    val named = HashSet<StandardApp>()
     node.items.forEachIndexed { index, item ->
         val id = c.asText(index.toString(), item) ?: return@forEachIndexed
         val app = known[id]
@@ -79,14 +85,14 @@ private fun checkRemoved(c: Checker, node: Node.Arr): Set<StandardApp> {
         if (app == null) {
             c.add(
                 item, VALUE,
-                "\"${echo(id)}\" is not in the standard list (there are: $list).",
-                "\"${echo(id)}\" steht nicht in der Standardliste (es gibt: $list).",
+                "\"${echo(id)}\" $unknown (there are: $list).",
+                "\"${echo(id)}\" $unknownDe (es gibt: $list).",
             )
-        } else if (!removed.add(app)) {
+        } else if (!named.add(app)) {
             c.add(item, DUPLICATE, "\"$id\" is listed twice.", "\"$id\" steht doppelt in der Liste.")
         }
     }
-    return removed
+    return named
 }
 
 private fun checkApp(c: Checker, index: Int, item: Node, packages: MutableSet<String>): AndroidApp? {

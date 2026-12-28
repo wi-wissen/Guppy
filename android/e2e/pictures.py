@@ -25,14 +25,13 @@ import time
 
 from PIL import Image, ImageDraw, ImageFilter
 
-from tablet import OUT, adb, check, end, find, on_top, reset_done, said, set_up, shell, state, tap, until
+from tablet import OUT, adb, check, end, find, on_top, reset_done, said, set_up, shell, standard_without, state, tap, until
 
 BRAVE, GALLERY, LOCALSEND = "com.brave.browser", "org.fossify.gallery", "org.localsend.localsend_app"
 TOONCRAFT = "io.github.artcraftandroid.tooncraft"
 APPS = {"localsend": LOCALSEND, "fossify": GALLERY, "brave": BRAVE, "tooncraft": TOONCRAFT}
-# What each of them is called in the standard list, and the apps that are never needed here.
+# What each of them is called in the standard list.
 LISTED = {"localsend": "localsend", "fossify": "gallery", "brave": "browser", "tooncraft": "animation"}
-OTHERS = ["documents", "notes", "camera", "calculator", "clock", "calendar", "music", "music-studio"]
 SITE = "www.teichprojekt.example"  # names that end in .example belong to nobody
 ALBUM = "Teichprojekt"
 
@@ -284,7 +283,7 @@ def tooncraft(name):
 
 names = sys.argv[1:] or list(APPS)
 wanted = {APPS[name] for name in names}
-others = OTHERS + [LISTED[name] for name in APPS if name not in names]
+others = standard_without(*(LISTED[name] for name in names))
 set_up({"device.json": {"room": "Bio", "number": "07"}, "admin.json": {"password": "e2e-password"}, "android.json": {"remove": others}}, os.environ["GUPPY_APK"], standard=True)
 until(reset_done, 180)
 before = state().get("reset_time")

@@ -69,17 +69,16 @@ class ArrangeTest {
     private val samples = Samples(ApplicationProvider.getApplicationContext())
     private val pictures = Pictures(ApplicationProvider.getApplicationContext())
 
-    // LocalSend, Kiwix, phyphox, AnkiDroid, VLC, Wikipedia
-    private val apps = samples.tiles + samples.oldTiles
+    private val apps = samples.fewTiles + samples.oldTiles
     private val tiles = apps + samples.pages
     private fun id(label: String) = tiles.first { it.label == label }.id
     private fun item(label: String) = HomeEntry.Item(id(label))
 
-    /** VLC and the website of the school are only in "Alle Apps", and one app is not on this tablet. */
+    /** ToonCraft and the website of the school are only in "Alle Apps", and one app is not on this tablet. */
     private val begun = HomeLayout(
         listOf(id("LocalSend")),
         listOf(
-            listOf(item("Kiwix"), HomeEntry.Item("org.example.gone"), HomeEntry.Folder("Mathe", listOf(id("phyphox"), id("AnkiDroid"))), item("Wikipedia"), item("LernSax")),
+            listOf(item("Kamera"), HomeEntry.Item("org.example.gone"), HomeEntry.Folder("Werkzeuge", listOf(id("Rechner"), id("Brave"))), item("Uhr"), item("LernSax")),
             listOf(item("Old round"), item("Old square")),
         ),
     )
@@ -149,13 +148,13 @@ class ArrangeTest {
     @Test
     fun `an icon is dragged to another place, the others make room, and it can be undone`() {
         show()
-        val before = place("Kiwix")
+        val before = place("Kamera")
         hold(place("LernSax").icon)
         go(place("LernSax").icon, before.icon + Offset(-55f, 0f))
-        assertTrue("room while the finger is down", place("Kiwix").left > before.left + 50)
+        assertTrue("room while the finger is down", place("Kamera").left > before.left + 50)
         assertEquals("nothing has happened yet", begun, now)
         let()
-        assertEquals(listOf(id("LernSax"), id("Kiwix"), "org.example.gone", "Mathe", id("Wikipedia")), page(0))
+        assertEquals(listOf(id("LernSax"), id("Kamera"), "org.example.gone", "Werkzeuge", id("Uhr")), page(0))
         menu("Rückgängig")
         assertEquals(begun, now)
         compose.onNodeWithText("Rückgängig").assertIsNotEnabled()
@@ -165,9 +164,9 @@ class ArrangeTest {
     fun `its buttons are there on a tablet whose card is only a name, and nothing jumps while a finger drags`() {
         show(files = false)
         compose.onNodeWithText("Fertig").assertIsDisplayed()
-        val before = place("Kiwix")
+        val before = place("Kamera")
         hold(place("LernSax").icon)
-        assertEquals(before, place("Kiwix"))
+        assertEquals(before, place("Kamera"))
         let()
         compose.onNodeWithText("Fertig").assertIsDisplayed().assertHeightIsAtLeast(40.dp)
     }
@@ -181,18 +180,18 @@ class ArrangeTest {
     @Test
     fun `let go before the others made room counts too`() {
         show()
-        drag(place("LernSax").icon, place("Kiwix").icon + Offset(-55f, 0f), waitMs = 0)
+        drag(place("LernSax").icon, place("Kamera").icon + Offset(-55f, 0f), waitMs = 0)
         assertEquals(id("LernSax"), page(0)[0])
     }
 
     @Test
     fun `one on another makes a folder, a name is typed where it stands`() {
         show()
-        drag(place("LernSax").icon, place("Wikipedia").icon)
-        assertEquals(HomeEntry.Folder("Ordner", listOf(id("Wikipedia"), id("LernSax"))), now.pages[0].last())
+        drag(place("LernSax").icon, place("Uhr").icon)
+        assertEquals(HomeEntry.Folder("Ordner", listOf(id("Uhr"), id("LernSax"))), now.pages[0].last())
         tile("Ordner Ordner,").performClick()
         compose.waitForIdle()
-        compose.onNode(hasSetTextAction() and hasContentDescription("Name des Ordners")).performTextReplacement("mathe")
+        compose.onNode(hasSetTextAction() and hasContentDescription("Name des Ordners")).performTextReplacement("werkzeuge")
         compose.onNode(hasSetTextAction() and hasContentDescription("Name des Ordners")).performImeAction()
         compose.waitForIdle()
         assertEquals("a name that is there already is not taken", "Ordner", (now.pages[0].last() as HomeEntry.Folder).name)
@@ -208,24 +207,24 @@ class ArrangeTest {
     @Test
     fun `into a folder and out of it`() {
         show()
-        drag(place("Wikipedia").icon, place("Mathe").icon)
+        drag(place("Uhr").icon, place("Werkzeuge").icon)
         assertEquals(3, now.pages[0].filterIsInstance<HomeEntry.Folder>().single().items.size)
-        tile("Mathe").performClick()
+        tile("Werkzeuge").performClick()
         compose.waitForIdle()
-        val from = place("phyphox").icon
+        val from = place("Rechner").icon
         hold(from)
         go(from, Offset(1100f, 300f))
         assertNull("the folder has closed", arranger.openFolder)
-        go(Offset(1100f, 300f), place("Kiwix").icon + Offset(-55f, 0f))
+        go(Offset(1100f, 300f), place("Kamera").icon + Offset(-55f, 0f))
         let()
-        assertEquals(id("phyphox"), page(0)[0])
-        assertEquals(listOf(id("AnkiDroid"), id("Wikipedia")), now.pages[0].filterIsInstance<HomeEntry.Folder>().single().items)
+        assertEquals(id("Rechner"), page(0)[0])
+        assertEquals(listOf(id("Brave"), id("Uhr")), now.pages[0].filterIsInstance<HomeEntry.Folder>().single().items)
     }
 
     @Test
     fun `after a drop all apps still come up`() {
         show()
-        drag(place("Wikipedia").icon, place("Mathe").icon, 300)
+        drag(place("Uhr").icon, place("Werkzeuge").icon, 300)
         assertTrue(now != begun)
         finger { swipe(Offset(640f, 533f), Offset(640f, 133f), 250) }
         compose.waitForIdle()
@@ -235,36 +234,36 @@ class ArrangeTest {
     @Test
     fun `to the next page at the edge, and to a new one beyond the last`() {
         show()
-        val from = place("Kiwix").icon
+        val from = place("Kamera").icon
         hold(from)
         go(from, Offset(1270f, 300f), waitMs = 1_100)
         assertEquals(1, arranger.page)
         go(Offset(1270f, 300f), place("Old round").icon + Offset(-55f, 0f))
         let()
-        assertEquals(listOf(id("Kiwix"), id("Old round"), id("Old square")), page(1))
-        val again = place("Kiwix").icon
+        assertEquals(listOf(id("Kamera"), id("Old round"), id("Old square")), page(1))
+        val again = place("Kamera").icon
         hold(again)
         go(again, Offset(1270f, 300f), waitMs = 1_100)
         go(Offset(1270f, 300f), Offset(600f, 300f))
         let()
-        assertEquals(listOf(id("Kiwix")), page(2))
+        assertEquals(listOf(id("Kamera")), page(2))
     }
 
     @Test
     fun `into the row at the bottom, and no fifth one`() {
         show()
         val dock = place("LocalSend").icon
-        drag(place("Kiwix").icon, dock + Offset(110f, 0f))
-        assertEquals(listOf(id("LocalSend"), id("Kiwix")), now.dock)
-        drag(place("Kiwix").icon, place("LocalSend").icon + Offset(-50f, 0f))
-        assertEquals(listOf(id("Kiwix"), id("LocalSend")), now.dock)
-        drag(place("Wikipedia").icon, place("LocalSend").icon + Offset(110f, 0f))
-        drag(place("LernSax").icon, place("Wikipedia").icon + Offset(110f, 0f))
+        drag(place("Kamera").icon, dock + Offset(110f, 0f))
+        assertEquals(listOf(id("LocalSend"), id("Kamera")), now.dock)
+        drag(place("Kamera").icon, place("LocalSend").icon + Offset(-50f, 0f))
+        assertEquals(listOf(id("Kamera"), id("LocalSend")), now.dock)
+        drag(place("Uhr").icon, place("LocalSend").icon + Offset(110f, 0f))
+        drag(place("LernSax").icon, place("Uhr").icon + Offset(110f, 0f))
         assertEquals(4, now.dock.size)
-        tile("Mathe").performClick()
+        tile("Werkzeuge").performClick()
         compose.waitForIdle()
         val before = now
-        val from = place("phyphox").icon
+        val from = place("Rechner").icon
         hold(from)
         go(from, Offset(1100f, 300f))
         go(Offset(1100f, 300f), place("LocalSend").icon + Offset(20f, 0f))
@@ -277,16 +276,16 @@ class ArrangeTest {
         show()
         finger { swipe(Offset(640f, 600f), Offset(640f, 100f), 200) }
         compose.waitForIdle()
-        compose.onNode(hasSetTextAction()).performTextInput("vl")
+        compose.onNode(hasSetTextAction()).performTextInput("toon")
         compose.waitForIdle()
-        val from = place("VLC").icon
+        val from = place("ToonCraft").icon
         hold(from)
         captureScreenRoboImage("build/outputs/screenshots/arrange-menu.png")
         go(from, Offset(400f, 420f))
         captureScreenRoboImage("build/outputs/screenshots/arrange-from-all-apps.png")
         let()
-        assertTrue(id("VLC") in page(0))
-        val there = place("VLC").icon
+        assertTrue(id("ToonCraft") in page(0))
+        val there = place("ToonCraft").icon
         hold(there)
         go(there, Offset(640f, 60f))
         captureScreenRoboImage("build/outputs/screenshots/arrange-away.png")
@@ -297,20 +296,20 @@ class ArrangeTest {
     @Test
     fun `everything goes without dragging`() {
         show()
-        tile("Kiwix").performClick()
+        tile("Kamera").performClick()
         compose.waitForIdle()
         menu("Verschieben")
         menu("Nach hinten")
-        assertEquals("behind the folder, past what is not here", listOf("org.example.gone", "Mathe", id("Kiwix"), id("Wikipedia"), id("LernSax")), page(0))
-        tile("Kiwix").performClick()
+        assertEquals("behind the folder, past what is not here", listOf("org.example.gone", "Werkzeuge", id("Kamera"), id("Uhr"), id("LernSax")), page(0))
+        tile("Kamera").performClick()
         compose.waitForIdle()
         menu("Verschieben")
         menu("Auf die nächste Seite")
-        assertEquals(id("Kiwix"), page(1).last())
-        tile("Wikipedia").performClick()
+        assertEquals(id("Kamera"), page(1).last())
+        tile("Uhr").performClick()
         compose.waitForIdle()
         menu("In einen Ordner")
-        compose.onNode(hasText("Mathe") and hasClickAction() and hasAnyAncestor(isPopup())).performClick()
+        compose.onNode(hasText("Werkzeuge") and hasClickAction() and hasAnyAncestor(isPopup())).performClick()
         compose.waitForIdle()
         assertEquals(3, now.pages[0].filterIsInstance<HomeEntry.Folder>().single().items.size)
         tile("LernSax").performClick()
@@ -324,7 +323,7 @@ class ArrangeTest {
     @Test
     fun `changes are not lost by mistake`() {
         show()
-        tile("Kiwix").performClick()
+        tile("Kamera").performClick()
         compose.waitForIdle()
         menu("Vom Startbildschirm nehmen")
         compose.onNodeWithContentDescription("Mehr").performClick()
@@ -415,9 +414,9 @@ class ArrangeTest {
         compose.waitForIdle()
         captureScreenRoboImage("build/outputs/screenshots/arrange-for-pupils.png")
     }
-    @Test fun arrangeDark() = picture("arrange-dark", true) { hold(place("Kiwix").icon) }
-    @Test fun arrangeDragged() = picture("arrange-dragged") { place("Kiwix").icon.let { hold(it); go(it, place("Wikipedia").icon + Offset(-55f, 0f)) } }
-    @Test fun arrangeOnto() = picture("arrange-onto") { place("Kiwix").icon.let { hold(it); go(it, place("Wikipedia").icon) } }
+    @Test fun arrangeDark() = picture("arrange-dark", true) { hold(place("Kamera").icon) }
+    @Test fun arrangeDragged() = picture("arrange-dragged") { place("Kamera").icon.let { hold(it); go(it, place("Uhr").icon + Offset(-55f, 0f)) } }
+    @Test fun arrangeOnto() = picture("arrange-onto") { place("Kamera").icon.let { hold(it); go(it, place("Uhr").icon) } }
 
     @Test
     @Config(qualifiers = "de-w360dp-h640dp-port-mdpi")

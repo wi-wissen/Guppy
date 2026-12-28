@@ -382,6 +382,9 @@ class UpdaterTest {
         assertEquals(others + "org.fossify.musicplayer", dropped("""{"version": 1, "remove": ["music"]}""", also = standard))
         assertEquals(setOf("org.example.other"), dropped("""{"version": 1, "add": [{"package": "org.example.app", "source": "fdroid"}]}""", also = standard))
         assertEquals(others + standard, dropped("""{"version": 1, "apps": []}""", also = standard))
+        val large = listOf("dev.daijro.honeydew")
+        assertEquals("on request", others, dropped("""{"version": 1, "extra": ["music-studio"]}""", also = large))
+        assertEquals("not asked for any more", others + large, dropped("""{"version": 1}""", also = large))
     }
 
     @Test
