@@ -183,7 +183,7 @@ const docs: Docs = {
       lead: "Zehn freie Apps sind auf jedem Tablet, egal von welchem Hersteller. Weitere kommen dazu.",
       blocks: [
         { h: "Die Standard-Apps" },
-        { p: "Browser, PDF, Notizen, Kamera, Galerie, Rechner, Uhr, Kalender, Musik und LocalSend. Sie sind kostenlos, brauchen kein Konto und fragen nicht nach Rechten. Die gleiche App des Herstellers ist solange ausgeblendet." },
+        { p: "Browser, PDF, Notizen, Kamera, Galerie, Rechner, Uhr, Kalender, Musik und LocalSend. Sie sind kostenlos, brauchen kein Konto und fragen nicht nach Rechten. Die gleiche App des Herstellers bleibt daneben stehen." },
         { h: "Weitere Apps" },
         { steps: [
           "Die App auf [f-droid.org](https://f-droid.org/) suchen und ihre Seite öffnen.",

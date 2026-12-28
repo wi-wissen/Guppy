@@ -183,7 +183,7 @@ const docs: Docs = {
       lead: "Ten free apps are on every tablet, whatever its maker. More can be added.",
       blocks: [
         { h: "The standard apps" },
-        { p: "Browser, PDF, notes, camera, gallery, calculator, clock, calendar, music and LocalSend. They cost nothing, need no account and do not ask for rights. The maker's app for the same is hidden meanwhile." },
+        { p: "Browser, PDF, notes, camera, gallery, calculator, clock, calendar, music and LocalSend. They cost nothing, need no account and do not ask for rights. The maker's app for the same stays beside it." },
         { h: "More apps" },
         { steps: [
           "Look for the app on [f-droid.org](https://f-droid.org/) and open its page.",
