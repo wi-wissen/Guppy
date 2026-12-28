@@ -19,7 +19,8 @@ Check every question against these first. What they answer is decided and is not
 5. **QR code or cable is enough.** The two switches and the cable are extras that can be added later. Viewing works without them.
 6. **Always usable.** No block survives a restart, a missing server closes nothing. What a pupil can switch off (Wi-Fi, Bluetooth), Guppy
    switches on again.
-7. **Basic apps from Fossify** wherever it works. Free apps through Guppy; for the Play Store we explain Google's way, with Guppy on top.
+7. **Basic apps from Fossify** wherever it works. Free apps through Guppy; for the Play Store we explain Google's way,
+   which is used instead of Guppy.
 8. **Nothing is in use yet:** no compatibility with old forms of Guppy, no drama about approvals and keys.
 9. **Complete or not at all.** If a wish cannot be met completely, the maintainer decides: what is missing, on which version, which ways there are.
    Ask once, only if these rules do not answer it. A question of the maintainer is a question, not an order.

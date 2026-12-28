@@ -145,8 +145,8 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-28: Further accounts always have a password.
 - 2026-12-28: Settings on Android 15 and 16: Guppy pushes them away when they come to the front; if that is not reliable without the
   accessibility service, our own bar stays there. F measures it.
-- 2026-12-28: Apps from the Play Store: a management of the school (Google Workspace, Jamf) is device owner, Guppy runs on top without being
-  owner. We explain it and offer what is possible there.
+- 2026-12-28: Apps from the Play Store: a management of the school (Google Workspace, Jamf) is the other way, instead of
+  Guppy. We explain it. Guppy on top of it is not built: too little of it would be left. At most the sign-in to the school's files, open.
 - 2026-12-28: With a publisher's permission a school brings the file itself: APK, APKS, XAPK and APKM, by the school server or on one
   tablet (E, planned).
 - The permanent signing key is created by the maintainer, never by an agent.
