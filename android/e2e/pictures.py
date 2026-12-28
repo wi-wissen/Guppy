@@ -316,42 +316,32 @@ def procraft(name):
                 if right - left > 20:
                     line([(left, y), (right, y)])
 
-    take("app-pc01")
     brush("sky", 380)
     for y in range(140, 1560, 70):
         line([(140, y), (1300, y), (2500, y)])
-    take("app-pc02")
     brush("teal", 470)
     for x, tall in ((330, 9), (2200, 7), (2330, 10)):
         line([(round(x + 45 * math.sin(at * 1.2)), 1530 - at * 85) for at in range(tall)])
-    take("app-pc03")
     brush("green", 470)
     for x, tall in ((230, 6), (430, 5), (2080, 4)):
         line([(round(x + 45 * math.sin(at * 1.2 + 2)), 1530 - at * 85) for at in range(tall)])
-    take("app-pc04")
     brush("amber", 447)
     fill([(960, 800), (700, 560), (610, 600), (700, 820), (610, 1040), (700, 1080), (960, 860)])
     fill([(1150, 600), (1290, 420), (1460, 440), (1520, 620)])
     fill([(1200, 1060), (1240, 1210), (1370, 1180), (1420, 1060)])
-    take("app-pc05")
     brush("orange", 447)
     fill(round_(1360, 830, 420, 230, 24)[:-1])
-    take("app-pc06")
     brush("amber", 520)
     for x in (1080, 1220, 1360):
         for y in (740, 850, 960):
             line([(x + 30, y - 40), (x, y), (x + 30, y + 40)])
-    take("app-pc07")
     brush("white", 447)
     line(round_(1610, 770, 22, 22, 6))
-    take("app-pc08")
     brush("white", 520)
     for x, y, r in ((1900, 700, 34), (1985, 560, 26), (1920, 430, 18), (2010, 320, 26)):
         line(round_(x, y, r, r, 8))
-    take("app-pc09")
     brush("black", 500)
     line(round_(1622, 770, 8, 8, 4))
-    take("app-pc10")
     brush("black", 560)
     line([(1690, 900), (1650, 930), (1600, 935)])
     take(name)
@@ -359,7 +349,7 @@ def procraft(name):
 
 names = sys.argv[1:] or list(APPS)
 wanted = {APPS[name] for name in names}
-others = standard_without("video-studio", *(LISTED[name] for name in names))
+others = standard_without(*(LISTED[name] for name in names))
 set_up({"device.json": {"room": "Bio", "number": "07"}, "admin.json": {"password": "e2e-password"}, "android.json": {"remove": others}}, os.environ["GUPPY_APK"], standard=True)
 until(reset_done, 180)
 before = state().get("reset_time")
@@ -390,6 +380,4 @@ if "tooncraft" in names:
     tooncraft("app-tooncraft")
 if "procraft" in names:
     procraft("app-procraft")
-until(lambda: "capcraft" in shell("pm list packages --user 0"), 300)
-print("note  VERSION", shell("dumpsys package io.github.artcraftandroid.capcraft | grep -i version").split(), flush=True)
 end()
