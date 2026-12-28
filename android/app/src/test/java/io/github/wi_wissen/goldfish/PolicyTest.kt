@@ -1,6 +1,8 @@
 package io.github.wi_wissen.goldfish
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,6 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(AndroidJUnit4::class)
 class PolicyTest {
@@ -246,6 +249,20 @@ class PolicyTest {
         assertFalse("may this app delete the picture?", FileApp.isPictureChooser("com.android.providers.media.PermissionActivity"))
         assertFalse(FileApp.isPictureChooser("org.example.photopicker.Main"))
         assertFalse(FileApp.isPictureChooser(null))
+    }
+
+    @Test
+    fun `the choice of pictures counts before Android has switched its pages on`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val packages = shadowOf(context.packageManager)
+        fun install(name: String, system: Boolean) = packages.installPackage(PackageInfo().apply {
+            packageName = name
+            applicationInfo = ApplicationInfo().apply { packageName = name; flags = if (system) ApplicationInfo.FLAG_SYSTEM else 0 }
+        })
+        assertEquals(emptySet<String>(), FileApp(context).pictureChoosers())
+        install("com.google.android.photopicker", system = true)
+        install("com.android.photopicker", system = false)
+        assertEquals(setOf("com.google.android.photopicker"), FileApp(context).pictureChoosers())
     }
 
     @Test

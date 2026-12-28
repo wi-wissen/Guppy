@@ -33,7 +33,7 @@ Do this **before** the key is stored in step 3: GitHub creates a missing environ
 3. `scripts/create-signing-key.sh --upload ~/guppy-key` (needs `gh auth login`) stores the key as secrets of
    both environments: `GUPPY_KEYSTORE_BASE64` and `GUPPY_KEYSTORE_PASSWORD`.
 4. Settings → Pages → Source: GitHub Actions, custom domain `guppy.wi7.net`. The website is published with the next change of
-   `web/` on `main`, or by hand: Actions → Website → Run workflow.
+   `web/` or `android/` on `main`, or by hand: Actions → Website → Run workflow.
 5. On the same page, **"Enforce HTTPS" has to be on.** GitHub offers it once it has a certificate for the domain, up to 24 hours
    later. Without it, somebody who opens the page with `http://` can neither connect a tablet nor make a QR code.
 
@@ -78,8 +78,23 @@ Check a download with `sha256sum -c SHA256SUMS` or
 
 A bad release is not replaced: fix it and release the next number. Android does not install a lower version.
 
-## Without a release
+## The preview app
 
-`cd android && ./gradlew :app:assembleDebug` builds an APK with the debug signature of your computer. The
-website offers "Choose APK file" as long as there is no release. Such a tablet has to be reset before it can
+As long as nothing is released, the workflow *Website* builds the app itself and offers it as "Preview, for tests only": for USB, and
+for the QR code. It signs it with a key that is made in the same run and thrown away with it (`scripts/sign-preview.sh`). The key is in
+no repository, no log and no artifact; it is not the key of the releases, and `scripts/create-signing-key.sh` has nothing to do with it.
+
+**Before the first real use the permanent key has to come** (above), and every tablet with a preview has to be reset then. Until
+then:
+
+- Every publish of the website has another signature. A preview app can never be updated, only replaced by a reset, and it does not
+  look for updates of itself.
+- A QR code made before the last publish no longer works. The page always makes the code for the current app.
+- The website is published with every change of `web/` or `android/` on `main`, which takes some minutes longer than the pages alone.
+- With the first release the site offers that one, and the preview is gone.
+
+## An app of your own build
+
+`cd android && ./gradlew :app:assembleDebug` builds an APK with the debug signature of your computer. With `?apk` at the end of its
+address, `https://guppy.wi7.net/install/?apk`, the page of the installer takes an APK file. Such a tablet has to be reset before it can
 take a released version.

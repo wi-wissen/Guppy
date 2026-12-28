@@ -164,3 +164,5 @@ Known problems:
   NullPointerException, "start failure"). Seen in 1 of 60 rounds and once in CI.
 - Android 11 itself restarted in one trial in the emulator (run 52141123068), twice: a `SecurityException` in its permission
   service the second time, no log of the first. No code of the app is in it. Not seen again in 60 rounds with a full log.
+- 2026-12-28: Gramophone stays the music player, Fossify's (1.8.6) stays out: on Android 16 it never played a song opened from "Downloads", with one song on
+  the tablet or with four. By its source it needs the real path of a file and gives up when an app hands over only an address, so files of a drive should fail too (not tried).

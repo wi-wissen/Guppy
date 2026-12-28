@@ -40,8 +40,8 @@ export default defineComponent({
 </script>
 
 <template>
-  <section class="card" aria-labelledby="device-title">
-    <h2 id="device-title" class="mb-4 text-xl">{{ $t.install.device }}</h2>
+  <section aria-labelledby="device-title">
+    <h3 id="device-title" class="mb-3 text-lg">{{ $t.install.device }}</h3>
     <div class="grid grid-cols-2 gap-3">
       <div v-for="part in parts" :key="part">
         <label :for="part" class="mb-1 block text-sm font-semibold">{{ $t.install[part] }}</label>

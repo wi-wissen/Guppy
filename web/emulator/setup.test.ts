@@ -15,8 +15,6 @@ const bytes = (data: unknown) => new TextEncoder().encode(JSON.stringify(data, n
 const files = (more: Partial<Record<ConfigFileName, unknown>>) => new Map(Object.entries({
   "device.json": { version: 1, room: "web", number: "01", role: "pupil" },
   "admin.json": { version: 1, password: "example-admin 'ä' $(id)" },
-  // Not the standard list, loaded from the internet: with Brave there, Chrome would be hidden.
-  "android.json": { version: 1, apps: [] },
   ...more,
 }).map(([name, data]) => [name as ConfigFileName, bytes(data)]));
 

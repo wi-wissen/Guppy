@@ -3,11 +3,10 @@
  * with the one in the editor, and shown as a proposal. It comes from outside, so it goes through the rules of android.json.
  */
 import { APP, checkPackageName, Checker, echo } from "../config/checks";
-import { ConfigError, type Document, type Json, parseDocument, type Problem, strip } from "../config/json";
+import { ConfigError, type Document, type Json, parseDocument, type Problem, strip, plain } from "../config/json";
 import { checkFile } from "../config/package";
 import {
-  type Choice, choices, type Entry, folderAt, fromPages, gridPage, isFolder, itemKey, keyOf, type Layout, listOf, pagesOf, pageWith, place, placedKeys,
-  plain, readLayout,
+  type Choice, choices, type Entry, folderAt, fromPages, gridPage, isFolder, itemKey, keyOf, type Layout, listOf, pagesOf, pageWith, place, placedKeys, readLayout,
 } from "./model";
 
 /** What of a layout a tablet can say: it knows neither app sets nor "Only certain apps" of the school. */
