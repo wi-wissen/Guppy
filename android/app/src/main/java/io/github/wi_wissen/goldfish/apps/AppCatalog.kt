@@ -168,8 +168,9 @@ class AppCatalog(
     /** Every app that has a start page, also those that are not offered. */
     fun allApps(): List<String> = query(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)).filter { it != context.packageName }
 
-    fun open(packageName: String, options: Bundle? = null): Boolean =
-        packages.getLaunchIntentForPackage(packageName)?.let { start(it, options) } ?: false
+    /** [anew]: without anything that is still open in its window. */
+    fun open(packageName: String, options: Bundle? = null, anew: Boolean = false): Boolean =
+        packages.getLaunchIntentForPackage(packageName)?.let { start(if (anew) it.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK) else it, options) } ?: false
 
     fun openPage(url: String, options: Bundle? = null): Boolean = start(Intent(Intent.ACTION_VIEW, Uri.parse(url)), options)
 

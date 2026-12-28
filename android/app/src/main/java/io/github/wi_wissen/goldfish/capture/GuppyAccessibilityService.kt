@@ -173,6 +173,7 @@ class GuppyAccessibilityService : AccessibilityService() {
         Log.i("Guppy", "led away from $from")
         graph.projectorPage.end()
         performGlobalAction(GLOBAL_ACTION_HOME)
+        graph.onLedAway()
         Toast.makeText(this, R.string.settings_closed, Toast.LENGTH_LONG).show()
     }
 

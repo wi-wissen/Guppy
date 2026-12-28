@@ -42,6 +42,7 @@ import io.github.wi_wissen.goldfish.admin.SchoolBrowser
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.admin.SettingsWatch
 import io.github.wi_wissen.goldfish.admin.StandardAppRules
+import io.github.wi_wissen.goldfish.admin.StuckApp
 import io.github.wi_wissen.goldfish.admin.SystemPages
 import io.github.wi_wissen.goldfish.admin.named
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
@@ -274,10 +275,25 @@ class AppGraph(
     private fun isSettingsPage(app: String, page: String) =
         if (app == catalog.settingsPackage()) !projectorPage.belongs(page) && AdminNotice().judge(page) == AdminNotice.Page.SETTINGS else systemPages.isSetting(app, page)
 
+    val stuckApp = StuckApp()
+
+    /** After every time Guppy has led away from the settings. */
+    fun onLedAway() {
+        val app = stuckApp.onLedAway() ?: return
+        scope.launch {
+            delay(AFTER_HOME_MS)
+            val screen = kiosk.screen.value
+            if (screen.held || screen.covered || reset.status.value !is ResetState.Idle) return@launch
+            Log.i(TAG, "a page of the settings lay in the window of an app, it starts anew")
+            catalog.open(app, anew = true)
+        }
+    }
+
     private var toldAt = 0L
 
     private fun sendAway() {
         focusHome()
+        onLedAway()
         val now = SystemClock.elapsedRealtime()
         if (now - toldAt > TOLD_MS) Toast.makeText(context, R.string.settings_closed, Toast.LENGTH_LONG).show()
         toldAt = now
@@ -1186,6 +1202,8 @@ class AppGraph(
     }
 
     companion object {
+        /** The start screen has to be there first, or the settings would come back above it. */
+        const val AFTER_HOME_MS = 500L
         private const val TOLD_MS = 3_000L
         const val TAG = "Guppy"
         private const val KEYBOARD_WAIT_MS = 25_000L

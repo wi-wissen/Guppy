@@ -4,6 +4,7 @@ import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.Manifest.permission.ACCESS_MEDIA_LOCATION
 import android.Manifest.permission.CAMERA
+import android.Manifest.permission.MANAGE_EXTERNAL_STORAGE
 import android.Manifest.permission.MANAGE_MEDIA
 import android.Manifest.permission.READ_CALENDAR
 import android.Manifest.permission.READ_CONTACTS
@@ -66,6 +67,12 @@ object StandardApps {
         READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_VISUAL_USER_SELECTED, READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE, ACCESS_MEDIA_LOCATION,
     )
 
+    /**
+     * Without it Fossify's gallery asks for the access to all files, after every reset again. The right for pictures alone
+     * is enough for it, but Android 11 does not have that one yet.
+     */
+    private val ALBUMS = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MANAGE_MEDIA else MANAGE_EXTERNAL_STORAGE
+
     private fun allow(rights: List<String>) = rights.associateWith { true }
     private fun refuse(vararg rights: String) = rights.associateWith { false }
     private fun view(vararg types: String) = types.map { Opens(Intent.ACTION_VIEW, it) }
@@ -103,7 +110,7 @@ object StandardApps {
         ),
         StandardApp.LOCALSEND to StandardAppFacts(Blocks.LOCALSEND, "3220c353a73cfbd0c2f3052471c445324cf452bcba26de1c473a52fe5c44e1d6"),
         StandardApp.GALLERY to StandardAppFacts(
-            "org.fossify.gallery", FOSSIFY, allow(PICTURES + MANAGE_MEDIA), view("image/*", "video/*"),
+            "org.fossify.gallery", FOSSIFY, allow(PICTURES + ALBUMS), view("image/*", "video/*"),
             setOf("com.google.android.apps.photos", "com.android.gallery3d"),
         ),
         StandardApp.DOCUMENTS to StandardAppFacts("org.fossify.documents", FOSSIFY, opens = view("application/pdf")),

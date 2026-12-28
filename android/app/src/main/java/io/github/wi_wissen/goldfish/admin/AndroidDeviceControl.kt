@@ -505,12 +505,13 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         val asked = context.packageManager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
         for ((right, allowed) in rights) {
             if (right !in asked || !isKnown(right)) continue
-            if (right == Manifest.permission.MANAGE_MEDIA) { // no ordinary right: Android keeps it as an app-op
+            val op = OPS[right]
+            if (op != null) {
                 val uid = context.packageManager.getPackageUid(packageName, 0)
                 try {
-                    setOp("android:manage_media", uid, packageName, if (allowed == true) AppOpsManager.MODE_ALLOWED else AppOpsManager.MODE_DEFAULT)
+                    setOp(op, uid, packageName, if (allowed == true) AppOpsManager.MODE_ALLOWED else AppOpsManager.MODE_DEFAULT)
                 } catch (e: ReflectiveOperationException) { // then the app asks, as it would without Guppy
-                    Log.w("Guppy", "MANAGE_MEDIA not set for $packageName: ${e.cause?.javaClass?.simpleName}")
+                    Log.w("Guppy", "$op not set for $packageName: ${e.cause?.javaClass?.simpleName}")
                 }
                 continue
             }
@@ -567,6 +568,12 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     override fun giveUpOwnership() = dpm.clearDeviceOwnerApp(context.packageName)
 
     private companion object {
+        /** No ordinary rights: Android keeps them as an app-op. */
+        val OPS = mapOf(
+            Manifest.permission.MANAGE_MEDIA to "android:manage_media",
+            Manifest.permission.MANAGE_EXTERNAL_STORAGE to "android:manage_external_storage",
+        )
+
         /** `Settings.Secure.QS_TILES`, not part of the SDK. */
         private const val QUICK_TILES = "sysui_qs_tiles"
         const val VPN_TIMEOUT_MS = 15_000L
