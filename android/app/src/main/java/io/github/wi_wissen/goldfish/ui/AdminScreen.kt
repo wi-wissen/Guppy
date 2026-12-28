@@ -131,7 +131,7 @@ data class AdminState(
     /** Text of the rule and whether it is in force. */
     val rules: List<Pair<Int, Boolean>> = emptyList(),
     val recovery: FactoryResetProtection? = null,
-    /** Null on a teacher tablet without one: Android's settings are open there. */
+    /** Null on a teacher tablet, where Android's settings are open. */
     val settingsGaps: List<String>? = null,
     val usbOpen: Boolean = false,
     /** Time of the last reset and what it could not do. */
@@ -361,7 +361,7 @@ private fun DevicePage(state: AdminState, actions: AdminActions, messages: Snack
     var room by rememberSaveable(state.room) { mutableStateOf(state.room) }
     var number by rememberSaveable(state.number) { mutableStateOf(state.number) }
     var teacher by rememberSaveable(state.teacher) { mutableStateOf(state.teacher) }
-    MissingRights(state.missing.filter { it == MissingRight.INPUT || it == MissingRight.NOTICES }, actions)
+    if (!state.teacher) MissingRights(state.missing.filter { it == MissingRight.INPUT || it == MissingRight.NOTICES }, actions)
     Group {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             OutlinedTextField(room, { room = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.device_room)) }, singleLine = true, keyboardOptions = ExactName)
@@ -699,7 +699,6 @@ private fun TestItem.text(): Int = when (this) {
     TestItem.WEB_VIEW -> R.string.test_web_view
     TestItem.FACTORY_RESET -> R.string.test_factory_reset
     TestItem.LOCK_PAGE -> R.string.test_lock_page
-    TestItem.DESKTOP -> R.string.test_desktop
 }
 
 @Composable

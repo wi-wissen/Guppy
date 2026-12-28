@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 const json = (name: string, data: unknown) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
 const IDS = ["org.geogebra.android", "org.geogebra.android.calculator.suite", "org.krita", "org.videolan.vlc"];
-const APPS = { version: 1, apps: IDS.map((it) => ({ package: it, source: "fdroid" })), desktop_mode: false };
+const APPS = { version: 1, apps: IDS.map((it) => ({ package: it, source: "fdroid" })), factory_reset_accounts: [] };
 const LINKS = json("desktop.json", { version: 1, bookmarks: [{ title: "Moodle", url: "https://moodle.example.org" }] });
 
 /** The names, with the words for screen readers unless it is an app. */

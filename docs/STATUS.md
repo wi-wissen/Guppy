@@ -105,6 +105,19 @@ Nothing has been tested on a real tablet yet.
   Not tested: an update from the real address. goldfish-os #8 has to be there before the first release.
 - 2026-12-27: Stop for everything new, by the maintainer. What is open is finished or closed first; then the simple way: a standard configuration, an editor and
   documentation of our own, a set-up for 100 tablets. The new look (#86, #132), the image script (#131) and the notes on phones (#76) are on main.
+- 2026-12-28: Stocktake by the maintainer. Everything open went to `main` first, each with green unit tests, and one full run on Android 11
+  and 16 then tests the sum: #135 (every tablet is emptied after signing out, contains #105, #108, #119, #128), #127, #90, #93, #96 (contains
+  #100, #102, #117, #118), #120 (contains #107, #113, #116), #133, #104, #111, #70, #95, #134, #137, #130. Closed as not needed now: #55, #56,
+  #110, #112, #123, #125.
+- 2026-12-28: No desktop mode, no taskbar and no top bar of our own (#137). Guppy shall feel like Android; Android's own bar is to be filtered,
+  and what Guppy rebuilds although Android has it goes as soon as that works.
+- 2026-12-28: The switches of the set-up (remote control, notifications) become extras that can be added later; this replaces the rule of #67.
+  Viewing must work without them. Set up by QR code alone is a full way; the cable adds the switches and the dark design of other apps.
+- 2026-12-28: A tablet without `android.json` gets the standard list: Brave, eight basic apps, LocalSend; `add` and `remove` change it (#133).
+- 2026-12-28: Room and number as in Goldfish: in the QR code or over USB, counting up by itself, otherwise asked at the first start. Later a
+  finished tablet sets up the next ones over Wi-Fi, without ADB.
+- 2026-12-28: Until the maintainer's signing key exists the website offers a preview app with a throw-away key. The permanent key has to come
+  before the first real use, and preview tablets are reset then.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
@@ -114,7 +127,7 @@ Nothing has been tested on a real tablet yet.
 | 0, 1 | Unit and screenshot tests; Android emulator in CI as real device owner, including reboots; installer against a simulated tablet |
 | 2, 3, 4 | The protocol as a pure JVM module, tested against the Python code of `goldfish-os`; emulator in CI |
 | 5 | Local SMB and WebDAV servers |
-| 6 | The server code of `goldfish-os`; the desktop mode on an emulator |
+| 6 | The server code of `goldfish-os` |
 | 7 | Load test with simulated devices |
 
 Only a real tablet can show: factory reset protection in the recovery menu, WebUSB with real
@@ -129,7 +142,7 @@ Requirement by requirement: [SPEC-CHECK.md](SPEC-CHECK.md).
 | 0, 1 | built and digitally tested: 78 of 78 emulator checks on API 30 and 36, the web installer's code sets up the real, shrunk app. Once (9d356e1, API 36) a reset left files behind; the cause is unknown. Since then the reset checks and repeats for about 40 s, and the tablet stays closed if anything is left; 12 of 12 runs clean, five runs per version every night. The school Wi-Fi no longer goes missing after the setup on Android 12 and later (#21). Pupils cannot open Android's settings (#49: 291 of 291 checks on API 36, 274 of 274 on API 30, five runs each, 44 of 44 jobs). Open: real tablet; permanent signing key |
 | 2, 3, 4 | on `main`; when a teacher watches or shows a screen, the app in use stays in front, and single pictures no longer fill the memory (#21, 236 of 236 checks on API 36 and 226 of 226 on API 30, five runs each). The classroom is tested on Android on both sides (#43, three runs each on API 30 and 36): teacher tablet 37 of 37 checks, effect of the blocks 44 of 44, traces of a pupil 40 of 40. Tablets are found on the network without being told an address, also after the network was gone (17 of 17 checks, three runs each on API 30 and 36, against Avahi). The pupil tablet passes 135 of 135 emulator checks on API 30 and 36, six runs each; the internet block measured over 400 rounds and 48 crashes of the app. If the block's own process dies, the internet is open for up to 5 s and the teacher sees it. Open: tablets with a second network such as mobile data (#53), choosing a file on a pupil's tablet by remote control (#58), real tablet, a room full of tablets |
 | 5 | built and digitally tested: 182 of 182 emulator checks on API 30 and 36, six runs each; 224 restarts on API 36 without Android's lock screen. Open: real tablet, Windows server, Nextcloud, LernSax, saving from office apps |
-| 6, 7 | on `main`: desktop mode, notes and lock page on a monitor (simulated, API 36; Android 11 hides that monitor from accessibility services), school server, QR setup. After it Guppy gives itself the screen picture and the access to files, a person turns on the switch for remote control, without which the setup does not end ([switches](SETUP-PROTOCOL.md#switches)) (45 of 45 checks of `qr.sh` on API 30 and 36, one run each with the newest page; Google's approval is open, [PLAY-PROTECT.md](PLAY-PROTECT.md)). Open: real tablet, real monitor, Samsung DeX, Android's own QR assistant, updates in the school network |
+| 6, 7 | on `main`: notes and lock page on a monitor (simulated, API 36; Android 11 hides that monitor from accessibility services), school server, QR setup. After it Guppy gives itself the screen picture and the access to files, a person turns on the switch for remote control, without which the setup does not end ([switches](SETUP-PROTOCOL.md#switches)) (45 of 45 checks of `qr.sh` on API 30 and 36, one run each with the newest page; Google's approval is open, [PLAY-PROTECT.md](PLAY-PROTECT.md)). Open: real tablet, real monitor, Samsung DeX, Android's own QR assistant, updates in the school network |
 
 Known problems:
 

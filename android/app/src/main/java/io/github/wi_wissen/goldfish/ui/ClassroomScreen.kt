@@ -206,6 +206,8 @@ fun ClassroomScreen(
     showing: Boolean,
     actions: ClassroomActions,
     messages: SnackbarHostState = remember { SnackbarHostState() },
+    /** The class can see this page: no pictures of pupils. */
+    covered: Boolean = false,
     /** Of apps and websites, by package or address. */
     icons: Map<String, IntArray> = emptyMap(),
     pictureOf: @Composable (ClassroomDevice) -> ImageBitmap? = { it.decoded() },
@@ -264,7 +266,7 @@ fun ClassroomScreen(
                     ) {
                         items(state.devices, key = { it.name }) { device ->
                             DeviceTile(
-                                device, pictureOf(device), actions, { asked = Asked(it, listOf(device.name)) }, { kiosk = KioskFor(listOf(device.name)) },
+                                device, if (covered) null else pictureOf(device), covered, actions, { asked = Asked(it, listOf(device.name)) }, { kiosk = KioskFor(listOf(device.name)) },
                                 chosen = chosen?.let { device in it },
                             ) { marked = if (device.name in marked) marked - device.name else marked + device.name }
                         }
@@ -347,6 +349,7 @@ private fun NoDevices(state: ClassroomState, modifier: Modifier) {
 private fun DeviceTile(
     device: ClassroomDevice,
     picture: ImageBitmap?,
+    covered: Boolean,
     actions: ClassroomActions,
     ask: (Question) -> Unit,
     kiosk: () -> Unit,
@@ -374,7 +377,7 @@ private fun DeviceTile(
         Column(touch) {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 10).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                 if (picture != null && connected) Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                device.stateText(picture != null)?.let {
+                (if (covered && connected) R.string.picture_covered else device.stateText(picture != null))?.let {
                     Surface(color = Brand.Navy.copy(alpha = 0.82f), contentColor = Color.White, shape = RoundedCornerShape(8.dp)) {
                         Text(stringResource(it), Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                     }

@@ -127,7 +127,7 @@ class FilesActivityTest {
         val service = graph.files.services[0]
         fun signIn() = kotlinx.coroutines.runBlocking { graph.files.signIn(service, "mia", "right".toCharArray()) }
         fun wait(what: String, condition: () -> Boolean) {
-            val end = System.nanoTime() + 10_000_000_000
+            val end = System.nanoTime() + 30_000_000_000 // the start screen has to load first, on a busy computer
             while (!condition()) {
                 assertTrue(what, System.nanoTime() < end)
                 shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
