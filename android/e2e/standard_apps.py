@@ -156,7 +156,12 @@ shell("content call --uri content://media --method scan_volume --arg external_pr
 row = []
 until(lambda: row.append(re.search(r"_id=(\d+)", shell("content query --uri content://media/external/audio/media --projection _id:title | grep song"))) or row[-1], 20)
 if check("Android knows the song", row[-1]):
+    # A fault of the player, on Android 11 and 16: it plays a file only if it was opened itself since the file came
+    # (docs/DEVICE-TEST.md, line K).
     shell(f"am force-stop {MUSIC}")
+    check("the player opens", opens(MUSIC, "Music Player"), said())
+    time.sleep(10)
+    shell("input keyevent HOME")
     shell("am start -a android.intent.action.VIEW -t vnd.android.document/root -d content://com.android.externalstorage.documents/root/primary")
     for name in ("Music", "song.wav"):
         time.sleep(3)
