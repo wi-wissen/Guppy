@@ -25,7 +25,7 @@ Check every question against these first. What they answer is decided and is not
 9. **Complete or not at all.** If a wish cannot be met completely, the maintainer decides: what is missing, on which version, which ways there are.
    Ask once, only if these rules do not answer it. A question of the maintainer is a question, not an order.
 
-## Now: the last work before the proof of concept is closed
+## Done: the last work of the proof of concept
 
 Decided by the maintainer on 2026-12-28. After this nothing new is started.
 
@@ -38,7 +38,7 @@ Decided by the maintainer on 2026-12-28. After this nothing new is started.
 | White blossoms as the wallpaper every tablet begins with, no date in the bar | coordinator, done (#191) |
 | The projector page led away from after a crash of Guppy | D, done (#193) |
 | LocalSend carries the tablet's name, and the person's after signing in, as on Goldfish OS | D, done (#197) |
-| Everything together: one full run, website, then closed | coordinator |
+| Everything together: one full run, website, then closed | coordinator, done |
 
 Waits for the maintainer: goldfish-os#16, a day with a real tablet ([DEVICE-TEST.md](DEVICE-TEST.md)), the signing key and Google's registration,
 and two issues at Fossify Keyboard (start in the tablet's language; managed configuration for the settings). Fossify closes pull requests
