@@ -1,9 +1,12 @@
 package io.github.wi_wissen.goldfish
 
 import android.app.NotificationManager
+import android.database.ContentObserver
 import android.database.Cursor
 import android.net.Uri
+import android.os.Looper
 import android.os.StrictMode
+import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
 import androidx.compose.runtime.Composable
@@ -42,6 +45,7 @@ import io.github.wi_wissen.goldfish.ui.SignOutDialog
 import java.io.File
 import java.io.FileNotFoundException
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -248,10 +252,28 @@ class FilesTest {
     }
 
     @Test
+    fun `a list of drives from before the sign-in is told about the new one`() {
+        setUp()
+        assertNull(signIn())
+        fun root() = provider.queryRoots(null).all(Root.COLUMN_ROOT_ID) { getString(it) }.single()
+        val before = root() to id("")
+        assertNull(signIn())
+        assertTrue("a new entry, not the old one with another address", root() != before.first && root() == graph.files.rootId("0"))
+        var told = 0
+        val list = object : ContentObserver(null) { override fun onChange(selfChange: Boolean) { told++ } }
+        app.contentResolver.registerContentObserver(DocumentsContract.buildRootsUri(DriveDocumentsProvider.AUTHORITY), true, list)
+        shadowOf(Looper.getMainLooper()).idleFor(3, TimeUnit.SECONDS)
+        repeat(3) { assertThrows(FileNotFoundException::class.java) { provider.queryDocument(before.second, null) } }
+        assertThrows(FileNotFoundException::class.java) { provider.querySearchDocuments(before.first, "mess", null as Array<String>?) }
+        assertEquals("once, not with every question", 1, told)
+        app.contentResolver.unregisterContentObserver(list)
+    }
+
+    @Test
     fun `search and move`() {
         setUp()
         assertNull(signIn())
-        fun search(words: String) = provider.querySearchDocuments("0", words, null as Array<String>?)
+        fun search(words: String) = provider.querySearchDocuments(graph.files.rootId("0"), words, null as Array<String>?)
         assertEquals(listOf(id("Physik/Messung.csv")), search("mess").all(Document.COLUMN_DOCUMENT_ID) { getString(it) })
         assertEquals(emptyList<String>(), search("goldfish").all(Document.COLUMN_DISPLAY_NAME) { getString(it) })
         val flags = provider.queryRoots(null).all(Root.COLUMN_FLAGS) { getInt(it) }.single()

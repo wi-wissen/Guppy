@@ -256,6 +256,12 @@ open class FilesActivity : ComponentActivity() {
         place.value = place.value?.let { Place(it.drive, it.path) }
     }
 
+    /** Told once more just before, so that it reads the list anew. */
+    private fun openInFileApp(drive: String): Boolean {
+        graph.files.tellRoots()
+        return graph.fileApp.openDrive(graph.files.rootId(drive))
+    }
+
     private fun say(text: String) {
         lifecycleScope.launch { messages.showSnackbar(text) }
     }
@@ -268,7 +274,7 @@ open class FilesActivity : ComponentActivity() {
             val at = place.value
             when {
                 at == null && row.id == TABLET -> tablet()?.invoke()
-                at == null -> if (shared.isNotEmpty() || !graph.fileApp.openDrive(row.id)) place.value = Place(row.id, DrivePath.ROOT)
+                at == null -> if (shared.isNotEmpty() || !openInFileApp(row.id)) place.value = Place(row.id, DrivePath.ROOT)
                 row.folder -> place.value = Place(at.drive, at.path.child(row.name))
                 else -> entries[row.name]?.let { show(at.drive, it) }
             }
