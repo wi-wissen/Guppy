@@ -32,7 +32,7 @@ jobs:
           ref: 84fc7c68ea811ede381806cec40d5ba9dc473275
           path: keyboard
       - run: |
-          git apply --verbose ../trial/fossify-keyboard/*.patch
+          for patch in ../trial/fossify-keyboard/*.patch; do git apply --verbose "$patch"; done
           ./gradlew :app:assembleFossDebug
           cp "$(find app/build/outputs/apk/foss/debug -name '*.apk' | head -1)" ../android/app/build/outputs/apk/debug/keyboard.apk
         working-directory: keyboard
