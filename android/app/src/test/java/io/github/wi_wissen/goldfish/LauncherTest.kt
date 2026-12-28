@@ -251,10 +251,16 @@ class LauncherTest {
 
     @Test
     fun `the only app of a kiosk stands alone`() {
-        val kiosk = start.copy(kiosk = true, home = null, settings = false, files = true, bookmarks = emptyList())
-        live(kiosk.copy(apps = start.apps.take(1)))
+        live(start.copy(kiosk = true, home = null, settings = false, files = false, bookmarks = emptyList(), apps = start.apps.take(1)))
         compose.onNodeWithText("Meine Dateien").assertDoesNotExist()
         compose.onNodeWithText(start.apps[0].label).assertExists()
+    }
+
+    @Test
+    fun `beside it Meine Dateien, if the kiosk names it`() {
+        live(start.copy(kiosk = true, home = null, settings = false, files = true, user = "mia.muster", bookmarks = emptyList(), apps = start.apps.take(1)))
+        compose.onNodeWithText("Meine Dateien").assertIsDisplayed()
+        compose.onNodeWithText(start.apps[0].label).assertIsDisplayed()
     }
 
     @Test

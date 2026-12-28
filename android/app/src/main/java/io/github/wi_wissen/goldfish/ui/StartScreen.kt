@@ -356,10 +356,8 @@ internal fun arrange(state: StartState, actions: StartActions, columns: Int, ope
         }
         return Arranged(dock.take(columns), if (there.isEmpty()) listOf(rest) else listOf(rest + there[0]) + there.drop(1), all, rest.size)
     }
-    // A kiosk has few apps, all of them stand there with their names. A single one stands alone: the way to one's files is
-    // the card at the top.
-    val ownPages = listOfNotNull(classroom, files.takeUnless { apps.size + pages.size == 1 })
-    return Arranged(emptyList(), listOf(ownPages + apps + pages), all)
+    // A kiosk has few apps, all of them stand there with their names, and "Meine Dateien" if its list names it.
+    return Arranged(emptyList(), listOf(listOfNotNull(classroom, files) + apps + pages), all)
 }
 
 @Composable
