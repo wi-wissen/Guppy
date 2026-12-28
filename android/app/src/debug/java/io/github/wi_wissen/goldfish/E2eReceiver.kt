@@ -83,7 +83,7 @@ class E2eReceiver : BroadcastReceiver() {
             "home" -> { // a folder with this app and nothing else, or without an app the start screen as before
                 val app = intent.getStringExtra("package")
                 val folder = JSONObject().put("folder", "E2E").put("items", JSONArray(listOf(app)))
-                val content = JSONObject().put("version", 1).put("kiosk", JSONObject().put("enabled", false).put("packages", JSONArray(listOfNotNull(app))))
+                val content = JSONObject().put("version", 1).put("apps", JSONArray()).put("kiosk", JSONObject().put("enabled", false).put("packages", JSONArray(listOfNotNull(app))))
                 if (app != null) content.put("home", JSONObject().put("pages", JSONArray(listOf(JSONArray(listOf(folder))))).put("all_apps", false))
                 graph.config.take(mapOf(ConfigFile.ANDROID to content.toString().toByteArray()), null, null)
                 graph.applySettings()
@@ -180,7 +180,9 @@ class E2eReceiver : BroadcastReceiver() {
                 if (Build.VERSION.SDK_INT >= 31) "%08x".format(graph.context.getColor(android.R.color.system_accent1_500)) else "-"
             "install" -> {
                 val apk = File(intent.getStringExtra("file")!!)
-                graph.packages.install(apk, graph.packages.inspect(apk) ?: return "not an APK")
+                val facts = graph.packages.inspect(apk) ?: return "not an APK"
+                // Not waited for: Android 16 hands the answer over only after this broadcast, and ends the app meanwhile.
+                graph.scope.launch { graph.packages.install(apk, facts) }
             }
             "remove" -> {
                 graph.removeManagement()

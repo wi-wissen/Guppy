@@ -344,7 +344,6 @@ if check("sign-in", answer == "ok", answer):
     other = "com.android.chrome"
     hook("kiosk", f"--es package {other} --ei minutes 10")
     kept = until(lambda: tablet.state().get("lock_task") == 1, 20)
-    shell(f"monkey -p {other} -c android.intent.category.LAUNCHER 1")
     check("signed in, a file on its way, an app in a kiosk", answer == "ok" and kept and until(lambda: tablet.on_top(other), 20), (answer, kept))
     old = shell(f"pidof {APP}").split()[:1]
     # On the tablet itself: the app closes USB debugging when it starts, and adb is gone for some seconds.
