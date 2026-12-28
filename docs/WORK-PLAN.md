@@ -31,10 +31,13 @@ Decided by the maintainer on 2026-12-28. After this nothing new is started.
 
 | What | Who |
 |---|---|
-| Guppy's own bar: whole on the start screen; in other apps a small button under Android's bar, with the accessibility service the marks in the bar and our view when it is pulled down | D |
-| Honeydew and ToonCraft in the standard list | A |
-| XAPK and the F-Droid search on the school server, inside goldfish-os#16 (stays a draft) | E |
-| Home page with screenshots as Goldfish OS has it; "Proof of Concept" in README and website | B |
+| Guppy's own bar: whole on the start screen; in other apps a small button under Android's bar, with the accessibility service the marks in the bar and our view when it is pulled down | D, done (#181) |
+| Standard list: ToonCraft, ProCraft, CapCraft and LibreTube come by themselves, Honeydew only on request (`extra`) | A and C, #192, #194 |
+| XAPK and the F-Droid search on the school server, the new entries, inside goldfish-os#16 (stays a draft) | E, done |
+| Home page with screenshots, set-up beginning with two ways, documentation with one page per topic, "Proof of Concept" | B, #172, #185, #188 |
+| White blossoms as the wallpaper every tablet begins with, no date in the bar | coordinator, done (#191) |
+| The projector page led away from after a crash of Guppy | D, #193 |
+| LocalSend carries the tablet's name, and the person's after signing in, as on Goldfish OS | D |
 | Everything together: one full run, website, then closed | coordinator |
 
 Waits for the maintainer: goldfish-os#16, a day with a real tablet ([DEVICE-TEST.md](DEVICE-TEST.md)), the signing key and Google's registration,
@@ -56,9 +59,9 @@ account on Android 16 (#169, "accounts" twice on 16 and once on 11). The next ni
 Seen once or rarely in the emulator, cause not known:
 
 - Android 11, "rules": a lock 0.44 s after an app was opened leads back to the start screen instead of that app.
-- Android 16, "exam": Android's choice of pictures stood for more than 3 s before Guppy closed it, 1 of 9.
 - Android 16: the first request to the school server failed once, 1 of 10 (E).
 - Android 11, not tried: somebody changes to a further account by another way than Guppy; its password page probably takes no keys then.
+- CapCraft and Honeydew end themselves in the emulator, also without Guppy ([#190](https://github.com/wi-wissen/Guppy/issues/190) for CapCraft).
 - In the tests rather than the app: "unplugged, the tablet is still locked" on Android 16 (the tablet was locked, Android still listed the
   monitor; the check should ask for the two one by one; the red on Android 11 before may be the same), "the quick settings open after the
   restart", contacts and "Manage" in "pupil" on 16.
