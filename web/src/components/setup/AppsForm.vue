@@ -1,18 +1,27 @@
 <script lang="ts">
 import { defineComponent, type PropType } from "vue";
+import type { FreeApp } from "../../config/fdroid";
+import { STANDARD_APPS } from "../../config/checks";
 import { type Apps, newApp, type OwnApp, packageFrom, readApps, STANDARD_IDS, withScheme, writeApps } from "../../config/topics";
 import AppIcon from "../AppIcon.vue";
+import AppSearch from "./AppSearch.vue";
 import TextField from "./TextField.vue";
 import TickBox from "./TickBox.vue";
 
 /** The apps: the standard list with ticks, and apps of the school on top. */
 export default defineComponent({
   name: "AppsForm",
-  components: { AppIcon, TextField, TickBox },
+  components: { AppIcon, AppSearch, TextField, TickBox },
   props: { bytes: { type: Object as PropType<Uint8Array | null>, default: null } },
   emits: { change: (bytes: Uint8Array | null) => bytes === null || bytes.length > 0 },
   data() {
-    return { ids: STANDARD_IDS, sources: ["fdroid", "address", "server"] as const, model: readApps(this.bytes) as Apps, sent: null as Uint8Array | null };
+    return { ids: STANDARD_IDS, sources: ["fdroid", "address", "server"] as const, model: readApps(this.bytes) as Apps, sent: null as Uint8Array | null, names: {} as Record<string, string> };
+  },
+  computed: {
+    /** What the tablets get already, so that nobody adds it twice. */
+    chosen(): string[] {
+      return [...this.model.own.map((it) => it.package), ...(this.model.whole ? [] : this.ids.filter((it) => !this.model.removed.includes(it)).map((it) => STANDARD_APPS[it]!))];
+    },
   },
   watch: {
     bytes(now: Uint8Array | null): void {
@@ -31,6 +40,18 @@ export default defineComponent({
     tidy(app: OwnApp): void {
       app.package = packageFrom(app.package);
       app.address = withScheme(app.address);
+      this.send();
+    },
+    /** Another app than the one the signature was for. */
+    renamed(app: OwnApp): void {
+      if (app.from === "fdroid") app.signer = "";
+      this.send();
+    },
+    choose(app: FreeApp): void {
+      const standard = this.model.whole ? undefined : this.ids.find((it) => STANDARD_APPS[it] === app.package);
+      this.names[app.package] = app.name;
+      if (standard) this.model.removed = this.model.removed.filter((it) => it !== standard);
+      else this.model.own.push({ ...newApp(), package: app.package, signer: app.signer });
       this.send();
     },
     async add(): Promise<void> {
@@ -70,10 +91,11 @@ export default defineComponent({
 
     <div>
       <h4 class="mb-1 font-semibold">{{ $t.apps.own }}</h4>
-      <p class="mb-3 text-sm text-on-surface-variant">{{ $t.apps.ownText }} <a class="link" href="https://f-droid.org/" target="_blank" rel="noopener noreferrer">f-droid.org</a></p>
+      <p class="mb-3 text-sm text-on-surface-variant">{{ $t.apps.ownText }}</p>
+      <AppSearch class="mb-3" :chosen="chosen" @choose="choose" />
       <ul class="grid gap-3">
         <li v-for="(app, index) in model.own" :key="index" class="grid gap-3 rounded-2xl bg-surface p-4 sm:grid-cols-[1fr_1fr_auto]" data-testid="own-app">
-          <TextField :id="`app-${index}`" v-model="app.package" :label="$t.apps.id" placeholder="org.example.app" @input="send" @change="tidy(app)" />
+          <TextField :id="`app-${index}`" v-model="app.package" :label="$t.apps.id" :hint="names[app.package]" placeholder="org.example.app" @input="renamed(app)" @change="tidy(app)" />
           <div>
             <label :for="`source-${index}`" class="mb-1 block text-sm font-semibold">{{ $t.apps.source }}</label>
             <select :id="`source-${index}`" v-model="app.from" class="field" @change="send">

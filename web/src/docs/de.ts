@@ -186,8 +186,8 @@ const docs: Docs = {
         { p: "Browser, PDF, Notizen, Kamera, Galerie, Rechner, Uhr, Kalender, Musik und LocalSend. Sie sind kostenlos, brauchen kein Konto und fragen nicht nach Rechten. Die gleiche App des Herstellers ist solange ausgeblendet." },
         { h: "Weitere Apps" },
         { steps: [
-          "Die App auf [f-droid.org](https://f-droid.org/) suchen und ihre Seite öffnen.",
-          "Die Adresse der Seite kopieren und unten bei „App hinzufügen“ einfügen.",
+          "Unten bei „Freie Apps suchen“ eintippen, wie die App heißt oder was sie kann.",
+          "Bei der passenden App auf „Hinzufügen“ klicken.",
         ] },
         { p: "Andere Apps gehen auch, wenn der Hersteller die APK-Datei auf seiner Website anbietet. Dann braucht Guppy zusätzlich den Fingerabdruck der Signatur. Apps nur aus dem Play Store gehen nicht, weil die Tablets kein Google-Konto haben. Was es stattdessen gibt: [Apps für die Schule](school-apps)." },
         { h: "Laden und Aktualisieren" },
@@ -215,7 +215,7 @@ const docs: Docs = {
       lead: "Woher die Apps kommen, die eine Schule braucht, und was mit Apps aus dem Play Store ist.",
       blocks: [
         { h: "1. Freie Apps" },
-        { p: "Für vieles gibt es freie, kostenlose Apps. Die Adresse der App von [f-droid.org](https://f-droid.org/) genügt, siehe [Apps](apps)." },
+        { p: "Für vieles gibt es freie, kostenlose Apps. Sie kommen von [F-Droid](https://f-droid.org/). Suchen und hinzufügen: [Apps](apps)." },
         { h: "2. Eine Datei vom Hersteller" },
         { p: "Manche Hersteller und Verlage geben ihre App auch als Datei heraus. Frag dort nach diesen drei Dingen:" },
         { list: [
