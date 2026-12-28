@@ -63,7 +63,7 @@ class StartCardDraftTest(private val screen: String, private val qualifiers: Str
     private val pictures = Pictures(ApplicationProvider.getApplicationContext())
 
     /** [user] null: the guest. [server]: there is something to sign in to. [connected]: a teacher's computer is. */
-    private class Case(val user: String? = null, val server: Boolean = true, val connected: Boolean = true, val sign: Sign? = null, val teacher: Boolean = false, val menu: Boolean = false)
+    private class Case(val user: String? = null, val server: Boolean = true, val connected: Boolean = true, val sign: Sign? = null, val teacher: Boolean = false, val menu: Boolean = false, val themed: Boolean = false)
 
     private val cases = mapOf(
         "1-guest" to Case(),
@@ -71,6 +71,8 @@ class StartCardDraftTest(private val screen: String, private val qualifiers: Str
         "3-choices" to Case("mia.muster", menu = true),
         "4-raised" to Case("mia.muster", sign = Sign.QUESTION),
         "5-teacher" to Case("e.beyer", teacher = true),
+        "7-single-colour" to Case("mia.muster", themed = true),
+        "8-single-colour-teal" to Case("mia.muster", sign = Sign.QUESTION, themed = true),
         "6-nothing" to Case(server = false, connected = false),
     )
 
@@ -83,9 +85,9 @@ class StartCardDraftTest(private val screen: String, private val qualifiers: Str
         RuntimeEnvironment.setQualifiers(qualifiers)
         val state = cases.getValue(case)
         compose.setContent {
-            GuppyTheme(false) {
+            GuppyTheme(false, if (case.startsWith("8")) 0x2190a4 else null) {
                 Box(Modifier.fillMaxSize()) {
-                    Image(pictures.backdrop(Look().picture, false)!!.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    Image(pictures.backdrop(Look().picture, false, if (case.startsWith("8")) 0x2190a4 else null)!!.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     Column(Modifier.fillMaxSize()) {
                         AndroidsBar()
                         if (variant == "A") Card(state)
@@ -203,7 +205,7 @@ class StartCardDraftTest(private val screen: String, private val qualifiers: Str
             tiles.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(if (phone) 108.dp else 104.dp)) {
                     row.forEach { tile ->
-                        AppTile(tile, false, 60.dp, {}, Modifier.weight(1f), PaddingValues(horizontal = 1.dp)) {
+                        AppTile(tile, state.themed, 60.dp, {}, Modifier.weight(1f), PaddingValues(horizontal = 1.dp)) {
                             Text(tile.label, Modifier.padding(top = 6.dp), style = if (phone) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                         }
                     }
@@ -211,7 +213,7 @@ class StartCardDraftTest(private val screen: String, private val qualifiers: Str
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 28.dp), Arrangement.Center) {
-                dock.take(columns).forEach { tile -> Box(Modifier.width(if (phone) 82.dp else 173.dp), contentAlignment = Alignment.Center) { AppTile(tile, false, 60.dp, {}) } }
+                dock.take(columns).forEach { tile -> Box(Modifier.width(if (phone) 82.dp else 173.dp), contentAlignment = Alignment.Center) { AppTile(tile, state.themed, 60.dp, {}) } }
             }
         }
     }
@@ -223,7 +225,7 @@ class StartCardDraftTest(private val screen: String, private val qualifiers: Str
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{2} {0} {3}")
         fun all() = listOf("tablet" to "de-w1280dp-h800dp-land-mdpi", "phone" to "de-w360dp-h640dp-port-xhdpi").flatMap { (screen, qualifiers) ->
-            listOf("A", "B").flatMap { variant -> listOf("1-guest", "2-signed-in", "3-choices", "4-raised", "5-teacher", "6-nothing").map { arrayOf(screen, qualifiers, variant, it) } }
+            listOf("7-single-colour", "8-single-colour-teal").map { arrayOf(screen, qualifiers, "A", it) } + listOf("A", "B").flatMap { variant -> listOf("1-guest", "2-signed-in", "3-choices", "4-raised", "5-teacher", "6-nothing").map { arrayOf(screen, qualifiers, variant, it) } }
         }
     }
 }
