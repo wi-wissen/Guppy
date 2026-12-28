@@ -25,7 +25,7 @@ Google-Konto beginnen, dessen Passwort bekannt ist.
 | 4 | Bedienungshilfe | dieselbe Seite nach dem Neustart, auch nach einer Nacht ohne Strom | der Dienst als aktiv gezeigt wird |
 | 5 | Reset-Sperre | „Geräte-Einrichtung“ → Android-Einstellungen → Zurücksetzen; danach im Recovery-Menü „Wipe data“ | es in den Einstellungen gesperrt ist und das Tablet nach dem Recovery-Reset das Google-Konto verlangt |
 | 6 | Sperrseite | auf der Testseite „Sperrseite zeigen“; Home, Zurück, Letzte Apps, Leiste oben, Ein/Aus-Taste, Tastatur, Neustart versuchen | keine Eingabe sie verlässt |
-| 7 | Desktop-Modus | Tastatur und Maus anstecken, dann einen Monitor | Fenster oder DeX starten |
+| 7 | Monitor | einen Monitor anstecken, eine App öffnen, „Sperrseite zeigen“ | auch der Monitor gesperrt ist |
 | 8 | Update | einen Release Candidate, dann den nächsten installieren | Raum, Nummer und Einstellungen bleiben |
 | 9 | Android-Einstellungen | als Schüler: Zahnrad in der Leiste oben, langer Druck auf WLAN und Bluetooth, Einstellungs-Links aus den Apps; dreimal neu starten und wiederholen; danach „Geräte-Einrichtung“ → Android-Einstellungen | Schüler keine Seite der Einstellungen bedienen können, das Tablet jedes Mal normal startet und der Admin hineinkommt |
 | 10 | Websites | Gerätetest: Zeile „Android System WebView“; ein Lesezeichen öffnen, anmelden (mit dem Finger und, falls vorhanden, mit dem Stift ins Feld tippen), eine Datei hochladen und eine laden | die Version mindestens 120 ist und alles klappt |
@@ -38,7 +38,7 @@ Schritt 5 zuletzt machen: Danach muss das Tablet neu eingerichtet werden.
 Modell:            Android:            Sicherheitsstand:
 1 Device Owner     [ ]   5 Reset-Sperre Einstellungen [ ]   Recovery [ ]
 2 Leeren           [ ]   6 Sperrseite                 [ ]
-3 Aufnahme         [ ]   7 Desktop-Modus              [ ]
+3 Aufnahme         [ ]   7 Monitor                    [ ]
 4 Bedienungshilfe  [ ]   8 Update                     [ ]
 9 Einstellungen zu [ ]   10 Websites                  [ ]
 WebView-Version:
@@ -48,7 +48,7 @@ Auffälligkeiten:
 - Fehlt 1, 2, 5 oder 6, eignet sich das Modell nicht.
 - Fehlt 3, zeigt der Klassenraum nur Einzelbilder. Fehlt 4, geht auch das Steuern nicht.
 - Fehlt 9, können Schüler das Tablet verstellen: vor dem Kauf melden, welche Seite offen war.
-- Fehlt 7, entfällt nur der Desktop-Modus.
+- Fehlt 7, keinen Monitor an die Tablets anschließen und es melden.
 - Fehlt 10, ist meist WebView veraltet. Der Play Store aktualisiert es, ohne Google-Konto vielleicht niemand. Die Regeln
   der Schule gelten auch mit einer alten Version, aber neuere Websites können streiken und Sicherheitslücken bleiben offen.
 - Legt Googles Tastatur beim Tippen eine Seite zum Ausprobieren des Stifts über das Feld: schließen, notieren, ob sie nach dem Zurücksetzen wiederkommt.
@@ -76,11 +76,12 @@ was die installierte Version schon anbietet.
 | H | Klassenraum im Schul-WLAN | zwei Tablets im selben Raum, dazu ein Lehrergerät | sich die Geräte ohne Eingabe finden. Manche WLANs sperren Geräte voneinander ab |
 | I | Einrichten per QR-Code | ein zurückgesetztes Tablet, sechsmal auf den ersten Bildschirm tippen | der Assistent bis zum Startbildschirm läuft, der Schalter „Guppy: Fernsteuerung“ sich einschalten lässt und danach im Klassenraum Bild und Steuern gehen. Hält Google die Installation auf oder nennt Android den Schalter „eingeschränkt“, den Text notieren |
 | J | Internet sperren mit Web-Proxy | nur an Schulen, deren WLAN einen Proxy verlangt: den Proxy im WLAN des Tablets eintragen, als Lehrkraft „Internet sperren“, dann im Browser eine Seite öffnen | die Seite nicht lädt **oder** das Lehrergerät „nicht gesperrt“ zeigt. Lädt sie trotz „gesperrt“, bitte melden |
+| K | Musik | eine MP3 im Browser herunterladen und in „Dateien“ unter „Downloads“ antippen; dieselbe Datei in den Ordner „Music“ kopieren und dort antippen; eine MP3 aus „Meine Dateien“ von einem Laufwerk öffnen; den Musikplayer selbst öffnen und ein Lied wählen | sie jedes Mal spielt. Im Emulator ging es aus „Downloads“ nie („unbekannter Fehler“ oder Absturz), aus „Music“ nur, wenn der Musikplayer selbst einmal offen war, seit die Datei da ist. Sonst kam „column 'date_added' does not exist“ oder das vorige Lied, auf Android 11 und 16. Nach jedem Zurücksetzen gilt das neu. Ein Lied im Player selbst antippen ging immer; vom Laufwerk hat es noch niemand versucht. Bitte für jeden Weg notieren, was geschah |
 
 ```text
 A Zurücksetzen [ ]   B Windows [ ]   C Passwort [ ]   D Verknüpfung [ ]   E Ordner [ ]
 F Nextcloud    [ ]   G Server  [ ]   H WLAN     [ ]   I QR-Code     [ ]
-J Proxy        [ ]
+J Proxy        [ ]   K Musik   [ ]
 ```
 
 Fehlt A oder D, darf das Tablet nicht in den Unterricht: Dann bleiben oder verschwinden Dateien anderer.

@@ -35,6 +35,7 @@ import io.github.wi_wissen.goldfish.ui.Schemes
 import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -289,6 +290,18 @@ class LookTest {
         assertNull(graph.state.look)
     }
 
+    @Test
+    fun `the school presets icons in the colour, and a person changes it until the reset`() {
+        graph.config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r204", "number": "07"}""", ConfigFile.ANDROID to """{"version": 1, "themed_icons": true}""")
+        graph.look.start()
+        assertTrue(graph.look.current.value.themedIcons)
+        graph.look.change { it.withThemedIcons(false) }
+        runBlocking { graph.look.flush(5_000) }
+        assertFalse("also when the app starts again", LookController(app, graph).apply { start() }.current.value.themedIcons)
+        graph.look.forgetAll()
+        assertTrue(graph.look.current.value.themedIcons)
+    }
+
     private fun night(on: Boolean) {
         val end = System.currentTimeMillis() + 10_000
         while (graph.state.night != on || graph.control.isNight != on || app.device.calls.lastOrNull { it.startsWith("night") } != "night $on") {
@@ -339,6 +352,17 @@ class LookTest {
         Thread.sleep(1_500)
         assertEquals("asked once", 1, app.device.calls.count { it == "night true" })
         assertEquals(Style.LIGHT, graph.look.current.value.style)
+    }
+
+    @Test
+    fun `the reset puts back the dark theme a pupil has switched on in Android's bar`() {
+        graph.state.finished = true
+        setUp()
+        night(false)
+        app.device.isNight = true
+        graph.look.onAndroidChanged()
+        runBlocking { graph.look.resetWallpaper() }
+        assertFalse(app.device.isNight)
     }
 
     @Test

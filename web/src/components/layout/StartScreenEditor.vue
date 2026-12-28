@@ -11,8 +11,8 @@ import { APP } from "../../config/checks";
 import type { Problem } from "../../config/json";
 import {
   type AppSet, choices, type Choice, combine, dissolve, emptyLayout, type Entry, type Folder, folderAt, inKiosk, isAddress, isFolder,
-  itemKey, itemProblems, keyOf, type Layout, listedApps, type ListKey, listOf, newFolder, place, placedKeys, positionOf,
-  entriesOf, gridPage, isOnPages, pagesOf, readLayout, remove, renameFolder, shift, suggestFolders, toNewPage, writeLayout,
+  itemKey, itemProblems, keyOf, type Layout, listedApps, type ListKey, listOf, newFolder, NO_APPS, place, placedKeys, positionOf,
+  entriesOf, gridPage, isOnPages, pagesOf, readLayout, remove, renameFolder, shift, suggestFolders, toNewPage, withPreset, writeLayout,
 } from "../../layout/model";
 import type { TabletConnector } from "../../tablet/tablet";
 import { type Difference, difference, type Found, isSame, onlyMissing, readArrangement, strangers, takeOver } from "../../layout/takeover";
@@ -105,7 +105,7 @@ export default defineComponent({
     all(): Choice[] {
       const known = choices(this.android, this.desktop, this.proposal ?? this.layout);
       const keys = new Set(known.map((it) => itemKey(it.item)));
-      return [...known, ...choices(null, null, { ...emptyLayout(), grid: this.typed }).filter((it) => !keys.has(itemKey(it.item)))]
+      return [...known, ...choices(NO_APPS, null, { ...emptyLayout(), grid: this.typed }).filter((it) => !keys.has(itemKey(it.item)))]
         .map(this.named);
     },
     /** What a kiosk or a set can hold: the files of the tablet as well. */
@@ -183,19 +183,11 @@ export default defineComponent({
         { title: t.newFolders, names: it.newFolders.join(", ") }, { title: t.goneFolders, names: it.goneFolders.join(", ") },
         { title: "", names: it.sorted ? t.sorted : "" },
         { title: "", names: it.pages ? t.pagesDiffer : "" },
-        { title: "", names: it.allApps ? (this.proposal.allApps ? t.allAppsNowOn : t.allAppsNowOff) : "" },
       ].filter((line) => line.names);
     },
     /** Of what the proposal does not name any more. */
     oldLabels(): ReadonlyMap<string, string> {
       return new Map(choices(this.android, this.desktop, this.layout).map(this.named).map((it) => [itemKey(it.item), it.label]));
-    },
-    /** Without a tile and without "all apps" no app could be opened. */
-    proposalEmpty(): boolean {
-      return this.proposal !== null && !this.proposal.dock.length && !this.proposal.grid.length;
-    },
-    placed(): number {
-      return this.layout.dock.length + this.layout.grid.length;
     },
   },
   watch: {
@@ -205,7 +197,7 @@ export default defineComponent({
         if (bytes && bytes === this.own) return;
         const layout = readLayout(bytes);
         this.readable = layout !== null;
-        this.layout = layout ?? emptyLayout();
+        this.layout = withPreset(layout ?? emptyLayout(), bytes);
         this.past = [];
         this.proposal = this.taken = null;
         this.takeProblems = [];
@@ -251,11 +243,6 @@ export default defineComponent({
     apply(next: Layout | null, refusal?: string): boolean {
       if (!next) {
         this.say(refusal ?? this.$t.layout.noRoom);
-        return false;
-      }
-      // Without "all apps" the last tile has to stay: otherwise no app could be opened.
-      if (!next.allApps && !next.dock.length && !next.grid.length) {
-        this.say(this.$t.layout.lastOne);
         return false;
       }
       this.past.push(this.layout);
@@ -357,9 +344,12 @@ export default defineComponent({
       for (const it of this.store) next = place(next, it.item, { list: "grid", before: null }) ?? next;
       if (this.apply(next === this.layout ? null : next)) this.say(this.$t.layout.allPlaced);
     },
-    setAllApps(event: Event): void {
-      const box = event.target as HTMLInputElement;
-      if (!this.apply({ ...this.layout, allApps: box.checked })) box.checked = this.layout.allApps;
+    /** The school's own start screen goes, and the one that Guppy brings is back. */
+    toPreset(): void {
+      this.selected = this.folder = null;
+      this.page = 0;
+      if (this.apply(withPreset({ ...this.layout, preset: true }, this.android))) this.say(this.$t.layout.presetNow);
+      void this.focusHeading();
     },
     setKiosk(event: Event): void {
       this.apply({ ...this.layout, kiosk: { ...this.layout.kiosk, enabled: (event.target as HTMLInputElement).checked } });
@@ -657,7 +647,7 @@ export default defineComponent({
           <li v-for="it in proposal.grid.filter(isFolder)" :key="keyOf(it)"><strong>{{ it.folder }}:</strong> {{ it.items.map(nameOf).join(", ") }}</li>
         </ul>
         <div class="flex flex-wrap gap-2">
-          <button ref="accept" type="button" class="btn-filled" :disabled="proposalEmpty" data-testid="accept" @click="decide(true)">{{ $t.layout.accept }}</button>
+          <button ref="accept" type="button" class="btn-filled" data-testid="accept" @click="decide(true)">{{ $t.layout.accept }}</button>
           <button type="button" class="btn border border-current" data-testid="discard" @click="decide(false)">{{ $t.layout.discard }}</button>
         </div>
       </div>
@@ -692,7 +682,10 @@ export default defineComponent({
               <li v-for="free in maxDock - shown.dock.length" :key="free" class="grid min-w-0 grid-cols-1 place-items-center px-0.5 py-1.5"><span class="aspect-square w-12 max-w-full rounded-2xl border-2 border-dashed border-navy/40" /></li>
             </ul>
           </div>
-          <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.dockEmpty }}</p>
+          <p class="mt-3 font-semibold" data-testid="others">{{ $t.layout.others }}</p>
+          <p v-if="shown.preset" class="mt-2 text-sm text-on-surface-variant" data-testid="preset">{{ $t.layout.presetText }}</p>
+          <button v-else type="button" class="btn-tonal mt-3" :disabled="still" data-testid="to-preset" @click="toPreset"><AppIcon name="restart_alt" />{{ $t.layout.toPreset }}</button>
+          <p class="mt-3 text-sm text-on-surface-variant">{{ $t.layout.dockEmpty }}</p>
           <p class="mt-2 text-sm text-on-surface-variant">{{ $t.layout.previewNote }} {{ $t.layout.pageOverflow }}</p>
         </div>
 
@@ -753,13 +746,6 @@ export default defineComponent({
         </div>
       </div>
 
-      <label class="mt-5 flex items-start gap-3" :class="placed || !layout.allApps ? 'cursor-pointer' : ''">
-        <input
-          type="checkbox" role="switch" class="mt-0.5 size-6 shrink-0 accent-primary" :checked="layout.allApps" :disabled="still || (!placed && layout.allApps)"
-          data-testid="all-apps" @change="setAllApps"
-        >
-        <span><strong>{{ $t.layout.allApps }}</strong><br><span class="text-sm text-on-surface-variant">{{ placed ? (layout.allApps ? $t.layout.allAppsOn : $t.layout.allAppsOff) : $t.layout.allAppsNeeds }}</span></span>
-      </label>
 
       <fieldset v-if="listed.length" class="mt-6 border-t border-outline-variant pt-5" data-testid="notifications">
         <legend class="float-left w-full text-lg font-semibold">{{ $t.layout.notifications }}</legend>

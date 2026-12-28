@@ -4,6 +4,63 @@ Three Claude Code sessions build Guppy in parallel, each on its own machine; a c
 reviews and merges. Scope is `docs/SPEC.md`, all stages, without stopping before stage 1. Everything is
 tested digitally; the real tablet comes at the end.
 
+## The maintainer's rules
+
+Check every question against these first. What they answer is decided and is not asked again.
+
+1. **Like native Android.** No desktop mode, no rebuilt bar or panel. "All apps" lists all apps, on the start screen stands only what somebody
+   put there. Android's own bar, notifications and quick settings, see 2.
+2. **Android's settings are only left out of our launcher.** The settings app is never hidden or disabled, no permanent lock task. Pupils make no
+   real settings: Guppy puts itself in front when they open. Measured on 2026-12-28 on Android 15 and 16 without the switch: it works,
+   so Android's own bar stays on all versions.
+3. **Otherwise like Goldfish OS:** users, sign-in, rooms and numbers, one configuration for the whole school, one interface for all in which
+   teachers only have more rights, start screen fixed by the school. Goldfish OS itself changes only by a draft pull request with tests.
+4. **On as many devices as possible,** Android 11 to 16, tablets and phones, also without Google.
+5. **QR code or cable is enough.** The two switches and the cable are extras that can be added later. Viewing works without them.
+6. **Always usable.** No block survives a restart, a missing server closes nothing. What a pupil can switch off (Wi-Fi, Bluetooth), Guppy
+   switches on again.
+7. **Basic apps from Fossify** wherever it works. Free apps through Guppy; for the Play Store we explain Google's way,
+   which is used instead of Guppy.
+8. **Nothing is in use yet:** no compatibility with old forms of Guppy, no drama about approvals and keys.
+9. **Complete or not at all.** If a wish cannot be met completely, the maintainer decides: what is missing, on which version, which ways there are.
+   Ask once, only if these rules do not answer it. A question of the maintainer is a question, not an order.
+
+## Now: finish, start nothing new
+
+The maintainer, 2026-12-28: finish what is running; what has no end in sight is listed as open; nothing new for now.
+
+| Being finished | Track |
+|---|---|
+| Viewing without the service (#151), Android's bar | F |
+| Several users | A |
+| Start screen (#153 with #154) | D, B |
+| Projector (#138), QR form and many tablets (#147), set-up without the switches | G, B |
+| Drives (#150), standard list and exam (#136), APKS/XAPK without OBB (had been begun) | E |
+| Documentation (#152, #157) | B |
+| One full run of all tests at the end | H |
+
+Open, not started: Fossify's keyboard in the product (works as a trial, claude/trial-keyboard; needs a place and a signature for our build; the patches and the texts for Fossify lie there, nothing was offered),
+admin tablet over Wi-Fi, signing key and Google's registration, real tablet.
+
+Open, begun and set aside (E):
+
+- *XAPK files that bring extra files (OBB).* Guppy refuses them before anything is installed. Android lets only an app that may install others write
+  to `Android/obb`, and looks at that when a process starts. A trial with adb put a file there on Android 11 and 16, and the app found it, also after
+  a reset and a restart: a process of its own, while the ban on unknown sources is lifted. As device owner Guppy can give itself the right without a
+  person, and on Android 16 that whole way ran up to "installed". On Android 11 Guppy itself was gone from the screen in that moment, probably
+  because Android ends an app whose right for this changes; not proven. Android 12 to 15 were not tried. Code: claude/app-extra-files. Before it
+  comes back: no end of Guppy on Android 11, and a test for each condition: the ban holds again after an error, a killed process and a restart; no other
+  installation gets in meanwhile; nothing is written outside of the app's folder, also not through a link the app has put there.
+- *The school server's half* of "apps in several parts" and of the search for F-Droid's apps: goldfish-os, claude/tablets-app-search, tested, without a
+  pull request until the maintainer has taken #16 there. It still accepts files with OBB; the tablets refuse them, so it should do so too.
+- *Search for F-Droid's apps on the website* is #161. A browser may not load F-Droid's index (no CORS header, 80 MB, 25.6 MB compressed), so the
+  build of the website makes a list of 0.5 MB out of the signed index.
+
+Open in the tests, resting: one restart less in the QR test (claude/e2e-proved-twice), shorter pauses in "rules" and "lessons", checks proved
+twice in "Meine Dateien" and "Classroom", the image test of goldfish-os in three parts (claude/split-image-test there, never run), a build of the
+goldfish-os image with the test scripts of goldfish-os#16. Not explained: one timeout in "two_networks" and "Process system isn't responding" in
+"teacher", both on Android 16, seen once.
+
 ## Working together
 
 - Each session owns the paths below. Need a change elsewhere? Ask the owner's session or the coordinator.
@@ -30,7 +87,7 @@ tested digitally; the real tablet comes at the end.
    capture and accessibility after a reboot, update without data loss.
 3. Stages 2 to 4, Android side, on top of track C's modules: capture, encoding, input, overlay "Fernansicht
    aktiv", all switches of the comparison table, messages, show screen, teacher tablet UI.
-4. Stage 6: desktop mode, teacher sign-in, settings from the server. Stage 7: QR setup, updates in the
+4. Stage 6: teacher sign-in, settings from the server. Stage 7: QR setup, updates in the
    school network.
 
 ### B: installer, configuration, CI (`web`, `android/config`, `shared`, `.github`, `scripts`, README, docs)

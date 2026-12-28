@@ -25,6 +25,8 @@ const ACCOUNT_PAUSE = 3_000;
 
 export interface SetupInput {
   apk: Uint8Array;
+  /** The version code of [apk], if it is known. */
+  versionCode?: number;
   /** What goes to the tablet, already checked. */
   files: ReadonlyMap<ConfigFileName, Uint8Array>;
   wallpaper: Uint8Array | null;
@@ -115,6 +117,7 @@ export class SetupRun {
     },
 
     install: async (progress) => {
+      if (await this.#hasApp()) return;
       await this.#tablet.push(REMOTE_APK, this.#input.apk, progress);
       try {
         const refused = parseInstall(await this.#tablet.shell(["pm", "install", "-r", REMOTE_APK], { timeoutMs: LONG }));
@@ -190,6 +193,17 @@ export class SetupRun {
       throw new StepFailure(code === 0 ? "alreadyFinished" : "noAnswer", output);
     },
   };
+
+  /**
+   * The tablet came with a QR code, or this is a second try: Guppy manages it already and waits for the settings. It is
+   * replaced only by a newer one. Without that a preview of another build would be refused for its signature.
+   */
+  async #hasApp(): Promise<boolean> {
+    const { versionCode } = this.#input;
+    if (!versionCode || !(await ownersOf(this.#tablet)).some((owner) => owner.deviceOwner && owner.packageName === APP)) return false;
+    const status = parseStatus(allOutput(await this.#tablet.shell(["content", "read", "--uri", `${SETUP}/status`])));
+    return status !== null && !status.finished && status.versionCode >= versionCode;
+  }
 
   async #status(): Promise<SetupStatus> {
     const output = allOutput(await this.#tablet.shell(["content", "read", "--uri", `${SETUP}/status`]));

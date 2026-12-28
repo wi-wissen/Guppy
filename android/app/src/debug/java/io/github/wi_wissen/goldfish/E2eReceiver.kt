@@ -83,15 +83,15 @@ class E2eReceiver : BroadcastReceiver() {
             "home" -> { // a folder with this app and nothing else, or without an app the start screen as before
                 val app = intent.getStringExtra("package")
                 val folder = JSONObject().put("folder", "E2E").put("items", JSONArray(listOf(app)))
-                val content = JSONObject().put("version", 1).put("kiosk", JSONObject().put("enabled", false).put("packages", JSONArray(listOfNotNull(app))))
-                if (app != null) content.put("home", JSONObject().put("pages", JSONArray(listOf(JSONArray(listOf(folder))))).put("all_apps", false))
+                val content = JSONObject().put("version", 1).put("apps", JSONArray()).put("kiosk", JSONObject().put("enabled", false).put("packages", JSONArray(listOfNotNull(app))))
+                if (app != null) content.put("home", JSONObject().put("pages", JSONArray(listOf(JSONArray(listOf(folder))))))
                 graph.config.take(mapOf(ConfigFile.ANDROID to content.toString().toByteArray()), null, null)
                 graph.applySettings()
             }
-            "desktop" -> graph.desktop.choose(intent.getBooleanExtra("on", true)) // an emulator has a keyboard
             "gaps" -> return graph.settingsGaps().toString()
             "label" -> return graph.context.packageManager.let { it.getApplicationInfo(intent.getStringExtra("package")!!, 0).loadLabel(it).toString() }
             "shortcuts" -> return graph.shortcuts.all().map { (app, those) -> "$app=${those.first().label}" }.joinToString(";")
+            "projector" -> return graph.projector.run { "$state ${openChoice()}" }
             "admin" -> graph.settingsGuard.open() // the first thing after the sign-in of an admin
             "memory" -> { // in MB, after a cleanup of its own
                 repeat(2) {
@@ -153,6 +153,10 @@ class E2eReceiver : BroadcastReceiver() {
                 intent.getStringExtra("password")!!.toCharArray(),
             ).let { if (it is SignInAnswer.Refused) graph.context.resources.getResourceEntryName(it.text) else null }
             "sign_out" -> return if (graph.signOut()) null else "busy"
+            "grant" -> graph.context.grantUriPermission( // as Android's file dialog does when somebody chooses a file
+                intent.getStringExtra("package"), Uri.parse(intent.getStringExtra("uri")),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
             "unsaved" -> return graph.files.uploads.unsaved.value.let { "${it.waiting} ${it.failed} ${it.problem} lost=${graph.files.uploads.lost.value}" }
             "look" -> return graph.files.look.value?.let { "${it.account.style} ${it.wallpaper}" }
             "settings" -> graph.context.startActivity(Intent(graph.context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -177,7 +181,9 @@ class E2eReceiver : BroadcastReceiver() {
                 if (Build.VERSION.SDK_INT >= 31) "%08x".format(graph.context.getColor(android.R.color.system_accent1_500)) else "-"
             "install" -> {
                 val apk = File(intent.getStringExtra("file")!!)
-                graph.packages.install(apk, graph.packages.inspect(apk) ?: return "not an APK")
+                val facts = graph.packages.inspect(apk) ?: return "not an APK"
+                // Not waited for: Android 16 hands the answer over only after this broadcast, and ends the app meanwhile.
+                graph.scope.launch { graph.packages.install(apk, facts) }
             }
             "remove" -> {
                 graph.removeManagement()
@@ -195,7 +201,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("version", graph.packages.installed(graph.context.packageName)?.versionCode)
             .put("owner", graph.control.isDeviceOwner)
             .put("finished", graph.state.finished)
-            .put("missing_switches", JSONArray(graph.switches.check().map { it.id }))
+            .put("missing_switches", JSONArray(graph.missingSwitches().map { it.id }))
             .put("name", graph.config.settings()?.device?.name)
             .put("boot", graph.bootCount())
             .put("reset_boot", graph.state.lastResetBoot)
@@ -205,7 +211,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("reset_failures", JSONArray(report?.steps?.filterNot { it.ok }?.map { "${it.step} ${it.failures}" }.orEmpty()))
             .put("policy_failures", JSONArray(graph.state.policyFailures))
             .put("missing_rules", JSONArray(PolicyManager.ALL.filterNot(graph.policies::isActive)))
-            .put("missing_rights", JSONArray(OwnRight.entries.filterNot(graph.control::holds).map { it.op }))
+            .put("missing_rights", JSONArray(OwnRight.wanted().filterNot(graph.control::holds).map { it.op }))
             .put("secure_settings", graph.rights().secureSettings)
             .put("accessibility", GuppyAccessibilityService.instance.value != null)
             .put("lock_task", lockTask)

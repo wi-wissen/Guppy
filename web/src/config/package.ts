@@ -4,7 +4,7 @@
  */
 import { addressKey } from "./address";
 import { type ConfigFileName, CONFIG_FILES, checkDocument, echo } from "./checks";
-import { ConfigError, decode, type Document, type Problem, parseDocument, strip } from "./json";
+import { ConfigError, decode, type Document, type Json, type Problem, parseDocument, strip } from "./json";
 import { readZip } from "./zip";
 
 export const MAX_WALLPAPER_BYTES = 20 * 1024 * 1024;
@@ -148,13 +148,16 @@ function kioskWithoutBookmark(android: Document, desktop: Uint8Array | undefined
 }
 
 function appsWithoutServer(doc: Document): Problem[] {
-  const apps = doc.data instanceof Map ? doc.data.get("apps") : null;
-  if (!Array.isArray(apps)) return [];
-  return apps.flatMap((app, index): Problem[] =>
-    app instanceof Map && app.get("source") === "server" ? [{
-      file: doc.file, line: doc.line(["apps", index, "source"]), code: "needs_server",
-      en: 'the source "server" needs server.json.', de: 'die Quelle "server" braucht server.json.',
-    }] : []);
+  const data = doc.data instanceof Map ? doc.data : new Map();
+  return ["apps", "add"].flatMap((key) => {
+    const apps: unknown = data.get(key);
+    if (!Array.isArray(apps)) return [];
+    return apps.flatMap((app, index): Problem[] =>
+      app instanceof Map && app.get("source") === "server" ? [{
+        file: doc.file, line: doc.line([key, index, "source"]), code: "needs_server",
+        en: 'the source "server" needs server.json.', de: 'die Quelle "server" braucht server.json.',
+      }] : []);
+  });
 }
 
 // --- What goes to the tablet -------------------------------------------------------
@@ -238,8 +241,8 @@ export function openDrives(bytes: Uint8Array): string[] {
 /** Apps from F-Droid without a signer: only f-droid.org itself can vouch for them, so the first installation needs the internet. */
 export function appsWithoutSigner(bytes: Uint8Array): string[] {
   const doc = tryParse("android.json", bytes);
-  const apps = "data" in doc && doc.data instanceof Map ? doc.data.get("apps") : null;
-  return (Array.isArray(apps) ? apps : []).flatMap((app) => {
+  const data = "data" in doc && doc.data instanceof Map ? doc.data : new Map();
+  return ["apps", "add"].flatMap((key) => (Array.isArray(data.get(key)) ? data.get(key) as Json[] : [])).flatMap((app) => {
     const name = app instanceof Map && app.get("source") === "fdroid" && !app.has("signer") ? app.get("package") : null;
     return typeof name === "string" ? [name] : [];
   });

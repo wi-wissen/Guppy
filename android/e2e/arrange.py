@@ -11,7 +11,7 @@ import json
 import os
 import time
 
-from tablet import APP, adb, check, end, find, give_up, hook, on_top, reset_done, said, sees, set_up, shell, shot, state, tap, until
+from tablet import APP, adb, applied, check, end, find, give_up, hook, on_top, reset_done, said, sees, set_up, shell, shot, state, tap, until
 
 PHONE = bool(os.environ.get("GUPPY_PHONE"))
 CANDIDATES = ("com.google.android.deskclock", "com.android.chrome", "com.google.android.contacts", "com.android.camera2",
@@ -20,39 +20,46 @@ FILE = "/sdcard/Download/guppy-startseite.json"
 
 
 def home():
+    """What is in force. Without an arrangement, or without an answer, that alone, so that a check can say it."""
     text = hook("arranged").replace('\\"', '"')
     try:
         return json.loads(text)
     except ValueError:
-        return text
+        return {"pages": None, "answer": text}
 
 
-def drag(start, *ways, hold=1.0):
-    """[ways]: points, each with the seconds the finger waits there. One command, or every step would take its time."""
+def drag(start, *ways, hold=1.0, steps_each=6):
+    """[ways]: points, each with the seconds the finger waits there. One command, or every step would take its time.
+    [steps_each]: 1 for onto another icon. On a slow emulator a finger that creeps there gives the others time to make room."""
     steps = [f"input motionevent DOWN {start[0]} {start[1]}", f"sleep {hold}"]
     x, y = start
     for to_x, to_y, wait in ways:
-        for part in range(1, 7):
-            steps.append(f"input motionevent MOVE {x + (to_x - x) * part // 6} {y + (to_y - y) * part // 6}")
-        steps.append(f"sleep {wait}")
+        for part in range(1, steps_each + 1):
+            steps.append(f"input motionevent MOVE {x + (to_x - x) * part // steps_each} {y + (to_y - y) * part // steps_each}")
+        steps.append(f"date +%s%3N; sleep {wait}")
         x, y = to_x, to_y
+    steps.append("date +%s%3N")
     steps.append(f"input motionevent UP {x} {y}")
-    shell("; ".join(steps))
+    times = [int(line) for line in shell("; ".join(steps)).split() if line.isdigit()]
+    print(f"      waited: {[after - before for before, after in zip(times, times[1:])]} ms, with the way to the next place", flush=True)
     time.sleep(1.5)
 
 
 def icon(name, seconds=15):
-    """The middle of the picture, which is above the name."""
+    """The middle of the picture. Android names the tile, or only the name below its picture."""
     found = []
     if not until(lambda: found.append(find(name)) or found[-1], seconds):
         shot(f"missing-{name}")
         give_up(f"{name} is on the screen", said())
     node = found[-1]
-    return node.x, node.top + round(30 * density)
+    is_tile = node.bottom - node.top > 60 * density
+    return node.x, node.top + round((30 if is_tile else -38) * density)
 
 
 def arranging():
     """From the start screen through the password."""
+    # The device setup closes itself as soon as nobody sees it. Opened in that very moment, it would go again.
+    time.sleep(3)
     shell(f"am start -n {APP}/.AdminActivity")
     if not until(lambda: on_top("AdminActivity"), 20):
         give_up("the device setup opens", shell("dumpsys activity activities | grep ResumedActivity"))
@@ -86,9 +93,12 @@ print("      ", names, flush=True)
 if len(there) < 6:
     give_up("enough apps for this test", names)
 a, b, c, d, e, new = there[:6]
-start = {"dock": [], "pages": [[a, b, {"folder": "School", "items": [c]}], [d, e]], "all_apps": True}
+start = {"dock": [], "pages": [[a, b, {"folder": "School", "items": [c]}], [d, e]]}
 answer = hook("arrange", "--es home '" + json.dumps(start) + "'")
-check("a start screen with two pages", home()["pages"] == start["pages"], answer or home())
+applied()
+if home()["pages"] != start["pages"]:
+    give_up("a start screen with two pages", (answer, home()))
+check("a start screen with two pages", True)
 
 print("\n== With the finger", flush=True)
 check("behind the password", arranging(), said())
@@ -97,19 +107,28 @@ first = icon(names[a])
 drag(icon(names[b]), (first[0] - round(45 * density), first[1], 1.2))
 check("an icon goes to another place", icon(names[b])[0] < icon(names[a])[0], (icon(names[b]), icon(names[a])))
 shot("arrange-moved")
-drag(icon(names[a]), (*icon("Folder School"), 0.3))
+drag(icon(names[a]), (*icon("Folder School"), 0.3), steps_each=1)
 check("and into a folder", not find(names[a]), said())
 
-shell(f"input swipe {width // 2} {height * 2 // 3} {width // 2} {height // 6} 250")
-check("a swipe opens all apps", sees("Search apps"), said())
+for swipe in range(1, 4):  # a slow emulator can miss one; the log says how many it took
+    shell(f"input swipe {width // 2} {height * 2 // 3} {width // 2} {height // 6} 600")
+    if sees("Search apps", seconds=8):
+        break
+print(f"      swipes: {swipe}", flush=True)
+check("a swipe opens all apps", find("Search apps"), said())
 time.sleep(1)
 from_all = icon(names[new])
-drag(from_all, (width // 2, height // 2, 0.8), (width - round(8 * density), height // 2, 1.6), (width // 2, height // 2, 1.0))
-check("an app from there goes to the second page", in_front(names[new]) and in_front(names[d]), said())
-shot("arrange-second-page")
-drag(icon(names[d]), (*icon(names[e]), 0.4))
+# At the edge a page turns every half second, up to a new one beyond the last. How long a finger of "input" stays there is up
+# to the emulator, so it stays until the end is reached for certain. One page further: ArrangeTest.
+drag(from_all, (width // 2, height // 2, 0.8), (width - round(8 * density), height // 2, 2.5), (width // 2, height // 2, 1.0))
+check("an app from there goes to a new page", in_front(names[new]) and not in_front(names[d]), said())
+shot("arrange-new-page-app")
+shell(f"input swipe {width // 4} {height // 2} {width * 3 // 4} {height // 2} 200")
+time.sleep(1.5)
+check("the second page is as before", in_front(names[d]) and in_front(names[e]) and not in_front(names[new]), said())
+drag(icon(names[d]), (*icon(names[e]), 0.4), steps_each=1)
 check("one on another makes a folder", sees("Folder Folder", seconds=5), said())
-drag(icon("Folder Folder"), (width - round(8 * density), height // 2, 1.6), (width // 2, height // 2, 0.8))
+drag(icon("Folder Folder"), (width - round(8 * density), height // 2, 2.5), (width // 2, height // 2, 0.8))
 check("the folder goes to a new page", in_front("Folder Folder") and not in_front(names[new]), said())
 shot("arrange-new-page")
 shell(f"input swipe {width // 4} {height // 2} {width * 3 // 4} {height // 2} 200")
@@ -118,8 +137,10 @@ drag(icon(names[new]), (width // 2, round(60 * density), 0.6))
 check("an icon goes away at the top", not find(names[new]), said())
 check("nothing is in force yet", home()["pages"] == start["pages"], home())
 tap("Done")
+time.sleep(1)
+applied()
 wanted = [[b, {"folder": "School", "items": [c, a]}], [{"folder": "Folder", "items": [e, d]}]]
-check("then all of it is", until(lambda: home().get("pages") == wanted, 10), home())
+check("then all of it is", until(lambda: home()["pages"] == wanted, 10), home())
 shell("input keyevent HOME")
 check("the start screen shows it", until(lambda: on_top("HomeActivity") and in_front(names[b]) and not find(names[new]), 20), said())
 shot("arrange-done")
@@ -178,6 +199,7 @@ hook("reset")
 check("a reset runs", until(lambda: state().get("reset_time") != last and reset_done(), 180), state())
 check("the arrangement stays", home()["pages"] == wanted, home())
 hook("arrange")
+applied()
 check("until somebody goes back to the school's", hook("arranged") == "school", hook("arranged"))
 crash = shell("logcat -d -b crash -v brief")
 check("the app has not crashed", APP not in crash, crash[-2500:])

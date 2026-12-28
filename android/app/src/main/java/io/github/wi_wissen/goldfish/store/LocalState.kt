@@ -29,6 +29,44 @@ class LocalState(context: Context) {
         get() = prefs.getBoolean("switches_pending", false)
         set(value) = prefs.edit(commit = true) { putBoolean("switches_pending", value) }
 
+    /** Settings of Android as they are meant to be, see KeptSettings. */
+    var keptSettings: String?
+        get() = prefs.getString("kept_settings", null)
+        set(value) = prefs.edit(commit = true) { putString("kept_settings", value) }
+
+    /** The tiles of Android's quick settings before Guppy chose them, empty: Android's own choice. */
+    var tilesBefore: String?
+        get() = prefs.getString("tiles_before", null)
+        set(value) = prefs.edit(commit = true) { putString("tiles_before", value) }
+
+    /** The one page of Android's settings is open for a teacher, see OnePage. */
+    var pageOpen: Boolean
+        get() = prefs.getBoolean("page_open", false)
+        set(value) = prefs.edit(commit = true) { putBoolean("page_open", value) }
+
+    /** Set at the finish of a setup without a computer's page for this one tablet: its name stays until somebody has seen it. */
+    var nameToShow: Boolean
+        get() = prefs.getBoolean("name_to_show", false)
+        set(value) = prefs.edit(commit = true) { putBoolean("name_to_show", value) }
+
+    /** Waits for the cable, see Station. */
+    var station: Boolean
+        get() = prefs.getBoolean("station", false)
+        set(value) = prefs.edit(commit = true) { putBoolean("station", value) }
+
+    /** The boot and the `elapsedRealtime` until which a computer may ask to be let in. */
+    var stationUntil: Pair<Int, Long>?
+        get() = prefs.getInt("station_boot", -1).takeIf { it >= 0 }?.let { it to prefs.getLong("station_until", 0) }
+        set(value) = prefs.edit(commit = true) {
+            putInt("station_boot", value?.first ?: -1)
+            putLong("station_until", value?.second ?: 0)
+        }
+
+    /** The guided switches that were on once: only what is lost is worth a note on the start screen. */
+    var switchesSeen: Set<String>
+        get() = prefs.getStringSet("switches_seen", null).orEmpty()
+        set(value) = prefs.edit(commit = true) { putStringSet("switches_seen", value) }
+
     /** `Settings.Global.BOOT_COUNT` of the last completed reset. */
     var lastResetBoot: Int
         get() = prefs.getInt("last_reset_boot", -1)
@@ -58,6 +96,16 @@ class LocalState(context: Context) {
 
     private fun hash(salt: String, person: String): String =
         java.security.MessageDigest.getInstance("SHA-256").digest("$salt $person".toByteArray()).joinToString("") { "%02x".format(it) }
+
+    /** See FirstReset. */
+    var firstResetDue: Boolean
+        get() = prefs.getBoolean("first_reset_due", false)
+        set(value) = prefs.edit(commit = true) { putBoolean("first_reset_due", value) }
+
+    /** Apps an admin has installed from a file. No list names them, and a reset must not remove them. */
+    var handInstalled: Set<String>
+        get() = prefs.getStringSet("hand_installed", null).orEmpty().toSet()
+        set(value) = prefs.edit(commit = true) { putStringSet("hand_installed", value) }
 
     /** The boot and the `elapsedRealtime` at which the session began, see NewDay. */
     var sessionBegan: Pair<Int, Long>?
@@ -118,11 +166,6 @@ class LocalState(context: Context) {
     var hiddenApps: Set<String>
         get() = prefs.getStringSet("hidden_apps", null)?.toSet().orEmpty()
         set(value) = prefs.edit(commit = true) { putStringSet("hidden_apps", value) }
-
-    /** The apps that SchoolHome has paused. */
-    var pausedApps: Set<String>
-        get() = prefs.getStringSet("paused_apps", null)?.toSet().orEmpty()
-        set(value) = prefs.edit(commit = true) { putStringSet("paused_apps", value) }
 
     /** The apps that have managed settings from here. */
     var settledApps: Set<String>

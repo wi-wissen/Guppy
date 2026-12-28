@@ -49,7 +49,8 @@ class PermissionPages(
             "permission_history_title",
             "unused_apps",
             "special_app_access",
-        )
+        ) + listOf("home", "browser", "assistant", "dialer", "sms", "emergency", "call_redirection", "call_screening", "notes")
+            .map { "role_${it}_label" } // one page for each kind of default app
 
         fun of(context: Context) = PermissionPages { key -> PACKAGES.firstNotNullOfOrNull { textOf(context, it, key) } }
 

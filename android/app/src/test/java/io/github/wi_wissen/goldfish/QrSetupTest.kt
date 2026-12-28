@@ -23,14 +23,8 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.io.File
-import java.security.SecureRandom
 import java.util.Base64
 import java.util.zip.Deflater
-import javax.crypto.Cipher
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.PBEKeySpec
-import javax.crypto.spec.SecretKeySpec
 
 @RunWith(AndroidJUnit4::class)
 class QrSetupTest {
@@ -47,55 +41,62 @@ class QrSetupTest {
     private var owner = true
     private var accepted = 0
 
-    private fun flow(sealed: String) = QrSetupFlow(
-        sealed, staged,
-        SetupFinisher(staged, config, state, { SetupRights(owner, true, allFiles, true) }, { PasswordHash.create(it, 1000) }),
+    private fun flow(settings: String) = QrSetupFlow(
+        settings, staged,
+        SetupFinisher(staged, config, state, { SetupRights(owner, true, allFiles, true) }, { true }, { PasswordHash.create(it, 1000) }),
         tablet,
     ) { accepted++ }
 
-    private val website = JSONObject(File("../../shared/qr-fixtures/sealed.json").readText())
+    private val website = JSONObject(File("../../shared/qr-fixtures/codes.json").readText())
 
-    /** As the website seals it. */
-    private fun seal(files: Map<String, String>, room: String = "r204", role: String = "pupil"): String {
-        val json = JSONObject().put("room", room).put("role", role).put("files", JSONObject(files)).toString().toByteArray()
+    /** Open settings as the website makes them; sealed ones are in the test of `:config`. */
+    private fun open(files: Map<String, String> = emptyMap(), room: String? = null, number: String? = null, role: String = "pupil"): String {
+        val json = JSONObject().put("room", room).put("number", number).put("role", role).put("admin", HASH).put("files", JSONObject(files)).toString().toByteArray()
         val deflater = Deflater(9, true).apply { setInput(json); finish() }
         val packed = ByteArray(json.size + 100).let { it.copyOf(deflater.deflate(it)) }
-        val (salt, iv) = listOf(16, 12).map { ByteArray(it).also(SecureRandom()::nextBytes) }
-        val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(PBEKeySpec(CODE.replace("-", "").toCharArray(), salt, 600_000, 256)).encoded
-        val data = Cipher.getInstance("AES/GCM/NoPadding").run {
-            init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
-            updateAAD("guppy-qr-1".toByteArray())
-            doFinal(packed)
-        }
-        return "1." + listOf(salt, iv, data).joinToString(".") { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
+        return "0." + Base64.getUrlEncoder().withoutPadding().encodeToString(packed)
     }
 
-    private fun QrSetupFlow.message() = (state.value as QrState.Code).message
-
     @Test
-    fun `takes over what the website has sealed`() = runBlocking {
-        val flow = flow(website.getString("sealed"))
-        flow.enter(website.getString("code").lowercase().replace("-", " "), " 07 ")
-        assertEquals("nothing is accepted before somebody has seen the name", QrState.Name("r204-07"), flow.state.value)
-        assertEquals(0, accepted)
-        flow.confirm()
-        assertEquals(QrState.Done, flow.state.value)
-        assertEquals(1, accepted)
-        assertTrue(state.finished && state.policiesPending)
-        assertEquals("r204-07", config.settings()!!.device.name)
-        assertEquals("Schule", config.settings()!!.network!!.wifi!!.ssid)
-        assertTrue(PasswordHash.verify("example-secret", config.passwordHash()!!))
-        assertFalse("nothing staged is left", staged.hasFiles())
+    fun `takes over every code of the website`() = runBlocking {
+        val codes = website.getJSONArray("codes")
+        for (at in 0 until codes.length()) {
+            val made = codes.getJSONObject(at)
+            val name = made.getString("name")
+            val content = made.getJSONObject("content")
+            state.clear()
+            accepted = 0
+            val flow = flow(made.getString("text"))
+            flow.start()
+            if (!made.isNull("code")) {
+                assertEquals(name, QrState.Code(), flow.state.value)
+                flow.enter("00000-00000")
+                assertEquals(name, QrState.Code(wrong = true), flow.state.value)
+                flow.enter(made.getString("code").lowercase().replace("-", " "))
+            }
+            if (!content.has("number")) {
+                assertEquals(name, QrState.Place(content.optString("room")), flow.state.value)
+                assertEquals("nothing is accepted before somebody has seen the name", 0, accepted)
+                flow.place(" R204", "07 ")
+                assertEquals(name, QrState.Name("r204-07"), flow.state.value)
+                assertEquals(name, 0, accepted)
+                flow.confirm()
+            } // with both nothing is asked
+            assertEquals(name, QrState.Done, flow.state.value)
+            assertEquals(name, 1, accepted)
+            assertTrue(name, state.finished && state.policiesPending)
+            assertEquals(name, "r204-07", config.settings()!!.device.name)
+            assertEquals(name, "Schule", config.settings()!!.network!!.wifi!!.ssid)
+            assertTrue(name, PasswordHash.verify(website.getString("password"), config.passwordHash()!!))
+            assertFalse("nothing staged is left", staged.hasFiles())
+        }
     }
 
     @Test
     fun `waits for the access to all files`() = runBlocking {
         allFiles = false
-        val flow = flow(seal(mapOf("admin.json" to ADMIN_JSON)))
-        flow.enter(CODE, "07")
-        flow.returned()
-        assertEquals(QrState.Name("r204-07"), flow.state.value)
-        flow.confirm()
+        val flow = flow(open(room = "r204", number = "07"))
+        flow.start()
         assertEquals(QrState.Files("r204-07"), flow.state.value)
         flow.returned()
         assertEquals("still without it", QrState.Files("r204-07"), flow.state.value)
@@ -109,36 +110,36 @@ class QrSetupTest {
     }
 
     @Test
-    fun `takes rights only after somebody has looked at the name, and leaves the switches to the home screen`() = runBlocking {
+    fun `takes rights only after the name is settled, and shows the name afterwards`() = runBlocking {
         for (role in listOf("pupil", "teacher")) {
             asked.clear()
             state.clear()
-            val flow = flow(seal(mapOf("admin.json" to ADMIN_JSON), role = role))
-            flow.enter(CODE, "07")
+            val flow = flow(open(role = role))
+            flow.start()
+            flow.place("r204", "07")
             assertEquals(emptyList<String>(), asked)
             flow.confirm()
             assertEquals(listOf("rights"), asked)
             assertEquals(QrState.Done, flow.state.value)
-            assertTrue(role, state.finished && state.switchesPending)
+            assertTrue(role, state.finished && state.nameToShow && state.switchesPending)
         }
     }
 
     @Test
     fun `asks again after a mistake`() = runBlocking {
-        val flow = flow(seal(mapOf("admin.json" to ADMIN_JSON)))
-        flow.enter("00000-00000", "07")
-        assertEquals(QrState.Message.WRONG_CODE, flow.message())
-        for (number in listOf("0 7", "7/", "x".repeat(70))) {
-            flow.enter(CODE, number)
-            assertEquals(number, QrState.Message.WRONG_NUMBER, flow.message())
+        val flow = flow(open(room = "r204"))
+        flow.start()
+        for ((room, number) in listOf("r204" to "0 7", "r204" to "7/", "r 204" to "07", "" to "07", "r204" to "x".repeat(70))) {
+            flow.place(room, number)
+            assertEquals("what was typed stays", QrState.Place(room, number, wrong = true), flow.state.value)
         }
         assertFalse(state.finished || staged.hasFiles())
-        flow.enter(CODE, "007")
-        assertEquals("a typing error is seen", QrState.Name("r204-007"), flow.state.value)
+        flow.place("r205", "007")
+        assertEquals("a typing error is seen, and the room can be changed", QrState.Name("r205-007"), flow.state.value)
         flow.change()
-        assertEquals(QrState.Code(), flow.state.value)
+        assertEquals(QrState.Place("r205", "007"), flow.state.value)
         assertFalse(staged.hasFiles())
-        flow.enter(CODE, "07")
+        flow.place("r204", "07")
         flow.confirm()
         assertEquals(QrState.Done, flow.state.value)
         assertEquals("r204-07", config.settings()!!.device.name)
@@ -146,30 +147,27 @@ class QrSetupTest {
 
     @Test
     fun `refuses what cannot be used`() = runBlocking {
-        assertEquals(QrState.Message.UNREADABLE, flow("2.a.b.c").run { enter(CODE, "1"); message() })
-        val files = mapOf("admin.json" to ADMIN_JSON, "network.json" to """{"version": 1, "wifi": {"ssid": "S", "password": "short"}}""")
-        val flow = flow(seal(files))
-        flow.enter(CODE, "07")
-        assertEquals(QrState.Message.BAD_FILES, flow.message())
-        val problem = (flow.state.value as QrState.Code).problems.single()
-        assertTrue(problem.de, problem.de.startsWith("network.json: "))
+        assertEquals(QrState.Failed(), flow("2.a").run { start(); state.value })
+        val flow = flow(open(mapOf("network.json" to """{"version": 1, "wifi": {"ssid": "S", "password": "short"}}""")))
+        flow.start()
+        val problem = (flow.state.value as QrState.Failed).problems.single()
+        assertTrue("before anybody types a name", problem.de.startsWith("network.json: "))
         assertFalse("short" in problem.de + problem.en)
 
         owner = false
-        val notOwner = flow(seal(mapOf("admin.json" to ADMIN_JSON)))
-        notOwner.enter(CODE, "07")
-        notOwner.confirm()
-        assertEquals(QrState.Message.BAD_FILES, notOwner.message())
+        val notOwner = flow(open(room = "r204", number = "07"))
+        notOwner.start()
+        assertTrue((notOwner.state.value as QrState.Failed).problems.isNotEmpty())
         assertEquals(0, accepted)
         assertFalse(state.finished)
     }
 
     @Test
     fun `leaves nothing for the setup over USB`() = runBlocking {
-        allFiles = false
-        val flow = flow(seal(mapOf("admin.json" to ADMIN_JSON)))
-        flow.enter(CODE, "07")
-        assertTrue(ConfigFile.ADMIN in staged.files())
+        val flow = flow(open())
+        flow.start()
+        flow.place("r204", "07")
+        assertTrue(ConfigFile.DEVICE in staged.files())
         flow.useUsbInstead()
         assertEquals(QrState.Done, flow.state.value)
         assertFalse(staged.hasFiles() || state.finished)
@@ -177,6 +175,6 @@ class QrSetupTest {
     }
 
     private companion object {
-        const val CODE = "ABCDE-12345"
+        const val HASH = "pbkdf2-sha256\$600000\$AAECAwQFBgcICQoLDA0ODw\$3zN80Jumuz8qi/ny7L1HPZ7o+vgUtzil+M7Y92CyGjM"
     }
 }

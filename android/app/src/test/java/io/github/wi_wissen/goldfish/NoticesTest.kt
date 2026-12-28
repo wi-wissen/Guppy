@@ -15,7 +15,6 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -27,7 +26,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NoticesTest {
     @get:Rule val folder = TemporaryFolder()
-    private val screen = MutableStateFlow(ScreenRule())
+    private val kiosk = setOf("org.chat", "org.game", "org.unknown")
+    private val screen = MutableStateFlow(ScreenRule(kiosk = kiosk))
     private var sounds = 0
 
     private fun settings(role: String = "pupil", allowed: Boolean = true) = ConfigStore(folder.newFolder(), testBox()).apply {
@@ -47,7 +47,7 @@ class NoticesTest {
         val notices = notices()
         assertEquals(listOf(true, false, true, true), listOf("org.chat" to null, "org.game" to "msg", "org.game" to "call", "org.game" to "alarm").map { (app, kind) -> notices.mayComeForward(app, kind) })
         notices.follow(settings("teacher"))
-        assertFalse("on a teacher's tablet too", notices.mayComeForward("org.game", null))
+        assertTrue("a teacher's tablet is as Android has it", notices.mayComeForward("org.game", null))
     }
 
     @Test
@@ -69,6 +69,16 @@ class NoticesTest {
     }
 
     @Test
+    fun `outside of a kiosk Android shows it, so Guppy does not say it twice`() = runTest {
+        val notices = notices()
+        screen.value = ScreenRule()
+        notices.post(notice("a"), alert = true)
+        runCurrent()
+        assertNull(notices.card.value)
+        assertEquals(0, sounds)
+    }
+
+    @Test
     fun `an update changes it in place, and a removal removes it`() = runTest {
         val notices = notices()
         notices.post(notice("a"), alert = true)
@@ -86,8 +96,8 @@ class NoticesTest {
     @Test
     fun `nothing lies over the lock page, a shown screen or a reset, and no sound comes`() = runTest {
         val notices = notices()
-        for (rule in listOf(ScreenRule(screenLocked = true), ScreenRule(showing = true), ScreenRule(covered = true))) {
-            screen.value = ScreenRule()
+        for (rule in listOf(ScreenRule(kiosk = kiosk, screenLocked = true), ScreenRule(kiosk = kiosk, showing = true), ScreenRule(kiosk = kiosk, covered = true))) {
+            screen.value = ScreenRule(kiosk = kiosk)
             notices.post(notice("before"), alert = true)
             sounds = 0
             screen.value = rule
@@ -116,7 +126,7 @@ class NoticesTest {
     }
 
     @Test
-    fun `nothing is left for the next person, or when the school takes the app off`() = runTest {
+    fun `nothing is left for the next person, on a teacher tablet, or when the school takes the app off`() = runTest {
         val notices = notices()
         notices.post(notice("a"), alert = true)
         notices.clear()
@@ -128,7 +138,7 @@ class NoticesTest {
         runCurrent()
         assertNull(notices.card.value)
         assertEquals(emptyList<Notice>(), notices.list.value)
-        assertEquals("the same on every tablet", Notices.allowedApps(settings()), Notices.allowedApps(settings(role = "teacher")))
+        assertEquals(emptySet<String>(), Notices.allowedApps(settings(role = "teacher")))
     }
 
     @Test

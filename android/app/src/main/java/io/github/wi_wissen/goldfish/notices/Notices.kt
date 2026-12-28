@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish.notices
 
 import android.app.Notification
+import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.store.DeviceSettings
 import kotlinx.coroutines.CoroutineScope
@@ -9,7 +10,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -39,14 +39,16 @@ interface NoticeSource {
 }
 
 /**
- * Android's status bar is closed, so Android's own notifications stay unseen. Guppy shows those of the apps the
- * school allows, as a card for some seconds and in a list. Everything is only in the memory, and gone with the session.
+ * Pupils see Android's own notifications. Only in a kiosk Android shows none: there Guppy shows those of its apps, as a card
+ * for some seconds. Everything is only in the memory, and gone with the session.
  */
 class Notices(private val screen: StateFlow<ScreenRule>, private val scope: CoroutineScope, private val sound: () -> Unit) {
     private val all = MutableStateFlow<List<Notice>>(emptyList())
     private val shown = MutableStateFlow<Notice?>(null)
     private var allowed = emptySet<String>()
 
+    @Volatile
+    private var pupil = false
     private var hiding: Job? = null
 
     @Volatile
@@ -57,13 +59,14 @@ class Notices(private val screen: StateFlow<ScreenRule>, private val scope: Coro
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** The one that lies above the apps at this moment. */
-    val card: StateFlow<Notice?> = combine(shown, screen) { notice, rule -> notice?.takeIf { mayShow(rule, it) && !rule.held && !rule.covered } }
+    val card: StateFlow<Notice?> = combine(shown, screen) { notice, rule -> notice?.takeIf { rule.kiosk != null && mayShow(rule, it) && !rule.held && !rule.covered } }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
     /** Returns whether other apps count now than before. */
     @Synchronized
     fun follow(settings: DeviceSettings): Boolean {
         val next = allowedApps(settings)
+        pupil = settings.device.role == DeviceRole.PUPIL
         if (next == allowed) return false
         allowed = next
         all.value = all.value.filter { it.app in next }
@@ -75,7 +78,7 @@ class Notices(private val screen: StateFlow<ScreenRule>, private val scope: Coro
 
     /** Whether an app may put a page of its own in front with a notification, as a call and an alarm do. */
     fun mayComeForward(app: String, category: String?): Boolean =
-        isAllowed(app) || category == Notification.CATEGORY_CALL || category == Notification.CATEGORY_ALARM
+        !pupil || isAllowed(app) || category == Notification.CATEGORY_CALL || category == Notification.CATEGORY_ALARM
 
     /** What is there already when Android connects the service: into the list, without a card and a sound. */
     @Synchronized
@@ -90,7 +93,7 @@ class Notices(private val screen: StateFlow<ScreenRule>, private val scope: Coro
         if (!isAllowed(notice.app)) return
         all.value = (listOf(notice) + all.value.filter { it.key != notice.key }).take(MOST)
         val rule = screen.value
-        if (alert && mayShow(rule, notice) && !rule.held && !rule.covered) {
+        if (alert && rule.kiosk != null && mayShow(rule, notice) && !rule.held && !rule.covered) {
             shown.value = notice
             hiding?.cancel()
             hiding = scope.launch {
@@ -151,7 +154,9 @@ class Notices(private val screen: StateFlow<ScreenRule>, private val scope: Coro
         const val CARD_WITH_ACTIONS_MS = 12_000L
         private const val MOST = 50
 
-        /** On every tablet the same: Android's status bar is closed everywhere. */
-        fun allowedApps(settings: DeviceSettings): Set<String> = settings.android.apps.filter { it.notifications }.mapTo(HashSet()) { it.packageName }
+        /** Teacher tablets keep Android's status bar and its notifications. */
+        fun allowedApps(settings: DeviceSettings): Set<String> =
+            if (settings.device.role == DeviceRole.TEACHER) emptySet()
+            else settings.android.apps.filter { it.notifications }.mapTo(HashSet()) { it.packageName }
     }
 }

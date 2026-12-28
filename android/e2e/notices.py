@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The notifications of the apps a school allows: shown by Guppy, because the status bar of pupils is closed.
+"""The notifications of the apps a school allows: Android shows them itself, and only in a kiosk Guppy does.
 
     GUPPY_APK      the test build
     ANDROID_HOME   the Android SDK, for two apps that notify
@@ -80,6 +80,11 @@ def post(text, package=CHAT, more=""):
     shell(f"am broadcast -n '{package}/org.example.notes.Main$Post' --es text {text} {more}")
 
 
+def at_android(package):
+    """Android itself has a notification of this app."""
+    return package in shell(f"dumpsys notification --noredact | grep -E 'NotificationRecord.*{package}'")
+
+
 def there():
     return hook("notices")
 
@@ -142,13 +147,13 @@ if API >= 33:
 post("hidden", GAME)
 time.sleep(4)
 check("the other app is not shown", not listed("hidden") and not card("hidden"), there())
-before = place_of_card()
+check("nor by Android", not at_android(GAME), shell("dumpsys notification --noredact | grep NotificationRecord"))
 post("hello")
-check("the allowed one gets a card", until(lambda: card("hello"), 10), there())
-check("which lies above the start screen", until(lambda: lies_on_top(before), 8), "nothing has changed")
-shot("notices-card")
-check("and goes by itself", until(lambda: card("null"), 20), there())
-check("the list keeps it", listed("hello"), there())
+check("the allowed one is shown by Android", until(lambda: at_android(CHAT), 10), there())
+time.sleep(2)
+check("and not a second time by Guppy", card("null"), there())
+shot("notices-android")
+check("it is known", listed("hello"), there())
 post("low", more="--ei level 2 --ei id 2")
 check("a quiet one is in the list only", until(lambda: listed("low"), 10) and not card("low"), there())
 post("none", more="--ei level 1 --ei id 3")
@@ -171,11 +176,6 @@ check("a button works", until(lambda: "pressed Decline" in log(), 10), log())
 hook("notice")
 check("a tap opens the app", until(lambda: "opened from note" in log() and on_top(CHAT), 15), log())
 check("and the notification is gone", until(lambda: not listed("press"), 10), there())
-before = place_of_card()
-post("above")
-check("a card comes in another app too", until(lambda: card("above"), 10), there())
-check("and lies above it", until(lambda: lies_on_top(before), 8), "nothing has changed")
-shot("notices-card-above-app")
 shell("input keyevent KEYCODE_HOME")
 
 say("A page nobody asked for")
@@ -223,8 +223,12 @@ hook("kiosk_end")
 time.sleep(2)
 hook("kiosk", f"--es package {CHAT} --ei minutes 5")
 time.sleep(3)
+before = place_of_card()
 post("inside", more="--ei id 7")
-check("in a kiosk with this app it comes", until(lambda: card("inside"), 10), there())
+check("in a kiosk with this app Guppy shows a card", until(lambda: card("inside"), 10), there())
+check("which lies above everything", until(lambda: lies_on_top(before), 8), "nothing has changed")
+shot("notices-card")
+check("and goes by itself", until(lambda: card("null"), 20), there())
 hook("kiosk_end")
 
 say("The next person")

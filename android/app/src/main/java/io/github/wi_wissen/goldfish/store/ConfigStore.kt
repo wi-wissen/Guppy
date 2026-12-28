@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish.store
 
 import android.util.AtomicFile
+import io.github.wi_wissen.goldfish.apps.StandardApps
 import io.github.wi_wissen.goldfish.classroom.DeviceKey
 import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
@@ -158,7 +159,7 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
             val device = model(ConfigFile.DEVICE) as? DeviceConfig ?: return null
             DeviceSettings(
                 device = device,
-                android = (model(ConfigFile.ANDROID) as? AndroidConfig ?: AndroidConfig()).let { it.copy(home = arranged(Arranged.IN_FORCE) ?: it.home) },
+                android = StandardApps.resolve(model(ConfigFile.ANDROID) as? AndroidConfig ?: AndroidConfig()).let { it.copy(home = arranged(Arranged.IN_FORCE) ?: it.home) },
                 network = model(ConfigFile.NETWORK) as? NetworkConfig,
                 desktop = model(ConfigFile.DESKTOP) as? DesktopConfig,
                 netdrives = model(ConfigFile.NETDRIVES) as? NetdrivesConfig,

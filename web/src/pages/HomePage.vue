@@ -90,6 +90,7 @@ export default defineComponent({
         <a href="install/?demo" class="btn-tonal">{{ $t.common.demo }}</a>
         <a href="start-screen/" class="btn-tonal">{{ $t.layout.pageTitle }}</a>
       </div>
+      <p class="mt-5">{{ $t.home.guides }} <a class="link" href="docs/cable/">{{ $t.home.guideOne }}</a> · <a class="link" href="docs/many/">{{ $t.home.guideMany }}</a> · <a class="link" href="docs/">{{ $t.home.guideAll }}</a></p>
     </section>
 
     <div class="wrap-page mt-20 grid gap-4 md:grid-cols-2">
@@ -107,8 +108,7 @@ export default defineComponent({
       </section>
       <section class="rounded-3xl bg-primary-container p-6 text-on-primary-container md:col-span-2">
         <h2 class="mb-2 text-2xl">{{ $t.home.familyTitle }}</h2>
-        <p class="mb-4 max-w-3xl">{{ $t.home.familyText }}</p>
-        <a href="https://goldfish-os.de/" class="inline-flex items-center gap-2 font-semibold underline underline-offset-3">{{ $t.home.familyLink }}<AppIcon name="open_in_new" class="size-5" /></a>
+        <p class="max-w-3xl">{{ $t.home.familyText }}</p>
       </section>
     </div>
   </main>

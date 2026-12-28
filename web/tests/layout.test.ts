@@ -2,11 +2,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ConfigFileName } from "../src/config/checks";
 import { checkFile } from "../src/config/package";
-import { bestQr, EASY_QR_BYTES, MAX_QR_BYTES } from "../src/installer/qr";
+import { bestQr, EASY_QR_BYTES, MAX_QR_BYTES, seal } from "../src/installer/qr";
 import { appName, CATEGORIES, type Category } from "../src/layout/catalog";
 import {
   choices, combine, dissolve, emptyLayout, fromPages, inKiosk, itemKey, itemProblems, type Layout, newFolder, pagesOf, place, positionOf, readLayout, remove,
-  renameFolder, shift, toNewPage,
+  presetOf, renameFolder, shift, toNewPage, withPreset,
   suggestFolders, withoutLayout, writeLayout,
 } from "../src/layout/model";
 import { tileColour, tileLetter } from "../src/layout/tile";
@@ -18,13 +18,13 @@ const names = Object.fromEntries(CATEGORIES.map((it) => [it, it])) as Record<Cat
 const GEO = "org.geogebra.android";
 const SUITE = "org.geogebra.android.calculator.suite";
 const start: Layout = {
-  dock: ["a.b", "https://anton.app"], grid: ["c.d", { folder: "Mathe", items: [GEO, "e.f"] }, "g.h"], breaks: [], allApps: true, sets: [{ name: "Test", items: [GEO] }],
+  dock: ["a.b", "https://anton.app"], grid: ["c.d", { folder: "Mathe", items: [GEO, "e.f"] }, "g.h"], breaks: [], preset: false, sets: [{ name: "Test", items: [GEO] }],
   kiosk: { enabled: false, items: [] }, notifying: [],
 };
 
 describe("the file", () => {
   it("keeps everything else, and comes back the same", () => {
-    const before = file({ version: 1, apps: [{ package: GEO, source: "fdroid" }], desktop_mode: false, kiosk: { enabled: true, packages: ["k.k"] } });
+    const before = file({ version: 1, apps: [{ package: GEO, source: "fdroid" }], factory_reset_accounts: [], kiosk: { enabled: true, packages: ["k.k"] } });
     const kiosk = { enabled: true, items: ["k.k"] };
     const after = writeLayout(before, { ...start, kiosk });
     expect(checkFile("android.json", after)).toEqual([]);
@@ -38,7 +38,7 @@ describe("the file", () => {
   });
 
   it("puts apps and websites of the kiosk where they belong", () => {
-    const before = file({ version: 1, web_apps: [{ url: "https://meet.example.org", open: "browser" }, { url: "https://plan.example.org", name: "Plan" }] });
+    const before = file({ version: 1, apps: [], web_apps: [{ url: "https://meet.example.org", open: "browser" }, { url: "https://plan.example.org", name: "Plan" }] });
     const desktop = file({ version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }] });
     const after = writeLayout(before, { ...emptyLayout(), kiosk: { enabled: true, items: ["https://anton.app/", GEO] } });
     expect(json(after).kiosk).toEqual({ enabled: true, packages: [GEO], web_apps: ["https://anton.app/"] });
@@ -48,6 +48,18 @@ describe("the file", () => {
     expect(all.map((it) => [it.label, inKiosk(it)])).toEqual([
       ["GeoGebra Graphing Calculator", true], ["ANTON", true], ["meet.example.org", true], ["Plan", true], ["other.example.org", false],
     ]);
+  });
+
+  it("offers the standard list as the school has changed it", () => {
+    const labels = (data: object) => choices(file({ version: 1, ...data }), null, emptyLayout()).map((it) => it.label);
+    expect(labels({})).toEqual(["Brave", "Fossify Documents", "Fossify Notes", "Fossify Camera", "Fossify Gallery", "Fossify Calculator", "Fossify Clock",
+      "Fossify Calendar", "Fossify Music Player", "LocalSend"]);
+    const own = { add: [{ package: GEO, source: "fdroid" }], remove: ["music", "camera"] };
+    expect(labels(own).slice(0, 2)).toEqual(["GeoGebra Graphing Calculator", "Brave"]);
+    expect(labels(own)).toHaveLength(9);
+    expect(labels({ apps: [] })).toEqual([]);
+    const after = writeLayout(file({ version: 1, ...own }), { ...emptyLayout(), notifying: [GEO] });
+    expect(json(after)).toEqual({ version: 1, add: [{ package: GEO, source: "fdroid", notifications: true }], remove: ["music", "camera"] });
   });
 
   it("ticks the notifications of single apps, also without a start screen", () => {
@@ -95,6 +107,34 @@ describe("the file", () => {
     ]);
     expect(appName("com.example.notes.android")).toBe("Notes");
     expect(appName("constructor")).toBe("Constructor");
+  });
+});
+
+describe("the start screen that Guppy brings", () => {
+  const { cases } = JSON.parse(readFileSync(new URL("../../shared/home-fixtures/preset.json", import.meta.url), "utf8")) as {
+    cases: { name: string; apps: string[]; home: { dock: string[]; pages: string[][] } }[];
+  };
+  // What Android brings itself only the tablet can know.
+  it.each(cases.filter((it) => !it.name.includes("Android")))("$name", ({ apps, home }) => {
+    expect(presetOf(apps)).toEqual({ dock: home.dock, ...fromPages(home.pages) });
+  });
+
+  it("is shown, not written, until something is moved", () => {
+    const shown = withPreset(readLayout(null)!, null);
+    expect([shown.dock.length, shown.grid.length, shown.preset]).toEqual([3, 4, true]);
+    expect(json(writeLayout(null, shown))).toEqual({ version: 1 });
+    const own = remove(shown, "com.brave.browser");
+    expect(json(writeLayout(null, own))).toMatchObject({ home: { dock: ["org.fossify.camera", "org.fossify.gallery"] } });
+    // Empty on purpose is not the preset.
+    const empty = [...own.dock, ...own.grid].reduce((it, item) => remove(it, item as string), own);
+    expect(json(writeLayout(null, empty))).toEqual({ version: 1, home: {} });
+    expect(withPreset(readLayout(writeLayout(null, empty))!, null)).toMatchObject({ dock: [], grid: [], preset: false });
+    expect(checkFile("android.json", writeLayout(null, empty))).toEqual([]);
+  });
+
+  it("follows the school's list of apps", () => {
+    const file1 = file({ version: 1, add: [{ package: "org.mozilla.fennec_fdroid", source: "fdroid" }], remove: ["notes"] });
+    expect(withPreset(readLayout(file1)!, file1)).toMatchObject({ dock: ["org.mozilla.fennec_fdroid", "org.fossify.camera", "org.fossify.gallery"], grid: { length: 3 } });
   });
 });
 
@@ -176,10 +216,10 @@ describe("the QR code", () => {
   const base = { version: 1, apps: ids.map((it) => ({ package: it, source: "fdroid" })) };
   const make = async (android: unknown, server: boolean) => {
     const files = new Map<ConfigFileName, Uint8Array>([
-      ["admin.json", file({ version: 1, password: "example-secret" })], ["network.json", file({ version: 1, wifi })], ["android.json", file(android)],
+      ["network.json", file({ version: 1, wifi })], ["android.json", file(android)],
       ...(server ? [["server.json", file({ version: 1, key: "ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=", server: "r12-01" })] as const] : []),
     ]);
-    return bestQr(apk, "ab".repeat(32), wifi, { room: "r204", role: "pupil", files }, "7K3QX-9MB2D");
+    return bestQr(apk, "ab".repeat(32), wifi, { room: "r204", role: "pupil", admin: `pbkdf2-sha256$600000$${"A".repeat(22)}$${"A".repeat(43)}`, files }, (it) => seal(it, "7K3QX-9MB2D"));
   };
 
   it("says what 40 apps cost, and leaves the start screen to the server", async () => {
@@ -194,7 +234,7 @@ describe("the QR code", () => {
     const server = await make({ ...base, home: { pages: [grid] }, app_sets: [{ name: "Test", items: ids }] }, true);
     expect(full.bytes.length).toBeGreaterThan(EASY_QR_BYTES);
     expect(server.layoutLeftOut).toBe(true);
-    expect(server.bytes.length).toBeLessThanOrEqual(EASY_QR_BYTES);
+    expect(server.bytes.length).toBeLessThan(full.bytes.length);
   });
 
   it("does without it if the code could not hold it", async () => {

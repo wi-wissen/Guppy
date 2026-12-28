@@ -100,12 +100,17 @@ def skip_sign_in():
     """With a network drive a session begins with the page for the sign-in, on every tablet."""
     if not sees("Continue without signing in", "Username", seconds=60):
         return False
-    if "mInputShown=true" in shell("dumpsys input_method | grep -o 'mInputShown=[a-z]*'"):
-        shell("input keyevent BACK")  # after the PIN Android's keyboard is up, and the button is below it
+    # After the PIN Android's keyboard is up or still on its way, and the button is below it.
+    keyboard = lambda: "mInputShown=true" in shell("dumpsys input_method | grep -o 'mInputShown=[a-z]*'")
+    if until(keyboard, 5):
+        shell("input keyevent BACK")
+        until(lambda: not keyboard(), 10)
     return tap("Continue without signing in")
 
 
 check("the sign-in can be skipped", skip_sign_in(), said())
+if any("isn't responding" in word for word in said()):  # Android's own dialog lies over everything: who hangs, and why?
+    print("".join(f"      | {line[:300]}\n" for line in shell("logcat -d -v time | grep -A8 'ANR in'; logcat -b events -d -v time | grep am_anr").splitlines()[:40]), flush=True)
 check("start screen in front", until(lambda: on_top("HomeActivity"), 30))
 check("without a screen lock there is no classroom", sees("A teacher tablet needs a screen lock.") and not find("Classroom"), said())
 shot("teacher-1-no-lock")
@@ -310,10 +315,17 @@ PIN = 2580
 
 def unlock():
     """The lock of the school, which only teachers know."""
-    shell("input keyevent WAKEUP; wm dismiss-keyguard")
-    time.sleep(2)
-    shell(f"input text {PIN}; input keyevent ENTER")
-    return until(lambda: "isKeyguardShowing=true" not in shell("dumpsys window | grep -o 'isKeyguardShowing=[a-z]*'"), 20)
+    for go in range(1, 4):
+        shell("input keyevent WAKEUP; wm dismiss-keyguard")
+        time.sleep(2)
+        shell(f"input text {PIN}; input keyevent ENTER")
+        if until(lambda: "isKeyguardShowing=true" not in shell("dumpsys window | grep -o 'isKeyguardShowing=[a-z]*'"), 20):
+            return True
+        # Right after a start Android's page may not take the keys yet, as for a person who types too early.
+        print(f"note  still locked after the PIN ({go})", flush=True)
+        shell("input keyevent SLEEP")
+        time.sleep(2)
+    return False
 
 
 def use():

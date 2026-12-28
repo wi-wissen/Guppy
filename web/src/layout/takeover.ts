@@ -3,15 +3,14 @@
  * with the one in the editor, and shown as a proposal. It comes from outside, so it goes through the rules of android.json.
  */
 import { APP, checkPackageName, Checker, echo } from "../config/checks";
-import { ConfigError, type Document, type Json, parseDocument, type Problem, strip } from "../config/json";
+import { ConfigError, type Document, type Json, parseDocument, type Problem, strip, plain } from "../config/json";
 import { checkFile } from "../config/package";
 import {
-  type Choice, choices, type Entry, folderAt, fromPages, gridPage, isFolder, itemKey, keyOf, type Layout, listOf, pagesOf, pageWith, place, placedKeys,
-  plain, readLayout,
+  type Choice, choices, type Entry, folderAt, fromPages, gridPage, isFolder, itemKey, keyOf, type Layout, listOf, pagesOf, pageWith, place, placedKeys, readLayout,
 } from "./model";
 
 /** What of a layout a tablet can say: it knows neither app sets nor "Only certain apps" of the school. */
-export type Arrangement = Pick<Layout, "dock" | "grid" | "breaks" | "allApps">;
+export type Arrangement = Pick<Layout, "dock" | "grid" | "breaks" | "preset">;
 
 export interface Found {
   arrangement: Arrangement;
@@ -57,9 +56,9 @@ export function readArrangement(bytes: Uint8Array): { found: Found | null } | { 
   // The lines are those of a text nobody has seen.
   const problems = [...checkFile("android.json", own).map((it) => ({ ...it, file: NAME, line: 0 })), ...checker.problems];
   if (problems.length) return { problems };
-  const { dock, grid, breaks, allApps } = readLayout(own)!;
-  const arrangement = without({ dock, grid, breaks, allApps }, new Set([APP]));
-  return { found: arrangement.dock.length + arrangement.grid.length ? { arrangement, names, notInstalled: notInstalled as string[] } : null };
+  const { dock, grid, breaks, preset } = readLayout(own)!;
+  const arrangement = without({ dock, grid, breaks, preset }, new Set([APP]));
+  return { found: !preset ? { arrangement, names, notInstalled: notInstalled as string[] } : null };
 }
 
 /** A name that is no name is left out: it is only a hint. */
@@ -81,7 +80,7 @@ function without(arrangement: Arrangement, keys: ReadonlySet<string>): Arrangeme
     ...fromPages(pagesOf(arrangement).map((page) => page
       .map((it): Entry => (isFolder(it) ? { folder: it.folder, items: it.items.filter(stays) } : it))
       .filter((it) => isFolder(it) || stays(it)))),
-    allApps: arrangement.allApps,
+    preset: arrangement.preset,
   };
 }
 
@@ -125,7 +124,6 @@ export interface Difference {
   sorted: boolean;
   /** The pages begin somewhere else. */
   pages: boolean;
-  allApps: boolean;
 }
 
 export function difference(before: Layout, after: Layout): Difference {
@@ -151,9 +149,9 @@ export function difference(before: Layout, after: Layout): Difference {
   return {
     added: [...now].filter((key) => !old.has(key)), gone: [...old].filter((key) => !now.has(key)), moved,
     newFolders: missing(after, before), goneFolders: missing(before, after),
-    sorted: order(before) !== order(after), pages: together(before) !== together(after), allApps: before.allApps !== after.allApps,
+    sorted: order(before) !== order(after), pages: together(before) !== together(after),
   };
 }
 
 export const isSame = (it: Difference): boolean =>
-  !it.sorted && !it.pages && !it.allApps && !(it.added.length + it.gone.length + it.moved.length + it.newFolders.length + it.goneFolders.length);
+  !it.sorted && !it.pages && !(it.added.length + it.gone.length + it.moved.length + it.newFolders.length + it.goneFolders.length);

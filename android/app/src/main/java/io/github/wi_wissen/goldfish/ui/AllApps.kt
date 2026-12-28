@@ -169,7 +169,8 @@ private fun Found(open: Boolean, there: Boolean, state: StartState, all: List<Pl
     var search by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     // With a keyboard one types at once. The one on the screen would cover half of the apps, it comes with a touch.
-    val keyboard = LocalConfiguration.current.keyboard == Configuration.KEYBOARD_QWERTY
+    // Whoever arranges wants to drag.
+    val keyboard = LocalConfiguration.current.keyboard == Configuration.KEYBOARD_QWERTY && LocalArranger.current == null
     val manager = LocalFocusManager.current
     var typing by remember { mutableStateOf(false) }
     LaunchedEffect(open) {
@@ -185,7 +186,7 @@ private fun Found(open: Boolean, there: Boolean, state: StartState, all: List<Pl
         search = ""
         grid.scrollToItem(0)
     }
-    val pages = SettingsSection.entries.filter { it.isThere(state.files, state.desktop) }
+    val pages = SettingsSection.entries.filter { it.isThere(state.files) }
         .map { section -> Place(stringResource(section.title), section.icon) { actions.openSettings(section) } }
     val wanted = search.trim()
     val found = if (wanted.isEmpty()) all else (all + pages.filter { state.settings }).filter { it.tile.label.contains(wanted, ignoreCase = true) }
@@ -195,7 +196,7 @@ private fun Found(open: Boolean, there: Boolean, state: StartState, all: List<Pl
             search,
             { search = it },
             Modifier.padding(horizontal = 24.dp).widthIn(max = 480.dp).fillMaxWidth().focusRequester(focus).onFocusChanged { typing = it.isFocused },
-            placeholder = { Text(stringResource(R.string.desktop_search)) },
+            placeholder = { Text(stringResource(R.string.start_search)) },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
             singleLine = true,
             shape = CircleShape,

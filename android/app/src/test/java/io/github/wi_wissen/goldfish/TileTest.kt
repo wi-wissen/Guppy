@@ -20,7 +20,6 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.wi_wissen.goldfish.look.Backdrop
 import io.github.wi_wissen.goldfish.look.Ink
 import io.github.wi_wissen.goldfish.look.iconOutline
-import io.github.wi_wissen.goldfish.ui.DesktopScreen
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.ICON
 import io.github.wi_wissen.goldfish.ui.StartActions
@@ -48,9 +47,9 @@ class TileTest {
     private val magenta = 0xFFFF00FF.toInt()
     private val backdrop = Backdrop(Bitmap.createBitmap(64, 40, Bitmap.Config.ARGB_8888).apply { eraseColor(magenta) }.asImageBitmap(), Ink(true, 0f, 0f))
     private val everything = StartState(
-        deviceName = "r204-07", files = true, classroom = true, settings = true, teacher = true, pinned = 10,
-        apps = samples.tiles + samples.oldTiles, bookmarks = samples.pages, backdrop = backdrop, first = 2,
-    )
+        deviceName = "r204-07", files = true, classroom = true, settings = true, teacher = true,
+        apps = samples.tiles + samples.oldTiles, bookmarks = samples.pages, backdrop = backdrop,
+    ).arranged()
 
     /** Null: whatever stands in the corner. */
     private var ground: Int? = magenta
@@ -95,14 +94,8 @@ class TileTest {
 
     @Test
     fun `a kiosk`() {
-        compose.setContent { GuppyTheme { StartScreen(everything.copy(kiosk = true, settings = false, classroom = false, files = false, bookmarks = emptyList()), StartActions()) } }
+        compose.setContent { GuppyTheme { StartScreen(everything.copy(kiosk = true, home = null, settings = false, classroom = false, files = false, bookmarks = emptyList()), StartActions()) } }
         compareAll(everything.apps.size)
-    }
-
-    @Test
-    fun `the pages on the desktop`() {
-        compose.setContent { GuppyTheme { DesktopScreen(everything.copy(apps = emptyList(), files = false, classroom = false), StartActions()) } }
-        compareAll(everything.bookmarks.size)
     }
 
     /** Its places are more than fit without scrolling, so a few of each kind. */

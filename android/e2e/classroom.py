@@ -320,12 +320,6 @@ def monitor():
     if not check("a monitor is there", until(displays), shell("dumpsys display | grep DisplayInfo")):
         return
     number = max(displays(), key=int)
-    if '"allowed":true' in shell(f"am broadcast -n {APP}/.E2eDesktopReceiver --es do state"):
-        # On a busy computer it comes only after five seconds, and would then lie above the app opened below.
-        def desktop_page():
-            return any(re.search(rf"mDisplayId={number}\b", window) and "DesktopActivity" in window.splitlines()[0]
-                       for window in re.split(r"(?m)^  Window #", shell("dumpsys window windows"))[1:])
-        check("taskbar and start menu come first", until(desktop_page, 40), overlays())
     time.sleep(3)
     # Chrome's welcome and its questions lie over a darkened screen. The emulator lets a file switch them off.
     shell("echo '_ --disable-fre --no-first-run' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line;"
@@ -506,7 +500,13 @@ if HELP:
     services = shell("settings get secure enabled_accessibility_services").strip()
     shell("settings delete secure enabled_accessibility_services")
     check("switched off, the teacher is no longer offered remote control", until(lambda: "control" not in control.state.get("features", ["control"])), control.state)
-    check("and nobody can watch unnoticed", control.becomes("picture", "none") and until(lambda: not inside("recording")), control.state)
+    # Watching goes on, and Guppy itself shows the note then.
+    own_note = lambda: any(APP in it and ("APPLICATION_OVERLAY" in it or "ty=2038" in it) for it in shell("dumpsys window windows").split("Window #"))
+    check("and nobody can watch unnoticed", until(own_note, 15), control.state)
+    before = control.pictures
+    shell("input keyevent HOME; am start -n " + APP + "/.E2eFieldActivity")
+    check("the overview goes on without the service", until(lambda: control.pictures > before, 30) and control.state.get("picture") == "ok", control.state)
+    shell("input keyevent HOME")
     shell(f"settings put secure enabled_accessibility_services {services}; settings put secure accessibility_enabled 1")
     check("switched on again, it is back", until(lambda: "control" in control.state.get("features", [])), control.state)
     sys.exit(0)
@@ -699,8 +699,8 @@ check("and goes away", until(lambda: not inside("locked_page"), 30), control.sta
 
 control.send(cmd="kiosk", packages=[TEST_APP], minutes=5)
 check("kiosk", control.becomes("kiosk", [TEST_APP]) and until(lambda: inside("lock_task") == 1), control.state)
-shell(f"monkey -p {TEST_APP} -c android.intent.category.LAUNCHER 1")
-check("its app is open", until(lambda: on_top(TEST_APP)))
+# Nobody else opens it here: Chrome closes when it is started twice within a moment, and the start screen is left.
+check("its only app opens by itself", until(lambda: on_top(TEST_APP)))
 quiet = recording(False)
 again = recording(True) and control.becomes("picture", "ok")
 time.sleep(2)

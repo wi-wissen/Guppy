@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "home": {
+    "pages": [["org.example.a"]],
+    "all_apps": false
+  }
+}

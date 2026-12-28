@@ -83,7 +83,9 @@ import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
+import io.github.wi_wissen.goldfish.projector.Projector
 import io.github.wi_wissen.goldfish.apps.AppResult
+import io.github.wi_wissen.goldfish.apps.HandState
 import io.github.wi_wissen.goldfish.devicetest.TestItem
 import io.github.wi_wissen.goldfish.devicetest.TestResult
 import io.github.wi_wissen.goldfish.devicetest.TestVerdict
@@ -118,6 +120,8 @@ data class AdminState(
     val apps: List<AppRow> = emptyList(),
     /** What android.json puts on the start screen and this tablet leaves out. */
     val homeWithout: List<String> = emptyList(),
+    /** An app from a file, step by step. */
+    val byHand: HandState? = null,
     val updating: Boolean = false,
     val selfUpdate: AppResult? = null,
     val kioskEnabled: Boolean = false,
@@ -131,8 +135,9 @@ data class AdminState(
     /** Text of the rule and whether it is in force. */
     val rules: List<Pair<Int, Boolean>> = emptyList(),
     val recovery: FactoryResetProtection? = null,
-    /** Null on a teacher tablet without one: Android's settings are open there. */
+    /** Null on a teacher tablet, where Android's settings are open. */
     val settingsGaps: List<String>? = null,
+    val projector: Projector.State = Projector.State.READY,
     val usbOpen: Boolean = false,
     /** Time of the last reset and what it could not do. */
     val lastReset: Pair<String, String?>? = null,
@@ -161,6 +166,9 @@ interface AdminActions {
     suspend fun saveDevice(room: String, number: String, teacher: Boolean): String? = null
     suspend fun saveWifi(ssid: String, password: String?, hidden: Boolean): String? = null
     fun checkUpdates() = Unit
+    fun chooseApp() = Unit
+    fun installApp() = Unit
+    fun dismissApp() = Unit
     suspend fun saveKiosk(enabled: Boolean, packages: Set<String>): String? = null
     fun arrange() = Unit
     fun startKiosk(packages: Set<String>) = Unit
@@ -361,7 +369,7 @@ private fun DevicePage(state: AdminState, actions: AdminActions, messages: Snack
     var room by rememberSaveable(state.room) { mutableStateOf(state.room) }
     var number by rememberSaveable(state.number) { mutableStateOf(state.number) }
     var teacher by rememberSaveable(state.teacher) { mutableStateOf(state.teacher) }
-    MissingRights(state.missing.filter { it == MissingRight.INPUT || it == MissingRight.NOTICES }, actions)
+    if (!state.teacher) MissingRights(state.missing.filter { it == MissingRight.INPUT || it == MissingRight.NOTICES }, actions)
     Group {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             OutlinedTextField(room, { room = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.device_room)) }, singleLine = true, keyboardOptions = ExactName)
@@ -381,6 +389,15 @@ private fun DevicePage(state: AdminState, actions: AdminActions, messages: Snack
         InfoRow(stringResource(R.string.device_model), state.model)
         InfoRow(stringResource(R.string.device_android), state.androidVersion)
         InfoRow(stringResource(R.string.device_version), state.version)
+        InfoRow(
+            stringResource(R.string.device_projector),
+            stringResource(
+                when (state.projector) {
+                    Projector.State.READY -> R.string.device_projector_ready
+                    Projector.State.NO_PAGE -> R.string.device_projector_none
+                },
+            ),
+        )
         InfoRow(
             stringResource(R.string.device_updates),
             stringResource(if (state.testingChannel) R.string.channel_testing else R.string.channel_stable),
@@ -422,10 +439,12 @@ private fun WifiPage(state: AdminState, actions: AdminActions, messages: Snackba
 
 @Composable
 private fun AppsPage(state: AdminState, actions: AdminActions) {
+    state.byHand?.let { HandDialog(it, actions) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Button(actions::checkUpdates, enabled = !state.updating) {
             Text(stringResource(if (state.updating) R.string.apps_checking else R.string.apps_check))
         }
+        OutlinedButton(actions::chooseApp, enabled = !state.updating && state.byHand == null) { Text(stringResource(R.string.hand_title)) }
         OutlinedButton(actions::arrange) { Text(stringResource(R.string.arrange_title)) }
         if (state.updating) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
     }
@@ -458,6 +477,7 @@ private fun AppResult.text(): Int = when (this) {
     AppResult.INSTALLING -> R.string.app_installing
     AppResult.WRONG_SIGNER -> R.string.app_wrong_signer
     AppResult.WRONG_PACKAGE -> R.string.app_wrong_package
+    AppResult.NO_EXTRA_FILES -> R.string.app_no_extra_files
     AppResult.WRONG_PROCESSOR -> R.string.app_wrong_processor
     AppResult.DAMAGED -> R.string.app_damaged
     AppResult.OLDER -> R.string.app_older
@@ -699,7 +719,6 @@ private fun TestItem.text(): Int = when (this) {
     TestItem.WEB_VIEW -> R.string.test_web_view
     TestItem.FACTORY_RESET -> R.string.test_factory_reset
     TestItem.LOCK_PAGE -> R.string.test_lock_page
-    TestItem.DESKTOP -> R.string.test_desktop
 }
 
 @Composable

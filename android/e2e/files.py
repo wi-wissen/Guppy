@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.parse
 
@@ -46,6 +47,57 @@ def until(condition, seconds=20):
     return False
 
 
+WRITER = "org.example.writer"
+WRITER_SOURCE = """package org.example.writer;
+import android.app.Activity;
+import android.os.Bundle;
+import android.util.Log;
+import java.io.InputStream;
+import java.io.OutputStream;
+public class Main extends Activity {
+    public void onCreate(Bundle state) {
+        super.onCreate(state);
+        // All on the main thread, as many small apps do it.
+        if ("r".equals(getIntent().getStringExtra("mode"))) {
+            try (InputStream file = getContentResolver().openInputStream(getIntent().getData())) {
+                byte[] text = new byte[200];
+                Log.i("Writer", "read " + new String(text, 0, Math.max(file.read(text), 0), "UTF-8").trim());
+            } catch (Exception refused) {
+                Log.i("Writer", "refused: " + refused);
+            }
+            finish();
+            return;
+        }
+        try (OutputStream file = getContentResolver().openOutputStream(getIntent().getData(), getIntent().getStringExtra("mode"))) {
+            file.write((getIntent().getStringExtra("text") + "\\n").getBytes("UTF-8"));
+            Log.i("Writer", "saved");
+        } catch (Exception refused) {
+            Log.i("Writer", "refused: " + refused);
+        }
+        finish();
+    }
+}
+"""
+
+
+def write(path, text):
+    """With Android's own command, which comes without the name of an app."""
+    answer = shell(f"echo '{text}' | content write --uri '{document(path)}'").strip()
+    if answer:
+        print(f"note  content write: {answer[:600]}", flush=True)
+
+
+def app_writes(path, text, mode="wt"):
+    """An app as any other saves a file somebody has chosen in the file dialog. What it says about it."""
+    count = "logcat -d -v raw -s Writer:I | grep -cE '^(saved|read|refused)'"  # "logcat -c" does not always empty it
+    before = int(shell(count) or 0)
+    granted = hook("grant", f"--es package {WRITER} --es uri '{document(path)}'")
+    shell(f"am start -n {WRITER}/.Main -d '{document(path)}' --es mode {mode} --es text '{text}'")
+    if not until(lambda: int(shell(count) or 0) > before):
+        return f"nothing, {granted}"
+    return shell("logcat -d -v raw -s Writer:I | grep -E '^(saved|read|refused)' | tail -1").strip()
+
+
 def document(path):
     # The id of the drive changes with every sign-in.
     return f"content://{APP}.files/document/" + urllib.parse.quote(root + path, safe="")
@@ -56,6 +108,7 @@ big = bytes(range(256)) * 12_000                  # 3 MB, read in pieces
 (ROOT / "Aufsatz.txt").write_text("vom Laptop\n")
 (ROOT / "Physik").mkdir()
 (ROOT / "Physik" / "Bild.bin").write_bytes(big)
+(ROOT / "Physik" / "Notiz.txt").write_text("etwas Laengeres von vorher, das ganz weichen muss\n")
 (ROOT / ".goldfish.json").write_text('{"style": "dark", "wallpaper": "beach"}')
 dav.start()
 
@@ -73,7 +126,26 @@ if check("sign-in", answer == "ok", answer):
     check("the file from the laptop opens", text == "vom Laptop\n", text)
     summed = shell(f"content read --uri '{document('Physik/Bild.bin')}' | sha256sum")
     check("a large file arrives complete", hashlib.sha256(big).hexdigest() in summed, summed)
-    shell(f"echo 'vom Tablet' | content write --uri '{document('Aufsatz.txt')}'")
+    folder = tempfile.mkdtemp()
+    with open(folder + "/Main.java", "w", encoding="utf-8") as file:
+        file.write(WRITER_SOURCE)
+    apk = tablet.build_app(folder, WRITER, '<application android:label="Writer"><activity android:name=".Main" android:exported="true" /></application>', folder)
+    tablet.adb("push", apk, "/sdcard/Download/writer.apk")
+    answer = hook("install", "--es file /sdcard/Download/writer.apk")  # everybody else may not
+    check("the app that saves is there", until(lambda: f"package:{WRITER}" in shell("pm list packages").split(), 60), answer)
+    def nameless():     # also those of a run before on the same tablet
+        return shell("logcat -d -s Guppy:W").count("a caller without a name")
+    for mode in ("wt", "rwt"):
+        before = nameless()
+        said = app_writes("Physik/Notiz.txt", f"von einer App, {mode}", mode)
+        check(f"an app saves into the drive ({mode})", said == "saved" and until(lambda: (ROOT / "Physik/Notiz.txt").read_text() == f"von einer App, {mode}\n"),
+              (said, hook("unsaved"), (ROOT / "Physik/Notiz.txt").read_text()))
+        named = said == "saved" and nameless() == before
+        check("and Android names it, unlike the command of the shell below", named)
+    said = app_writes("Physik/Notiz.txt", "", "r")
+    check("and opens it again", said == "read von einer App, rwt", said)
+    shell("rm /sdcard/Download/writer.apk; input keyevent HOME")
+    write("Aufsatz.txt", "vom Tablet")
     check("the change is on the drive", until(lambda: (ROOT / "Aufsatz.txt").read_text() == "vom Tablet\n"), (ROOT / "Aufsatz.txt").read_text())
     check("appearance of the person", hook("look") == "DARK beach", hook("look"))
     until(lambda: "beach" in hook("theme"))
@@ -198,9 +270,6 @@ if check("sign-in", answer == "ok", answer):
     essay = ROOT / "Aufsatz.txt"
     root = (re.search(r"document_id=([^,\s]*)", shell(ROADS)) or [None, "0:"])[1]
 
-    def write(text):
-        shell(f"echo '{text}' | content write --uri '{document('Aufsatz.txt')}'")
-
     def says(*words):
         return tablet.sees(*words, seconds=30)
 
@@ -209,7 +278,7 @@ if check("sign-in", answer == "ok", answer):
 
     shell("input keyevent HOME")
     dav.away = True
-    write("im Funkloch")
+    write("Aufsatz.txt", "im Funkloch")
     check("a file the drive did not take is known", unsaved("0 [Aufsatz.txt] UNREACHABLE lost=false"), hook("unsaved"))
     text = shell(f"content read --uri '{document('Aufsatz.txt')}'")
     check("and is not lost", text == "im Funkloch\n" and essay.read_text() == "vom Tablet\n", text)
@@ -223,7 +292,7 @@ if check("sign-in", answer == "ok", answer):
     check("sent again to a slow drive", unsaved("1 [] null lost=false", 5), hook("unsaved"))
     check("and stored", unsaved("0 [] null lost=false") and essay.read_text() == "im Funkloch\n", essay.read_text())
     dav.slow, dav.away = 0, True
-    write("diesmal von selbst")  # longer than the text before: "content write" does not shorten a file
+    write("Aufsatz.txt", "diesmal von selbst")  # longer than the text before: "content write" does not shorten a file
     check("away once more", unsaved("0 [Aufsatz.txt] UNREACHABLE lost=false"), hook("unsaved"))
     time.sleep(20)  # several tries
     check("the sign stays while the tablet tries again", hook("unsaved") == "0 [Aufsatz.txt] UNREACHABLE lost=false", hook("unsaved"))
@@ -247,7 +316,7 @@ if check("sign-in", answer == "ok", answer):
         until(tablet.reset_done, 120)
         return time.monotonic() - start, covered
 
-    write("kurz vor dem Reset")
+    write("Aufsatz.txt", "kurz vor dem Reset")
     took, covered = reset()
     check("a reset waits for a slow drive", essay.read_text() == "kurz vor dem Reset\n" and hook("unsaved") == "0 [] null lost=false",
           f"{took:.0f} s {essay.read_text()} {hook('unsaved')}")
@@ -256,7 +325,7 @@ if check("sign-in", answer == "ok", answer):
     answer = hook("sign_in", f"--es user {USER} --es password {PASSWORD}")
     root = (re.search(r"document_id=([^,\s]*)", shell(ROADS)) or [None, "0:"])[1]
     dav.slow = 90
-    write("zu lange")
+    write("Aufsatz.txt", "zu lange")
     took, covered = reset()
     check("but not for ever", answer == "ok" and 30 <= took < 75, f"{answer} {took:.0f} s")
     check("the next one is told, without a name", hook("unsaved") == "0 [] null lost=true", hook("unsaved"))
@@ -273,12 +342,11 @@ if check("sign-in", answer == "ok", answer):
     answer = hook("sign_in", f"--es user {USER} --es password {PASSWORD}")
     root = (re.search(r"document_id=([^,\s]*)", shell(ROADS)) or [None, "0:"])[1]
     dav.away = True
-    write("beim Absturz unterwegs")
+    write("Aufsatz.txt", "beim Absturz unterwegs")
     unsaved("0 [Aufsatz.txt] UNREACHABLE lost=false")
     other = "com.android.chrome"
     hook("kiosk", f"--es package {other} --ei minutes 10")
     kept = until(lambda: tablet.state().get("lock_task") == 1, 20)
-    shell(f"monkey -p {other} -c android.intent.category.LAUNCHER 1")
     check("signed in, a file on its way, an app in a kiosk", answer == "ok" and kept and until(lambda: tablet.on_top(other), 20), (answer, kept))
     old = shell(f"pidof {APP}").split()[:1]
     # On the tablet itself: the app closes USB debugging when it starts, and adb is gone for some seconds.

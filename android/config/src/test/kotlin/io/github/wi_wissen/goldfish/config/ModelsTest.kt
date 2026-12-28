@@ -81,7 +81,6 @@ class ModelsTest {
         assertEquals(listOf("com.android.chrome", "https://anton.app/"), home.dock)
         assertEquals(HomeEntry.Item("https://lernsax.example.org/start?school=1"), home.entries[1])
         assertEquals(HomeEntry.Folder("Mathe", listOf("org.geogebra.android", "https://mathe.example.org", "de.rwth_aachen.phyphox")), home.entries[2])
-        assertEquals(true, home.allApps)
         assertEquals(
             listOf(
                 "com.android.chrome", "https://anton.app/", "org.localsend.localsend_app", "https://lernsax.example.org/start?school=1",
@@ -98,7 +97,7 @@ class ModelsTest {
         )
         assertEquals(listOf("Klassenarbeit", "Lesezeit", "Nur Übungsseiten"), config.appSets.map { it.name })
         assertEquals("websites alone are a list too", listOf("https://anton.app/", "https://mathe.example.org"), config.appSets.last().items)
-        assertEquals(false, valid<AndroidConfig>("android-home-only.json").home?.allApps)
+        assertEquals(listOf("org.kiwix.kiwixmobile"), valid<AndroidConfig>("android-home-only.json").home?.items)
         assertEquals(HomeLayout(), valid<AndroidConfig>("android-home-empty.json").home)
         assertEquals(null, AndroidConfig().home)
     }
@@ -135,9 +134,8 @@ class ModelsTest {
         )
         assertEquals(Kiosk(true, listOf("org.example.app", "com.android.chrome")), config.kiosk)
         assertEquals(listOf("100000000000000000001"), config.factoryResetAccounts)
-        assertFalse(config.desktopMode)
+        assertTrue(config.themedIcons)
         assertEquals(AndroidConfig(), valid<AndroidConfig>("android-defaults.json"))
-        assertTrue(AndroidConfig().desktopMode)
     }
 
     /** The example with Brave: what the app hands to Android. */

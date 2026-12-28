@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit
 class NightlyLookTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val device = FakeDevice()
-    private val graph = AppGraph(app, device, testBox())
+    private val graph = AppGraph(app, device, testBox(), classroomPort = 0)
     private val scheduler = app.getSystemService(JobScheduler::class.java)
     private var now = TimeUnit.DAYS.toMillis(20_000)
     private val look = NightlyLook(app, graph.state) { now }

@@ -67,11 +67,14 @@ class SetupFinisher(
     private val config: ConfigStore,
     private val state: LocalState,
     private val rights: () -> SetupRights,
+    /** The tablet shows its name afterwards. */
+    private val showsName: () -> Boolean = { false },
     private val hash: (String) -> String = PasswordHash::create,
 ) {
+    /** [adminHash]: of a QR setup, which brings no password and no admin.json. */
     @Synchronized
-    fun finish(): FinishOutcome = attempt {
-        check(rightProblems(rights()), staged.files(), staged.wallpaper())
+    fun finish(adminHash: String? = null): FinishOutcome = attempt {
+        check(rightProblems(rights()), staged.files(), staged.wallpaper(), adminHash)
     }
 
     private fun attempt(work: () -> FinishOutcome): FinishOutcome {
@@ -92,9 +95,9 @@ class SetupFinisher(
         }
     }
 
-    private fun check(missing: List<FinishProblem>, files: Map<ConfigFile, ByteArray>, wallpaper: Wallpaper?): FinishOutcome {
+    private fun check(missing: List<FinishProblem>, files: Map<ConfigFile, ByteArray>, wallpaper: Wallpaper?, adminHash: String?): FinishOutcome {
         val problems = missing.toMutableList()
-        val accepted = when (val result = GoldfishConfig.parsePackage(files, wallpaper)) {
+        val accepted = when (val result = GoldfishConfig.parsePackage(files, wallpaper, adminHash)) {
             is ConfigResult.Ok -> result.value
             is ConfigResult.Invalid -> {
                 problems += result.problems.map {
@@ -104,19 +107,21 @@ class SetupFinisher(
                 null
             }
         }
-        val password = accepted?.admin as? AdminConfig.PlainPassword
-        if (accepted != null && password == null) {
+        // The hash of a file is never taken: over USB the password itself has to come.
+        val stored = adminHash ?: (accepted?.admin as? AdminConfig.PlainPassword)?.let { hash(it.password) }
+        if (accepted != null && stored == null) {
             problems += SetupStore.hashProblem().let { FinishProblem("invalid_file", it.file, it.line, it.en, it.de) }
         }
-        if (problems.isNotEmpty() || accepted == null || password == null) return FinishOutcome.Refused(problems)
+        if (problems.isNotEmpty() || accepted == null || stored == null) return FinishOutcome.Refused(problems)
 
         // A picture that desktop.json does not name is not used.
         val picture = staged.wallpaperFile.takeIf { wallpaper != null && accepted.desktop?.wallpaper != null }
-        config.replace(files - ConfigFile.ADMIN, picture, hash(password.password))
+        config.replace(files - ConfigFile.ADMIN, picture, stored)
         state.lastResetBoot = -1
         state.resetAttempts = null
         state.policiesPending = true
-        state.switchesPending = true
+        state.switchesPending = GuidedSwitches.REQUIRED
+        state.nameToShow = showsName()
         state.finished = true
         staged.clear()
         return FinishOutcome.Accepted

@@ -5,12 +5,13 @@ are tidy again. It reads the same configuration files as [Goldfish OS](https://g
 being built to work together in one classroom.
 
 > **Status: preview.** Tested on simulated tablets and emulators only, not yet on a real one. There is no
-> release. [docs/STATUS.md](docs/STATUS.md) says where the project stands.
+> release: the website offers a preview app, for tests only. Before the first real use the maintainer's permanent signing key
+> has to come, and tablets with a preview are reset then ([docs/RELEASING.md](docs/RELEASING.md#the-preview-app)). [docs/STATUS.md](docs/STATUS.md) says where the project stands.
 
 - **Forgets everything.** One shared guest account; downloads, photos, browser history and app data are gone
   after a restart.
 - **Works alone.** Rules, apps and Wi-Fi are on the tablet. A school server is never required.
-- **Set up in the browser.** Plug in the USB cable, choose the files, click once. Chrome or Edge is enough.
+- **Set up in the browser.** Plug in the USB cable, enter room and number, click once. Chrome or Edge is enough.
 
 ## Requirements
 
@@ -21,13 +22,18 @@ Edge (or an Android device with Chrome), and a USB cable that carries data.
 
 1. Reset the tablet and finish the assistant without a Google account.
 2. Turn on USB debugging and connect the tablet.
-3. Open the [web installer](https://guppy.wi7.net/install/), choose the configuration files, enter room and number, click "Set up".
+3. Open the [web installer](https://guppy.wi7.net/install/), enter an admin password, room and number, and the Wi-Fi if you like, click "Set up".
 
-The files are those of Goldfish OS (`device.json`, `admin.json`, `network.json`, `classroom.json`,
-`netdrives.json`, `desktop.json`, `server.json`), made with its
-[configuration editor](https://goldfish-os.de/config/), plus `android.json` for apps, kiosk, websites and reset
-protection ([rules](android/config/API.md#androidjson), [example with Brave](web/public/android.json)). They stay in the browser tab and leave it only
-through the cable. The installer has a [demo](https://guppy.wi7.net/install/?demo) that needs no tablet.
+Everything else has a standard and can be changed on the same page: apps, bookmarks and appearance, start screen, network
+drives, the classroom's key and the school server. What you enter stays in the browser tab and leaves it only through the cable.
+The classroom is on from the start:
+the page makes the school's key, and before the first tablet it asks to save the settings as one file, because every tablet needs the same key.
+The next time that file is loaded at the top. The files in it are those of Goldfish OS (`admin.json`, `network.json`, `classroom.json`,
+`netdrives.json`, `desktop.json`, `server.json`), plus `android.json` for the tablets ([rules](android/config/API.md#androidjson)); files of
+a Goldfish stick can be loaded as well. The installer has a [demo](https://guppy.wi7.net/install/?demo) that needs no tablet.
+
+The [documentation](https://guppy.wi7.net/docs/) explains every step and setting with pictures, in German and English. Most topics can be edited
+on their page, each file on its own. Its texts lie in `web/src/docs`.
 
 ["Arrange the start screen"](https://guppy.wi7.net/start-screen/) on the same site sorts apps and bookmarks into dock, pages and folders, by dragging or by
 keyboard, and makes the app sets for lessons. The result is an `android.json` for the cable, the QR code or the school
@@ -36,7 +42,7 @@ bytes with a school server, 2900 without), the page leaves it out and says so.
 
 ## What closing the quick settings costs
 
-On every tablet Android's quick settings and notifications are closed, otherwise a pupil could switch the Wi-Fi
+On pupil tablets Android's quick settings and notifications are closed, otherwise a pupil could switch the Wi-Fi
 off. Sound, brightness and rotation are in Guppy's own settings instead. Seen on emulators with Android 11 and 16:
 
 - No notifications: LocalSend is only noticed while it is open. After a download Brave and
@@ -63,7 +69,7 @@ such as in Firefox, cannot be seen by Guppy: schools with a proxy should block t
 
 ## Notifications
 
-Android's status bar is closed, so Guppy shows notifications itself: only those of the apps with
+The status bar of pupil tablets is closed, so Guppy shows notifications itself: only those of the apps with
 `"notifications": true` in `android.json`, as a card at the top with a short sound. LocalSend receives only while it is
 open, and says nothing about a waiting request ([why](docs/LOCALSEND.md)).
 

@@ -20,7 +20,7 @@ import org.junit.Test
 
 class TeacherKioskTest {
     private val android = AndroidConfig(
-        home = HomeLayout(dock = listOf("com.android.chrome"), grid = listOf(HomeEntry.Folder("Mathe", listOf("org.geogebra", "https://anton.app")))),
+        home = HomeLayout(dock = listOf("com.android.chrome"), pages = listOf(listOf(HomeEntry.Folder("Mathe", listOf("org.geogebra", "https://anton.app"))))),
         appSets = listOf(AppSet("Klassen\u200Barbeit", listOf("org.geogebra", "https://anton.app")), AppSet("Nur ANTON", listOf("https://anton.app"))),
         webApps = listOf(WebApp("https://lernsax.example/", null, emptyList(), OpenIn.BROWSER)),
     )

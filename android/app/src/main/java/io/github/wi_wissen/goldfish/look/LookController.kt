@@ -38,7 +38,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * "Darstellung": light or dark, colour and wallpaper. The choice of a signed-in person lies on their own drive, that of a
- * guest on the tablet until the next reset.
+ * guest on the tablet until the next reset, that of a teacher tablet on the tablet for good.
  */
 class LookController(private val context: Context, private val graph: AppGraph) {
     val pictures = Pictures(context)
@@ -89,7 +89,8 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         val personal = graph.files.look.value
         if (personal == null) trouble.value = null
         val now = personal ?: kept
-        var look = Look.of(now, graph.config.settings()?.desktop?.appearance, schoolPicture()).asAndroid()
+        val school = graph.config.settings()
+        var look = Look.of(now, school?.desktop?.appearance, schoolPicture(), school?.android?.themedIcons == true).asAndroid()
         if (look.color == LookColor.Picture) {
             val seed = pictures.knownSeed(look.picture)
             if (seed == null) graph.scope.launch { if (pictures.seed(look.picture) != null) refresh() }
@@ -113,6 +114,7 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         val appearance = graph.config.settings()?.desktop?.appearance
         val look = Look.of(Choice(), appearance, schoolPicture()).asAndroid()
         val shown = Shown(look, look.style == Style.DARK)
+        followNight(shown.dark) // a pupil may have switched it in Android's bar, and for Guppy nothing has changed then
         graph.state.systemWallpaper = shown.stamp
         hang(shown, newPicture = true)
     }

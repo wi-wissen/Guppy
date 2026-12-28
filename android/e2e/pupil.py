@@ -15,8 +15,8 @@ import tempfile
 import threading
 import time
 
-from tablet import (APP, Picture, Teacher, adb, boot_count, check, close, end, find, hook, on_top, reconnect, reset_done, say, school_key, set_up,
-                    shell, shot, state, until)
+from tablet import (APP, OUT, Picture, Teacher, adb, boot_count, build_app, check, close, end, find, hook, nodes, on_top, reconnect, reset_done, said, say,
+                    school_key, sees, set_up, shell, shot, state, tap, until)
 
 CHROME = "com.android.chrome"
 SECRET = "geheime-seite"
@@ -42,6 +42,23 @@ class Web(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, *_):
         pass
+
+
+ASKING = "org.example.asking"
+
+
+def asking_app():
+    """An app that asks for the camera as soon as it opens."""
+    folder = tempfile.mkdtemp()
+    os.makedirs(f"{folder}/src")
+    with open(f"{folder}/src/Main.java", "w", encoding="utf-8") as f:
+        f.write(f"""package {ASKING};
+            public class Main extends android.app.Activity {{
+                protected void onCreate(android.os.Bundle b) {{ super.onCreate(b); if (b == null) requestPermissions(new String[] {{"android.permission.CAMERA"}}, 1); }}
+            }}""")
+    return build_app(folder, ASKING, '<uses-permission android:name="android.permission.CAMERA" /><application android:label="Asking"><activity android:name=".Main" '
+                     'android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" />'
+                     "</intent-filter></activity></application>", f"{folder}/src")
 
 
 def connect():
@@ -133,6 +150,10 @@ def files_app():
     return next((name for name in ("com.google.android.documentsui", "com.android.documentsui") if name in shell("pm list packages documentsui")), None)
 
 
+adb("wait-for-device")
+until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
+installed = adb("install", "-r", asking_app())
+check("an app that asks for the camera", "Success" in installed, installed)
 set_up(FILES, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180), state())
 check("every step of it worked", state().get("reset_failures") == [], state().get("reset_failures"))
@@ -221,6 +242,27 @@ say("Signs")
 teacher = connect()
 if not check("the teacher is connected", teacher.state):
     end()
+
+def raises_from_card(sign):
+    """On the start screen, whether somebody watches or not."""
+    tap("Raise a sign")
+    tap(sign)
+
+
+shell("input keyevent HOME")
+check("the card offers a sign, although nobody watches", sees("Raise a sign") and teacher.state.get("picture") in (None, "", "none"), (said(), teacher.state))
+shot("pupil-1-card")
+raises_from_card("Question")
+check("raised from the card: the teacher sees it", teacher.becomes("sign", "question"), teacher.state)
+check("the card shows it", sees("Take back: Question"), said())
+shot("pupil-1-card-raised")
+tap("Take back: Question")
+check("a touch takes it back", teacher.becomes("sign", ""), teacher.state)
+raises_from_card("Done")
+check("another one", teacher.becomes("sign", "done"), teacher.state)
+teacher.send(cmd="clear-sign")
+check("the teacher takes it away", teacher.becomes("sign", ""), teacher.state)
+check("and the card offers it again", sees("Raise a sign"), said())
 # Five seconds after an app was emptied, Android 11 ends the process its helpers come from. If Chrome starts one in that
 # moment, Android stumbles (ProcessList.createAppZygoteForProcessIfNeeded, NullPointerException) and closes Chrome.
 time.sleep(max(0, 8 - (time.monotonic() - emptied)))
@@ -230,6 +272,7 @@ teacher.send(cmd="pictures", on=True)
 check("the pupil is watched", teacher.becomes("picture", "ok", 40), teacher.state)
 time.sleep(2)
 check("and stays in the app", on_top(CHROME), shell("dumpsys activity activities | grep ResumedActivity"))
+check("no strip at the upper edge of it", "Guppy top" not in shell("dumpsys window windows"))
 shell("input keyevent HOME")
 time.sleep(2)
 screen = Picture()
@@ -238,9 +281,11 @@ shot("pupil-1-note")
 
 
 def overlays():
-    """The windows of the app above everything: left, top, right, bottom."""
+    """The windows of the app above everything: left, top, right, bottom. Not the strip that takes touches at the upper edge."""
     found = []
     for block in shell("dumpsys window windows").split("Window #")[1:]:
+        if "Guppy top" in block.splitlines()[0]:
+            continue
         if "ty=ACCESSIBILITY_OVERLAY" in block or "ty=2032" in block:
             frame = re.search(r"\bm?[fF]rame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", block)
             if frame:
@@ -388,6 +433,193 @@ check("nothing asks the pupil", on_top("HomeActivity"), shell("dumpsys activity 
 shell(f"cmd appops set {APP} PROJECT_MEDIA allow")
 shell("input keyevent BACK; input keyevent HOME")
 
+say("Watched without the accessibility service")
+
+
+def helped():
+    """Is the service there, or the window it draws the note in?"""
+    return APP in shell("dumpsys accessibility | grep -A3 -i 'bound services'") or "ty=ACCESSIBILITY_OVERLAY" in shell("dumpsys window windows")
+
+
+def note_shown():
+    return any("ty=APPLICATION_OVERLAY" in block and APP in block for block in shell("dumpsys window windows").split("Window #")[1:])
+
+
+def watch(when):
+    """The teacher looks at the overview, and the pupil can see that."""
+    teacher.send(cmd="pictures", on=True)
+    check(f"{when}: a picture comes", teacher.becomes("picture", "ok", 40), teacher.state)
+    check(f"{when}: the note is there without the service", until(note_shown, 10) and not helped(), shell("dumpsys window windows | grep -E 'Window #|ty='"))
+
+
+def picture(name):
+    """The newest picture, once no other follows."""
+    for _ in range(8):
+        seen = teacher.pictures
+        time.sleep(4)
+        if seen == teacher.pictures:
+            break
+    with open(os.path.join(OUT, f"pupil-{name}.webp"), "wb") as f:
+        f.write(teacher.picture)
+    return teacher.picture
+
+
+say("Android's own quick settings")
+API = int(shell("getprop ro.build.version.sdk"))
+radio = lambda name: shell(f"settings get global {name}_on").strip() != "0"
+shell("svc wifi disable")
+if API >= 33:  # a rule for device owners forbids it
+    time.sleep(3)
+    check("the Wi-Fi cannot be switched off", radio("wifi"))
+else:
+    check("Wi-Fi that was switched off comes back", until(lambda: not radio("wifi"), 10) and until(lambda: radio("wifi"), 20), shell("settings get global wifi_on"))
+shell("svc bluetooth enable")
+if until(lambda: radio("bluetooth"), 20):
+    time.sleep(3)
+    shell("svc bluetooth disable")
+    check("Bluetooth too", until(lambda: not radio("bluetooth"), 10) and until(lambda: radio("bluetooth"), 20), shell("logcat -d -s Guppy:* | tail -5"))
+else:
+    print("note  no Bluetooth on this emulator")
+tiles = lambda: shell("settings get secure sysui_qs_tiles").strip()
+if API < 35:
+    check("only the tiles that change nothing for the next one", tiles() == "rotation,dnd,flashlight,dark,night", tiles())
+    shell("settings put secure sysui_qs_tiles wifi,bt,rotation")
+    check("a pupil's own list does not last", until(lambda: tiles() == "rotation,dnd,flashlight,dark,night", 10), tiles())
+
+
+def icons():
+    """The notifications of Guppy for what is blocked."""
+    return sorted(set(re.findall(r"NotificationRecord\([^\n]*?" + APP.replace(".", r"\.") + r"[^\n]*?\bid=(2[0-2])\b", shell("dumpsys notification --noredact"))))
+
+
+for block in ("localsend", "media", "webfilter"):
+    teacher.send(cmd=block, on=True)
+until(lambda: teacher.state.get("media") and teacher.state.get("webfilter"), 20)
+check("blocks are icons in Android's bar", until(lambda: len(icons()) == 2, 10), icons())
+shell("cmd statusbar expand-notifications")
+time.sleep(2)
+shot("pupil-5-blocks-in-the-shade")
+shell("cmd statusbar collapse")
+for block in ("localsend", "media", "webfilter"):
+    teacher.send(cmd=block, on=False)
+check("and go with them", until(lambda: icons() == [], 20), icons())
+
+say("What a pupil has changed is gone after a reset")
+LEFT = {"system screen_off_timeout": "1800000", "system font_scale": "1.3", "secure ui_night_mode": "2", "secure accessibility_display_inversion_enabled": "1", "secure high_text_contrast_enabled": "1"}
+values = lambda: {name: shell(f"settings get {name}").strip() for name in LEFT}
+zen = lambda: shell("settings get global zen_mode").strip()
+meant = values()
+for name, value in LEFT.items():
+    if name != "secure ui_night_mode":
+        shell(f"settings put {name} {value}")
+shell("cmd uimode night yes; cmd notification set_dnd on")
+keyboards = lambda: sorted(shell("ime list -s").split())
+voices = keyboards()
+if len(voices) > 1:
+    shell(f"ime disable {voices[-1]}")
+    check("a keyboard or the voice typing is off", keyboards() == voices[:-1], (voices, keyboards()))
+else:
+    print("note  only one keyboard on this emulator", voices)
+time.sleep(3)
+changed = values()
+check("they are changed", sum(changed[name] != meant[name] for name in LEFT) >= 4 and zen() != "0", (meant, changed, zen()))
+last = state().get("reset_time")
+hook("reset")
+check("the reset ran", until(lambda: state().get("reset_time") != last and reset_done(), 180), state())
+time.sleep(3)
+# What Android writes for the same thing: a switch that is off, the usual size, the light theme.
+SAME = ({"null", "0"}, {"null", "1.0"}, {"null", "1"})
+same = lambda name, a, b: a == b or {a, b} <= SAME[1 if name.endswith("font_scale") else 2 if name.endswith("night_mode") else 0]
+wrong = {name: (meant[name], now) for name, now in values().items() if not same(name, now, meant[name])}
+check("all of it is as before", not wrong, wrong)
+check("the keyboards too", keyboards() == voices, (voices, keyboards()))
+check("do not disturb has ended", until(lambda: zen() == "0", 10), zen())
+
+teacher.close()
+shell(f"pm revoke {APP} android.permission.WRITE_SECURE_SETTINGS")  # otherwise Guppy switches the service on again
+shell("settings delete secure enabled_accessibility_services; settings put secure accessibility_enabled 0")
+time.sleep(5)
+shell("input keyevent HOME")
+teacher = connect()
+check("the service is off", until(lambda: not helped(), 20), shell("dumpsys accessibility | head -40"))
+watch("the start screen")
+shell(f"am start -n {CHROME}/com.google.android.apps.chrome.Main")
+check("the pupil stays in an app", until(lambda: on_top(CHROME)) and note_shown())
+shot("pupil-5a-note-without-service")
+in_app = picture("5a-app")
+shell(f"pm revoke {ASKING} android.permission.CAMERA; pm clear-permission-flags {ASKING} android.permission.CAMERA user-set user-fixed; am start -n {ASKING}/.Main")
+check("Android asks a question", until(lambda: on_top("GrantPermissionsActivity"), 20), shell("dumpsys activity activities | grep -m1 ResumedActivity"))
+shot("pupil-5b-question")
+paused = picture("5b-paused")
+check("and the question stays", on_top("GrantPermissionsActivity"), shell("dumpsys activity activities | grep -m1 ResumedActivity"))
+shell("am force-stop com.google.android.permissioncontroller; input keyevent HOME")
+until(lambda: on_top("HomeActivity"))
+home = picture("5c-home")
+check("three different pictures", len({in_app, paused, home}) == 3 and all((in_app, paused, home)), [len(it) for it in (in_app, paused, home)])
+shell(f"am force-stop {ASKING}; am start -n {ASKING}/.Main")
+until(lambda: on_top("GrantPermissionsActivity"), 20)
+check("while Android hides the note there is the same sentence every time", picture("5d-paused") == paused, len(teacher.picture))
+shell("am force-stop com.google.android.permissioncontroller; input keyevent HOME")
+before = teacher.pictures
+shell(f"am stopservice {APP}/.capture.CaptureService")  # what "Stop sharing" of newer versions does
+check("a recording that was stopped starts again", until(lambda: teacher.pictures > before + 1 and "CaptureService" in shell(f"dumpsys activity services {APP}"), 30), teacher.pictures - before)
+again = picture("5e-again")
+check("and shows the tablet", again not in (paused, b""), len(again))
+
+
+
+def in_settings():
+    return bool(re.search(r"com\.android\.settings/(?!.*ActionDisabledByAdmin)|DefaultApp|[Ss]afety[Cc]enter", next((it for it in shell("dumpsys activity activities").splitlines() if "ResumedActivity" in it), "")))
+
+
+def led_away(name, open_page, times=20):
+    """How long a page of the settings can be in front. Counted is every one that is still there after two seconds."""
+    stayed, came = 0, 0
+    for _ in range(times):
+        shell("logcat -b events -c")
+        open_page()
+        time.sleep(2)
+        stayed += in_settings()
+        came += bool(re.search(r"wm_(set_resumed|on_resume_called|resume)[^\n]*(settings|DefaultApp|[Ss]afety)", shell("logcat -b events -d")))
+        shell("cmd statusbar collapse; input keyevent HOME")
+        time.sleep(.5)
+    check(f"{name}: gone every time", came and not stayed, f"{came} of {times} came, {stayed} stayed")
+
+
+if API >= 35:
+    say("Android's settings without the accessibility service")
+    for name, action in (("the settings", "android.settings.SETTINGS"), ("the page of an app", f"android.settings.APPLICATION_DETAILS_SETTINGS -d package:{ASKING}"), ("the theme", "android.settings.DARK_THEME_SETTINGS"),
+                         ("the start screen", "android.settings.HOME_SETTINGS"), ("the default apps", "android.settings.MANAGE_DEFAULT_APPS_SETTINGS"), ("privacy", "android.settings.PRIVACY_SETTINGS")):
+        led_away(name, lambda action=action: shell(f"am start -a {action}"))
+    shell("cmd statusbar expand-settings")
+    time.sleep(3)
+    spots = {it: find(it) for it in ("Internet", "Bluetooth", "Airplane mode", "Auto-rotate screen")}
+    shell("cmd statusbar collapse")
+    for name, spot in spots.items():
+        if check(f"a tile: {name}", spot, "not found"):
+            led_away(f"{name}, held", lambda spot=spot: shell(f"cmd statusbar expand-settings; sleep 1.2; input swipe {spot.x} {spot.y} {spot.x} {spot.y} 900"), 8)
+    # The buttons are only there below a notification, and every version calls them something else.
+    shell("cmd notification post -t E2E e2e Words")
+    shell("cmd statusbar expand-notifications")
+    time.sleep(3)
+    leads = re.compile(r"(?i)^manage|^history$|notification (settings|history)")
+    manage = next((it for it in nodes() if any(leads.search(word) for word in it.words)), None)
+    there = said()
+    shot("pupil-5d-shade")
+    shell("cmd statusbar collapse")
+    if check("\"Manage\" in the shade", manage, there):
+        print("note  it is called", manage.words)
+        led_away("Manage", lambda: shell(f"cmd statusbar expand-notifications; sleep 1.2; input tap {manage.x} {manage.y}"), 8)
+    hook("admin")
+    shell("am start -a android.settings.SETTINGS")
+    time.sleep(5)
+    check("for an admin they stay open", in_settings(), shell("dumpsys activity activities | grep -m1 ResumedActivity"))
+    shell("input keyevent HOME")
+    time.sleep(3)
+    led_away("afterwards", lambda: shell("am start -a android.settings.SETTINGS"), 5)
+    shell("input keyevent SLEEP; sleep 20; input keyevent WAKEUP; wm dismiss-keyguard")
+    led_away("after a sleep", lambda: shell("am start -a android.settings.SETTINGS"), 5)
+
 say("Restart from the classroom")
 boot = boot_count()
 teacher.send(cmd="power", action="reboot")
@@ -396,6 +628,12 @@ if check("the tablet restarts", until(lambda: "device" not in adb("devices").spl
     check("and is there again", until(lambda: boot_count() == boot + 1, 240), boot_count())
     reconnect(boot + 1)
     check("after a reset", until(reset_done, 240), state())
+    teacher.close()
+    teacher = connect()
+    watch("after the restart")
+    if API >= 35:
+        led_away("after the restart", lambda: shell("am start -a android.settings.SETTINGS"), 5)
+    shot("pupil-5f-after-restart")
 
 say("A kiosk for good, from android.json")
 hook("remove")

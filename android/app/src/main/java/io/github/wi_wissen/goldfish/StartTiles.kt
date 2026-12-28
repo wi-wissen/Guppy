@@ -3,14 +3,15 @@ package io.github.wi_wissen.goldfish
 import android.content.Context
 import android.os.SystemClock
 import androidx.core.graphics.drawable.toDrawable
+import io.github.wi_wissen.goldfish.apps.StartPreset
 import io.github.wi_wissen.goldfish.config.DeviceRole
-import io.github.wi_wissen.goldfish.config.WebAddress
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.look.AppIcon
 import io.github.wi_wissen.goldfish.look.AppIcons
-import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.notices.Notices
+import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.store.DeviceSettings
+import io.github.wi_wissen.goldfish.ui.ProjectorState
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StartTile
 import io.github.wi_wissen.goldfish.ui.clockTime
@@ -35,19 +36,16 @@ class StartTiles(private val context: Context) {
         )
         val teacher = settings.device.role == DeviceRole.TEACHER
         // The start page itself may be what a kiosk allows. It keeps its folders then.
-        val home = settings.android.home?.takeIf { kiosk == null || kiosk == it.items.toSet() }
-        val allApps = all || home?.allApps != false || teacher
-        val named = home?.items?.mapTo(HashSet(), WebAddress::key).orEmpty()
+        val home = if (kiosk != null) settings.android.home?.takeIf { kiosk == it.items.toSet() } else settings.android.home ?: StartPreset.layout(apps.map { it.packageName }, graph.catalog.browsers())
         return StartState(
             deviceName = settings.device.name,
             teacher = teacher,
-            time = clockTime(context),
             date = longDate(),
-            apps = apps.filter { allApps || it.packageName in named }.map { app ->
+            apps = apps.map { app ->
                 val icon = icons.getOrPut(app.packageName) { maker.of(app.packageName, app.icon) }
                 StartTile(app.packageName, app.label, icon, shortcuts[app.packageName].orEmpty())
             },
-            bookmarks = (if (all) StartPages.of(settings) else graph.startPages()).filter { allApps || WebAddress.key(it.url) in named }.map { page ->
+            bookmarks = (if (all) StartPages.of(settings) else graph.startPages()).map { page ->
                 val icon = icons.getOrPut("${page.url} ${page.name} ${graph.icons.version.value}") {
                     maker.of(SiteRules.hostOf(page.url).orEmpty(), graph.icons.picture(page).toDrawable(context.resources))
                 }
@@ -55,20 +53,18 @@ class StartTiles(private val context: Context) {
             },
             kiosk = kiosk != null,
             home = home,
-            allApps = allApps,
             kioskUntil = rule.kioskUntil?.let { clockTime(context, inMs = it - SystemClock.elapsedRealtime()) },
             lockMissing = teacher && !graph.control.isScreenLockSet,
-            helpMissing = !graph.control.isAccessibilityEnabled(),
-            noticesMissing = Notices.allowedApps(settings).isNotEmpty() && !NoticeListener.isAccessGranted(context),
+            helpMissing = graph.isLost(GuidedSwitch.REMOTE_CONTROL),
+            noticesMissing = Notices.allowedApps(settings).isNotEmpty() && graph.isLost(GuidedSwitch.NOTIFICATIONS),
             classroom = graph.teacher.isAvailable,
+            classroomSignIn = kiosk == null && graph.teacher.canSignIn,
             files = graph.files.services.isNotEmpty() && graph.kiosk.filesAllowed,
             user = graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,
-            pinned = if (kiosk != null) apps.size else settings.android.apps.size.coerceIn(3, 8),
             blocks = graph.blocks.active.value,
             settings = kiosk == null,
             canBeDark = graph.control.canSetNight,
-            browser = graph.catalog.browsers().firstOrNull(),
-            first = settings.android.apps.count { own -> apps.any { it.packageName == own.packageName } },
+            projector = graph.projector.connected.value.let { if (it != null || graph.projector.isAvailable) ProjectorState(it) else null },
         )
     }
 }

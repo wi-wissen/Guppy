@@ -11,9 +11,8 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import io.github.wi_wissen.goldfish.R
-import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
+import io.github.wi_wissen.goldfish.admin.AdminNotice
 import io.github.wi_wissen.goldfish.classroom.Frame
-import io.github.wi_wissen.goldfish.desktop.monitors
 import io.github.wi_wissen.goldfish.files.FileApp
 import io.github.wi_wissen.goldfish.graph
 import io.github.wi_wissen.goldfish.kiosk.HomeGuard
@@ -29,18 +28,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Remote control, single pictures of the screen, and the note "Fernansicht aktiv" above every app. It asks for
- * no events but that windows open: Android's settings are closed for pupils, and in an exam the choice of pictures.
+ * Remote control, single pictures of the screen, and windows Android hides nowhere, for the note "Fernansicht aktiv"
+ * (see [io.github.wi_wissen.goldfish.classroom.Overlays]). It asks for no events but that windows open: Android's settings are closed for pupils, and in an exam the choice of pictures.
  */
 class GuppyAccessibilityService : AccessibilityService() {
     val injector = InputInjector(this)
-    var topPanel: TopPanel? = null
-        private set
-    private var overlay: ClassroomOverlay? = null
     private val settingsPackage by lazy { graph.catalog.settingsPackage() }
+    private val notice = AdminNotice()
+
+    /** Waits for the name of a dialog of the settings. */
+    private var nameless: Job? = null
     private var quietUntil = 0L
     private val homeGuard by lazy { HomeGuard(this, graph) }
     private var guarding: Job? = null
@@ -57,32 +56,38 @@ class GuppyAccessibilityService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
-        overlay = overlay ?: ClassroomOverlay(this, graph)
-        topPanel = topPanel ?: TopPanel(this, graph)
         guarding = guarding ?: scope.launch { homeGuard.run() }
         current.value = this
     }
 
     /**
      * Leads a pupil away from Android's settings. Android reports the windows of every app here; nothing but the name
-     * of the app and, for the pages of the app for permissions, the title is looked at, and nothing is kept.
+     * of the app and of the page and, for the app for permissions, the title is looked at, and nothing is kept.
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        rememberApp(event)
-        topPanel?.windowsChanged()
         homeGuard.onEvent(event)
         rememberPage(event)
         if (choosesPictures(event)) closePictures(event.packageName.toString())
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) cameForward(event.packageName?.toString())
         val guard = graph.settingsGuard
         if (!guard.isClosed) return
-        val isSettings = guard.leadsAway && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            event.packageName == settingsPackage
+        if (guard.onePage && isWithin(event)) return
+        val isSettings = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            (guard.leadsAway && event.packageName == settingsPackage || isSystemPage(event)) && !isNotice(event)
         if (!isSettings) {
             changes.trySend(Unit)
         } else if (SystemClock.uptimeMillis() >= quietUntil) { // the page reports itself several times while it closes
             leadAway("the settings")
         }
+    }
+
+    /** While one page of the settings is open: true for that page. Any app that comes in front closes it. */
+    private fun isWithin(event: AccessibilityEvent): Boolean {
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return false
+        val app = event.packageName?.toString() ?: return false
+        if (app == settingsPackage) return graph.projectorPage.belongs(event.className?.toString().orEmpty())
+        if (graph.catalog.isOffered(app)) graph.projectorPage.end()
+        return false
     }
 
     /** In a kiosk: another app that offers its files, and without files Android's choice of pictures, where no suspension can stop it. */
@@ -118,14 +123,6 @@ class GuppyAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** The app whose page came last on each display. In memory only, and nothing but its name. */
-    private val newest = ConcurrentHashMap<Int, String>()
-
-    private fun rememberApp(event: AccessibilityEvent) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        newest[event.displayId] = event.packageName?.toString() ?: return
-    }
-
     /** On the tablet's own screen. Before Android 13 nobody says which screen it was. */
     val lastPages by lazy { LastPages(packageName, SystemClock::elapsedRealtime) }
 
@@ -134,12 +131,6 @@ class GuppyAccessibilityService : AccessibilityService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && event.displayId != Display.DEFAULT_DISPLAY) return
         lastPages.came(event.packageName?.toString() ?: return, event.className?.toString().orEmpty())
     }
-
-    /**
-     * An app from the start screen came last there. Known at once and without a question. Android's own windows do not
-     * count: behind them there may be nothing, and then the monitor would stay empty.
-     */
-    fun showedApp(display: Int): Boolean = newest[display]?.let(graph.catalog::isOffered) == true
 
     private var lastApp: String? = null
     private var unwanted: String? = null
@@ -180,9 +171,26 @@ class GuppyAccessibilityService : AccessibilityService() {
     private fun leadAway(from: String) {
         quietUntil = SystemClock.uptimeMillis() + QUIET_MS
         Log.i("Guppy", "led away from $from")
+        graph.projectorPage.end()
         performGlobalAction(GLOBAL_ACTION_HOME)
         Toast.makeText(this, R.string.settings_closed, Toast.LENGTH_LONG).show()
     }
+
+    private fun isNotice(event: AccessibilityEvent): Boolean {
+        if (event.packageName != settingsPackage) return false
+        nameless?.cancel()
+        val page = notice.judge(event.className?.toString().orEmpty())
+        if (page == AdminNotice.Page.DIALOG) {
+            nameless = scope.launch {
+                delay(AdminNotice.NAME_MS) // the name of the notice ends this
+                if (appInFront() == settingsPackage) leadAway("a dialog of the settings")
+            }
+        }
+        return page != AdminNotice.Page.SETTINGS
+    }
+
+    private fun isSystemPage(event: AccessibilityEvent): Boolean =
+        graph.systemPages.isSetting(event.packageName?.toString() ?: return false, event.className?.toString().orEmpty())
 
     private fun showsPermissionPage(): Boolean {
         val all = windowsOnAllDisplays
@@ -220,26 +228,11 @@ class GuppyAccessibilityService : AccessibilityService() {
         }
     }
 
-    /**
-     * An app somebody has opened there: not this one, and not a start screen Android puts on every monitor. Null:
-     * Android does not tell.
-     */
-    suspend fun isAppOpenOn(display: Int): Boolean? = Questions.ask(PATIENT_MS) {
-        val own = graph.catalog.homeScreens() + packageName
-        windowsOnAllDisplays.get(display).orEmpty().any { window ->
-            window.type == AccessibilityWindowInfo.TYPE_APPLICATION && window.root?.packageName?.toString().let { it != null && it !in own }
-        }
-    }
-
     /** The package of the window in use, null if Android does not tell. Soon, because the lock page waits for it. */
     suspend fun appInFront(): String? = Questions.ask(SOON_MS) { rootInActiveWindow?.packageName?.toString() }
 
     override fun onDestroy() {
         current.compareAndSet(this, null)
-        topPanel?.end()
-        topPanel = null
-        overlay?.close()
-        overlay = null
         scope.cancel()
         injector.close()
         super.onDestroy()

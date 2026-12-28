@@ -1,6 +1,6 @@
 # The tablet on the projector: Miracast and AirPlay
 
-A finding of 27 December 2026. Nothing is built yet. The maintainer's projectors speak Miracast and AirPlay.
+A finding of 27 December 2026. Built since, **but never tried with a projector**: see [What is built](#what-is-built). The maintainer's projectors speak Miracast and AirPlay.
 
 | Mark | Meaning |
 | --- | --- |
@@ -34,13 +34,10 @@ A finding of 27 December 2026. Nothing is built yet. The maintainer's projectors
 
 ## Can this tablet do it?
 
-There is no public question for it. Together these three come close, and the button appears only if all hold:
+There is no public question for it, and the maintainer wants it on as many tablets as possible. So the tile is there wherever **a page to open exists** (`resolveActivity` finds one that is open to apps), on
+every maker's tablet. Whether that page finds projectors with Miracast, with Google Cast (Pixel) or both, only the page itself shows. Where there is none, the tile is missing and "Device setup" says why.
 
-- `PackageManager.FEATURE_WIFI_DIRECT`: Miracast needs Wi-Fi Direct.
-- Android's own setting `config_enableWifiDisplay`, which an app can read as a resource of the system **[C]**; or, on Samsung, the app `com.samsung.android.smartmirroring` is there and enabled. Whether Samsung also sets Android's value is unknown **[?]**.
-- A page to open exists: `resolveActivity` finds one.
-
-What is left is a wrong "yes". So the button's page says what to do if no projector appears, and the device test gets a line that a person confirms.
+Two signs were tried as a condition first and dropped, because each would hide tablets that can do it: `FEATURE_WIFI_DIRECT` (Google Cast needs none) and Android's value `config_enableWifiDisplay` (whether Samsung sets it is unknown **[?]**).
 
 ## Which page
 
@@ -63,7 +60,7 @@ Asked for because the tile comes down over every app and teachers share their ta
 
 | Rule | Teacher's tablet | Pupil's tablet |
 | --- | --- | --- |
-| Settings closed (`SettingsGuard`) | open **[G]** | Android's page is closed; up to Android 14 the whole settings app is suspended **[G]** |
+| Settings closed (`SettingsGuard`) | open **[G]** | closed but for this one page, while a teacher is signed in **[G]** |
 | `DISALLOW_CONFIG_WIFI`, `DISALLOW_CHANGE_WIFI_STATE` | not set **[G]** | set. Whether a maker's mirroring asks for them: **[?]** |
 | Quick settings | open | closed with #52 (open pull request). **Until then the tile "Cast" is a way for pupils** where the tablet has it **[?]** |
 | Lock task (kiosk, lock page) | not in ordinary use | the page would have to be on the list, for Android's page the whole settings app: not acceptable |
@@ -89,7 +86,7 @@ What this means:
 - **Watching pupils from the teacher's tablet** records on the pupils' side only, so it does not disturb the teacher's projector **[C]**.
 - Samsung's Smart View may behave differently from Android's own code **[?]**.
 
-**Desktop mode:** Guppy takes a display for presentations as a monitor and opens its taskbar there if `desktop_mode` is on **[G]**. A projector over Miracast may count as one **[?]**: then it would show the desktop and not the tablet. To be tried; if so, Guppy should leave displays of the type Wi-Fi alone.
+**Monitor:** Guppy opens nothing of its own on a second display, so a projector shows what Android gives it.
 
 ## What stays after the reset
 
@@ -106,7 +103,7 @@ What this means:
 
 ## Proposal
 
-**Teacher's tablet.** A tile "Auf Beamer zeigen" in Guppy's quick settings. While it is connected the tile is lit and ends the mirroring with one touch. Before connecting, a short page of our own:
+**Whoever is a teacher**, on a teacher's tablet or signed in on a pupils' one: a tile "Auf Beamer zeigen" in Guppy's quick settings. While it is connected the tile is lit and ends the mirroring with one touch. Before connecting, a short page of our own:
 
 - "Alles auf diesem Bildschirm ist dann für die Klasse zu sehen, auch die Übersicht mit den Bildschirmen der Schüler und Benachrichtigungen."
 - "Weiter" opens the choice of the projector.
@@ -115,7 +112,7 @@ As long as a wireless display is connected, "Bildschirm zeigen" asks first and n
 
 As long as any second display is connected, the pupils' screens in the overview are covered, with the reason, until the teacher asks for them (with track C, who owns that page).
 
-The reset, signing out, the lock page and the end of a class cut the connection.
+The reset, signing out and the lock page cut the connection. Closing the classroom page does not: a teacher who opens a presentation next still wants the projector.
 
 **Pupils' tablets: off, and really off.** Set `DISALLOW_WIFI_DIRECT` from Android 13 on. On Android 11 and 12 only the closed settings and quick settings (#52) help. Nothing of Guppy's needs Wi-Fi Direct **[G]**. Does Samsung's Smart View respect the rule? **[?]**
 
@@ -147,13 +144,30 @@ The emulator has no Wi-Fi Direct. With one Samsung tablet and one projector, abo
 1. Do the three signs above give the right answer? Does Samsung's dialog open from an app, and alone?
 2. Does the classroom stay connected, and how fast is the Wi-Fi during mirroring?
 3. "Bildschirm zeigen" while the projector runs, and the other way round.
-4. Does the desktop mode start on the projector?
+4. Do the lock page and the cover appear on the projector?
 5. A pupil's tablet with `DISALLOW_WIFI_DIRECT`: is Smart View closed?
 6. After a reset: is the projector free, is it still in the list, and does it ask for the PIN again?
 7. The same with the tablet the school really wants to buy.
 
+## What is built
+
+- `projector/Projector.kt`: whether the tablet offers it, which page opens, the name of the connected projector, and disconnecting.
+- The tile in Guppy's quick settings, for whoever has a teacher's rights (`graph.rights.teacher`). With a projector it is lit, names it and leads to "Trennen".
+- A page before it that says what the class will see, and that ends the connection while there is one.
+- "Bildschirm zeigen" asks first and names the projector it ends. That any recording ends it is read in Android's code, not seen.
+- The pictures of pupils are covered on every second display, by cable too, and while "Bildschirm zeigen" puts the page on the tablets of the class, until "Trotzdem zeigen". Names, seats and signs stay visible: without them nobody can lead the class at the projector.
+- The classroom page leaves no picture in the recent apps, from Android 13 on.
+- Pupils: `DISALLOW_WIFI_DIRECT` from Android 13 on, lifted while a teacher is signed in there and set again at every start.
+
+- Where Android's settings are closed, only this page of them opens (`projector/OnePage.kt`), **and only while a teacher is signed in** (`graph.rights.teacher`). With a pupil or nobody signed in there is no tile, and Guppy opens the
+  page in no other way. The restrictions stay in force. Guppy's accessibility service leads back from every other page, also from one reached from this page.
+- **Without that service**, decided by the maintainer on 2026-12-28: Android 11 to 14 can open the settings only as a whole, so for these minutes all of them are open to the teacher, except what the restrictions close (Wi-Fi, apps, accounts,
+  reset and more). From Android 15 on they are open without the service anyway.
+- It closes when the picture is there, after five minutes at the latest, when the start screen comes, when the screen goes off, at the sign-out, with every lock, with a reset and a restart; with the service also when another app comes. If Guppy
+  dies meanwhile, an alarm starts it again within about 20 seconds, and its start closes the settings.
+- A tablet set up as a teachers' tablet has Android's settings open, as before.
+- Samsung's page is an app of its own and comes first where it is there. Pages of other makers beside Android's are not named: no reliable source for them was found. A maker's app that answers to `ACTION_CAST_SETTINGS` opens as well.
+
 ## Next steps
 
-1. `DISALLOW_WIFI_DIRECT` for pupils: one line and a test that Android accepts it.
-2. The tile (with track D), the page before it, the questions and the end of the mirroring, as a draft, marked as not tried on a real device.
-3. The hour with a real tablet. Before that nothing about it in the README or on the website.
+1. The hour with a real tablet: also whether the page opens and stays on each maker's tablet, what its window is called there, and whether it closes when the picture comes. Before that nothing about it in the README or on the website.

@@ -6,13 +6,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import io.github.wi_wissen.goldfish.notices.Notice
+import io.github.wi_wissen.goldfish.ui.HandDialog
 import io.github.wi_wissen.goldfish.ui.NoticeActions
 import io.github.wi_wissen.goldfish.ui.NoticeApp
 import io.github.wi_wissen.goldfish.ui.NoticeCard
 import io.github.wi_wissen.goldfish.ui.NoticeList
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
@@ -26,11 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -39,6 +35,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.apps.AppResult
+import io.github.wi_wissen.goldfish.apps.PackageFacts
+import io.github.wi_wissen.goldfish.apps.HandState
 import io.github.wi_wissen.goldfish.ui.PageProblem
 import io.github.wi_wissen.goldfish.ui.WebAppActions
 import io.github.wi_wissen.goldfish.ui.WebAppScreen
@@ -52,7 +50,6 @@ import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.classroom.Sign
-import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.devicetest.TestItem
 import io.github.wi_wissen.goldfish.devicetest.TestResult
 import io.github.wi_wissen.goldfish.devicetest.TestVerdict
@@ -69,7 +66,6 @@ import io.github.wi_wissen.goldfish.ui.AppRow
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
 import io.github.wi_wissen.goldfish.ui.CutOffScreen
-import io.github.wi_wissen.goldfish.ui.DesktopScreen
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.KioskChoice
 import io.github.wi_wissen.goldfish.ui.LockScreen
@@ -87,6 +83,9 @@ import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StuckScreen
+import io.github.wi_wissen.goldfish.ui.TeacherSignInScreen
+import io.github.wi_wissen.goldfish.ui.NamedScreen
+import io.github.wi_wissen.goldfish.ui.StationScreen
 import io.github.wi_wissen.goldfish.ui.SwitchesScreen
 import io.github.wi_wissen.goldfish.ui.ViewedPill
 import io.github.wi_wissen.goldfish.ui.WithoutDrivesScreen
@@ -128,11 +127,9 @@ class ScreenshotTest {
         settings = true,
         backdrop = io.github.wi_wissen.goldfish.look.Pictures(androidx.test.core.app.ApplicationProvider.getApplicationContext())
             .backdrop(io.github.wi_wissen.goldfish.look.Picture.Collection("tones"), dark = false),
-        time = "09:41",
-        date = "Montag, 28. Dezember",
         apps = samples.tiles,
         bookmarks = samples.pages,
-    )
+    ).arranged()
 
     private val admin = AdminState(
         name = "r204-07", room = "r204", number = "07", schoolKey = "SHA256:9xK2vYFh0example0example0example0example00w",
@@ -157,7 +154,6 @@ class ScreenshotTest {
             TestItem.DEVICE_OWNER to TestResult(TestVerdict.OK), TestItem.CAPTURE to TestResult(TestVerdict.OK),
             TestItem.ACCESSIBILITY to TestResult(TestVerdict.OK), TestItem.NOTICES to TestResult(TestVerdict.OK), TestItem.SETTINGS to TestResult(TestVerdict.OK),
             TestItem.CLEAR_APPS to TestResult(TestVerdict.FAILED, "com.example.notes"),
-            TestItem.DESKTOP to TestResult(TestVerdict.OPEN, "Android 16, freeform: yes"),
         ),
     )
 
@@ -166,53 +162,18 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = PORTRAIT)
     fun startKiosk() = shot("start-kiosk-portrait") {
-        StartScreen(start.copy(kiosk = true, settings = false, kioskUntil = "10:30", apps = start.apps.take(2), bookmarks = emptyList()).here(), StartActions())
-    }
-
-    private val desktop = start.copy(desktop = true, files = true, user = "mia.muster", blocks = setOf(Block.INTERNET), pinned = 4)
-
-    /** A tablet with a keyboard starts with the desktop. */
-    @Test
-    fun `a teacher sees on the desktop too that the screen lock is missing`() {
-        var set = 0
-        compose.setContent { GuppyTheme { DesktopScreen(desktop.copy(teacher = true, lockMissing = true), StartActions(setLock = { set++ })) } }
-        compose.onNodeWithText("Ein Lehrertablet braucht eine Bildschirmsperre.").assertIsDisplayed()
-        compose.onNodeWithText("Einrichten").performClick()
-        assertEquals(1, set)
-    }
-
-    @Test fun desktop() = shot("desktop") { DesktopScreen(desktop.here(), StartActions()) }
-
-    @Test
-    @Config(qualifiers = TABLET_DARK)
-    fun desktopMenu() = shot("desktop-menu-dark") { DesktopScreen(desktop.copy(user = null).here(), StartActions(), menuOpen = true) }
-
-    private val sound = ControlsState(sound = 6, brightness = 0.7f, rotates = true, wifi = ControlsState.Wifi.INTERNET, battery = 82)
-
-    @Test fun desktopPanel() = shot("desktop-panel") { DesktopScreen(desktop.copy(controls = sound, settings = true).here(), StartActions(), panelOpen = true) }
-
-    @Test
-    fun desktopPanelAtTheClock() {
-        compose.setContent { GuppyTheme { DesktopScreen(desktop.copy(controls = sound), StartActions()) } }
-        compose.onNodeWithText("Helligkeit").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Ton und Helligkeit", substring = true).performClick()
-        compose.onNodeWithText("82\u00A0%", substring = true).assertExists()
-        compose.onNodeWithContentDescription("Startmenü").performClick()
-        compose.onNodeWithText("82\u00A0%", substring = true).assertDoesNotExist()
-    }
-
-    @Test
-    fun desktopMenuFindsApps() {
-        val opened = mutableListOf<String>()
-        compose.setContent { GuppyTheme { DesktopScreen(desktop, StartActions(openApp = opened::add), menuOpen = true) } }
-        compose.onNodeWithText("Apps suchen").performTextInput("phy")
-        compose.onNodeWithText("AnkiDroid").assertDoesNotExist()
-        compose.onNodeWithText("phyphox").performClick()
-        assertEquals(listOf("de.rwth_aachen.phyphox"), opened)
-        compose.onNodeWithText("phyphox").assertDoesNotExist()
+        StartScreen(start.copy(kiosk = true, home = null, settings = false, kioskUntil = "10:30", apps = start.apps.take(2), bookmarks = emptyList()).here(), StartActions())
     }
 
     @Test fun startTeacher() = shot("start-teacher") { StartScreen(start.copy(teacher = true, lockMissing = true, classroom = true).here(), StartActions()) }
+
+    @Test
+    fun `a teacher sets the screen lock from the start screen`() {
+        var set = 0
+        compose.setContent { GuppyTheme { StartScreen(start.copy(teacher = true, lockMissing = true), StartActions(setLock = { set++ })) } }
+        compose.onNodeWithText("Einrichten").performClick()
+        assertEquals(1, set)
+    }
 
     @Test fun startEmpty() = shot("start-empty") { StartScreen(start.copy(apps = emptyList(), bookmarks = emptyList()).here(), StartActions()) }
 
@@ -220,7 +181,7 @@ class ScreenshotTest {
     fun resetAsksFirst() {
         var resets = 0
         // In the kiosk there are no settings, but an admin finds the way.
-        compose.setContent { GuppyTheme { StartScreen(start.copy(kiosk = true, settings = false), StartActions(reset = { resets++ })) } }
+        compose.setContent { GuppyTheme { StartScreen(start.copy(kiosk = true, home = null, settings = false), StartActions(reset = { resets++ })) } }
         compose.onNodeWithText("Einstellungen").assertDoesNotExist()
         compose.onNodeWithText("Nur bestimmte Apps").performClick()
         compose.onNodeWithText("Geräte-Einrichtung").assertExists()
@@ -243,8 +204,6 @@ class ScreenshotTest {
 
     @Test fun cutOff() = shot("cut-off") { CutOffScreen({}, {}) }
 
-    @Test fun desktopUnsaved() = shot("desktop-unsaved") { DesktopScreen(desktop.copy(unsaved = refused).here(), StartActions()) }
-
     @Test
     fun resetSaysWhatIsNotSaved() {
         shot("reset-unsaved") { ResetDialog(3, {}, {}) }
@@ -265,6 +224,20 @@ class ScreenshotTest {
 
     @Test fun lock() = shot("lock") { LockScreen("09:41" to "Montag, 28. Dezember") }
 
+    @Test fun station() = shot("station") { StationScreen(null, true, "0.1.0", {}) }
+
+    @Test
+    @Config(qualifiers = "de-w600dp-h960dp-port-mdpi")
+    fun stationClosed() = shot("station-closed-portrait") { StationScreen(null, false, "0.1.0", {}) }
+
+    @Test fun stationAtWork() = shot("station-name") { StationScreen("r204-07", true, "0.1.0", {}) }
+
+    @Test fun named() = shot("named") { NamedScreen("r204-07", emptyList(), {}, {}) }
+
+    @Test
+    @Config(qualifiers = "en-w600dp-h960dp-port-mdpi")
+    fun namedEnglish() = shot("named-english-portrait") { NamedScreen("r204-07", GuidedSwitch.entries, {}, {}) }
+
     @androidx.compose.runtime.Composable
     private fun switches() = SwitchesScreen("r204-07", GuidedSwitch.entries, {}, {})
 
@@ -278,8 +251,6 @@ class ScreenshotTest {
     @Config(qualifiers = "en-w1280dp-h800dp-land-mdpi")
     fun switchesEnglish() = shot("switches-english") { switches() }
 
-    @Test fun desktopHelpMissing() = shot("desktop-help-missing") { DesktopScreen(start.copy(helpMissing = true).here(), StartActions()) }
-
     @Test fun startNoticesMissing() = shot("start-notices-missing") { StartScreen(start.copy(noticesMissing = true).here(), StartActions()) }
 
     @Test fun startHelpMissing() = shot("start-help-missing") { StartScreen(start.copy(helpMissing = true).here(), StartActions()) }
@@ -289,6 +260,22 @@ class ScreenshotTest {
     @Test fun broken() = shot("broken") { BrokenScreen {} }
 
     @Test fun withoutDrives() = shot("files-without-drives") { WithoutDrivesScreen("Frau Beyer", null, {}, {}, {}) }
+
+    @Test fun teacherSignIn() = shot("classroom-sign-in") { TeacherSignInScreen(null, {}, {}, {}) }
+
+    @Test
+    fun classroomIsAmongAllAppsForEverybody() {
+        val opened = mutableListOf<String>()
+        val actions = StartActions(classroom = { opened += "classroom" })
+        val open = androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent { GuppyTheme { androidx.compose.runtime.key(open.value) { StartScreen(start.copy(classroom = false, classroomSignIn = true).here(), actions, allAppsOpen = open.value) } } }
+        compose.onNodeWithText("Klassenraum").assertDoesNotExist()
+        open.value = true
+        compose.onNodeWithText("Klassenraum").performClick()
+        assertEquals(listOf("classroom"), opened)
+    }
+
+    @Test fun teacherSignInOther() = shot("classroom-sign-in-other") { TeacherSignInScreen("mia.muster", {}, {}, {}) }
 
     @Test fun stuck() = shot("stuck") { StuckScreen({}, {}) }
 
@@ -392,6 +379,10 @@ class ScreenshotTest {
     @Test fun adminDevice() = page(AdminSection.DEVICE)
     @Test fun adminWifi() = page(AdminSection.WIFI)
     @Test fun adminApps() = page(AdminSection.APPS)
+    @Test fun adminAppByHand() = shot("admin-app-by-hand") {
+        val facts = PackageFacts("org.example.physik", 42, "4.2", setOf("affdb124d3f4720c2f98dbca9eacba0514fba4306e20a2786c861c3c0d6ff292"))
+        HandDialog(HandState.Ready("Physik-Labor", facts, null, false, 3), object : AdminActions {})
+    }
     @Test fun adminKiosk() = page(AdminSection.KIOSK)
     @Test fun adminProtection() = page(AdminSection.PROTECTION)
     @Test fun adminTest() = page(AdminSection.TEST)

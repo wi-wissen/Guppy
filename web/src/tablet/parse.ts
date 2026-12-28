@@ -121,6 +121,7 @@ export interface AppProblem {
 export interface SetupStatus {
   protocol: number;
   versionName: string;
+  versionCode: number;
   deviceOwner: boolean;
   projectMedia: boolean;
   allFiles: boolean;
@@ -181,6 +182,7 @@ export function parseStatus(output: string): SetupStatus | null {
   return {
     protocol: data.protocol,
     versionName: text(data.version_name),
+    versionCode: typeof data.version_code === "number" ? data.version_code : 0,
     deviceOwner: data.device_owner === true,
     projectMedia: data.project_media === true,
     allFiles: data.all_files === true,

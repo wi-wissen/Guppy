@@ -36,15 +36,15 @@ class PhoneTest(private val name: String, private val qualifiers: String) {
     private val backdrop = Pictures(ApplicationProvider.getApplicationContext()).backdrop(Look().picture, false)
     private val controls = ControlsState(sound = 6, brightness = 0.7f, rotates = true, wifi = ControlsState.Wifi.INTERNET, battery = 82, charging = true)
     private val start = StartState(
-        deviceName = "r204-07", date = "Montag, 28. Dezember", time = "09:41", files = true, settings = true, user = "mia.muster", backdrop = backdrop,
-        apps = samples.tiles, bookmarks = samples.pages, controls = controls, ownQuickSettings = true,
-    )
+        deviceName = "r204-07", files = true, settings = true, user = "mia.muster", backdrop = backdrop,
+        apps = samples.tiles, bookmarks = samples.pages, controls = controls, ownQuickSettings = true, date = "Montag, 28. Dezember",
+    ).arranged()
     private val ids = samples.tiles.associate { it.label to it.id }
     private val school = start.copy(
         home = HomeLayout(listOf(ids.getValue("Kiwix"), ids.getValue("LocalSend")), listOf(listOf(HomeEntry.Folder("Physik und Medien", ids.values.drop(2)), HomeEntry.Item(samples.pages[0].id), HomeEntry.Item(samples.pages[1].id)))),
     )
-    private val calculator = start.copy(kiosk = true, byTeacher = true, kioskUntil = "10:30", settings = false, bookmarks = emptyList(), apps = start.apps.take(1))
-    private val settings = SettingsState(files = true, user = "mia.muster", desktop = false, deviceName = "r204-07", room = "r204", model = "Google Pixel 8a", version = "0.1.0", androidVersion = "16", controls = controls)
+    private val calculator = start.copy(kiosk = true, home = null, byTeacher = true, kioskUntil = "10:30", settings = false, bookmarks = emptyList(), apps = start.apps.take(1))
+    private val settings = SettingsState(files = true, user = "mia.muster", deviceName = "r204-07", room = "r204", model = "Google Pixel 8a", version = "0.1.0", androidVersion = "16", controls = controls)
     private val admin = AdminState(
         name = "r204-07", room = "r204", number = "07", model = "Google Pixel 8a", version = "0.1.0", androidVersion = "16", ssid = "Schule",
         apps = listOf(AppRow("a", "LocalSend", "1.17.0", AppResult.CURRENT), AppRow("b", "GeoGebra", "5.2", AppResult.LOADING)), selfUpdate = AppResult.CURRENT,

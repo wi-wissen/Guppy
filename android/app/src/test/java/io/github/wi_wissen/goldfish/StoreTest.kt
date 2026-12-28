@@ -79,7 +79,7 @@ class StoreTest {
         fun android(home: String) = """{"version": 1, "apps": [{"package": "a.b", "source": "fdroid"}]$home}"""
         fun home() = ConfigStore(folder.root.resolve("config"), testBox()).settings()!!.android.home
         val school = HomeLayout(listOf("a.b"))
-        val own = HomeLayout(emptyList(), listOf(listOf(HomeEntry.Folder("Übung \"7b\"", listOf("c.d", "https://example.org/")), HomeEntry.Item("a.b"))), allApps = false)
+        val own = HomeLayout(emptyList(), listOf(listOf(HomeEntry.Folder("Übung \"7b\"", listOf("c.d", "https://example.org/")), HomeEntry.Item("a.b"))))
         store.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to android(""", "home": {"dock": ["a.b"]}"""))
         assertEquals(school, store.settings()!!.android.home)
 
@@ -88,11 +88,10 @@ class StoreTest {
         assertEquals("after a restart", own, home())
         assertEquals("the rest is the school's", listOf("a.b"), store.settings()!!.android.apps.map { it.packageName })
         assertEquals(school, store.schoolHome())
-        assertFalse("nothing could be opened", store.arrange(Arranged.IN_FORCE, HomeLayout(allApps = false)))
         assertFalse("five in the dock", store.arrange(Arranged.IN_FORCE, HomeLayout(List(5) { "a.b$it" })))
         assertEquals(own, home())
 
-        store.take(mapOf(ConfigFile.ANDROID to android(""", "home": { "all_apps": true, "dock": ["a.b"] }, "desktop_mode": false""").toByteArray()), null, null)
+        store.take(mapOf(ConfigFile.ANDROID to android(""", "home": { "pages": [], "dock": ["a.b"] }""").toByteArray()), null, null)
         assertEquals("the same start screen, written differently", own, home())
         store.take(mapOf(ConfigFile.ANDROID to android(""", "home": {"dock": ["c.d"]}""").toByteArray()), null, null)
         assertEquals(listOf("c.d"), home()!!.dock)

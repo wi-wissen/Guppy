@@ -1,15 +1,26 @@
 package io.github.wi_wissen.goldfish
 
+import androidx.test.core.app.ApplicationProvider
 import io.github.wi_wissen.goldfish.admin.DeviceControl
-import io.github.wi_wissen.goldfish.admin.Wall
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
+import io.github.wi_wissen.goldfish.admin.KeptSettings
 import io.github.wi_wissen.goldfish.admin.OwnRight
+import io.github.wi_wissen.goldfish.admin.QuickTiles
+import io.github.wi_wissen.goldfish.admin.SettingsGuard
+import io.github.wi_wissen.goldfish.admin.Wall
+import io.github.wi_wissen.goldfish.apps.Opens
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.Wifi
 import io.github.wi_wissen.goldfish.store.AesGcmBox
 import io.github.wi_wissen.goldfish.store.ConfigStore
+import io.github.wi_wissen.goldfish.store.LocalState
 import java.io.File
 import javax.crypto.spec.SecretKeySpec
+
+fun settingsGuard(device: DeviceControl, settings: String): SettingsGuard {
+    val state = LocalState(ApplicationProvider.getApplicationContext())
+    return SettingsGuard(device, { settings }, QuickTiles(device, state), KeptSettings(device, state)) { true }
+}
 
 /** A tablet that remembers what was asked of it. */
 class FakeDevice : DeviceControl {
@@ -88,6 +99,27 @@ class FakeDevice : DeviceControl {
     }
     override fun setOnlyWifi(wifi: Wifi) = call("wifi ${wifi.ssid}")
     override fun turnOnWifi() = call("wifi_on")
+    override fun turnOnBluetooth() = call("bluetooth_on")
+    val androidSettings = mutableMapOf<String, String?>()
+    /** Settings Android lets nobody read. */
+    val unreadable = mutableSetOf<String>()
+    override fun readSetting(key: String): String? {
+        if (key in unreadable) throw SecurityException("Settings key: <$key> is only readable to apps with targetSdkVersion lower than or equal to: 33")
+        return androidSettings[key]
+    }
+    override fun writeSetting(key: String, value: String?) {
+        call("setting $key")
+        androidSettings[key] = value
+    }
+    override fun endDoNotDisturb() = call("do_not_disturb_off")
+    private var onTiles: () -> Unit = {}
+    override var quickTiles: String? = null
+        set(value) {
+            call("tiles")
+            field = value
+            onTiles()
+        }
+    override fun onQuickTilesChanged(action: () -> Unit) { onTiles = action }
     override fun isScreenLockTokenActive() = tokenActive
     override fun registerScreenLockToken(token: ByteArray): Boolean {
         call("token_registered")
@@ -168,10 +200,20 @@ class FakeDevice : DeviceControl {
     val hidden = mutableSetOf<String>()
     var browser: String? = null
     override fun defaultBrowser() = browser
+    val needed = mutableSetOf<String>()
+    override fun mayHide(packageName: String) = packageName !in needed
     override fun setHidden(packages: List<String>, hidden: Boolean) {
         call("hidden $hidden")
         if (hidden) this.hidden += packages else this.hidden -= packages.toSet()
         browsers.filter { it !in this.hidden }.singleOrNull()?.let { browser = it }
+    }
+    val given = mutableMapOf<String, Map<String, Boolean?>>()
+    override fun setRights(packageName: String, rights: Map<String, Boolean?>) {
+        given[packageName] = rights
+    }
+    val openers = mutableMapOf<String, List<Opens>>()
+    override fun setOpener(packageName: String, opens: List<Opens>) {
+        if (opens.isEmpty()) openers -= packageName else openers[packageName] = opens
     }
     override fun setUsbDebugging(active: Boolean) = call("usb $active")
     override fun reboot() = call("reboot")

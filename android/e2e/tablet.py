@@ -152,8 +152,30 @@ def build_app(folder, package, manifest, source):
     return apk
 
 
-def set_up(files, apk):
-    """The setup over USB with [files], name to content, up to the start screen. A fresh emulator."""
+def applied():
+    """After new settings: they lock USB debugging again, and the test build opens it after some seconds."""
+    def open_again():
+        return (state().get("usb_opened") or 0) > 0
+    for _ in range(4):
+        if until(open_again, 25):
+            return root()
+        adb("kill-server")  # it keeps the dead connection
+    give_up("the emulator answers again", adb("devices"))
+
+
+def browsers():
+    """The apps that open a website. Right after the boot Android can still name none, so an empty answer is asked again:
+    a test that goes on with it finds no browser anywhere, whatever happens."""
+    began, found = time.monotonic(), set()
+    until(lambda: found.update(re.findall(r"^\s*([\w.]+)/", shell(
+        "cmd package query-activities --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d https://example.org"), re.M)) or found, 90)
+    print(f"note  browsers: {' '.join(sorted(found)) or 'none'}, after {time.monotonic() - began:.0f} s", flush=True)
+    return found
+
+
+def set_up(files, apk, standard=False):
+    """The setup over USB with [files], name to content, up to the start screen. A fresh emulator. [standard]: with the apps
+    every school gets."""
     adb("wait-for-device")
     until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
     root()
@@ -165,6 +187,10 @@ def set_up(files, apk):
         give_up("device owner", said[-1])
     shell(f"cmd appops set {APP} PROJECT_MEDIA allow; cmd appops set {APP} MANAGE_EXTERNAL_STORAGE allow; "
           f"pm grant {APP} android.permission.WRITE_SECURE_SETTINGS; cmd notification allow_listener {APP}/.notices.NoticeListener")
+    # Else not the ten apps of the standard list, loaded from the internet in the middle of a test.
+    android = files.get("android.json", {})
+    if not standard and not {"apps", "add", "remove"} & set(android):
+        files = {**files, "android.json": {**android, "apps": []}}
     for name, content in files.items():
         adb("shell", f"content write --uri content://{APP}.setup/{name}", data=json.dumps({"version": 1, **content}).encode())
     hook("keep_usb")
@@ -251,6 +277,7 @@ class Teacher:
         self.state = {}
         self.icons = {}  # package or address: pixels
         self.pictures = 0
+        self.picture = b""  # the newest one, as WebP
         self.asleep = False
         self.process = subprocess.Popen(
             ["ssh", "-T", "-p", str(port), "-i", key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
@@ -265,7 +292,7 @@ class Teacher:
             header = json.loads(line)
             data = self.process.stdout.read(header.get("size", 0))
             if header.get("type") == "frame":
-                self.pictures += 1
+                self.pictures, self.picture = self.pictures + 1, data
             if header.get("type") == "sleep":
                 self.asleep = True
             if header.get("type") == "state":

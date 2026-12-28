@@ -105,6 +105,52 @@ Nothing has been tested on a real tablet yet.
   Not tested: an update from the real address. goldfish-os #8 has to be there before the first release.
 - 2026-12-27: Stop for everything new, by the maintainer. What is open is finished or closed first; then the simple way: a standard configuration, an editor and
   documentation of our own, a set-up for 100 tablets. The new look (#86, #132), the image script (#131) and the notes on phones (#76) are on main.
+- 2026-12-28: Stocktake by the maintainer. Everything open went to `main` first, each with green unit tests, and one full run on Android 11
+  and 16 then tests the sum: #135 (every tablet is emptied after signing out, contains #105, #108, #119, #128), #127, #90, #93, #96 (contains
+  #100, #102, #117, #118), #120 (contains #107, #113, #116), #133, #104, #111, #70, #95, #134, #137, #130. Closed as not needed now: #55, #56,
+  #110, #112, #123, #125.
+- 2026-12-28: No desktop mode, no taskbar and no top bar of our own (#137). Guppy shall feel like Android; Android's own bar is to be filtered,
+  and what Guppy rebuilds although Android has it goes as soon as that works.
+- 2026-12-28: The switches of the set-up (remote control, notifications) become extras that can be added later; this replaces the rule of #67.
+  Viewing must work without them. Set up by QR code alone is a full way; the cable adds the switches and the dark design of other apps.
+- 2026-12-28: A tablet without `android.json` gets the standard list: Brave, eight basic apps, LocalSend; `add` and `remove` change it (#133).
+- 2026-12-28: Room and number as in Goldfish: in the QR code or over USB, counting up by itself, otherwise asked at the first start. Later a
+  finished tablet sets up the next ones over Wi-Fi, without ADB.
+- 2026-12-28: Until the maintainer's signing key exists the website offers a preview app with a throw-away key. The permanent key has to come
+  before the first real use, and preview tablets are reset then.
+- 2026-12-28: Several users on one tablet are allowed, as in Goldfish OS; this replaces "No local users beside Guppy's". "Schule" is
+  the standard user, without a password and emptied; an admin adds others. With more than one the tablet asks at the start who signs in.
+  A trial decides between Android users and accounts of our own (A).
+- 2026-12-28: Looking at a pupil's screen must work without the accessibility service, the most important function for the maintainer.
+  Shown with a small owner app on Android 11 and 16, also after a restart; while Android hides the note "Fernansicht aktiv", no picture
+  goes out (F). The service stays for remote control and for the picture of a monitor.
+  What a device owner can do alone: [LOCK-TASK.md](LOCK-TASK.md).
+- 2026-12-28: Exactly one allowed app or website opens by itself, whoever chose it. Other browsers are hidden only at the
+  next reset, never while somebody uses the tablet; an app the school names itself is never hidden.
+- 2026-12-28: The start screen gets one card with person, device, sign-in and "Melden" instead of date and fish head (phone: full width;
+  tablet: drafts). Single-colour icons can be preset with `themed_icons` (#145).
+- 2026-12-28: Fossify's music player and keyboard are to join the standard list. The keyboard needs a small patch: it starts in English.
+  The music player did not play files opened from "Downloads" in the emulator; the maintainer tries it on a device.
+- 2026-12-28: No mirror services (Aptoide, Aurora, APKPure). Apps come from F-Droid, a fixed address of the publisher, the school server
+  or as a website. Google's own way (Android Management API) is a possible later stage: only for providers with customers, and Google's
+  app would manage the tablet instead of Guppy.
+- 2026-12-28: First full run of the sum (52191152126): about a dozen causes, repairs in #136, #142 and F's pull request. Most serious and open: on
+  Android 11 nothing written to a network drive arrived, without a message.
+- 2026-12-28: No permanent lock task. Guppy is the launcher and does not show Android's settings; bar, notifications and quick settings are
+  Android's own. Lock task only for the lock page, "only certain apps" and exams. Guppy closes the ways that lead past the launcher into
+  Android's settings; a small gap that is left is reported (F).
+- 2026-12-28: The launcher behaves like native Android. "All apps" always lists all apps, a new app appears there by itself. On the start
+  screen stands only what somebody put there. The switch `all_apps` goes out; limiting apps is done with "only certain apps".
+- 2026-12-28: "Show on projector" may open Android's settings on Android 11 to 14 for at most five minutes, only while a teacher is signed in.
+- 2026-12-28: Several users are real Android users as in Goldfish OS, further accounts without the pupils' restrictions (A builds it).
+- 2026-12-28: Further accounts always have a password.
+- 2026-12-28: Settings on Android 15 and 16: Guppy pushes them away when they come to the front; if that is not reliable without the
+  accessibility service, our own bar stays there. Measured the same day: it works (back after 0.2 to 0.7 s, at most 1.1 s; 2 of 20 needed a second
+  push), so Android's bar stays on all versions.
+- 2026-12-28: Apps from the Play Store: a management of the school (Google Workspace, Jamf) is the other way, instead of
+  Guppy. We explain it. Guppy on top of it is not built: too little of it would be left. At most the sign-in to the school's files, open.
+- 2026-12-28: With a publisher's permission a school brings the file itself: APK, APKS, XAPK and APKM, by the school server or on one
+  tablet (E, planned).
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet
@@ -114,7 +160,7 @@ Nothing has been tested on a real tablet yet.
 | 0, 1 | Unit and screenshot tests; Android emulator in CI as real device owner, including reboots; installer against a simulated tablet |
 | 2, 3, 4 | The protocol as a pure JVM module, tested against the Python code of `goldfish-os`; emulator in CI |
 | 5 | Local SMB and WebDAV servers |
-| 6 | The server code of `goldfish-os`; the desktop mode on an emulator |
+| 6 | The server code of `goldfish-os` |
 | 7 | Load test with simulated devices |
 
 Only a real tablet can show: factory reset protection in the recovery menu, WebUSB with real
@@ -129,7 +175,7 @@ Requirement by requirement: [SPEC-CHECK.md](SPEC-CHECK.md).
 | 0, 1 | built and digitally tested: 78 of 78 emulator checks on API 30 and 36, the web installer's code sets up the real, shrunk app. Once (9d356e1, API 36) a reset left files behind; the cause is unknown. Since then the reset checks and repeats for about 40 s, and the tablet stays closed if anything is left; 12 of 12 runs clean, five runs per version every night. The school Wi-Fi no longer goes missing after the setup on Android 12 and later (#21). Pupils cannot open Android's settings (#49: 291 of 291 checks on API 36, 274 of 274 on API 30, five runs each, 44 of 44 jobs). Open: real tablet; permanent signing key |
 | 2, 3, 4 | on `main`; when a teacher watches or shows a screen, the app in use stays in front, and single pictures no longer fill the memory (#21, 236 of 236 checks on API 36 and 226 of 226 on API 30, five runs each). The classroom is tested on Android on both sides (#43, three runs each on API 30 and 36): teacher tablet 37 of 37 checks, effect of the blocks 44 of 44, traces of a pupil 40 of 40. Tablets are found on the network without being told an address, also after the network was gone (17 of 17 checks, three runs each on API 30 and 36, against Avahi). The pupil tablet passes 135 of 135 emulator checks on API 30 and 36, six runs each; the internet block measured over 400 rounds and 48 crashes of the app. If the block's own process dies, the internet is open for up to 5 s and the teacher sees it. Open: tablets with a second network such as mobile data (#53), choosing a file on a pupil's tablet by remote control (#58), real tablet, a room full of tablets |
 | 5 | built and digitally tested: 182 of 182 emulator checks on API 30 and 36, six runs each; 224 restarts on API 36 without Android's lock screen. Open: real tablet, Windows server, Nextcloud, LernSax, saving from office apps |
-| 6, 7 | on `main`: desktop mode, notes and lock page on a monitor (simulated, API 36; Android 11 hides that monitor from accessibility services), school server, QR setup. After it Guppy gives itself the screen picture and the access to files, a person turns on the switch for remote control, without which the setup does not end ([switches](SETUP-PROTOCOL.md#switches)) (45 of 45 checks of `qr.sh` on API 30 and 36, one run each with the newest page; Google's approval is open, [PLAY-PROTECT.md](PLAY-PROTECT.md)). Open: real tablet, real monitor, Samsung DeX, Android's own QR assistant, updates in the school network |
+| 6, 7 | on `main`: notes and lock page on a monitor (simulated, API 36; Android 11 hides that monitor from accessibility services), school server, QR setup. After it Guppy gives itself the screen picture and the access to files, a person turns on the switch for remote control, without which the setup does not end ([switches](SETUP-PROTOCOL.md#switches)) (45 of 45 checks of `qr.sh` on API 30 and 36, one run each with the newest page; Google's approval is open, [PLAY-PROTECT.md](PLAY-PROTECT.md)). Open: real tablet, real monitor, Samsung DeX, Android's own QR assistant, updates in the school network |
 
 Known problems:
 
@@ -151,3 +197,7 @@ Known problems:
   NullPointerException, "start failure"). Seen in 1 of 60 rounds and once in CI.
 - Android 11 itself restarted in one trial in the emulator (run 52141123068), twice: a `SecurityException` in its permission
   service the second time, no log of the first. No code of the app is in it. Not seen again in 60 rounds with a full log.
+- 2026-12-28, decision of the maintainer: Fossify's music player replaces Gramophone in the standard list; he tries it on a real tablet. Known from the emulator
+  (1.8.6, Android 16): it starts a song from "Music", but never one opened from "Downloads". By its source it needs the real path of a file and gives up when an
+  app hands over only an address, so files of a drive should fail too (not tried). [DEVICE-TEST.md](DEVICE-TEST.md), line K.
+- 2026-12-28, decision: no app is hidden or emptied while somebody may be using the tablet. The tablet's own apps for the same, and other browsers, go with the next reset.

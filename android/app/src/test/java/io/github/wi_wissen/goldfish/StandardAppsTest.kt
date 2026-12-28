@@ -1,0 +1,92 @@
+package io.github.wi_wissen.goldfish
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.wi_wissen.goldfish.admin.AppSettings
+import io.github.wi_wissen.goldfish.admin.StandardAppRules
+import io.github.wi_wissen.goldfish.apps.StandardApps
+import io.github.wi_wissen.goldfish.config.AndroidApp
+import io.github.wi_wissen.goldfish.config.AndroidConfig
+import io.github.wi_wissen.goldfish.config.AppSource
+import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.config.GoldfishConfig
+import io.github.wi_wissen.goldfish.config.StandardApp
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class StandardAppsTest {
+    private val device = FakeDevice().apply { installed = mutableSetOf(PHOTOS) }
+    private var android = StandardApps.resolve(AndroidConfig())
+    private var kiosk: Set<String>? = null
+    private val rules = StandardAppRules(device, { StandardAppRules.Rules(android, kiosk) }, { it in device.installed })
+
+    private fun names(android: AndroidConfig) = StandardApps.resolve(android).apps.map { it.packageName }
+
+    @Test
+    fun `every tablet has the standard list, and the school changes or replaces it`() {
+        val all = names(AndroidConfig())
+        assertEquals("one app for each", StandardApp.entries.size, all.distinct().size)
+        assertEquals(AppSettings.BRAVE, all.first())
+        assertEquals(all - "org.fossify.musicplayer", names(AndroidConfig(remove = setOf(StandardApp.MUSIC))))
+        val own = AndroidApp("org.fossify.math", AppSource.SchoolServer, "ab".repeat(32))
+        val changed = StandardApps.resolve(AndroidConfig(add = listOf(AndroidApp("org.example.app", AppSource.FDroid, null), own))).apps
+        assertEquals("the school's own first", listOf("org.example.app", "org.fossify.math", AppSettings.BRAVE), changed.take(3).map { it.packageName })
+        assertEquals("its entry wins", own, changed.single { it.packageName == "org.fossify.math" })
+        assertEquals(listOf("org.example.app"), names(AndroidConfig(apps = changed.take(1), wholeList = true)))
+        assertEquals("a list may be empty", emptyList<String>(), names(AndroidConfig(wholeList = true)))
+        assertTrue(StandardApps.resolve(AndroidConfig()).apps.all { it.signer!!.matches(Regex("[0-9a-f]{64}")) && !it.notifications })
+    }
+
+    @Test
+    fun `Brave is the one of the example`() {
+        val text = File("../../shared/config-fixtures/valid/android-brave.json").readBytes()
+        val example = (GoldfishConfig.parse(ConfigFile.ANDROID, text).getOrNull() as AndroidConfig).apps.single { it.packageName == AppSettings.BRAVE }
+        val ours = StandardApps.resolve(AndroidConfig()).apps.first()
+        assertEquals(example.signer, ours.signer)
+        assertEquals(example.settings, ours.settings)
+        assertTrue("$ours", (ours.source as AppSource.Https).url.startsWith((example.source as AppSource.Https).url.substringBefore("Brave")))
+    }
+
+    @Test
+    fun `ours open the files, and the app of the tablet for the same stays`() = runTest {
+        rules.apply()
+        assertTrue(device.openers.isEmpty())
+        device.installed += GALLERY
+        rules.apply()
+        assertEquals(setOf(GALLERY), device.openers.keys)
+        assertEquals(true, device.given[GALLERY]!!["android.permission.READ_MEDIA_IMAGES"])
+        assertTrue("neither hidden nor emptied", device.hidden.isEmpty() && device.cleared.isEmpty())
+        android = StandardApps.resolve(AndroidConfig(remove = setOf(StandardApp.GALLERY)))
+        rules.apply()
+        assertTrue(device.openers.isEmpty())
+    }
+
+    @Test
+    fun `in a kiosk only its own apps open files`() = runTest {
+        device.installed += listOf(GALLERY, "org.fossify.camera")
+        kiosk = setOf("org.example.exam", "org.fossify.camera")
+        rules.apply()
+        assertEquals(setOf("org.fossify.camera"), device.openers.keys)
+        kiosk = null
+        rules.apply()
+        assertEquals(setOf(GALLERY, "org.fossify.camera"), device.openers.keys)
+    }
+
+    @Test
+    fun `everything is as before when the tablet is given back`() = runTest {
+        device.installed += GALLERY
+        rules.apply()
+        rules.clear()
+        assertTrue(device.openers.isEmpty())
+        assertTrue(device.given[GALLERY]!!.values.all { it == null })
+    }
+
+    private companion object {
+        const val GALLERY = "org.fossify.gallery"
+        const val PHOTOS = "com.google.android.apps.photos"
+    }
+}

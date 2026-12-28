@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
+import { readZip } from "../src/config/zip";
 
 const file = (name: string, data: unknown) => ({
   name, mimeType: "application/json", buffer: Buffer.from(typeof data === "string" ? data : JSON.stringify(data, null, 2)),
@@ -11,7 +11,10 @@ const ADMIN = file("admin.json", { version: 1, password: "example-secret" });
 function watch(page: Page) {
   const seen = { requests: [] as string[], console: [] as string[] };
   page.on("request", (it) => seen.requests.push(it.url()));
-  page.on("console", (it) => seen.console.push(it.text()));
+  // Chrome itself (not Chromium) gives a hint about password fields outside of a form. A form would offer to store them.
+  page.on("console", (it) => {
+    if (!it.text().startsWith("[DOM] Password field")) seen.console.push(it.text());
+  });
   page.on("pageerror", (it) => seen.console.push(String(it)));
   return seen;
 }
@@ -21,7 +24,7 @@ const withoutUsb = (page: Page) => page.addInitScript(() => delete (Navigator.pr
 
 test.describe("start page", () => {
   test("has both languages, and links that exist", async ({ page, request, baseURL }) => {
-    for (const path of ["", "de/", "install/", "de/install/", "qr/", "de/qr/", "start-screen/", "de/start-screen/", "websites/", "de/websites/"]) {
+    for (const path of ["", "de/", "install/", "de/install/", "start-screen/", "de/start-screen/", "websites/", "de/websites/"]) {
       const seen = watch(page);
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -49,7 +52,7 @@ test.describe("start page", () => {
 
   test("does not scroll sideways on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
-    for (const path of ["de/", "de/install/?demo&delay=5", "de/install/", "de/qr/", "de/start-screen/"]) {
+    for (const path of ["de/", "de/install/?demo&delay=5", "de/install/", "de/install/?qr", "de/start-screen/"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
@@ -68,14 +71,14 @@ test.describe("demo", () => {
       await page.getByTestId("start").click();
       await expect(page.getByLabel("Room")).toBeDisabled();
       await expect(page.getByTestId("done")).toBeVisible({ timeout: 15_000 });
-      for (const step of ["check", "install", "owner", "rights", "config", "finish"]) {
-        await expect(page.getByTestId(`step-${step}`)).toHaveAttribute("data-state", "done");
+      for (const step of ["part-app", "step-check", "step-install", "step-owner", "part-settings", "step-rights", "step-config", "part-finish"]) {
+        await expect(page.getByTestId(step)).toHaveAttribute("data-state", "done");
       }
       await page.getByTestId("next").click();
       await expect(page.getByTestId("device-name")).toHaveText(next);
     }
     const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: "inventory.csv" }).click();
+    await page.getByRole("button", { name: "Save list" }).click();
     const saved = await download;
     expect(saved.suggestedFilename()).toBe("inventory.csv");
     const lines = (await readFile(await saved.path(), "utf8")).trim().split("\r\n");
@@ -138,6 +141,58 @@ test.describe("demo", () => {
   });
 });
 
+test.describe("many tablets", () => {
+  test("three at once, then one more; the numbers count on", async ({ page }) => {
+    const seen = watch(page);
+    await page.goto("install/?demo&delay=5");
+    await expect(page.getByTestId("device-name")).toHaveText("r204-01");
+    await page.getByTestId("many").getByRole("checkbox").check();
+    await expect(page.getByTestId("connect")).toBeHidden();
+    await page.getByTestId("station-start").click();
+    await expect(page.getByLabel("Admin password")).toBeDisabled();
+    const rows = page.getByTestId("station-row");
+    await expect(rows).toHaveCount(3);
+    for (let i = 0; i < 3; i++) await expect(rows.nth(i)).toHaveAttribute("data-state", "done", { timeout: 15_000 });
+    await expect(page.getByTestId("station-count")).toHaveText("3 tablets are set up.");
+    await expect(page.getByTestId("next-name")).toContainText("r204-04");
+    // A new room starts at the number that somebody types.
+    await page.getByLabel("Room").fill("r205");
+    await expect(page.getByTestId("next-name")).toContainText("Enter room and number");
+    await page.getByTestId("station-add").click();
+    await expect(rows.nth(3)).toHaveAttribute("data-state", "name");
+    await page.getByLabel("Number", { exact: true }).fill("7");
+    await expect(rows.nth(3)).toHaveAttribute("data-state", "done", { timeout: 15_000 });
+    await expect(rows.nth(3)).toContainText("r205-7");
+    await expect(page.getByRole("cell", { name: "r205-7" })).toBeVisible();
+    await page.getByLabel("Number", { exact: true }).fill("7");
+    await expect(page.getByTestId("next-name")).toContainText("r205-7 was already given to another tablet.");
+    expect(JSON.parse((await page.getByTestId("policy").textContent())!)).toEqual([{ devices: [{ vendor_id: 1256 }], urls: [new URL(page.url()).origin] }]);
+    await page.getByTestId("station-stop").click();
+    await expect(page.getByLabel("Admin password")).toBeEnabled();
+    const [list] = await Promise.all([page.waitForEvent("download"), page.getByTestId("station-save").click()]);
+    expect(await readFile(await list.path(), "utf8")).toContain("r205-7");
+    expect(seen.console).toEqual([]);
+  });
+
+  test("a failed one keeps its number, given up it is free again", async ({ page }) => {
+    await page.goto("install/?demo&delay=5");
+    await page.getByLabel("What happens").selectOption("account");
+    await page.getByTestId("many").getByRole("checkbox").check();
+    await page.getByTestId("station-start").click();
+    const failed = page.locator("[data-testid=station-row][data-state=failed]");
+    await expect(failed).toHaveCount(3);
+    await failed.filter({ hasText: "r204-01" }).getByRole("button", { name: "Try again" }).click();
+    await expect(page.locator("[data-testid=station-row][data-state=done]")).toContainText("r204-01", { timeout: 15_000 });
+    await failed.filter({ hasText: "r204-02" }).getByRole("button", { name: "Give up" }).click();
+    await expect(page.getByTestId("next-name")).toContainText("r204-02");
+    await expect(page.getByTestId("next-name")).toContainText("is free again");
+    await page.getByTestId("station-add").click();
+    await expect(failed.filter({ hasText: "r204-02" })).toHaveCount(1, { timeout: 15_000 });
+    // 03 is still with the third tablet.
+    await expect(page.getByTestId("next-name")).toContainText("r204-04");
+  });
+});
+
 test.describe("configuration", () => {
   test("names the line of a problem, and takes the corrected file", async ({ page }) => {
     await page.goto("install/?demo&delay=5");
@@ -146,14 +201,15 @@ test.describe("configuration", () => {
     await expect(row).toContainText("1 problem");
     await expect(row).toContainText("Line 4: a WPA Wi-Fi password has 8 to 63 characters");
     await page.getByTestId("connect").click();
-    await expect(page.getByTestId("missing")).toContainText("a complete configuration");
+    await expect(page.getByTestId("missing")).toContainText("marked in red");
     await expect(page.getByTestId("start")).toBeDisabled();
     await page.getByTestId("files").setInputFiles(file("network.json", { version: 1, wifi: { ssid: "School", password: "long enough" } }));
+    await page.getByTestId("loaded").click();
     await expect(row).toContainText("in order");
     await expect(page.getByTestId("start")).toBeEnabled();
     await row.getByRole("button", { name: "Remove network.json" }).click();
     await expect(row).toHaveCount(0);
-    await page.getByTestId("file-admin.json").getByRole("button").click();
+    await page.getByLabel("Repeat the password").fill("other");
     await expect(page.getByTestId("start")).toBeDisabled();
   });
 
@@ -178,7 +234,7 @@ test.describe("configuration", () => {
     await page.goto("install/?demo&delay=5");
     await page.getByTestId("files").setInputFiles(file("netdrives.json", [{ name: "A", drives: [{ name: "Cloud", url: "dav://x/" }] }]));
     await expect(page.getByText("Without encryption: Cloud.")).toBeVisible();
-    await expect(page.getByTestId("file-netdrives.json")).toContainText("in order");
+    await expect(page.getByTestId("loaded")).toHaveText("1 file loaded");
   });
 
   test("needs the picture desktop.json names", async ({ page }) => {
@@ -188,7 +244,7 @@ test.describe("configuration", () => {
     await page.getByTestId("files").setInputFiles({
       name: "school.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     });
-    await expect(page.getByTestId("file-desktop.json")).toContainText("in order");
+    await expect(page.getByTestId("loaded")).toHaveText("2 files loaded");
   });
 
   test("stays in the memory of the page", async ({ page, baseURL }) => {
@@ -208,46 +264,275 @@ test.describe("configuration", () => {
   });
 });
 
-test.describe("QR code", () => {
-  const release = { version: "1.0.0", file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) };
-  const NETWORK = file("network.json", { version: 1, wifi: { ssid: "School", password: "example-wifi" } });
+test.describe("forms", () => {
+  const topic = (page: Page, name: string) => page.getByTestId(`topic-${name}`);
+  const open = (page: Page, name: string) => topic(page, name).getByRole("button").first().click();
+  /** The files of the ZIP the page makes. */
+  const saved = async (page: Page) => {
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("save-all").click()]);
+    expect(download.suggestedFilename()).toBe("guppy-settings.zip");
+    return Object.fromEntries((await readZip(new Uint8Array(await readFile(await download.path()))))!
+      .map(({ name, bytes }) => [name, name.endsWith(".json") ? JSON.parse(Buffer.from(bytes).toString()) : bytes.length]));
+  };
 
-  test("needs a release", async ({ page }) => {
-    await page.goto("qr/");
-    await expect(page.getByTestId("no-release")).toBeVisible();
-    await expect(page.getByTestId("make")).toBeDisabled();
+  test("need nothing but password, room and number", async ({ page }) => {
+    await page.goto("install/?apk");
+    const missing = page.getByTestId("missing");
+    await expect(missing).toContainText("the admin password, twice the same, room and number, the app, the saved settings, a connected tablet");
+    await expect(page.getByTestId("save-first")).toHaveCount(0);
+    await page.getByLabel("Admin password").fill("example-secret");
+    await page.getByLabel("Repeat the password").fill("example");
+    await expect(page.getByText("The two are not the same.")).toBeVisible();
+    await expect(missing).toContainText("the admin password");
+    await page.getByLabel("Repeat the password").fill("example-secret");
+    await page.getByLabel("Room").fill("r7");
+    await page.getByLabel("Number", { exact: true }).fill("01");
+    await expect(missing).toHaveText("Still missing: the app, the saved settings, a connected tablet");
+    for (const name of ["apps", "desktop", "layout", "netdrives", "classroom", "server"]) await expect(topic(page, name)).toHaveAttribute("data-state", "standard");
+    // Every tablet of the school needs the key that the page has made: nobody gets on without having saved it.
+    await expect(page.getByTestId("save-first")).toContainText("the key of your school");
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("save-now").click()]);
+    await expect(page.getByTestId("save-first")).toHaveCount(0);
+    await expect(missing).toHaveText("Still missing: the app, a connected tablet");
+    const files = await saved(page);
+    expect(files).toEqual({ "admin.json": { version: 1, password: "example-secret" }, "classroom.json": { version: 1, private_key: expect.stringMatching(/^-----BEGIN OPENSSH/) } });
+    // The next time: the same key, and nothing to save.
+    await page.goto("install/?apk");
+    await page.getByTestId("files").setInputFiles(await download.path().then(async (path) => ({ name: "guppy-settings.zip", mimeType: "application/zip", buffer: await readFile(path) })));
+    await expect(page.getByLabel("Admin password")).toHaveValue("example-secret");
+    await expect(missing).toHaveText("Still missing: room and number, the app, a connected tablet");
+    expect(await saved(page)).toEqual(files);
   });
 
-  test("is made of the files, and gone after a change", async ({ page, baseURL }) => {
-    await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { stable: release, signer: "ab".repeat(32) } }));
+  test("ask about settings without a key for the classroom", async ({ page }) => {
+    await page.goto("install/");
+    const question = page.getByTestId("key-question");
+    const missing = page.getByTestId("missing");
+    await page.getByTestId("files").setInputFiles(ADMIN);
+    await expect(question).toContainText("These settings lack the key for the classroom.");
+    await expect(missing).toContainText("the answer about the classroom");
+    await page.getByTestId("key-new").click();
+    await expect(question).toHaveCount(0);
+    await expect(topic(page, "classroom")).toHaveAttribute("data-state", "standard");
+    await expect(missing).toContainText("saved settings");
+    expect(await saved(page)).toHaveProperty(["classroom.json", "private_key"]);
+    await page.reload();
+    await page.getByTestId("files").setInputFiles(ADMIN);
+    await page.getByTestId("key-none").click();
+    await expect(topic(page, "classroom")).toContainText("Off: tablets cannot be seen");
+    await expect(missing).not.toContainText("saved settings");
+    expect(await saved(page)).toEqual({ "admin.json": { version: 1, password: "example-secret" } });
+  });
+
+  test("find a free app", async ({ page }) => {
+    const signer = "ab".repeat(32);
+    let there = false;
+    await page.route("**/guppy/apps/fdroid.json", (route) => (there ? route.fulfill({ json: { version: 1, time: 1, apps: [
+      ["org.krita", signer, "Krita", "", "Professional painting program", "", ""], ["org.example.paint", signer, "Paint", "", "Draw", "", "a"],
+      ["org.fossify.calendar", signer, "Calendar", "", "Plan your days", "", ""],
+    ] } }) : route.fulfill({ status: 404 })));
+    await page.goto("install/");
+    await open(page, "apps");
+    const search = page.getByTestId("app-search");
+    await search.fill("paint");
+    await expect(page.getByText("The list cannot be loaded right now")).toBeVisible();
+    there = true;
+    await page.waitForTimeout(3100); // it does not ask with every key
+    await search.fill("painti");
+    await expect(page.getByTestId("app-found").getByRole("listitem")).toHaveCount(1);
+    await expect(page.getByRole("status").filter({ hasText: "1 app found" })).toHaveCount(1);
+    await search.fill("paint");
+    await expect(page.getByTestId("app-found").getByRole("listitem").first()).toContainText("Shows advertising.");
+    await page.getByRole("button", { name: "Add Krita" }).click();
+    await expect(search).toBeFocused();
+    await expect(page.locator("#app-0")).toHaveValue("org.krita");
+    await expect(page.getByTestId("own-app")).toContainText("Krita");
+    await search.fill("krita");
+    await expect(page.getByTestId("app-found")).toContainText("Already there");
+    expect((await saved(page))["android.json"]).toEqual({ version: 1, add: [{ package: "org.krita", source: "fdroid", signer }] });
+    // Another name typed over it: the fingerprint was for Krita.
+    await page.locator("#app-0").fill("org.example.other");
+    expect((await saved(page))["android.json"]).toEqual({ version: 1, add: [{ package: "org.example.other", source: "fdroid" }] });
+    // A standard app is only ticked again.
+    await page.getByTestId("standard-calendar").getByRole("checkbox").uncheck();
+    await search.fill("calendar");
+    await page.getByRole("button", { name: "Add Calendar" }).click();
+    await expect(page.getByTestId("standard-calendar").getByRole("checkbox")).toBeChecked();
+    await expect(page.getByTestId("own-app")).toHaveCount(1);
+  });
+
+  test("write the files, and take them back", async ({ page }) => {
     const seen = watch(page);
-    await page.goto("qr/");
-    await page.getByTestId("files").setInputFiles([ADMIN, NETWORK, file("device.json", { version: 1, room: "R7", number: "1", role: "teacher" })]);
-    await expect(page.getByLabel("Room", { exact: true })).toHaveValue("r7");
-    await expect(page.getByRole("radio", { name: /Teacher tablet/ })).toBeChecked();
+    await page.goto("install/");
+    await page.getByLabel("Name of the Wi-Fi").fill("School");
+    await page.getByLabel("Password of the Wi-Fi").fill("short");
+    await expect(page.getByText("a WPA Wi-Fi password has 8 to 63 characters")).toBeVisible();
+    await page.getByLabel("Password of the Wi-Fi").fill("long enough");
+    await open(page, "apps");
+    await page.getByTestId("standard-music").getByRole("checkbox").uncheck();
+    await page.getByTestId("add-app").click();
+    await page.locator("#app-0").fill("https://f-droid.org/de/packages/org.krita/");
+    await expect(topic(page, "apps")).toContainText("9 standard apps, 1 of your own");
+    await open(page, "desktop");
+    await page.getByTestId("add-bookmark").click();
+    await page.getByLabel("Name", { exact: true }).fill("Moodle");
+    await page.getByLabel("Address").fill("moodle.example.org");
+    await page.getByLabel("Colour").selectOption("green");
+    await page.getByTestId("wallpaper").setInputFiles({ name: "school.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) });
+    await open(page, "netdrives");
+    await page.getByTestId("add-service").click();
+    await page.getByLabel("Name", { exact: true }).fill("Cloud");
+    await page.getByLabel("Drive", { exact: true }).fill("Home");
+    await expect(topic(page, "netdrives")).toHaveAttribute("data-state", "problem");
+    await page.getByLabel("Address").fill("smb://files.example.org/{user}");
+    await page.getByLabel("Personal drive").check();
+    for (const name of ["apps", "desktop", "netdrives"]) await expect(topic(page, name)).toHaveAttribute("data-state", "changed");
+    const files = await saved(page);
+    delete files["classroom.json"];
+    expect(files).toEqual({
+      "network.json": { version: 1, wifi: { ssid: "School", password: "long enough" } },
+      "android.json": { version: 1, add: [{ package: "org.krita", source: "fdroid" }], remove: ["music"] },
+      "desktop.json": { version: 1, bookmarks: [{ title: "Moodle", url: "https://moodle.example.org" }], wallpaper: "school.png", appearance: { accent: "green" } },
+      "netdrives.json": { version: 1, services: [{ name: "Cloud", drives: [{ name: "Home", url: "smb://files.example.org/{user}", personal: true }] }] },
+      "school.png": 8,
+    });
+    // Back to the standard, then the same from the files.
+    for (const name of ["apps", "desktop", "netdrives"]) {
+      await open(page, name);
+      await page.getByTestId("to-standard").click();
+      await expect(topic(page, name)).toHaveAttribute("data-state", "standard");
+    }
+    await page.getByTestId("files").setInputFiles(Object.entries(files).filter(([name]) => name.endsWith(".json")).map(([name, data]) => file(name, data)));
+    await expect(page.getByTestId("standard-music")).toHaveCount(0);
+    await open(page, "apps");
+    await expect(page.getByTestId("standard-music").getByRole("checkbox")).not.toBeChecked();
+    await expect(page.locator("#app-0")).toHaveValue("org.krita");
+    await expect(topic(page, "desktop")).toHaveAttribute("data-state", "problem"); // the picture is missing
+    expect(seen.console.filter((it) => !it.includes("404"))).toEqual([]);
+  });
+
+  test("make the keys of the school, switch the classroom off and on", async ({ page }) => {
+    await page.goto("install/");
+    await open(page, "classroom");
+    await expect(page.getByTestId("key")).toContainText("New key made");
+    const before = (await saved(page))["classroom.json"].private_key;
+    await expect(page.getByTestId("key")).toContainText("The key is there");
+    await page.getByRole("button", { name: "Switch off" }).click();
+    await expect(topic(page, "classroom")).toContainText("Off: tablets cannot be seen");
+    await page.getByTestId("make-key").click();
+    await expect(page.getByTestId("key")).toContainText("New key made");
+    await open(page, "server");
+    await page.getByLabel("Name of the school server").fill("r12-01");
+    await expect(topic(page, "server")).toHaveAttribute("data-state", "problem");
+    await page.getByTestId("make-key").click();
+    await expect(topic(page, "server")).toHaveAttribute("data-state", "changed");
+    expect(await page.content()).not.toContain("OPENSSH");
+    const files = await saved(page);
+    expect(files["classroom.json"].private_key).not.toBe(before);
+    expect(files["server.json"]).toMatchObject({ server: "r12-01", key: expect.stringMatching(/^[A-Za-z0-9+/]{43}=$/) });
+  });
+});
+
+test.describe("QR code", () => {
+  const release = { version: "1.0.0", code: 1, file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) };
+  const NETWORK = file("network.json", { version: 1, wifi: { ssid: "School", password: "example-wifi" } });
+  const releases = (page: Page, channel = "stable") =>
+    page.route("**/apk/releases.json", (route) => route.fulfill({ json: { [channel]: release, signer: "ab".repeat(32) } }));
+
+  test("needs an app and the saved settings, no tablet", async ({ page }) => {
+    await page.goto("install/");
+    await page.getByTestId("way-qr").check({ force: true });
+    await expect(page.getByTestId("connect")).toBeHidden();
+    await expect(page.getByTestId("make")).toBeDisabled();
+    await expect(page.getByTestId("missing")).toHaveText("Still missing: the admin password, twice the same, the app, the saved settings");
+    // A number belongs to a room.
+    await page.getByLabel("Number", { exact: true }).fill("7");
+    await expect(page.getByTestId("missing")).toContainText("room and number");
+    await page.getByLabel("Number", { exact: true }).fill("");
+    await page.getByLabel("Admin password").fill("example-secret");
+    await page.getByLabel("Repeat the password").fill("example-secret");
+    await Promise.all([page.waitForEvent("download"), page.getByTestId("save-now").click()]);
+    await expect(page.getByTestId("missing")).toHaveText("Still missing: the app");
+  });
+
+  test("for one tablet after the other: open, never on paper, away after a while", async ({ page, baseURL }) => {
+    await releases(page);
+    const seen = watch(page);
+    await page.clock.install();
+    await page.goto("install/?qr");
+    await page.getByTestId("files").setInputFiles([ADMIN, NETWORK, file("device.json", { version: 1, room: "R7", number: "09", role: "teacher" })]);
+    await page.getByTestId("key-none").click();
+    await expect(page.getByTestId("qr-for")).toHaveText("For one tablet");
+    await expect(page.locator("ol").filter({ hasText: "Scan the QR code" })).toContainText("“Guppy: remote control”");
     await page.getByTestId("make").click();
-    await expect(page.getByTestId("qr")).toBeVisible();
-    await expect(page.getByTestId("code")).toHaveText(/^[0-9A-Z]{5}-[0-9A-Z]{5}$/);
-    await expect(page.getByText("“School” can be read")).toBeVisible();
-    // What is printed holds the QR code, but not the setup code that opens it.
+    await expect(page.getByTestId("qr-name")).toHaveText("r7-09");
+    await expect(page.getByTestId("next-code")).toBeFocused();
+    await expect(page.getByTestId("open-warning")).toContainText("like a password");
+    await expect(page.getByTestId("print")).toHaveCount(0);
+    await expect(page.getByTestId("toggle-code")).toHaveCount(0);
     await page.emulateMedia({ media: "print" });
-    await expect(page.getByTestId("qr")).toBeVisible();
-    await expect(page.getByTestId("code")).toBeHidden();
+    await expect(page.getByTestId("qr")).toBeHidden();
     await page.emulateMedia({ media: "screen" });
+    const picture = () => page.getByTestId("qr").locator("path").getAttribute("d");
+    const first = await picture();
+    // Enter goes on. (The picture for the printer took the focus away.)
+    await page.getByTestId("next-code").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("qr-name")).toHaveText("r7-10");
+    await expect(page.getByLabel("Number", { exact: true })).toHaveValue("10");
+    expect(await picture()).not.toBe(first);
+    await expect(page.getByTestId("next-code")).toBeFocused();
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await expect(page.getByTestId("qr")).toHaveCount(0);
+    await page.getByTestId("show-again").click();
+    await expect(page.getByTestId("qr")).toBeVisible();
+    await page.clock.runFor(3 * 60_000 + 100);
+    await expect(page.getByTestId("qr")).toHaveCount(0);
     expect(await page.content()).not.toContain("example-secret");
     expect(seen.console).toEqual([]);
     expect(seen.requests.filter((it) => !it.startsWith(baseURL!))).toEqual([]);
-    await page.getByLabel("Room", { exact: true }).fill("r8");
-    await expect(page.getByTestId("qr")).toHaveCount(0);
   });
 
-  test("says when the configuration is too large, or names a picture", async ({ page }) => {
-    await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { testing: release, signer: "ab".repeat(32) } }));
-    await page.goto("qr/");
-    await page.getByLabel("Room", { exact: true }).fill("r7");
-    await page.getByTestId("files").setInputFiles([ADMIN, file("desktop.json", { version: 1, wallpaper: "a.png" })]);
-    await expect(page.getByTestId("file-desktop.json")).toContainText("too large for a QR code");
+  test("for the whole school: with a setup code that never stands beside it", async ({ page }) => {
+    await releases(page);
+    await page.goto("install/?qr");
+    await page.getByTestId("files").setInputFiles([ADMIN, NETWORK]);
+    await page.getByTestId("key-none").click();
+    await expect(page.getByTestId("qr-for")).toHaveText("For the whole school");
+    await expect(page.getByTestId("protect").getByRole("checkbox")).toBeChecked();
+    await page.getByTestId("make").click();
+    await expect(page.getByTestId("qr")).toBeVisible();
+    await expect(page.getByTestId("code")).toHaveCount(0);
+    await expect(page.getByText("“School” can be read")).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await expect(page.getByTestId("qr")).toBeVisible();
+    await page.emulateMedia({ media: "print" });
+    await expect(page.getByTestId("qr")).toBeVisible();
+    await expect(page.getByLabel("Room", { exact: true })).toBeHidden();
+    await page.emulateMedia({ media: "screen" });
+    await page.getByTestId("toggle-code").click();
+    await expect(page.getByTestId("code")).toHaveText(/^[0-9A-Z]{5}-[0-9A-Z]{5}$/);
+    await expect(page.getByTestId("qr")).toHaveCount(0);
+    await page.getByLabel("Room", { exact: true }).fill("r8");
+    await expect(page.getByTestId("make")).toBeVisible();
+    // Open only if somebody wants it, and with a long password.
+    await page.getByTestId("protect").getByRole("checkbox").uncheck();
+    await expect(page.getByTestId("weak")).toHaveCount(0);
+    await page.getByLabel("Admin password").fill("short");
+    await page.getByLabel("Repeat the password").fill("short");
+    await expect(page.getByTestId("weak")).toContainText("at least 12 characters");
     await expect(page.getByTestId("make")).toBeDisabled();
+  });
+
+  test("leaves the wallpaper out, and says when the settings are too large", async ({ page }) => {
+    await releases(page, "preview");
+    await page.goto("install/?qr");
+    await page.getByTestId("files").setInputFiles([ADMIN, file("desktop.json", { version: 1, wallpaper: "a.png" }),
+      { name: "a.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) }]);
+    await page.getByTestId("key-none").click();
+    await page.getByTestId("make").click();
+    await expect(page.getByText("Your wallpaper is too large for a QR code.")).toBeVisible();
+    await expect(page.getByText("only until this website is published anew")).toBeVisible();
     const bookmarks = Array.from({ length: 80 }, () => ({ title: crypto.randomUUID(), url: `https://example.org/${crypto.randomUUID()}` }));
     await page.getByTestId("files").setInputFiles(file("desktop.json", { version: 1, bookmarks }));
     await page.getByTestId("make").click();
@@ -276,20 +561,11 @@ test.describe("without the demo", () => {
     await expect(page.getByTestId("connect")).toBeDisabled();
   });
 
-  for (const path of ["install/", "de/install/"]) {
-    test(`offers an example of android.json that it accepts: ${path}`, async ({ page }) => {
-      await page.goto(path);
-      const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "android.json" }).click()]);
-      expect(download.suggestedFilename()).toBe("android.json");
-      await page.getByTestId("files").setInputFiles({
-        name: "android.json", mimeType: "application/json", buffer: readFileSync(await download.path()),
-      });
-      await expect(page.getByTestId("file-android.json")).toContainText(path === "install/" ? "in order" : "in Ordnung");
-    });
-  }
-
-  test("offers the own APK as long as there is no release", async ({ page }) => {
+  test("says that the app is missing, and takes one from a developer", async ({ page }) => {
     await page.goto("install/");
+    await expect(page.getByTestId("no-app")).toBeVisible();
+    await expect(page.getByTestId("apk")).toHaveCount(0);
+    await page.goto("install/?apk");
     await page.getByTestId("apk").setInputFiles({ name: "a.apk", mimeType: "", buffer: Buffer.from("<html>") });
     await expect(page.getByText("This is not an APK file.")).toBeVisible();
     await page.getByTestId("apk").setInputFiles({ name: "a.apk", mimeType: "", buffer: Buffer.from([0x50, 0x4b, 3, 4, 0]) });
@@ -298,11 +574,19 @@ test.describe("without the demo", () => {
   });
 
   test("offers the released channels", async ({ page }) => {
-    const release = { version: "1.0.0", file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) };
+    const release = { version: "1.0.0", code: 1, file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) };
     await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { stable: release, testing: { ...release, version: "1.1.0" } } }));
     await page.goto("de/install/");
     await expect(page.getByLabel("Version")).toHaveValue("stable");
     await expect(page.getByLabel("Version").locator("option")).toHaveText(["1.0.0 (stable)", "1.1.0 (testing)"]);
+  });
+
+  test("offers a preview as long as nothing is released", async ({ page }) => {
+    const preview = { version: "0.1.0-preview.7", code: 1, file: "guppy-0.1.0-preview.7.apk", size: 5, sha256: "0".repeat(64) };
+    await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { preview, signer: "ab".repeat(32) } }));
+    await page.goto("install/");
+    await expect(page.getByTestId("preview")).toHaveText("Preview, for tests only.");
+    await expect(page.getByTestId("missing")).not.toContainText("the app");
   });
 
   test("says when nobody chose a tablet, or USB fails", async ({ page }) => {
@@ -329,18 +613,17 @@ test("websites: the page writes android.json", async ({ page }) => {
   await page.goto("websites/");
   await page.getByTestId("files").setInputFiles([
     file("desktop.json", { version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }] }),
-    file("android.json", { version: 1, desktop_mode: false }),
+    file("android.json", { version: 1, factory_reset_accounts: [], kiosk: { enabled: true, packages: [], web_apps: ["https://anton.app/"] } }),
   ]);
   await expect(page.getByTestId("site")).toHaveCount(1);
   await page.getByLabel("Also allowed").fill("https://login.example.org/start");
-  await page.getByLabel("Part of “Only certain apps”").check();
-  await page.getByTestId("kiosk").check();
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("save").click()]);
   expect(download.suggestedFilename()).toBe("android.json");
   expect(JSON.parse(await readFile(await download.path(), "utf8"))).toEqual({
     version: 1,
-    desktop_mode: false,
+    factory_reset_accounts: [],
     web_apps: [{ url: "https://anton.app/", hosts: ["login.example.org"] }],
+    // Set on the page for the start screen, and left alone here.
     kiosk: { enabled: true, packages: [], web_apps: ["https://anton.app/"] },
   });
   await page.getByTestId("add").click();

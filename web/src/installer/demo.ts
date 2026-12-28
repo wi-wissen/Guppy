@@ -1,7 +1,7 @@
 /* The demo: a simulated tablet and made-up files. */
 import type { InputFile } from "../config/package";
 import { FakeConnector, FakeTablet } from "../tablet/fake";
-import type { TabletConnector } from "../tablet/tablet";
+import type { StationConnector, TabletConnector } from "../tablet/tablet";
 
 export const SCENARIOS = ["ok", "account", "cable", "switch", "rights"] as const;
 export type Scenario = (typeof SCENARIOS)[number];
@@ -13,11 +13,6 @@ const file = (name: string, data: object): InputFile => ({
 export const demoFiles = (): InputFile[] => [
   file("admin.json", { version: 1, password: "demo-password" }),
   file("network.json", { version: 1, wifi: { ssid: "School", password: "demo-password" } }),
-  file("android.json", {
-    version: 1,
-    apps: [{ package: "org.localsend.localsend_app", source: "fdroid" }],
-    kiosk: { enabled: false, packages: [] },
-  }),
 ];
 
 /** The start of a ZIP file and nothing more: the simulated tablet does not look into it. */
@@ -28,13 +23,13 @@ export const demoTablets = (): TabletConnector => new FakeConnector(() => new Fa
   finished: true,
   arrangement: {
     version: 1,
-    home: { dock: ["org.krita"], pages: [["com.android.deskclock", { folder: "Mathe", items: ["org.geogebra.android", "org.example.maths"] }]], all_apps: true },
+    home: { dock: ["org.krita"], pages: [["com.android.deskclock", { folder: "Mathe", items: ["org.geogebra.android", "org.example.maths"] }]] },
     names: { "com.android.deskclock": "Uhr", "org.krita": "Krita", "org.example.maths": "Kopfrechnen" },
   },
 }), 100);
 
 /** Each connection brings a new tablet, unless the scenario needs the same one again. */
-export function demoConnector(scenario: Scenario, delay: number): TabletConnector {
+export function demoConnector(scenario: Scenario, delay: number): TabletConnector & StationConnector {
   let waiting: FakeTablet | null = null;
   return new FakeConnector((count) => {
     if (waiting) {

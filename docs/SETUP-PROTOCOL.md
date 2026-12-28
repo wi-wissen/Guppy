@@ -34,38 +34,59 @@ call answers without an error; the installer then finds the old file in the stat
 
 ## QR setup
 
-The page `qr/` of the website makes one QR code for all tablets of a room. Android's assistant reads it after six
-taps on its first screen, loads the app and makes it the device owner. The code is a JSON object with the
+With "With QR code" the page of the installer makes a QR code, for one tablet or for the whole school. Android's assistant reads it
+after six taps on its first screen, loads the app and makes it the device owner. The code is a JSON object with the
 [keys of Android](https://developer.android.com/reference/android/app/admin/DevicePolicyManager):
 
 | Key (`android.app.extra.PROVISIONING_…`) | Value |
 | --- | --- |
 | `DEVICE_ADMIN_COMPONENT_NAME` | `APP/.admin.AdminReceiver`, with the full class name |
-| `DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION` | `https://…/apk/guppy-<channel>.apk`, always the newest of the channel |
+| `DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION` | `https://…/apk/guppy-<channel>.apk`, always the newest of the channel. A preview app has its version in the address |
 | `DEVICE_ADMIN_SIGNATURE_CHECKSUM` | SHA-256 of the signing certificate, base64url without `=` |
 | `LEAVE_ALL_SYSTEM_APPS_ENABLED` | `true` |
 | `WIFI_SSID`, `WIFI_PASSWORD`, `WIFI_SECURITY_TYPE`, `WIFI_HIDDEN` | from `network.json`; Android needs them readable |
-| `ADMIN_EXTRAS_BUNDLE` | `{"guppy": "<sealed configuration>"}` |
+| `ADMIN_EXTRAS_BUNDLE` | `{"guppy": "<settings>"}`. Left out for the [station](#station-many-tablets) |
 
-Everything else is sealed, because a QR code is easily photographed. The page shows a setup code of ten characters
-beside it, which is typed on each tablet together with the number:
+The settings are the raw DEFLATE of a UTF-8 JSON object, at most 256 KiB unpacked:
 
-`1.<salt>.<iv>.<data>`, each part base64url without `=`. Key: PBKDF2-HMAC-SHA256, 600,000 rounds, 16 bytes of salt,
-32 bytes; password: the setup code in upper case without `-` and spaces (alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ`;
-`O` counts as `0`, `I` and `L` as `1`). Data: AES-256-GCM, 12 bytes of iv, 16 bytes of tag at the end, additional data
-`guppy-qr-1`. Inside: raw DEFLATE of the UTF-8 JSON object
-`{"room": "r204", "role": "pupil", "files": {"admin.json": "<text of the file>", …}}`. Never `device.json` and no
-wallpaper. At most 256 KiB unpacked.
+```json
+{"room": "r204", "number": "07", "role": "pupil", "admin": "pbkdf2-sha256$600000$<salt>$<hash>", "files": {"network.json": "<text of the file>"}}
+```
 
-`QrSetup.open` in `:config` reads it; `shared/qr-fixtures/` holds test data for both parts. The app asks for code and
-number in the activity for `ADMIN_POLICY_COMPLIANCE`, makes `device.json` itself and checks everything like a finish
-over USB. Fields of the bundle that it does not know are ignored ([KNOX.md](KNOX.md)).
+- `room` and `number`: what is missing the tablet asks for. Never a number without a room; a key without a value is left out. If they
+  are there, they have to fit the rule for names, otherwise the app calls the code unreadable.
+
+  | In the code | The tablet |
+  | --- | --- |
+  | neither: one code for the whole school | asks for "Room" and "Number" |
+  | the room | asks for both, the room is filled in and can be changed |
+  | both: one code per tablet | asks nothing and shows its name large |
+
+- `admin`: the hash of the admin password in the form in which the app stores it: PBKDF2-HMAC-SHA256 of the password in NFC, 16 bytes of
+  salt, 32 bytes, both in base64 without `=`. The password itself is in no code. The app keeps the hash as it is. Over USB
+  nothing changes: there `admin.json` holds the password, and a hash is refused.
+- `files`: never `device.json`, `admin.json` or a wallpaper.
+
+`guppy` is the text of these settings, open or sealed, each part base64url without `=`:
+
+- `0.<data>`: open. **Whoever has a photo of it has the Wi-Fi, the school's key and the pairing key**, and can try admin passwords without
+  a limit. So the page wants at least 12 characters for the password, never prints such a code, and hides it after three minutes or
+  when the page loses the focus. It is the default for one tablet.
+- `1.<salt>.<iv>.<data>`: sealed with a setup code of ten characters. Key: PBKDF2-HMAC-SHA256, 600,000 rounds, 16 bytes of salt, 32
+  bytes; password: the setup code in upper case without `-` and spaces (alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ`; `O` counts as
+  `0`, `I` and `L` as `1`). Data: AES-256-GCM, 12 bytes of iv, 16 bytes of tag at the end, additional data `guppy-qr-1`. It is
+  the default for the whole school, because that code is printed and kept. The page never shows the setup code together with the QR code.
+
+`QrSetup` in `:config` reads both; `shared/qr-fixtures/` holds test data for both parts. In the activity for
+`ADMIN_POLICY_COMPLIANCE` the app asks for the setup code if the settings are sealed, then for room and number if they are
+missing, shows the name, makes `device.json` itself and checks everything like a finish over USB. Nothing notices a number that two
+tablets get by hand. Fields it does not know are ignored ([KNOX.md](KNOX.md)).
 
 There is no shell in this setup, so the app takes the rights itself:
 
 | Right | How |
 | --- | --- |
-| `PROJECT_MEDIA`, `MANAGE_EXTERNAL_STORAGE`, `WRITE_SETTINGS` | The device owner sets these app-ops for itself with `AppOpsManager.setMode(String, …)`, reads them back, and does so again at every start and in the device test. Nothing but these three, only for its own package |
+| `PROJECT_MEDIA`, `MANAGE_EXTERNAL_STORAGE`, `WRITE_SETTINGS`, `SYSTEM_ALERT_WINDOW`, on Android 15 and newer `GET_USAGE_STATS` | The device owner sets these app-ops for itself with `AppOpsManager.setMode(String, …)`, reads them back, and does so again at every start and in the device test. Nothing but these five, only for its own package |
 | accessibility service | A person: the app opens Android's list, there "Guppy: remote control", the switch, "Allow". The app comes back by itself. Required, see [Switches](#switches) |
 | access to notifications | A person: the app opens Android's page for it, there "Allow notification access" and "Allow". Required too |
 | `WRITE_SECURE_SETTINGS` | Not available: `setPermissionGrantState` refuses it. Guppy therefore cannot turn its accessibility service on again after somebody has turned it off |
@@ -75,14 +96,66 @@ Android 11 to 16; no list for 17 was found), and `AppOpsService` lets the device
 version may refuse it. Then the app opens Android's page for the access to all files and does not finish without it,
 because the reset could not delete downloads and photos. A missing `PROJECT_MEDIA` leaves one picture a second.
 
-Without the accessibility service the tablet cannot show "Fernansicht aktiv", so it sends no picture at all, and
-`control` is missing in `features` of the classroom protocol. From Android 15 on the same service leads pupils away
+Without the accessibility service Guppy shows "Fernansicht aktiv" itself and sends no picture while Android hides that
+note ([LOCK-TASK.md](LOCK-TASK.md)); `control` is missing in `features` of the classroom protocol. From Android 15 on the same service leads pupils away
 from Android's settings, because there the device owner cannot suspend them; without it only the restrictions hold.
 Google Play Protect blocks apps that are not on Google's
 list ([PLAY-PROTECT.md](PLAY-PROTECT.md)).
 
 A list of serial numbers, so that nobody has to type the number, is not part of the code: with 200 tablets the QR code
 would need 3,400 to 3,800 bytes, and it holds 2,900 (measured; 30 tablets: 1,400 to 1,900).
+
+## Station: many tablets
+
+For whole classes. A fresh tablet scans one QR code, is plugged into the computer and gets everything else over USB. Nothing is
+typed on it. The QR code is the same for every tablet and room.
+
+**QR code.** The keys of "QR setup" without `ADMIN_EXTRAS_BUNDLE`: address and signature of the app, and the Wi-Fi. No sealed
+configuration, no setup code. Name and password of the Wi-Fi are readable in it.
+
+**App.** When Android's assistant ends without a sealed configuration, or after "Use USB instead", Guppy makes itself the home screen at once
+(undone if the management is removed) and shows only the page "Connect this tablet to the computer". It
+
+1. switches USB debugging on (`setGlobalSetting(ADB_ENABLED)`) when the page appears, and again whenever power or USB is connected,
+2. asks for one tap on Android's question "Allow USB debugging?", which nobody can answer for the person, with "Always allow
+   from this computer" unticked,
+3. switches debugging off 30 minutes after it was opened or after the last call to the setup interface, whichever is later, and
+   deletes what was staged. The end is stored, so an update of the app does not lose it. A button opens it again if plugging in does not.
+
+As soon as a valid `device.json` is staged, the page shows the tablet's name large. `DISALLOW_DEBUGGING_FEATURES` stays off until
+the finish and is set with it, as after every setup.
+
+**Installer.** The steps of the USB setup, with these differences if Guppy is the device owner already and `status` answers with
+`"finished": false`:
+
+- It installs the app only if `version_code` in the status is lower than its own, and never calls `dpm set-device-owner`. An app with
+  another signature (a preview of another build) cannot be replaced: reset the tablet and scan the current QR code.
+- Accounts and users are not looked at again: Guppy manages the tablet already. Rights, configuration, status and finish are the same. All rights come over USB, so no
+  switch is left for a person.
+- If `status` does not answer, the tablet is set up already: the page says so and leaves it alone.
+
+**Name.** Two fields as in Goldfish OS, "Room" (for example `r204`) and "Number" (for example `07`), both typed by a person; the
+tablet is called `<room>-<number>`. The number field always shows the number the next tablet gets.
+
+- Every tablet has its own connection and its own steps; a failure of one stops no other. It is known by its serial number.
+- The shown number belongs to the tablet whose connection is allowed first. The field counts on at that moment (`07`, `08`; `a9`,
+  `a10`) and can be changed before the next one.
+- A failed tablet keeps its room and number for the retry, also if it comes back later. If the person gives it up, its number is
+  free: the page says so and offers it for the next tablet, so that no gap stays unnoticed.
+- A name that this page or a loaded `inventory.csv` already has for another tablet is not given out. The page skips it when it counts
+  and refuses it when it is typed.
+- Changing the room empties the number. No tablet starts until a person has typed the first one. Tablets already running keep theirs.
+- A number without digits at the end cannot count: the next one has to be typed.
+
+**Afterwards.** After the finish and the reset the tablet shows its name large and "Done, you can unplug" until somebody taps "Done".
+That is remembered: a restart does not bring it back.
+
+Plugged-in tablets appear by themselves only where the browser's policy `WebUsbAllowDevicesForUrls` names this website and
+the maker's `vendor_id`. Without it, each tablet is chosen once in the browser's window.
+
+Open, needs a real tablet: how many tablets a hub and a browser carry at once; whether every maker lets the device owner switch USB
+debugging on; whether Android shows its question above Guppy as the home screen; and Samsung's Auto Blocker, on by default since
+One UI 6.1.1, which blocks "commands over USB".
 
 ## Switches
 
@@ -146,12 +219,12 @@ After a successful finish the provider and the receiver are disabled.
 An admin can arrange the start screen on one tablet and take it over into the editor of the website. The tablet hands out
 
 ```json
-{ "version": 1, "home": { "dock": [], "pages": [["com.android.deskclock"]], "all_apps": true },
+{ "version": 1, "home": { "dock": [], "pages": [["com.android.deskclock"]] },
   "names": { "com.android.deskclock": "Uhr" }, "not_installed": ["org.krita"] }
 ```
 
 UTF-8, at most 256 KiB, `home` with the rules of `android.json`. Any other key is refused. "Classroom", "My files" and "Settings" are left
-out: they stand there by themselves. If nobody has arranged anything by hand, it is `{ "version": 1 }`. `all_apps` is the value in force.
+out: they stand there by themselves. If nobody has arranged anything by hand, it is `{ "version": 1 }`.
 Gaps between tiles are not in the format, because tablets have different numbers of
 columns. A page that does not fit goes on in an extra page right after it.
 

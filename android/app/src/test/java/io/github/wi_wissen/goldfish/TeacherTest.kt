@@ -40,6 +40,40 @@ class TeacherTest {
     private val graph = app.graph
     private val key = File("../../shared/config-fixtures/valid/classroom-test-only-key.json").readText()
 
+    private fun pupilTablet(paired: Boolean) {
+        graph.state.finished = true
+        graph.config.fill(ConfigFile.DEVICE to TEACHER_JSON.replace("teacher", "pupil"), ConfigFile.CLASSROOM to key)
+        if (paired) {
+            val state = """{"version": 1, "address": "10.0.0.2", "fingerprint": "${"ab".repeat(32)}", "name": "server", "token": "example-token"}"""
+            graph.config.putSecret("server-state", state.toByteArray())
+        }
+    }
+
+    @Test
+    fun `without a teacher's rights the classroom is only a way to the sign-in`() {
+        pupilTablet(paired = true)
+        assertTrue(graph.teacher.isOffered)
+        assertFalse(graph.teacher.isAvailable)
+        val page = Robolectric.buildActivity(TeacherActivity::class.java).setup()
+        assertFalse(page.get().isFinishing)
+        assertNull("nothing of the room, and no connection", graph.teacher.classroom.value)
+
+        graph.kiosk.setScreenLocked(true)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("not above the lock page", page.get().isFinishing)
+        page.pause().stop().destroy()
+        val second = Robolectric.buildActivity(TeacherActivity::class.java).setup()
+        assertTrue("nor from behind it", second.get().isFinishing)
+    }
+
+    @Test
+    fun `without a school server nobody is sent to a sign-in that leads nowhere`() {
+        pupilTablet(paired = false)
+        assertFalse(graph.teacher.isOffered)
+        assertTrue(Robolectric.buildActivity(TeacherActivity::class.java).setup().get().isFinishing)
+        assertNull(graph.teacher.classroom.value)
+    }
+
     @Test
     fun `the page of the classroom ends with the permission`() {
         graph.state.finished = true

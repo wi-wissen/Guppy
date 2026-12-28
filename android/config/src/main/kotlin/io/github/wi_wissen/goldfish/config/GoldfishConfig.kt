@@ -29,15 +29,18 @@ public object GoldfishConfig {
 
     /**
      * Checks all files of a tablet together: each file, the required ones, the picture desktop.json names
-     * server.json for apps from the school server, and a plain admin password.
+     * server.json for apps from the school server, and a plain admin password. [adminHash]: that of a QR setup, which
+     * has no admin.json.
      */
-    public fun parsePackage(files: Map<ConfigFile, ByteArray>, wallpaper: Wallpaper? = null): ConfigResult<ConfigPackage> {
+    public fun parsePackage(files: Map<ConfigFile, ByteArray>, wallpaper: Wallpaper? = null, adminHash: String? = null): ConfigResult<ConfigPackage> {
         val problems = ArrayList<Problem>()
         val models = HashMap<ConfigFile, ConfigModel>()
         for (file in ConfigFile.entries) {
             val bytes = files[file]
             if (bytes == null) {
-                if (file.required) {
+                if (file == ConfigFile.ADMIN && adminHash != null) {
+                    models[file] = AdminConfig.Hashes(adminHash, null)
+                } else if (file.required) {
                     problems += Problem(
                         file.fileName, 0, ProblemCode.MISSING_FILE, "the file is missing.", "die Datei fehlt.",
                     )
@@ -171,7 +174,7 @@ public object GoldfishConfig {
 
     /** Apps from the school server without server.json. */
     private fun checkServerSources(root: Node.Obj): List<Problem> =
-        (root.entries["apps"] as? Node.Arr)?.items.orEmpty()
+        listOf("apps", "add").flatMap { (root.entries[it] as? Node.Arr)?.items.orEmpty() }
             .mapNotNull { (it as? Node.Obj)?.entries?.get("source") }
             .filter { it is Node.Str && it.value == "server" }
             .take(MAX_PROBLEMS)
