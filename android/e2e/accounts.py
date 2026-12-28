@@ -13,6 +13,7 @@ import re
 import tempfile
 import time
 
+from frozen import report
 from tablet import APP, Picture, Teacher, adb, build_app, check, end, give_up, reconnect, reset_done, said, say, school_key, sees, set_up, shell, shot, tap, until
 
 CHROME = "com.android.chrome"
@@ -85,6 +86,9 @@ def goes_on(when):
     now = shell(f"pidof {APP}")
     check(f"{when}: nothing has crashed", "wi_wissen" not in shell("logcat -d -b crash -v brief"), shell("logcat -d -b crash -v brief | tail -40"))
     check(f"{when}: Guppy goes on at home", process in now.split(), (process, now, shell(f"logcat -d -b events -v time | grep -E 'am_(kill|proc_died|crash|anr|low_memory)' | grep {APP} | tail -5; logcat -d -v time | grep -E '(Killing|died|Force stopping|LMK|lowmemorykiller).*({APP}|lowmem)' | tail -8")))
+    if "am_anr" in shell(f"logcat -d -b events | grep {APP}"):
+        trace = shell('newest=$(ls -t /data/anr/anr_* 2>/dev/null | head -1); [ -n "$newest" ] && cat "$newest"')
+        print("\n".join("      @ " + line for line in report(trace, APP)), flush=True)
     process = home()
 
 
