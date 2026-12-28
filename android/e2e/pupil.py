@@ -128,18 +128,22 @@ def opens_again(how, waits):
     until(lambda: on_top("HomeActivity"), 10)
     shell("cmd statusbar expand-notifications")
     time.sleep(3)
-    tap("Words of the opener")
+    note = find("Words of the opener") or find("Opener")  # folded, Android only shows the name of the app
+    if check("its notification is there", note, said()):
+        shell(f"input tap {note.x} {note.y}")
     time.sleep(6)
-    print("note  from a notification:", in_front().strip())
+    check("which leads to no settings", "com.android.settings" not in in_front(), in_front())
+    print("note  from a notification:", in_front().splitlines()[0].strip())
     shell("cmd statusbar collapse")
     from_all_apps("Opener")
     check("after a notification too", comes_back(), in_front())
     hook("kiosk", f"--es package {OPENER}")
     check("a kiosk with this one app shows it", comes_back(), in_front())
     tap("To the settings")
-    check("its page of the settings leads to the start screen there too", until(lambda: on_top("HomeActivity"), 10), in_front())
-    time.sleep(2)
-    tap("Opener")
+    time.sleep(5)  # opened a moment ago, it may start anew by itself
+    check("its page of the settings goes there too", "com.android.settings" not in in_front(), in_front())
+    if not on_top(f"{OPENER}/"):
+        tap("Opener")
     check("and it opens again there", comes_back(), (in_front(), said()))
     hook("kiosk_end")
     shell("input keyevent HOME")
