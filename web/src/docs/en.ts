@@ -186,8 +186,8 @@ const docs: Docs = {
         { p: "Browser, PDF, notes, camera, gallery, calculator, clock, calendar, music and LocalSend. They cost nothing, need no account and do not ask for rights. The maker's app for the same stays beside it. Only other browsers are hidden on pupils' devices, so that nobody gets around the web filter. A browser the school names is shown." },
         { h: "More apps" },
         { steps: [
-          "Look for the app on [f-droid.org](https://f-droid.org/) and open its page.",
-          "Copy the address of the page and paste it below at “Add app”.",
+          "Below at “Search free apps”, type what the app is called or what it does.",
+          "Click “Add” next to the app that fits.",
         ] },
         { p: "Other apps work too if the maker offers the APK file on a website. Then Guppy also needs the fingerprint of the signature. Apps that are only in the Play Store do not work, because the tablets have no Google account. What there is instead: [Apps for school](school-apps)." },
         { h: "Loading and updating" },
@@ -215,7 +215,7 @@ const docs: Docs = {
       lead: "Where the apps come from that a school needs, and what about apps from the Play Store.",
       blocks: [
         { h: "1. Free apps" },
-        { p: "For many things there are free and open apps that cost nothing. The address of the app on [f-droid.org](https://f-droid.org/) is enough, see [Apps](apps)." },
+        { p: "For many things there are free and open apps that cost nothing. They come from [F-Droid](https://f-droid.org/). Search and add them: [Apps](apps)." },
         { h: "2. A file from the maker" },
         { p: "Some makers and publishers also give out their app as a file. Ask them for these three things:" },
         { list: [
