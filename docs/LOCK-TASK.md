@@ -46,8 +46,8 @@ Measured on 2026-12-28 with a small app that is only the device owner, tablet em
   settings, on the start screen, in apps and in full screen. Clock, Wi-Fi and battery stay. Android then shows no notifications
   at all, neither as icons nor as cards.
 - A page that hides the bar as apps in full screen do gets the whole swipe from the edge, without the accessibility service.
-  Android's bar shows through for about 2.4 seconds after the finger is gone, and nothing was found to send it away sooner; a tap on the
-  bar opens the same without it. Marking the edge as "no gestures" changes nothing.
+  Android's bar shows through for about 2.4 seconds after the finger is gone. Sending it away sooner was not tried. A tap on
+  the bar opens the same without it. Marking the edge as "no gestures" changes nothing.
 - A window above other apps can be drawn inside Android's bar. Without the accessibility service its touches there are lost, to us
   and to the app; from just below the bar on they arrive. So the marks stand in the bar and the tab hangs below it. How well
   a finger hits its 20 dp is not known, the emulator taps exactly.
