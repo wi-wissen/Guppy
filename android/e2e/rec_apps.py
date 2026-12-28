@@ -31,6 +31,7 @@ MORE = r"""
       } catch (Exception e) { note = "ERROR " + e; say(note); stopSelf(); } return START_NOT_STICKY; }
     static int[] at(java.nio.ByteBuffer d, android.media.Image.Plane e, int x, int y) { int o = y * e.getRowStride() + x * e.getPixelStride(); return new int[]{d.get(o) & 255, d.get(o + 1) & 255, d.get(o + 2) & 255}; }
   }
+  public static class Early extends Activity { protected void onCreate(Bundle b) { super.onCreate(b); say("early page"); TextView t = new TextView(this); t.setText("Starting"); t.setTextSize(40); t.setPadding(200, 300, 0, 0); setContentView(t); } }
   public static class Tile extends android.service.quicksettings.TileService { public void onStartListening() { android.service.quicksettings.Tile t = getQsTile(); t.setLabel("Internet of the class"); t.setState(2); t.updateTile(); } public void onClick() { say("tile clicked"); } }
   public static class Boot extends BroadcastReceiver { public void onReceive(Context c, Intent i) {
     Context a = c.getApplicationContext(); if (!a.getSharedPreferences("s", 0).getBoolean("auto", false)) return;
@@ -56,7 +57,7 @@ CASES = r"""
 """
 
 
-def owner():
+def owner(early=False):
     code = apps.OWNER_CODE.replace("m.addView(t, p);", "m.addView(t, p); if (s.getDisplayId() == 0) t.postDelayed(() -> watch(t, m), 500);", 1).replace("  public static class Admin extends", MORE + "  public static class Admin extends", 1).replace("      switch (what) {", "      switch (what) {" + CASES, 1)
     inside = """<activity android:name="@.Main" android:exported="true" android:launchMode="singleTask" android:label="Owner"><intent-filter><action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.HOME" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>
@@ -66,5 +67,8 @@ def owner():
         <receiver android:name="@.Main$Boot" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter></receiver>
         <receiver android:name="@.Main$Do" android:exported="true" /><receiver android:name="@.Main$Admin" android:exported="true" android:permission="android.permission.BIND_DEVICE_ADMIN">
         <meta-data android:name="android.app.device_admin" android:resource="@xml/admin" /><intent-filter><action android:name="android.app.action.DEVICE_ADMIN_ENABLED" /></intent-filter></receiver>"""
+    if early:  # also before the tablet is unlocked for the first time
+        inside = """<activity android:name="@.Main$Early" android:exported="true" android:directBootAware="true" android:excludeFromRecents="true"><intent-filter><action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.HOME" /><category android:name="android.intent.category.DEFAULT" /></intent-filter></activity>""" + inside
     return apps.build(OWNER, code, inside.replace("@xml", "\0xml").replace("@android", "\0android"),
         ("SYSTEM_ALERT_WINDOW", "QUERY_ALL_PACKAGES", "POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "WRITE_SECURE_SETTINGS", "CHANGE_WIFI_STATE", "ACCESS_WIFI_STATE", "BLUETOOTH", "BLUETOOTH_ADMIN", "BLUETOOTH_CONNECT", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PROJECTION"))
