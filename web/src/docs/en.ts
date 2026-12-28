@@ -63,7 +63,6 @@ const docs: Docs = {
           "Tap the same place on the first screen six times until the camera opens.",
           "Scan the code. The tablet connects to the Wi-Fi and loads Guppy.",
           "With the code for the whole school: type setup code, room and number. Give out every number only once.",
-          SWITCHES.en.step,
         ] },
         { picture: "web/guide-qr", alt: "The page with the QR code for the tablet r204-01 and the button “Next tablet”." },
         { p: "“Next tablet” or the Enter key counts the number up and shows the next code." },

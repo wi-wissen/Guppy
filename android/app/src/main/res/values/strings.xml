@@ -412,7 +412,7 @@
     <string name="right_files">Access to all files</string>
     <string name="right_files_hint">Without it the reset cannot delete downloads and pictures.</string>
     <string name="right_input">Remote control off</string>
-    <string name="right_input_hint">The accessibility service of Guppy is not running. Without it the classroom gets neither a picture nor remote control, and on newer devices pupils get into Android’s settings.</string>
+    <string name="right_input_hint">The accessibility service of Guppy is not running. Without it teachers cannot control this device remotely. Watching works without it.</string>
     <string name="right_capture">Screen capture without a question</string>
     <string name="right_capture_hint">Guppy could not give itself this right. The setup over USB grants it. Until then the classroom gets one picture a second at most.</string>
     <string name="right_dark">Dark design</string>

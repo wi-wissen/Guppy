@@ -25,9 +25,10 @@ class FirstResetTest {
     private val state = LocalState(ApplicationProvider.getApplicationContext<Context>())
     private val installed = mutableSetOf("clock")
     private val updates = MutableStateFlow(UpdateState())
+    private val settingUp = MutableStateFlow(false)
     private var unused = true
     private var resets = 0
-    private val first = FirstReset(state, { listOf("clock", "music") }, { it in installed }, updates, { unused }) { resets++ }
+    private val first = FirstReset(state, { listOf("clock", "music") }, { it in installed }, updates, settingUp, { unused }) { resets++ }
 
     private fun TestScope.search(vararg arrives: String) {
         updates.value = UpdateState(running = true)
@@ -63,11 +64,7 @@ class FirstResetTest {
 
     @Test
     fun `not under somebody's hands`() = runTest {
-        state.switchesPending = true
         first.begin()
-        first.touched()
-        assertTrue("the admin sets the last switches", state.firstResetDue)
-        state.switchesPending = false
         backgroundScope.launch { first.follow() }
         first.touched()
         search("music")
@@ -80,6 +77,21 @@ class FirstResetTest {
         search("music")
         assertEquals("somebody is signed in", 0, resets)
         assertFalse(state.firstResetDue)
+    }
+
+    @Test
+    fun `waits for whoever still sets the tablet up`() = runTest {
+        settingUp.value = true
+        first.begin()
+        backgroundScope.launch { first.follow() }
+        first.touched()
+        assertTrue("that is no use yet", state.firstResetDue)
+        search("music")
+        advanceTimeBy(2 * FirstReset.GIVE_UP_MS)
+        assertEquals("perhaps on a page of Android's settings", 0, resets)
+        settingUp.value = false
+        runCurrent()
+        assertEquals(1, resets)
     }
 
     @Test

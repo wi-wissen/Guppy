@@ -166,7 +166,7 @@ Geleert wird bei jedem Zurücksetzen. Weigert sich Android bei einem dieser Spei
 | Klassenraum zeigt den benutzten Bildschirm | ○ | kein Test. Vom Monitor nur ein Bild pro Sekunde, weil Android dort ohne Abfrage nicht aufnimmt |
 | Sperre deckt alle Bildschirme ab | ○ | kein Test; siehe oben, Nr. 4 |
 | Kopplung, Lehreranmeldung, Einstellungen vom Server | ✓ | `school.py` und `SchoolServerTest` gegen den Server von Goldfish OS |
-| Einrichtung per QR-Code | ≠ | `qr.sh`: Bildschirmbild und Dateizugriff erteilt sich Guppy selbst, für die Fernsteuerung schaltet jemand die Bedienungshilfe ein (3 Tipps). Androids Assistent ○ |
+| Einrichtung per QR-Code | ≠ | `qr.sh`: Bildschirmbild und Dateizugriff erteilt sich Guppy selbst, für die Fernsteuerung kann jemand die Bedienungshilfe einschalten, auch später (3 Tipps). Androids Assistent ○ |
 | APK-Verteilung im Schulnetz | ○ | `school_apps.py`: zehn Tablets, eine Anfrage ins Internet; siehe oben, Nr. 5 |
 | Geräteliste | ✓ | `school.py` „is in the server's list of devices“, `inventory.csv` |
 

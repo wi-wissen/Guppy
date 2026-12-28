@@ -24,11 +24,6 @@ class LocalState(context: Context) {
         get() = prefs.getBoolean("policies_pending", false)
         set(value) = prefs.edit(commit = true) { putBoolean("policies_pending", value) }
 
-    /** Set at the finish, cleared when everything a person has to switch on was on once. */
-    var switchesPending: Boolean
-        get() = prefs.getBoolean("switches_pending", false)
-        set(value) = prefs.edit(commit = true) { putBoolean("switches_pending", value) }
-
     /** Settings of Android as they are meant to be, see KeptSettings. */
     var keptSettings: String?
         get() = prefs.getString("kept_settings", null)
