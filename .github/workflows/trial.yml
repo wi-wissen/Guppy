@@ -15,11 +15,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          python3 -m venv v; v/bin/pip -q install pillow
-          for r in 52292888342 52237396552; do
-            gh run download $r --repo "$GITHUB_REPOSITORY" --name pupil-36-1 --dir $r
-            f=$(find $r -name 'pupil-5d-shade.png'); v/bin/python -c "from PIL import Image; import sys; i=Image.open(sys.argv[1]).convert(\"RGB\"); i.thumbnail((1000,1000)); i.save(sys.argv[2],quality=45)" "$f" $r.jpg
-            echo "BEGIN $r"; base64 -w 1000 $r.jpg; echo "END $r"
-          done
+          gh run download 52292888342 --repo "$GITHUB_REPOSITORY" --name pupil-36-1 --dir out
+          ls -la out
+          for f in out/*logcat*; do echo "== $f"; grep -a "^12-28 12:4[01]" "$f" | grep -aiE "statusbar|shade|NotifStack|Footer|expand-|panel|Skipped|Choreographer|StatusBarManager|systemui|e2e|keyguard|headsup" | cut -c1-230 | tail -160; done
         env:
           GH_TOKEN: ${{ github.token }}
