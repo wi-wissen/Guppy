@@ -47,6 +47,7 @@ import io.github.wi_wissen.goldfish.capture.Monitors
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.ClassroomNetwork
+import io.github.wi_wissen.goldfish.classroom.Overlays
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.config.AndroidConfig
@@ -443,6 +444,7 @@ class AppGraph(
 
     val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
+    val overlays = Overlays(context, this)
     private val monitors = Monitors(context, this)
     val projectorPage: OnePage = OnePage(
         scope, settingsGuard, catalog::settingsPackage,
@@ -514,6 +516,7 @@ class AppGraph(
         scope.launch { NoticeListener.instance.collect { rememberSwitches() } }
         onUnlocked()
         monitors.start()
+        overlays.start()
         projector.start()
         scope.launch { kiosk.screen.map { it.pinned }.distinctUntilChanged().collect { if (it) projectorPage.leave() } }
         scope.launch { // the first value also puts right what a crash left
@@ -653,6 +656,7 @@ class AppGraph(
     fun applySettings() {
         val settings = config.settings() ?: return
         policies.apply(settings)
+        overlays.refresh()
         BuildHooks.onUsbLocked(this)
         rights.refresh()
         settingsGuard.close() // or open them, for example after the change to a teacher tablet
@@ -722,6 +726,7 @@ class AppGraph(
         scope.launch {
             val settings = config.settings() ?: return@launch
             policies.apply(settings, lockUsb = false) // from here on this app is the home screen
+            overlays.refresh()
             showHome()
             appSettings.apply()
             applyKiosk()

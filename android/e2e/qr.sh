@@ -266,7 +266,7 @@ say "The switch gets lost later"
 services=$(sh_ settings get secure enabled_accessibility_services)
 sh_ settings delete secure enabled_accessibility_services
 sh_ input keyevent HOME
-tells() { on_top HomeActivity && shows "Remote control and remote view are off on this tablet."; }
+tells() { on_top HomeActivity && shows "Remote control is off on this tablet."; }
 if until_ 90 tells; then ok "the start screen says so"; else bad "the start screen says so" "$(top)"; on_screen; fi
 if guest; then ok "and stays usable"; else bad "and stays usable"; on_screen; fi
 shot qr-6-lost

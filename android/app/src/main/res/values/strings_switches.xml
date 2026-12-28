@@ -5,5 +5,5 @@
     <string name="start_notices_missing">Notifications do not arrive on this device.</string>
     <string name="right_notices">Notifications off</string>
     <string name="right_notices_hint">Guppy may not see notifications. Without this access pupils do not learn about notifications of the allowed apps.</string>
-    <string name="start_help_missing">Remote control and remote view are off on this device.</string>
+    <string name="start_help_missing">Remote control is off on this device.</string>
 </resources>

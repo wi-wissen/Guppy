@@ -35,7 +35,7 @@
     <string name="qr_name_title">This tablet is called %1$s</string>
     <string name="settings_reset">Delete everything on this tablet</string>
     <string name="settings_about">About this tablet</string>
-    <string name="start_help_missing">Remote control and remote view are off on this tablet.</string>
+    <string name="start_help_missing">Remote control is off on this tablet.</string>
     <string name="start_notices_missing">Notifications do not arrive on this tablet.</string>
     <string name="web_offline_text">Is the tablet online? Then the website may be down at the moment.</string>
     <string name="web_certificate_text">The website cannot prove who it is, so it does not open. Please tell the person who looks after the tablets.</string>
