@@ -55,6 +55,19 @@ class E2eUsersReceiver : BroadcastReceiver() {
             "stop" -> return policy.stopUser(admin, other()).toString()
             "remove" -> return policy.removeUser(admin, other()).toString()
             "logout" -> return policy.logoutUser(admin).toString()
+            "step" -> {
+                val control = context.graph.control
+                when (intent.getStringExtra("value")) {
+                    "keyguard" -> control.setKeyguardDisabled(true)
+                    "bar" -> control.setStatusBarClosed(true)
+                    "home" -> control.setAsHome(true)
+                    "locktask" -> control.setLockTask(setOf(own), DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD or DevicePolicyManager.LOCK_TASK_FEATURE_HOME)
+                    "rules" -> PolicyManager.ALL.filter { it != UserManager.DISALLOW_ADD_USER && it != UserManager.DISALLOW_DEBUGGING_FEATURES }.forEach { control.setRestriction(it, true) }
+                    "night" -> control.setNight(true)
+                    "token" -> policy.setResetPasswordToken(admin, ByteArray(32) { 5 })
+                }
+                return "ok"
+            }
             "allow_users" -> {
                 policy.clearUserRestriction(admin, UserManager.DISALLOW_ADD_USER)
                 return "ok"
