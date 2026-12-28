@@ -265,6 +265,12 @@ shell(f"cmd notification allow_listener {LISTENER}")
 say("Android's settings are open for an admin")
 hook("admin")
 check("nothing of ours is there", until(lambda: names() == [], 10), names())
+# As an admin comes there. After a swipe over the closed bar in an app, Android 16 opens nothing until the start screen was in front.
+shell("input keyevent HOME")
+time.sleep(3)
+hook("admin")
+shell("am start -a android.settings.SETTINGS")
+time.sleep(3)
 opened = []
 for command in ("expand-notifications", "expand-settings"):
     for _ in range(3):  # Android may need a moment
