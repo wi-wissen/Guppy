@@ -1,0 +1,116 @@
+name: Trial
+on:
+  push:
+    branches: [claude/app-trial-exam-reset]
+concurrency:
+  group: app-trial-exam-reset-${{ github.sha }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # Maven Central answers "429 Too Many Requests" to GitHub's runners now and then: wait longer.
+  GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=8 -Dorg.gradle.internal.repository.initial.backoff=1000
+
+jobs:
+  app:
+    name: App for the emulators
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      # For the emulators: shrunk by R8 like the release, because R8 can remove what is only missing at run time,
+      # with the test receiver and a debug signature. The second is the same app with a higher version code.
+      # Making it out of the first takes seconds instead of shrinking the app again; at night Gradle builds both.
+      - name: Build the app and its update
+        working-directory: android
+        run: |
+          mkdir -p "$RUNNER_TEMP/apk"
+          ./gradlew :app:assembleE2e -PguppyVersionCode=1 -PguppyVersionName=0.1.0-e2e.1
+          cp app/build/outputs/apk/e2e/app-e2e.apk "$RUNNER_TEMP/apk/guppy.apk"
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            ./gradlew :app:assembleE2e -PguppyVersionCode=2 -PguppyVersionName=0.1.0-e2e.2
+            cp app/build/outputs/apk/e2e/app-e2e.apk "$RUNNER_TEMP/apk/guppy-next.apk"
+          else
+            ../scripts/next-version.py "$RUNNER_TEMP/apk/guppy.apk" "$RUNNER_TEMP/apk/guppy-next.apk" 2
+          fi
+          # The counterpart of the check of the release: what it looks for is really in the app for the emulators.
+          ../scripts/check-test-hooks.py with "$RUNNER_TEMP/apk/guppy.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk-e2e
+          path: ${{ runner.temp }}/apk
+          retention-days: 7
+
+  trial:
+    name: ${{ matrix.test }} (API ${{ matrix.api }}, ${{ matrix.try }})
+    needs: app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { test: exam.py, api: 30, try: 1 }
+          - { test: exam.py, api: 30, try: 2 }
+    env:
+      GUPPY_API: ${{ matrix.api }}
+      TURN: ${{ matrix.try }}
+      GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
+      GUPPY_APK_NEXT: ${{ github.workspace }}/apk/guppy-next.apk
+      GUPPY_OUT: ${{ github.workspace }}/e2e-out
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk-e2e
+          path: apk
+      - name: Prepare
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=47100
+          mkdir -p "$GUPPY_OUT"
+      - run: scripts/load-system-image.sh ${{ matrix.api }}
+      - run: pip install --quiet pillow
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          cores: 4
+          ram-size: 4096M
+          disk-size: 8G
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: ./android/e2e/${{ matrix.test }}
+      - name: Pictures into the log
+        if: always()
+        run: python3 -c "import glob;from PIL import Image;[Image.open(p).convert('RGB').resize((1280,800)).save(p[:-3]+'webp',quality=60) for p in glob.glob('e2e-out/app-toon*.png')]"; for f in e2e-out/app-*.webp; do [ -f "$f" ] && echo "WEBP $(basename "$f") $(base64 -w0 "$f")"; done; true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ strategy.job-index }}
+          path: e2e-out
+          if-no-files-found: ignore
+          retention-days: 14
+
