@@ -117,14 +117,16 @@ if check("sign-in", answer == "ok", answer):
     with open(folder + "/Main.java", "w", encoding="utf-8") as file:
         file.write(WRITER_SOURCE)
     apk = tablet.build_app(folder, WRITER, '<application android:label="Writer"><activity android:name=".Main" android:exported="true" /></application>', folder)
-    tablet.adb("install", "-r", apk)
+    tablet.adb("push", apk, "/sdcard/Download/writer.apk")
+    answer = hook("install", "--es file /sdcard/Download/writer.apk")  # everybody else may not
+    check("the app that saves is there", until(lambda: f"package:{WRITER}" in shell("pm list packages").split(), 60), answer)
     for mode in ("wt", "rwt"):
         said = app_writes("Physik/Notiz.txt", f"von einer App, {mode}", mode)
         check(f"an app saves into the drive ({mode})", said == "saved" and until(lambda: (ROOT / "Physik/Notiz.txt").read_text() == f"von einer App, {mode}\n"),
               (said, hook("unsaved"), (ROOT / "Physik/Notiz.txt").read_text()))
-        named = "a caller without a name" not in shell("logcat -d -s Guppy:W")
+        named = said == "saved" and "a caller without a name" not in shell("logcat -d -s Guppy:W")
         check("and Android names it, unlike the command of the shell below", named)
-    shell(f"pm uninstall {WRITER}; input keyevent HOME")
+    shell("rm /sdcard/Download/writer.apk; input keyevent HOME")
     write("Aufsatz.txt", "vom Tablet")
     check("the change is on the drive", until(lambda: (ROOT / "Aufsatz.txt").read_text() == "vom Tablet\n"), (ROOT / "Aufsatz.txt").read_text())
     check("appearance of the person", hook("look") == "DARK beach", hook("look"))

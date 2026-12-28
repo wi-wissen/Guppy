@@ -344,6 +344,7 @@ class FilesTest {
     @Test
     fun `a file that cannot even be opened for writing is told`() {
         setUp()
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         assertNull(signIn())
         fun refused(mode: String) = assertThrows(FileNotFoundException::class.java) { provider.openDocument(id("Aufsatz.txt"), mode, null) }
         app.server.beforeStat = { throw DriveException(DriveProblem.UNREACHABLE) }
