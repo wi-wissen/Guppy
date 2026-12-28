@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish
 
+import android.graphics.Bitmap
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -88,23 +89,11 @@ import org.robolectric.annotation.GraphicsMode
 class ClassroomScreenTest {
     @get:Rule val compose = createComposeRule()
 
-    /** The screen of a tablet with an app in full: a head in [color], a picture and lines of text. */
-    private fun app(color: Int, width: Int = 480, height: Int = 300) = Frame(
-        IntArray(width * height) { i ->
-            val x = i % width * 480 / width
-            val y = i / width * 300 / height
-            when {
-                y < 48 -> color
-                x in 40..190 && y in 80..200 -> 0xFFDDE3EE.toInt()
-                x in 220..(if (y > 170) 360 else 440) && y in 80..190 && (y - 80) % 24 < 9 -> 0xFFC4CCDA.toInt()
-                x in 40..(if (y > 240) 300 else 440) && y in 224..260 && (y - 224) % 24 < 9 -> 0xFFC4CCDA.toInt()
-                else -> 0xFFF2F4F8.toInt()
-            }
-        },
-        width, height,
-    )
-
-    private val pictures = listOf(0xFF3B78E7, 0xFF009688, 0xFF6557D2, 0xFFF5821F, 0xFF2E7D32).map { app(it.toInt()).toBitmap().asImageBitmap() }
+    /** Small, as they come over the network. The second one is what the large view shows of that seat. */
+    private val pictures by lazy {
+        with(Lessons) { listOf(story(), worksheet(), planets(), vocabulary(), graph(), slide()) }
+            .map { Bitmap.createScaledBitmap(it.toBitmap(), 640, 400, true).asImageBitmap() }
+    }
     private val android = Feature.ANDROID
     private fun device(seat: Int, change: ClassroomDevice.() -> ClassroomDevice = { this }) = ClassroomDevice(
         "r204-%02d".format(seat), "r204", "%02d".format(seat), Connection.CONNECTED, "android", android, picture = PictureState.OK,
@@ -127,7 +116,7 @@ class ClassroomScreenTest {
     )
 
     private val pictureOf: @Composable (ClassroomDevice) -> ImageBitmap? = {
-        if (it.picture == PictureState.OK) pictures[it.seat.toInt() % pictures.size] else null
+        if (it.picture == PictureState.OK) pictures[minOf(it.seat.toInt(), pictures.size) - 1] else null
     }
 
     private fun shot(name: String, content: @Composable () -> Unit) = compose.bothLooks(name.removeSuffix("-dark"), content)
@@ -362,7 +351,10 @@ class ClassroomScreenTest {
 
     private val view = LargeViewState("r204-02", "02", ViewMode.CONTROL, Lessons.worksheet())
 
-    @Test fun privateView() = shot("teacher-view-private") { LargeView(view.copy(secluded = true, frame = app(0xFF1B2B4B.toInt(), 1280, 800)), object : LargeViewActions {}) }
+    /** What a tablet sends then, see PupilService. */
+    private val nothing = Frame(IntArray(1280 * 800) { 0xFF1B2B4B.toInt() }, 1280, 800)
+
+    @Test fun privateView() = shot("teacher-view-private") { LargeView(view.copy(secluded = true, frame = nothing), object : LargeViewActions {}) }
 
     @Test fun largeView() = shot("teacher-view-control") { LargeView(view, object : LargeViewActions {}) }
 

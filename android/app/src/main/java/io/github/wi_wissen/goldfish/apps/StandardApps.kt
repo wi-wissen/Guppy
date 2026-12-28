@@ -4,6 +4,7 @@ import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.Manifest.permission.ACCESS_MEDIA_LOCATION
 import android.Manifest.permission.CAMERA
+import android.Manifest.permission.MANAGE_MEDIA
 import android.Manifest.permission.READ_CALENDAR
 import android.Manifest.permission.READ_CONTACTS
 import android.Manifest.permission.READ_EXTERNAL_STORAGE
@@ -44,6 +45,8 @@ class StandardAppFacts(
     val twins: Set<String> = emptySet(),
     val source: AppSource = AppSource.FDroid,
     val settings: Map<String, Any> = emptyMap(),
+    /** Hundreds of megabytes: it comes after all others, and nothing waits for it. */
+    val large: Boolean = false,
 ) {
     val entry: AndroidApp get() = AndroidApp(packageName, source, signer, settings)
 }
@@ -100,7 +103,7 @@ object StandardApps {
         ),
         StandardApp.LOCALSEND to StandardAppFacts(Blocks.LOCALSEND, "3220c353a73cfbd0c2f3052471c445324cf452bcba26de1c473a52fe5c44e1d6"),
         StandardApp.GALLERY to StandardAppFacts(
-            "org.fossify.gallery", FOSSIFY, allow(PICTURES), view("image/*", "video/*"),
+            "org.fossify.gallery", FOSSIFY, allow(PICTURES + MANAGE_MEDIA), view("image/*", "video/*"),
             setOf("com.google.android.apps.photos", "com.android.gallery3d"),
         ),
         StandardApp.DOCUMENTS to StandardAppFacts("org.fossify.documents", FOSSIFY, opens = view("application/pdf")),
@@ -131,6 +134,7 @@ object StandardApps {
     val all: Collection<StandardAppFacts> = facts.values
     fun of(app: StandardApp): StandardAppFacts = facts.getValue(app)
     val packages: Set<String> = all.mapTo(LinkedHashSet()) { it.packageName }
+    val large: Set<String> = all.filter { it.large }.mapTo(HashSet()) { it.packageName }
 
     /** Those that belong on the tablet. Also if the school lists one of them itself: it works the same way. */
     fun chosen(android: AndroidConfig): List<StandardAppFacts> = android.apps.mapTo(HashSet()) { it.packageName }.let { names -> all.filter { it.packageName in names } }

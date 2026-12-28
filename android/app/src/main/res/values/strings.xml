@@ -121,6 +121,7 @@
     <string name="hand_other_signer">Refused: the app is signed by somebody else than the installed one or the one in the list of the school.</string>
     <string name="hand_older">A newer version is on the device already.</string>
     <string name="hand_guppy">Guppy updates itself.</string>
+    <string name="app_no_space">Not enough free storage to load and install the app. All other apps go on.</string>
     <string name="app_no_extra_files">The app needs extra files (OBB). Guppy cannot put them in place, so it does not install the app.</string>
     <plurals name="hand_parts">
         <item quantity="one">%d part</item>
