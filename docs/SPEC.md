@@ -96,6 +96,8 @@ In der „Geräte-Einrichtung“ lässt sich der Startbildschirm eines Tablets a
 - `android.json` nennt jede App mit Paketname, Quelle und Signatur (SHA-256 des Zertifikats).
 - Quellen sind F-Droid, eine feste Adresse des Herstellers oder der Schulserver.
 - Installation und Updates laufen still. Eine APK mit anderer Signatur wird abgelehnt.
+- Hat die Schule die Erlaubnis des Herausgebers, bringt sie die Datei selbst mit: als APK oder als App in mehreren Teilen (APKS, XAPK, APKM). Für alle Tablets lädt sie die Datei auf der Seite „Tablets“ des Schulservers hoch. Für ein einzelnes Tablet steht in der „Geräte-Einrichtung“ unter „Apps“ der Knopf „App installieren“. Vor dem Installieren stehen dort Name, Version und Fingerabdruck der Signatur. Kennt die Liste der Schule die App, muss die Signatur stimmen. Eine von Hand installierte App bleibt über das Zurücksetzen.
+- Das Tablet nimmt aus so einer Datei nur die Teile für seinen Prozessor, seinen Bildschirm und die Sprachen Deutsch, Englisch und die des Tablets. Alle Teile müssen von derselben App, Version und Signatur sein. Zusatzdateien (OBB) legt es dort ab, wo die App sie sucht. Eine verschlüsselte APKM lehnt es mit Begründung ab.
 - Eine APK für andere Prozessoren wird abgelehnt.
 - `settings` gibt einer App die Einstellungen vor, die sie sich zentral vorgeben lässt.
 - Die Lesezeichen aus `desktop.json` stehen auch in Brave und Chrome, im Ordner „Schule“, und überstehen das Zurücksetzen. `ManagedBookmarks` in den `settings` hat Vorrang.
