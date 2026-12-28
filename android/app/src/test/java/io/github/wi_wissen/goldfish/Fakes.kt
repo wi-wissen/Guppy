@@ -169,6 +169,8 @@ class FakeDevice : DeviceControl {
     val hidden = mutableSetOf<String>()
     var browser: String? = null
     override fun defaultBrowser() = browser
+    val needed = mutableSetOf<String>()
+    override fun mayHide(packageName: String) = packageName !in needed
     override fun setHidden(packages: List<String>, hidden: Boolean) {
         call("hidden $hidden")
         if (hidden) this.hidden += packages else this.hidden -= packages.toSet()

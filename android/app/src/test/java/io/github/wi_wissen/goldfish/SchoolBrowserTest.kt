@@ -88,6 +88,15 @@ class SchoolBrowserTest {
     }
 
     @Test
+    fun `a browser that Android needs itself stays`() = runTest {
+        install(BRAVE)
+        device.needed += MAKER
+        browser().apply(covered = true)
+        assertEquals(setOf(CHROME), device.hidden)
+        assertEquals(listOf(CHROME), device.cleared)
+    }
+
+    @Test
     fun `nothing hides during a reset`() = runTest {
         install(BRAVE)
         mayHide = false

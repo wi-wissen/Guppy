@@ -149,7 +149,8 @@ shell("content call --uri content://media --method scan_volume --arg external_pr
 row = []
 until(lambda: row.append(re.search(r"_id=(\d+)", shell("content query --uri content://media/external/audio/media --projection _id:title | grep song"))) or row[-1], 20)
 if check("Android knows the song", row[-1]):
-    shell(f"am start -a android.intent.action.VIEW -t audio/x-wav -d content://media/external/audio/media/{row[-1][1]} --grant-read-uri-permission")
+    # As Android's file app hands it over. The player takes the path out of this address.
+    shell(f"am force-stop {MUSIC}; am start -a android.intent.action.VIEW -t audio/x-wav -d content://com.android.externalstorage.documents/document/primary%3AMusic%2Fsong.wav {MUSIC}")
     check("a song from the folder Music plays", until(lambda: re.search(r"state=PLAYING|state=3\b|PlaybackState \{state=3", shell("dumpsys media_session")) and on_top(MUSIC), 30),
           (shell("dumpsys activity activities | grep -m1 ResumedActivity"), shell("dumpsys media_session | grep -E 'package=|state='"), said()))
     shot("standard-music")

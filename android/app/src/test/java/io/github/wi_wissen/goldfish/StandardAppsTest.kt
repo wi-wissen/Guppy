@@ -108,6 +108,16 @@ class StandardAppsTest {
     }
 
     @Test
+    fun `what Android needs itself is neither hidden nor emptied`() = runTest {
+        device.installed += listOf(GALLERY, "org.fossify.clock")
+        device.needed += PHOTOS // as if a maker had put its start screen into it
+        rules.apply(covered = true)
+        assertEquals(setOf(CLOCK), device.hidden)
+        assertEquals(listOf(CLOCK), device.cleared)
+        assertEquals(setOf(CLOCK), state.hiddenTwins)
+    }
+
+    @Test
     fun `in a kiosk only its own apps open files`() = runTest {
         device.installed += listOf(GALLERY, "org.fossify.camera")
         kiosk = setOf("org.example.exam", "org.fossify.camera")

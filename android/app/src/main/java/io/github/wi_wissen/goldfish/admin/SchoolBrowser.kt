@@ -63,7 +63,8 @@ class SchoolBrowser(
     /** Before the app gives the tablet back. */
     fun showAll() = show(state.hiddenApps)
 
-    private suspend fun hide(packages: List<String>, covered: Boolean): Boolean {
+    private suspend fun hide(found: List<String>, covered: Boolean): Boolean {
+        val packages = found.filter(control::mayHide)
         // What a pupil has left in it would come back with it.
         packages.forEach { name -> runCatching { withTimeoutOrNull(CLEAR_MS) { control.clearAppData(name) } } }
         return synchronized(this) {

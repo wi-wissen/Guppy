@@ -14,7 +14,7 @@ import android.view.WindowManager.LayoutParams
  * Lies over Android's status bar while Guppy's start screen is in front and Android's quick settings are closed. Without
  * it a touch or a swipe from the top edge would reach the closed status bar and nobody else. Never above another app.
  */
-class TopStrip(private val service: AccessibilityService) {
+class TopStrip(private val service: AccessibilityService, private val onShown: () -> Unit) {
     private var view: View? = null
 
     @SuppressLint("ClickableViewAccessibility") // TalkBack reads the clock below; the same controls are in "Einstellungen"
@@ -59,6 +59,7 @@ class TopStrip(private val service: AccessibilityService) {
         try {
             service.getSystemService(WindowManager::class.java).addView(strip, place)
             view = strip
+            onShown()
         } catch (e: RuntimeException) {
             Log.w("Guppy", "no strip at the top: ${e.javaClass.simpleName}")
         }
