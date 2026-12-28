@@ -23,11 +23,15 @@ class SettingsWatchTest {
     private var isScreenOn = true
     private val settings = "com.android.settings"
 
-    private fun TestScope.opens(app: String) = pages.add(Page(app, "Page", testScheduler.currentTime))
+    private var clock = 0L // how far the clock was set
+
+    private fun TestScope.time() = testScheduler.currentTime + clock
+
+    private fun TestScope.opens(app: String) = pages.add(Page(app, "Page", time()))
 
     private fun TestScope.watch() = backgroundScope.launch {
         SettingsWatch(
-            { since -> looks++; pages.lastOrNull { it.at >= since } }, { app, _ -> app == settings }, { isScreenOn }, { away++ }, { testScheduler.currentTime },
+            { since -> looks++; pages.lastOrNull { it.at >= since } }, { app, _ -> app == settings }, { isScreenOn }, { away++ }, { time() },
         ).run()
     }
 
@@ -68,6 +72,21 @@ class SettingsWatchTest {
         watch()
         advanceTimeBy(1)
         assertEquals(1, away)
+    }
+
+    @Test
+    fun `a clock that is set back hides no page`() = runTest {
+        clock = 100_000
+        watch()
+        opens("org.example.app")
+        advanceTimeBy(1_000)
+        clock -= 60_000
+        opens(settings)
+        advanceTimeBy(SettingsWatch.LOOK_MS + 1)
+        assertEquals(1, away)
+        clock -= 5_000
+        advanceTimeBy(SettingsWatch.LOOK_MS + 1)
+        assertEquals("and it is tried again without waiting for the old time", 2, away)
     }
 
     @Test
