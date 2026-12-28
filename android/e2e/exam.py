@@ -132,7 +132,10 @@ def elsewhere(seconds=8, allowed=()):
     since, end_of_wait = None, time.monotonic() + seconds
     stayed.clear()
     while since or time.monotonic() < end_of_wait:
+        asked = time.monotonic()
         now = front()
+        if since and time.monotonic() - asked > 2:
+            since = time.monotonic()  # the whole emulator stood still, seen for 4 s: that is no staying
         if not now or any(it in now for it in (f" {EXAM}/", f"{APP}/", " android/", *allowed)):
             since = None
         elif since and time.monotonic() - since > 3:

@@ -187,6 +187,7 @@ public enum class StandardApp(
     CLOCK("clock"),
     CALENDAR("calendar"),
     MUSIC("music"),
+    YOUTUBE("youtube"),
     LOCALSEND("localsend"),
     ANIMATION("animation"),
     PAINTING("painting"),

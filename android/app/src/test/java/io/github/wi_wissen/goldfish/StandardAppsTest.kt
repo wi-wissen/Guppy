@@ -65,6 +65,14 @@ class StandardAppsTest {
     }
 
     @Test
+    fun `LibreTube comes from F-Droid and asks for nothing`() {
+        val facts = StandardApps.of(StandardApp.YOUTUBE)
+        assertEquals(StandardApps.LIBRETUBE, facts.packageName)
+        assertEquals(AppSource.FDroid, facts.source)
+        assertTrue(facts.rights.isEmpty() && facts.ownRights.isEmpty() && facts.opens.isEmpty())
+    }
+
+    @Test
     fun `ours open the files, and the app of the tablet for the same stays`() = runTest {
         rules.apply()
         assertTrue(device.openers.isEmpty())
