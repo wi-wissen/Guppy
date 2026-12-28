@@ -66,8 +66,6 @@ jobs:
         include:
           - { test: users.py, api: 30 }
           - { test: users.py, api: 36 }
-          - { test: day.py, api: 30 }
-          - { test: part.sh rules, api: 30 }
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk

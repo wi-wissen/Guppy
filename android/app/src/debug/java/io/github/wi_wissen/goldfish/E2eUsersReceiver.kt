@@ -9,14 +9,21 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.os.Binder
+import android.os.IBinder
+import android.os.Parcel
 import android.os.Process
 import android.os.UserManager
 import android.provider.Settings
 import io.github.wi_wissen.goldfish.admin.AdminReceiver
 import io.github.wi_wissen.goldfish.admin.OwnRight
+import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.net.ServerSocket
 
@@ -61,9 +68,26 @@ class E2eUsersReceiver : BroadcastReceiver() {
                 val active = policy.isResetPasswordTokenActive(admin)
                 return "token=$set active=$active password=${active && policy.resetPasswordWithToken(admin, intent.getStringExtra("password"), token, 0)}"
             }
+            "talk" -> { // to Guppy of the other user
+                val target = policy.getBindDeviceAdminTargetUsers(admin).firstOrNull() ?: return "nobody to talk to"
+                val heard = CompletableDeferred<String>()
+                val line = object : ServiceConnection {
+                    override fun onServiceConnected(name: ComponentName?, service: IBinder) {
+                        val question = Parcel.obtain().apply { writeString("from ${Process.myUid() / 100_000}") }
+                        val answer = Parcel.obtain()
+                        service.transact(IBinder.FIRST_CALL_TRANSACTION, question, answer, 0)
+                        heard.complete(answer.readString().orEmpty())
+                    }
+
+                    override fun onServiceDisconnected(name: ComponentName?) = Unit
+                }
+                val service = Intent(context, E2eUsersService::class.java)
+                val bound = policy.bindDeviceAdminServiceAsUser(admin, service, line, Context.BIND_AUTO_CREATE, target)
+                return "bound=$bound " + (withTimeoutOrNull(15_000) { heard.await() } ?: "no answer")
+            }
             "pinned" -> {
                 context.startActivity(
-                    Intent(context, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    Intent(context, E2eFieldActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
                     ActivityOptions.makeBasic().setLockTaskEnabled(true).toBundle(),
                 )
                 return "started"
@@ -116,7 +140,18 @@ class E2eUsersReceiver : BroadcastReceiver() {
         put("home app") {
             context.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
         }
+        put("rules in force") { PolicyManager.ALL.filter(users::hasUserRestriction) }
         put("port") { ServerSocket(47100).use { "free" } }
         return answer.toString()
+    }
+}
+
+/** Only the admin of an affiliated user may bind it. */
+class E2eUsersService : android.app.Service() {
+    override fun onBind(intent: Intent): IBinder = object : Binder() {
+        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+            reply?.writeString("user ${Process.myUid() / 100_000} heard: ${data.readString()}")
+            return true
+        }
     }
 }
