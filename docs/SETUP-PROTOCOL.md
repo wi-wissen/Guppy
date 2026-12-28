@@ -164,7 +164,7 @@ any time, by hand in "Device setup" or over USB ([Adding rights](#adding-rights)
 
 | Name in `missing_switches` | Switch | Without it |
 | --- | --- | --- |
-| `remote_control` | accessibility service "Guppy: remote control". Over USB the app switches it on itself | no picture and no control for the teacher; from Android 15 on pupils can open Android's settings, of which only the most important pages stay closed. **Recommended there** |
+| `remote_control` | accessibility service "Guppy: remote control". Over USB the app switches it on itself | no control for the teacher |
 | `notifications` | access to notifications. Over USB the installer switches it on before the finish: `cmd notification allow_listener APP/.notices.NoticeListener`. The app cannot do it itself | nobody sees notifications of the apps a school allows |
 
 After a setup with a QR code or as a station the tablet shows its name large and, below it, which of the two can still follow, until somebody taps "Done". The start screen

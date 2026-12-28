@@ -87,16 +87,15 @@ test.describe("demo", () => {
     expect(seen.console).toEqual([]);
   });
 
-  test("does not call a tablet done that waits for a switch, and the next one is not affected", async ({ page }) => {
+  test("names what can still be added to a finished tablet, and the next one is not affected", async ({ page }) => {
     await page.goto("install/?demo&delay=5");
     await page.locator("select").selectOption("switch");
     await page.getByTestId("connect").click();
     await page.getByTestId("start").click();
     const done = page.getByTestId("done");
-    await expect(done).toContainText("r204-01: go on at the tablet.", { timeout: 15_000 });
-    await expect(done).toContainText("Turn on there: remote control.");
-    await expect(done).not.toContainText("is set up");
-    await expect(page.getByTestId("message")).toContainText("Not finished yet");
+    await expect(done).toContainText("r204-01 is set up", { timeout: 15_000 });
+    await expect(done).toContainText("Can be added later in “Device setup” on the tablet: remote control.");
+    await expect(page.getByTestId("message")).toContainText("r204-01 is set up");
     await page.getByTestId("next").click();
     await expect(page.getByTestId("connect")).toBeVisible();
   });
@@ -426,7 +425,8 @@ test.describe("QR code", () => {
     await page.getByTestId("files").setInputFiles([ADMIN, NETWORK, file("device.json", { version: 1, room: "R7", number: "09", role: "teacher" })]);
     await page.getByTestId("key-none").click();
     await expect(page.getByTestId("qr-for")).toHaveText("For one tablet");
-    await expect(page.locator("ol").filter({ hasText: "Scan the QR code" })).toContainText("“Guppy: remote control”");
+    await expect(page.locator("ol").filter({ hasText: "Scan the QR code" })).not.toContainText("remote control");
+    await expect(page.locator("details").filter({ hasText: "Add the extras" })).toContainText("remote control by the teacher");
     await page.getByTestId("make").click();
     await expect(page.getByTestId("qr-name")).toHaveText("r7-09");
     await expect(page.getByTestId("next-code")).toBeFocused();

@@ -59,7 +59,6 @@ export default defineComponent({
   methods: {
     name: (identity: DeviceIdentity | null): string => (identity ? deviceName(identity) : ""),
     text(row: StationRow): string {
-      if (row.state === "done" && row.missingSwitches.length) return this.$t.station.almost;
       return this.$t.station.states[row.state];
     },
   },

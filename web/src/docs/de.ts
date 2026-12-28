@@ -63,7 +63,6 @@ const docs: Docs = {
           "Auf dem ersten Bildschirm sechsmal auf dieselbe Stelle tippen, bis die Kamera aufgeht.",
           "Den Code scannen. Das Tablet verbindet sich mit dem WLAN und lädt Guppy.",
           "Beim Code für die ganze Schule: Einrichtungscode, Raum und Nummer eintippen. Jede Nummer nur einmal vergeben.",
-          SWITCHES.de.step,
         ] },
         { picture: "web/guide-qr", alt: "Die Seite mit dem QR-Code für das Tablet r204-01 und dem Knopf „Nächstes Tablet“." },
         { p: "„Nächstes Tablet“ oder die Eingabetaste zählt die Nummer hoch und zeigt den nächsten Code." },

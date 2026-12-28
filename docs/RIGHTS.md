@@ -58,7 +58,7 @@ Guppy read more of pupils than today.
 
 | | USB | QR |
 | --- | --- | --- |
-| Accessibility service, access to notifications | the installer or the app switches them on | a person does, required by the setup |
+| Accessibility service, access to notifications | the installer or the app switches them on | a person does, at any time in the device setup; the tablet works without |
 | Accessibility service lost later | Guppy switches it on again | start screen and teacher see it, an admin turns it on |
 | Access to notifications lost later | needs a person as well: the command works only over USB | needs a person |
 | Magnification | works | **does not**; text size does |
@@ -75,7 +75,7 @@ Since Android 13, Android refuses such switches to an app that came as a downloa
 - After an installation the way the QR assistant does it (imitated), the switch for notifications is not refused on Android 11 and 16.
 - On Android 16 an app that was refused once stays refused, even when it is installed again over the old one without that mark.
 
-So a tablet on which somebody first installed Guppy by hand from the browser may refuse the required switches. The safe way out is to reset the tablet and to set it up
+So a tablet on which somebody first installed Guppy by hand from the browser may refuse the switches. The safe way out is to reset the tablet and to set it up
 with the QR code or the cable. Whether uninstalling is enough was not measured. Android keeps the refusal in the app-op `ACCESS_RESTRICTED_SETTINGS`; whether the
 device owner or `cmd appops` over USB may lift it was not tried either **[?]**.
 

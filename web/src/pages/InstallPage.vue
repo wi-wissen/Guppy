@@ -236,14 +236,13 @@ export default defineComponent({
       return this.tablet && !this.failure ? `${t.connected}: ${this.tablet.info.model}` : "";
     },
     doneTitle(): string {
-      const t = this.$t.install;
-      return this.missingSwitches.length ? t.almostDone(this.doneAs) : t.done(this.doneAs);
+      return this.$t.install.done(this.doneAs);
     },
     doneText(): string {
       const t = this.$t.install;
       // A newer app may name a switch that this page does not know.
       const names = this.missingSwitches.map((it) => (Object.hasOwn(t.switches, it) ? t.switches[it as keyof typeof t.switches] : t.someSwitch));
-      return names.length ? t.almostDoneText([...new Set(names)]) : t.doneText;
+      return names.length ? `${t.doneText} ${t.canFollow([...new Set(names)])}` : t.doneText;
     },
     /** A lost cable needs a new connection before the next try. */
     lostTablet(): boolean {
@@ -698,10 +697,9 @@ export default defineComponent({
           <TickBox v-if="way === 'cable'" v-model="many" class="mb-4" :label="$t.station.many" :disabled="locked || connecting !== null || tablet !== null" data-testid="many" />
           <template v-if="way === 'cable' && !many">
             <div
-              v-if="doneAs" class="mb-4 rounded-2xl p-4" data-testid="done"
-              :class="missingSwitches.length ? 'bg-primary-container text-on-primary-container' : 'bg-success-container text-on-success-container'"
+              v-if="doneAs" class="mb-4 rounded-2xl bg-success-container p-4 text-on-success-container" data-testid="done"
             >
-              <p class="flex items-center gap-2 text-lg font-semibold"><AppIcon :name="missingSwitches.length ? 'touch_app' : 'check_circle'" />{{ doneTitle }}</p>
+              <p class="flex items-center gap-2 text-lg font-semibold"><AppIcon name="check_circle" />{{ doneTitle }}</p>
               <p>{{ doneText }}</p>
             </div>
             <div v-else-if="tablet" class="mb-4 flex items-center gap-3 rounded-2xl bg-surface p-3" data-testid="tablet">

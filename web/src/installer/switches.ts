@@ -1,16 +1,14 @@
 /*
- * After a setup by QR code a person turns on two switches at the tablet, on its page "Almost done" (docs/SETUP-PROTOCOL.md, "Switches").
- * Everything the site says about that stands here. Should they become extras: delete the step, and add remote control to [later].
+ * After a setup by QR code two switches and the dark design are not there. The tablet works without them (docs/SETUP-PROTOCOL.md,
+ * "Switches"). Everything the site says about that stands here.
  */
 export const SWITCHES = {
   de: {
-    step: "Die Seite „Fast fertig“ erscheint. Zweimal „Einstellung öffnen“ antippen: erst „Guppy: Fernsteuerung“, dann „Zugriff auf Benachrichtigungen erlauben“ einschalten und jeweils „Zulassen“ wählen. Danach geht es von selbst weiter.",
-    laterTitle: "Dunkles Design nachrüsten",
-    later: "Das dunkle Design fehlt nach der Einrichtung mit QR-Code. Es lässt sich mit dem Kabel nachrüsten, ohne das Tablet neu einzurichten.",
+    laterTitle: "Extras nachrüsten",
+    later: "Nach der Einrichtung mit QR-Code fehlen drei Extras: die Fernsteuerung durch die Lehrkraft, Benachrichtigungen und das dunkle Design. Fernsteuerung und Benachrichtigungen schaltet man am Tablet in der Geräte-Einrichtung ein. Mit dem Kabel kommen alle drei auf einmal dazu, ohne das Tablet neu einzurichten.",
   },
   en: {
-    step: "The page “Almost done” appears. Tap “Open setting” twice: turn on “Guppy: remote control” first, then “Allow notification access”, and choose “Allow” each time. Then it goes on by itself.",
-    laterTitle: "Add the dark design",
-    later: "The dark design is missing after a setup with a QR code. It can be added with the cable, without a new setup.",
+    laterTitle: "Add the extras",
+    later: "After a setup with a QR code three extras are missing: remote control by the teacher, notifications and the dark design. Remote control and notifications are turned on in “Device setup” on the tablet. The cable adds all three at once, without a new setup.",
   },
 } as const;
