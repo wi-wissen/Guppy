@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.ParcelFileDescriptor
 import android.os.ProxyFileDescriptorCallback
+import android.os.StrictMode
 import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
@@ -96,7 +97,7 @@ class DriveDocumentsProvider : DocumentsProvider() {
         val id = Id(parentDocumentId)
         val cursor = Entries(projection)
         try {
-            id.session.use(id.drive) { it.list(id.path) }
+            online { id.session.use(id.drive) { it.list(id.path) } }
                 .filter { !it.name.startsWith(".") }
                 .forEach { cursor.add(id.drive, it) }
         } catch (e: DriveException) {
@@ -129,7 +130,7 @@ class DriveDocumentsProvider : DocumentsProvider() {
             // A transfer of its own for each folder: so a sign-out waits for one folder at most and then ends the search.
             val found = DriveSearch().run(query) { folder ->
                 if (searches.get() != mine) throw DriveException(DriveProblem.CLOSED)
-                session.use(rootId) { it.list(folder) }
+                online { session.use(rootId) { it.list(folder) } }
             }
             found.entries.forEach { cursor.add(rootId, it) }
             if (!found.complete) cursor.note = requireContext().getString(R.string.files_search_part)
@@ -288,9 +289,23 @@ class DriveDocumentsProvider : DocumentsProvider() {
         return files.documentId(source.drive, path)
     }
 
+    /**
+     * An app may ask from its main thread, where Android forbids the network, and Android hands this ban over to the
+     * thread that answers here. But the drive is our network, not that of the app: it waits as for any other file.
+     */
+    private fun <T> online(work: () -> T): T {
+        val before = StrictMode.getThreadPolicy()
+        StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder(before).permitNetwork().build())
+        try {
+            return work()
+        } finally {
+            StrictMode.setThreadPolicy(before)
+        }
+    }
+
     /** What a drive cannot do becomes the exception Android expects, with a sentence for people. */
     private fun <T> drive(work: () -> T): T = try {
-        work()
+        online(work)
     } catch (e: DriveException) {
         throw FileNotFoundException(requireContext().getString(e.problem.text()))
     }

@@ -52,10 +52,22 @@ WRITER_SOURCE = """package org.example.writer;
 import android.app.Activity;
 import android.os.Bundle;
 import android.util.Log;
+import java.io.InputStream;
 import java.io.OutputStream;
 public class Main extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        // All on the main thread, as many small apps do it.
+        if ("r".equals(getIntent().getStringExtra("mode"))) {
+            try (InputStream file = getContentResolver().openInputStream(getIntent().getData())) {
+                byte[] text = new byte[200];
+                Log.i("Writer", "read " + new String(text, 0, Math.max(file.read(text), 0), "UTF-8").trim());
+            } catch (Exception refused) {
+                Log.i("Writer", "refused: " + refused);
+            }
+            finish();
+            return;
+        }
         try (OutputStream file = getContentResolver().openOutputStream(getIntent().getData(), getIntent().getStringExtra("mode"))) {
             file.write((getIntent().getStringExtra("text") + "\\n").getBytes("UTF-8"));
             Log.i("Writer", "saved");
@@ -81,7 +93,7 @@ def app_writes(path, text, mode="wt"):
     granted = hook("grant", f"--es package {WRITER} --es uri '{document(path)}'")
     shell(f"am start -n {WRITER}/.Main -d '{document(path)}' --es mode {mode} --es text '{text}'")
     said = []
-    until(lambda: said.append(shell("logcat -d -v raw -s Writer:I | grep -E '^(saved|refused)'").strip()) or said[-1])
+    until(lambda: said.append(shell("logcat -d -v raw -s Writer:I | grep -E '^(saved|read|refused)'").strip()) or said[-1])
     return said[-1] or f"nothing, {granted}"
 
 
@@ -126,6 +138,8 @@ if check("sign-in", answer == "ok", answer):
               (said, hook("unsaved"), (ROOT / "Physik/Notiz.txt").read_text()))
         named = said == "saved" and "a caller without a name" not in shell("logcat -d -s Guppy:W")
         check("and Android names it, unlike the command of the shell below", named)
+    said = app_writes("Physik/Notiz.txt", "", "r")
+    check("and opens it again", said == "read von einer App, rwt", said)
     shell("rm /sdcard/Download/writer.apk; input keyevent HOME")
     write("Aufsatz.txt", "vom Tablet")
     check("the change is on the drive", until(lambda: (ROOT / "Aufsatz.txt").read_text() == "vom Tablet\n"), (ROOT / "Aufsatz.txt").read_text())
