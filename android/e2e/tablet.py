@@ -276,6 +276,7 @@ class Teacher:
         self.state = {}
         self.icons = {}  # package or address: pixels
         self.pictures = 0
+        self.picture = b""  # the newest one, as WebP
         self.asleep = False
         self.process = subprocess.Popen(
             ["ssh", "-T", "-p", str(port), "-i", key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
@@ -290,7 +291,7 @@ class Teacher:
             header = json.loads(line)
             data = self.process.stdout.read(header.get("size", 0))
             if header.get("type") == "frame":
-                self.pictures += 1
+                self.pictures, self.picture = self.pictures + 1, data
             if header.get("type") == "sleep":
                 self.asleep = True
             if header.get("type") == "state":
