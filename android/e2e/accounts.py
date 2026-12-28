@@ -13,7 +13,7 @@ import re
 import tempfile
 import time
 
-from tablet import APP, Picture, Teacher, adb, build_app, check, end, find, give_up, reconnect, reset_done, said, say, school_key, sees, set_up, shell, shot, tap, until
+from tablet import APP, Picture, Teacher, adb, build_app, check, end, give_up, reconnect, reset_done, said, say, school_key, sees, set_up, shell, shot, tap, until
 
 CHROME = "com.android.chrome"
 LATER = "org.example.later"  # an app of the school that comes when the account is there already
@@ -181,8 +181,7 @@ app = build_app(folder, LATER, """<application android:label="Later"><activity a
 
 def install(apk):
     """By the Guppy of the shared account, as it installs the apps of the school."""
-    adb("push", apk, "/data/local/tmp/new.apk")
-    shell("mkdir -p /data/media/0/Download; cp /data/local/tmp/new.apk /data/media/0/Download/new.apk; chown -R media_rw:media_rw /data/media/0/Download; chmod 664 /data/media/0/Download/new.apk")
+    adb("push", apk, "/sdcard/Download/new.apk")
     return ask(0, "install", "--es file /sdcard/Download/new.apk")
 
 
