@@ -43,7 +43,7 @@ class QrSetupTest {
 
     private fun flow(settings: String) = QrSetupFlow(
         settings, staged,
-        SetupFinisher(staged, config, state, { SetupRights(owner, true, allFiles, true) }, { PasswordHash.create(it, 1000) }),
+        SetupFinisher(staged, config, state, { SetupRights(owner, true, allFiles, true) }, { true }, { PasswordHash.create(it, 1000) }),
         tablet,
     ) { accepted++ }
 
@@ -110,7 +110,7 @@ class QrSetupTest {
     }
 
     @Test
-    fun `takes rights only after the name is settled, and leaves the switches to the home screen`() = runBlocking {
+    fun `takes rights only after the name is settled, and shows the name afterwards`() = runBlocking {
         for (role in listOf("pupil", "teacher")) {
             asked.clear()
             state.clear()
@@ -121,7 +121,7 @@ class QrSetupTest {
             flow.confirm()
             assertEquals(listOf("rights"), asked)
             assertEquals(QrState.Done, flow.state.value)
-            assertTrue(role, state.finished && state.switchesPending)
+            assertTrue(role, state.finished && state.nameToShow && state.switchesPending)
         }
     }
 

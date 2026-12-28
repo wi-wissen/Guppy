@@ -36,7 +36,7 @@ import java.io.File
 class PupilTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val device = FakeDevice()
-    private val graph = AppGraph(app, device, testBox())
+    private val graph = AppGraph(app, device, testBox(), classroomPort = 0)
     private val key = File("../../shared/config-fixtures/valid/classroom-test-only-key.json").readText()
 
     @Before fun log() { ShadowLog.stream = System.out }

@@ -130,7 +130,7 @@ the finish and is set with it, as after every setup.
 
 - It installs the app only if `version_code` in the status is lower than its own, and never calls `dpm set-device-owner`. An app with
   another signature (a preview of another build) cannot be replaced: reset the tablet and scan the current QR code.
-- The checks for accounts and users stay. Rights, configuration, status and finish are the same. All rights come over USB, so no
+- Accounts and users are not looked at again: Guppy manages the tablet already. Rights, configuration, status and finish are the same. All rights come over USB, so no
   switch is left for a person.
 - If `status` does not answer, the tablet is set up already: the page says so and leaves it alone.
 

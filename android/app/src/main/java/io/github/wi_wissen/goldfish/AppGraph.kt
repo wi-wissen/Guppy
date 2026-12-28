@@ -45,6 +45,7 @@ import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.capture.Monitors
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
+import io.github.wi_wissen.goldfish.classroom.ClassroomNetwork
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.config.AndroidConfig
@@ -80,6 +81,7 @@ import io.github.wi_wissen.goldfish.server.ServerController
 import io.github.wi_wissen.goldfish.setup.FinishReceiver
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.setup.GuidedSwitches
+import io.github.wi_wissen.goldfish.setup.Station
 import io.github.wi_wissen.goldfish.setup.SetupFinisher
 import io.github.wi_wissen.goldfish.setup.SetupProvider
 import io.github.wi_wissen.goldfish.setup.SetupRights
@@ -104,6 +106,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -123,6 +127,8 @@ class AppGraph(
     val control: DeviceControl = AndroidDeviceControl(context),
     private val box: SecretBox = AesGcmBox.androidKeystore("guppy"),
     drives: DriveFactory? = null,
+    /** 0: any free one, so that tests do not wait for each other. */
+    val classroomPort: Int = ClassroomNetwork.PORT,
 ) {
     val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
@@ -135,7 +141,7 @@ class AppGraph(
     val editor = ConfigEditor(config)
     val setupStore = SetupStore(File(context.filesDir, "setup"), box)
     private val qrStore = SetupStore(File(context.filesDir, "setup-qr"), box)
-    val finisher = SetupFinisher(setupStore, config, state, ::rights)
+    val finisher = SetupFinisher(setupStore, config, state, ::rights, showsName = { state.station })
     val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
     val policies = PolicyManager(control, state, box, context.packageName, ::bootCount) { rights.teacher.value }
     val catalog = AppCatalog(context, ::fileAppBehind)
@@ -177,7 +183,43 @@ class AppGraph(
         }
     }
 
-    /** The switch, not the service behind it: that may be away for a moment, and nobody should be asked again then. */
+    /** What only a person can switch on and is not on. */
+    fun missingSwitches(): List<GuidedSwitch> = GuidedSwitch.entries.filterNot(::isOn)
+
+    /** It was on and is lost. Whoever never switched it on is not reminded. */
+    fun isLost(switch: GuidedSwitch): Boolean = switch.id in state.switchesSeen && !isOn(switch)
+
+    private fun rememberSwitches() {
+        val on = GuidedSwitch.entries.filter(::isOn).map { it.id }
+        if (!state.switchesSeen.containsAll(on)) state.switchesSeen += on
+    }
+
+    private val listens = AtomicBoolean(false)
+
+    /** Many tablets are scanned first and plugged in much later. */
+    fun listenForPower() {
+        if (!station.isWaiting || listens.getAndSet(true)) return
+        context.registerReceiver(
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = station.open()
+            },
+            IntentFilter(Intent.ACTION_POWER_CONNECTED),
+        )
+    }
+
+    val station = Station(scope, control, setupStore, state, ::bootCount, SystemClock::elapsedRealtime)
+    private val naming = MutableStateFlow(state.nameToShow)
+
+    /** After a setup the home screen shows how this tablet is called, until somebody has seen it. */
+    val nameToShow: StateFlow<Boolean> = naming.asStateFlow()
+
+    fun nameSeen() {
+        state.nameToShow = false
+        naming.value = false
+        applyKiosk()
+    }
+
+    /** The switch, not the service behind it: that may be away for a moment. */
     private fun isOn(switch: GuidedSwitch) = when (switch) {
         GuidedSwitch.REMOTE_CONTROL -> control.isAccessibilityEnabled()
         GuidedSwitch.NOTIFICATIONS -> NoticeListener.isAccessGranted(context)
@@ -195,10 +237,10 @@ class AppGraph(
         return GuidedSwitch.entries.filterNot(::isOn)
     }
 
-    /** A kiosk would close Android's pages, on which a switch is still missing. */
+    /** A kiosk would close Android's pages, on which a switch is still missing, and open its only app above the name of the tablet. */
     @Synchronized
     private fun applyKiosk() {
-        kiosk.setPermanent(config.settings()?.android?.kiosk.takeUnless { switches.pending })
+        kiosk.setPermanent(config.settings()?.android?.kiosk.takeUnless { switches.pending || state.nameToShow })
     }
 
     val permissionPages = PermissionPages.of(context)
@@ -410,6 +452,8 @@ class AppGraph(
     private val started = AtomicBoolean(false)
 
     fun onProcessStart() {
+        station.appear()
+        listenForPower()
         // The cover and the lock page must not be left, so both change what Android allows.
         scope.launch {
             reset.status.map { it !is ResetState.Idle }.distinctUntilChanged().collect(kiosk::setCovered)
@@ -440,8 +484,8 @@ class AppGraph(
             },
         )
         waitForMidnight()
-        scope.launch { GuppyAccessibilityService.instance.collect { switches.check() } }
-        scope.launch { NoticeListener.instance.collect { switches.check() } }
+        scope.launch { GuppyAccessibilityService.instance.collect { switches.check(); rememberSwitches() } }
+        scope.launch { NoticeListener.instance.collect { switches.check(); rememberSwitches() } }
         onUnlocked()
         monitors.start()
         projector.start()
@@ -632,6 +676,8 @@ class AppGraph(
         if (!started.getAndSet(true)) keepWatch()
         setSetupOpen(false)
         switches.check()
+        station.end()
+        naming.value = state.nameToShow
         qrStore.clear() // of a setup with a QR code that was broken off
         scope.launch {
             val settings = config.settings() ?: return@launch
@@ -660,7 +706,7 @@ class AppGraph(
      * to all files the configuration is not taken over. What a person has to switch on follows on the home screen.
      */
     fun qrSetup(sealed: String): QrSetupFlow {
-        val finisher = SetupFinisher(qrStore, config, state, { rights().copy(projectMedia = true, secureSettings = true) })
+        val finisher = SetupFinisher(qrStore, config, state, { rights().copy(projectMedia = true, secureSettings = true) }, showsName = { true })
         return QrSetupFlow(sealed, qrStore, finisher, QrTablet(), ::afterQrSetup)
     }
 
@@ -694,6 +740,8 @@ class AppGraph(
     private fun afterQrSetup() {
         setSetupOpen(false)
         switches.check()
+        station.end()
+        naming.value = state.nameToShow
         applySettings()
     }
 
@@ -722,6 +770,8 @@ class AppGraph(
         state.clear()
         nightlyLook.forget()
         switches.check()
+        station.end()
+        naming.value = false
         server.forget()
         look.forgetAll()
         setSetupOpen(true)
