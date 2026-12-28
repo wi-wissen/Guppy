@@ -68,12 +68,14 @@ class PolicyComplianceActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this) { }
         val flow = model.flow ?: graph.qrSetup(sealed).also { model.flow = it }
         val actions = QrActions(
-            enter = { code, number -> model.viewModelScope.launch { flow.enter(code, number) } },
+            enter = { code -> model.viewModelScope.launch { flow.enter(code) } },
+            place = { room, number -> model.viewModelScope.launch { flow.place(room, number) } },
             confirm = { model.viewModelScope.launch { flow.confirm() } },
             change = { model.viewModelScope.launch { flow.change() } },
             openFilesPage = ::openFilesPage,
             useUsb = { model.viewModelScope.launch { flow.useUsbInstead() } },
         )
+        model.viewModelScope.launch { flow.start() }
         lifecycleScope.launch {
             flow.state.first { it == QrState.Done }
             end()

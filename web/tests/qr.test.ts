@@ -2,42 +2,66 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ConfigFileName } from "../src/config/checks";
 import { sortFiles, wifiOf } from "../src/config/package";
-import { newSetupCode, qrText, seal } from "../src/installer/qr";
+import { hashPassword, newSetupCode, openText, type QrContent, qrText, seal } from "../src/installer/qr";
 
 const text = (value: string) => new TextEncoder().encode(value);
-const fixture = new URL("../../shared/qr-fixtures/sealed.json", import.meta.url);
-interface Fixture { code: string; sealed: string; room: string; role: "teacher"; files: Record<string, string> }
+const fixture = new URL("../../shared/qr-fixtures/codes.json", import.meta.url);
+interface Content { room?: string; number?: string; role: "pupil" | "teacher"; admin: string; files: Record<string, string> }
+interface Fixture { password: string; codes: { name: string; code: string | null; text: string; content: Content }[] }
 
 const bytes = (part: string) => new Uint8Array(Buffer.from(part, "base64url"));
+const inflate = (packed: BlobPart) => new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).json();
 
 /** What the app does (QrSetup.kt), written down a second time from docs/SETUP-PROTOCOL.md. */
-async function open(sealed: string, code: string): Promise<unknown> {
-  const [version, salt, iv, data] = sealed.split(".");
-  expect(version).toBe("1");
+async function open(packed: string, code: string | null): Promise<unknown> {
+  const [version, ...parts] = packed.split(".");
+  expect(version).toBe(code === null ? "0" : "1");
+  if (code === null) return inflate(bytes(parts[0]!));
+  const [salt, iv, data] = parts;
   const password = await crypto.subtle.importKey("raw", text(code.replace("-", "")), "PBKDF2", false, ["deriveKey"]);
   const key = await crypto.subtle.deriveKey(
     { name: "PBKDF2", hash: "SHA-256", salt: bytes(salt!), iterations: 600_000 }, password, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-  const packed = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(iv!), additionalData: text("guppy-qr-1") }, key, bytes(data!));
-  return new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).json();
+  return inflate(await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(iv!), additionalData: text("guppy-qr-1") }, key, bytes(data!)));
 }
+const contentOf = ({ files, ...rest }: Content): QrContent =>
+  ({ ...rest, files: new Map(Object.entries(files).map(([name, value]) => [name as ConfigFileName, text(value)])) });
 
-describe("the sealed configuration", () => {
-  const content = JSON.parse(readFileSync(fixture, "utf8")) as Fixture;
-  const plain = { room: content.room, role: content.role, files: content.files };
-  const files = new Map(Object.entries(content.files).map(([name, value]) => [name as ConfigFileName, text(value)]));
+describe("the settings in the code", () => {
+  const { password, codes } = JSON.parse(readFileSync(fixture, "utf8")) as Fixture;
 
-  it("opens with its code only", async () => {
+  it("open with their code only, or without one", async () => {
+    const plain = codes[0]!.content;
+    const content = contentOf(plain);
     const code = newSetupCode();
-    const sealed = await seal({ room: content.room, role: content.role, files }, code);
+    const sealed = await seal(content, code);
     expect(await open(sealed, code)).toEqual(plain);
     await expect(open(sealed, newSetupCode())).rejects.toThrow();
     // The same content never looks the same.
-    expect(await seal({ room: content.room, role: content.role, files }, code)).not.toBe(sealed);
-    if (process.env.GUPPY_WRITE_QR_FIXTURE) writeFileSync(fixture, `${JSON.stringify({ ...plain, code, sealed }, null, 2)}\n`);
+    expect(await seal(content, code)).not.toBe(sealed);
+    expect(await open(await openText(content), null)).toEqual(plain);
+    if (process.env.GUPPY_WRITE_QR_FIXTURE) {
+      const written = await Promise.all(codes.map(async (it) => ({ ...it, text: await (it.code ? seal(contentOf(it.content), it.code) : openText(contentOf(it.content))) })));
+      writeFileSync(fixture, `${JSON.stringify({ password, codes: written }, null, 2)}\n`);
+    }
   });
 
-  it("fits the shared fixture", async () => {
-    expect(await open(content.sealed, content.code)).toEqual(plain);
+  it.each(codes)("fit the shared fixture: $name", async ({ code, text: packed, content }) => {
+    expect(await open(packed, code)).toEqual(content);
+  });
+
+  it("never have a number without a room, or an empty name", async () => {
+    const content = contentOf({ role: "pupil", admin: "x", files: {} });
+    expect(await open(await openText({ ...content, number: "07" }), null)).toEqual({ role: "pupil", admin: "x", files: {} });
+    expect(await open(await openText({ ...content, room: "", number: "" }), null)).toEqual({ role: "pupil", admin: "x", files: {} });
+  });
+
+  it("hold the admin password as the app stores it", async () => {
+    const [name, rounds, salt, hash] = codes[0]!.content.admin.split("$");
+    expect([name, rounds, bytes(salt!).length, bytes(hash!).length]).toEqual(["pbkdf2-sha256", "600000", 16, 32]);
+    expect(await hashPassword(password, new Uint8Array(Buffer.from(salt!, "base64")))).toBe(codes[0]!.content.admin);
+    // Composed or decomposed: the keyboard decides, the password is the same.
+    expect(await hashPassword("u\u0308", new Uint8Array(16))).toBe(await hashPassword("ü", new Uint8Array(16)));
+    expect(await hashPassword("a")).not.toBe(await hashPassword("a"));
   });
 
   it("has codes that can be read aloud", () => {
