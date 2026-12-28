@@ -230,8 +230,8 @@ def projector(service):
     closed(f"{kind}, screen off")
     opens(kind)
     shell(f"kill -9 $(pidof {APP})")
-    # Nobody asks the app anything here: an alarm has to bring it back.
-    check(f"{kind}: after a crash Guppy comes back", until(lambda: not settings_shown() and shell(f"pidof {APP}").strip(), 60), in_front())
+    # Nobody asks the app anything here: an alarm has to bring it back. For some seconds after its start adb is closed and says nothing.
+    check(f"{kind}: after a crash Guppy comes back", until(lambda: "ResumedActivity" in in_front() and not settings_shown() and shell(f"pidof {APP}").strip(), 60), in_front())
     reconnected()
     closed(f"{kind}, crash")
     check(f"{kind}: nobody is a teacher after a crash", hook("E2eReceiver", "projector") == "READY false")

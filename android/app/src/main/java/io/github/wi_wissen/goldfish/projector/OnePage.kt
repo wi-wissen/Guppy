@@ -41,7 +41,7 @@ class OnePage(
     private var ending: Job? = null
 
     @Volatile
-    private var openedAt = 0L
+    private var openedAt: Long? = null
 
     fun mayOpen(app: String): Boolean = app != settingsPackage() || !guard.isClosed || isTeacher()
 
@@ -87,22 +87,15 @@ class OnePage(
         if (end()) showHome()
     }
 
-    /** False: it was not open. */
+    /** False: it was not open. One that was open when this app died counts, it may still be in front. */
     @Synchronized
     fun end(): Boolean {
-        val wasOpen = guard.closePage()
+        val wasOpen = guard.closePage() || memory.isOpen && openedAt == null
         if (memory.isOpen) {
             memory.isOpen = false
             memory.wakeIn(null)
         }
         return wasOpen
-    }
-
-    /** This app has started and closed the settings. If it had died while the page was open, that may still be in front. */
-    fun recover() {
-        if (!memory.isOpen) return
-        end()
-        showHome()
     }
 
     /** What a window of the settings means: true if it belongs to the page. */
@@ -115,7 +108,7 @@ class OnePage(
         end()
     }
 
-    private val leftToOpen get() = OPENING_MS - (clock() - openedAt)
+    private val leftToOpen get() = OPENING_MS - (clock() - (openedAt ?: 0L))
 
     companion object {
         const val MINUTES = 5

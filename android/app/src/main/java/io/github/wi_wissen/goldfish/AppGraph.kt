@@ -870,7 +870,7 @@ class AppGraph(
         scope.launch {
             if (state.pageOpen) { // this app died meanwhile
                 settingsGuard.close()
-                projectorPage.recover()
+                projectorPage.leave() // unless it was faster that nobody is a teacher any more, see onProcessStart
             }
             blocks.restore()
             val afterSetup = state.policiesPending
