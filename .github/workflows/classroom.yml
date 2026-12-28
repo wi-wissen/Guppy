@@ -38,7 +38,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: 7e71d4f4048a63e624afbc55b541a878cef6fcf8 # draft goldfish-os#16
+          ref: aa7bdcafd9584b706fbd80845e82b38b9098180e # draft goldfish-os#16
           path: goldfish-os
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
