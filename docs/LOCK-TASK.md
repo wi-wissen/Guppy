@@ -53,6 +53,11 @@ Measured on 2026-12-28 with a small app that is only the device owner, tablet em
 - Such a window is told when the app in front goes to full screen. What opens above an app does not pause it.
 - Android hides such windows above its questions for permissions.
 
+- **Android 16, for an admin only:** once somebody has swiped over the closed bar in an app, Android's shade does not open any more, although
+  Android says that it is allowed again. Seen in every try; without such a swipe it opens. The start screen, the lock page, a kiosk,
+  turning the tablet and a minute of waiting change nothing, a sleep brought back only the quick settings; a restart was not tried.
+  The settings themselves open. On Android 11 the shade opens every time.
+
 Not measured: the bars of makers, phones, a monitor.
 
 ## Android's open bar without lock task

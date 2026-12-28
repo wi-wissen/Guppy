@@ -172,6 +172,12 @@ class ArrangeTest {
         compose.onNodeWithText("Fertig").assertIsDisplayed().assertHeightIsAtLeast(40.dp)
     }
 
+    @Test @Config(fontScale = 2f)
+    fun `with large text the bar grows, no button is lost`() {
+        show(files = false)
+        for (text in listOf("Fertig", "Rückgängig")) compose.onNodeWithText(text).assertIsDisplayed()
+    }
+
     @Test
     fun `let go before the others made room counts too`() {
         show()

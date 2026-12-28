@@ -270,7 +270,7 @@ shell(f"cmd notification allow_listener {LISTENER}")
 say("Android's settings are open for an admin")
 hook("admin")
 check("nothing of ours is there", until(lambda: names() == [], 10), names())
-# As an admin comes there. After a swipe over the closed bar in an app, Android 16 opens nothing until the start screen was in front.
+# As an admin comes there.
 shell("input keyevent HOME")
 time.sleep(3)
 hook("admin")
@@ -287,7 +287,8 @@ for command in ("expand-notifications", "expand-settings"):
     shell("cmd statusbar collapse")
     time.sleep(1)
 print(f"note  Android's own opens by: {opened}")
-check("Android's notifications open", "expand-notifications" in opened, opened)
+if API < 36:  # there the shade is stuck after a swipe over the closed bar in an app, see docs/LOCK-TASK.md
+    check("Android's notifications open", "expand-notifications" in opened, opened)
 shell("input keyevent HOME")
 time.sleep(3)
 stays_shut("back on the start screen")

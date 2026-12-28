@@ -7,13 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -42,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -57,6 +56,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -210,11 +211,12 @@ internal fun ArrangeBar(margin: Dp, asHigh: @Composable () -> Unit) {
     val changed = arranger.before.isNotEmpty() || arranger.isDraft
     val discard = { if (changed) asked = R.string.arrange_discard_ask else actions.discard() }
     BackHandler(arranger.openFolder == null && !arranger.allAppsOpen()) { discard() }
-    Box(Modifier.height(IntrinsicSize.Max).onGloballyPositioned { arranger.bar = it.boundsInWindow() }) {
-        Box(Modifier.alpha(0f).clearAndSetSemantics { }) { asHigh() }
+    var high by remember { mutableIntStateOf(0) }
+    Box(Modifier.onGloballyPositioned { arranger.bar = it.boundsInWindow() }) {
+        Box(Modifier.onSizeChanged { high = it.height }.alpha(0f).clearAndSetSemantics { }) { asHigh() }
         val drag = arranger.drag
         // Also while something is dragged, or the pages would move.
-        Surface(Modifier.fillMaxSize().then(if (drag == null) Modifier else Modifier.alpha(0f).clearAndSetSemantics { }), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Surface(Modifier.fillMaxWidth().heightIn(min = with(LocalDensity.current) { high.toDp() }).then(if (drag == null) Modifier else Modifier.alpha(0f).clearAndSetSemantics { }), color = MaterialTheme.colorScheme.surfaceContainer) {
             FlowRow(
                 Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)).padding(horizontal = margin.coerceAtMost(24.dp), vertical = 8.dp),
                 Arrangement.spacedBy(8.dp), Arrangement.Center, Alignment.CenterVertically,
