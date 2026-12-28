@@ -61,6 +61,7 @@ class StartTiles(private val context: Context) {
             helpMissing = !graph.control.isAccessibilityEnabled(),
             noticesMissing = Notices.allowedApps(settings).isNotEmpty() && !NoticeListener.isAccessGranted(context),
             classroom = graph.teacher.isAvailable,
+            classroomSignIn = kiosk == null && graph.teacher.canSignIn,
             files = graph.files.services.isNotEmpty() && graph.kiosk.filesAllowed,
             user = graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,
             blocks = graph.blocks.active.value,

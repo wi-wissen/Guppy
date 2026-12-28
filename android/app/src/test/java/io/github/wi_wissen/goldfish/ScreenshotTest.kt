@@ -80,6 +80,7 @@ import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StuckScreen
+import io.github.wi_wissen.goldfish.ui.TeacherSignInScreen
 import io.github.wi_wissen.goldfish.ui.SwitchesScreen
 import io.github.wi_wissen.goldfish.ui.ViewedPill
 import io.github.wi_wissen.goldfish.ui.WithoutDrivesScreen
@@ -241,6 +242,22 @@ class ScreenshotTest {
     @Test fun broken() = shot("broken") { BrokenScreen {} }
 
     @Test fun withoutDrives() = shot("files-without-drives") { WithoutDrivesScreen("Frau Beyer", null, {}, {}, {}) }
+
+    @Test fun teacherSignIn() = shot("classroom-sign-in") { TeacherSignInScreen(null, {}, {}, {}) }
+
+    @Test
+    fun classroomIsAmongAllAppsForEverybody() {
+        val opened = mutableListOf<String>()
+        val actions = StartActions(classroom = { opened += "classroom" })
+        val open = androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent { GuppyTheme { androidx.compose.runtime.key(open.value) { StartScreen(start.copy(classroom = false, classroomSignIn = true).here(), actions, allAppsOpen = open.value) } } }
+        compose.onNodeWithText("Klassenraum").assertDoesNotExist()
+        open.value = true
+        compose.onNodeWithText("Klassenraum").performClick()
+        assertEquals(listOf("classroom"), opened)
+    }
+
+    @Test fun teacherSignInOther() = shot("classroom-sign-in-other") { TeacherSignInScreen("mia.muster", {}, {}, {}) }
 
     @Test fun stuck() = shot("stuck") { StuckScreen({}, {}) }
 

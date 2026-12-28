@@ -1,5 +1,6 @@
 package io.github.wi_wissen.goldfish
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -30,6 +31,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.wi_wissen.goldfish.classroom.Classroom
 import io.github.wi_wissen.goldfish.classroom.ClassroomEvent
 import io.github.wi_wissen.goldfish.classroom.ClassroomState
@@ -48,6 +50,7 @@ import io.github.wi_wissen.goldfish.ui.text
 import io.github.wi_wissen.goldfish.ui.LargeView
 import io.github.wi_wissen.goldfish.ui.LargeViewActions
 import io.github.wi_wissen.goldfish.ui.LargeViewState
+import io.github.wi_wissen.goldfish.ui.TeacherSignInScreen
 import io.github.wi_wissen.goldfish.ui.PicturesCovered
 import io.github.wi_wissen.goldfish.ui.ShowEndsProjectorDialog
 import kotlinx.coroutines.CoroutineScope
@@ -57,7 +60,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** "Klassenraum" on a teacher tablet. */
+/** "Klassenraum": the room for somebody with a teacher's rights, for everybody else only the way to the sign-in. */
 class TeacherActivity : ComponentActivity() {
     // Input goes out in order, and never on the main thread.
     private val one = Dispatchers.IO.limitedParallelism(1)
@@ -73,7 +76,7 @@ class TeacherActivity : ComponentActivity() {
         enableEdgeToEdge()
         val classroom = graph.teacher.open()
         if (classroom == null) {
-            finishAndRemoveTask()
+            if (graph.teacher.canSignIn && !graph.kiosk.screen.value.pinned) askToSignIn() else finishAndRemoveTask()
             return
         }
         opened = classroom
@@ -85,6 +88,24 @@ class TeacherActivity : ComponentActivity() {
             finishAndRemoveTask()
         }
         setContent { SchoolTheme { Content(classroom) } }
+    }
+
+    /** Nothing of the room is on this page, and no connection is made for it. */
+    private fun askToSignIn() {
+        setContent {
+            SchoolTheme {
+                val session by graph.files.session.collectAsStateWithLifecycle()
+                TeacherSignInScreen(session?.user, { startActivity(FilesActivity.forClassroom(this)) }, { startActivity(Intent(this, AdminActivity::class.java)) }, ::finishAndRemoveTask)
+            }
+        }
+        lifecycleScope.launch {
+            // Only certain apps, or the lock page: then there is no way in here either.
+            launch { graph.kiosk.screen.first { it.pinned }; finishAndRemoveTask() }
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                graph.rights.teacher.first { it && graph.teacher.isAvailable }
+                recreate()
+            }
+        }
     }
 
     override fun onStart() {
