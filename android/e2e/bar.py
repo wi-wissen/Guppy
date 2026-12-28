@@ -30,7 +30,7 @@ def reader():
         f.write(f"""package {READER}; import android.view.*; import android.graphics.*; import android.app.*; import android.content.*; import android.os.*;
             public class Main extends Activity {{
               static void log(String what) {{ android.util.Log.i("E2eReader", what); }}
-              protected void onCreate(Bundle b) {{ super.onCreate(b); full(getIntent());
+              protected void onCreate(Bundle b) {{ super.onCreate(b);
                 View page = new View(this) {{
                   final Paint ink = new Paint(1);
                   protected void onDraw(Canvas c) {{ float dp = getResources().getDisplayMetrics().density; ink.setColor(Color.rgb(32, 33, 36)); ink.setTextSize(28 * dp);
@@ -38,7 +38,7 @@ def reader():
                     for (int i = 0; i < 18; i++) c.drawText("Light travels in straight lines until something stands in its way. Behind it lies a shadow.", 120 * dp, (160 + 32 * i) * dp, ink); }}
                   public boolean onTouchEvent(MotionEvent e) {{ if (e.getAction() == 0) log("down " + (int) e.getRawX() + " " + (int) e.getRawY()); return true; }} }};
                 page.setBackgroundColor(Color.WHITE); setContentView(page); getWindow().setDecorFitsSystemWindows(false);
-                getWindow().getInsetsController().setSystemBarsAppearance(8, 8); }}
+                getWindow().getInsetsController().setSystemBarsAppearance(8, 8); full(getIntent()); }}
               protected void onNewIntent(Intent i) {{ full(i); }}
               void full(Intent i) {{ WindowInsetsController c = getWindow().getInsetsController();
                 if (i.getBooleanExtra("full", false)) {{ c.setSystemBarsBehavior(2); c.hide(WindowInsets.Type.systemBars()); }} else c.show(WindowInsets.Type.systemBars()); }}
@@ -51,7 +51,8 @@ def reader():
 
 def read(full=False):
     shell(f"am start -n {READER}/.Main --ez full {str(full).lower()}")
-    until(lambda: on_top(READER))
+    if not until(lambda: on_top(READER)):
+        check("the app below the bar is open", False, shell("logcat -d -s AndroidRuntime:E | tail -20"))
     time.sleep(1.5)
 
 
@@ -64,7 +65,8 @@ def forget():
 
 
 def names():
-    return sorted({name for name, display, _ in windows() if display == "0"})
+    """What can be seen of ours."""
+    return sorted({name for name, display, _ in windows() if display == "0" and name != "watcher"})
 
 
 def middle(kind):
