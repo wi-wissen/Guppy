@@ -63,7 +63,7 @@ class StartCardDraftTest(private val screen: String, private val qualifiers: Str
     private val pictures = Pictures(ApplicationProvider.getApplicationContext())
 
     /** [user] null: the guest. [server]: there is something to sign in to. [connected]: a teacher's computer is. */
-    private class Case(val user: String? = null, val server: Boolean = true, val connected: Boolean = true, val sign: Sign? = null, val teacher: Boolean = false, val menu: Boolean = false, val themed: Boolean = false)
+    private class Case(val user: String? = null, val server: Boolean = true, val connected: Boolean = true, val sign: Sign? = null, val teacher: Boolean = false, val menu: Boolean = false, val themed: Boolean = false, val blocked: Boolean = false)
 
     private val cases = mapOf(
         "1-guest" to Case(),
@@ -73,12 +73,14 @@ class StartCardDraftTest(private val screen: String, private val qualifiers: Str
         "5-teacher" to Case("e.beyer", teacher = true),
         "7-single-colour" to Case("mia.muster", themed = true),
         "8-single-colour-teal" to Case("mia.muster", sign = Sign.QUESTION, themed = true),
+        "9-internet-off" to Case("mia.muster", blocked = true),
         "6-nothing" to Case(server = false, connected = false),
     )
 
     private val phone get() = screen == "phone"
+    private val upright get() = screen == "upright"
     private val columns get() = if (phone) 4 else 6
-    private val margin: Dp get() = if (phone) 16.dp else 120.dp
+    private val margin: Dp get() = if (phone) 16.dp else if (upright) 54.dp else 120.dp
 
     @Test
     fun draft() {
@@ -90,12 +92,17 @@ class StartCardDraftTest(private val screen: String, private val qualifiers: Str
                     Image(pictures.backdrop(Look().picture, false, if (case.startsWith("8")) 0x2190a4 else null)!!.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     Column(Modifier.fillMaxSize()) {
                         AndroidsBar()
-                        if (variant == "A") Card(state)
+                        when (variant) {
+                            "A" -> Card(state)
+                            "A2" -> WideCard(state)
+                            "A3" -> Line(state)
+                        }
                         Spacer(Modifier.weight(1f))
                         if (variant == "B") Widgets(state)
                         Icons(state)
                     }
-                    if (state.menu) Box(
+                    if (state.menu && variant.length == 2) Box(Modifier.align(Alignment.TopEnd).padding(top = if (variant == "A2") 116.dp else 124.dp, end = margin + if (variant == "A2") 4.dp else 0.dp)) { SignMenu(state.sign, emptySet()) {} }
+                    else if (state.menu) Box(
                         if (variant == "A") Modifier.padding(top = if (phone) 104.dp else 100.dp).padding(horizontal = margin - 4.dp).then(if (phone) Modifier.fillMaxWidth() else Modifier.width(464.dp))
                         else if (phone) Modifier.align(Alignment.TopEnd).padding(top = 226.dp, end = 18.dp) else Modifier.align(Alignment.BottomStart).padding(start = margin + 356.dp, bottom = 326.dp),
                         contentAlignment = Alignment.TopEnd,
@@ -166,6 +173,69 @@ class StartCardDraftTest(private val screen: String, private val qualifiers: Str
         }
     }
 
+    // --- A2: the card over the whole width
+
+    @Composable
+    private fun WideCard(state: Case) {
+        if (!state.server && !state.connected) return Card(state)
+        val colors = MaterialTheme.colorScheme
+        Surface(Modifier.padding(horizontal = margin).padding(top = 16.dp).fillMaxWidth(), color = colors.surface, shape = RoundedCornerShape(32.dp), shadowElevation = 1.dp) {
+            Row(Modifier.height(72.dp).padding(start = 12.dp, end = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Person(state.user, 48.dp)
+                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                    Text(state.user ?: "Gast", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("r204-07", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                }
+                if (state.blocked) Row(Modifier.padding(end = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.block_internet), null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+                    Text("Internet gesperrt", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                }
+                if (state.user == null) Pill("Anmelden", null, colors.primary, colors.onPrimary) else Pill("Abmelden", null, Color.Transparent, colors.primary)
+                when {
+                    state.teacher -> Pill("Klassenraum", R.drawable.ic_tablet, colors.primary, colors.onPrimary)
+                    state.sign != null -> Pill(state.sign.label(), state.sign.icon(), AMBER, INK, closes = true)
+                    state.connected -> Pill("Melden", R.drawable.sign_question, colors.secondaryContainer, colors.onSecondaryContainer)
+                }
+            }
+        }
+    }
+
+    // --- A3: widgets in one row, each as wide as whole columns of icons
+
+    @Composable
+    private fun Line(state: Case) {
+        if (!state.server && !state.connected) return Card(state)
+        val colors = MaterialTheme.colorScheme
+        Row(Modifier.padding(horizontal = margin).padding(top = 16.dp).fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
+            val user = state.user
+            Part(user ?: "Gast", "r204-07", colors.surface, colors.onSurface, { Person(user, 48.dp) }) {
+                if (user == null) Pill("Anmelden", null, colors.primary, colors.onPrimary) else Text("Abmelden", Modifier.padding(end = 8.dp), color = colors.primary, style = MaterialTheme.typography.labelLarge)
+            }
+            if (state.blocked) Part("Internet gesperrt", "von der Lehrkraft", colors.surface, colors.onSurface, { Picture(R.drawable.block_internet) })
+            when {
+                state.teacher -> Part("Klassenraum", "Tablets und PCs der Klasse", colors.primary, colors.onPrimary, { Picture(R.drawable.ic_tablet) })
+                state.sign != null -> Part(state.sign.label(), "Tippen zum Zurücknehmen", AMBER, INK, { Picture(state.sign.icon()) }) { Text("✕", Modifier.padding(end = 8.dp)) }
+                state.connected -> Part("Melden", "Frage, fertig, Pause …", colors.secondaryContainer, colors.onSecondaryContainer, { Picture(R.drawable.sign_question) })
+            }
+        }
+    }
+
+    @Composable
+    private fun Picture(icon: Int) = Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(painterResource(icon), null, Modifier.size(28.dp)) }
+
+    @Composable
+    private fun RowScope.Part(title: String, text: String, ground: Color, ink: Color, picture: @Composable () -> Unit, end: @Composable () -> Unit = {}) =
+        Surface(Modifier.weight(1f), color = ground, contentColor = ink, shape = RoundedCornerShape(28.dp), shadowElevation = 1.dp) {
+            Row(Modifier.height(80.dp).padding(horizontal = if (upright) 12.dp else 16.dp), Arrangement.spacedBy(if (upright) 8.dp else 12.dp), Alignment.CenterVertically) {
+                picture()
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                end()
+            }
+        }
+
     // --- B: widgets in the grid
 
     @Composable
@@ -213,7 +283,7 @@ class StartCardDraftTest(private val screen: String, private val qualifiers: Str
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 28.dp), Arrangement.Center) {
-                dock.take(columns).forEach { tile -> Box(Modifier.width(if (phone) 82.dp else 173.dp), contentAlignment = Alignment.Center) { AppTile(tile, state.themed, 60.dp, {}) } }
+                dock.take(columns).forEach { tile -> Box(Modifier.width(if (phone) 82.dp else if (upright) 115.dp else 173.dp), contentAlignment = Alignment.Center) { AppTile(tile, state.themed, 60.dp, {}) } }
             }
         }
     }
@@ -224,8 +294,8 @@ class StartCardDraftTest(private val screen: String, private val qualifiers: Str
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{2} {0} {3}")
-        fun all() = listOf("tablet" to "de-w1280dp-h800dp-land-mdpi", "phone" to "de-w360dp-h640dp-port-xhdpi").flatMap { (screen, qualifiers) ->
-            listOf("7-single-colour", "8-single-colour-teal").map { arrayOf(screen, qualifiers, "A", it) } + listOf("A", "B").flatMap { variant -> listOf("1-guest", "2-signed-in", "3-choices", "4-raised", "5-teacher", "6-nothing").map { arrayOf(screen, qualifiers, variant, it) } }
+        fun all() = listOf("landscape" to "de-w1280dp-h800dp-land-mdpi", "upright" to "de-w800dp-h1280dp-port-mdpi").flatMap { (screen, qualifiers) ->
+            listOf("A2", "A3").flatMap { variant -> listOf("1-guest", "2-signed-in", "3-choices", "4-raised", "5-teacher", "7-single-colour", "8-single-colour-teal", "9-internet-off").map { arrayOf(screen, qualifiers, variant, it) } }
         }
     }
 }
