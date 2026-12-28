@@ -97,8 +97,8 @@ class AppearanceState(
     val canBeDark: Boolean = true,
 )
 
-/** Of the tablet, not of the person: both end with the reset. */
-data class Aids(val fontScale: Float = 1f, val magnification: Boolean = false)
+/** Of the tablet, not of the person: both end with the session. A null [magnification]: Guppy may not change it here. */
+data class Aids(val fontScale: Float = 1f, val magnification: Boolean? = false)
 
 /** Light or dark, colour and wallpaper. Everything applies at once, so the page itself is the preview too. */
 @Composable
@@ -311,7 +311,8 @@ private fun Reading(aids: Aids, set: (Aids) -> Unit) = Section(stringResource(R.
                 steps = FONT_SCALES.size - 2,
                 onValueChangeFinished = { set(aids.copy(fontScale = FONT_SCALES[step.roundToInt()])) },
             )
-            SwitchRow(stringResource(R.string.look_magnify), stringResource(R.string.look_magnify_text), aids.magnification) { set(aids.copy(magnification = it)) }
+            if (aids.magnification != null) SwitchRow(stringResource(R.string.look_magnify), stringResource(R.string.look_magnify_text), aids.magnification) { set(aids.copy(magnification = it)) }
+            Text(stringResource(R.string.look_aids_last), Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

@@ -78,6 +78,23 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(self.build(), {})
         self.assertEqual(self.updates, {})
 
+    def test_preview_only_without_a_release(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / "p").mkdir()
+            (root / "p/guppy-0.1.0-preview.7.apk").write_bytes(b"apk")
+            (root / "p/signer.sha256").write_text("cd" * 32 + "\n")
+            signer = root / "none"
+            result = site_releases.build("o/r", root / "a", [], "https://example.org/", None, signer, root / "p")
+            self.assertEqual(result, json.loads((root / "a/apk/releases.json").read_text()))
+            self.assertEqual(result, {"signer": "cd" * 32, "preview": {
+                "version": "0.1.0-preview.7", "file": "guppy-0.1.0-preview.7.apk", "size": 3, "sha256": hashlib.sha256(b"apk").hexdigest()}})
+            self.assertEqual((root / "a/apk/guppy-0.1.0-preview.7.apk").read_bytes(), b"apk")
+            self.assertEqual(list((root / "a/app").iterdir()), [])
+            released = site_releases.build("o/r", root / "b", [self.release("v1.0.0")], "https://example.org/", lambda _, asset: self.files[asset], signer, root / "p")
+            self.assertEqual(list(released), ["stable"])
+            self.assertEqual([it.name for it in (root / "b/apk").glob("*preview*")], [])
+
     def test_wrong_checksum(self):
         with self.assertRaises(SystemExit):
             self.build(self.release("v1.0.0", broken=True))

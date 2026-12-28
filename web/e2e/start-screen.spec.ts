@@ -247,9 +247,10 @@ test("scrolls while a tile is held at the edge of the window", async ({ page }) 
 test("the start screen of the installer goes into its file", async ({ page }) => {
   await page.goto("install/");
   await page.getByTestId("files").setInputFiles([json("android.json", APPS)]);
-  await page.getByTestId("open-layout").click();
+  await page.getByTestId("topic-layout").getByRole("button").first().click();
   await page.getByTestId("place-all").click();
-  await expect(page.getByTestId("file-android.json")).toContainText("in order");
+  await expect(page.getByTestId("topic-layout")).toHaveAttribute("data-state", "changed");
+  await expect(page.getByTestId("loaded")).toBeVisible();
   await expect(page.getByTestId("store").locator("[data-key]")).toHaveCount(0);
 });
 

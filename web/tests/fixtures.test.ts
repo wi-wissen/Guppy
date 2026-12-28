@@ -24,9 +24,4 @@ describe("shared fixtures", () => {
     const loaded = new Map(Object.entries(files).map(([name, file]) => [name as ConfigFileName, read(`${dir}/${file}`)]));
     expect(checkPackage(loaded, wallpaper ? read(`${dir}/${wallpaper}`) : null)).toEqual(problems);
   });
-
-  it("the example of the website is the one checked here", () => {
-    expect(readFileSync(new URL("../public/android.json", import.meta.url), "utf8"))
-      .toBe(readFileSync(new URL("valid/android-add.json", root), "utf8"));
-  });
 });

@@ -151,9 +151,9 @@ Eine statische Seite richtet Tablets über USB ein. Sie läuft in Chrome und Edg
 1. Tablet zurücksetzen und den Assistenten ohne Google-Konto abschließen.
 2. USB-Debugging einschalten und das Tablet anstecken.
 3. Auf der Seite „Tablet verbinden“ wählen und am Tablet „Zulassen“ antippen.
-4. Konfigurationsdateien auswählen, Raum und Nummer eintragen.
+4. Admin-Passwort, Raum und Nummer eintragen, auf Wunsch das WLAN. Alles andere hat einen Standard und lässt sich auf derselben Seite ändern. Gespeicherte Dateien lassen sich laden.
 5. „Einrichten“ klicken. Die Seite zeigt jeden Schritt mit Ergebnis.
-6. Nächstes Tablet anstecken. Die Nummer zählt hoch, die Dateien bleiben bis zum Schließen der Seite geladen.
+6. Nächstes Tablet anstecken. Die Nummer zählt hoch, die Einstellungen bleiben bis zum Schließen der Seite erhalten.
 
 Zum Schluss bietet die Seite `inventory.csv` mit Name, Modell, Seriennummer, Version und Datum an. Die Konfiguration verlässt den Browser nur über das USB-Kabel.
 
@@ -255,7 +255,7 @@ Neu sind zwei Befehle: `{"cmd": "reset"}` und `{"cmd": "kiosk", "packages": ["�
 
 - **Übersicht:** Kacheln nach Platz, große Ansicht, „Alle Geräte“ mit denselben Schaltern und Bezeichnungen wie in Goldfish OS.
 - **Eigenen Bildschirm zeigen:** Die Lehrkraft bestätigt die Android-Abfrage. Das Bild wird einmal kodiert und geht an alle Geräte, höchstens 2 Mbit/s pro Gerät.
-- **Rechte:** Ein festes Lehrertablet nutzt den Schulschlüssel. Andere Tablets erhalten nach der Anmeldung am Schulserver ein Zertifikat, das um Mitternacht endet.
+- **Rechte:** Ein festes Lehrertablet nutzt den Schulschlüssel. Andere Tablets erhalten nach der Anmeldung am Schulserver ein Zertifikat, das um Mitternacht endet. „Klassenraum“ steht auf jedem Gerät mit Schulschlüssel und Schulserver unter „Alle Apps“; ohne Lehrerrechte öffnet er nur die Seite „Als Lehrkraft anmelden“, die zur Anmeldung führt und nichts vom Raum zeigt. Ein Admin-Passwort öffnet ihn nicht, von derselben Seite führt aber ein Weg zur „Geräte-Einrichtung“. Im Dock steht er nur für Lehrkräfte.
 - **Schutz:** Das Lehrertablet verlangt eine Bildschirmsperre. Es gehört niemandem allein: Abmelden, Neustart und ein neuer Tag leeren es wie ein Schülertablet. Bildschirmsperre, Rolle, Schulschlüssel, Kopplung und Konfiguration bleiben, danach ist der Klassenraum sofort wieder bereit.
 
 ## Meine Dateien
@@ -276,7 +276,7 @@ Die Anmeldung verbindet Laufwerke in der laufenden Gastsitzung. Das Konto auf de
 - **Startbildschirm:** nach dem Vorbild des Pixel Launchers auf einem Tablet: oben links Datum, Person und Gerät, darunter die Icons im Raster, unten ein Dock (Klassenraum auf Lehrertablets, „Meine Dateien“ und die ersten drei Apps der App-Liste, ohne Liste zuerst der Browser). Wischen nach oben zeigt alle Apps, die Bewegung folgt dem Finger; die Suche findet auch Lesezeichen und Seiten der Einstellungen. Ein Pfeil dafür erscheint nur mit TalkBack, Schaltersteuerung oder Tastatur. Langes Drücken auf eine App zeigt ihre eigenen Kurzbefehle, auf eine freie Stelle „Hintergrund und Stil“. Der Vergleich mit dem Pixel Launcher steht in `docs/LAUNCHER.md`. Wischen nach unten öffnet die Schnelleinstellungen, auf Schülertablets die von Guppy. Nichts lässt sich verschieben oder entfernen. Im Kiosk gibt es nur die erlaubten Apps.
 - **Einstellungen:** ein Icon unter den Apps öffnet die Seite für alle: Konto, Ton und Helligkeit, Display, Zurücksetzen, Über dieses Tablet und, mit Admin-Passwort, die Geräte-Einrichtung. Im Kiosk fehlt das Icon; dort führt die Marke „Nur bestimmte Apps“ zu Zurücksetzen und Geräte-Einrichtung.
 - **Ton und Helligkeit:** Lautstärke, Helligkeit und das Mitdrehen des Bildes; WLAN und Akku werden nur angezeigt. Dieselben Regler stehen in den Schnelleinstellungen von Guppy, dort mit Kacheln für dunkles Design und Abmelden (mit Rückfrage). Das Zurücksetzen stellt alles auf die Vorgabe. Der Schalter für das Mitdrehen fehlt, solange die App die Systemeinstellungen nicht ändern darf.
-- **Display:** Hell oder dunkel, Farbe und Hintergrund, in den Einstellungen. Hell oder dunkel gilt nach der Einrichtung über USB für das ganze Tablet, auch für andere Apps; ohne das Recht dafür, also nach der Einrichtung mit QR-Code, gibt es kein dunkles Design, auch nicht in Guppy: Es sieht aus wie die anderen Apps, und die „Geräte-Einrichtung“ sagt, wie es sich über USB nachrüsten lässt. Vorgabe ist die Wahl der Schule, sonst hell. Die Wahl einer angemeldeten Person liegt auf ihrem Laufwerk, die eines Gastes gilt bis zum Zurücksetzen, auch auf Lehrertablets.
+- **Display:** Hell oder dunkel, Farbe und Hintergrund, in den Einstellungen. Hell oder dunkel gilt nach der Einrichtung über USB für das ganze Tablet, auch für andere Apps; ohne das Recht dafür, also nach der Einrichtung mit QR-Code, gibt es kein dunkles Design, auch nicht in Guppy: Es sieht aus wie die anderen Apps, und die „Geräte-Einrichtung“ sagt, wie es sich über USB nachrüsten lässt. Vorgabe ist die Wahl der Schule, sonst hell. Die Wahl einer angemeldeten Person liegt auf ihrem Laufwerk, die eines Gastes gilt bis zum Zurücksetzen, auch auf Lehrertablets. Dazu Schriftgröße und Vergrößern durch dreimaliges Tippen für das ganze Tablet, bis zum Abmelden oder Zurücksetzen; nach der Einrichtung mit QR-Code nur die Schriftgröße.
 
 ## Bildschirm und Tastatur
 

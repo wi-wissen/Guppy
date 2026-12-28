@@ -105,6 +105,19 @@ Nothing has been tested on a real tablet yet.
   Not tested: an update from the real address. goldfish-os #8 has to be there before the first release.
 - 2026-12-27: Stop for everything new, by the maintainer. What is open is finished or closed first; then the simple way: a standard configuration, an editor and
   documentation of our own, a set-up for 100 tablets. The new look (#86, #132), the image script (#131) and the notes on phones (#76) are on main.
+- 2026-12-28: Stocktake by the maintainer. Everything open went to `main` first, each with green unit tests, and one full run on Android 11
+  and 16 then tests the sum: #135 (every tablet is emptied after signing out, contains #105, #108, #119, #128), #127, #90, #93, #96 (contains
+  #100, #102, #117, #118), #120 (contains #107, #113, #116), #133, #104, #111, #70, #95, #134, #137, #130. Closed as not needed now: #55, #56,
+  #110, #112, #123, #125.
+- 2026-12-28: No desktop mode, no taskbar and no top bar of our own (#137). Guppy shall feel like Android; Android's own bar is to be filtered,
+  and what Guppy rebuilds although Android has it goes as soon as that works.
+- 2026-12-28: The switches of the set-up (remote control, notifications) become extras that can be added later; this replaces the rule of #67.
+  Viewing must work without them. Set up by QR code alone is a full way; the cable adds the switches and the dark design of other apps.
+- 2026-12-28: A tablet without `android.json` gets the standard list: Brave, eight basic apps, LocalSend; `add` and `remove` change it (#133).
+- 2026-12-28: Room and number as in Goldfish: in the QR code or over USB, counting up by itself, otherwise asked at the first start. Later a
+  finished tablet sets up the next ones over Wi-Fi, without ADB.
+- 2026-12-28: Until the maintainer's signing key exists the website offers a preview app with a throw-away key. The permanent key has to come
+  before the first real use, and preview tablets are reset then.
 - The permanent signing key is created by the maintainer, never by an agent.
 
 ## How the stages are tested without a tablet

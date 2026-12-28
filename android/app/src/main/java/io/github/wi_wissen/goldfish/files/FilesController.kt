@@ -295,7 +295,7 @@ class FilesController(
         }
         graph.server.endSession()
         if (open != null) {
-            graph.resetAids()
+            graph.aids.reset()
             graph.forgetNotices()
         }
         open?.abort()

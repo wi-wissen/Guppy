@@ -64,7 +64,7 @@
     <string name="device_number">Nummer</string>
     <string name="device_name">Gerätename</string>
     <string name="device_teacher">Lehrergerät</string>
-    <string name="device_teacher_hint">Es verlangt eine Bildschirmsperre und wird nicht beim Start geleert.</string>
+    <string name="device_teacher_hint">Es verlangt eine Bildschirmsperre.</string>
     <string name="device_school_key">Schulschlüssel</string>
     <string name="device_school_key_missing">Nicht eingerichtet: keine classroom.json.</string>
     <string name="device_model">Modell</string>
@@ -364,6 +364,9 @@
     <string name="signed_in_without_drives">Angemeldet, der Klassenraum lässt sich öffnen. Die Laufwerke gehen nicht: %1$s</string>
     <string name="without_drives">Angemeldet, der Klassenraum lässt sich öffnen. Laufwerke sind nicht verbunden.</string>
     <string name="without_drives_go_on">Ohne Laufwerke weiter</string>
+    <string name="teacher_sign_in">Als Lehrkraft anmelden</string>
+    <string name="teacher_sign_in_text">Den Klassenraum öffnen nur Lehrkräfte.</string>
+    <string name="teacher_sign_in_other">Angemeldet ist %1$s. Den Klassenraum öffnen nur Lehrkräfte. Bitte zuerst in „Meine Dateien“ abmelden.</string>
     <string name="new_password_title">Neues Passwort</string>
     <string name="new_password_text">Das war dein erstes Passwort. Wähle jetzt ein eigenes.</string>
     <string name="new_password_repeat">Wiederholen</string>
