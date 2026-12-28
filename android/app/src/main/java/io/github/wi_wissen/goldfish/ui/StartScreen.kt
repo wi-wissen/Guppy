@@ -412,7 +412,7 @@ private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, 
     }
 }
 
-/** The card, and below it what limits the tablet now. Date and blocks only where Guppy's own bar does not say them. */
+/** The card, and below it what limits the tablet now. Date and blocks only where Guppy's own bar is not there: it has them, or its quick settings. */
 @Composable
 private fun Head(state: StartState, actions: StartActions, margin: Dp, reset: () -> Unit) = Column(
     Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(if (state.bar) WindowInsetsSides.Horizontal else WindowInsetsSides.Horizontal + WindowInsetsSides.Top))

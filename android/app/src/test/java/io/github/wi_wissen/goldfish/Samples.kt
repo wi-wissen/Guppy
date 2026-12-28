@@ -42,6 +42,22 @@ class Samples(private val context: Context) {
         )
     }
 
+    /** What a tablet really has when a school changes nothing. For the pictures people see, on the website too. */
+    val standard by lazy {
+        fun fossify(label: String, name: String) =
+            App(label, "org.fossify.$name", layer("fossify-${if (name == "math") "calculator" else name}").let { AdaptiveIconDrawable(ColorDrawable(0xFF106D20.toInt()), it, it) })
+        listOf(
+            App("Brave", "com.brave.browser", AdaptiveIconDrawable(layer("brave-background"), layer("brave-foreground"))),
+            fossify("Kamera", "camera"), fossify("Galerie", "gallery"), fossify("Uhr", "clock"), fossify("Kalender", "calendar"),
+            fossify("Rechner", "math"), fossify("Notizen", "notes"), apps.first(),
+            App("ToonCraft", "io.github.artcraftandroid.tooncraft", AdaptiveIconDrawable(layer("tooncraft-background"), layer("tooncraft-foreground"), layer("tooncraft-monochrome"))),
+            App("ProCraft", "io.github.artcraftandroid.procraft", AdaptiveIconDrawable(ColorDrawable(0xFF0B0B0C.toInt()), layer("procraft-foreground"), layer("procraft-monochrome"))),
+        )
+    }
+
+    /** Six of them, for the tests which count and move. */
+    val few by lazy { listOf("LocalSend", "Kamera", "Rechner", "Brave", "ToonCraft", "Uhr").map { label -> standard.first { it.label == label } } }
+
     /** Every kind of icon an app can bring. */
     enum class Kind { ROUND, SQUARE, ROUNDED, CLEAR }
 
@@ -67,6 +83,8 @@ class Samples(private val context: Context) {
     fun page(label: String) = "https://${label.lowercase()}.example.org".let { StartTile(it, label, maker.of(it, letterPicture(context.resources, label, it))) }
 
     val tiles by lazy { apps.map { tile(it) } }
+    val standardTiles by lazy { standard.map { tile(it) } }
+    val fewTiles by lazy { few.map { tile(it) } }
     /** As a notification shows its app: LocalSend, or one for messages of the school. */
     fun noticeApp(name: String) = if (name.endsWith("files")) NoticeApp("LocalSend", tiles.first().icon) else NoticeApp("Schulnachrichten", messages.icon)
     private val messages by lazy { tile(App("Schulnachrichten", "org.example.chat", old(Kind.SQUARE, "S", 0xFF3B78E7.toInt()))) }

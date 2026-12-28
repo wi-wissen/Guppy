@@ -109,7 +109,7 @@
     <string name="hand_update">Version %1$s wird durch %2$s ersetzt.</string>
     <string name="hand_signer_known">Die Signatur ist die erwartete.</string>
     <string name="hand_signer_new">Diese App ist hier neu. Mit dem Fingerabdruck der Signatur lässt sich beim Herausgeber prüfen, ob sie echt ist:</string>
-    <string name="hand_permission">Nur Dateien verwenden, die der Herausgeber der Schule gegeben oder erlaubt hat.</string>
+    <string name="hand_permission">Die Schule entscheidet und verantwortet, ob sie diese App verwenden darf.</string>
     <string name="hand_damaged">In der Datei ist keine vollständige App. Geeignet sind APK, APKS, XAPK und APKM.</string>
     <string name="hand_encrypted">Diese APKM-Datei ist verschlüsselt, nur die App von APKMirror kann sie öffnen. Bitte den Herausgeber nach einer anderen Datei fragen.</string>
     <string name="hand_too_large">Die Datei ist zu groß.</string>
