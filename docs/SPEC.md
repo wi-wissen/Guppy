@@ -69,12 +69,12 @@ Schüler nehmen nie echte Einstellungen vor: Sie ändern nur, was ihnen gehört 
 | USB-Debugging | nach der Einrichtung durch `DISALLOW_DEBUGGING_FEATURES` gesperrt |
 | Apps installieren oder entfernen | nur durch die App selbst |
 | App beenden | `setUserControlDisabledPackages` |
-| Android-Einstellungen auf Schülertablets | bis Android 14 angehalten, ab Android 15 führt der Bedienungshilfen-Dienst zurück zum Startbildschirm; dazu die Seiten für Standard-Apps, Berechtigungen, Konten, Speicher, Tastatur und Updates, die nicht zur Einstellungs-App gehören. Helligkeit, Lautstärke und Bedienungshilfen wie TalkBack bleiben frei |
-| Schnelleinstellungen und Benachrichtigungen | auf Schülertablets durch `setStatusBarDisabled` geschlossen; auf Lehrertablets und solange ein Admin die Einstellungen von Android geöffnet hat offen. |
+| Android-Einstellungen auf Schülertablets | bis Android 14 angehalten, ab Android 15 führt der Bedienungshilfen-Dienst zurück zum Startbildschirm, ohne ihn die App selbst ([LOCK-TASK.md](LOCK-TASK.md)); dazu die Seiten für Standard-Apps, Berechtigungen, Konten, Speicher, Tastatur und Updates, die nicht zur Einstellungs-App gehören. Helligkeit, Lautstärke und Bedienungshilfen wie TalkBack bleiben frei |
+| Schnelleinstellungen und Benachrichtigungen | die von Android, auf jedem Tablet offen. WLAN und Bluetooth schaltet die App wieder ein, wenn ein Schüler sie ausschaltet. Nach einer Einrichtung per USB legt sie bis Android 14 fest, welche Kacheln es gibt. Sperren der Lehrkraft stehen als höchstens drei Symbole in der Leiste. |
 
 Zwei Wege bleiben offen:
 
-- Die kleine Seite „Sicherheit und Datenschutz“ aus den Schnelleinstellungen von Android 16 lässt sich nicht erkennen, Android verbirgt sie vor Bedienungshilfen. Solange die Schnelleinstellungen geschlossen sind, führt dieser Weg nicht dorthin.
+- Die kleine Seite „Sicherheit und Datenschutz“ aus den Schnelleinstellungen von Android 16 lässt sich nicht erkennen, Android verbirgt sie vor Bedienungshilfen.
 - Wählt jemand für einen Link oder eine Datei eine App mit „Immer“, übersteht diese Wahl das Zurücksetzen. Android gibt einem Geräteverwalter keinen Weg, sie zu löschen. Rückgängig macht sie ein Admin in den Android-Einstellungen der gewählten App unter „Standardmäßig öffnen“.
 
 ### Kiosk

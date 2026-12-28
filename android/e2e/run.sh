@@ -247,15 +247,14 @@ accessible() { [ "$(field "$(state)" accessibility)" = True ]; }
 kiosk_on() { [ "$(field "$(state)" lock_task)" = 1 ]; }
 kiosk_off() { [ "$(field "$(state)" lock_task)" = 0 ]; }
 
-# no_shade <check>: whether notifications or quick settings open, by a swipe or by any other way
+# shade <check>: Android's own notifications and quick settings open, by a swipe and by any other way
 shade_open() { sh_ dumpsys window | grep mCurrentFocus | grep -q NotificationShade; }
-no_shade() {
-    local open=
-    sh_ input swipe 1900 3 1900 1300 250; sleep 1; shade_open && open=swipe
-    sh_ cmd statusbar expand-notifications; sleep 1; shade_open && open="$open notifications"
-    sh_ cmd statusbar expand-settings; sleep 1; shade_open && open="$open settings"
-    sh_ cmd statusbar collapse; sleep 1
-    if [ -z "$open" ]; then ok "$1"; else bad "$1" "opened by: $open"; fi
+shade() {
+    local shut=
+    sh_ input swipe 1900 3 1900 1300 250; sleep 1; shade_open || shut=swipe; sh_ cmd statusbar collapse; sleep 1
+    sh_ cmd statusbar expand-notifications; sleep 1; shade_open || shut="$shut notifications"; sh_ cmd statusbar collapse; sleep 1
+    sh_ cmd statusbar expand-settings; sleep 1; shade_open || shut="$shut settings"; sh_ cmd statusbar collapse; sleep 1
+    if [ -z "$shut" ]; then ok "$1"; else bad "$1" "not by: $shut"; fi
 }
 
 # with_python <script> [arguments...]: runs a script that prints the same lines, and counts them
@@ -340,24 +339,16 @@ camera() { sh_ "dumpsys package $APP | grep 'android.permission.CAMERA: granted'
 granted() { [[ $(camera) == *granted=true* ]]; }
 until_ 10 granted; has "and the answer counts" "$(camera)" 'granted=true'
 sh_ input keyevent HOME; sleep 1
-no_shade "the quick settings stay closed on the start screen"
+shade "Android's own notifications and quick settings open on the start screen"
 sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null; until_ 20 on_top "$VICTIM"
-no_shade "and in an app"
+shade "and in an app"
 sh_ input keyevent HOME; sleep 1
-# On the start screen Guppy's own come instead, also from the very edge, where Android's status bar lies.
 words() { sh_ "uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml"; }
-own_panel() { words | grep -q 'Dark theme'; }
 # As slow as a finger. The tool waits for the app after every step, so a short swipe on a slow emulator has only few.
 swipe_up() { sh_ input swipe 1280 1000 1280 200 900; }
 all_apps() { words | grep -q 'Search apps'; }
-no_panel() { ! own_panel; }
 no_all_apps() { ! all_apps; }
 sleep 1; shot 03-home
-sh_ input swipe 1900 3 1900 900 300
-check "a swipe from the edge opens Guppy's quick settings" until_ 10 own_panel
-shot 03-quick; sh_ input keyevent HOME; check "home closes them" until_ 10 no_panel
-sh_ input tap 1900 10; check "a touch on the status bar opens them too" until_ 10 own_panel
-sh_ input keyevent BACK; check "back closes them" until_ 10 no_panel
 swipe_up; check "a swipe up shows all apps" until_ 10 all_apps
 shot 03-all-apps; sh_ input keyevent HOME; check "home closes them" until_ 10 no_all_apps
 no_keyboard() { [ -z "$(sh_ "dumpsys input_method | grep -m1 mInputShown=true")" ]; }
@@ -444,7 +435,7 @@ sh_ input keyevent SLEEP; sleep 2; sh_ input keyevent WAKEUP
 check "and comes back when the screen goes on" until_ 20 wifi_is 1
 sleep 5; until_ 60 answers
 gaps=$(do_ gaps); if [ "$gaps" = "[]" ]; then ok "the admin sees no gap in this"; else bad "the admin sees no gap in this" "$gaps"; fi
-no_shade "the quick settings are closed again afterwards"
+shade "and the quick settings afterwards"
 for scale in 0.85 1.15 1.3 1.5 1.8 2.0; do has "font size $scale" "$(do_ aids --es scale $scale --ez magnify true)" "^true $scale true$"; sleep 1; done
 # The change reaches the pages a moment later. Without the pause above, Android has once stayed at the size before.
 scales() { sh_ "dumpsys activity activities | grep -oE '[{ ][0-9.]+ [0-9?]+mcc' | sort | uniq -c"; }
@@ -515,7 +506,7 @@ sleep 3; do_ unlock >/dev/null
 unlocked() { [ "$(field "$(state)" locked_page)" = False ] && [ "$(field "$(state)" lock_task)" = 0 ]; }
 check "lifted" until_ 20 unlocked
 has "lock task mode ended" "$(field "$(state)" lock_task)" '^0$'
-sleep 1; no_shade "the quick settings are closed after the lock page"
+sleep 1; shade "the quick settings open after the lock page"
 
 say "Lock while an app is open"
 sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null
@@ -590,7 +581,7 @@ do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null
 check "its only app opens, also over another app" until_ 25 on_top "$VICTIM"
 do_ kiosk_end >/dev/null
 check "kiosk ended" until_ 20 kiosk_off
-sleep 2; no_shade "the quick settings are closed after the kiosk"
+sleep 2; shade "the quick settings open after the kiosk"
 
 say "Reset on demand"
 traces
@@ -684,7 +675,7 @@ check "accessibility service is connected without a touch" until_ 60 accessible
 alive_since
 to_start_screen
 sleep 2; shot 06-after-restart
-no_shade "the quick settings are closed after the restart"
+shade "the quick settings open after the restart"
 taken=$(do_ capture)
 has "a picture of the screen without a question" "$taken" '^true$'
 [ "$taken" = true ] || { shot 06-capture; explain; sh_ dumpsys media_projection | head -30; }
