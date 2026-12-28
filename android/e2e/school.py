@@ -197,6 +197,8 @@ def sign_in(person):
 
 def opens(when):
     """The page is open, and past the first moments, in which the start screen does not count yet."""
+    # After a lost sign-in only Guppy is open, and Android needs a moment to end that.
+    until(lambda: '"lock_task":0' in hook("E2eReceiver", "state"), 15)
     answer = hook("E2eReceiver", "projector")
     good = check(f"{when}: the page for the projector opens", answer == "READY true" and until(settings_shown, 15), (answer, in_front()))
     time.sleep(4)

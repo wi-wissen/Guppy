@@ -59,7 +59,7 @@ class ProjectorTest {
         android()
         assertTrue("without a sign of Miracast: it may be Google Cast", projector.isAvailable)
         offered = false
-        assertFalse("nobody with a teacher's rights, or something is locked", projector.isAvailable)
+        assertFalse("nobody with a teacher's rights, or something is locked", projector.isAvailable || projector.openChoice())
         assertEquals("the tablet itself could", Projector.State.READY, projector.state)
     }
 

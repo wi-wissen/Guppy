@@ -81,9 +81,9 @@ class Projector(
     /** From anywhere, also from above another app: first says what the class will see. */
     fun open() = context.startActivity(Intent(context, ProjectorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
-    /** The choice of the projector. False: there is no page, or it does not let itself be opened. */
+    /** The choice of the projector. False: nobody may, there is no page, or it does not let itself be opened. */
     fun openChoice(): Boolean = try {
-        page()?.let { (intent, found) ->
+        if (!mayOffer()) false else page()?.let { (intent, found) ->
             pages.open(found.packageName, found.targetActivity ?: found.name) { context.startActivity(intent) }
         } == true
     } catch (e: RuntimeException) {
