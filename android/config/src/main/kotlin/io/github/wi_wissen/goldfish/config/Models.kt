@@ -163,6 +163,9 @@ public data class AndroidConfig(
     val remove: Set<StandardApp> = emptySet(),
 ) : ConfigModel {
     override val file: ConfigFile get() = ConfigFile.ANDROID
+    /** Every app the school names, wherever it is. Among them can be addresses of bookmarks. */
+    val named: Set<String>
+        get() = (apps.map { it.packageName } + kiosk.packages + home?.items.orEmpty() + appSets.flatMap { it.items }).toSet()
 }
 
 /** The standard list, by what each app is for. Which app that is, is up to Guppy. */

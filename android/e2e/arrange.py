@@ -55,6 +55,8 @@ def icon(name, seconds=15):
 
 def arranging():
     """From the start screen through the password."""
+    # The device setup closes itself as soon as nobody sees it. Opened in that very moment, it would go again.
+    time.sleep(3)
     shell(f"am start -n {APP}/.AdminActivity")
     if not until(lambda: on_top("AdminActivity"), 20):
         give_up("the device setup opens", shell("dumpsys activity activities | grep ResumedActivity"))
@@ -88,7 +90,7 @@ print("      ", names, flush=True)
 if len(there) < 6:
     give_up("enough apps for this test", names)
 a, b, c, d, e, new = there[:6]
-start = {"dock": [], "pages": [[a, b, {"folder": "School", "items": [c]}], [d, e]], "all_apps": True}
+start = {"dock": [], "pages": [[a, b, {"folder": "School", "items": [c]}], [d, e]]}
 answer = hook("arrange", "--es home '" + json.dumps(start) + "'")
 applied()
 if home()["pages"] != start["pages"]:

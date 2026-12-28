@@ -87,6 +87,19 @@ Ist nur eine App erlaubt, öffnet sie sich beim Beginn des Kiosks und für jede 
 
 `home` in `android.json` legt den Startbildschirm für alle Tablets der Schule fest: `dock` für die Leiste unten, `pages` für die Seiten, darin auch Ordner. Hat ein Tablet für eine Seite zu wenig Platz, geht sie gleich danach auf einer weiteren weiter. Ein Eintrag ist eine App oder ein Lesezeichen. Auf dem Startbildschirm steht wie in Android nur, was jemand dorthin gelegt hat; „Alle Apps“ zeigt immer alle Apps und Lesezeichen. Eine neu installierte App erscheint sofort von selbst in „Alle Apps“ und nur dort. Ohne `home` zeigt Guppy eine feste kleine Auswahl wie ein neues Pixel: unten Browser, Kamera und Galerie, darüber Uhr, Kalender, Rechner und Notizen; was davon fehlt, hinterlässt keine Lücke. Ein leeres `home` ist ein leerer Startbildschirm. Der Startbildschirm sperrt nichts: Wer Apps einschränken will, nutzt „Nur bestimmte Apps“ oder nimmt die App aus der Liste. Was auf einem Tablet fehlt oder nicht erlaubt ist, entfällt dort und steht in der „Geräte-Einrichtung“.
 
+„Alle Apps“ lässt nur das weg, und nichts anderes:
+
+- Guppy selbst (seine Seiten stehen dort unter eigenem Namen),
+- die Einstellungen von Android und die des Herstellers,
+- den Play Store, die Google Play-Dienste, Googles Einrichtungsassistenten und das Menü der SIM-Karte,
+- Tastaturen und Spracheingaben, die mit dem Tablet kamen: Ihr Symbol öffnet nur eigene Einstellungen,
+- andere Startbildschirme,
+- Androids Datei-App, wo „Meine Dateien“ sie öffnet,
+- auf Schülertablets fremde Browser, sobald der Browser der Schule da ist (siehe „Apps“): Sonst öffneten Links sich an ihm und am Webfilter vorbei,
+- bei „Nur bestimmte Apps“ alles, was nicht auf der Liste steht.
+
+Tastaturen, Startbildschirme und Browser, die die Schule in `android.json` nennt, stehen immer dort.
+
 In der „Geräte-Einrichtung“ lässt sich der Startbildschirm eines Tablets auch von Hand anordnen, auf dem Startbildschirm selbst und wie im Pixel Launcher: halten und ziehen, auch aus „Alle Apps“ und aus der Suche; auf ein anderes Symbol für einen Ordner, am Rand auf die nächste oder eine neue Seite, nach oben zum Wegnehmen. Alles geht auch ohne Ziehen über das Menü des Symbols. Anders als dort gibt es keine Lücken: Solange der Finger unten ist, zeigt der freie Platz, wo das Symbol landet. Das gilt nur auf diesem Tablet und bleibt über das Zurücksetzen. Ändert die Schule ihren eigenen Startbildschirm, gilt wieder der. Wer die Seite ohne „Fertig“ verlässt oder unterbrochen wird, findet beim nächsten Mal einen Entwurf vor. `android.json` bleibt unverändert. „Für die ganze Schule sichern“ schreibt die Datei `guppy-startseite.json`, die der Editor auf der Website als Vorschlag übernimmt. Außerhalb davon verschiebt langes Drücken nichts.
 
 `app_sets` nennt Auswahlen wie „Klassenarbeit“, auf die eine Lehrkraft die Tablets aus dem Klassenraum beschränken kann. Die Regeln stehen in `android/config/API.md`.
@@ -102,7 +115,7 @@ In der „Geräte-Einrichtung“ lässt sich der Startbildschirm eines Tablets a
 - Empfohlener Browser ist Brave: Er folgt denselben Richtlinien wie Chrome, blockt Werbung und kommt ohne Google-Konto von einer festen Adresse. Nach jedem Zurücksetzen zeigt er ein bis zwei Begrüßungsseiten zum Wegtippen; eine Einstellung dagegen gibt es nicht.
 - Der erste unterstützte Browser der App-Liste (Brave oder Chrome) öffnet alle Links. Sobald er installiert ist, sind auf Schülertablets alle Browser ausgeblendet, die weder in der App-Liste noch im Kiosk stehen. Lehrertablets behalten alle.
 - Jedes Tablet bekommt dieselbe Standardliste, auch ohne `android.json`: Brave mit Einstellungen für die Schule, PDF, Notizen, Kamera, Galerie, Rechner, Uhr und Kalender von Fossify, Gramophone für Musik und LocalSend. `add` ergänzt Apps, `remove` nimmt welche weg, `apps` nennt stattdessen die ganze Liste. (Entscheidung des Maintainers vom 27. Dezember 2026.)
-- Die Standard-Apps fragen nicht nach Rechten und öffnen ihre Dateien ohne Rückfrage. Auf Schüler- und Lehrertablets ist die gleiche App von Android oder Google so lange ausgeblendet, außer der Kamera und allem, was die Schule oder eine Lehrkraft selbst nennt. In einen Kiosk kommen sie nur, wenn sie auf seiner Liste stehen.
+- Die Standard-Apps fragen nicht nach Rechten und öffnen ihre Dateien ohne Rückfrage. Die gleiche App von Android oder Google bleibt daneben stehen. In einen Kiosk kommen sie nur, wenn sie auf seiner Liste stehen.
 - Updates starten nach dem Hochfahren mit zufälliger Wartezeit, damit nicht alle Tablets zugleich laden.
 - Zusätzlich sucht jedes Tablet einmal am Tag von selbst nach Einstellungen und Apps: am Ladegerät, in einem WLAN ohne Volumentarif und nur, wenn niemand damit arbeitet. War es eine Woche lang nie lange genug am Ladegerät, sucht es auch im Akkubetrieb, bei mehr als 50 % Ladung.
 
