@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -39,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -54,6 +56,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -197,7 +201,7 @@ private fun PieceMenu(spot: Spot, arranger: Arranger) {
 
 private enum class Step { FIRST, MOVE, FOLDER }
 
-/** In place of the date, and just as high, so that the pages below have their real size. */
+/** In place of the card, and just as high, so that the pages below have their real size. Higher only where its buttons need it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ArrangeBar(margin: Dp, asHigh: @Composable () -> Unit) {
@@ -207,29 +211,30 @@ internal fun ArrangeBar(margin: Dp, asHigh: @Composable () -> Unit) {
     val changed = arranger.before.isNotEmpty() || arranger.isDraft
     val discard = { if (changed) asked = R.string.arrange_discard_ask else actions.discard() }
     BackHandler(arranger.openFolder == null && !arranger.allAppsOpen()) { discard() }
+    var high by remember { mutableIntStateOf(0) }
     Box(Modifier.onGloballyPositioned { arranger.bar = it.boundsInWindow() }) {
-        Box(Modifier.alpha(0f).clearAndSetSemantics { }) { asHigh() }
+        Box(Modifier.onSizeChanged { high = it.height }.alpha(0f).clearAndSetSemantics { }) { asHigh() }
         val drag = arranger.drag
+        // Also while something is dragged, or the pages would move.
+        Surface(Modifier.fillMaxWidth().heightIn(min = with(LocalDensity.current) { high.toDp() }).then(if (drag == null) Modifier else Modifier.alpha(0f).clearAndSetSemantics { }), color = MaterialTheme.colorScheme.surfaceContainer) {
+            FlowRow(
+                Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)).padding(horizontal = margin.coerceAtMost(24.dp), vertical = 8.dp),
+                Arrangement.spacedBy(8.dp), Arrangement.Center, Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(if (isPhone()) R.string.arrange_more else R.string.arrange_title), Modifier.semantics { heading() }, style = if (isPhone()) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!isPhone()) Text(stringResource(if (arranger.isDraft && arranger.before.isEmpty()) R.string.arrange_draft else R.string.arrange_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (!isPhone()) TextButton(arranger::undo, enabled = arranger.before.isNotEmpty()) { Text(stringResource(R.string.arrange_undo)) }
+                Button({ actions.done(arranger.layout) }) { Text(stringResource(R.string.arrange_done)) }
+                BarMenu(arranger, discard) { asked = R.string.arrange_school_ask }
+            }
+        }
         if (drag != null) {
             val here = drag.target == Drop.Away || drag.from == null && arranger.bar.contains(drag.at)
             Box(Modifier.matchParentSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)), contentAlignment = Alignment.Center) {
                 Surface(shape = CircleShape, color = if (here) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Text(stringResource(if (drag.from == null) R.string.cancel else R.string.arrange_away), Modifier.padding(horizontal = 28.dp, vertical = 14.dp), style = MaterialTheme.typography.titleMedium)
-                }
-            }
-        } else {
-            Surface(Modifier.matchParentSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
-                FlowRow(
-                    Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)).padding(horizontal = margin.coerceAtMost(24.dp), vertical = 8.dp),
-                    Arrangement.spacedBy(8.dp), Arrangement.Center, Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(if (isPhone()) R.string.arrange_more else R.string.arrange_title), Modifier.semantics { heading() }, style = if (isPhone()) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (!isPhone()) Text(stringResource(if (arranger.isDraft && arranger.before.isEmpty()) R.string.arrange_draft else R.string.arrange_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (!isPhone()) TextButton(arranger::undo, enabled = arranger.before.isNotEmpty()) { Text(stringResource(R.string.arrange_undo)) }
-                    Button({ actions.done(arranger.layout) }) { Text(stringResource(R.string.arrange_done)) }
-                    BarMenu(arranger, discard) { asked = R.string.arrange_school_ask }
                 }
             }
         }

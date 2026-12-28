@@ -65,6 +65,24 @@ class FilesActivityTest {
     }
 
     @Test
+    fun `the tablet knows whether somebody is in an app, without the accessibility service`() {
+        graph.config.fill(ConfigFile.DEVICE to DEVICE_JSON)
+        graph.state.finished = true
+        graph.state.lastResetBoot = graph.bootCount()
+        graph.onProcessStart()
+        fun isUsed() = kotlinx.coroutines.runBlocking { graph.isAppInUse() }
+        val home = Robolectric.buildActivity(HomeActivity::class.java, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)).setup()
+        assertFalse(isUsed())
+        home.pause()
+        assertTrue("another app is in front", isUsed())
+        shadowOf(app.getSystemService(android.os.PowerManager::class.java)).turnScreenOn(false)
+        assertFalse("nobody looks", isUsed())
+        shadowOf(app.getSystemService(android.os.PowerManager::class.java)).turnScreenOn(true)
+        home.resume()
+        assertFalse(isUsed())
+    }
+
+    @Test
     fun `whoever is signed in already is not offered the sign-in again`() {
         graph.config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.NETDRIVES to DRIVES)
         graph.state.finished = true

@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.app.AlarmManager
+import android.app.Application
+import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -28,6 +30,7 @@ import io.github.wi_wissen.goldfish.accounts.Accounts
 import io.github.wi_wissen.goldfish.accounts.AndroidAccounts
 import io.github.wi_wissen.goldfish.accounts.OwnAccount
 import io.github.wi_wissen.goldfish.admin.AdminNotice
+import io.github.wi_wissen.goldfish.admin.AndroidBar
 import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
 import io.github.wi_wissen.goldfish.admin.AppSettings
 import io.github.wi_wissen.goldfish.admin.DeviceControl
@@ -35,7 +38,6 @@ import io.github.wi_wissen.goldfish.admin.KeptSettings
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.admin.PolicyManager
-import io.github.wi_wissen.goldfish.admin.QuickTiles
 import io.github.wi_wissen.goldfish.admin.Radios
 import io.github.wi_wissen.goldfish.admin.Rights
 import io.github.wi_wissen.goldfish.admin.SchoolBrowser
@@ -61,7 +63,7 @@ import io.github.wi_wissen.goldfish.apps.StandardApps
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.capture.Monitors
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
-import io.github.wi_wissen.goldfish.classroom.BlockNotes
+import io.github.wi_wissen.goldfish.bar.TopPanel
 import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.ClassroomNetwork
 import io.github.wi_wissen.goldfish.classroom.Overlays
@@ -92,6 +94,7 @@ import io.github.wi_wissen.goldfish.reset.FirstReset
 import io.github.wi_wissen.goldfish.reset.MediaList
 import io.github.wi_wissen.goldfish.reset.NewDay
 import io.github.wi_wissen.goldfish.reset.NewDayReceiver
+import io.github.wi_wissen.goldfish.reset.OwnPages
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -193,10 +196,11 @@ class AppGraph(
 
     private val kept = KeptSettings(control, state)
 
-    /** Closed only in a session that has begun with a reset. */
-    val settingsGuard = SettingsGuard(control, catalog::settingsPackage, QuickTiles(control, state), kept) {
-        state.finished && state.lastResetBoot == bootCount() && isPupil() && !accounts.away.value
-    }
+    /** After the reset that begins it. A further account of the tablet stays as Android has it. */
+    private fun isSession() = state.finished && state.lastResetBoot == bootCount() && !ownAccount.isHere && !accounts.away.value
+
+    val androidBar = AndroidBar(control, ::isSession)
+    val settingsGuard = SettingsGuard(control, catalog::settingsPackage, androidBar, kept) { isSession() && isPupil() }
 
     /** What only a person can switch on and is not on. The tablet works without it. */
     fun missingSwitches(): List<GuidedSwitch> = GuidedSwitch.entries.filterNot(::isOn)
@@ -346,7 +350,7 @@ class AppGraph(
     val windows = WebAppWindows(context)
     val icons = SiteIcons(context, NetworkWait(context))
 
-    val notices = Notices(kiosk.screen, scope) { scope.launch { NoticeSound.play() } }
+    val notices = Notices(kiosk.screen, androidBar.isClosed, scope) { scope.launch { NoticeSound.play() } }
 
     /** Whether this session has read that LocalSend must stay open. */
     val localSendTold = AtomicBoolean(false)
@@ -499,6 +503,11 @@ class AppGraph(
             mayInstall = { reset.status.first { it is ResetState.Idle } },
         )
     }
+    private val ownPages = OwnPages()
+
+    /** Another app is in front, and somebody can see it. A window of a website counts as one. */
+    internal suspend fun isAppInUse(): Boolean = power.isInteractive && !ownPages.isOneInFront() &&
+        !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
     val nightlyLook = NightlyLook(context, state)
     val firstReset = FirstReset(
         state,
@@ -509,10 +518,9 @@ class AppGraph(
         isUnused = {
             largeAppAtRest()
             reset.status.first { it is ResetState.Idle }
-            val inFront = GuppyAccessibilityService.instance.value?.appInFront()
             // In a kiosk something may have opened by itself, and nobody can say whether a person is at it.
             kiosk.screen.value.kiosk == null && !state.hasOwner && files.session.value == null && server.teacherPass.value == null &&
-                (inFront == null || inFront == context.packageName)
+                !isAppInUse()
         },
         reset = { reset.start() },
     )
@@ -548,6 +556,18 @@ class AppGraph(
     val capture = ScreenCapture(context) { rights().projectMedia }
     val pupil = PupilController(context, this)
     val overlays = Overlays(context, this)
+
+    /** The start screen is in front and draws the bar itself, and how often something else wanted its notifications and quick settings. */
+    val startBar = MutableStateFlow(false)
+    val startPanel = MutableStateFlow(0)
+
+    /** Guppy's notifications and quick settings, or away with them. False: not now. */
+    fun openPanel(): Boolean {
+        if (!startBar.value) return overlays.panel.value?.open(TopPanel.BOTH) == true
+        startPanel.value++
+        return true
+    }
+
     private val monitors = Monitors(context, this)
     val projectorPage: OnePage = OnePage(
         scope, settingsGuard, catalog::settingsPackage,
@@ -664,6 +684,7 @@ class AppGraph(
 
     fun onProcessStart() {
         if (ownAccount.isHere) return onAccountStart()
+        (context.applicationContext as Application).registerActivityLifecycleCallbacks(ownPages)
         followFront()
         station.appear()
         listenForPower()
@@ -709,7 +730,6 @@ class AppGraph(
             }
         }
         Radios(context, control, scope) { settingsGuard.isClosed }.start()
-        BlockNotes(context, blocks.active).follow(scope)
         projector.start()
         scope.launch { kiosk.screen.map { it.pinned }.distinctUntilChanged().collect { if (it) projectorPage.leave() } }
         scope.launch { // the first value also puts right what a crash left

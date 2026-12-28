@@ -42,10 +42,12 @@ keyboard, and makes the app sets for lessons. The result is an `android.json` fo
 server. A start screen of 40 apps adds about 220 bytes to the QR code. If the code gets too fine with it (over 1500
 bytes with a school server, 2900 without), the page leaves it out and says so.
 
-## Android's bar and settings
+## The bar at the top, and Android's settings
 
-Pupils and teachers use Android's own status bar, notifications and quick settings. Wi-Fi and Bluetooth that a pupil switches
-off are switched on again. Android's settings stay out of a pupil's reach: up to Android 14 the settings app is suspended, on Android 15
+The notifications and quick settings that come from the upper edge are Guppy's own, the same for pupils and teachers. The bar
+says whose tablet it is, what the teacher has blocked, and whether somebody watches. In other apps Android's bar with its clock
+stays, but it cannot be pulled down; without the accessibility service a small tab below it opens Guppy's view. An app in full
+screen has neither. Android's settings stay out of a pupil's reach: up to Android 14 the settings app is suspended, on Android 15
 and newer Guppy leads back to the start screen, so a page can flash up for a moment. What a reset puts back and what it
 cannot, and what a QR code alone does not allow, stands in [docs/LOCK-TASK.md](docs/LOCK-TASK.md).
 
@@ -64,9 +66,9 @@ such as in Firefox, cannot be seen by Guppy: schools with a proxy should block t
 
 ## Notifications
 
-Android shows them, on pupil tablets only those of the apps with `"notifications": true` in `android.json`. On Android 11
-and 12 that needs the access to notifications; without it those of all apps appear. In "only certain apps" Android shows
-none, so Guppy shows a card of its own. LocalSend receives only while it is
+Android's bar is closed, so Guppy shows them, only those of the apps with `"notifications": true` in `android.json`: as a card at
+the top with a short sound, and in the list. That needs the access to notifications; without it nobody sees any, and the list
+says so. The rule is the same on teachers' tablets. LocalSend receives only while it is
 open, and says nothing about a waiting request ([why](docs/LOCALSEND.md)).
 
 ## Building

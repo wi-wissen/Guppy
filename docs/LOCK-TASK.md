@@ -9,7 +9,7 @@ right. Nothing here has been seen on a real tablet, and makers change the status
 ## Decided by the maintainer, 2026-12-28
 
 - **No permanent lock task.** Guppy is the start screen and does not show Android's settings; that is how pupils are kept
-  out of them. Bar, notifications and quick settings are Android's own.
+  out of them. Later the same day: the bar, its notifications and quick settings are Guppy's own, see "The own bar".
 - Lock task only for a time: the lock page, "only certain apps" and exams.
 - Guppy closes the ways that lead past the start screen into Android's settings: on Android 11 to 14 the settings app is
   suspended, on Android 15 and 16 a page of it is led away from as soon as it is in front, see below.
@@ -38,9 +38,32 @@ With `HOME | OVERVIEW | NOTIFICATIONS | SYSTEM_INFO | GLOBAL_ACTIONS`. With `BLO
 A web link needs a browser on the list. Not known yet: the camera out of another app, split screen, the power menu on
 Android 16.
 
-## The open bar without lock task
+## The own bar
 
-With all restrictions of `SettingsGuard` and more, and the settings suspended on Android 11 to 14 **[T]**. Not measured:
+Measured on 2026-12-28 with a small app that is only the device owner, tablet emulators, the same on Android 11 and 16 **[T]**:
+
+- `setStatusBarDisabled` really closes Android's bar without lock task: neither a swipe nor a command opens notifications or quick
+  settings, on the start screen, in apps and in full screen. Clock, Wi-Fi and battery stay. Android then shows no notifications
+  at all, neither as icons nor as cards.
+- A page that hides the bar as apps in full screen do gets the whole swipe from the edge, without the accessibility service.
+  Android's bar shows through for about 2.4 seconds after the finger is gone. Sending it away sooner was not tried. A tap on
+  the bar opens the same without it. Marking the edge as "no gestures" changes nothing.
+- A window above other apps can be drawn inside Android's bar. Without the accessibility service its touches there are lost, to us
+  and to the app; from just below the bar on they arrive. So the marks stand in the bar and the tab hangs below it. How well
+  a finger hits its 20 dp is not known, the emulator taps exactly.
+- Such a window is told when the app in front goes to full screen. What opens above an app does not pause it.
+- Android hides such windows above its questions for permissions.
+
+- **Android 16, for an admin only:** once somebody has swiped over the closed bar in an app, Android's shade does not open any more, although
+  Android says that it is allowed again. Seen in every try; without such a swipe it opens. The start screen, the lock page, a kiosk,
+  turning the tablet and a minute of waiting change nothing, a sleep brought back only the quick settings; a restart was not tried.
+  The settings themselves open. On Android 11 the shade opens every time.
+
+Not measured: the bars of makers, phones, a monitor.
+
+## Android's open bar without lock task
+
+The way that was taken before, and what still holds in further accounts and while an admin has opened the settings. With all restrictions of `SettingsGuard` and more, and the settings suspended on Android 11 to 14 **[T]**. Not measured:
 single tiles, what can be changed on an open page, and the bars of makers.
 
 | | 11 | 12 to 14 | 15, 16 |
@@ -60,17 +83,13 @@ The accessibility service does it where it runs. Without it Guppy looks ten time
 (`SettingsWatch`, what it reads and what not: [RIGHTS.md](RIGHTS.md)) and puts the start screen above a page of the
 settings. Measured with the small app, 20 tries for each way **[T]**:
 
-- Links from an app, tiles held down, the gear, the recent apps, "default apps", "start screen", "privacy": noticed after
+- Links from an app, the recent apps, and while the bar was still open tiles held down and the gear, "default apps", "start screen", "privacy": noticed after
   0.03 to 0.09 seconds in the middle, at most 0.24. The start screen is back after 0.2 to 0.7 seconds, at most 1.1.
 - Six taps on a switch from the first moment on: one of twenty got through, for example the dark theme. What matters is
   refused by Android itself: Wi-Fi, airplane mode, language, date, location.
 - Questions for permissions, the file picker, the share sheet and the choice of photos stay.
 - 50 to 70 milliseconds of processor time a minute. With a dark screen it does not look.
 - A window of our own that Android hides above such pages gives no sign of it, so that cannot replace the looking.
-
-**What a pupil can switch in the quick settings:** rotation, on Android 11 to 14 Bluetooth, on 11 Wi-Fi, on 15 and 16
-Bluetooth in its panel. Guppy switches Wi-Fi and Bluetooth on again. On Android 12 and newer there are tiles that block the
-microphone and the camera; they are gone only where Guppy may choose the tiles (Android 11 to 14, set up over USB).
 
 **What the reset puts back**, if a pupil has changed it (`KeptSettings` and the steps of the reset):
 
@@ -83,7 +102,7 @@ microphone and the camera; they are gone only where Guppy may choose the tiles (
 From Android 14 on an app may no longer read which of the keyboards that came with the device are switched off, nor the subtypes of a
 keyboard (its languages). The list of keyboards is put back, the languages of one that was missing are then Android's own choice.
 
-Not put back either: Bluetooth devices a pupil has paired, and the tiles for microphone and camera on Android 12 and newer.
+Not put back either: Bluetooth devices a pupil has paired.
 
 ## Notifications without access to them
 
@@ -93,13 +112,13 @@ Not put back either: Bluetooth devices a pupil has paired, and the tiles for mic
 
 ## Locks as icons in the bar
 
-Ongoing notifications. Four icons fit, then a dot stands for the rest, those of other apps included. Each needs a group
+Not used any more: they are not shown while the bar is closed. Ongoing notifications. Four icons fit, then a dot stands for the rest, those of other apps included. Each needs a group
 of its own, otherwise Android 16 merges them. A pupil cannot swipe them away. After a restart they must be posted again.
 **[T]**
 
 ## Tiles of the quick settings
 
-Only without lock task. On Android 11 to 14 `sysui_qs_tiles` can be written with `WRITE_SECURE_SETTINGS` (cable). On 11 it
+Not used any more. Only without lock task. On Android 11 to 14 `sysui_qs_tiles` can be written with `WRITE_SECURE_SETTINGS` (cable). On 11 it
 held over a restart, and a pupil could edit it. Android 15 and 16 keep their own list; `cmd statusbar set-tiles` only adds. **[T]**
 
 ## Watching without the accessibility service

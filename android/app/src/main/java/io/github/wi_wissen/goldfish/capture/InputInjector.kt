@@ -2,6 +2,7 @@ package io.github.wi_wissen.goldfish.capture
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.accessibilityservice.InputMethod
 import android.graphics.Path
 import android.hardware.display.DisplayManager
 import android.os.Build
@@ -14,14 +15,37 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import androidx.annotation.RequiresApi
 import io.github.wi_wissen.goldfish.classroom.RemoteInput
 import io.github.wi_wissen.goldfish.classroom.SpecialKey
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** The way to the text field in use, from Android 13 on. Android begins a new one whenever the app does. */
+interface FieldConnection {
+    /** Asks the app, so it may take a while. False: what is sent here is lost. */
+    fun answers(): Boolean
+    fun commit(text: String)
+    fun send(event: KeyEvent)
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private class AndroidConnection(private val connection: InputMethod.AccessibilityInputConnection) : FieldConnection {
+    /** None of the text is asked for. Android answers null for a connection that is over. */
+    override fun answers() = connection.getSurroundingText(0, 0, 0) != null
+    override fun commit(text: String) = connection.commitText(text, 1, null)
+    override fun send(event: KeyEvent) = connection.sendKeyEvent(event)
+}
+
+private fun AccessibilityService.fieldConnection(): FieldConnection? =
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) null else inputMethod?.currentInputConnection?.let(::AndroidConnection)
+
 /** Carries out what a teacher does who controls the tablet, through the accessibility service. */
-class InputInjector(private val service: AccessibilityService) {
+class InputInjector(
+    private val service: AccessibilityService,
+    private val connection: () -> FieldConnection? = service::fieldConnection,
+) {
     /** Not the main thread: an app in front that does not answer may hold up a question to it for seconds. */
     private val thread = HandlerThread("remote-input").apply { start() }
     private val hand = Handler(thread.looper)
@@ -52,8 +76,11 @@ class InputInjector(private val service: AccessibilityService) {
         }
     }
 
-    private fun hasField() =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && service.inputMethod?.currentInputConnection != null || focused() != null
+    /**
+     * An app often begins the connection to a field twice after a tap. Until Android has told us of the second one we
+     * still hold the first, and what is sent there is lost. So it has to answer.
+     */
+    private fun hasField() = connection()?.answers() ?: (focused() != null)
 
     private fun settle(node: AccessibilityNodeInfo, length: Int) {
         val step = order.step()
@@ -155,13 +182,7 @@ class InputInjector(private val service: AccessibilityService) {
     }
 
     private fun text(text: String) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val connection = service.inputMethod?.currentInputConnection
-            if (connection != null) {
-                connection.commitText(text, 1, null)
-                return
-            }
-        }
+        connection()?.let { return it.commit(text) }
         editFocused { content, start, end -> content.replaceRange(start, end, text) to start + text.length }
     }
 
@@ -180,15 +201,14 @@ class InputInjector(private val service: AccessibilityService) {
 
     /** From Android 13 on an accessibility service can send keys to the text field in use. */
     private fun pressKey(event: RemoteInput.Key): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
-        val connection = service.inputMethod?.currentInputConnection ?: return false
+        val connection = connection() ?: return false
         val code = KEY_CODES[event.key] ?: return false
         var meta = 0
         if (event.ctrl || event.key == SpecialKey.UNDO) meta = meta or KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
         if (event.shift) meta = meta or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
         val now = SystemClock.uptimeMillis()
-        connection.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, meta))
-        connection.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0, meta))
+        connection.send(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, meta))
+        connection.send(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0, meta))
         return true
     }
 

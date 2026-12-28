@@ -62,7 +62,7 @@ Asked for because the tile comes down over every app and teachers share their ta
 | --- | --- | --- |
 | Settings closed (`SettingsGuard`) | open **[G]** | closed but for this one page, while a teacher is signed in **[G]** |
 | `DISALLOW_CONFIG_WIFI`, `DISALLOW_CHANGE_WIFI_STATE` | not set **[G]** | set. Whether a maker's mirroring asks for them: **[?]** |
-| Quick settings | open | closed with #52 (open pull request). **Until then the tile "Cast" is a way for pupils** where the tablet has it **[?]** |
+| Quick settings | Android's are closed, Guppy's own have no such tile; the entry is in "Alle Apps" | the same |
 | Lock task (kiosk, lock page) | not in ordinary use | the page would have to be on the list, for Android's page the whole settings app: not acceptable |
 | Internet block (always-on VPN) | not on teacher's tablets | leads only public addresses away and does not lock the rest **[G]**, so Wi-Fi Direct should stay free **[?]**. For other VPN apps there are reports that Miracast fails ([OpenVPN](https://forums.openvpn.net/viewtopic.php?p=74111)) **[S]** |
 | `DISALLOW_WIFI_DIRECT` (from Android 13) | not set | not set today. It is Android's rule against it, see the proposal |

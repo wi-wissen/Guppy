@@ -73,7 +73,7 @@ internal fun StartState.act(actions: StartActions) = when (account) {
 
 /**
  * Who is here, on which tablet, with the way in and out, and "Melden", for a teacher "Klassenraum". On a narrow window both
- * parts share one card, on a wide one each is a widget of its own. Date, clock and battery are in Android's own bar. Where
+ * parts share one card, on a wide one each is a widget of its own. Date, clock and battery are in the bar above. Where
  * there is nothing to do, only the name of the tablet is left.
  */
 @Composable
@@ -94,7 +94,7 @@ internal fun StartCard(state: StartState, actions: StartActions, modifier: Modif
 private val StartState.hasAction get() = raise != null || classroom
 
 @Composable
-private fun StartState.who(): String = user ?: stringResource(if (teacher) R.string.start_teacher else R.string.start_guest)
+internal fun StartState.who(): String = user ?: stringResource(if (teacher) R.string.start_teacher else R.string.start_guest)
 
 // --- Narrow: both in one card
 

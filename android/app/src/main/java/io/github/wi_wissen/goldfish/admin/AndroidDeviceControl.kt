@@ -16,7 +16,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.database.ContentObserver
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
@@ -28,8 +27,6 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
-import android.os.Handler
-import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.os.UserManager
@@ -117,13 +114,9 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         check(granted) { "not granted" }
     }
 
-    override fun setMayNotify(packageName: String, allowed: Boolean?) {
+    override fun setMayNotify(packageName: String, allowed: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val wanted = when (allowed) {
-            true -> DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
-            false -> DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED
-            null -> DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT
-        }
+        val wanted = if (allowed) DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED else DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED
         val permission = Manifest.permission.POST_NOTIFICATIONS
         if (dpm.getPermissionGrantState(admin, packageName, permission) == wanted) return
         // Refused for an app that does not ask for the right at all, and for some of the system.
@@ -290,19 +283,6 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         }
         if (!adapter.isEnabled) check(adapter.enable()) { "refused" }
     }
-
-    override var quickTiles: String?
-        get() = Settings.Secure.getString(context.contentResolver, QUICK_TILES)
-        set(value) {
-            Settings.Secure.putString(context.contentResolver, QUICK_TILES, value)
-        }
-
-    override fun onQuickTilesChanged(action: () -> Unit) = context.contentResolver.registerContentObserver(
-        Settings.Secure.getUriFor(QUICK_TILES), false,
-        object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) = action()
-        },
-    )
 
     override fun readSetting(key: String): String? = when {
         key in KeptSettings.SYSTEM -> Settings.System.getString(context.contentResolver, key)
@@ -555,7 +535,6 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
 
     private companion object {
         /** `Settings.Secure.QS_TILES`, not part of the SDK. */
-        private const val QUICK_TILES = "sysui_qs_tiles"
         const val VPN_TIMEOUT_MS = 15_000L
         const val HOLDS_MS = 1_500L
 

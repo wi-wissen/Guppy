@@ -90,6 +90,24 @@ def until(condition, seconds=20):
         time.sleep(0.5)
 
 
+def windows(kind=""):
+    """The windows of Guppy above everything, or those of one kind (note, picture, cover, card, top, marks, tab, sheet, see
+    ClassroomOverlay and TopPanel): name, display, and left, top, right, bottom."""
+    found = []
+    for window in re.split(r"(?m)^  Window #", shell("dumpsys window windows"))[1:]:
+        name = re.search(r" Guppy ([^}]*)\}", window.splitlines()[0])
+        display = re.search(r"mDisplayId=(\d+)", window)
+        frame = re.search(r"[ m][fF]rame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", window)
+        if name and name[1].startswith(kind) and display and frame:
+            found.append((name[1], display[1], tuple(map(int, frame.groups()))))
+    return found
+
+
+def shade():
+    """Android's own notifications or quick settings are open."""
+    return "NotificationShade" in shell("dumpsys window | grep mCurrentFocus")
+
+
 def on_top(name):
     lines = [line for line in shell("dumpsys activity activities").splitlines() if "ResumedActivity" in line]
     return any(name in line for line in lines[:1])
@@ -171,6 +189,16 @@ def browsers():
         "cmd package query-activities --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d https://example.org"), re.M)) or found, 90)
     print(f"note  browsers: {' '.join(sorted(found)) or 'none'}, after {time.monotonic() - began:.0f} s", flush=True)
     return found
+
+
+def standard_without(*kept):
+    """What android.json has to "remove" so that only these of the standard list stay. Otherwise a new app of the list comes in
+    the middle of a test, and the tablet resets once more by itself."""
+    models = os.path.join(os.path.dirname(__file__), "../config/src/main/kotlin/io/github/wi_wissen/goldfish/config/Models.kt")
+    with open(models, encoding="utf-8") as f:
+        names = re.findall(r'\("([\w-]+)"\)', re.search(r"enum class StandardApp\b.*?\n}", f.read(), re.S)[0])
+    assert set(kept) <= set(names), names
+    return [name for name in names if name not in kept]
 
 
 def set_up(files, apk, standard=False):

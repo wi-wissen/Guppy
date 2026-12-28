@@ -125,7 +125,7 @@ internal fun AllApps(drawer: Drawer, state: StartState, all: List<Place>, action
     Box(Modifier.fillMaxSize().then(hidden)) {
         Box(Modifier.fillMaxSize().drawBehind { drawRect(scrim, alpha = SCRIM * drawer.part) }.pointerInput(Unit) { detectTapGestures { drawer.close() } })
         Surface(
-            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 16.dp).widthIn(max = 936.dp).fillMaxSize()
+            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = LocalBarHeight.current + 16.dp).widthIn(max = 936.dp).fillMaxSize()
                 .graphicsLayer {
                     translationY = (1 - drawer.part) * height
                     scaleX = 1 - SHRINK * back.value

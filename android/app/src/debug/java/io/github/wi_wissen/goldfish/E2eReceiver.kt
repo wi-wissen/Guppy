@@ -62,6 +62,7 @@ class E2eReceiver : BroadcastReceiver() {
                     "$x,$y=%06x".format(frame.pixels[frame.height * y / 8 * frame.width + frame.width * x / 8] and 0xffffff)
                 }
             } ?: "nothing"
+            "note_in_picture" -> return graph.capture.last?.let { graph.overlays.overlay.value?.showsNoteIn(it) }.toString()
             "school_is_mobile" -> graph.schoolSockets.transports = listOf(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)
             "network" -> return NetworkCheck.run()
             "wallpaper" -> WallpaperManager.getInstance(graph.context) // as an app of a pupil could

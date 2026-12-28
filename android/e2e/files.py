@@ -198,6 +198,14 @@ if check("sign-in", answer == "ok", answer):
         shell("input text bild; input keyevent ENTER")
         check("which finds a file in a folder", tablet.sees("Bild.bin", seconds=30) and not tablet.find("Aufsatz.txt"), tablet.said())
         tablet.shot("06-files-search")
+    # Android tells an app in the background later about the new sign-in, and the file app keeps its old list until then.
+    shell("input keyevent HOME")
+    time.sleep(6)
+    check("signed in again", hook("sign_in", f"--es user {USER} --es password {PASSWORD}") == "ok")
+    root = (re.search(r"document_id=([^,\s]*)", shell(ROADS)) or [None, "0:"])[1]
+    my_files()
+    tablet.tap("E2E")
+    check("the file app shows the files of the new sign-in at once", tablet.sees("Aufsatz.txt"), tablet.said())
     hook("kiosk", f"--es package com.android.chrome,{APP}")
     time.sleep(3)
     my_files()
