@@ -20,23 +20,33 @@ def opened(seconds):
 
 
 print("the first time", opened(30), flush=True)
-bad = 0
-for turn in range(24):
-    busy = turn % 2
-    load = [subprocess.Popen(["adb", "shell", "timeout 40 sh -c 'while :; do :; done'"]) for _ in range(12 if busy else 0)]
-    shell("logcat -c; input keyevent HOME")
-    out, back = hook("sign_out"), hook("sign_in", f"--es user {USER} --es password {PASSWORD}")
-    good = opened(25)
-    print(f"turn {turn} busy {busy}: out {out} in {back} -> {'ok' if good else 'NOT'}", flush=True)
+bad = tried = 0
+SIGN = f"--es user {USER} --es password {PASSWORD}"
+# (what, seconds in the background before the sign-in, reset between, busy)
+WAYS = [("again at once", 0, False, 0), ("again after 20 s in the background", 20, False, 0), ("again, busy", 5, False, 6), ("after a reset", 0, True, 0)]
+for turn in range(16):
+    what, rest, reset, busy = WAYS[turn % 4]
+    shell("input keyevent HOME")
+    time.sleep(rest)
+    shell("logcat -c")
+    load = [subprocess.Popen(["adb", "shell", "timeout 30 sh -c 'while :; do :; done'"]) for _ in range(busy)]
+    if reset:
+        hook("sign_out")
+        time.sleep(3)
+        until(reset_done, 120)
+    answer = hook("sign_in", SIGN)
+    if answer != "ok":
+        print(f"turn {turn} {what}: no sign-in, {answer}", flush=True)
+        continue
+    tried += 1
+    good = opened(20)
+    print(f"turn {turn} {what} -> {'ok' if good else 'NOT'}", flush=True)
     if not good:
         bad += 1
         print("   ", said(), flush=True)
-        print(shell("logcat -d -v time | grep -iE 'documentsui|DocumentsProvider|DocumentsContract|ProvidersCache|RootsCache|DirectoryLoader|FileNotFound|unknown document' | grep -v 'Displayed\\|AccessibilityNode' | cut -c1-260 | tail -40"), flush=True)
-        print(shell("content query --uri content://io.github.wi_wissen.goldfish.files/root"), flush=True)
-        shell("input keyevent HOME")
+        print(shell("logcat -d -v time | grep -iE 'documentsui|DocumentsContract|ProvidersCache|DirectoryLoader|FileNotFound|unknown document' | grep -v 'Displayed\\|AccessibilityNode\\|ActivityTaskManager' | cut -c1-240 | tail -25"), flush=True)
         print("    once more:", bool(opened(20)), flush=True)
     for it in load:
-        it.kill()
-    shell("pkill -f 'while :'")
-check("always with the files of the person", bad == 0, f"{bad} of 24 failed")
+        it.wait()
+check("always with the files of the person", bad == 0 and tried == 16, f"{bad} of {tried} failed")
 end()
