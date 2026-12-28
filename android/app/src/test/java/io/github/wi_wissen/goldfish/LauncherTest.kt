@@ -73,18 +73,17 @@ class LauncherTest {
     }
 
     private val start = StartState(
-        deviceName = "r204-07", date = "Montag, 28. Dezember", files = true, settings = true, bookmarks = samples.pages,
+        deviceName = "r204-07", files = true, settings = true, bookmarks = samples.pages,
         apps = samples.apps.map { app ->
             val own = if (app.label != "VLC") emptyList() else listOf("Video", "Audio", "Suche").map { Shortcut(app.packageName, it.lowercase(), it, sign(it.take(1), 0xFFE85E00.toInt())) }
             StartTile(app.packageName, app.label, samples.maker.of(app.packageName, app.icon), own)
         },
-    )
+    ).arranged()
     private val many = start.copy(
-        first = 0,
         apps = ("Anton,Ärzte-App,Bettermarks,Chemie,Deutsch,Erde,Formeln,GeoGebra,Hören,Internet,Jahreszeiten,Karten,Lernen,Mathe,Noten,Orchester,Physik,Quiz,Rechnen,Scratch," +
             "Tabellen,Übung,Vokabeln,Wetter,Xylophon,Yoga,Zeichnen,Atlas,Biologie,Computer,Drama,Englisch,Farben,Geschichte,Hefte,Insekten,Jonglieren,Kunst,Lesen,Musik,Natur,1x1").split(",")
             .mapIndexed { at, it -> samples.tile(Samples.App(it, "org.example.$at", samples.old(Samples.Kind.entries[at % 4], it, Color.HSVToColor(floatArrayOf(at * 37f % 360, 0.6f, 0.65f))))) },
-    )
+    ).arranged(first = 0)
 
     private val opened = mutableListOf<String>()
     private var origin: Rect? = null
@@ -231,6 +230,16 @@ class LauncherTest {
     }
 
     @Test
+    fun `in all apps too`() {
+        live(start.copy(home = HomeLayout()))
+        drag(-450f)
+        compose.onNodeWithText("VLC").performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Audio").performClick()
+        assertEquals(listOf("org.videolan.vlc audio"), opened)
+    }
+
+    @Test
     fun `a long press on the empty screen leads to the background`() {
         live()
         home++ // somebody has pressed home before
@@ -244,7 +253,7 @@ class LauncherTest {
 
     @Test
     fun `not in the kiosk`() {
-        live(start.copy(kiosk = true, settings = false), helped = true)
+        live(start.copy(kiosk = true, home = null, settings = false), helped = true)
         compose.onRoot().performTouchInput { longClick(Offset(700f, 300f)) }
         compose.onNodeWithText("Hintergrund und Stil").assertDoesNotExist()
         compose.onNodeWithContentDescription("Alle Apps").assertDoesNotExist()
@@ -252,16 +261,16 @@ class LauncherTest {
 
     @Test
     fun `the only app of a kiosk stands alone`() {
-        live(start.copy(kiosk = true, settings = false, files = false, bookmarks = emptyList(), apps = start.apps.take(1)))
+        live(start.copy(kiosk = true, home = null, settings = false, files = false, bookmarks = emptyList(), apps = start.apps.take(1)))
         compose.onNodeWithText("Meine Dateien").assertDoesNotExist()
         compose.onNodeWithText(start.apps[0].label).assertExists()
     }
 
     @Test
-    fun `a kiosk that names one app and the files shows both`() {
-        live(start.copy(kiosk = true, settings = false, files = true, bookmarks = emptyList(), apps = start.apps.take(1)))
-        compose.onNodeWithText("Meine Dateien").assertExists()
-        compose.onNodeWithText(start.apps[0].label).assertExists()
+    fun `beside it Meine Dateien, if the kiosk names it`() {
+        live(start.copy(kiosk = true, home = null, settings = false, files = true, user = "mia.muster", bookmarks = emptyList(), apps = start.apps.take(1)))
+        compose.onNodeWithText("Meine Dateien").assertIsDisplayed()
+        compose.onNodeWithText(start.apps[0].label).assertIsDisplayed()
     }
 
     @Test
@@ -363,17 +372,8 @@ class LauncherTest {
     }
 
     @Test
-    fun `without all apps there is nothing but the start screen`() {
-        live(school.copy(allApps = false), helped = true)
-        compose.onNodeWithContentDescription("Alle Apps").assertDoesNotExist()
-        drag(-450f)
-        search.assertDoesNotExist()
-        compose.onNodeWithText("AnkiDroid").assertIsDisplayed()
-    }
-
-    @Test
     fun `a teacher limits the tablet for a while`() {
-        live(start.copy(kiosk = true, byTeacher = true, kioskUntil = "10:30", settings = false, files = false, bookmarks = emptyList(), apps = start.apps.take(3)))
+        live(start.copy(kiosk = true, home = null, byTeacher = true, kioskUntil = "10:30", settings = false, files = false, bookmarks = emptyList(), apps = start.apps.take(3)))
         compose.onNodeWithText("Von der Lehrkraft eingeschränkt bis 10:30").assertIsDisplayed()
         save("look-home-limited")
         drag(-450f)

@@ -6,7 +6,7 @@ import { bestQr, EASY_QR_BYTES, MAX_QR_BYTES, seal } from "../src/installer/qr";
 import { appName, CATEGORIES, type Category } from "../src/layout/catalog";
 import {
   choices, combine, dissolve, emptyLayout, fromPages, inKiosk, itemKey, itemProblems, type Layout, newFolder, pagesOf, place, positionOf, readLayout, remove,
-  renameFolder, shift, toNewPage,
+  presetOf, renameFolder, shift, toNewPage, withPreset,
   suggestFolders, withoutLayout, writeLayout,
 } from "../src/layout/model";
 import { tileColour, tileLetter } from "../src/layout/tile";
@@ -18,7 +18,7 @@ const names = Object.fromEntries(CATEGORIES.map((it) => [it, it])) as Record<Cat
 const GEO = "org.geogebra.android";
 const SUITE = "org.geogebra.android.calculator.suite";
 const start: Layout = {
-  dock: ["a.b", "https://anton.app"], grid: ["c.d", { folder: "Mathe", items: [GEO, "e.f"] }, "g.h"], breaks: [], allApps: true, sets: [{ name: "Test", items: [GEO] }],
+  dock: ["a.b", "https://anton.app"], grid: ["c.d", { folder: "Mathe", items: [GEO, "e.f"] }, "g.h"], breaks: [], preset: false, sets: [{ name: "Test", items: [GEO] }],
   kiosk: { enabled: false, items: [] }, notifying: [],
 };
 
@@ -107,6 +107,34 @@ describe("the file", () => {
     ]);
     expect(appName("com.example.notes.android")).toBe("Notes");
     expect(appName("constructor")).toBe("Constructor");
+  });
+});
+
+describe("the start screen that Guppy brings", () => {
+  const { cases } = JSON.parse(readFileSync(new URL("../../shared/home-fixtures/preset.json", import.meta.url), "utf8")) as {
+    cases: { name: string; apps: string[]; home: { dock: string[]; pages: string[][] } }[];
+  };
+  // What Android brings itself only the tablet can know.
+  it.each(cases.filter((it) => !it.name.includes("Android")))("$name", ({ apps, home }) => {
+    expect(presetOf(apps)).toEqual({ dock: home.dock, ...fromPages(home.pages) });
+  });
+
+  it("is shown, not written, until something is moved", () => {
+    const shown = withPreset(readLayout(null)!, null);
+    expect([shown.dock.length, shown.grid.length, shown.preset]).toEqual([3, 4, true]);
+    expect(json(writeLayout(null, shown))).toEqual({ version: 1 });
+    const own = remove(shown, "com.brave.browser");
+    expect(json(writeLayout(null, own))).toMatchObject({ home: { dock: ["org.fossify.camera", "org.fossify.gallery"] } });
+    // Empty on purpose is not the preset.
+    const empty = [...own.dock, ...own.grid].reduce((it, item) => remove(it, item as string), own);
+    expect(json(writeLayout(null, empty))).toEqual({ version: 1, home: {} });
+    expect(withPreset(readLayout(writeLayout(null, empty))!, null)).toMatchObject({ dock: [], grid: [], preset: false });
+    expect(checkFile("android.json", writeLayout(null, empty))).toEqual([]);
+  });
+
+  it("follows the school's list of apps", () => {
+    const file1 = file({ version: 1, add: [{ package: "org.mozilla.fennec_fdroid", source: "fdroid" }], remove: ["notes"] });
+    expect(withPreset(readLayout(file1)!, file1)).toMatchObject({ dock: ["org.mozilla.fennec_fdroid", "org.fossify.camera", "org.fossify.gallery"], grid: { length: 3 } });
   });
 });
 

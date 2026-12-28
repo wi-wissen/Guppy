@@ -10,8 +10,11 @@ import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
+import io.github.wi_wissen.goldfish.config.HomeEntry
+import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.look.AppIcons
 import io.github.wi_wissen.goldfish.look.letterPicture
+import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StartTile
 
 /** Apps and pages for the pictures. Their icons go the same way as those of a tablet, through [AppIcons]. */
@@ -69,4 +72,11 @@ class Samples(private val context: Context) {
         val label = "Old ${kind.name.lowercase()}"
         tile(App(label, "org.example.$at", old(kind, label, listOf(0xFF3B78E7, 0xFF2E7D32, 0xFF6557D2, 0xFFB3261E)[at].toInt())))
     }
+}
+
+/** As if somebody had put everything on the start screen: three apps in the row at the bottom, the first ones in their order. */
+fun StartState.arranged(first: Int = apps.size): StartState {
+    val dock = apps.take(3)
+    val rest = apps.take(first) + (apps.drop(first) + bookmarks).sortedBy { it.label }
+    return copy(home = HomeLayout(dock.map { it.id }, listOf((rest - dock.toSet()).map { HomeEntry.Item(it.id) }).filter { it.isNotEmpty() }))
 }

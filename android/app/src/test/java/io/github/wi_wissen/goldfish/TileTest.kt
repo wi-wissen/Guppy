@@ -48,8 +48,8 @@ class TileTest {
     private val backdrop = Backdrop(Bitmap.createBitmap(64, 40, Bitmap.Config.ARGB_8888).apply { eraseColor(magenta) }.asImageBitmap(), Ink(true, 0f, 0f))
     private val everything = StartState(
         deviceName = "r204-07", files = true, classroom = true, settings = true, teacher = true,
-        apps = samples.tiles + samples.oldTiles, bookmarks = samples.pages, backdrop = backdrop, first = 2,
-    )
+        apps = samples.tiles + samples.oldTiles, bookmarks = samples.pages, backdrop = backdrop,
+    ).arranged()
 
     /** Null: whatever stands in the corner. */
     private var ground: Int? = magenta
@@ -94,7 +94,7 @@ class TileTest {
 
     @Test
     fun `a kiosk`() {
-        compose.setContent { GuppyTheme { StartScreen(everything.copy(kiosk = true, settings = false, classroom = false, files = false, bookmarks = emptyList()), StartActions()) } }
+        compose.setContent { GuppyTheme { StartScreen(everything.copy(kiosk = true, home = null, settings = false, classroom = false, files = false, bookmarks = emptyList()), StartActions()) } }
         compareAll(everything.apps.size)
     }
 

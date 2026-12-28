@@ -133,11 +133,14 @@ if check("sign-in", answer == "ok", answer):
     tablet.adb("push", apk, "/sdcard/Download/writer.apk")
     answer = hook("install", "--es file /sdcard/Download/writer.apk")  # everybody else may not
     check("the app that saves is there", until(lambda: f"package:{WRITER}" in shell("pm list packages").split(), 60), answer)
+    def nameless():     # also those of a run before on the same tablet
+        return shell("logcat -d -s Guppy:W").count("a caller without a name")
     for mode in ("wt", "rwt"):
+        before = nameless()
         said = app_writes("Physik/Notiz.txt", f"von einer App, {mode}", mode)
         check(f"an app saves into the drive ({mode})", said == "saved" and until(lambda: (ROOT / "Physik/Notiz.txt").read_text() == f"von einer App, {mode}\n"),
               (said, hook("unsaved"), (ROOT / "Physik/Notiz.txt").read_text()))
-        named = said == "saved" and "a caller without a name" not in shell("logcat -d -s Guppy:W")
+        named = said == "saved" and nameless() == before
         check("and Android names it, unlike the command of the shell below", named)
     said = app_writes("Physik/Notiz.txt", "", "r")
     check("and opens it again", said == "read von einer App, rwt", said)

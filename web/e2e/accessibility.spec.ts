@@ -71,7 +71,7 @@ const states: { name: string; path: string; act?: (page: Page) => Promise<unknow
   } },
   { name: "start screen, the arrangement of a tablet", path: "de/start-screen/", act: async (page) => {
     await page.getByTestId("files").setInputFiles([APPS]);
-    await page.getByTestId("take-file").setInputFiles([json("guppy-startseite.json", { version: 1, home: { pages: [["org.krita", "com.android.camera2"]], all_apps: false } })]);
+    await page.getByTestId("take-file").setInputFiles([json("guppy-startseite.json", { version: 1, home: { pages: [["org.krita", "com.android.camera2"]] } })]);
     await expect(page.getByTestId("strangers")).toBeVisible();
   } },
   { name: "start screen, a folder and a set open", path: "de/start-screen/", act: async (page) => {
