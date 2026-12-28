@@ -72,6 +72,13 @@ def swipe(left):
     time.sleep(1.5)
 
 
+def finger(x, y):
+    """At the touchscreen of the emulator. The file app of Android 11 ignores "input tap", which is no finger to it."""
+    for down in (1, 0):
+        adb("emu", "event", "mouse", str(x), str(y), "0", str(down))
+        time.sleep(0.1)
+
+
 def icons(name):
     """Where the start screen has this name: the dock, then page after page. The camera of the maker is called the same."""
     shell("input keyevent HOME")
@@ -149,8 +156,13 @@ shell("content call --uri content://media --method scan_volume --arg external_pr
 row = []
 until(lambda: row.append(re.search(r"_id=(\d+)", shell("content query --uri content://media/external/audio/media --projection _id:title | grep song"))) or row[-1], 20)
 if check("Android knows the song", row[-1]):
-    # As Android's file app hands it over. The player takes the path out of this address.
-    shell(f"am force-stop {MUSIC}; am start -a android.intent.action.VIEW -t audio/x-wav -d content://com.android.externalstorage.documents/document/primary%3AMusic%2Fsong.wav {MUSIC}")
+    shell(f"am force-stop {MUSIC}")
+    shell("am start -a android.intent.action.VIEW -t vnd.android.document/root -d content://com.android.externalstorage.documents/root/primary")
+    for name in ("Music", "song.wav"):
+        time.sleep(3)
+        place = find(name)
+        if check(f'"{name}" is in the file app', place, said()):
+            finger(place.x, place.y)
     check("a song from the folder Music plays", until(lambda: re.search(r"state=PLAYING|state=3\b|PlaybackState \{state=3", shell("dumpsys media_session")) and on_top(MUSIC), 30),
           (shell("dumpsys activity activities | grep -m1 ResumedActivity"), shell("dumpsys media_session | grep -E 'package=|state='"), said()))
     shot("standard-music")
@@ -173,5 +185,6 @@ check("and the page is there", page in Web.asked and until(lambda: find("the web
 shot("standard-page")
 
 crash = shell("logcat -d -b crash -v brief")
-check("nothing has crashed", not any(name in crash for name in ("wi_wissen", *STANDARD)), crash[-1500:])
+who = sorted(set(re.findall(r">>> (\S+) <<<|Process: ([\w.:]+)", crash)))
+check("nothing has crashed", not any(name in crash for name in ("wi_wissen", *STANDARD)), (who, crash[:2200]))
 end()
