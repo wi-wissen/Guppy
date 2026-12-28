@@ -11,6 +11,7 @@ import android.os.SystemClock
 class StuckApp(private val now: () -> Long = SystemClock::elapsedRealtime) {
     private var app: String? = null
     private var at = 0L
+    private var startedAnew: Long? = null
 
     /** From the start screen, by a kiosk with one app, or after a lock. */
     @Synchronized
@@ -21,7 +22,10 @@ class StuckApp(private val now: () -> Long = SystemClock::elapsedRealtime) {
 
     /** Guppy has led away from the settings. The app to start anew, null: they did not come with one. Only once for each opening. */
     @Synchronized
-    fun onLedAway(): String? = app.takeIf { now() - at <= SOON_MS }.also { app = null }
+    fun onLedAway(): String? = app.takeIf { now() - at <= SOON_MS }.also {
+        app = null
+        if (it != null) startedAnew = now() // from here on, not only from its start: the old page may speak up in between
+    }
 
     /** The app starts anew now. The old page may still come up for a moment before Android throws it away. */
     @Synchronized
@@ -31,8 +35,6 @@ class StuckApp(private val now: () -> Long = SystemClock::elapsedRealtime) {
 
     /** Whoever leads away now would lead away from the app that has just started. Afterwards one has to look again. */
     val isStartingAnew: Boolean @Synchronized get() = startedAnew?.let { now() - it < CLOSING_MS } == true
-
-    private var startedAnew: Long? = null
 
     companion object {
         const val CLOSING_MS = 1_500L
