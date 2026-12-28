@@ -65,8 +65,8 @@ jobs:
       matrix:
         include:
           - { test: accounts.py, api: 36, try: 1 }
-          - { test: keys.py, api: 30, try: 1 }
-          - { test: keys.py, api: 30, try: 2 }
+          - { test: sides.py, api: 30, try: 1 }
+          - { test: sides.py, api: 30, try: 2 }
     env:
       GUPPY_API: ${{ matrix.api }}
       TURN: ${{ matrix.try }}

@@ -55,6 +55,10 @@ class E2eUsersReceiver : BroadcastReceiver() {
             "stop" -> return policy.stopUser(admin, other()).toString()
             "remove" -> return policy.removeUser(admin, other()).toString()
             "logout" -> return policy.logoutUser(admin).toString()
+            "allow_users" -> {
+                policy.clearUserRestriction(admin, UserManager.DISALLOW_ADD_USER)
+                return "ok"
+            }
             "keyguard_off" -> return policy.setKeyguardDisabled(admin, intent.getStringExtra("value") == "yes").toString()
             "bar_off" -> return policy.setStatusBarDisabled(admin, intent.getStringExtra("value") == "yes").toString()
             "capture" -> return "probe=${context.graph.capture.probe()} running=${context.graph.capture.isRunning} received=${context.graph.capture.received}"
