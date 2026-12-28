@@ -25,6 +25,11 @@ const states: { name: string; path: string; act?: (page: Page) => Promise<unknow
     await page.getByTestId("files").setInputFiles([json("network.json", { version: 2 }), json("rooms.json", {})]);
     await page.getByLabel("Raum").fill("r 7");
   } },
+  ...["apps", "desktop", "layout", "netdrives", "classroom", "server"].map((topic) => ({ name: `installer, ${topic}`, path: "de/install/", act: async (page: Page) => {
+    await page.getByTestId(`topic-${topic}`).getByRole("button").first().click();
+    for (const add of ["add-app", "add-bookmark", "add-service", "make-key"]) if (await page.getByTestId(add).count()) await page.getByTestId(add).click();
+    await page.waitForTimeout(200);
+  } })),
   { name: "installer, running", path: "install/?demo&delay=400", act: async (page) => {
     await setUp(page);
     await expect(page.getByTestId("step-install")).toHaveAttribute("data-state", "running");

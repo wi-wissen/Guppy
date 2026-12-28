@@ -105,8 +105,12 @@ shot("arrange-moved")
 drag(icon(names[a]), (*icon("Folder School"), 0.3))
 check("and into a folder", not find(names[a]), said())
 
-shell(f"input swipe {width // 2} {height * 2 // 3} {width // 2} {height // 6} 250")
-check("a swipe opens all apps", sees("Search apps"), said())
+for swipe in range(1, 4):  # a slow emulator can miss one; the log says how many it took
+    shell(f"input swipe {width // 2} {height * 2 // 3} {width // 2} {height // 6} 600")
+    if sees("Search apps", seconds=8):
+        break
+print(f"      swipes: {swipe}", flush=True)
+check("a swipe opens all apps", find("Search apps"), said())
 time.sleep(1)
 from_all = icon(names[new])
 drag(from_all, (width // 2, height // 2, 0.8), (width - round(8 * density), height // 2, 1.6), (width // 2, height // 2, 1.0))

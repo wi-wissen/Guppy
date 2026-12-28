@@ -91,7 +91,7 @@ class ArrangeTest {
 
     private fun show(layout: HomeLayout = begun, dark: Boolean = false, draft: Boolean = false) {
         now = layout
-        val state = StartState("r204-07", date = "Montag, 28. Dezember", apps = apps, bookmarks = samples.pages, files = true, settings = true, backdrop = pictures.backdrop(Look().picture, dark), home = layout)
+        val state = StartState("r204-07", apps = apps, bookmarks = samples.pages, files = true, settings = true, backdrop = pictures.backdrop(Look().picture, dark), home = layout)
         compose.setContent {
             GuppyTheme(dark = dark) {
                 val scope = rememberCoroutineScope()
@@ -201,6 +201,16 @@ class ArrangeTest {
         let()
         assertEquals(id("phyphox"), page(0)[0])
         assertEquals(listOf(id("AnkiDroid"), id("Wikipedia")), now.pages[0].filterIsInstance<HomeEntry.Folder>().single().items)
+    }
+
+    @Test
+    fun `after a drop all apps still come up`() {
+        show()
+        drag(place("Wikipedia").icon, place("Mathe").icon, 300)
+        assertTrue(now != begun)
+        finger { swipe(Offset(640f, 533f), Offset(640f, 133f), 250) }
+        compose.waitForIdle()
+        assertTrue("all apps are open", arranger.allAppsOpen())
     }
 
     @Test

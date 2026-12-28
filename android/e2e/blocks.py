@@ -197,8 +197,12 @@ def only_the_website(how):
     check(f"{how}: the recent apps lead nowhere", on_top(APP + "/"), shell("dumpsys activity activities | grep ResumedActivity"))
 
 
+Web.asked.clear()
 teacher.send(cmd="kiosk", packages=[], addresses=[PAGE], minutes=5)
 check("only the website is in force", teacher.becomes("kiosk_addresses", [PAGE]) and teacher.state.get("kiosk") == [], teacher.state)
+# As with a single app, the only thing of a kiosk opens by itself, but once: the list below allows the same again.
+check("one website: it opens by itself", until(lambda: on_top("webapp.WebAppActivity"), 30), shell("dumpsys activity activities | grep ResumedActivity"))
+check("one website: and loads without a tap", until(lambda: any(it.endswith("/lessons") for it in Web.asked), 20), Web.asked[-6:])
 only_the_website("one website")
 shot("blocks-2-website")
 teacher.send(cmd="kiosk", set="Only lessons", minutes=5)

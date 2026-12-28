@@ -73,7 +73,7 @@ class LauncherTest {
     }
 
     private val start = StartState(
-        deviceName = "r204-07", date = "Montag, 28. Dezember", files = true, settings = true, bookmarks = samples.pages,
+        deviceName = "r204-07", files = true, settings = true, bookmarks = samples.pages,
         apps = samples.apps.map { app ->
             val own = if (app.label != "VLC") emptyList() else listOf("Video", "Audio", "Suche").map { Shortcut(app.packageName, it.lowercase(), it, sign(it.take(1), 0xFFE85E00.toInt())) }
             StartTile(app.packageName, app.label, samples.maker.of(app.packageName, app.icon), own)

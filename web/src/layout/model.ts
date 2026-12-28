@@ -6,7 +6,7 @@ import { addressKey, splitWebAddress } from "../config/address";
 import { APP, STANDARD_APPS } from "../config/checks";
 import { MAX_DOCK, MAX_GRID, MAX_ITEMS, MAX_NAME, MAX_PAGES } from "../config/home";
 import { checkFile } from "../config/package";
-import { type Json, parseDocument, type Problem, strip } from "../config/json";
+import { type Json, parseDocument, plain, type Problem, strip } from "../config/json";
 import { appCategory, appName, CATEGORIES, type Category, siteCategory, siteName } from "./catalog";
 
 export interface Folder {
@@ -380,10 +380,6 @@ export function suggestFolders(layout: Layout, available: readonly string[], nam
 }
 
 // --- Back into the file -------------------------------------------------------------
-
-export const plain = (value: Json): unknown =>
-  value instanceof Map ? Object.fromEntries([...value].map(([key, it]) => [key, plain(it)]))
-    : Array.isArray(value) ? value.map(plain) : value;
 
 /** android.json with this layout. Everything else in it stays. */
 export function writeLayout(android: Uint8Array | null, layout: Layout): Uint8Array {

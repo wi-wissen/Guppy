@@ -27,7 +27,7 @@ private val HOST = Regex("[a-z0-9]([a-z0-9.-]*[a-z0-9])?")
 private val ACCOUNT_ID = Regex("[0-9]{10,30}")
 
 internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
-    c.keys(root, listOf("version", "apps", "add", "remove", "kiosk", "factory_reset_accounts", "web_apps", "home", "app_sets"))
+    c.keys(root, listOf("version", "apps", "add", "remove", "kiosk", "factory_reset_accounts", "web_apps", "home", "app_sets", "themed_icons"))
     val packages = HashSet<String>()
     val apps = c.list(root, "apps")?.items.orEmpty().mapIndexedNotNull { index, item ->
         checkApp(c, index, item, packages)
@@ -60,6 +60,7 @@ internal fun checkAndroid(c: Checker, root: Node.Obj): AndroidConfig {
         factoryResetAccounts = accounts,
         webApps = webApps,
         home = home,
+        themedIcons = c.bool(root, "themed_icons") ?: false,
         appSets = appSets,
         wholeList = "apps" in root.entries,
         add = add,

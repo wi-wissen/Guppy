@@ -1,4 +1,4 @@
-/* A small ZIP reader for the package of the Goldfish OS configuration editor. */
+/* A small ZIP reader and writer for the files of a school. */
 import type { InputFile } from "./package";
 
 const MAX_ENTRY = 20 * 1024 * 1024;
@@ -58,4 +58,60 @@ async function inflate(body: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
     at += chunk.length;
   }
   return out;
+}
+
+const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c;
+});
+const crc32 = (bytes: Uint8Array): number => (bytes.reduce((c, byte) => CRC_TABLE[(c ^ byte) & 0xff]! ^ (c >>> 8), 0xffffffff) ^ 0xffffffff) >>> 0;
+
+/** A ZIP of these files, not compressed: they are small. */
+export function writeZip(files: readonly InputFile[], date: Date): Uint8Array<ArrayBuffer> {
+  const time = (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1);
+  const day = ((date.getFullYear() - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
+  const parts: Uint8Array[] = [];
+  const directory: Uint8Array[] = [];
+  let offset = 0;
+  for (const { name, bytes } of files) {
+    const title = new TextEncoder().encode(name);
+    // Version 2.0, names in UTF-8, stored, date, sum, twice the size: the same in the entry and in the directory.
+    const common = (at: number, view: DataView) => {
+      view.setUint16(at, 20, true);
+      view.setUint16(at + 2, 0x0800, true);
+      view.setUint16(at + 6, time, true);
+      view.setUint16(at + 8, day, true);
+      view.setUint32(at + 10, crc32(bytes), true);
+      view.setUint32(at + 14, bytes.length, true);
+      view.setUint32(at + 18, bytes.length, true);
+      view.setUint16(at + 22, title.length, true);
+    };
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true);
+    common(4, local);
+    const central = new DataView(new ArrayBuffer(46));
+    central.setUint32(0, 0x02014b50, true);
+    central.setUint16(4, 20, true);
+    common(6, central);
+    central.setUint32(42, offset, true);
+    parts.push(new Uint8Array(local.buffer), title, bytes);
+    directory.push(new Uint8Array(central.buffer), title);
+    offset += 30 + title.length + bytes.length;
+  }
+  const size = directory.reduce((sum, it) => sum + it.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, files.length, true);
+  end.setUint16(10, files.length, true);
+  end.setUint32(12, size, true);
+  end.setUint32(16, offset, true);
+  const all = [...parts, ...directory, new Uint8Array(end.buffer)];
+  const zip = new Uint8Array(offset + size + 22);
+  let at = 0;
+  for (const part of all) {
+    zip.set(part, at);
+    at += part.length;
+  }
+  return zip;
 }

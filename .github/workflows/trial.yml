@@ -1,4 +1,4 @@
-name: Trial arranging
+name: Trial start card
 on:
   push:
     branches: [claude/arrange-trial]
@@ -44,8 +44,8 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        api: [36]
-        screen: [tablet, pupil]
+        api: [30, 36]
+        screen: [pupil]
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
