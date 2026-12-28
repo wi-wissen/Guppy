@@ -269,7 +269,7 @@ const de: Texts = {
   },
   desktop: {
     bookmarks: "Lesezeichen",
-    bookmarksText: "Websites der Schule. Sie stehen wie Apps auf dem Startbildschirm.",
+    bookmarksText: "Websites der Schule. Sie stehen wie Apps unter „Alle Apps“. Auf den Startbildschirm kommen sie unter „Startbildschirm“.",
     title: "Name",
     address: "Adresse",
     add: "Lesezeichen hinzufügen",

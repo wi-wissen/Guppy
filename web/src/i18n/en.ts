@@ -281,7 +281,7 @@ const en = {
   },
   desktop: {
     bookmarks: "Bookmarks",
-    bookmarksText: "Websites of the school. They stand on the start screen like apps.",
+    bookmarksText: "Websites of the school. They are in “All apps” like apps. “Start screen” puts them on the start screen.",
     title: "Name",
     address: "Address",
     add: "Add bookmark",
