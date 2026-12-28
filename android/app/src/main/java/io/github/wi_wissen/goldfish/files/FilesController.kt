@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish.files
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.util.Log
 import io.github.wi_wissen.goldfish.AppGraph
@@ -89,6 +90,12 @@ class FilesController(
      * is there for Android's share menu, which shows what stands behind the last one as the name of the file.
      */
     fun documentId(drive: String, path: DrivePath): String = synchronized(lock) { "$mark-$drive:/$path" }
+
+    /**
+     * A drive in Android's list of places. Also new with every sign-in: Android's file app keeps the list for itself, and an old entry
+     * of the same name would lead to addresses that mean nothing any more.
+     */
+    fun rootId(drive: String): String = synchronized(lock) { "$mark-$drive" }
 
     /** The session an address was made for. Throws if it is over. */
     fun sessionOf(mark: String): DriveSession = synchronized(lock) {
@@ -225,6 +232,24 @@ class FilesController(
 
     fun uri(drive: String, path: DrivePath): Uri = DocumentsContract.buildDocumentUri(DriveDocumentsProvider.AUTHORITY, documentId(drive, path))
 
+    /** The file dialogs of Android show the new drives, or none. */
+    fun tellRoots() = context.contentResolver.notifyChange(DocumentsContract.buildRootsUri(DriveDocumentsProvider.AUTHORITY), null)
+
+    private var toldAgain = -TELL_AGAIN_MS
+
+    /**
+     * Somebody asked for a drive of an earlier sign-in: their list is old, though it was told about the new one. A list
+     * that was being read in that moment can be kept after the news.
+     */
+    fun onOldRoot() {
+        val now = SystemClock.elapsedRealtime()
+        synchronized(lock) {
+            if (current.value == null || now - toldAgain < TELL_AGAIN_MS) return
+            toldAgain = now
+        }
+        tellRoots()
+    }
+
     /** A folder has another content now. */
     fun changed(drive: String, folder: DrivePath) = context.contentResolver.notifyChange(
         DocumentsContract.buildChildDocumentsUri(DriveDocumentsProvider.AUTHORITY, documentId(drive, folder)),
@@ -256,6 +281,10 @@ class FilesController(
     }
 
     internal var waitMs = 30_000L
+
+    private companion object {
+        const val TELL_AGAIN_MS = 2_000L
+    }
 
     /**
      * Before every reset, under its cover: what apps have saved gets one more chance. A drive that does not answer must
@@ -310,8 +339,7 @@ class FilesController(
             graph.state.setOwner(person(next.user))
             cutOffNow.value = false
         }
-        // The file dialogs of Android show the new drives, or none.
-        context.contentResolver.notifyChange(DocumentsContract.buildRootsUri(DriveDocumentsProvider.AUTHORITY), null)
+        tellRoots()
         graph.pupil.service.value?.setUser(next?.user.orEmpty())
     }
 
