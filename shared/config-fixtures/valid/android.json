@@ -26,5 +26,6 @@
   },
   "factory_reset_accounts": [
     "100000000000000000001"
-  ]
+  ],
+  "themed_icons": true
 }
