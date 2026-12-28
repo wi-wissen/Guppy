@@ -16,6 +16,10 @@
             android:exported="true"
             android:permission="android.permission.DUMP" />
         <receiver
+            android:name=".E2eUsersReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+        <receiver
             android:name=".E2eQrReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />

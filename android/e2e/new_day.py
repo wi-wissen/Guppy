@@ -68,6 +68,9 @@ def untouched(before):
     found = {"left": is_left(), "no reset": last() == before, "in front": on_top(victim)}
     if all(found.values()):
         return True, ""
+    print(shell("logcat -b events -d -v time | grep -E 'wm_(create|finish|new_intent|set_resumed|task_to_front|task_removed)|screen_toggled|power_|am_(proc_died|kill|crash|anr)|user_activity|wm_pause' | tail -150"))
+    print(shell("logcat -d -v time | grep -E 'Guppy|PowerManagerService|AlarmManager|TimeDetector|DreamManager|ActivityManager.*(died|clear data|ANR)|PackageManager.*(chrome|nstall)' | tail -150"))
+    print(shell("settings get system screen_off_timeout; dumpsys power | grep -iE 'wakefulness|last(Sleep|Wake)|timeout|reason' | head -30; cat /proc/loadavg; date"), state(), flush=True)
     opened = shell("logcat -b events -d -v time | grep -E 'wm_(create|finish|new_intent|set_resumed|task_to_front)' | tail -20")
     return False, "\n      ".join([str(found), *front, *opened.splitlines()])
 
