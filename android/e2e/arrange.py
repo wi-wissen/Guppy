@@ -28,13 +28,14 @@ def home():
         return {"pages": None, "answer": text}
 
 
-def drag(start, *ways, hold=1.0):
-    """[ways]: points, each with the seconds the finger waits there. One command, or every step would take its time."""
+def drag(start, *ways, hold=1.0, steps_each=6):
+    """[ways]: points, each with the seconds the finger waits there. One command, or every step would take its time.
+    [steps_each]: 1 for onto another icon. On a slow emulator a finger that creeps there gives the others time to make room."""
     steps = [f"input motionevent DOWN {start[0]} {start[1]}", f"sleep {hold}"]
     x, y = start
     for to_x, to_y, wait in ways:
-        for part in range(1, 7):
-            steps.append(f"input motionevent MOVE {x + (to_x - x) * part // 6} {y + (to_y - y) * part // 6}")
+        for part in range(1, steps_each + 1):
+            steps.append(f"input motionevent MOVE {x + (to_x - x) * part // steps_each} {y + (to_y - y) * part // steps_each}")
         steps.append(f"date +%s%3N; sleep {wait}")
         x, y = to_x, to_y
     steps.append("date +%s%3N")
@@ -106,7 +107,7 @@ first = icon(names[a])
 drag(icon(names[b]), (first[0] - round(45 * density), first[1], 1.2))
 check("an icon goes to another place", icon(names[b])[0] < icon(names[a])[0], (icon(names[b]), icon(names[a])))
 shot("arrange-moved")
-drag(icon(names[a]), (*icon("Folder School"), 0.3))
+drag(icon(names[a]), (*icon("Folder School"), 0.3), steps_each=1)
 check("and into a folder", not find(names[a]), said())
 
 for swipe in range(1, 4):  # a slow emulator can miss one; the log says how many it took
@@ -125,7 +126,7 @@ shot("arrange-new-page-app")
 shell(f"input swipe {width // 4} {height // 2} {width * 3 // 4} {height // 2} 200")
 time.sleep(1.5)
 check("the second page is as before", in_front(names[d]) and in_front(names[e]) and not in_front(names[new]), said())
-drag(icon(names[d]), (*icon(names[e]), 0.4))
+drag(icon(names[d]), (*icon(names[e]), 0.4), steps_each=1)
 check("one on another makes a folder", sees("Folder Folder", seconds=5), said())
 drag(icon("Folder Folder"), (width - round(8 * density), height // 2, 2.5), (width // 2, height // 2, 0.8))
 check("the folder goes to a new page", in_front("Folder Folder") and not in_front(names[new]), said())
