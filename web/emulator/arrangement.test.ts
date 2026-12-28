@@ -10,7 +10,7 @@ import { allOutput, APP } from "../src/tablet/parse";
 import { Emulator } from "./app";
 
 const BOOKMARK = "https://example.org/?a=$HOME&b='x'";
-const HOME = { dock: [BOOKMARK], pages: [[{ folder: "Mathe \"7b\"", items: ["com.android.chrome", "org.example.gone"] }], ["https://example.org/two"]], all_apps: true };
+const HOME = { dock: [BOOKMARK], pages: [[{ folder: "Mathe \"7b\"", items: ["com.android.chrome", "org.example.gone"] }], ["https://example.org/two"]] };
 
 const emulator = new Emulator();
 const boot = async () => (JSON.parse(await emulator.ask("state")) as { boot: number; usb: string; resetting: boolean; reset_boot: number });
@@ -41,7 +41,7 @@ it("hands out what an admin has arranged, and what the website reads is the same
   await emulator.reopened(async () => (await emulator.ask("open_usb")) === "[]");
   const result = await read();
   expect(result).toMatchObject({ found: {
-    arrangement: { dock: [BOOKMARK], allApps: true }, notInstalled: expect.arrayContaining(["org.example.gone"]) as unknown,
+    arrangement: { dock: [BOOKMARK], preset: false }, notInstalled: expect.arrayContaining(["org.example.gone"]) as unknown,
   } });
   const found = result && "found" in result ? result.found! : null;
   expect(pagesOf(found!.arrangement)).toEqual([[{ folder: "Mathe \"7b\"", items: ["com.android.chrome"] }], ["https://example.org/two"]]);

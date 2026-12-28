@@ -35,12 +35,10 @@ def drag(start, *ways, hold=1.0):
     for to_x, to_y, wait in ways:
         for part in range(1, 7):
             steps.append(f"input motionevent MOVE {x + (to_x - x) * part // 6} {y + (to_y - y) * part // 6}")
-        steps.append(f"date +%s%3N; sleep {wait}")
+        steps.append(f"sleep {wait}")
         x, y = to_x, to_y
-    steps.append("date +%s%3N")
     steps.append(f"input motionevent UP {x} {y}")
-    times = [int(line) for line in shell("; ".join(steps)).split() if line.isdigit()]
-    print(f"      waited: {[after - before for before, after in zip(times, times[1:])]} ms, with the way to the next place", flush=True)
+    shell("; ".join(steps))
     time.sleep(1.5)
 
 
@@ -57,6 +55,8 @@ def icon(name, seconds=15):
 
 def arranging():
     """From the start screen through the password."""
+    # The device setup closes itself as soon as nobody sees it. Opened in that very moment, it would go again.
+    time.sleep(3)
     shell(f"am start -n {APP}/.AdminActivity")
     if not until(lambda: on_top("AdminActivity"), 20):
         give_up("the device setup opens", shell("dumpsys activity activities | grep ResumedActivity"))
@@ -90,7 +90,7 @@ print("      ", names, flush=True)
 if len(there) < 6:
     give_up("enough apps for this test", names)
 a, b, c, d, e, new = there[:6]
-start = {"dock": [], "pages": [[a, b, {"folder": "School", "items": [c]}], [d, e]], "all_apps": True}
+start = {"dock": [], "pages": [[a, b, {"folder": "School", "items": [c]}], [d, e]]}
 answer = hook("arrange", "--es home '" + json.dumps(start) + "'")
 applied()
 if home()["pages"] != start["pages"]:
@@ -115,8 +115,7 @@ print(f"      swipes: {swipe}", flush=True)
 check("a swipe opens all apps", find("Search apps"), said())
 time.sleep(1)
 from_all = icon(names[new])
-# At the edge a page turns every half second, and beyond the last one waits a new page: one turn, not two.
-drag(from_all, (width // 2, height // 2, 0.8), (width - round(8 * density), height // 2, 0.55), (width // 2, height // 2, 1.0))
+drag(from_all, (width // 2, height // 2, 0.8), (width - round(8 * density), height // 2, 1.6), (width // 2, height // 2, 1.0))
 check("an app from there goes to the second page", in_front(names[new]) and in_front(names[d]), said())
 shot("arrange-second-page")
 drag(icon(names[d]), (*icon(names[e]), 0.4))

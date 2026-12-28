@@ -23,10 +23,13 @@ const loadApps = async (page) => {
   await page.getByTestId("accept").click();
 };
 /** The basics are typed in, and the school has changed its list of apps. */
-const enterApps = async (page) => {
-  for (const [id, text] of [["password", "ein-langes-passwort"], ["password-again", "ein-langes-passwort"], ["room", "r204"], ["number", "01"], ["ssid", "Schule"], ["wifi-password", "beispiel-wlan"]]) {
+const enterBasics = async (page, { room = "r204", number = "01" } = {}) => {
+  for (const [id, text] of [["password", "ein-langes-passwort"], ["password-again", "ein-langes-passwort"], ["room", room], ["number", number], ["ssid", "Schule"], ["wifi-password", "beispiel-wlan"]]) {
     await page.locator(`#${id}`).fill(text);
   }
+};
+const enterApps = async (page) => {
+  await enterBasics(page);
   await page.getByTestId("topic-apps").getByRole("button").first().click();
   await page.getByTestId("standard-music").getByRole("checkbox").uncheck();
   await page.getByTestId("add-app").click();
@@ -75,23 +78,24 @@ const shots = [
       version: 1, home: {
         dock: ["com.brave.browser", "https://moodle.example.org", "org.krita"],
         pages: [["https://plan.example.org", { folder: "Mathe und Natur", items: ["org.geogebra.android", "de.rwth_aachen.phyphox"] }], ["com.solocode.anton", "com.android.deskclock"]],
-        all_apps: true,
       },
       names: { "com.android.deskclock": "Uhr" }, not_installed: ["org.videolan.vlc", "org.scratch"],
     })) }]);
     await page.getByTestId("strangers").waitFor();
   } },
   { name: "start-screen-phone", path: "de/start-screen/", options: PHONE, act: loadApps },
-  { name: "qr", path: "de/qr/", release: true, async act(page) {
-    await page.locator("#room").fill("r204");
-    await page.getByTestId("files").setInputFiles([
-      ["admin.json", { version: 1, password: "demo-password" }],
-      ["network.json", { version: 1, wifi: { ssid: "Schule", password: "demo-password" } }],
-      ["android.json", { version: 1, apps: [{ package: "org.localsend.localsend_app", source: "fdroid" }] }],
-    ].map(([name, data]) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) })));
+  { name: "qr", path: "de/install/?qr", release: true, async act(page) {
+    await enterBasics(page, { room: "", number: "" });
+    await page.getByTestId("save-now").click();
     await page.getByTestId("make").click();
     await page.getByTestId("qr").waitFor();
   } },
+  ...[["qr-tablet", {}], ["qr-tablet-phone", PHONE]].map(([name, options]) => ({ name, path: "de/install/?qr", release: true, options, async act(page) {
+    await enterBasics(page);
+    await page.getByTestId("save-now").click();
+    await page.getByTestId("make").click();
+    await page.getByTestId("qr").waitFor();
+  } })),
 ];
 
 const server = await preview({ root, preview: { host: "127.0.0.1", port: 4174, strictPort: true }, logLevel: "error" });

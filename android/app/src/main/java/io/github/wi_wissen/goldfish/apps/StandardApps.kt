@@ -40,7 +40,7 @@ class StandardAppFacts(
     val rights: Map<String, Boolean> = emptyMap(),
     /** What it opens without the question "open with". */
     val opens: List<Opens> = emptyList(),
-    /** Apps of Android and Google for the same, which would stand beside it. Other makers follow with a real tablet. */
+    /** Apps of Android and Google for the same. They stand beside it, and in its place on the start screen where it is missing. */
     val twins: Set<String> = emptySet(),
     val source: AppSource = AppSource.FDroid,
     val settings: Map<String, Any> = emptyMap(),
@@ -124,6 +124,7 @@ object StandardApps {
     )
 
     val all: Collection<StandardAppFacts> = facts.values
+    fun of(app: StandardApp): StandardAppFacts = facts.getValue(app)
     val packages: Set<String> = all.mapTo(LinkedHashSet()) { it.packageName }
 
     /** Those that belong on the tablet. Also if the school lists one of them itself: it works the same way. */

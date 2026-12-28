@@ -1,4 +1,4 @@
-name: Trial arranging
+name: Trial start screen
 on:
   push:
     branches: [claude/arrange-trial]
@@ -36,21 +36,21 @@ jobs:
           path: ${{ runner.temp }}/apk
           retention-days: 7
   arrange:
-    name: Arranging (API ${{ matrix.api }}, ${{ matrix.screen }})
+    name: Start screen (API ${{ matrix.api }}, ${{ matrix.screen }})
     needs: app
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 6
       matrix:
-        api: [36]
-        screen: [tablet]
+        api: [30, 36]
+        screen: [rules, arrange, exam]
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
+      GUPPY_APK_NEXT: ${{ github.workspace }}/apk/guppy-next.apk
       GUPPY_OUT: ${{ github.workspace }}/e2e-out
-      GUPPY_PHONE: ${{ matrix.screen == 'phone' && '1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,12 +77,12 @@ jobs:
           ram-size: 4096M
           disk-size: 8G
           force-avd-creation: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back ${{ matrix.screen == 'exam' && 'emulated' || 'none' }}
           disable-animations: true
-          script: ./android/e2e/${{ matrix.screen == 'pupil' && 'pupil' || 'arrange' }}.py
+          script: ${{ matrix.screen == 'rules' && './android/e2e/part.sh rules' || format('./android/e2e/{0}.py', matrix.screen) }}
       # The download of artifacts is closed to whoever reads this, so the pictures stand in the log.
       - if: always()
         run: |
           sudo apt-get install -y -qq webp >/dev/null
-          for f in "$GUPPY_OUT"/arrange*.png "$GUPPY_OUT"/missing*.png "$GUPPY_OUT"/gave*.png "$GUPPY_OUT"/failed*.png "$GUPPY_OUT"/pupil-[12]*.png; do
+          for f in "$GUPPY_OUT"/arrange*.png "$GUPPY_OUT"/missing*.png "$GUPPY_OUT"/gave*.png "$GUPPY_OUT"/failed*.png "$GUPPY_OUT"/03-school.png "$GUPPY_OUT"/03-home.png "$GUPPY_OUT"/03-all-apps.png "$GUPPY_OUT"/03-shortcuts.png; do
             [ -f "$f" ] || continue; cwebp -quiet -q 55 -resize 900 0 "$f" -o p.webp; echo "PIC $(basename "$f" .png) $(base64 -w0 p.webp)"; done
