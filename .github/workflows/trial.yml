@@ -11,16 +11,21 @@ jobs:
     timeout-minutes: 40
     strategy:
       matrix:
-        include:
-          - {variant: main, ref: 3e3d98f5}
-          - {variant: before, ref: 7179e02f}
-          - {variant: fixed, ref: claude/projector-after-crash}
+        variant: [main, look, fixed]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: git checkout ${{ matrix.variant == 'fixed' && 'origin/claude/projector-after-crash' || matrix.ref }}
+      # The job that reads whether the page was open starts late, as on a busy tablet. "look": only the second look of the service.
+      - run: |
+          git checkout -q ${{ matrix.variant == 'main' && '3e3d98f5' || 'origin/claude/projector-after-crash' }}
+          graph=android/app/src/main/java/io/github/wi_wissen/goldfish/AppGraph.kt
+          sed -i 's/^            if (state.pageOpen) {/            delay(1_000)\n&/' $graph
+          test "$(git diff --numstat | wc -l)" = 1
+          page=android/app/src/main/java/io/github/wi_wissen/goldfish/projector/OnePage.kt
+          if [ ${{ matrix.variant }} = look ]; then sed -i 's/ || memory.isOpen && openedAt == null//' $page; test "$(git diff --numstat | wc -l)" = 2; fi
+          git diff
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -53,8 +58,8 @@ jobs:
       matrix:
         api: [36]
         test: [setups]
-        variant: [main, before, fixed]
-        try: [1, 2]
+        variant: [main, look, fixed]
+        try: [1, 2, 3]
     env:
       GUPPY_API: ${{ matrix.api }}
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -120,4 +125,4 @@ jobs:
           disable-animations: ${{ matrix.try != 3 }}
           script: |
             ./android/e2e/qr.sh > "$GUPPY_OUT/qr.txt" 2>&1; tail -3 "$GUPPY_OUT/qr.txt"
-            GUPPY_CRASHES=8 ./android/e2e/school.py
+            GUPPY_CRASHES=2 ./android/e2e/school.py

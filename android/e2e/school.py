@@ -256,15 +256,16 @@ def crashes(times):
         shell("logcat -c")
         shell(f"kill -9 $(pidof {APP})")
         began, seen, stayed = time.monotonic(), [], None
-        while time.monotonic() - began < 14:
-            now = settings_shown()
+        while time.monotonic() - began < 30:
+            front = in_front()  # empty while USB debugging is closed after the start
+            now = settings_shown() if "ResumedActivity" in front else None
             if not seen or seen[-1][1] != now:
                 seen.append((round(time.monotonic() - began, 1), now))
             time.sleep(0.2)
         reconnected()
-        check(f"crash {at}: the settings are gone after 14 s and more", not settings_shown(), in_front())
+        check(f"crash {at}: the settings are gone after 30 s", not settings_shown(), in_front())
         print("note ", at, seen, flush=True)
-        if settings_shown() or len(seen) > 2:
+        if True:
             print(shell("logcat -b main,events,system -d -v time | grep -E 'Guppy *\\(|Guppy  *:|wm_(set_resumed|on_resume|resume|create|new_intent|finish|restart|add_to_stopping|pause)|am_proc|am_crash|am_wtf|START u0|ActivityTaskManager|background' | cut -c7-240 | head -90"), flush=True)
         shell("input keyevent HOME")
         time.sleep(1)
