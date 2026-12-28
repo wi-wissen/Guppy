@@ -240,6 +240,7 @@ class TopPanel(private val context: Context, private val graph: AppGraph, privat
                 }
             }
         }
+        owner.belongsTo(frame)
         frame.addView(view)
         // The keyboard of the app below stays where it is.
         val params = params(sides.sorted().joinToString(" ", "sheet "), LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, LayoutParams.FLAG_ALT_FOCUSABLE_IM)

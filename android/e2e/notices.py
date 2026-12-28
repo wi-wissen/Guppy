@@ -147,7 +147,8 @@ if API >= 33:
 post("hidden", GAME)
 time.sleep(4)
 check("the other app is not shown", not listed("hidden") and not card("hidden"), there())
-check("nor by Android", not at_android(GAME), shell("dumpsys notification --noredact | grep NotificationRecord"))
+if API >= 33:  # before, Android has it and nobody can see it
+    check("nor does Android have it", not at_android(GAME), shell("dumpsys notification --noredact | grep NotificationRecord"))
 post("hello")
 check("a card of the allowed one comes", until(lambda: card("hello"), 10), there())
 shot("notices-card-anywhere")

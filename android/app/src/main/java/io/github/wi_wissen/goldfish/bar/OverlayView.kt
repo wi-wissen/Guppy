@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish.bar
 
 import android.content.Context
+import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,6 +30,12 @@ class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner {
         registry.currentState = Lifecycle.State.RESUMED
     }
 
+    /** The outermost view of the window: Compose looks there. */
+    fun belongsTo(view: View) {
+        view.setViewTreeLifecycleOwner(this)
+        view.setViewTreeSavedStateRegistryOwner(this)
+    }
+
     fun end() {
         registry.currentState = Lifecycle.State.DESTROYED
     }
@@ -38,8 +45,7 @@ class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner {
 fun overlayView(context: Context, graph: AppGraph, content: @Composable () -> Unit): Pair<ComposeView, OverlayOwner> {
     val owner = OverlayOwner()
     val view = ComposeView(context).apply {
-        setViewTreeLifecycleOwner(owner)
-        setViewTreeSavedStateRegistryOwner(owner)
+        owner.belongsTo(this)
         setContent {
             val look by graph.look.current.collectAsState()
             GuppyTheme(look.isDark(), look.seed) { content() }
