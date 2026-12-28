@@ -11,7 +11,10 @@ const ADMIN = file("admin.json", { version: 1, password: "example-secret" });
 function watch(page: Page) {
   const seen = { requests: [] as string[], console: [] as string[] };
   page.on("request", (it) => seen.requests.push(it.url()));
-  page.on("console", (it) => seen.console.push(it.text()));
+  // Chrome itself (not Chromium) gives a hint about password fields outside of a form. A form would offer to store them.
+  page.on("console", (it) => {
+    if (!it.text().startsWith("[DOM] Password field")) seen.console.push(it.text());
+  });
   page.on("pageerror", (it) => seen.console.push(String(it)));
   return seen;
 }
