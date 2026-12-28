@@ -8,6 +8,8 @@ export type Channel = (typeof CHANNELS)[number];
 
 export interface Release {
   version: string;
+  /** Android's version code. */
+  code: number;
   /** File name in apk/. */
   file: string;
   size: number;
@@ -28,7 +30,7 @@ const MAX_APK = 200 * 1024 * 1024;
 
 function isRelease(value: unknown): value is Release {
   const it = value as Release | null;
-  return typeof it === "object" && it !== null && typeof it.version === "string" &&
+  return typeof it === "object" && it !== null && typeof it.version === "string" && Number.isInteger(it.code) && it.code > 0 &&
     typeof it.file === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*\.apk$/.test(it.file) &&
     Number.isInteger(it.size) && it.size > 0 && it.size <= MAX_APK &&
     typeof it.sha256 === "string" && /^[0-9a-f]{64}$/.test(it.sha256);
