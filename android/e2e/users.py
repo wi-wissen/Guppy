@@ -9,7 +9,7 @@ import re
 import tempfile
 import time
 
-from tablet import APP, adb, boot_count, check, end, root, say, school_key, set_up, shell, until
+from tablet import APP, Picture, adb, check, end, root, say, school_key, set_up, shell, until
 
 CHROME = "com.android.chrome"
 key = school_key(tempfile.mkdtemp())
