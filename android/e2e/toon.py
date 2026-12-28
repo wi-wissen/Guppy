@@ -29,39 +29,53 @@ def show(name):
 
 
 show("1-open")
+import math
 W, H = Picture().width, Picture().height
-if os.environ["TURN"] == "2":  # the example
-    shell("input tap 350 520")
-    time.sleep(15)
-    show("2-example")
-    shell(f"input tap {W // 2} {H // 2}")
-    time.sleep(3)
-    show("3-touched")
-    end()
 shell("input tap 2510 50")
 time.sleep(6)
-show("2-plus")
-found = [it for it in nodes() for word in it.words if re.search(r"(?i)^(create|ok|done|start|new project|blank|empty|project|1920|1080)", word)]
-print("FOUND", [sorted(it.words) for it in found], flush=True)
-if found:
-    best = next((it for it in found if any(word.lower().startswith(("create", "ok", "done")) for word in it.words)), found[0])
-    shell(f"input tap {best.x} {best.y}")
-    time.sleep(10)
-    show("3-created")
+shell("input tap 1390 1354")  # Create
+time.sleep(10)
+shell("input tap 755 1250")  # Skip
+time.sleep(4)
+show("2-canvas")
 
 
-def line(points, ms=900):
+def line(points, wait=2):
     """One stroke of a finger."""
     steps = [f"input motionevent DOWN {points[0][0]} {points[0][1]}"] + [f"input motionevent MOVE {x} {y}" for x, y in points[1:]] + [f"input motionevent UP {points[-1][0]} {points[-1][1]}"]
     shell("; ".join(steps))
+    time.sleep(wait)
 
 
-import math
-X, Y = W // 2, H // 2
-line([(int(X + 360 * math.cos(a / 24 * math.tau)), int(Y + 200 * math.sin(a / 24 * math.tau))) for a in range(25)])
-time.sleep(2)
-show("4-body")
-line([(X - 350, Y), (X - 560, Y - 170), (X - 500, Y), (X - 560, Y + 170), (X - 350, Y)])
-time.sleep(2)
-show("5-tail")
+X, Y = 1280, 800
+body = [(int(X + 420 * math.cos(a / 32 * math.tau)), int(Y + 230 * math.sin(a / 32 * math.tau))) for a in range(33)]
+if os.environ["TURN"] == "1":
+    shell("input tap 2510 150")
+    time.sleep(3)
+    show("3-colour")
+    shell("input tap 2510 150")
+    time.sleep(2)
+    shell("input tap 50 350")  # the brush once more
+    time.sleep(3)
+    show("4-brushes")
+    shell("input tap 1280 800")
+    time.sleep(2)
+    shell("input tap 50 650")
+    time.sleep(3)
+    show("5-tool-6")
+    line(body)
+    show("6-with-tool-6")
+else:
+    line(body)
+    show("3-body")
+    line([(2510, 150), (2300, 300), (1900, 500), (1500, 700), (X, Y)])
+    show("4-dropped")
+    line([(X - 420, Y), (X - 640, Y - 190), (X - 580, Y), (X - 640, Y + 190), (X - 420, Y)])
+    show("5-tail")
+    shell("input tap 2510 1550")
+    time.sleep(3)
+    show("6-timeline")
+    shell("input tap 453 50")
+    time.sleep(3)
+    show("7-actions")
 end()
