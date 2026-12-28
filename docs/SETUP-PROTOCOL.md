@@ -75,8 +75,8 @@ Android 11 to 16; no list for 17 was found), and `AppOpsService` lets the device
 version may refuse it. Then the app opens Android's page for the access to all files and does not finish without it,
 because the reset could not delete downloads and photos. A missing `PROJECT_MEDIA` leaves one picture a second.
 
-Without the accessibility service the tablet cannot show "Fernansicht aktiv", so it sends no picture at all, and
-`control` is missing in `features` of the classroom protocol. From Android 15 on the same service leads pupils away
+Without the accessibility service Guppy shows "Fernansicht aktiv" itself and sends no picture while Android hides that
+note ([LOCK-TASK.md](LOCK-TASK.md)); `control` is missing in `features` of the classroom protocol. From Android 15 on the same service leads pupils away
 from Android's settings, because there the device owner cannot suspend them; without it only the restrictions hold.
 Google Play Protect blocks apps that are not on Google's
 list ([PLAY-PROTECT.md](PLAY-PROTECT.md)).
