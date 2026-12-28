@@ -83,15 +83,15 @@ data class Look(
     val themedIcons: Boolean = false,
 ) {
     companion object {
-        /** First the person, then the school ([appearance], or [own]: its own picture), then the default. */
-        fun of(choice: Choice, appearance: Appearance?, own: Picture.School?): Look {
+        /** First the person, then the school ([appearance], [themedIcons], or [own]: its own picture), then the default. */
+        fun of(choice: Choice, appearance: Appearance?, own: Picture.School?, themedIcons: Boolean = false): Look {
             val color = choice.color ?: appearance?.accent?.let { LookColor.Seed(it.rgb) }
             return Look(
                 style = choice.account.style ?: appearance?.style ?: Style.LIGHT,
                 color = color,
                 picture = choice.wallpaper?.takeIf { it in Wallpapers.IDS }?.let(Picture::Collection) ?: ofSchool(appearance, own),
                 seed = (color as? LookColor.Seed)?.rgb,
-                themedIcons = choice.guppy.themedIcons,
+                themedIcons = choice.guppy.themedIcons ?: themedIcons,
             )
         }
 
