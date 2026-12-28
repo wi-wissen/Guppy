@@ -360,7 +360,7 @@ class ClassroomScreenTest {
         assertEquals(listOf("example.org/a"), settings.block)
     }
 
-    private val view = LargeViewState("r204-02", "02", ViewMode.CONTROL, app(0xFF3B78E7.toInt(), 1280, 800))
+    private val view = LargeViewState("r204-02", "02", ViewMode.CONTROL, Lessons.worksheet())
 
     @Test fun privateView() = shot("teacher-view-private") { LargeView(view.copy(secluded = true, frame = app(0xFF1B2B4B.toInt(), 1280, 800)), object : LargeViewActions {}) }
 

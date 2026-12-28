@@ -15,14 +15,16 @@ import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.HttpStatusException
 import io.github.wi_wissen.goldfish.apps.InstallException
 import io.github.wi_wissen.goldfish.apps.NetworkGate
-import io.github.wi_wissen.goldfish.apps.NoSpaceException
 import io.github.wi_wissen.goldfish.apps.NetworkWait.Companion.awaitSteady
+import io.github.wi_wissen.goldfish.apps.NoSpaceException
 import io.github.wi_wissen.goldfish.apps.PackageFacts
 import io.github.wi_wissen.goldfish.apps.Packages
 import io.github.wi_wissen.goldfish.apps.SchoolDownloads
 import io.github.wi_wissen.goldfish.apps.SchoolNetwork
 import io.github.wi_wissen.goldfish.apps.SigningBlock
 import io.github.wi_wissen.goldfish.apps.StandardApps
+import io.github.wi_wissen.goldfish.apps.forgetOldRemains
+import io.github.wi_wissen.goldfish.apps.requireSpace
 import io.github.wi_wissen.goldfish.config.AndroidApp
 import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.AppSource
@@ -39,6 +41,7 @@ import io.github.wi_wissen.goldfish.store.DeviceSettings
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -48,7 +51,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -97,6 +99,7 @@ class UpdaterTest {
         /** So many requests from now on find no network. */
         var broken = 0
         var asked = 0
+        var tooLarge: String? = null
         private fun connect() {
             asked++
             if (broken > 0) {
@@ -110,6 +113,7 @@ class UpdaterTest {
         }
         override suspend fun file(url: String, target: File, etag: String?): String? {
             connect()
+            if (url == tooLarge) throw NoSpaceException()
             val content = files[url] ?: throw HttpStatusException(404)
             if (etag == "mark $content") return null
             loaded += url
@@ -125,11 +129,11 @@ class UpdaterTest {
     private val web = FakeDownloads()
     private val url = "https://example.org/app.apk"
 
-    private fun updater(android: String, downloads: Downloads = web): AppUpdater {
+    private fun updater(android: String): AppUpdater {
         val config = ConfigStore(folder.root.resolve("config"), testBox())
         config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to """{"version": 1, "apps": [$android]}""")
         return AppUpdater(
-            packages, downloads, {}, folder.root.resolve("apk"), config::settings, "own", 5, "https://example.org/guppy",
+            packages, web, {}, folder.root.resolve("apk"), config::settings, "own", 5, "https://example.org/guppy",
             FDroid(web, listOf("arm64-v8a")), Random(1), onInstalled = { told++ }, abis = listOf("arm64-v8a"),
         )
     }
@@ -550,43 +554,6 @@ class UpdaterTest {
     }
 
     @Test
-    fun `a file that does not fit is not loaded at all, and not tried again`() = runTest {
-        var asked = 0
-        server.createContext("/large.apk") { request ->
-            asked++
-            request.sendResponseHeaders(200, 1000)
-            try {
-                request.responseBody.write(ByteArray(1000))
-            } catch (_: IOException) {
-                // the tablet has hung up
-            }
-            request.close()
-        }
-        server.start()
-        val address = "http://127.0.0.1:${server.address.port}/large.apk"
-        val target = File.createTempFile("large", ".apk").apply { delete() }
-        val spare = 256L * 1024 * 1024
-        try {
-            HttpDownloads(tlsOnly = false, free = { spare + 1999 }).file(address, target, null)
-            fail("there is no space for it")
-        } catch (_: NoSpaceException) {
-            assertTrue("nothing was written", !target.exists())
-        }
-        HttpDownloads(tlsOnly = false, free = { spare + 2000 }).file(address, target, null)
-        assertEquals(1000, target.length())
-        target.delete()
-        assertEquals(2, asked)
-
-        val full = object : Downloads by web {
-            override suspend fun file(url: String, target: File, etag: String?): String? = throw NoSpaceException()
-        }
-        val updater = updater(listed, downloads = full)
-        updater.run()
-        assertEquals(AppResult.NO_SPACE, updater.result())
-        assertTrue("other apps are not held up", !updater.status.value.running)
-    }
-
-    @Test
     fun `finds the build for this processor on f-droid`() = runTest {
         val listing = """{"packageName": "org.a", "suggestedVersionCode": 23, "packages": [
             {"versionName": "2", "versionCode": 23}, {"versionName": "2", "versionCode": 22},
@@ -756,5 +723,95 @@ class UpdaterTest {
         app = app.copy(source = AppSource.GitHubRelease("school/app", "app.apk"), signer = null)
         assertEquals("never without the signer", AppResult.WRONG_SIGNER, result())
         assertTrue(asked.isEmpty())
+    }
+
+    @Test
+    fun `a large file goes on where it broke off`() = runTest {
+        val content = Random(3).nextBytes(500_000)
+        var mark = "\"one\""
+        var gives = 200_000 // so many bytes, then the line is dead
+        var knowsRanges = true
+        val asked = mutableListOf<String?>()
+        server.createContext("/large.apk") { request ->
+            val range = request.requestHeaders.getFirst("Range").also(asked::add)?.takeIf { knowsRanges }
+            val from = range?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
+            request.responseHeaders.add("ETag", mark)
+            if (range != null) request.responseHeaders.add("Content-Range", "bytes $from-${content.size - 1}/${content.size}")
+            request.sendResponseHeaders(if (range == null) 200 else 206, (content.size - from).toLong())
+            runCatching {
+                request.responseBody.write(content, from, minOf(gives, content.size - from))
+                request.responseBody.flush()
+            }
+            request.close()
+        }
+        server.start()
+        val address = "http://127.0.0.1:${server.address.port}/large.apk"
+        val target = folder.root.resolve("large/app.apk")
+        // Each time another one, as after a restart.
+        suspend fun load() = runCatching { HttpDownloads(tlsOnly = false, resumeFrom = 1000).file(address, target, null) }.getOrNull()
+        fun part() = folder.root.resolve("large/app.apk.part").length().toInt()
+
+        assertNull(load())
+        val first = part()
+        assertTrue("$first", first in 1..200_000)
+        assertFalse("never a half file under the right name", target.exists())
+        gives = content.size
+        assertEquals(mark, load())
+        assertEquals(listOf(null, "bytes=$first-"), asked)
+        assertTrue(target.readBytes().contentEquals(content))
+        assertEquals("nothing is left over", listOf("app.apk"), folder.root.resolve("large").list()!!.toList())
+
+        for (change in listOf({ mark = "\"two\"" }, { knowsRanges = false })) {
+            target.delete()
+            gives = 200_000
+            assertNull(load())
+            assertTrue(part() > 0)
+            change()
+            content.reverse()
+            gives = content.size
+            assertEquals("another file, or a server that cannot do it: from the beginning", mark, load())
+            assertTrue(target.readBytes().contentEquals(content))
+        }
+
+        folder.root.resolve("large/app.apk.part").writeText("x")
+        folder.root.resolve("large").forgetOldRemains(60_000)
+        assertEquals(1, part())
+        folder.root.resolve("large/app.apk.part").setLastModified(System.currentTimeMillis() - 120_000)
+        folder.root.resolve("large").forgetOldRemains(60_000)
+        assertEquals(0, part())
+    }
+
+    @Test
+    fun `an app for which there is no room harms no other`() = runTest {
+        val file = folder.root.resolve("x.apk")
+        file.requireSpace(1000)
+        assertTrue(runCatching { file.requireSpace(file.parentFile!!.usableSpace / 2) }.exceptionOrNull() is NoSpaceException)
+        web.files["https://example.org/other.apk"] = "org.example.other 1 $SIGNER"
+        web.tooLarge = url
+        val updater = updater("""$listed, {"package": "org.example.other", "source": "https://example.org/other.apk", "signer": "$SIGNER"}""")
+        updater.run()
+        assertEquals(AppResult.NO_SPACE, updater.result())
+        assertEquals(AppResult.UPDATED, updater.result("org.example.other"))
+    }
+
+    @Test
+    fun `large apps have an updater of their own`() = runTest {
+        val config = ConfigStore(folder.root.resolve("config"), testBox())
+        config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to """{"version": 1, "apps": [$listed, {"package": "org.example.other", "source": "https://example.org/other.apk", "signer": "$SIGNER"}]}""")
+        web.files[url] = "org.example.app 1 $SIGNER"
+        web.files["https://example.org/other.apk"] = "org.example.other 1 $SIGNER"
+        val atRest = MutableStateFlow(false)
+        val large = AppUpdater(
+            packages, web, {}, folder.root.resolve("apk-large"), config::settings, "own", 0, "", FDroid(web, listOf("arm64-v8a")), Random(1),
+            abis = listOf("arm64-v8a"), mine = { it.packageName == "org.example.app" }, updatesItself = false, mayInstall = { atRest.first { it } },
+        )
+        val search = launch { large.run() }
+        testScheduler.runCurrent()
+        assertEquals("loaded, but not installed in the middle of a reset", AppResult.LOADING, large.result())
+        assertTrue(packages.installs.isEmpty())
+        atRest.value = true
+        search.join()
+        assertEquals(mapOf("org.example.app" to AppResult.UPDATED), large.status.value.results)
+        assertEquals(listOf("org.example.app 1"), packages.installs)
     }
 }

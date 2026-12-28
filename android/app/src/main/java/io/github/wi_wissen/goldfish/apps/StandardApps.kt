@@ -44,6 +44,8 @@ class StandardAppFacts(
     val twins: Set<String> = emptySet(),
     val source: AppSource = AppSource.FDroid,
     val settings: Map<String, Any> = emptyMap(),
+    /** Hundreds of megabytes: it comes after all others, and nothing waits for it. */
+    val large: Boolean = false,
 ) {
     val entry: AndroidApp get() = AndroidApp(packageName, source, signer, settings)
 }
@@ -137,13 +139,14 @@ object StandardApps {
         // It cannot replace itself with the small one: nobody but Guppy installs apps on the tablet.
         StandardApp.MUSIC_STUDIO to StandardAppFacts(
             "dev.daijro.honeydew", "984dcba46c91497e007b46877d6eb266aea582dedfefb4d8fe53105648cb97c6", allow(listOf(RECORD_AUDIO)),
-            source = AppSource.GitHubRelease("daijro/honeydew", "honeydew-android-{version}-arm.apk"),
+            source = AppSource.GitHubRelease("daijro/honeydew", "honeydew-android-{version}-arm.apk"), large = true,
         ),
     )
 
     val all: Collection<StandardAppFacts> = facts.values
     fun of(app: StandardApp): StandardAppFacts = facts.getValue(app)
     val packages: Set<String> = all.mapTo(LinkedHashSet()) { it.packageName }
+    val large: Set<String> = all.filter { it.large }.mapTo(HashSet()) { it.packageName }
 
     /** Those that belong on the tablet. Also if the school lists one of them itself: it works the same way. */
     fun chosen(android: AndroidConfig): List<StandardAppFacts> = android.apps.mapTo(HashSet()) { it.packageName }.let { names -> all.filter { it.packageName in names } }

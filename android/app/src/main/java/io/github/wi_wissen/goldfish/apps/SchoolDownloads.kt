@@ -62,7 +62,7 @@ class SchoolDownloads(
         val mark = cached(url, etag) { sent ->
             if (sent.status == 304) return@cached Mark(null)
             target.parentFile?.mkdirs()
-            HttpDownloads.expectSpace(sent.length, target)
+            target.requireSpace(sent.length)
             val written = sent.content.copyAtMost(target)
             if (sent.length >= 0 && sent.length != written) throw IOException("file incomplete")
             Mark(sent.etag)

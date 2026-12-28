@@ -5,6 +5,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -13,16 +14,14 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.coroutineContext
 
-/** Not a fault of the network: loading it again does not help. */
-class NoSpaceException : Exception("not enough space")
-
 /** What the updater needs from the web, replaceable in tests. */
 interface Downloads {
     /** A small text file. Throws [IOException]. */
     suspend fun text(url: String): String
 
     /**
-     * Loads [url] into [target]. [etag] is the mark of the version already installed; null as
+     * Loads [url] into [target]. Throws [NoSpaceException] before it loads what would not fit.
+     * [etag] is the mark of the version already installed; null as
      * result means that nothing changed. Otherwise the new mark, empty if the server sends none.
      */
     suspend fun file(url: String, target: File, etag: String?): String?
@@ -41,7 +40,8 @@ class HttpDownloads(
     private val connectMs: Int = 15_000,
     private val readMs: Int = 30_000,
     private val tlsOnly: Boolean = true,
-    private val free: (File) -> Long = File::getUsableSpace,
+    /** From this size on a file that broke off is not loaded again from the beginning, also after a restart. */
+    private val resumeFrom: Long = 32L * 1024 * 1024,
 ) : Downloads {
     override suspend fun text(url: String): String = withContext(Dispatchers.IO) {
         open(url) { connection ->
@@ -53,17 +53,48 @@ class HttpDownloads(
     }
 
     override suspend fun file(url: String, target: File, etag: String?): String? = withContext(Dispatchers.IO) {
+        Remains(target).let { remains -> remains.of(url)?.let { mark -> goOn(url, target, remains, mark)?.let { return@withContext it } } }
         open(url, { if (!etag.isNullOrEmpty()) setRequestProperty("If-None-Match", etag) }) { connection ->
             if (connection.responseCode == HttpURLConnection.HTTP_NOT_MODIFIED) return@open null
             connection.expect(HttpURLConnection.HTTP_OK)
             val announced = connection.contentLengthLong
             if (announced > MAX_FILE) throw IOException("file too large")
             target.parentFile?.mkdirs()
-            expectSpace(announced, target, free)
+            target.requireSpace(announced)
             val context = coroutineContext
-            val written = connection.inputStream.use { it.copyAtMost(target) { context.ensureActive() } }
-            if (announced >= 0 && written != announced) throw IOException("file incomplete")
-            connection.getHeaderField("ETag").orEmpty()
+            val mark = connection.getHeaderField("ETag").orEmpty()
+            // A weak mark does not promise the same bytes.
+            if (announced >= resumeFrom && mark.startsWith('"')) {
+                val remains = Remains(target).apply { begin(url, mark) }
+                connection.inputStream.use { it.copyAtMost(remains.part) { context.ensureActive() } }
+                remains.finish(announced)
+            } else {
+                val written = connection.inputStream.use { it.copyAtMost(target) { context.ensureActive() } }
+                if (announced >= 0 && written != announced) throw IOException("file incomplete")
+            }
+            mark
+        }
+    }
+
+    /** Loads what is missing. Null: the file is another one by now, or the server cannot do that. */
+    private suspend fun goOn(url: String, target: File, remains: Remains, mark: String): String? {
+        val there = remains.part.length()
+        val context = coroutineContext
+        // The mark of the answer decides, because not every server knows "If-Range".
+        return open(url, { setRequestProperty("Range", "bytes=$there-"); setRequestProperty("If-Range", mark) }) { connection ->
+            val range = CONTENT_RANGE.matchEntire(connection.getHeaderField("Content-Range").orEmpty())
+            val total = range?.groupValues?.get(2)?.toLong() ?: 0
+            if (connection.responseCode != HttpURLConnection.HTTP_PARTIAL || connection.getHeaderField("ETag") != mark ||
+                range?.groupValues?.get(1)?.toLong() != there || total > MAX_FILE
+            ) {
+                if (connection.responseCode >= 500 || connection.responseCode == 429) throw HttpStatusException(connection.responseCode) // later
+                remains.forget()
+                return@open null
+            }
+            target.requireSpace(total, there)
+            connection.inputStream.use { it.copyAtMost(remains.part, append = true) { context.ensureActive() } }
+            remains.finish(total)
+            mark
         }
     }
 
@@ -121,15 +152,6 @@ class HttpDownloads(
     internal companion object {
         const val MAX_TEXT = 4 * 1024 * 1024
         const val MAX_FILE = 1024L * 1024 * 1024
-
-        /** Left for Android and the person at the tablet, who also saves something. */
-        private const val SPARE = 256L * 1024 * 1024
-
-        /** An app lies there twice while it is being installed. Loading 800 MB to find that out at the end helps nobody. */
-        fun expectSpace(announced: Long, target: File, free: (File) -> Long = File::getUsableSpace) {
-            if (announced > 0 && free(target.absoluteFile.parentFile!!) < 2 * announced + SPARE) throw NoSpaceException()
-        }
-
         private val REDIRECTS = setOf(301, 302, 303, 307, 308)
         private val CONTENT_RANGE = Regex("bytes (\\d{1,18})-\\d+/(\\d{1,18})")
 
@@ -143,9 +165,9 @@ class HttpDownloads(
 }
 
 /** Returns the number of bytes. [goOn] throws to stop. */
-internal inline fun InputStream.copyAtMost(target: File, limit: Long = HttpDownloads.MAX_FILE, goOn: () -> Unit = {}): Long {
-    var written = 0L
-    target.outputStream().use { output ->
+internal inline fun InputStream.copyAtMost(target: File, limit: Long = HttpDownloads.MAX_FILE, append: Boolean = false, goOn: () -> Unit = {}): Long {
+    var written = if (append) target.length() else 0L
+    FileOutputStream(target, append).use { output ->
         val buffer = ByteArray(128 * 1024)
         while (true) {
             goOn()
@@ -169,5 +191,57 @@ internal fun InputStream.readAtMost(count: Int): ByteArray {
     }
     return result.toByteArray()
 }
+
+/** The beginning of [target] that has arrived so far, and whose it is. */
+private class Remains(private val target: File) {
+    val part = File(target.path + PART)
+    private val note = File(target.path + NOTE)
+
+    /** The mark of the file at [url] if a part of it is here. The address may hold a secret, so only its hash is kept. */
+    fun of(url: String): String? {
+        val lines = if (part.length() > 0 && note.isFile) note.readLines() else return null
+        return lines.getOrNull(1)?.takeIf { lines[0] == AndroidPackages.sha256(url.toByteArray()) }
+    }
+
+    fun begin(url: String, mark: String) {
+        part.delete()
+        note.writeText(AndroidPackages.sha256(url.toByteArray()) + "\n" + mark)
+    }
+
+    fun finish(size: Long) {
+        if (part.length() < size) throw IOException("file incomplete") // stays for the next time
+        if (part.length() > size || !part.renameTo(target)) {
+            forget()
+            throw IOException("file damaged")
+        }
+        note.delete()
+    }
+
+    fun forget() {
+        part.delete()
+        note.delete()
+    }
+
+    companion object {
+        const val PART = ".part"
+        const val NOTE = ".note"
+    }
+}
+
+/** Beginnings of files nobody has gone on with for [ageMs]. */
+internal fun File.forgetOldRemains(ageMs: Long) {
+    val old = System.currentTimeMillis() - ageMs
+    listFiles { file -> (file.name.endsWith(Remains.PART) || file.name.endsWith(Remains.NOTE)) && file.lastModified() < old }?.forEach(File::delete)
+}
+
+/** The file itself and the app that Android makes of it, both at the same time. [there]: so much of it is here already. */
+internal fun File.requireSpace(size: Long, there: Long = 0) {
+    if (size > 0 && (parentFile ?: this).usableSpace < size * 2 - there + SPARE_BYTES) throw NoSpaceException()
+}
+
+/** Android needs some room of its own, for example to prepare an app. */
+private const val SPARE_BYTES = 200L * 1024 * 1024
+
+class NoSpaceException : IOException("no space")
 
 class HttpStatusException(val status: Int) : IOException("HTTP $status")

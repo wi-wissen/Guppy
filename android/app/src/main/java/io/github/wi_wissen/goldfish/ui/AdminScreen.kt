@@ -485,6 +485,7 @@ private fun AppResult.text(): Int = when (this) {
     AppResult.WRONG_SIGNER -> R.string.app_wrong_signer
     AppResult.WRONG_PACKAGE -> R.string.app_wrong_package
     AppResult.NO_EXTRA_FILES -> R.string.app_no_extra_files
+    AppResult.NO_SPACE -> R.string.app_no_space
     AppResult.WRONG_PROCESSOR -> R.string.app_wrong_processor
     AppResult.DAMAGED -> R.string.app_damaged
     AppResult.OLDER -> R.string.app_older
@@ -492,7 +493,6 @@ private fun AppResult.text(): Int = when (this) {
     AppResult.NO_CONNECTION -> R.string.app_no_connection
     AppResult.REFUSED -> R.string.app_refused
     AppResult.NO_SERVER -> R.string.app_no_server
-    AppResult.NO_SPACE -> R.string.app_no_space
 }
 
 @Composable
