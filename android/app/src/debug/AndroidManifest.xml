@@ -37,5 +37,6 @@
             android:name=".E2eAppsReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <service android:name=".TrialObbService" android:process=":extras" android:exported="false" />
     </application>
 </manifest>

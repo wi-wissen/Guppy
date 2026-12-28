@@ -158,6 +158,15 @@ class E2eReceiver : BroadcastReceiver() {
                 val file = File(folder, "main.1.test.obb")
                 "may=$may folder=$made " + runCatching { file.writeBytes(ByteArray(5_000_000) { 7 }); "written ${file.length()}" }.getOrElse { it.toString() }
             }
+            "obb_apart" -> {
+                val policy = graph.context.getSystemService(android.app.admin.DevicePolicyManager::class.java)
+                val admin = android.content.ComponentName(graph.context, io.github.wi_wissen.goldfish.admin.AdminReceiver::class.java)
+                policy.clearUserRestriction(admin, android.os.UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES)
+                delay(1_000)
+                graph.context.startService(Intent(graph.context, TrialObbService::class.java).putExtra("package", intent.getStringExtra("package")))
+                delay(3_000)
+                if (!intent.hasExtra("open")) policy.addUserRestriction(admin, android.os.UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES)
+            }
             "unknown_sources" -> { // the page a person would need after a QR code
                 graph.context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + graph.context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
