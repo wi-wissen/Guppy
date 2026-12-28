@@ -58,7 +58,7 @@ class StandardAppRules(
         }
         val twins = present.flatMapTo(HashSet()) { it.twins } - rules.named
         show(state.hiddenTwins - twins)
-        hide(twins.filter { it !in state.hiddenTwins && isInstalled(it) && isPartOfAndroid(it) }, empty = rules.pupil, covered)
+        hide(twins.filter { it !in state.hiddenTwins && isInstalled(it) && isPartOfAndroid(it) && control.mayHide(it) }, empty = rules.pupil, covered)
     }
 
     /** Before the app gives the tablet back. */

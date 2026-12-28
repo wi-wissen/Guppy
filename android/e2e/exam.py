@@ -199,7 +199,6 @@ check("the file dialog once more", files_open(20), front())
 say("An exam with one app")
 kiosk(EXAM)
 check("the kiosk is on", state().get("lock_task") == 1, state())
-shell(f"am start -n {EXAM}/.Main")
 check("a file dialog from before is gone", not files_open(), front())
 check("the file app is stopped, without a gap", stopped() and state().get("files_gap") is False, state())
 # Also where it does not answer yet: Android switches its pages on some time after a start. Before Android 15 there is none,
