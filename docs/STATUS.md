@@ -217,3 +217,5 @@ Known problems:
   Not seen again in 126 openings after a restart, cause not proven. Found on the way and repaired (#198): after the clock was set back Guppy did
   not see such a page at all (Android 15 and newer, without the accessibility service). The test now prints how long a page stood.
 - 2026-12-28: LocalSend is named by the accessibility service ([LOCALSEND.md](LOCALSEND.md)). In the emulator its cover stands about 10 s.
+- 2026-12-28: the proof of concept is closed. Last full run 52392215084 on main: 49 of 50 jobs green. The red one, "bar" on Android 16, looked for the
+  marks 1.2 s after a tap; it waits now, and was green five times each on Android 11 and 16 (#200).
