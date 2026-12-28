@@ -1,6 +1,7 @@
 <script lang="ts">
 import { defineComponent, markRaw } from "vue";
 import AppIcon from "../components/AppIcon.vue";
+import ConceptNote from "../components/ConceptNote.vue";
 import AdviceBox from "../components/install/AdviceBox.vue";
 import DeviceCard from "../components/install/DeviceCard.vue";
 import FilesCard, { type LoadedRow } from "../components/install/FilesCard.vue";
@@ -52,7 +53,7 @@ interface Loaded {
 
 export default defineComponent({
   name: "InstallPage",
-  components: { AdviceBox, AppIcon, BasicsForm, DeviceCard, FilesCard, InventoryCard, QrPanel, RightsPanel, SiteFooter, SiteHeader, StationPanel, StepList, TickBox, TopicList },
+  components: { AdviceBox, AppIcon, BasicsForm, ConceptNote, DeviceCard, FilesCard, InventoryCard, QrPanel, RightsPanel, SiteFooter, SiteHeader, StationPanel, StepList, TickBox, TopicList },
   data: () => ({
     scenarios: SCENARIOS,
     demo: new URLSearchParams(location.search).has("demo"),
@@ -614,6 +615,7 @@ export default defineComponent({
       <div class="wrap-page pt-4 pb-10">
         <h1 class="mb-2 text-4xl font-extrabold sm:text-5xl">{{ $t.install.title }}</h1>
         <p class="flex max-w-3xl items-start gap-2 text-lg text-mist"><AppIcon name="lock" class="mt-0.5" />{{ $t.install.lead }}</p>
+        <ConceptNote class="mt-3" />
       </div>
     </div>
 

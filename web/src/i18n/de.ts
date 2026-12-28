@@ -11,6 +11,7 @@ const de: Texts = {
     docs: "Dokumentation",
     docsShort: "Hilfe",
     demo: "Demo ausprobieren",
+    concept: "läuft in Emulatoren mit Android 11 und 16, noch nie auf einem echten Tablet und noch ohne eigenen Signaturschlüssel. Nicht für den produktiven Einsatz.",
     source: "Quelltext auf GitHub",
     license: "Freie Software unter der GPL 3.0 oder neuer",
     privacy: "Diese Seite lädt nichts von anderen Servern und zählt keine Besuche.",
@@ -19,7 +20,6 @@ const de: Texts = {
   home: {
     title: ["Das Tablet,", "das ", "vergisst", "."],
     lead: "Guppy macht aus Android-Tablets gemeinsame Geräte einer Schule. Nach jedem Neustart ist das Tablet wieder aufgeräumt.",
-    preview: "Vorschau: bisher nur mit simulierten Tablets getestet, noch nicht mit echten.",
     highlights: [
       ["restart_alt", "Immer aufgeräumt", "Ein Neustart entfernt Downloads, Fotos, Browserverlauf und App-Daten."],
       ["dns", "Läuft allein", "Regeln, Apps und WLAN liegen auf dem Tablet. Es braucht keinen Server und kein Konto."],
@@ -44,8 +44,6 @@ const de: Texts = {
     guideAll: "Alle Anleitungen",
     familyTitle: "Gehört zu Goldfish OS",
     familyText: "Goldfish OS macht dasselbe für die Computer einer Schule. Beide nutzen dieselben Konfigurationsdateien und denselben Schulschlüssel. Guppy entsteht so, dass Laptops und Tablets in einem Klassenraum zusammenarbeiten.",
-    untriedTitle: "Gebaut, noch nicht am echten Tablet erprobt",
-    untried: ["Klassenraum: Tablets sehen, steuern und sperren", "Den Bildschirm der Lehrkraft zeigen", "Meine Dateien: Netzlaufwerke und Schul-Cloud", "Schulserver: Anmeldung und Einstellungen", "Einrichten per QR-Code"],
     needsTitle: "Was gebraucht wird",
     needs: ["Tablets ab Android 11", "Ein Computer mit Chrome oder Edge oder ein Android-Gerät mit Chrome", "Ein USB-Kabel, das Daten überträgt"],
   },
@@ -250,6 +248,7 @@ const de: Texts = {
       camera: ["Kamera", "Fotos und Videos"], gallery: ["Galerie", "Bilder ansehen und zuschneiden"], calculator: ["Rechner", "Für schnelle Rechnungen"],
       clock: ["Uhr", "Wecker, Timer und Stoppuhr"], calendar: ["Kalender", "Termine auf dem Tablet"], music: ["Musik", "Musik und Tondateien abspielen"],
       localsend: ["LocalSend", "Dateien an Geräte in der Nähe senden"],
+      animation: ["ToonCraft", "Trickfilme Bild für Bild zeichnen"], "music-studio": ["Honeydew", "Eigene Musik machen, 800 MB"],
     },
     whole: "Die geladene Datei bringt eine eigene Liste mit. Die Standard-Apps fehlen dadurch.",
     useStandard: "Standard-Apps dazunehmen",

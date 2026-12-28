@@ -24,6 +24,19 @@ that is not installed yet is compared with the signature block on f-droid.org (`
 waits. The source `server` is an app the school has uploaded to its server: an APK or a ZIP file with the parts of one app (`.apks`,
 `.xapk`, `.apkm`), always served as `PACKAGE.apk`. The tablet looks into the file, not at its name.
 
+A file from 32 MB on that broke off goes on where it stopped, also after a restart, if the server knows ranges and still has the
+same file (strong `ETag`); by way of a cache it begins anew. Before a file is loaded, twice its size plus 200 MB must be free,
+otherwise the app is left out (`AppResult.NO_SPACE`). Apps of the standard list marked `large` (none yet) have an updater of
+their own (`AppGraph.largeUpdater`): it begins when the others are done, a reset does not wait while it loads, and it installs
+only when no reset runs. At a start it loads only a missing app and only in a network that costs nothing; new versions come at
+night or when an admin looks for updates.
+
+An app of the standard list may also come from a release at GitHub whose file names carry the version
+(`AppSource.GitHubRelease`, only inside Guppy, no app uses it yet). `apps.GitHubReleases` asks where the page `releases/latest`
+leads to, always GitHub itself and not a cache, and without GitHub's API. The file then comes by way of the caches like any
+other. Such an app needs the signer in Guppy's list. A tag that is no plain version, a nightly and another host count as "not
+found".
+
 `apps.AppArchive` reads such a file and trusts nothing in it: names are never used as paths, sizes are counted while reading, all
 parts must be of the same app, version and signer. It chooses base and parts for this tablet; Android checks them again when it
 installs them. `apps.HandInstall` does the same for a file an admin has chosen in "Geräte-Einrichtung", and the reset keeps that app

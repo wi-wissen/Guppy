@@ -1,6 +1,7 @@
 <script lang="ts">
 import { defineAsyncComponent, defineComponent, type PropType } from "vue";
 import AppIcon from "../components/AppIcon.vue";
+import ConceptNote from "../components/ConceptNote.vue";
 import FileReference from "../components/docs/FileReference.vue";
 import RichText from "../components/docs/RichText.vue";
 import SiteFooter from "../components/SiteFooter.vue";
@@ -11,7 +12,7 @@ import { pictures } from "../docs/pictures";
 /** A page of the documentation, or their list. */
 export default defineComponent({
   name: "DocsPage",
-  components: { AppIcon, FileReference, RichText, SiteFooter, SiteHeader, TopicEditor: defineAsyncComponent(() => import("../components/docs/TopicEditor.vue")) },
+  components: { AppIcon, ConceptNote, FileReference, RichText, SiteFooter, SiteHeader, TopicEditor: defineAsyncComponent(() => import("../components/docs/TopicEditor.vue")) },
   props: {
     docs: { type: Object as PropType<Docs>, required: true },
     /** "" is the list of all pages. */
@@ -50,6 +51,7 @@ export default defineComponent({
       <div class="wrap-page pt-4 pb-10">
         <h1 class="mb-2 text-4xl font-extrabold sm:text-5xl">{{ page?.title ?? docs.title }}</h1>
         <p class="max-w-3xl text-lg text-mist">{{ page?.lead ?? docs.lead }}</p>
+        <ConceptNote v-if="!page" class="mt-4" />
       </div>
     </div>
 
