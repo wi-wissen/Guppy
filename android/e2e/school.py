@@ -245,6 +245,33 @@ def projector(service):
     check(f"{kind}: nobody opens it now", hook("E2eReceiver", "projector") == "READY false")
 
 
+def crashes(times):
+    shell(f"settings put secure enabled_accessibility_services {SERVICE}; settings put secure accessibility_enabled 1")
+    time.sleep(5)
+    for at in range(times):
+        shell("input keyevent HOME")
+        time.sleep(2)
+        if sign_in(teacher) != "ok" or not opens(f"crash {at}"):
+            continue
+        shell("logcat -c")
+        shell(f"kill -9 $(pidof {APP})")
+        began, seen, stayed = time.monotonic(), [], None
+        while time.monotonic() - began < 14:
+            now = settings_shown()
+            if not seen or seen[-1][1] != now:
+                seen.append((round(time.monotonic() - began, 1), now))
+            time.sleep(0.2)
+        reconnected()
+        check(f"crash {at}: the settings are gone after 14 s and more", not settings_shown(), in_front())
+        print("note ", at, seen, flush=True)
+        if settings_shown() or len(seen) > 2:
+            print(shell("logcat -b main,events,system -d -v time | grep -E 'Guppy *\\(|Guppy  *:|wm_(set_resumed|on_resume|resume|create|new_intent|finish|restart|add_to_stopping|pause)|am_proc|am_crash|am_wtf|START u0|ActivityTaskManager|background' | cut -c7-240 | head -90"), flush=True)
+        shell("input keyevent HOME")
+        time.sleep(1)
+        hook("E2eReceiver", "sign_out")
+        emptied()
+
+
 def projector_restart():
     check("a teacher signs in once more", sign_in(teacher) == "ok")
     opens("before a restart")
@@ -325,6 +352,8 @@ def tests():
         check("signs out", answer == "ok" and not server("state").get("teacher_until"), answer)
         check("and the tablet is emptied", emptied(), hook("E2eReceiver", "state"))
 
+    if os.environ.get("GUPPY_CRASHES"):
+        return crashes(int(os.environ["GUPPY_CRASHES"]))
     old = int(shell("getprop ro.build.version.sdk")) < 35
     print("\n== The page for the choice of a projector", flush=True)
     check("nobody signed in: Guppy does not open it", hook("E2eReceiver", "projector") == "READY false")
