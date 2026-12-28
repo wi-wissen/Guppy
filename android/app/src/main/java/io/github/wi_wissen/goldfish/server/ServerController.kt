@@ -255,7 +255,7 @@ class ServerController(private val context: Context, private val graph: AppGraph
 }
 
 /** What the setup says about a tablet stays until the server's android.json says something about it. */
-private val OWN_RULES_KEYS = listOf("factory_reset_accounts", "home", "app_sets")
+private val OWN_RULES_KEYS = listOf("factory_reset_accounts", "home", "app_sets", "themed_icons")
 
 /**
  * The server decides about the apps, the kiosk and everything else its android.json mentions. What it does not
