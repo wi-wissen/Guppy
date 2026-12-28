@@ -179,10 +179,12 @@ const docs: Docs = {
     },
     apps: {
       title: "Apps",
-      lead: "Zehn freie Apps sind auf jedem Tablet, egal von welchem Hersteller. Weitere kommen dazu.",
+      lead: "Zwölf freie Apps sind auf jedem Tablet, egal von welchem Hersteller. Weitere kommen dazu.",
       blocks: [
         { h: "Die Standard-Apps" },
-        { p: "Browser, PDF, Notizen, Kamera, Galerie, Rechner, Uhr, Kalender, Musik und LocalSend. Sie sind kostenlos, brauchen kein Konto und fragen nicht nach Rechten. Die gleiche App des Herstellers bleibt daneben stehen. Nur andere Browser sind auf Schülergeräten ausgeblendet, damit niemand am Webfilter vorbeikommt. Ein Browser, den die Schule nennt, ist da." },
+        { p: "Browser, PDF, Notizen, Kamera, Galerie, Rechner, Uhr, Kalender, Musik, LocalSend, ToonCraft für Trickfilme und Honeydew als Musikstudio. Sie sind kostenlos, brauchen kein Konto und fragen nicht nach Rechten. Die gleiche App des Herstellers bleibt daneben stehen. Nur andere Browser sind auf Schülergeräten ausgeblendet, damit niemand am Webfilter vorbeikommt. Ein Browser, den die Schule nennt, ist da." },
+        { p: "ToonCraft hat einen eigenen Laden für Erweiterungen, der sich nicht abschalten lässt. Was jemand dort lädt, ist nach dem Zurücksetzen weg." },
+        { note: "Honeydew ist mit seinen Klängen etwa 800 MB groß. Es wird zuletzt geladen und bei jeder neuen Version noch einmal. Für viele Tablets hilft der [Schulserver](server). Wer es nicht braucht, nimmt es unten aus der Liste." },
         { h: "Weitere Apps" },
         { steps: [
           "Unten bei „Freie Apps suchen“ eintippen, wie die App heißt oder was sie kann.",
@@ -195,7 +197,7 @@ const docs: Docs = {
         { editor: "apps" },
         { file: "android.json", keys: [
           ["add", "Apps zusätzlich zur Standardliste. Jede mit `package`, `source` und, wenn sie nicht von F-Droid kommt, `signer`."],
-          ["remove", "Standard-Apps, die fehlen sollen: `browser`, `documents`, `notes`, `camera`, `gallery`, `calculator`, `clock`, `calendar`, `music`, `localsend`."],
+          ["remove", "Standard-Apps, die fehlen sollen: `browser`, `documents`, `notes`, `camera`, `gallery`, `calculator`, `clock`, `calendar`, `music`, `localsend`, `animation`, `music-studio`."],
           ["apps", "Eine ganze eigene Liste statt der Standardliste. Nicht zusammen mit `add` oder `remove`."],
           ["add[].package", "Die Kennung der App, zum Beispiel `org.krita`."],
           ["add[].source", "`\"fdroid\"`, `\"server\"` für den Schulserver oder eine Adresse mit `https://`."],
