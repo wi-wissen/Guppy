@@ -96,7 +96,7 @@ const en = {
     following: "Next picture",
     close: "Close",
     pictures: {
-      "start": { alt: "The start screen of a tablet: a bar with time, date and battery, below it a card with “Gast” (guest) and “Anmelden” (sign in), at the bottom the school's apps and the dock.", caption: "The start screen." },
+      "start": { alt: "The start screen of a tablet: a photo of white blossoms, a bar with time, device and battery at the top, below it a card with “Gast” (guest) and “Anmelden” (sign in), at the bottom the school's apps and the dock.", caption: "The start screen." },
       "start-quick-settings": { alt: "Above the start screen, two notifications on the left, and on the right the quick settings with brightness, volume, Wi-Fi, “Melden” (raise hand), auto-rotate and dark design.", caption: "A swipe down opens notifications and quick settings." },
       "arrange": { alt: "The start screen while it is arranged, “Fertig” (done) at the top, below it apps, a folder and the dock.", caption: "Apps can be arranged and put into folders." },
       "files-drives": { alt: "“Meine Dateien” (my files) with the drives “Mein Laufwerk” and “Klasse 7b”.", caption: "“My files” shows the school's drives." },

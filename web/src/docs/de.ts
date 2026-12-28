@@ -270,8 +270,8 @@ const docs: Docs = {
       file: "desktop.json",
       lead: "Websites der Schule stehen neben den Apps und sehen genauso aus.",
       blocks: [
-        { picture: "app/start", alt: "Ein Startbildschirm mit den Lesezeichen Wikipedia, LernSax und Schulwebsite zwischen den Apps." },
-        { p: "Wikipedia, LernSax und die Schulwebsite sind hier Lesezeichen. Neue stehen zuerst unter „Alle Apps“; auf den Startbildschirm legt man sie [beim Anordnen](start-screen)." },
+        { picture: "app/start", alt: "Ein Startbildschirm mit den Lesezeichen LernSax und Schulwebsite zwischen den Apps." },
+        { p: "LernSax und die Schulwebsite sind hier Lesezeichen. Neue stehen zuerst unter „Alle Apps“; auf den Startbildschirm legt man sie [beim Anordnen](start-screen)." },
         { editor: "desktop" },
         { h: "Was beim Antippen passiert" },
         { list: [

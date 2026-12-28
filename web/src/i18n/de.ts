@@ -40,7 +40,7 @@ const de: Texts = {
     following: "Nächstes Bild",
     close: "Schließen",
     pictures: {
-      "start": { alt: "Der Startbildschirm eines Tablets: oben eine Leiste mit Uhrzeit, Datum und Akku, darunter eine Karte mit „Gast“ und „Anmelden“, unten die Apps der Schule und das Dock.", caption: "Der Startbildschirm." },
+      "start": { alt: "Der Startbildschirm eines Tablets: ein Foto von weißen Blüten, oben eine Leiste mit Uhrzeit, Gerät und Akku, darunter eine Karte mit „Gast“ und „Anmelden“, unten die Apps der Schule und das Dock.", caption: "Der Startbildschirm." },
       "start-quick-settings": { alt: "Über dem Startbildschirm links zwei Benachrichtigungen, rechts die Schnelleinstellungen mit Helligkeit, Lautstärke, WLAN, „Melden“, „Automatisch drehen“ und „Dunkles Design“.", caption: "Ein Wisch nach unten öffnet Benachrichtigungen und Schnelleinstellungen." },
       "arrange": { alt: "Der Startbildschirm beim Anordnen, oben „Fertig“, darunter Apps, ein Ordner und das Dock.", caption: "Apps lassen sich anordnen und in Ordner legen." },
       "files-drives": { alt: "„Meine Dateien“ mit den Laufwerken „Mein Laufwerk“ und „Klasse 7b“.", caption: "„Meine Dateien“ zeigt die Laufwerke der Schule." },

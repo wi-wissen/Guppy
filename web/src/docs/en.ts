@@ -270,8 +270,8 @@ const docs: Docs = {
       file: "desktop.json",
       lead: "Websites of the school stand beside the apps and look the same.",
       blocks: [
-        { picture: "app/start", alt: "A start screen with the bookmarks Wikipedia, LernSax and Schulwebsite (school website) among the apps." },
-        { p: "Wikipedia, LernSax and the school's website are bookmarks here. New ones are in “All apps” first; put them on the start screen [when you arrange it](start-screen)." },
+        { picture: "app/start", alt: "A start screen with the bookmarks LernSax and Schulwebsite (school website) among the apps." },
+        { p: "LernSax and the school's website are bookmarks here. New ones are in “All apps” first; put them on the start screen [when you arrange it](start-screen)." },
         { editor: "desktop" },
         { h: "What happens after a tap" },
         { list: [
