@@ -25,6 +25,22 @@ Check every question against these first. What they answer is decided and is not
 9. **Complete or not at all.** If a wish cannot be met completely, the maintainer decides: what is missing, on which version, which ways there are.
    Ask once, only if these rules do not answer it. A question of the maintainer is a question, not an order.
 
+## Now: finish, start nothing new
+
+The maintainer, 2026-12-28: finish what is running; what has no end in sight is listed as open; nothing new for now.
+
+| Being finished | Track |
+|---|---|
+| Viewing without the service (#151), Android's bar | F |
+| Several users | A |
+| Start screen (#153 with #154) | D, B |
+| Projector (#138), QR form and many tablets (#147), set-up without the switches | G, B |
+| Drives (#150), standard list and exam (#136), Fossify keyboard | E |
+| Documentation (#152, #157) | B |
+| One full run of all tests at the end | H |
+
+Open, not started: installing XAPK/APKS, search for F-Droid apps, admin tablet over Wi-Fi, signing key and Google's registration, real tablet.
+
 ## Working together
 
 - Each session owns the paths below. Need a change elsewhere? Ask the owner's session or the coordinator.
