@@ -17,6 +17,9 @@ class InputOrder(
     private var touchedAt = -FIELD_MAX_MS
     private var steps = 0
 
+    /** Since the last touch. The connection to a field can begin a second time right after the first. */
+    private var fieldSeen = false
+
     /** The step that everything waits for, or 0. */
     @Volatile
     private var running = 0
@@ -29,7 +32,10 @@ class InputOrder(
         fun done() {
             if (!current) return
             running = 0
-            if (touch) touchedAt = now()
+            if (touch) {
+                touchedAt = now()
+                fieldSeen = false
+            }
             next()
         }
     }
@@ -60,7 +66,14 @@ class InputOrder(
 
     private fun onceThereIsAField(action: () -> Unit) {
         val since = now() - touchedAt
-        if (since >= FIELD_MIN_MS && (since >= FIELD_MAX_MS || hasField())) return action()
+        if (since >= FIELD_MAX_MS) return action()
+        if (since >= FIELD_MIN_MS) {
+            val before = fieldSeen
+            fieldSeen = hasField()
+            // After a slow answer the control may have ended meanwhile: whatever arrived in between comes first.
+            val quick = now() - touchedAt - since < FIELD_LOOK_MS
+            if (before && fieldSeen && quick) return action()
+        }
         val step = step()
         later(FIELD_LOOK_MS) {
             if (step.current) {
