@@ -29,6 +29,8 @@ FILES = {
     "admin.json": {"password": "e2e-password"},
     "network.json": {"wifi": {"ssid": "AndroidWifi", "password": ""}},
     "classroom.json": {"private_key": private},
+    # It may notify, and pupils see that. The address belongs to nobody, the app is installed already.
+    "android.json": {"apps": [{"package": "org.example.opener", "source": "https://opener.example/app.apk", "signer": "ab" * 32, "notifications": True}]},
 }
 
 
@@ -59,6 +61,91 @@ def asking_app():
     return build_app(folder, ASKING, '<uses-permission android:name="android.permission.CAMERA" /><application android:label="Asking"><activity android:name=".Main" '
                      'android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" />'
                      "</intent-filter></activity></application>", f"{folder}/src")
+
+
+OPENER = "org.example.opener"
+
+
+def opener_app():
+    """An app with a button that leads to a page of Android's settings, in its own window as apps do it."""
+    folder = tempfile.mkdtemp()
+    os.makedirs(f"{folder}/src")
+    with open(f"{folder}/src/Main.java", "w", encoding="utf-8") as f:
+        f.write(f"""package {OPENER};
+            public class Main extends android.app.Activity {{
+                protected void onCreate(android.os.Bundle b) {{
+                    super.onCreate(b);
+                    android.widget.Button button = new android.widget.Button(this);
+                    button.setAllCaps(false);
+                    button.setText("To the settings");
+                    button.setOnClickListener(v -> startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:{OPENER}"))));
+                    android.widget.LinearLayout page = new android.widget.LinearLayout(this);
+                    page.setGravity(android.view.Gravity.CENTER);
+                    page.addView(button);
+                    setContentView(page);
+                    android.app.NotificationManager notices = getSystemService(android.app.NotificationManager.class);
+                    notices.createNotificationChannel(new android.app.NotificationChannel("words", "Words", android.app.NotificationManager.IMPORTANCE_DEFAULT));
+                    notices.notify(1, new android.app.Notification.Builder(this, "words").setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Words of the opener")
+                        .setAutoCancel(true).setContentIntent(android.app.PendingIntent.getActivity(this, 0, getPackageManager().getLaunchIntentForPackage("{OPENER}"),
+                            android.app.PendingIntent.FLAG_IMMUTABLE)).build());
+                }}
+            }}""")
+    return build_app(folder, OPENER, '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" /><application android:label="Opener"><activity android:name=".Main" android:exported="true"><intent-filter>'
+                     '<action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity></application>', f"{folder}/src")
+
+
+def from_all_apps(name):
+    shell("input keyevent HOME")
+    time.sleep(2)
+    tap("All apps")
+    time.sleep(2)
+    shell(f"input text {name}")
+    time.sleep(3)
+    found = sorted((it for it in nodes() if name in it.words), key=lambda it: it.y)
+    if check(f"{name} is in \"All apps\"", found, said()):
+        shell(f"input tap {found[-1].x} {found[-1].y}")
+
+
+def comes_back():
+    """In front, and not only for the moment before somebody is led away."""
+    came = until(lambda: on_top(f"{OPENER}/"), 15) and not time.sleep(3) and on_top(f"{OPENER}/")
+    if not came:
+        print("     ", shell("logcat -d -v time -s Guppy:I | tail -8").strip().replace("\n", "\n      "), flush=True)
+    return came
+
+
+def opens_again(how, waits):
+    """The page of the settings lies in the window of the app and would come with it every time."""
+    in_front = lambda: shell("dumpsys activity activities | grep -m1 ResumedActivity")
+    from_all_apps("Opener")
+    check(f"{how}: an app opens", comes_back(), in_front())
+    time.sleep(waits)
+    tap("To the settings")
+    check("its page of the settings leads to the start screen", until(lambda: on_top("HomeActivity"), 10), in_front())
+    from_all_apps("Opener")
+    check("and the app opens again", comes_back(), in_front())
+    time.sleep(12)  # until then it would start anew by itself
+    tap("To the settings")
+    until(lambda: on_top("HomeActivity"), 10)
+    tap("e2e-01 · Guest")  # our own bar
+    tap("Words of the opener")
+    check("and by its notification too", comes_back(), in_front())
+    time.sleep(12)  # until then it would start anew by itself
+    tap("To the settings")
+    until(lambda: on_top("HomeActivity"), 10)
+    from_all_apps("Opener")
+    check("and once more from there", comes_back(), in_front())
+    hook("kiosk", f"--es package {OPENER}")
+    check("a kiosk with this one app shows it", comes_back(), in_front())
+    tap("To the settings")
+    time.sleep(5)  # opened a moment ago, it may start anew by itself
+    check("its page of the settings goes there too", "com.android.settings" not in in_front(), in_front())
+    if not on_top(f"{OPENER}/"):
+        tap("Opener")
+    check("and it opens again there", comes_back(), (in_front(), said()))
+    hook("kiosk_end")
+    shell(f"am force-stop {OPENER}; input keyevent HOME")  # its notification goes with it
+    time.sleep(3)
 
 
 def connect():
@@ -154,6 +241,8 @@ adb("wait-for-device")
 until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
 installed = adb("install", "-r", asking_app())
 check("an app that asks for the camera", "Success" in installed, installed)
+installed = adb("install", "-r", opener_app())
+check("an app that opens a page of the settings", "Success" in installed, installed)
 set_up(FILES, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180), state())
 check("every step of it worked", state().get("reset_failures") == [], state().get("reset_failures"))
@@ -493,6 +582,10 @@ check("all of it is as before", not wrong, wrong)
 check("the keyboards too", keyboards() == voices, (voices, keyboards()))
 check("do not disturb has ended", until(lambda: zen() == "0", 10), zen())
 
+if API >= 35:
+    say("An app that opens a page of Android's settings")
+    opens_again("with the service", 60)
+
 teacher.close()
 shell(f"pm revoke {APP} android.permission.WRITE_SECURE_SETTINGS")  # otherwise Guppy switches the service on again
 shell("settings delete secure enabled_accessibility_services; settings put secure accessibility_enabled 0")
@@ -549,6 +642,7 @@ if API >= 35:
     for name, action in (("the settings", "android.settings.SETTINGS"), ("the page of an app", f"android.settings.APPLICATION_DETAILS_SETTINGS -d package:{ASKING}"), ("the theme", "android.settings.DARK_THEME_SETTINGS"),
                          ("the start screen", "android.settings.HOME_SETTINGS"), ("the default apps", "android.settings.MANAGE_DEFAULT_APPS_SETTINGS"), ("privacy", "android.settings.PRIVACY_SETTINGS")):
         led_away(name, lambda action=action: shell(f"am start -a {action}"))
+    opens_again("without the service", 12)
     hook("admin")
     shell("am start -a android.settings.SETTINGS")
     time.sleep(5)

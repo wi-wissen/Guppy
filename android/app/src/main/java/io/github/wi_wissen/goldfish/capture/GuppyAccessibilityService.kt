@@ -77,6 +77,8 @@ class GuppyAccessibilityService : AccessibilityService() {
             (guard.leadsAway && event.packageName == settingsPackage || isSystemPage(event)) && !isNotice(event)
         if (!isSettings) {
             changes.trySend(Unit)
+        } else if (graph.stuckApp.isStartingAnew) {
+            lookAgain()
         } else if (SystemClock.uptimeMillis() >= quietUntil) { // the page reports itself several times while it closes
             leadAway("the settings")
         }
@@ -169,11 +171,23 @@ class GuppyAccessibilityService : AccessibilityService() {
         }
     }
 
+    private var looking: Job? = null
+
+    /** An app starts anew and throws a page of the settings away. If that page is still there afterwards, it was another one. */
+    private fun lookAgain() {
+        if (looking?.isActive == true) return
+        looking = scope.launch {
+            while (graph.stuckApp.isStartingAnew) delay(QUIET_MS)
+            if (graph.settingsGuard.leadsAway && appInFront() == settingsPackage) leadAway("the settings")
+        }
+    }
+
     private fun leadAway(from: String) {
         quietUntil = SystemClock.uptimeMillis() + QUIET_MS
         Log.i("Guppy", "led away from $from")
         graph.projectorPage.end()
         performGlobalAction(GLOBAL_ACTION_HOME)
+        graph.onLedAway()
         Toast.makeText(this, R.string.settings_closed, Toast.LENGTH_LONG).show()
     }
 

@@ -303,7 +303,10 @@ class HomeActivity : ComponentActivity() {
     private val actions by lazy { StartActions(
         openApp = { if (graph.catalog.open(it, options())) tellAbout(it) else failed() },
         openPage = { if (!openPage(it)) failed() },
-        openShortcut = { if (!graph.shortcuts.open(it.packageName, it.id, origin, options())) failed() },
+        openShortcut = {
+            graph.stuckApp.onOpened(it.packageName)
+            if (!graph.shortcuts.open(it.packageName, it.id, origin, options())) failed()
+        },
         projector = { graph.projector.open() },
         raise = { graph.pupil.service.value?.setSign(it) },
         reset = { graph.reset.start() },

@@ -41,7 +41,7 @@ interface NoticeSource {
  * While Android's bar is closed ([barClosed]) or in a kiosk, Android shows no notifications. Guppy shows those of the apps
  * the school allows, as a card for some seconds and in a list. Everything is only in the memory, and gone with the session.
  */
-class Notices(private val screen: StateFlow<ScreenRule>, private val barClosed: StateFlow<Boolean>, private val scope: CoroutineScope, private val sound: () -> Unit) {
+class Notices(private val screen: StateFlow<ScreenRule>, private val barClosed: StateFlow<Boolean>, private val scope: CoroutineScope, private val onOpen: (app: String) -> Unit = {}, private val sound: () -> Unit) {
     private val all = MutableStateFlow<List<Notice>>(emptyList())
     private val shown = MutableStateFlow<Notice?>(null)
     private var allowed = emptySet<String>()
@@ -125,6 +125,7 @@ class Notices(private val screen: StateFlow<ScreenRule>, private val barClosed: 
 
     fun open(notice: Notice) {
         hide(notice.key)
+        onOpen(notice.app)
         source?.open(notice.key)
     }
 

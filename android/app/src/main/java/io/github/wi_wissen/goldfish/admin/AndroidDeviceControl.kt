@@ -73,9 +73,13 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     override fun grantOwn(right: OwnRight) {
         // AppOpsService lets the owner of the device change the app-ops of its user. The method is a system API: not in
         // the SDK, but on Google's list of interfaces every app may call ("sdk,system-api", Android 11 to 16).
+        setOp(right.op, Process.myUid(), context.packageName, AppOpsManager.MODE_ALLOWED)
+    }
+
+    private fun setOp(op: String, uid: Int, packageName: String, mode: Int) {
         AppOpsManager::class.java
             .getMethod("setMode", String::class.java, Integer.TYPE, String::class.java, Integer.TYPE)
-            .invoke(context.getSystemService(AppOpsManager::class.java), right.op, Process.myUid(), context.packageName, AppOpsManager.MODE_ALLOWED)
+            .invoke(context.getSystemService(AppOpsManager::class.java), op, uid, packageName, mode)
     }
 
     override fun setUserControlDisabled(packages: List<String>) =
@@ -481,6 +485,16 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         val asked = context.packageManager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
         for ((right, allowed) in rights) {
             if (right !in asked || !isKnown(right)) continue
+            val op = OPS[right]
+            if (op != null) {
+                val uid = context.packageManager.getPackageUid(packageName, 0)
+                try {
+                    setOp(op, uid, packageName, if (allowed == true) AppOpsManager.MODE_ALLOWED else AppOpsManager.MODE_DEFAULT)
+                } catch (e: ReflectiveOperationException) { // then the app asks, as it would without Guppy
+                    Log.w("Guppy", "$op not set for $packageName: ${e.cause?.javaClass?.simpleName}")
+                }
+                continue
+            }
             val wanted = when (allowed) {
                 true -> DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
                 false -> DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED
@@ -534,6 +548,12 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     override fun giveUpOwnership() = dpm.clearDeviceOwnerApp(context.packageName)
 
     private companion object {
+        /** No ordinary rights: Android keeps them as an app-op. */
+        val OPS = mapOf(
+            Manifest.permission.MANAGE_MEDIA to "android:manage_media",
+            Manifest.permission.MANAGE_EXTERNAL_STORAGE to "android:manage_external_storage",
+        )
+
         /** `Settings.Secure.QS_TILES`, not part of the SDK. */
         const val VPN_TIMEOUT_MS = 15_000L
         const val HOLDS_MS = 1_500L

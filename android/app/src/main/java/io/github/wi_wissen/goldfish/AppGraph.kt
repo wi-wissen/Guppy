@@ -44,6 +44,7 @@ import io.github.wi_wissen.goldfish.admin.SchoolBrowser
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.admin.SettingsWatch
 import io.github.wi_wissen.goldfish.admin.StandardAppRules
+import io.github.wi_wissen.goldfish.admin.StuckApp
 import io.github.wi_wissen.goldfish.admin.SystemPages
 import io.github.wi_wissen.goldfish.admin.named
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
@@ -171,7 +172,7 @@ class AppGraph(
     val ownAccount: OwnAccount = OwnAccount(accountControl, control, config, state) { onAccountSettings() }
     val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
     val policies = PolicyManager(control, state, box, context.packageName, ::bootCount) { rights.teacher.value }
-    val catalog = AppCatalog(context, ::fileAppBehind) { config.settings()?.android?.named.orEmpty() }
+    val catalog = AppCatalog(context, ::fileAppBehind, { stuckApp.onOpened(it) }) { config.settings()?.android?.named.orEmpty() }
     val shortcuts = Shortcuts(context)
     val kiosk: KioskController = KioskController(
         control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope,
@@ -278,10 +279,34 @@ class AppGraph(
     private fun isSettingsPage(app: String, page: String) =
         if (app == catalog.settingsPackage()) !projectorPage.belongs(page) && AdminNotice().judge(page) == AdminNotice.Page.SETTINGS else systemPages.isSetting(app, page)
 
+    val stuckApp = StuckApp()
+
+    /** After every time Guppy has led away from the settings. */
+    fun onLedAway() {
+        val app = stuckApp.onLedAway() ?: return
+        scope.launch {
+            // The start screen has to be there first: on a slow tablet it would else come over the app that has just started.
+            ownPages.isOneInFront(StuckApp.CLOSING_MS)
+            delay(AFTER_HOME_MS)
+            // Once more if the start screen has come over it all the same.
+            repeat(2) { time ->
+                val screen = kiosk.screen.value
+                if (screen.held || screen.covered || reset.status.value !is ResetState.Idle) return@launch
+                if (time > 0 && !ownPages.isOneNow) return@launch
+                Log.i(TAG, "a page of the settings lay in the window of an app, it starts anew")
+                stuckApp.onStartedAnew()
+                catalog.open(app, anew = true)
+                delay(STARTED_MS)
+            }
+        }
+    }
+
     private var toldAt = 0L
 
     private fun sendAway() {
+        if (stuckApp.isStartingAnew) return // it is called again if the page stays
         focusHome()
+        onLedAway()
         val now = SystemClock.elapsedRealtime()
         if (now - toldAt > TOLD_MS) Toast.makeText(context, R.string.settings_closed, Toast.LENGTH_LONG).show()
         toldAt = now
@@ -344,13 +369,13 @@ class AppGraph(
         control, state, ::browserRules, catalog::isInstalled, catalog::browsers,
         mayHide = ::isNobodyThere,
     )
-    private val standardApps = StandardAppRules(control, ::standardRules, catalog::isInstalled)
+    private val standardApps = StandardAppRules(control, ::standardRules, catalog::isInstalled) { it.signer in packages.installed(it.packageName)?.signers.orEmpty() }
     val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
 
     val windows = WebAppWindows(context)
     val icons = SiteIcons(context, NetworkWait(context))
 
-    val notices = Notices(kiosk.screen, androidBar.isClosed, scope) { scope.launch { NoticeSound.play() } }
+    val notices = Notices(kiosk.screen, androidBar.isClosed, scope, { stuckApp.onOpened(it) }) { scope.launch { NoticeSound.play() } }
 
     /** Whether this session has read that LocalSend must stay open. */
     val localSendTold = AtomicBoolean(false)
@@ -1206,6 +1231,10 @@ class AppGraph(
     }
 
     companion object {
+        const val AFTER_HOME_MS = 300L
+
+        /** By then an app that starts anew has taken the place of the start screen. */
+        const val STARTED_MS = 1_200L
         private const val TOLD_MS = 3_000L
         const val TAG = "Guppy"
         private const val KEYBOARD_WAIT_MS = 25_000L

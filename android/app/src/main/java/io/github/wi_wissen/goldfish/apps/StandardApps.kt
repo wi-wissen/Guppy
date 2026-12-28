@@ -4,6 +4,8 @@ import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.Manifest.permission.ACCESS_MEDIA_LOCATION
 import android.Manifest.permission.CAMERA
+import android.Manifest.permission.MANAGE_EXTERNAL_STORAGE
+import android.Manifest.permission.MANAGE_MEDIA
 import android.Manifest.permission.READ_CALENDAR
 import android.Manifest.permission.READ_CONTACTS
 import android.Manifest.permission.READ_EXTERNAL_STORAGE
@@ -38,6 +40,8 @@ class StandardAppFacts(
     val signer: String,
     /** Granted (true) or refused beforehand, so that it does not ask. */
     val rights: Map<String, Boolean> = emptyMap(),
+    /** Rights that Android does not count among the ordinary ones. Only for the app of this very signer. */
+    val ownRights: Set<String> = emptySet(),
     /** What it opens without the question "open with". */
     val opens: List<Opens> = emptyList(),
     /** Apps of Android and Google for the same. They stand beside it, and in its place on the start screen where it is missing. */
@@ -64,6 +68,12 @@ object StandardApps {
     private val PICTURES = listOf(
         READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_VISUAL_USER_SELECTED, READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE, ACCESS_MEDIA_LOCATION,
     )
+
+    /**
+     * Without it Fossify's gallery asks for the access to all files, after every reset again. The right for pictures alone
+     * is enough for it, but Android 11 does not have that one yet.
+     */
+    private val ALBUMS = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MANAGE_MEDIA else MANAGE_EXTERNAL_STORAGE
 
     private fun allow(rights: List<String>) = rights.associateWith { true }
     private fun refuse(vararg rights: String) = rights.associateWith { false }
@@ -105,18 +115,18 @@ object StandardApps {
         ),
         StandardApp.LOCALSEND to StandardAppFacts(Blocks.LOCALSEND, "3220c353a73cfbd0c2f3052471c445324cf452bcba26de1c473a52fe5c44e1d6"),
         StandardApp.GALLERY to StandardAppFacts(
-            "org.fossify.gallery", FOSSIFY, allow(PICTURES), view("image/*", "video/*"),
+            "org.fossify.gallery", FOSSIFY, allow(PICTURES), setOf(ALBUMS), view("image/*", "video/*"),
             setOf("com.google.android.apps.photos", "com.android.gallery3d"),
         ),
         StandardApp.DOCUMENTS to StandardAppFacts("org.fossify.documents", FOSSIFY, opens = view("application/pdf")),
         StandardApp.MUSIC to StandardAppFacts(
-            MUSIC_PLAYER, FOSSIFY, allow(listOf(READ_MEDIA_AUDIO, READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE)), view("audio/*"),
-            setOf("com.google.android.apps.youtube.music", "com.android.music"),
+            MUSIC_PLAYER, FOSSIFY, allow(listOf(READ_MEDIA_AUDIO, READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE)), opens = view("audio/*"),
+            twins = setOf("com.google.android.apps.youtube.music", "com.android.music"),
         ),
         // The camera of the maker stays beside it: it often can do more, for example read texts.
         StandardApp.CAMERA to StandardAppFacts(
             "org.fossify.camera", FOSSIFY, allow(PICTURES + CAMERA + RECORD_AUDIO) + refuse(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION),
-            listOf(MediaStore.ACTION_IMAGE_CAPTURE, MediaStore.ACTION_VIDEO_CAPTURE, MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).map(::Opens),
+            opens = listOf(MediaStore.ACTION_IMAGE_CAPTURE, MediaStore.ACTION_VIDEO_CAPTURE, MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).map(::Opens),
         ),
         StandardApp.CLOCK to StandardAppFacts(
             "org.fossify.clock", FOSSIFY,
