@@ -33,11 +33,11 @@ import io.github.wi_wissen.goldfish.admin.SchoolHome
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.admin.SystemPages
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
+import io.github.wi_wissen.goldfish.apps.ApartExtraFiles
 import io.github.wi_wissen.goldfish.apps.AppArchive
 import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
 import io.github.wi_wissen.goldfish.apps.DeviceTraits
-import io.github.wi_wissen.goldfish.apps.ExtraFiles
 import io.github.wi_wissen.goldfish.apps.HandInstall
 import io.github.wi_wissen.goldfish.apps.StandardApps
 import io.github.wi_wissen.goldfish.apps.DroppedApps
@@ -376,7 +376,7 @@ class AppGraph(
             DeviceTraits(Build.VERSION.SDK_INT, Build.SUPPORTED_ABIS.toList(), now.densityDpi, own.toSet() + "de" + "en")
         },
     )
-    private val extraFiles = ExtraFiles(context.packageManager, File(Environment.getExternalStorageDirectory(), "Android/obb"))
+    private val extraFiles = ApartExtraFiles(context.contentResolver) { policies.whileExtraFilesAllowed(it) }
     val handInstall = HandInstall(
         packages, archive, extraFiles,
         folder = File(context.cacheDir, "by-hand"),

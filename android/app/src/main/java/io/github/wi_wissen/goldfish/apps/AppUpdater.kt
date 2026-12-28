@@ -272,10 +272,15 @@ class AppUpdater(
             if (signer == null && installed == null) return AppResult.WRONG_SIGNER
             val facts = packages.inspect(app.base) ?: return AppResult.DAMAGED
             verdict(packageName, facts, signer, installed)?.let { return it }
-            if (app.extras.isNotEmpty() && extras?.canPlace(packageName) != true) return AppResult.NO_EXTRA_FILES
+            if (app.extras.isNotEmpty() && extras?.canPlace(packageName, app.extras.sumOf { it.file.length() }) != true) return AppResult.NO_EXTRA_FILES
             report(packageName, AppResult.INSTALLING)
             packages.install(app.base, facts, app.parts)
-            if (app.extras.isNotEmpty()) extras?.place(packageName, app.extras)
+            try {
+                if (app.extras.isNotEmpty()) extras?.place(packageName, app.extras)
+            } catch (_: IOException) {
+                if (installed == null) packages.remove(packageName) // it would not work, and the next try begins anew
+                return AppResult.NO_EXTRA_FILES
+            }
             onInstalled()
             AppResult.UPDATED
         }
