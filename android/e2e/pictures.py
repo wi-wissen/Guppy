@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The pictures of apps on the home page: a tablet with the standard list, each app with content that is made here.
 
-    pictures.py [brave] [fossify] [localsend] [tooncraft]      without a name all of them
+    pictures.py [brave] [fossify] [localsend] [tooncraft] [procraft]      without a name all of them
 
     GUPPY_APK       the test build
     GUPPY_OUT       directory for the pictures (default: e2e-out): app-<name>.webp and app-<name>-dark.webp, 1280x800.
-                    ToonCraft is always dark and English, so there is one picture of it.
+                    ToonCraft and ProCraft are always dark, so there is one picture of each.
 
 For a fresh tablet emulator (Android 13 or later, for the language of an app) with internet. Needs Pillow. It is no test,
 it only says when a picture could not be taken. Look at the pictures before they go to docs/screenshots/app.
@@ -28,10 +28,10 @@ from PIL import Image, ImageDraw, ImageFilter
 from tablet import OUT, adb, check, end, find, on_top, reset_done, said, set_up, shell, standard_without, state, tap, until
 
 BRAVE, GALLERY, LOCALSEND = "com.brave.browser", "org.fossify.gallery", "org.localsend.localsend_app"
-TOONCRAFT = "io.github.artcraftandroid.tooncraft"
-APPS = {"localsend": LOCALSEND, "fossify": GALLERY, "brave": BRAVE, "tooncraft": TOONCRAFT}
+TOONCRAFT, PROCRAFT = "io.github.artcraftandroid.tooncraft", "io.github.artcraftandroid.procraft"
+APPS = {"localsend": LOCALSEND, "fossify": GALLERY, "brave": BRAVE, "tooncraft": TOONCRAFT, "procraft": PROCRAFT}
 # What each of them is called in the standard list.
-LISTED = {"localsend": "localsend", "fossify": "gallery", "brave": "browser", "tooncraft": "animation"}
+LISTED = {"localsend": "localsend", "fossify": "gallery", "brave": "browser", "tooncraft": "animation", "procraft": "painting"}
 SITE = "www.teichprojekt.example"  # names that end in .example belong to nobody
 ALBUM = "Teichprojekt"
 
@@ -163,8 +163,12 @@ class Web(http.server.BaseHTTPRequestHandler):
         pass
 
 
+def screen():
+    return Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", raw=True))).convert("RGB")
+
+
 def take(name):
-    picture = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", raw=True))).convert("RGB")
+    picture = screen()
     if picture.width < picture.height:
         check(f"{name} is wide", False, picture.size)
     picture.resize((1280, 800), Image.LANCZOS).save(f"{OUT}/{name}.webp", quality=85, method=6)
@@ -227,6 +231,17 @@ def touch(place, wait=1.5):
     time.sleep(wait)
 
 
+def line(points, speed=250):
+    # Piece by piece, there and back: the emulator loses the end of each movement, and the colour would run out.
+    for way in (points, points[::-1]):
+        shell("; ".join(f"input swipe {a[0]} {a[1]} {b[0]} {b[1]} {speed}" for a, b in zip(way, way[1:])))
+    time.sleep(1)
+
+
+def round_(x, y, wide, high, parts):
+    return [(round(x + wide * math.cos(at / parts * math.tau)), round(y + high * math.sin(at / parts * math.tau))) for at in range(parts + 1)]
+
+
 def tooncraft(name):
     """A fish, drawn as a pupil would: lines with the brush, then colours into them."""
     start(TOONCRAFT)
@@ -237,15 +252,6 @@ def tooncraft(name):
         touch(COLOUR)
         touch(which)
         touch(COLOUR)
-
-    def line(points):
-        # Piece by piece, there and back: the emulator loses the end of each movement, and the colour would run out.
-        for way in (points, points[::-1]):
-            shell("; ".join(f"input swipe {a[0]} {a[1]} {b[0]} {b[1]} 250" for a, b in zip(way, way[1:])))
-        time.sleep(1)
-
-    def round_(x, y, wide, high, parts):
-        return [(round(x + wide * math.cos(at / parts * math.tau)), round(y + high * math.sin(at / parts * math.tau))) for at in range(parts + 1)]
 
     touch(BRUSH)  # opens the brushes
     touch((692, 300))  # "Plain Round"
@@ -281,6 +287,71 @@ def tooncraft(name):
     take(name)
 
 
+# The same for ProCraft 0.0.9. The colours are those under the colour wheel.
+CANVAS, SCREEN_SIZE, PAINT = (2476, 65), (2050, 320), (2434, 43)
+BASICS = {name: (1840 + 72 * column, 1067 + 72 * row) for name, column, row in (
+    ("white", 0, 0), ("black", 9, 0), ("orange", 1, 1), ("amber", 2, 1), ("green", 3, 1), ("teal", 4, 1), ("sky", 5, 2))}
+
+
+def procraft(name):
+    """The same fish, painted: broad strokes, no lines around. White paper, because the app takes no more strokes after many broad ones."""
+    start(PROCRAFT)
+    time.sleep(10)
+    touch(CANVAS, 5)
+    touch(SCREEN_SIZE, 15)
+
+    def brush(colour, size):
+        """The size is where the slider on the left stands: 380 is the broadest, 680 the finest."""
+        touch(PAINT, 2.5)
+        touch(BASICS[colour])
+        touch(PAINT, 2.5)
+        shell("input swipe 50 650 50 250 1000")
+        time.sleep(1)
+        if size > 380:
+            shell(f"input swipe 50 380 50 {size + 26} 1200")
+        time.sleep(1)
+
+    def fill(points, step=38):
+        """Around it and then across. The points are where the middle of the brush goes."""
+        line([*points, points[0]])
+        for y in range(min(y for _, y in points) + step, max(y for _, y in points), step):
+            cuts = [a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]) for a, b in zip(points, [*points[1:], points[0]]) if min(a[1], b[1]) <= y < max(a[1], b[1])]
+            cuts = sorted(map(round, cuts))
+            for left, right in zip(cuts[::2], cuts[1::2]):
+                if right - left > 20:
+                    line([(left, y), (right, y)])
+
+    brush("sky", 470)
+    for y in (190, 290):
+        line([(x, round(y + 38 * math.sin(x / 95 + y))) for x in range(150, 2490, 75)])
+    brush("teal", 470)
+    for x, tall in ((330, 9), (2200, 7), (2330, 10)):
+        line([(round(x + 45 * math.sin(at * 1.2)), 1530 - at * 85) for at in range(tall)], 350)
+    brush("green", 470)
+    for x, tall in ((230, 6), (430, 5), (2080, 4)):
+        line([(round(x + 45 * math.sin(at * 1.2 + 2)), 1530 - at * 85) for at in range(tall)], 350)
+    brush("amber", 447)
+    fill([(960, 800), (700, 560), (610, 600), (700, 820), (610, 1040), (700, 1080), (960, 860)])
+    fill([(1150, 600), (1290, 420), (1460, 440), (1520, 620)])
+    fill([(1200, 1060), (1240, 1210), (1370, 1180), (1420, 1060)])
+    brush("orange", 447)
+    fill(round_(1360, 830, 420, 230, 24)[:-1])
+    brush("amber", 520)
+    for x in (1080, 1220, 1360):
+        for y in (740, 850, 960):
+            line([(x + 30, y - 40), (x, y), (x + 30, y + 40)])
+    brush("white", 447)
+    line(round_(1610, 770, 22, 22, 6))
+    brush("sky", 520)
+    for x, y, r in ((1900, 700, 34), (1985, 560, 26), (1920, 430, 18), (2010, 320, 26)):
+        line(round_(x, y, r, r, 8), 70)      # a slow finger would pick up the colour
+    brush("black", 500)
+    line(round_(1622, 770, 8, 8, 4))
+    brush("black", 520)
+    line([(1690, 900), (1650, 930), (1600, 935)])
+    take(name)
+
+
 names = sys.argv[1:] or list(APPS)
 wanted = {APPS[name] for name in names}
 others = standard_without(*(LISTED[name] for name in names))
@@ -312,4 +383,6 @@ for ending, night in (("", "no"), ("-dark", "yes")):
             picture(f"app-{name}{ending}")
 if "tooncraft" in names:
     tooncraft("app-tooncraft")
+if "procraft" in names:
+    procraft("app-procraft")
 end()
