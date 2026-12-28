@@ -124,6 +124,7 @@ object StandardApps {
     )
 
     val all: Collection<StandardAppFacts> = facts.values
+    fun of(app: StandardApp): StandardAppFacts = facts.getValue(app)
     val packages: Set<String> = all.mapTo(LinkedHashSet()) { it.packageName }
 
     /** Those that belong on the tablet. Also if the school lists one of them itself: it works the same way. */

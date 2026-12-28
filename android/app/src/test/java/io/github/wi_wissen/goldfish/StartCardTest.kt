@@ -41,7 +41,7 @@ class StartCardTest {
     @get:Rule val compose = createComposeRule()
     private val samples = Samples(ApplicationProvider.getApplicationContext())
     private val pictures = Pictures(ApplicationProvider.getApplicationContext())
-    private val guest = StartState("r204-07", files = true, settings = true, raise = RaiseState(connected = true), apps = samples.tiles, bookmarks = samples.pages)
+    private val guest = StartState("r204-07", files = true, settings = true, raise = RaiseState(connected = true), apps = samples.tiles, bookmarks = samples.pages).arranged()
     private val signedIn = guest.copy(user = "mia.muster")
 
     private val done = mutableListOf<String>()

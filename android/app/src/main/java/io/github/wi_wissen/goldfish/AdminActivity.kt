@@ -64,7 +64,6 @@ import io.github.wi_wissen.goldfish.ui.ServerView
 import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
-import io.github.wi_wissen.goldfish.ui.beginning
 import io.github.wi_wissen.goldfish.ui.clockTime
 import io.github.wi_wissen.goldfish.ui.dateAndTime
 import io.github.wi_wissen.goldfish.ui.rememberAction
@@ -223,7 +222,7 @@ class AdminActivity : ComponentActivity() {
             done = { layout ->
                 // Without a step it only looked: the pages of this screen are nobody's wish.
                 if (unfinished == null && !held.isDraft) end { } else end {
-                    graph.config.arrange(Arranged.IN_FORCE, layout.takeIf { it != graph.config.schoolStart() })
+                    graph.config.arrange(Arranged.IN_FORCE, layout.takeIf { it != graph.config.schoolHome() })
                     graph.applySettings()
                 }
             },
@@ -260,7 +259,7 @@ class AdminActivity : ComponentActivity() {
         val draft = graph.config.arranged(Arranged.DRAFT)
         Arranging(
             state,
-            draft ?: settings.android.home ?: beginning(state.apps, state.first, state.bookmarks, state.browser),
+            draft ?: state.home ?: HomeLayout(),
             byHand = graph.config.arranged(Arranged.IN_FORCE) != null,
             isDraft = draft != null,
         )

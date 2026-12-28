@@ -159,19 +159,13 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
             val device = model(ConfigFile.DEVICE) as? DeviceConfig ?: return null
             DeviceSettings(
                 device = device,
-                android = androidConfig().copy(home = arranged(Arranged.IN_FORCE) ?: schoolStart()),
+                android = StandardApps.resolve(model(ConfigFile.ANDROID) as? AndroidConfig ?: AndroidConfig()).let { it.copy(home = arranged(Arranged.IN_FORCE) ?: it.home) },
                 network = model(ConfigFile.NETWORK) as? NetworkConfig,
                 desktop = model(ConfigFile.DESKTOP) as? DesktopConfig,
                 netdrives = model(ConfigFile.NETDRIVES) as? NetdrivesConfig,
             ).also { cached = it }
         }
     }
-
-    private fun androidConfig() = StandardApps.resolve(model(ConfigFile.ANDROID) as? AndroidConfig ?: AndroidConfig())
-    private fun installs() = androidConfig().apps.map { it.packageName }
-
-    /** What the tablet shows without an arrangement by hand. */
-    fun schoolStart(): HomeLayout? = schoolHome()?.withNew(installs())
 
     /** The start screen as the school wants it, also where an admin has arranged this tablet by hand. */
     fun schoolHome(): HomeLayout? = (model(ConfigFile.ANDROID) as? AndroidConfig)?.home
@@ -181,15 +175,13 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
         if (sealedFile(ConfigFile.ANDROID).isFile && model(ConfigFile.ANDROID) == null) return null // damaged is not changed
         val file = AtomicFile(arrangedFile(which))
         val sealed = file.readOrNull() ?: return null
-        val (first, home) = try {
+        val (school, home) = try {
             val text = box.open(sealed).decodeToString()
             text.substringBefore('\n') to GoldfishConfig.parse(ConfigFile.ANDROID, text.substringAfter('\n').toByteArray()).getOrNull()
         } catch (_: GeneralSecurityException) {
             return null
         }
-        val words = first.split(' ')
-        // Behind the print stands what the school had installed then: what the admin took away of it does not come back.
-        if (words[0] == schoolPrint()) return (home as? AndroidConfig)?.home?.withNew(installs() - words.drop(1).toSet())
+        if (school == schoolPrint()) return (home as? AndroidConfig)?.home
         file.delete()
         null
     }
@@ -203,7 +195,7 @@ class ConfigStore(private val dir: File, private val box: SecretBox) {
             val json = "{ \"version\": 1, \"home\": ${home.toJson()} }".toByteArray()
             if ((GoldfishConfig.parse(ConfigFile.ANDROID, json).getOrNull() as? AndroidConfig)?.home != home) return false
             dir.mkdirs()
-            file.write(box.seal("${(listOf(schoolPrint()) + installs()).joinToString(" ")}\n".toByteArray() + json))
+            file.write(box.seal("${schoolPrint()}\n".toByteArray() + json))
         }
         cached = null
         true
