@@ -11,18 +11,20 @@ being built to work together in one classroom.
 - **Forgets everything.** One shared guest account; downloads, photos, browser history and app data are gone
   after a restart.
 - **Works alone.** Rules, apps and Wi-Fi are on the tablet. A school server is never required.
-- **Set up in the browser.** Plug in the USB cable, enter room and number, click once. Chrome or Edge is enough.
+- **Set up in the browser.** Enter room and number, then plug in the USB cable or scan a QR code with the tablet.
 
 ## Requirements
 
-Tablets with Android 11 or later, a computer with Chrome or
-Edge (or an Android device with Chrome), and a USB cable that carries data.
+Tablets with Android 11 or later. For the cable: a computer with Chrome or Edge (or an Android device with Chrome) and a
+USB cable that carries data. For the QR code: a Wi-Fi, and the code on a screen or on paper.
 
-## Setting up a tablet
+## Setting up a tablet with the cable
 
 1. Reset the tablet and finish the assistant without a Google account.
 2. Turn on USB debugging and connect the tablet.
 3. Open the [web installer](https://guppy.wi7.net/install/), enter an admin password, room and number, and the Wi-Fi if you like, click "Set up".
+
+[With a QR code](https://guppy.wi7.net/docs/qr/) a tablet needs no cable and no computer beside it.
 
 Everything else has a standard and can be changed on the same page: apps, bookmarks and appearance, start screen, network
 drives, the classroom's key and the school server. What you enter stays in the browser tab and leaves it only through the cable.

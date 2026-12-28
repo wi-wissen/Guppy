@@ -35,7 +35,7 @@ export default defineComponent({
       const alone = index === HOME_PICTURES.apps.length - 1 && index % 2 === 0;
       return `${alone ? "col-span-2" : ""} ${index < 3 ? "lg:col-span-2" : "lg:col-span-3"}`;
     },
-    appName: (name: string): string => ({ "app-brave": "Brave", "app-fossify": "Fossify", "app-localsend": "LocalSend" })[name]!,
+    appName: (name: string): string => ({ "app-brave": "Brave", "app-fossify": "Fossify", "app-localsend": "LocalSend", "app-honeydew": "Honeydew", "app-tooncraft": "ToonCraft" })[name]!,
   },
 });
 </script>
@@ -54,7 +54,7 @@ export default defineComponent({
           </h1>
           <p class="mb-8 max-w-xl text-xl text-mist">{{ $t.home.lead }}</p>
           <div class="flex flex-wrap gap-3">
-            <a href="install/" class="btn-filled"><AppIcon name="usb" />{{ $t.common.install }}</a>
+            <a href="install/" class="btn-filled"><AppIcon name="tablet_android" />{{ $t.common.install }}</a>
             <a href="install/?demo" class="btn border border-mist"><AppIcon name="play_arrow" />{{ $t.common.demo }}</a>
           </div>
           <ConceptNote class="mt-6 text-sm" />
@@ -139,7 +139,7 @@ export default defineComponent({
         <a href="install/?demo" class="btn-tonal">{{ $t.common.demo }}</a>
         <a href="start-screen/" class="btn-tonal">{{ $t.layout.pageTitle }}</a>
       </div>
-      <p class="mt-5">{{ $t.home.guides }} <a class="link" href="docs/cable/">{{ $t.home.guideOne }}</a> · <a class="link" href="docs/many/">{{ $t.home.guideMany }}</a> · <a class="link" href="docs/">{{ $t.home.guideAll }}</a></p>
+      <p class="mt-5">{{ $t.home.guides }} <a class="link" href="docs/cable/">{{ $t.home.guideOne }}</a> · <a class="link" href="docs/qr/">{{ $t.home.guideCode }}</a> · <a class="link" href="docs/many/">{{ $t.home.guideMany }}</a> · <a class="link" href="docs/">{{ $t.home.guideAll }}</a></p>
     </section>
 
     <div class="wrap-page mt-20 grid gap-4 md:grid-cols-2">
