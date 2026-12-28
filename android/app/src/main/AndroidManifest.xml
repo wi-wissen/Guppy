@@ -7,6 +7,14 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- A pupil can switch it off in the quick settings, Guppy switches it on again. The device owner grants it to itself. -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- An app that android.json no longer lists is removed, silently as device owner. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
@@ -19,10 +27,16 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- The device owner grants it to itself. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- "Do not disturb" ends with the session of a pupil. The device owner has the access. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <!-- "Fernansicht aktiv" above every app. Guppy takes the right as device owner, see OwnRight. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Which page is in front, on Android 15 and newer. Guppy takes the right as device owner, see SettingsWatch. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
     <!-- Empties the shared storage at the reset. Granted by the installer. -->
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
@@ -45,6 +59,9 @@
         android:required="true" />
     <uses-feature
         android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.bluetooth"
         android:required="false" />
     <uses-feature
         android:name="android.hardware.wifi"

@@ -172,7 +172,7 @@ reconnect # the finish locks USB debugging at once
 if until_ 60 finished; then ok "takes the configuration over"; else bad "takes the configuration over" "$(top)"; on_screen; shot qr-2; exit 1; fi
 reconnect
 has "name of the tablet" "$(field name)" '^qr-03$'
-has "Guppy gave itself its three rights" "$(field missing_rights)" '^\[\]$'
+has "Guppy gave itself its rights" "$(field missing_rights)" '^\[\]$'
 has "but not the one that needs USB" "$(field secure_settings)" '^False$'
 gone() { ! on_top PolicyComplianceActivity; }
 if until_ 20 gone; then ok "the page is closed"; else bad "the page is closed" "$(top)"; fi

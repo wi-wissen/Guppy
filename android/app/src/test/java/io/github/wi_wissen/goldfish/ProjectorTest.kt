@@ -9,7 +9,6 @@ import android.content.pm.PackageInfo
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.projector.OnePage
 import io.github.wi_wissen.goldfish.projector.Projector
 import kotlinx.coroutines.MainScope
@@ -30,7 +29,7 @@ class ProjectorTest {
     private var offered = true
     private var teacher = false
     private val page = ComponentName("com.android.settings", "com.android.settings.Settings\$WifiDisplaySettingsActivity")
-    private val guard = SettingsGuard(FakeDevice(), { page.packageName }, { true })
+    private val guard = settingsGuard(FakeDevice(), page.packageName)
     private val memory = object : OnePage.Memory {
         override var isOpen = false
         override fun wakeIn(ms: Long?) = Unit

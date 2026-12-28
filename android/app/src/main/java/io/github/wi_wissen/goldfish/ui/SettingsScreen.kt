@@ -113,7 +113,8 @@ fun SettingsScreen(
     start: SettingsSection? = null,
     look: @Composable () -> Unit,
 ) {
-    var chosen by rememberSaveable(start) { mutableStateOf(start) }
+    // What was stored before the app died counts only for the page asked for then.
+    var chosen by key(start?.name) { rememberSaveable { mutableStateOf(start) } }
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
         val wide = maxWidth >= 840.dp
         val open = chosen ?: SettingsSection.CONTROLS.takeIf { wide }
