@@ -237,16 +237,6 @@ def tests():
     check("again only with its own parts", parts() == {"base", "config.x86_64", "config.de"}, parts())
     hand_out(*everything)
 
-    print("\n== The newest release at GitHub", flush=True)
-    names = [it for it in json.loads((HERE.parents[1] / "shared/config-fixtures/valid/android-remove.json").read_text())["remove"] if it != "animation"]
-    page("put", text=json.dumps({"version": 1, "remove": names}))
-    web.agents.clear()
-    search()
-    # The real signer is on the list, and this file is not by them. So the tablet asks the publisher once more, past the cache.
-    web.results({STUDIO: ("WRONG_SIGNER", None, "a file by somebody else is not installed")}, 240)
-    check("the cache found the same file as the tablet, and loaded it once", loads("goldfish-os", FROM_RELEASE) == 1, web.agents)
-    hand_out(*everything)
-
     print("\n== A cache with wrong files", flush=True)
     web.files[GOOD] = web.app(good, 2, maker)
     later()
@@ -315,6 +305,23 @@ def tests():
         return
     address = f"{web.BASE}/guppy.apk"
     check("loaded by the cache alone", (loads("goldfish-os", address), loads("Guppy", address)) == (1, 0), web.agents)
+
+    print("\n== The newest release at GitHub", flush=True)
+    names = [it for it in json.loads((HERE.parents[1] / "shared/config-fixtures/valid/android-remove.json").read_text())["remove"] if it != "animation"]
+    page("put", text=json.dumps({"version": 1, "remove": names}))
+    hook("E2eServerReceiver", "run")
+    if not web.reconnected():
+        return
+    time.sleep(REST)        # the cache looks at its lists once a minute
+    web.agents.clear()
+    web.search()
+    # The real signer is on the list, and this file is not by them. So the tablet asks the publisher once more, past the cache.
+    web.results({STUDIO: ("WRONG_SIGNER", None, "a file by somebody else is not installed")}, 240)
+    check("the cache found the same file as the tablet, and loaded it once", loads("goldfish-os", FROM_RELEASE) == 1, web.agents)
+    hand_out(free, own)
+    hook("E2eServerReceiver", "run")
+    if not web.reconnected():
+        return
 
     print("\n== Server and cache are off", flush=True)
     stop_school()
