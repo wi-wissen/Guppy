@@ -2,6 +2,7 @@
 """Further accounts of a pupils' tablet: added by an admin, with a password, apart from everything that belongs to "Schule".
 
     GUPPY_APK, GUPPY_APK_NEXT  the test build and its update
+    ANDROID_HOME               the Android SDK, for a small app
     GUPPY_OUT                  directory for screenshots and logs (default: e2e-out)
 
 For a fresh emulator with Chrome. The teacher is OpenSSH.
@@ -12,9 +13,10 @@ import re
 import tempfile
 import time
 
-from tablet import APP, Teacher, adb, check, end, find, give_up, reconnect, reset_done, said, say, school_key, sees, set_up, shell, shot, tap, until
+from tablet import APP, Teacher, adb, build_app, check, end, find, give_up, reconnect, reset_done, said, say, school_key, sees, set_up, shell, shot, tap, until
 
 CHROME = "com.android.chrome"
+LATER = "org.example.later"  # an app of the school that comes when the account is there already
 NAME, PASSWORD = "Weber", "geheim12"  # a name the shell needs no quotes for
 WHO = ("Who is signing in?", "Wer meldet sich an?")
 # The last two are Android's own beginning for every further user, on phones.
@@ -92,6 +94,7 @@ def connected():
 
 set_up({
     "device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}, "classroom.json": {"private_key": private},
+    "android.json": {"apps": [{"package": LATER, "source": "fdroid"}]},
     "network.json": {"wifi": {"ssid": "AndroidWifi", "password": ""}},
 }, os.environ["GUPPY_APK"])
 until(reset_done, 120)
@@ -170,6 +173,25 @@ check("the account is not", left(user) == [True, True], left(user))
 check("and stays in front", current() == user, in_front())
 check("a reset there does nothing", ask(user, "reset") == "ok" and not until(lambda: left(user) != [True, True], 8), left(user))
 
+say("An app of the school that comes later")
+folder = tempfile.mkdtemp()
+app = build_app(folder, LATER, """<application android:label="Later"><activity android:name="android.app.Activity" android:exported="true">
+    <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+    </activity></application>""", os.path.join(os.path.dirname(os.path.abspath(__file__)), "list"))
+
+
+def install(apk):
+    """By the Guppy of the shared account, as it installs the apps of the school."""
+    adb("push", apk, "/data/local/tmp/new.apk")
+    shell("mkdir -p /data/media/0/Download; cp /data/local/tmp/new.apk /data/media/0/Download/new.apk; chown -R media_rw:media_rw /data/media/0/Download; chmod 664 /data/media/0/Download/new.apk")
+    return ask(0, "install", "--es file /sdcard/Download/new.apk")
+
+
+print("note ", install(app))
+check("is there for the shared account only", until(lambda: LATER in shell("pm list packages --user 0"), 30) and LATER not in shell(f"pm list packages --user {user}"))
+shell("input keyevent HOME")
+check("and for the account as soon as its start screen comes", until(lambda: LATER in facts(user).get("apps", []), 40), (facts(user), why()))
+
 say("Signing out")
 ask(user, "account_leave")
 check("leads to the shared account", until(lambda: current() == 0, 20))
@@ -194,9 +216,7 @@ check("everything is still there", until(lambda: left(user) == [True, True], 30)
 check("Guppy is in front", until(lambda: f"u{user} {APP}/.HomeActivity" in in_front(), 60), in_front())
 
 say("Guppy updates itself while the account is in front")
-adb("push", os.environ["GUPPY_APK_NEXT"], "/sdcard/Download/next.apk")
-shell("mkdir -p /data/media/0/Download; cp /sdcard/Download/next.apk /data/media/0/Download/ 2>/dev/null; chown media_rw:media_rw /data/media/0/Download/next.apk; chmod 664 /data/media/0/Download/next.apk")
-print("note ", ask(0, "install", "--es file /sdcard/Download/next.apk"))
+print("note ", install(os.environ["GUPPY_APK_NEXT"]))
 check("for both", until(lambda: facts(0, "state").get("version") == 2 and facts(user, "state").get("version") == 2, 120), (facts(0, "state").get("version"), facts(user, "state").get("version")))
 check("the account goes on", current() == user and until(lambda: facts(user).get("here") and facts(user).get("name") == NAME, 60), facts(user))
 check("home still knows that somebody else is in front", facts(0).get("away") is True, facts(0))
