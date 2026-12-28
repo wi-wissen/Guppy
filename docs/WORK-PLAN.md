@@ -41,13 +41,15 @@ battery); Android 12 to 15 with further users and with leading away from the set
 Known limits, for the documentation and not to be repaired: [LOCK-TASK.md](LOCK-TASK.md) for what a reset cannot put back; "Further users" in
 [SPEC.md](SPEC.md).
 
+Repaired after the full run, each tried only by itself: the projector page that closed (#168, unit test only) and signing out of a further
+account on Android 16 (#169, "accounts" twice on 16 and once on 11). The next night run is their first together with everything else.
+
 Seen once or rarely in the emulator, cause not known:
 
-- Android 16, "accounts": after leaving a further account the accessibility service was not back within 60 s; 10 s in the repeat (A).
-- Android 16, "setups": the page for the projector closed once, "Meine Dateien" was in front, shortly after the teacher's sign-in (G).
 - Android 11, "rules": a lock 0.44 s after an app was opened leads back to the start screen instead of that app.
 - Android 16, "exam": Android's choice of pictures stood for more than 3 s before Guppy closed it, 1 of 9.
 - Android 16: the first request to the school server failed once, 1 of 10 (E).
+- Android 11, not tried: somebody changes to a further account by another way than Guppy; its password page probably takes no keys then.
 - In the tests rather than the app: "unplugged, the tablet is still locked" on Android 16 (the tablet was locked, Android still listed the
   monitor; the check should ask for the two one by one; the red on Android 11 before may be the same), "the quick settings open after the
   restart", contacts and "Manage" in "pupil" on 16.
