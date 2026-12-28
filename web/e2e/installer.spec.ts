@@ -576,18 +576,17 @@ test("websites: the page writes android.json", async ({ page }) => {
   await page.goto("websites/");
   await page.getByTestId("files").setInputFiles([
     file("desktop.json", { version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }] }),
-    file("android.json", { version: 1, factory_reset_accounts: [] }),
+    file("android.json", { version: 1, factory_reset_accounts: [], kiosk: { enabled: true, packages: [], web_apps: ["https://anton.app/"] } }),
   ]);
   await expect(page.getByTestId("site")).toHaveCount(1);
   await page.getByLabel("Also allowed").fill("https://login.example.org/start");
-  await page.getByLabel("Part of “Only certain apps”").check();
-  await page.getByTestId("kiosk").check();
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("save").click()]);
   expect(download.suggestedFilename()).toBe("android.json");
   expect(JSON.parse(await readFile(await download.path(), "utf8"))).toEqual({
     version: 1,
     factory_reset_accounts: [],
     web_apps: [{ url: "https://anton.app/", hosts: ["login.example.org"] }],
+    // Set on the page for the start screen, and left alone here.
     kiosk: { enabled: true, packages: [], web_apps: ["https://anton.app/"] },
   });
   await page.getByTestId("add").click();

@@ -12,3 +12,6 @@ local.properties
 .env*
 test-results/
 __pycache__/
+# Written by web/vite.config.ts from web/src/docs.
+/web/docs/
+/web/de/docs/

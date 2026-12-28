@@ -49,7 +49,11 @@ describe("forms", () => {
     expect(dataOf("android.json", after)).toHaveProperty("add");
     expect(checkFile("android.json", after)).toEqual([]);
     // An empty list of one's own is not the standard.
-    expect(dataOf("android.json", writeApps({ whole: true, removed: [], own: [] }, null))).toEqual({ version: 1, apps: [] });
+    expect(dataOf("android.json", writeApps({ whole: true, removed: [], own: [], themed: false }, null))).toEqual({ version: 1, apps: [] });
+    const themed = writeApps({ ...readApps(null), themed: true }, null)!;
+    expect(dataOf("android.json", themed)).toEqual({ version: 1, themed_icons: true });
+    expect([checkFile("android.json", themed), readApps(themed).themed, isChanged("apps", themed)]).toEqual([[], true, true]);
+    expect(writeApps({ ...readApps(themed), themed: false }, themed)).toBeNull();
   });
 
   it("know addresses as people type them", () => {
