@@ -385,7 +385,10 @@ private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, 
         val arranged = arrange(state, actions, columns, openFolder)
         val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
         Column(Modifier.fillMaxSize()) {
-            if (LocalArranger.current == null) Head(state, actions, margin, reset) else ArrangeBar(margin) { Head(state, StartActions(), margin) { } }
+            if (LocalArranger.current == null) Head(state, actions, margin, reset) else ArrangeBar(margin) {
+                // As pupils have it, with Guppy's own bar.
+                CompositionLocalProvider(LocalBarHeight provides barHeight(watched = false)) { Head(state.copy(bar = true), StartActions(), margin) { } }
+            }
             Column(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(insets).padding(horizontal = margin)) {
                 val sign = Modifier.widthIn(max = 640.dp).padding(bottom = 12.dp)
                 if (state.lost) LostSign(actions.lostSeen, sign)

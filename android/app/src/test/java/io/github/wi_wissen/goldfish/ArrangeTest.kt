@@ -17,6 +17,9 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -88,9 +91,9 @@ class ArrangeTest {
     /** False: as a pupil sees it. */
     private var arranging by mutableStateOf(true)
 
-    private fun show(layout: HomeLayout = begun, dark: Boolean = false, draft: Boolean = false) {
+    private fun show(layout: HomeLayout = begun, dark: Boolean = false, draft: Boolean = false, files: Boolean = true) {
         now = layout
-        val state = StartState("r204-07", apps = apps, bookmarks = samples.pages, files = true, settings = true, backdrop = pictures.backdrop(Look().picture, dark), home = layout)
+        val state = StartState("r204-07", apps = apps, bookmarks = samples.pages, files = files, settings = true, backdrop = pictures.backdrop(Look().picture, dark), home = layout)
         compose.setContent {
             GuppyTheme(dark = dark) {
                 val scope = rememberCoroutineScope()
@@ -156,6 +159,17 @@ class ArrangeTest {
         menu("Rückgängig")
         assertEquals(begun, now)
         compose.onNodeWithText("Rückgängig").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `its buttons are there on a tablet whose card is only a name, and nothing jumps while a finger drags`() {
+        show(files = false)
+        compose.onNodeWithText("Fertig").assertIsDisplayed()
+        val before = place("Kiwix")
+        hold(place("LernSax").icon)
+        assertEquals(before, place("Kiwix"))
+        let()
+        compose.onNodeWithText("Fertig").assertIsDisplayed().assertHeightIsAtLeast(40.dp)
     }
 
     @Test
