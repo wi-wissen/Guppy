@@ -26,6 +26,7 @@ from tablet import APP, adb, check, end, find, hook, nodes, on_top, reset_done, 
 
 BRAVE, MUSIC = "com.brave.browser", "org.fossify.musicplayer"
 LARGE = "dev.daijro.honeydew"
+CAPCRAFT = "io.github.artcraftandroid.capcraft"
 LATER = {LARGE, "io.github.artcraftandroid.procraft"}      # 800 and 330 MB, they come after the others
 STUDIOS = (LARGE, *(f"io.github.artcraftandroid.{name}" for name in ("tooncraft", "procraft", "capcraft")))
 SOURCE = pathlib.Path(__file__).resolve().parents[1] / "app/src/main/java/io/github/wi_wissen/goldfish/apps/StandardApps.kt"
@@ -59,6 +60,19 @@ def fooled():
 
 
 translated = False      # Honeydew has ended in this way
+
+
+def capcraft_end(report):
+    """CapCraft ends itself in the emulator while it loads its own library: always the same null pointer in the same thread, in
+    translated code. The same without Guppy, on Android 11 and 16. Only exactly this end is told, any other counts."""
+    return (f">>> {CAPCRAFT} <<<" in report and "name: DefaultDispatch " in report
+            and re.search(r"signal 11 \(SIGSEGV\), code 1 \(SEGV_MAPERR\), fault addr 0x0*8\s", report)
+            and re.search(r"#00 pc \w+  (?:/memfd:exec|<anonymous:)", report))
+
+
+def crashes():
+    """The reports of ended programs, one by one."""
+    return re.split(r"(?=\*\*\* \*\*\* \*\*\*|FATAL EXCEPTION)", shell("logcat -d -b crash -v brief"))
 
 
 class Web(http.server.BaseHTTPRequestHandler):
@@ -191,6 +205,9 @@ for package in sorted(set(STANDARD) & there()):
         shot(f"standard-{package.rsplit('.', 1)[-1]}")
         if package in STUDIOS:      # they unpack something at the first start
             time.sleep(25)
+            if package == CAPCRAFT and not on_top(package) and any(map(capcraft_end, crashes())):
+                print("note  CapCraft has ended itself, as it does in the emulator without Guppy, too", flush=True)
+                continue
             check("  and is still there after half a minute", on_top(package), said())
             shot(f"standard-{package.rsplit('.', 1)[-1]}-later")
             print("note ", package, shell(f"du -sh /sdcard/Android/data/{package} 2>/dev/null").split(), said())
@@ -249,14 +266,13 @@ for _ in range(6):      # it greets everybody whose data are empty, with one or 
 check("and the page is there", page in Web.asked and until(lambda: find("the website"), 30), (said(), Web.asked))
 shot("standard-page")
 
-crash = shell("logcat -d -b crash -v brief")
 # The emulator has no ARM processor. Android 11 there translates the ARM code of an app and gives up at some instructions, in
 # the translator itself. No tablet has it, so this alone is only told. Everything else counts.
-reports = re.split(r"(?=\*\*\* \*\*\* \*\*\*|FATAL EXCEPTION)", crash)
+reports = crashes()
 translator = [it for it in reports if re.search(r"#00 .*tgkill.*\n.*#01 .*/libndk_translation\.so", it) and "wi_wissen" not in it]
 for it in translator:
     print("      the emulator's translator of ARM code gave up:", re.findall(r">>> (\S+) <<<", it), flush=True)
-real = "".join(it for it in reports if it not in translator and not (translated and f">>> {LARGE} <<<" in it))
+real = "".join(it for it in reports if it not in translator and not capcraft_end(it) and not (translated and f">>> {LARGE} <<<" in it))
 check("nothing has crashed", not any(name in real for name in ("wi_wissen", *STANDARD)),
       (sorted(set(re.findall(r">>> (\S+) <<<|Process: ([\w.:]+)", real))), real[:2200]))
 end()
