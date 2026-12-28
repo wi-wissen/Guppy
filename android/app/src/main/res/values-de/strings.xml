@@ -161,6 +161,8 @@
     <string name="view_active">Fernansicht aktiv</string>
     <string name="control_active">Fernsteuerung aktiv</string>
     <string name="sign_menu">Melden</string>
+    <string name="sign_no_teacher">Gerade ist keine Lehrkraft verbunden.</string>
+    <string name="sign_take_back">%1$s zurücknehmen</string>
     <string name="block_internet">Internet gesperrt</string>
     <string name="block_webfilter">Webfilter an</string>
     <string name="block_drives">Netzlaufwerke gesperrt</string>

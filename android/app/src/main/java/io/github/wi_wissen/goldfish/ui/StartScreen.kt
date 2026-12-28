@@ -34,7 +34,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
@@ -67,12 +66,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toArgb
@@ -100,6 +97,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.apps.Shortcut
 import io.github.wi_wissen.goldfish.classroom.Block
+import io.github.wi_wissen.goldfish.classroom.Sign
 import io.github.wi_wissen.goldfish.config.HomeEntry
 import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.config.HomeList
@@ -134,7 +132,6 @@ data class ProjectorState(val connected: String? = null)
 data class StartState(
     val deviceName: String,
     val teacher: Boolean = false,
-    val date: String = "",
     val apps: List<StartTile> = emptyList(),
     val bookmarks: List<StartTile> = emptyList(),
     val kiosk: Boolean = false,
@@ -177,6 +174,8 @@ data class StartState(
     /** The person was signed out without wanting it. */
     val cutOff: Boolean = false,
     val projector: ProjectorState? = null,
+    /** Null: this tablet is in no classroom. */
+    val raise: RaiseState? = null,
 ) {
     val hasDrawer get() = allApps && !kiosk
 }
@@ -200,10 +199,12 @@ class StartActions(
     val saveAgain: () -> Unit = {},
     val lostSeen: () -> Unit = {},
     val projector: () -> Unit = {},
+    /** Null takes the sign back. */
+    val raise: (Sign?) -> Unit = {},
 )
 
 /**
- * The home screen as Android's launcher has it on a tablet: the date with who and where at the top left, icons in a
+ * The home screen as Android's launcher has it on a tablet: a card with who and where at the top, icons in a
  * grid directly on the picture, favourites in a dock, all apps with a search after swiping up. The measures are those of
  * the grid "6_by_5" for tablets in Launcher3, res/xml/device_profiles.xml. The time is in Android's status bar.
  */
@@ -361,7 +362,7 @@ internal fun arrange(state: StartState, actions: StartActions, columns: Int, ope
     val own = apps.take(state.first.coerceAtMost(apps.size))
     val favourites = (own.ifEmpty { apps.filter { it.tile.id == state.browser } } + apps).distinct()
     val dock = if (state.kiosk) emptyList() else (listOfNotNull(classroom, files) + favourites.take(DOCK_APPS)).take(columns)
-    // A single app stands alone. The way to one's files is the name at the top.
+    // A single app stands alone. The way to one's files is the card at the top.
     val ownPages = listOfNotNull(classroom, files.takeUnless { state.kiosk && apps.size + pages.size == 1 })
     val others = (ownPages + own + ((apps - own.toSet()) + pages).sortedWith(byName)) - dock.toSet()
     return Arranged(dock, listOf(others), all)
@@ -384,7 +385,7 @@ private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, 
         val arranged = arrange(state, actions, columns, openFolder)
         val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
         Column(Modifier.fillMaxSize()) {
-            if (LocalArranger.current == null) Glance(state, actions, margin, reset) else ArrangeBar(margin) { Glance(state, StartActions(), margin) { } }
+            if (LocalArranger.current == null) Head(state, actions, margin, reset) else ArrangeBar(margin) { Head(state, StartActions(), margin) { } }
             Column(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(insets).padding(horizontal = margin)) {
                 val sign = Modifier.widthIn(max = 640.dp).padding(bottom = 12.dp)
                 if (state.lost) LostSign(actions.lostSeen, sign)
@@ -408,34 +409,18 @@ private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, 
     }
 }
 
-/** At the place of Android's glance area. */
+/** The card, and below it what limits the tablet now. */
 @Composable
-private fun Glance(state: StartState, actions: StartActions, margin: Dp, reset: () -> Unit) {
-    val color = inkColor(state)
-    val veil = veil(state) { it.head }
-    Row(
-        Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to veil, 0.6f to veil, 1f to veil.copy(alpha = 0f)))
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
-            .padding(start = margin, end = margin, top = 20.dp, bottom = 24.dp),
-    ) {
-        val hint = stringResource(if (state.user == null) R.string.files_sign_in else R.string.files_title)
-        Row(
-            Modifier.clip(RoundedCornerShape(28.dp)).clickable(state.files, onClickLabel = hint, role = Role.Button, onClick = actions.files).padding(8.dp),
-            Arrangement.spacedBy(16.dp),
-            Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.secondaryContainer, CookieShape()), contentAlignment = Alignment.Center) {
-                Image(painterResource(if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) R.drawable.mark_dark else R.drawable.mark), null, Modifier.size(34.dp))
-            }
-            Column {
-                Text(state.date, color = color, style = MaterialTheme.typography.headlineSmall)
-                FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val who = state.user ?: stringResource(if (state.teacher) R.string.start_teacher else R.string.start_guest)
-                    Text(stringResource(R.string.start_who_where, who, state.deviceName), color = color, style = MaterialTheme.typography.bodyLarge)
-                    if (state.kiosk) KioskMark(state.byTeacher, state.kioskUntil, actions, reset)
-                    BlockMarks(state.blocks, color)
-                }
-            }
+private fun Head(state: StartState, actions: StartActions, margin: Dp, reset: () -> Unit) = Column(
+    Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+        .padding(start = margin, end = margin, top = 12.dp, bottom = 16.dp),
+    Arrangement.spacedBy(12.dp),
+) {
+    StartCard(state, actions)
+    if (state.kiosk || state.blocks.isNotEmpty()) {
+        FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (state.kiosk) KioskMark(state.byTeacher, state.kioskUntil, actions, reset)
+            BlockMarks(state.blocks, inkColor(state))
         }
     }
 }

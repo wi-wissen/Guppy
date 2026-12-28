@@ -61,7 +61,7 @@ class IconTest {
 
     private val start by lazy {
         StartState(
-            deviceName = "r204-07", date = "Montag, 28. Dezember", files = true, settings = true, user = "mia.muster",
+            deviceName = "r204-07", files = true, settings = true, user = "mia.muster",
             apps = samples.tiles, bookmarks = samples.pages,
         )
     }

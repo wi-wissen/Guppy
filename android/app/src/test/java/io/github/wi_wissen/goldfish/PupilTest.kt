@@ -14,6 +14,7 @@ import io.github.wi_wissen.goldfish.classroom.CaptureDemand
 import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.PupilService
 import io.github.wi_wissen.goldfish.classroom.PupilState
+import io.github.wi_wissen.goldfish.classroom.Sign
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.reset.ResetState
 import kotlinx.coroutines.runBlocking
@@ -169,12 +170,13 @@ class PupilTest {
 
     @Test
     fun `nobody is watched without the note`() {
-        fun state(connected: Boolean, viewed: Boolean) = PupilState(
+        fun state(connected: Boolean, viewed: Boolean, sign: Sign? = null) = PupilState(
             connected = connected, viewed = viewed, controlled = false, locked = false, blocks = emptySet(), kiosk = Restriction.NONE,
-            showing = null, sign = null, capture = CaptureDemand.NONE,
+            showing = null, sign = sign, capture = CaptureDemand.NONE,
         )
         assertFalse(ClassroomOverlay.showsNote(null, recording = false))
         assertFalse(ClassroomOverlay.showsNote(state(connected = true, viewed = false), recording = false))
+        assertFalse("a raised sign is in the card", ClassroomOverlay.showsNote(state(connected = true, viewed = false, sign = Sign.QUESTION), recording = false))
         assertTrue("a large view alone", ClassroomOverlay.showsNote(state(connected = false, viewed = true), recording = false))
         assertTrue("until the recording has ended", ClassroomOverlay.showsNote(state(connected = false, viewed = false), recording = true))
     }

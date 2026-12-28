@@ -15,7 +15,6 @@ import io.github.wi_wissen.goldfish.ui.ProjectorState
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StartTile
 import io.github.wi_wissen.goldfish.ui.clockTime
-import io.github.wi_wissen.goldfish.ui.longDate
 import io.github.wi_wissen.goldfish.webapp.SiteRules
 import io.github.wi_wissen.goldfish.webapp.StartPages
 
@@ -42,7 +41,6 @@ class StartTiles(private val context: Context) {
         return StartState(
             deviceName = settings.device.name,
             teacher = teacher,
-            date = longDate(),
             apps = apps.filter { allApps || it.packageName in named }.map { app ->
                 val icon = icons.getOrPut(app.packageName) { maker.of(app.packageName, app.icon) }
                 StartTile(app.packageName, app.label, icon, shortcuts[app.packageName].orEmpty())

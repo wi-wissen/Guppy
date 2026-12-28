@@ -80,7 +80,7 @@ class LookScreenshotTest {
     private val samples = Samples(ApplicationProvider.getApplicationContext())
 
     private val start = StartState(
-        deviceName = "r204-07", date = "Montag, 28. Dezember", files = true, settings = true,
+        deviceName = "r204-07", files = true, settings = true,
         apps = samples.tiles,
         bookmarks = samples.pages,
     )
@@ -332,8 +332,8 @@ class LookScreenshotTest {
         compose.onNodeWithText("App 5").performTouchInput { swipeLeft(startX = 700f, endX = -100f) }
         compose.waitForIdle()
         compose.onNodeWithText("App 5").assertIsNotDisplayed()
-        compose.onNodeWithText("Gast", substring = true).performClick()
-        assertEquals("the name leads to the sign-in", 1, signIns)
+        compose.onNodeWithText("Anmelden").performClick()
+        assertEquals("the card leads to the sign-in", 1, signIns)
     }
 
     @Test
