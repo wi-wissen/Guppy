@@ -38,7 +38,7 @@ export default defineComponent({
     signer: { type: String, required: true },
     wifi: { type: Object as PropType<ReturnType<typeof wifiOf>>, default: null },
   },
-  emits: { start: () => true, stop: () => true, add: () => true, retry: (key: string) => key.length > 0, giveUp: (key: string) => key.length > 0 },
+  emits: { start: () => true, stop: () => true, add: () => true, retry: (key: string) => key.length > 0, giveUp: (key: string) => key.length > 0, saveList: () => true },
   data: () => ({ icons: ICONS, tones: TONES }),
   computed: {
     busy(): boolean {
@@ -59,10 +59,8 @@ export default defineComponent({
   methods: {
     name: (identity: DeviceIdentity | null): string => (identity ? deviceName(identity) : ""),
     text(row: StationRow): string {
-      const t = this.$t.station.states;
-      if (row.state === "running" && row.step) return `${this.$t.install.steps[row.step]} …`;
       if (row.state === "done" && row.missingSwitches.length) return this.$t.station.almost;
-      return t[row.state];
+      return this.$t.station.states[row.state];
     },
   },
 });
@@ -92,6 +90,7 @@ export default defineComponent({
             <div class="min-w-0 grow">
               <p v-if="row.identity" class="text-xl font-extrabold">{{ name(row.identity) }}</p>
               <p class="font-semibold">{{ text(row) }}</p>
+              <p v-if="row.state === 'running'" class="text-sm">{{ $t.station.working }}</p>
               <p class="truncate text-sm">{{ [row.model, row.serial].filter(Boolean).join(" · ") }}</p>
             </div>
           </div>
@@ -110,13 +109,16 @@ export default defineComponent({
         </li>
       </ul>
       <p v-if="!rows.length" class="mt-4 flex items-center gap-3"><AppIcon name="usb" class="text-primary" />{{ $t.station.waiting }}</p>
-      <p v-else class="mt-3 text-sm text-on-surface-variant" data-testid="station-count">{{ $t.station.count(finished) }}</p>
       <div class="mt-4 flex flex-wrap gap-3">
         <button type="button" class="btn-filled" data-testid="station-add" @click="$emit('add')"><AppIcon name="usb" />{{ $t.station.add }}</button>
         <button type="button" class="btn-outlined" :disabled="busy" data-testid="station-stop" @click="$emit('stop')">{{ $t.station.stop }}</button>
       </div>
     </template>
     <button v-else type="button" class="btn-filled" :disabled="!ready" data-testid="station-start" @click="$emit('start')"><AppIcon name="play_arrow" />{{ $t.station.start }}</button>
+    <div v-if="finished" class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface p-4">
+      <p data-testid="station-count">{{ $t.station.count(finished) }}</p>
+      <button type="button" class="btn-tonal" data-testid="station-save" @click="$emit('saveList')"><AppIcon name="download" />{{ $t.install.download }}</button>
+    </div>
 
     <details class="mt-5 border-t border-outline-variant pt-4 text-sm">
       <summary class="cursor-pointer text-base font-semibold">{{ $t.station.policyTitle }}</summary>

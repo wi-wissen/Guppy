@@ -467,7 +467,8 @@ export default defineComponent({
     stopStation(): void {
       this.station?.stop();
       this.station = null;
-      this.stationRows = [];
+      // Their number stays, with the button for the list.
+      this.stationRows = this.stationRows.filter((it) => it.state === "done");
       this.stationApk = null;
       this.freed = "";
     },
@@ -569,6 +570,9 @@ export default defineComponent({
       this.doneAs = this.name;
       this.tablet = null;
       void tablet.close();
+    },
+    saveList(): void {
+      (this.$refs.inventoryCard as InstanceType<typeof InventoryCard>).download();
     },
     /** An earlier list goes on: its names count as used. */
     loadInventory(entries: InventoryEntry[]): void {
@@ -729,7 +733,7 @@ export default defineComponent({
           </div>
           <StationPanel
             v-if="way === 'cable' && many" :rows="stationRows" :started="station !== null" :ready="canUseUsb && missing.length === 0" :next="isWhole ? name : ''" :taken="nameUsed" :freed="freed"
-            :apk="qrApk" :signer="signer" :wifi="wifiForQr" @start="startStation" @stop="stopStation" @add="addToStation" @retry="station?.retry($event)" @give-up="giveUp"
+            :apk="qrApk" :signer="signer" :wifi="wifiForQr" @start="startStation" @stop="stopStation" @add="addToStation" @retry="station?.retry($event)" @give-up="giveUp" @save-list="saveList"
           />
           <AdviceBox v-if="many && connectionProblem" class="mt-4" :advice="$t.install.connection[connectionProblem]" />
           <div v-show="way === 'cable' && !many">
@@ -765,7 +769,7 @@ export default defineComponent({
         :files="files" :picture="picture?.name ?? ''" :problems="problems" :fresh="fresh" :can-save="canSave" :disabled="locked"
         @change="changeFile" @picture="choosePicture" @made="fresh.push($event)" @save="saveAll"
       />
-      <InventoryCard class="print:hidden" v-if="!demo || inventory.length" :entries="inventory" @saved="unsaved = false" @load="loadInventory" />
+      <InventoryCard v-if="!demo || inventory.length" ref="inventoryCard" class="print:hidden" :entries="inventory" @saved="unsaved = false" @load="loadInventory" />
       <p class="px-2 text-on-surface-variant print:hidden">{{ $t.install.bookmarks }} <a class="link" href="../websites/">{{ $t.websites.title }}</a></p>
     </div>
   </main>

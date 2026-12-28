@@ -328,9 +328,10 @@ const en = {
     waiting: "Plug in a tablet and choose it with “Add tablet”.",
     count: (done: number) => (done === 1 ? "1 tablet is set up." : `${done} tablets are set up.`),
     states: {
-      approval: "Tap “Allow” on the tablet", name: "Waits for room and number", running: "Is being set up", done: "Done, unplug it",
-      old: "Is set up already", gone: "Plug it in again, then it goes on", failed: "It did not work",
+      approval: "Tap “Allow” on the tablet", name: "Enter room and number", running: "Leave it plugged in", done: "Done, unplug it",
+      old: "Set up already, unplug it", gone: "Plug it in again", failed: "Failed, follow the advice",
     },
+    working: "Being set up …",
     almost: "Unplug it and go on at the tablet: it shows “Almost done”",
     giveUp: "Give up",
     policyTitle: "Without choosing each tablet in the browser",
