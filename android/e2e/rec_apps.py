@@ -3,10 +3,12 @@ import apps
 from apps import OWNER
 
 MORE = r"""
+  static volatile String seen = "not asked";
+  static void watch(View t, WindowManager m) { if (Build.VERSION.SDK_INT < 35 || t.getDisplay() == null && t.getWindowToken() == null) return; m.registerTrustedPresentationListener(t.getWindowToken(), new android.window.TrustedPresentationThresholds(0.9f, 0.9f, 100), Runnable::run, is -> { seen = "" + is; say("pill presented " + is); }); }
   static volatile int frames, marked, unmarked, colour; static volatile boolean on; static volatile long asked, first; static volatile String note = "";
   static void record(Context c) { frames = marked = unmarked = 0; first = 0; note = ""; asked = SystemClock.elapsedRealtime();
     c.startActivity(new Intent(c, Ask.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION)); }
-  static String state() { return "recording " + on + ", first picture after " + (first == 0 ? "never" : (first - asked) + " ms") + ", pictures " + frames + ", with pill " + marked + ", without " + unmarked + ", colour " + Integer.toHexString(colour) + " " + note; }
+  static String state() { return "recording " + on + ", first picture after " + (first == 0 ? "never" : (first - asked) + " ms") + ", pictures " + frames + ", with pill " + marked + ", without " + unmarked + ", colour " + Integer.toHexString(colour) + ", Android says the pill is seen: " + seen + " " + note; }
   public static class Ask extends Activity {
     protected void onCreate(Bundle b) { super.onCreate(b); if (b == null) startActivityForResult(getSystemService(android.media.projection.MediaProjectionManager.class).createScreenCaptureIntent(), 3); }
     protected void onActivityResult(int r, int code, Intent data) { say("answer " + code); if (code == RESULT_OK) startForegroundService(new Intent(this, Cap.class).putExtra("code", code).putExtra("data", data)); else note = "refused " + code; finish(); }
@@ -23,7 +25,7 @@ MORE = r"""
       Point p = new Point(); getSystemService(DisplayManager.class).getDisplay(0).getRealSize(p);
       reader = android.media.ImageReader.newInstance(p.x, p.y, PixelFormat.RGBA_8888, 3);
       reader.setOnImageAvailableListener(r -> { try (android.media.Image m = r.acquireLatestImage()) { if (m == null) return; android.media.Image.Plane e = m.getPlanes()[0]; java.nio.ByteBuffer d = e.getBuffer();
-        if (frames++ == 0) first = SystemClock.elapsedRealtime(); int[] c = at(d, e, p.x / 2 - 150, 300); boolean there = c[0] > 220 && c[1] < 40 && c[2] > 220; if (there) marked++; else unmarked++;
+        if (frames++ == 0) first = SystemClock.elapsedRealtime(); int[] c = at(d, e, p.x / 2 - 150, 300); boolean there = c[0] > 200 && c[1] < 100 && c[2] > 200; if (there) marked++; else unmarked++;
         int[] k = at(d, e, p.x / 2, p.y * 3 / 4); colour = (k[0] << 16) | (k[1] << 8) | k[2]; } }, h);
       now.createVirtualDisplay("rec", p.x, p.y, 240, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, h); on = true;
       } catch (Exception e) { note = "ERROR " + e; say(note); stopSelf(); } return START_NOT_STICKY; }
@@ -46,7 +48,7 @@ CASES = r"""
 
 
 def owner():
-    code = apps.OWNER_CODE.replace("  public static class Admin extends", MORE + "  public static class Admin extends", 1).replace("      switch (what) {", "      switch (what) {" + CASES, 1)
+    code = apps.OWNER_CODE.replace("m.addView(t, p);", "m.addView(t, p); if (s.getDisplayId() == 0) t.postDelayed(() -> watch(t, m), 500);", 1).replace("  public static class Admin extends", MORE + "  public static class Admin extends", 1).replace("      switch (what) {", "      switch (what) {" + CASES, 1)
     inside = """<activity android:name="@.Main" android:exported="true" android:launchMode="singleTask" android:label="Owner"><intent-filter><action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.HOME" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>
         <activity android:name="@.Main$Ask" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:taskAffinity="org.example.ask" android:excludeFromRecents="true" android:exported="false" />

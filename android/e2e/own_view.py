@@ -89,7 +89,7 @@ def helpers(): tell("accessibility services:", shell("settings get secure enable
 
 def in_picture():
     picture = Picture(); r, g, b = picture.at(picture.width // 2 - 150, 300)
-    return "pill on the screen" if r > 220 and g < 60 and b > 220 else "NO pill on the screen"
+    return "pill on the screen" if r > 220 and g < 100 and b > 200 else "NO pill on the screen"
 
 
 def started(name):
@@ -115,7 +115,7 @@ def recording():
 def missing():
     do("packages", f"{OWNER},{GUEST}"); do("features", n=FULL); guest(); started("start")
     def then(name):
-        before = do("state"); time.sleep(3); tell(name, "| before", before.split(", ")[2:5], "| now", do("state").split(", ")[2:5], "|", in_picture(), "|", top())
+        before = do("state"); time.sleep(3); tell(name, "| before", before.split(", ")[2:7], "| now", do("state").split(", ")[2:7], "|", in_picture(), "|", top())
     shell("cmd statusbar expand-notifications"); time.sleep(2); then("shade open"); tell("in the shade", words(40)); look("shade while looked at"); shell("cmd statusbar collapse")
     shell(f"pm revoke {GUEST} android.permission.CAMERA; pm clear-permission-flags {GUEST} android.permission.CAMERA user-set user-fixed"); guest("--es go permission"); then("permission question"); look("question while looked at"); shell("input keyevent KEYCODE_BACK")
     guest("--es go files"); then("file picker"); shell("input keyevent KEYCODE_BACK")
@@ -145,41 +145,32 @@ def pinned(features, packages):
     tell("lock task", do("mode"), "features", answer)
 
 
-@step("the pill on a second display")
-def second():
-    do("pin", n=0); home(); shell("settings put global overlay_display_devices 1280x720/160"); time.sleep(6); tell(do("pill", n=1)); time.sleep(2); guest(); look("two displays app in front")
-    where = lambda: re.findall(r"PILL\d|isOnScreen=\w+", shell("dumpsys window windows | grep -A40 'Window #.*PILL' | grep -E 'Window #|isOnScreen'"))
-    tell("nothing in the way", where()); guest("--es go details"); tell("settings page", top(), where(), in_picture()); shell("am start -f 0x10008000 -a android.settings.SETTINGS"); time.sleep(3); tell("settings", top(), where(), in_picture())
-    shell("settings delete global overlay_display_devices"); time.sleep(3); do("pill", n=1); home()
+@step("Android's own sign in the bar")
+def chip():
+    do("stop"); time.sleep(1); guest(); started("start"); shell("input tap 240 24"); time.sleep(2); tell("sign tapped", top(), words(30)); look("sign tapped")
+    node = next((n for n in parts() if re.search("stop", (n.get("text") or ""), re.I) and n.get("clickable") == "true"), None)
+    if node is not None: shell("input tap %d %d" % middle(node)); time.sleep(3)
+    tell("stop", node is not None, do("state"))
 
 
-ASKS = ["permission", "files", "content", "photos", "camera", "share", "print", "install", "web", "details", "notes", "android.settings.WIFI_SETTINGS", "android.settings.SETTINGS",
-        "android.settings.panel.action.INTERNET_CONNECTIVITY", "android.settings.BLUETOOTH_SETTINGS", "android.settings.ACCESSIBILITY_SETTINGS", "android.settings.INPUT_METHOD_SETTINGS", "android.settings.APPLICATION_DEVELOPMENT_SETTINGS"]
-
-
-@step("1 What an app asks for in lock task")
-def asks():
-    for name, features, packages in (("only the app on the list", FULL, [OWNER, GUEST]), ("strict, only the app on the list", FULL | BLOCK, [OWNER, GUEST]), ("strict, with the helpers of Android", FULL | BLOCK, [OWNER, GUEST, *HELPERS, "android"])):
-        pinned(features, packages); print("  --", name, flush=True)
-        for what in ASKS:
-            if what == "camera": shell(f"pm grant {GUEST} android.permission.CAMERA")
-            elif what == "permission": shell(f"pm revoke {GUEST} android.permission.CAMERA; pm clear-permission-flags {GUEST} android.permission.CAMERA user-set user-fixed")
-            tell(opens(what))
-        for what in ("android.settings.WIFI_SETTINGS", "android.settings.SETTINGS", "files", "camera", "web"): tell(opens(what, True))
-        look(name.replace(",", ""))
-        if BLOCK & features and len(packages) > 2: opens("share"); look("share sheet strict"); opens("files"); look("files strict")
-
-
-@step("after a restart, nothing touched")
-def restart():
-    do("stop"); do("auto", n=1); do("pin", n=1); time.sleep(2); adb("reboot"); time.sleep(20); adb("wait-for-device")
+def restart(LIMIT, LIST):
+    do("stop"); do("packages", ",".join(LIST)); do("features", n=LIMIT); do("auto", n=1); do("pin", n=1); time.sleep(2); adb("reboot"); time.sleep(20); adb("wait-for-device")
     tell("booted", until(lambda: shell("getprop sys.boot_completed").strip() == "1", 240))
     tell("start page by itself", until(lambda: "owner" in top(), 60), top())
     said = lambda: [it.split("Owner")[-1].strip(" :") for it in shell("logcat -d -s Owner:I").splitlines() if "Owner" in it]
     tell("pill by itself", until(lambda: any("pill after boot" in it for it in said()), 90), said(), in_picture()); tell("lock task", do("mode")); helpers()
     tell("rights", shell(f"appops get {OWNER} SYSTEM_ALERT_WINDOW; appops get {OWNER} PROJECT_MEDIA").split("\n")); guest(); tell("app in front", top())
     until(lambda: any("recording after boot" in it for it in said()), 90); time.sleep(6)
-    tell("recording by itself", do("state"), "| in front", top(), in_picture(), said()); look("after the restart"); home(); guest(); tell("goes on", do("state"))
+    tell("recording by itself", do("state"), "| in front", top(), in_picture(), said()); look(f"after the restart {LIMIT}"); home(); guest(); tell("goes on", do("state"))
+
+
+@step("after a restart, nothing touched, permanent lock task")
+def one(): restart(FULL, [OWNER, GUEST])
+
+
+@step("after a restart, nothing touched, strict lock task with system ui")
+def two(): restart(FULL | BLOCK, [OWNER, GUEST, "com.android.systemui"])
+
 
 
 tell("END"); end()
