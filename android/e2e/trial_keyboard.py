@@ -31,7 +31,7 @@ def field(tag, *extras, wanted=True):
     shell(f"am start --activity-clear-task -n {APP}/.E2eFieldActivity {' '.join(extras)}")
     time.sleep(3)
     size = re.search(r"(\d+)x(\d+)", shell("wm size").splitlines()[-1])
-    node = next((n for n in nodes() if n["y"] < int(size[2]) // 2 and n["package"] == APP), None)
+    node = next((n for n in nodes() if int(size[2]) * .1 < n["y"] < int(size[2]) * .3 and n["x"] < int(size[1]) * .7 and n["package"] == APP), None)
     if node:
         finger(node["x"], node["y"])
     time.sleep(4)
@@ -51,6 +51,7 @@ PLAIN = ("--ez", "plain", "true")
 @step("Chosen by Guppy as device owner only")
 def _():
     shell("settings put secure show_ime_with_hard_keyboard 1")
+    shell(f"cmd notification allow_listener {APP}/.notices.NoticeListener")
     shell(f"pm revoke {APP} android.permission.WRITE_SECURE_SETTINGS")
     say("language of Android: " + shell("getprop persist.sys.locale").strip() + "; before " + chosen())
     say("locked: " + basic("restrict", KEYS, value="settings_locked"))
