@@ -65,7 +65,7 @@ Schüler nehmen nie echte Einstellungen vor: Sie ändern nur, was ihnen gehört 
 | --- | --- |
 | Zurücksetzen über die Einstellungen | `DISALLOW_FACTORY_RESET` |
 | Zurücksetzen über das Recovery-Menü | Geräteschutz (FRP): nur die Google-Konten aus `android.json` schalten das Tablet wieder frei |
-| Abgesicherter Modus, neue Benutzer, neue Konten | `DISALLOW_SAFE_BOOT`, `DISALLOW_ADD_USER`, `DISALLOW_MODIFY_ACCOUNTS` |
+| Abgesicherter Modus, neue Benutzer (außer durch Guppy), neue Konten | `DISALLOW_SAFE_BOOT`, `DISALLOW_ADD_USER`, `DISALLOW_MODIFY_ACCOUNTS` |
 | USB-Debugging | nach der Einrichtung durch `DISALLOW_DEBUGGING_FEATURES` gesperrt |
 | Apps installieren oder entfernen | nur durch die App selbst |
 | App beenden | `setUserControlDisabledPackages` |
@@ -109,6 +109,17 @@ In der „Geräte-Einrichtung“ lässt sich der Startbildschirm eines Tablets a
 ### Verwaltung am Gerät
 
 „Geräte-Einrichtung“ öffnet sich mit dem Admin-Passwort. Dort stehen Raum, Nummer, Rolle, WLAN, Apps, Kiosk, Version, Update-Suche und „Aus der Verwaltung entfernen“.
+
+### Weitere Benutzer
+
+Wie in Goldfish OS gibt es neben dem gemeinsamen Konto „Schule“ weitere Konten für Personen, die auf dem Gerät Dateien behalten wollen. Jedes ist ein eigener Benutzer von Android.
+
+- **Anlegen und entfernen:** nur in „Geräte-Einrichtung“, Seite „Benutzer“, mit Name und Passwort. Ohne Passwort entsteht kein Konto. Android legt den Benutzer im Hintergrund an, dessen Guppy setzt das Passwort, und erst dann erscheint er in der Liste; geht etwas schief, wird er sofort wieder gelöscht. Wer entfernt, löscht alles darin.
+- **Anzahl:** legt der Hersteller fest. Lässt Android keinen weiteren zu, steht der Grund auf der Seite.
+- **Beim Start:** Gibt es nur „Schule“, ist es ohne Frage angemeldet. Gibt es mehrere Konten, fragt das Gerät nach dem Start und nach jedem Abmelden „Wer meldet sich an?“. `"login": "screen"` in `device.json` zeigt diese Seite auch ohne weitere Konten. „Schule“ braucht kein Passwort, bei den anderen fragt Androids eigene Seite. Bei „Nur bestimmte Apps“ kommt die Frage nicht.
+- **Im weiteren Konto:** derselbe Startbildschirm, aber keine Einschränkung für Schüler, kein Zurücksetzen, kein neuer Tag, kein Klassenraum, kein „Meine Dateien“ und keine „Geräte-Einrichtung“. Es gilt nur, was immer gilt: kein Werksreset, kein abgesicherter Modus, keine neuen Benutzer, Guppy bleibt. Regeln für Schüler, die Android nur für das ganze Gerät kennt, ruhen, solange das Konto vorn ist.
+- **Lehrkräfte:** sehen „Kein Bild: keine Sitzung“ und sperren nur „Schule“, wie in Goldfish OS.
+- **Von der Schule** bekommt es Startbildschirm, Lesezeichen, Farben und Hintergrund und die Apps der Liste, bei jedem Öffnen des Startbildschirms neu. Schlüssel, WLAN-Passwort, Admin-Passwort und Kopplung bleiben im gemeinsamen Konto.
 
 ### Konfiguration
 

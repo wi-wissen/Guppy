@@ -12,12 +12,13 @@ import re
 import tempfile
 import time
 
-from tablet import APP, Teacher, adb, check, end, give_up, reconnect, reset_done, said, say, school_key, sees, set_up, shell, shot, tap, until
+from tablet import APP, Teacher, adb, check, end, find, give_up, reconnect, reset_done, said, say, school_key, sees, set_up, shell, shot, tap, until
 
 CHROME = "com.android.chrome"
 NAME, PASSWORD = "Weber", "geheim12"  # a name the shell needs no quotes for
 WHO = ("Who is signing in?", "Wer meldet sich an?")
-ALWAYS = {"no_factory_reset", "no_safe_boot", "no_add_user"}
+# The last two are Android's own beginning for every further user, on phones.
+ALWAYS, ANDROID = {"no_factory_reset", "no_safe_boot", "no_add_user"}, {"no_sms", "no_outgoing_calls"}
 key = school_key(tempfile.mkdtemp())
 with open(key, encoding="utf-8") as f:
     private = f.read()
@@ -54,11 +55,24 @@ def is_locked():
 
 
 def sign_in():
-    """Types the password on Android's own page."""
-    for _ in range(4):
-        shell(f"input keyevent WAKEUP; wm dismiss-keyguard; sleep 2; input text {PASSWORD}; input keyevent ENTER")
-        if until(lambda: not is_locked(), 15):
-            return True
+    """Types the password on Android's own page, and counts its dots: right after the change to another user some keys get lost."""
+    seen = []
+    for _ in range(6):
+        shell("input keyevent WAKEUP; wm dismiss-keyguard")
+        time.sleep(3)
+        field = find("Device password", "Password", "Passwort")
+        if field:
+            shell(f"input tap {field.x} {field.y}")
+        shell("input keyevent MOVE_END; input keyevent " + " ".join(["DEL"] * 12) + f"; sleep 1; input text {PASSWORD}")
+        time.sleep(1)
+        dots = max((word.count("\u2022") for word in said()), default=0)
+        seen.append(dots)
+        if dots in (0, len(PASSWORD)):  # 0: Android does not say it
+            shell("input keyevent ENTER")
+            if until(lambda: not is_locked(), 10):
+                print(f"note  dots seen: {seen}")
+                return True
+    print(f"note  dots seen: {seen}, {said()}")
     return False
 
 
@@ -121,7 +135,11 @@ shot("accounts-3-there")
 
 say("No rule for pupils there")
 rules = set(facts(user).get("rules", []))
-check("only what always holds", rules == ALWAYS, rules)
+check("only what always holds", rules - ANDROID == ALWAYS, rules)
+own = re.search(rf"UserInfo\{{{user}:.*?(?=UserInfo\{{|\Z)", shell("dumpsys user"), re.S)
+print("note ", re.sub(r"\s+", " ", own.group(0))[:1500] if own else "nothing about the user")
+by_guppy = re.search(r"Device policy.*?restrictions:(.*?)Effective", own.group(0) if own else "", re.S)
+check("and Guppy has forbidden nothing else", not by_guppy or not any(rule in by_guppy.group(1) for rule in ANDROID), by_guppy and by_guppy.group(1))
 check("all apps", CHROME in facts(user).get("apps", []), facts(user))
 shell(f"am start --user {user} -a android.settings.SETTINGS")
 check("Android's settings open", until(lambda: "settings" in in_front().lower(), 20), in_front())
