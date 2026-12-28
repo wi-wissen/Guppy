@@ -23,8 +23,8 @@ const loadApps = async (page) => {
   await page.getByTestId("accept").click();
 };
 /** The basics are typed in, and the school has changed its list of apps. */
-const enterBasics = async (page) => {
-  for (const [id, text] of [["password", "ein-langes-passwort"], ["password-again", "ein-langes-passwort"], ["room", "r204"], ["number", "01"], ["ssid", "Schule"], ["wifi-password", "beispiel-wlan"]]) {
+const enterBasics = async (page, { room = "r204", number = "01" } = {}) => {
+  for (const [id, text] of [["password", "ein-langes-passwort"], ["password-again", "ein-langes-passwort"], ["room", room], ["number", number], ["ssid", "Schule"], ["wifi-password", "beispiel-wlan"]]) {
     await page.locator(`#${id}`).fill(text);
   }
 };
@@ -86,12 +86,8 @@ const shots = [
   } },
   { name: "start-screen-phone", path: "de/start-screen/", options: PHONE, act: loadApps },
   { name: "qr", path: "de/install/?qr", release: true, async act(page) {
-    await page.getByTestId("files").setInputFiles([
-      ["admin.json", { version: 1, password: "demo-password" }],
-      ["network.json", { version: 1, wifi: { ssid: "Schule", password: "demo-password" } }],
-      ["android.json", { version: 1, apps: [{ package: "org.localsend.localsend_app", source: "fdroid" }] }],
-    ].map(([name, data]) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) })));
-    await page.getByTestId("key-none").click();
+    await enterBasics(page, { room: "", number: "" });
+    await page.getByTestId("save-now").click();
     await page.getByTestId("make").click();
     await page.getByTestId("qr").waitFor();
   } },
