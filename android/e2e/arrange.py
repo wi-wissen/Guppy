@@ -43,13 +43,14 @@ def drag(start, *ways, hold=1.0):
 
 
 def icon(name, seconds=15):
-    """The middle of the picture, which is above the name."""
+    """The middle of the picture. Android names the tile, or only the name below its picture."""
     found = []
     if not until(lambda: found.append(find(name)) or found[-1], seconds):
         shot(f"missing-{name}")
         give_up(f"{name} is on the screen", said())
     node = found[-1]
-    return node.x, node.top + round(30 * density)
+    is_tile = node.bottom - node.top > 60 * density
+    return node.x, node.top + round((30 if is_tile else -38) * density)
 
 
 def arranging():
