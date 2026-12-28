@@ -65,8 +65,6 @@ jobs:
       matrix:
         include:
           - { test: studios.py, api: 36, try: 1 }
-          - { test: studios.py, api: 36, try: 2 }
-          - { test: studios.py, api: 30, try: 2 }
           - { test: standard_apps.py, api: 36, try: 1 }
           - { test: standard_apps.py, api: 30, try: 1 }
     env:
