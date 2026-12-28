@@ -84,6 +84,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             features = if (wanted.netdrives == null) Feature.ANDROID - Feature.DRIVES else Feature.ANDROID,
             kioskApps = graph.catalog.kioskApps(TeacherKiosk.packages(wanted), graph.files.services.isNotEmpty()).map { KioskApp(it.packageName, it.label) },
             kioskOffers = TeacherKiosk.offers(wanted),
+            port = graph.classroomPort,
         )
         val before = ending
         job = graph.scope.launch {
