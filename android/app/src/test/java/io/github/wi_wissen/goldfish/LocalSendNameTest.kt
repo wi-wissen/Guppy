@@ -90,7 +90,7 @@ class LocalSendNameTest {
             return true
         }
         override suspend fun type(node: UiNode, text: String) = true.also { typed = text }
-        override suspend fun scroll(node: UiNode, down: Boolean) = (scrolled != down).also { scrolled = down }
+        override suspend fun scroll(node: UiNode, down: Boolean) = true.also { scrolled = down }
         override suspend fun dismiss(node: UiNode) = true.also { typed = null }
     }
 

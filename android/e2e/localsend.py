@@ -66,6 +66,7 @@ def covered():
 def home():
     shell("input keyevent HOME")
     until(lambda: not on_top(LOCALSEND + "/"), 10)
+    time.sleep(3)  # a session begins with the page for the sign-in, which comes after the start screen
 
 
 def outcomes():
@@ -124,7 +125,7 @@ say("A guest")
 named("a guest", DEVICE)
 shot("localsend-home")
 came, _ = open_app()
-check("the second time LocalSend opens without a cover", not came and on_top(LOCALSEND + "/"), log())
+check("the second time LocalSend opens without a cover", not came and on_top(LOCALSEND + "/"), (came, shell("dumpsys activity activities | grep ResumedActivity"), log()))
 check("and has the name still", answers(DEVICE), alias())
 shot("localsend-guest")
 home()

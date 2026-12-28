@@ -24,6 +24,9 @@ class LocalSendPage(private val nodes: List<UiNode>) {
     /** Nothing is drawn yet: the app is starting. */
     val isEmpty = nodes.none { it.label.isNotEmpty() || it.clicks || it.edits }
 
+    /** What is written on the page: after a scroll something else. */
+    val labels = nodes.map { it.label }
+
     /** Receive, send, settings. On every other page of LocalSend, for example during a transfer, they are missing. */
     private val tabs: List<UiNode>? = nodes.filter { it.clicks && '\n' in it.label }.groupBy { it.parent }.values
         .singleOrNull { it.size == TABS && it.count(UiNode::selected) == 1 }

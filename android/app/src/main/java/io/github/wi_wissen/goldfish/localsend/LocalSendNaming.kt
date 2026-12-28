@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish.localsend
 
 import android.graphics.PixelFormat
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.WindowManager
@@ -82,6 +83,7 @@ class LocalSendNaming(private val service: GuppyAccessibilityService, private va
 
     private inner class Screen : LocalSendScreen {
         override suspend fun look(): LocalSendPage? = Questions.ask {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) service.clearCache()
             val root = service.windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.firstNotNullOfOrNull { window -> window.root?.takeIf { it.packageName == Blocks.LOCALSEND } }
             root?.let { LocalSendPage(read(it)) }
         }
@@ -89,6 +91,8 @@ class LocalSendNaming(private val service: GuppyAccessibilityService, private va
         private fun read(root: AccessibilityNodeInfo): List<UiNode> {
             val found = ArrayList<UiNode>()
             fun walk(node: AccessibilityNodeInfo, parent: Int) {
+                // Android keeps what a service has seen, and does not always hear of a change.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && !node.refresh()) return
                 val at = found.size
                 val actions = node.actionList.map { it.id }
                 found += UiNode(

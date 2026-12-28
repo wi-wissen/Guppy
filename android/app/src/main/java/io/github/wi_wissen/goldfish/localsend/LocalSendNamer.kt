@@ -84,14 +84,15 @@ class LocalSendNamer(
 
     private suspend fun work(name: String, screen: LocalSendScreen): Outcome {
         step("start")
-        val first = screen.until(START_MS) { !it.isEmpty } ?: return Outcome.FAILED
+        val wasThere = screen.look()?.isOnline == true
+        screen.until(START_MS) { !it.isEmpty } ?: return Outcome.FAILED
         if (midway) tidy(screen)
         step("tabs") // a transfer has a page of its own without them
         val page = screen.until(PAGE_MS) { it.hasTabs } ?: return Outcome.NOT_NOW
         if (page.receive?.selected == true) {
             step("network") // LocalSend looks for shared files only when its server runs
             screen.until(SERVER_MS) { it.isOnline } ?: return Outcome.NOT_NOW
-            delay(if (first.isOnline) STILL_MS else SHARE_MS)
+            delay(if (wasThere) STILL_MS else SHARE_MS)
             if ((screen.until(PAGE_MS) { it.hasTabs } ?: return Outcome.NOT_NOW).answersAs(name)) return Outcome.DONE
         }
         midway = true
@@ -134,9 +135,10 @@ class LocalSendNamer(
             for (at in 0..MOST_STEPS) {
                 val page = screen.until(PAGE_MS) { it.settings?.selected == true && (it.name != null || it.scroller != null) } ?: return null
                 if (page.name != null) return page
-                if (!screen.scroll(page.scroller!!, down)) break
+                screen.scroll(page.scroller!!, down) // LocalSend says yes also at the end
                 step("scrolled")
-                delay(SCROLL_MS)
+                val moved = screen.until(SCROLL_MS) { it.name != null || it.labels != page.labels } ?: break
+                if (moved.name == null) delay(LOOK_MS) // it may still be on its way
             }
         }
         return null
@@ -176,8 +178,8 @@ class LocalSendNamer(
         private const val STILL_MS = 300L
 
         /** After a start of LocalSend, until it has looked for shared files. */
-        private const val SHARE_MS = 1_000L
-        private const val SCROLL_MS = 250L
+        private const val SHARE_MS = 700L
+        private const val SCROLL_MS = 700L
         private const val LOOK_MS = 100L
         private const val TIDY_MS = 2_500L
         private const val MOST_STEPS = 8
