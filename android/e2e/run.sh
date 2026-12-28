@@ -722,7 +722,12 @@ do_ install --es file /sdcard/Download/next.apk >/dev/null
 updated() { [ "$(field "$(state)" version)" = 2 ]; }
 check "the app updated itself without a question" until_ 120 updated
 opened() { [ "$(field "$(state)" usb_opened)" -ge 1 ] 2>/dev/null; }
-until_ 60 opened # the new version locks USB debugging when it starts
+# The new version locks USB debugging when it starts. As in wait_after_lock: adb sometimes keeps the dead connection.
+if ! until_ 60 opened; then
+    echo "note  $(adb devices | sed -n 2p); connecting again"
+    adb kill-server; adb start-server >/dev/null 2>&1
+    until_ 90 opened
+fi
 s=$(state)
 echo "      $s"
 has "still device owner" "$(field "$s" owner)" True
