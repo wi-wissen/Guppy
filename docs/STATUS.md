@@ -124,7 +124,7 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-28: Looking at a pupil's screen must work without the accessibility service, the most important function for the maintainer.
   Shown with a small owner app on Android 11 and 16, also after a restart; while Android hides the note "Fernansicht aktiv", no picture
   goes out (F). The service stays for remote control and for the picture of a monitor.
-  What a device owner can do alone, and the lock task decided for pupils and teachers: [LOCK-TASK.md](LOCK-TASK.md).
+  What a device owner can do alone: [LOCK-TASK.md](LOCK-TASK.md).
 - 2026-12-28: Exactly one allowed app or website opens by itself, whoever chose it. Twins of the standard apps are hidden only at the
   next reset, never while somebody uses the tablet; an app the school names itself is never hidden.
 - 2026-12-28: The start screen gets one card with person, device, sign-in and "Melden" instead of date and fish head (phone: full width;
