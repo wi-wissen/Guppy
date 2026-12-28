@@ -132,7 +132,7 @@ class FakeServer : DriveFactory {
 class TestApp : GoldfishApp() {
     val server = FakeServer()
     val device = FakeDevice()
-    override val graph: AppGraph by lazy { AppGraph(this, device, testBox(), server) }
+    override val graph: AppGraph by lazy { AppGraph(this, device, testBox(), server, classroomPort = 0) }
     override fun onCreate() = Unit
 }
 
