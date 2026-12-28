@@ -224,7 +224,8 @@ if check("LibreTube opens", opens(TUBE, "LibreTube", in_list), said()):
     print("note ", said())
     shot("standard-libretube-later")
 shell("input keyevent HOME; am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'https://www.youtube.com/watch?v=jNQXAC9IVRw'")
-check("a link to YouTube opens in Brave without a question", until(lambda: on_top(BRAVE), 30), (shell("dumpsys activity activities | grep -m1 ResumedActivity"), said()))
+# Since Android 12 an app gets the links of its own website, so Google's stands before the browser where the tablet has it.
+check("a link to YouTube opens in Brave or Google's app, without a question", until(lambda: on_top(BRAVE) or on_top("com.google.android.youtube"), 30), (shell("dumpsys activity activities | grep -m1 ResumedActivity"), said()))
 
 say("Music")
 # From "Downloads" Fossify's player opens no song, see line K in docs/DEVICE-TEST.md.
