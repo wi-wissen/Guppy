@@ -211,16 +211,20 @@ if check("Android knows the song", row[-1]):
     check("the player opens", opens(MUSIC, "Music Player", in_list), said())
     time.sleep(10)
     shell("input keyevent HOME")
-    for _ in range(4):      # on Android 11 it sometimes keeps a folder from uiautomator that is on the screen, until it starts anew
+    song = None
+    for _ in range(8):      # on Android 11 it sometimes keeps a folder from uiautomator that is on the screen, until it starts anew
         shell("am force-stop com.google.android.documentsui; am force-stop com.android.documentsui")
         shell("am start -a android.intent.action.VIEW -t vnd.android.document/root -d content://com.android.externalstorage.documents/root/primary")
-        if until(lambda: find("Music"), 12):
-            break
-    for name in ("Music", "song.wav"):
-        time.sleep(3)
-        place = until(lambda: find(name), 15) and find(name)
-        if check(f'"{name}" is in the file app', place, said()):
-            finger(place.x, place.y)
+        folder = until(lambda: find("Music"), 12) and find("Music")
+        if folder:
+            time.sleep(3)
+            folder = find("Music") or folder
+            finger(folder.x, folder.y)
+            song = until(lambda: find("song.wav"), 12) and find("song.wav")
+            if song:
+                break
+    if check('"song.wav" is in the folder Music of the file app', song, said()):
+        finger(song.x, song.y)
     check("a song from the folder Music plays", until(lambda: re.search(r"state=PLAYING|state=3\b|PlaybackState \{state=3", shell("dumpsys media_session")) and on_top(MUSIC), 30),
           (shell("dumpsys activity activities | grep -m1 ResumedActivity"), shell("dumpsys media_session | grep -E 'package=|state='"), said()))
     shot("standard-music")
