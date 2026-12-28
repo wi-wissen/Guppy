@@ -9,7 +9,7 @@ import type { Topic } from "../config/topics";
 export const GROUPS = {
   setup: ["cable", "qr", "many", "network"],
   config: ["config", "basics", "apps", "school-apps", "bookmarks", "start-screen", "drives", "school-key", "server-key"],
-  everyday: ["reset", "device-setup", "certain-apps", "files"],
+  everyday: ["reset", "device-setup", "users", "certain-apps", "files"],
   more: ["classroom", "server"],
 } as const;
 export type Group = keyof typeof GROUPS;

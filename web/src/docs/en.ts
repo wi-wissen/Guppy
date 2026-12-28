@@ -398,6 +398,7 @@ const docs: Docs = {
           ["Wi-Fi", "Change network and password"],
           ["Apps", "State of every app, look for updates, install an app from a file, arrange the start screen"],
           ["Only certain apps", "Restrict for good or for an hour"],
+          ["Users", "Add and remove [further accounts](users)"],
           ["Server", "Connect to the school server"],
           ["Protection", "What is locked, and “Allow USB debugging” until the next restart"],
           ["Device test", "Does this model suit the school?"],
@@ -417,6 +418,28 @@ const docs: Docs = {
           "**Data protection:** on Android 15 and newer Guppy looks which page is in front while a pupil works. It does so only to close pages of Android’s settings. It keeps nothing of it and tells nobody.",
         ] },
         { picture: "app/admin-protection", alt: "The page “Protection”: reset, new accounts and USB debugging are locked." },
+      ],
+    },
+    users: {
+      title: "Further users",
+      lead: "For people who want to keep files on a tablet, for example a teacher.",
+      blocks: [
+        { p: "Everybody shares the account “School”, which is emptied after every use. A further account has its own password, keeps its apps and files, and has none of the restrictions of the shared account. The classroom does not see it." },
+        { h: "Add and remove" },
+        { steps: [
+          "Open [Device setup](device-setup) → “Users”.",
+          "Under “New user”, enter the name and twice the password, at least 4 characters. Then “Add”.",
+          "To delete one, tap “Remove” at the name and confirm the question. Everything in this account is gone then too.",
+        ] },
+        { note: "Nobody can read the password later. Whoever forgets it loses what is in the account." },
+        { h: "At the start" },
+        { p: "As soon as there is a further account, the tablet asks “Who is signing in?”. To choose from are “School” without a password, the names that were added, and “Device setup”." },
+        { h: "Good to know" },
+        { list: [
+          "[My files](files) exists only in the account “School”.",
+          "On phones Android allows no calls and no SMS in further accounts.",
+          "Some makers allow no further user. Then the page “Users” says so.",
+        ] },
       ],
     },
     "certain-apps": {
