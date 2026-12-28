@@ -152,6 +152,17 @@ def build_app(folder, package, manifest, source):
     return apk
 
 
+def applied():
+    """After new settings: they lock USB debugging again, and the test build opens it after some seconds."""
+    def open_again():
+        return (state().get("usb_opened") or 0) > 0
+    for _ in range(4):
+        if until(open_again, 25):
+            return root()
+        adb("kill-server")  # it keeps the dead connection
+    give_up("the emulator answers again", adb("devices"))
+
+
 def set_up(files, apk):
     """The setup over USB with [files], name to content, up to the start screen. A fresh emulator."""
     adb("wait-for-device")

@@ -11,7 +11,7 @@ import json
 import os
 import time
 
-from tablet import APP, adb, check, end, find, give_up, hook, on_top, reset_done, said, sees, set_up, shell, shot, state, tap, until
+from tablet import APP, adb, applied, check, end, find, give_up, hook, on_top, reset_done, said, sees, set_up, shell, shot, state, tap, until
 
 PHONE = bool(os.environ.get("GUPPY_PHONE"))
 CANDIDATES = ("com.google.android.deskclock", "com.android.chrome", "com.google.android.contacts", "com.android.camera2",
@@ -20,11 +20,12 @@ FILE = "/sdcard/Download/guppy-startseite.json"
 
 
 def home():
+    """What is in force. Without an arrangement, or without an answer, that alone, so that a check can say it."""
     text = hook("arranged").replace('\\"', '"')
     try:
         return json.loads(text)
     except ValueError:
-        return text
+        return {"pages": None, "answer": text}
 
 
 def drag(start, *ways, hold=1.0):
@@ -42,13 +43,14 @@ def drag(start, *ways, hold=1.0):
 
 
 def icon(name, seconds=15):
-    """The middle of the picture, which is above the name."""
+    """The middle of the picture. Android names the tile, or only the name below its picture."""
     found = []
     if not until(lambda: found.append(find(name)) or found[-1], seconds):
         shot(f"missing-{name}")
         give_up(f"{name} is on the screen", said())
     node = found[-1]
-    return node.x, node.top + round(30 * density)
+    is_tile = node.bottom - node.top > 60 * density
+    return node.x, node.top + round((30 if is_tile else -38) * density)
 
 
 def arranging():
@@ -88,7 +90,10 @@ if len(there) < 6:
 a, b, c, d, e, new = there[:6]
 start = {"dock": [], "pages": [[a, b, {"folder": "School", "items": [c]}], [d, e]], "all_apps": True}
 answer = hook("arrange", "--es home '" + json.dumps(start) + "'")
-check("a start screen with two pages", home()["pages"] == start["pages"], answer or home())
+applied()
+if home()["pages"] != start["pages"]:
+    give_up("a start screen with two pages", (answer, home()))
+check("a start screen with two pages", True)
 
 print("\n== With the finger", flush=True)
 check("behind the password", arranging(), said())
@@ -100,8 +105,12 @@ shot("arrange-moved")
 drag(icon(names[a]), (*icon("Folder School"), 0.3))
 check("and into a folder", not find(names[a]), said())
 
-shell(f"input swipe {width // 2} {height * 2 // 3} {width // 2} {height // 6} 250")
-check("a swipe opens all apps", sees("Search apps"), said())
+for swipe in range(1, 4):  # a slow emulator can miss one; the log says how many it took
+    shell(f"input swipe {width // 2} {height * 2 // 3} {width // 2} {height // 6} 600")
+    if sees("Search apps", seconds=8):
+        break
+print(f"      swipes: {swipe}", flush=True)
+check("a swipe opens all apps", find("Search apps"), said())
 time.sleep(1)
 from_all = icon(names[new])
 drag(from_all, (width // 2, height // 2, 0.8), (width - round(8 * density), height // 2, 1.6), (width // 2, height // 2, 1.0))
@@ -118,8 +127,10 @@ drag(icon(names[new]), (width // 2, round(60 * density), 0.6))
 check("an icon goes away at the top", not find(names[new]), said())
 check("nothing is in force yet", home()["pages"] == start["pages"], home())
 tap("Done")
+time.sleep(1)
+applied()
 wanted = [[b, {"folder": "School", "items": [c, a]}], [{"folder": "Folder", "items": [e, d]}]]
-check("then all of it is", until(lambda: home().get("pages") == wanted, 10), home())
+check("then all of it is", until(lambda: home()["pages"] == wanted, 10), home())
 shell("input keyevent HOME")
 check("the start screen shows it", until(lambda: on_top("HomeActivity") and in_front(names[b]) and not find(names[new]), 20), said())
 shot("arrange-done")
@@ -178,6 +189,7 @@ hook("reset")
 check("a reset runs", until(lambda: state().get("reset_time") != last and reset_done(), 180), state())
 check("the arrangement stays", home()["pages"] == wanted, home())
 hook("arrange")
+applied()
 check("until somebody goes back to the school's", hook("arranged") == "school", hook("arranged"))
 crash = shell("logcat -d -b crash -v brief")
 check("the app has not crashed", APP not in crash, crash[-2500:])
