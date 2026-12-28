@@ -123,6 +123,7 @@ export default defineComponent({
         </li>
       </ul>
       <p class="mt-5"><a class="link" href="docs/apps/">{{ $t.home.appsLink }}</a></p>
+      <p class="mt-2 text-sm text-on-surface-variant">{{ $t.home.appsCredit }} <a class="link" href="https://github.com/daijro/honeydew" target="_blank" rel="noopener noreferrer">© The Honeydew contributors</a>, GPL-3.0-or-later</p>
     </section>
 
     <section class="wrap-page mt-20">
