@@ -7,9 +7,6 @@ import io.github.wi_wissen.goldfish.apps.ApkManifest
 import io.github.wi_wissen.goldfish.apps.AppArchive
 import io.github.wi_wissen.goldfish.apps.ArchiveProblem
 import io.github.wi_wissen.goldfish.apps.DeviceTraits
-import io.github.wi_wissen.goldfish.apps.ExtraFile
-import io.github.wi_wissen.goldfish.apps.ExtraFiles
-import io.github.wi_wissen.goldfish.apps.ExtraFolder
 import io.github.wi_wissen.goldfish.apps.HandInstall
 import io.github.wi_wissen.goldfish.apps.HandProblem
 import io.github.wi_wissen.goldfish.apps.HandState
@@ -19,7 +16,6 @@ import io.github.wi_wissen.goldfish.apps.Packages
 import io.github.wi_wissen.goldfish.config.AndroidApp
 import io.github.wi_wissen.goldfish.config.AppSource
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -42,7 +38,6 @@ class HandInstallTest {
     private val present = mutableMapOf<String, PackageFacts>()
     private val installs = mutableListOf<Pair<String, Int>>()
     private val kept = mutableListOf<String>()
-    private val removed = mutableListOf<String>()
 
     private val packages = object : Packages {
         override fun installed(packageName: String) = present[packageName]
@@ -54,20 +49,12 @@ class HandInstallTest {
             installs += facts.packageName to parts.size
         }
         override fun installedByUs() = emptySet<String>()
-        override suspend fun remove(packageName: String) { removed += packageName }
-    }
-    private var mayPlace = false
-    private var placeFails = false
-    private val obb by lazy { File(folder.root, "obb") }
-    private val extras = object : ExtraFiles {
-        override suspend fun canPlace(packageName: String, bytes: Long) = mayPlace && ExtraFolder(obb).canPlace(packageName, bytes)
-        override suspend fun place(packageName: String, extras: List<ExtraFile>) = if (placeFails) throw IOException() else ExtraFolder(obb).place(packageName, extras)
+        override suspend fun remove(packageName: String) = Unit
     }
     private val work get() = File(folder.root, "by-hand")
     private val hand by lazy {
         HandInstall(
             packages, AppArchive(DeviceTraits(34, listOf("arm64-v8a"), 320, setOf("de"))),
-            extras,
             work, "io.github.wi_wissen.goldfish", { list }, { "Beispiel" }, { kept += it }, {},
         )
     }
@@ -119,7 +106,7 @@ class HandInstallTest {
         assertEquals(failed(ArchiveProblem.DAMAGED), read("no app".toByteArray()))
         assertEquals(failed(ArchiveProblem.ENCRYPTED), read("no app".toByteArray(), "x.apkm"))
         assertEquals(HandState.Failed(HandProblem.Guppy), read(apk("io.github.wi_wissen.goldfish")))
-        assertEquals("extra files, but no right to put them there", HandState.Failed(HandProblem.NoExtraFiles), read(zip("a.apk" to apk(), "main.1.org.example.app.obb" to ByteArray(9))))
+        assertEquals("it would not work without them", failed(ArchiveProblem.EXTRA_FILES), read(zip("a.apk" to apk(), "main.1.org.example.app.obb" to ByteArray(9))))
         hand.read("x") { throw IOException() }
         assertEquals("the stick was pulled out", failed(ArchiveProblem.DAMAGED), hand.state.value)
         hand.read("x") { throw SecurityException() }
@@ -129,25 +116,5 @@ class HandInstallTest {
         hand.install()
         assertEquals(HandState.Failed(HandProblem.Refused), hand.state.value)
         assertFalse(work.exists())
-    }
-
-    @Test
-    fun `extra files are put where the app looks for them`() = runTest {
-        val name = "main.7.org.example.app.obb"
-        val file = zip("a.apk" to apk(), "Android/obb/org.example.app/$name" to ByteArray(9) { 3 })
-        mayPlace = true
-        assertEquals(1, (read(file) as HandState.Ready).extras)
-        assertFalse("nothing is left of the question", File(obb, "org.example.app").exists())
-        File(obb, "org.example.app").mkdirs()
-        File(obb, "org.example.app/main.6.org.example.app.obb").writeText("old")
-        hand.install()
-        assertEquals(HandState.Done("Beispiel", "1.7"), hand.state.value)
-        assertEquals(listOf(name), File(obb, "org.example.app").list()!!.toList())
-        assertArrayEquals(ByteArray(9) { 3 }, File(obb, "org.example.app/$name").readBytes())
-        placeFails = true
-        read(file)
-        hand.install()
-        assertEquals(HandState.Failed(HandProblem.NoExtraFiles), hand.state.value)
-        assertEquals("an app that would not work does not stay", listOf("org.example.app"), removed)
     }
 }

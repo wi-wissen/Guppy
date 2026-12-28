@@ -25,7 +25,7 @@ class OwnRightTest {
 
     @Test
     fun `only these four`() =
-        assertEquals(setOf("android:project_media", "android:manage_external_storage", "android:write_settings", "android:request_install_packages"), OwnRight.entries.map { it.op }.toSet())
+        assertEquals(setOf("android:project_media", "android:manage_external_storage", "android:write_settings", "android:system_alert_window"), OwnRight.entries.map { it.op }.toSet())
 
     @Test
     fun `nothing else changes, neither for Guppy nor for another app`() {

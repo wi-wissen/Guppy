@@ -95,9 +95,10 @@ In der „Geräte-Einrichtung“ lässt sich der Startbildschirm eines Tablets a
 
 - `android.json` nennt jede App mit Paketname, Quelle und Signatur (SHA-256 des Zertifikats).
 - Quellen sind F-Droid, eine feste Adresse des Herstellers oder der Schulserver.
+- Apps von F-Droid lassen sich auf der Website suchen, nach Name und Zweck, deutsch und englisch. Kennung und Signatur trägt die Suche selbst ein. Dazu liegt eine kleine Liste neben den Seiten, die der Bau der Website aus dem signierten Index von F-Droid macht, bei jeder Veröffentlichung und einmal in der Woche.
 - Installation und Updates laufen still. Eine APK mit anderer Signatur wird abgelehnt.
 - Hat die Schule die Erlaubnis des Herausgebers, bringt sie die Datei selbst mit: als APK oder als App in mehreren Teilen (APKS, XAPK, APKM). Für alle Tablets lädt sie die Datei auf der Seite „Tablets“ des Schulservers hoch. Für ein einzelnes Tablet steht in der „Geräte-Einrichtung“ unter „Apps“ der Knopf „App installieren“. Vor dem Installieren stehen dort Name, Version und Fingerabdruck der Signatur. Kennt die Liste der Schule die App, muss die Signatur stimmen. Eine von Hand installierte App bleibt über das Zurücksetzen.
-- Das Tablet nimmt aus so einer Datei nur die Teile für seinen Prozessor, seinen Bildschirm und die Sprachen Deutsch, Englisch und die des Tablets. Alle Teile müssen von derselben App, Version und Signatur sein. Zusatzdateien (OBB) legt es dort ab, wo die App sie sucht. Eine verschlüsselte APKM lehnt es mit Begründung ab.
+- Das Tablet nimmt aus so einer Datei nur die Teile für seinen Prozessor, seinen Bildschirm und die Sprachen Deutsch, Englisch und die des Tablets. Alle Teile müssen von derselben App, Version und Signatur sein. Eine verschlüsselte APKM und eine App mit Zusatzdateien (OBB) lehnt es mit Begründung ab, bevor es etwas installiert.
 - Eine APK für andere Prozessoren wird abgelehnt.
 - `settings` gibt einer App die Einstellungen vor, die sie sich zentral vorgeben lässt.
 - Die Lesezeichen aus `desktop.json` stehen auch in Brave und Chrome, im Ordner „Schule“, und überstehen das Zurücksetzen. `ManagedBookmarks` in den `settings` hat Vorrang.
@@ -231,7 +232,8 @@ Neu sind zwei Befehle: `{"cmd": "reset"}` und `{"cmd": "kiosk", "packages": ["�
 
 ### Bildschirmbild auf Android
 
-- **Aufnahme:** MediaProjection, freigegeben durch den Installer. Der Bedienungshilfen-Dienst liefert Einzelbilder, wenn die Aufnahme nicht läuft.
+- **Aufnahme:** MediaProjection, freigegeben durch den Installer oder durch die App selbst als Geräteinhaber. Der Bedienungshilfen-Dienst liefert Einzelbilder, wenn die Aufnahme nicht läuft.
+- **Hinweis:** „Fernansicht aktiv“ steht auch ohne den Bedienungshilfen-Dienst über jeder App. Android blendet ihn dann über einigen eigenen Seiten aus, zum Beispiel bei der Frage nach einer Berechtigung. So lange geht kein Bild hinaus, die Lehrkraft sieht „Pausiert: Android zeigt gerade eine eigene Seite“.
 - **Übersicht:** WebP mit 480 Pixeln Breite, höchstens ein Bild pro Sekunde und nur bei Änderungen.
 - **Große Ansicht:** volle Auflösung, höchstens 5 Bilder pro Sekunde, etwa 1 Mbit/s.
 - **Steuern:** Tippen, Wischen und Text über den Bedienungshilfen-Dienst. Rechtsklick entspricht langem Drücken, `Esc` entspricht Zurück.

@@ -27,7 +27,7 @@ waits. The source `server` is an app the school has uploaded to its server: an A
 `apps.AppArchive` reads such a file and trusts nothing in it: names are never used as paths, sizes are counted while reading, all
 parts must be of the same app, version and signer. It chooses base and parts for this tablet; Android checks them again when it
 installs them. `apps.HandInstall` does the same for a file an admin has chosen in "Geräte-Einrichtung", and the reset keeps that app
-(`LocalState.handInstalled`). Extra files (OBB) go to `Android/obb` by way of `apps.ApartExtraFiles`, a process of its own.
+(`LocalState.handInstalled`). A file with extra files (OBB) is refused: `docs/WORK-PLAN.md`, open list, says why.
 `android/e2e/archives.py` tests it with apps it builds itself.
 
 `android.json` can come from the school server. It decides about apps and kiosk; `factory_reset_accounts`

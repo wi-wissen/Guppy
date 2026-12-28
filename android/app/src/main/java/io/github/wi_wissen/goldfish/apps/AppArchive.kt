@@ -21,6 +21,9 @@ enum class ArchiveProblem {
     /** One part of an app without the app itself. */
     ONLY_A_PART,
 
+    /** It brings files for Android/obb. Android gives that folder only to apps that may install others, see docs/WORK-PLAN.md. */
+    EXTRA_FILES,
+
     /** The parts are of different apps, versions or makers. */
     MIXED,
     WRONG_PROCESSOR, TOO_OLD_ANDROID,
@@ -31,11 +34,8 @@ class ArchiveException(val problem: ArchiveProblem, cause: Throwable? = null) : 
 /** What the parts of an app are chosen for. */
 class DeviceTraits(val sdk: Int, val abis: List<String>, val density: Int, val languages: Set<String>)
 
-/** Extra files that some large apps want in a folder of their own. [name] is put together here, never taken from the file. */
-class ExtraFile(val name: String, val file: File)
-
 /** The files to install, in a folder of their own that goes with [close]. */
-class UnpackedApp(val manifest: ApkManifest, val base: File, val parts: List<File>, val extras: List<ExtraFile>, private val folder: File?) : Closeable {
+class UnpackedApp(val manifest: ApkManifest, val base: File, val parts: List<File>, private val folder: File?) : Closeable {
     override fun close() {
         folder?.deleteRecursively()
     }
@@ -70,17 +70,18 @@ class AppArchive(val device: DeviceTraits, private val limits: Limits = Limits()
                 if (own != null) {
                     val manifest = zip.getInputStream(own).use { ApkManifest.parse(it) }
                     if (manifest.split != null) throw ArchiveException(ArchiveProblem.ONLY_A_PART)
-                    return UnpackedApp(manifest, file, emptyList(), emptyList(), null)
+                    return UnpackedApp(manifest, file, emptyList(), null)
                 }
                 val unpacked = Budget(limits.bytes)
                 val apks = entries.filter { it.name.endsWith(".apk", ignoreCase = true) }
                 if (apks.isEmpty()) throw ArchiveException(ArchiveProblem.DAMAGED)
+                // The app would miss them without a word.
+                if (entries.any { it.name.endsWith(".obb", ignoreCase = true) }) throw ArchiveException(ArchiveProblem.EXTRA_FILES)
                 if (apks.size > limits.parts) throw ArchiveException(ArchiveProblem.TOO_LARGE)
                 val looked = Budget(limits.bytes)
                 val chosen = choose(apks.map { Part(it, manifest(zip, it, looked)) })
                 val manifest = chosen.first().manifest
-                val extras = extras(entries, manifest.packageName)
-                val needed = (chosen.map { it.entry } + extras.values).sumOf { maxOf(it.size, 0L) }
+                val needed = chosen.sumOf { maxOf(it.entry.size, 0L) }
                 if (folder.deleteRecursively().not() || !folder.mkdirs()) throw ArchiveException(ArchiveProblem.NO_SPACE)
                 if (needed > folder.usableSpace) throw ArchiveException(ArchiveProblem.NO_SPACE)
                 try {
@@ -90,7 +91,7 @@ class AppArchive(val device: DeviceTraits, private val limits: Limits = Limits()
                     val files = chosen.mapIndexed { at, part -> unpack(part.entry, "$at.apk") }
                     val signers = files.map { SigningBlock.of(it)?.bytes?.let(SigningBlock::signers) }
                     if (signers.distinct().size != 1) throw ArchiveException(ArchiveProblem.MIXED)
-                    return UnpackedApp(manifest, files.first(), files.drop(1), extras.entries.mapIndexed { at, (name, entry) -> ExtraFile(name, unpack(entry, "$at.obb")) }, folder)
+                    return UnpackedApp(manifest, files.first(), files.drop(1), folder)
                 } catch (e: Exception) {
                     folder.deleteRecursively()
                     throw e
@@ -176,16 +177,6 @@ class AppArchive(val device: DeviceTraits, private val limits: Limits = Limits()
             LANGUAGE.matches(value) -> Trait.Language(value.substringBefore('_').substringBefore('-').lowercase())
             else -> Trait.Other(split)
         }
-    }
-
-    /** By the name they get: "main.12.org.example.app.obb", at most one main and one patch. */
-    private fun extras(entries: List<ZipEntry>, packageName: String): Map<String, ZipEntry> {
-        val pattern = Regex("(main|patch)\\.([0-9]{1,10})\\.${Regex.escape(packageName)}\\.obb")
-        val found = entries.mapNotNull { entry -> pattern.matchEntire(entry.name.substringAfterLast('/'))?.let { Triple(it.groupValues[1], it.groupValues[2].toLong(), entry) } }
-        if (found.map { it.first }.distinct().size != found.size) throw ArchiveException(ArchiveProblem.MIXED)
-        // Extra files of another kind would be missed by the app without a word.
-        if (entries.count { it.name.endsWith(".obb", ignoreCase = true) } != found.size) throw ArchiveException(ArchiveProblem.MIXED)
-        return found.associate { (kind, version, entry) -> "$kind.$version.$packageName.obb" to entry }
     }
 
     /** Counts what really comes out: the sizes in the file can be wrong on purpose. */

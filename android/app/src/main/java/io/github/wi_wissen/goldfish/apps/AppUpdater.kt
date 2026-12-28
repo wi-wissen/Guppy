@@ -60,7 +60,6 @@ class AppUpdater(
     /** [downloads] once more, if they can come from the network of the school. */
     private val school: SchoolDownloads? = null,
     private val archive: AppArchive? = null,
-    private val extras: ExtraFiles? = null,
 ) {
     private val progress = MutableStateFlow(UpdateState())
     val status: StateFlow<UpdateState> = progress.asStateFlow()
@@ -265,22 +264,19 @@ class AppUpdater(
             archive.open(file, file.name, File(cache, "parts"))
         } catch (e: ArchiveException) {
             Log.w("Guppy", "$packageName: ${e.problem}")
-            return if (e.problem == ArchiveProblem.WRONG_PROCESSOR) AppResult.WRONG_PROCESSOR else AppResult.DAMAGED
+            return when (e.problem) {
+                ArchiveProblem.WRONG_PROCESSOR -> AppResult.WRONG_PROCESSOR
+                ArchiveProblem.EXTRA_FILES -> AppResult.NO_EXTRA_FILES
+                else -> AppResult.DAMAGED
+            }
         }
         return unpacked.use { app ->
             // Without a signer nobody has said whose app it is, and there is no publisher to ask as for a single file.
             if (signer == null && installed == null) return AppResult.WRONG_SIGNER
             val facts = packages.inspect(app.base) ?: return AppResult.DAMAGED
             verdict(packageName, facts, signer, installed)?.let { return it }
-            if (app.extras.isNotEmpty() && extras?.canPlace(packageName, app.extras.sumOf { it.file.length() }) != true) return AppResult.NO_EXTRA_FILES
             report(packageName, AppResult.INSTALLING)
             packages.install(app.base, facts, app.parts)
-            try {
-                if (app.extras.isNotEmpty()) extras?.place(packageName, app.extras)
-            } catch (_: IOException) {
-                if (installed == null) packages.remove(packageName) // it would not work, and the next try begins anew
-                return AppResult.NO_EXTRA_FILES
-            }
             onInstalled()
             AppResult.UPDATED
         }

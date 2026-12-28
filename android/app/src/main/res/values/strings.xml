@@ -121,14 +121,10 @@
     <string name="hand_other_signer">Refused: the app is signed by somebody else than the installed one or the one in the list of the school.</string>
     <string name="hand_older">A newer version is on the device already.</string>
     <string name="hand_guppy">Guppy updates itself.</string>
-    <string name="app_no_extra_files">The app needs extra files (OBB) that Guppy could not put in place on this device</string>
+    <string name="app_no_extra_files">The app needs extra files (OBB). Guppy cannot put them in place, so it does not install the app.</string>
     <plurals name="hand_parts">
         <item quantity="one">%d part</item>
         <item quantity="other">%d parts that fit</item>
-    </plurals>
-    <plurals name="hand_extras">
-        <item quantity="one">%d extra file (OBB)</item>
-        <item quantity="other">%d extra files (OBB)</item>
     </plurals>
     <string name="kiosk_not_listed">This app is locked at the moment.</string>
     <string name="kiosk_no_files">Files and pictures are locked at the moment.</string>
@@ -188,6 +184,8 @@
     <string name="management_remove_failed">Android refused this.</string>
     <string name="remove">Remove</string>
     <string name="view_active">Remote view active</string>
+    <string name="view_paused">Paused: Android is showing a page of its own</string>
+    <string name="view_ended">Recording was stopped, starts again</string>
     <string name="control_active">Remote control active</string>
     <string name="sign_menu">Raise a sign</string>
     <string name="block_internet">Internet blocked</string>
