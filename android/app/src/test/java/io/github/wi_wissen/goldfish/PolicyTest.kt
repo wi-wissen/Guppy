@@ -113,10 +113,10 @@ class PolicyTest {
         assertEquals(listOf(OwnRight.FILES), policies.grantOwnRights())
         device.rights.clear()
         device.ignoresRights = true
-        assertEquals("Android says nothing and does nothing", OwnRight.entries, policies.grantOwnRights())
+        assertEquals("Android says nothing and does nothing", OwnRight.wanted(), policies.grantOwnRights())
         device.calls.clear()
         device.isDeviceOwner = false
-        assertEquals(OwnRight.entries, policies.grantOwnRights())
+        assertEquals(OwnRight.wanted(), policies.grantOwnRights())
         assertEquals("only as device owner", emptyList<String>(), device.calls)
     }
 

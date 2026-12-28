@@ -65,7 +65,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         context.getSystemService(UserManager::class.java).hasUserRestriction(key)
 
     override fun holds(right: OwnRight): Boolean = when (right) {
-        OwnRight.PICTURE -> context.getSystemService(AppOpsManager::class.java)
+        OwnRight.PICTURE, OwnRight.PAGE_IN_FRONT -> context.getSystemService(AppOpsManager::class.java)
             .unsafeCheckOpNoThrow(right.op, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
         OwnRight.FILES -> Environment.isExternalStorageManager()
         OwnRight.SETTINGS -> Settings.System.canWrite(context)

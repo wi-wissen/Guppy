@@ -20,30 +20,33 @@ import android.os.UserManager
 import android.provider.Settings
 import android.util.Log
 import android.view.Display
+import android.widget.Toast
+import io.github.wi_wissen.goldfish.admin.AdminNotice
 import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
 import io.github.wi_wissen.goldfish.admin.AppSettings
-import io.github.wi_wissen.goldfish.admin.StandardAppRules
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.admin.PolicyManager
+import io.github.wi_wissen.goldfish.admin.QuickTiles
+import io.github.wi_wissen.goldfish.admin.Radios
 import io.github.wi_wissen.goldfish.admin.Rights
 import io.github.wi_wissen.goldfish.admin.SchoolBrowser
 import io.github.wi_wissen.goldfish.admin.SchoolHome
-import io.github.wi_wissen.goldfish.admin.QuickTiles
-import io.github.wi_wissen.goldfish.admin.Radios
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
+import io.github.wi_wissen.goldfish.admin.SettingsWatch
+import io.github.wi_wissen.goldfish.admin.StandardAppRules
 import io.github.wi_wissen.goldfish.admin.SystemPages
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
-import io.github.wi_wissen.goldfish.apps.StandardApps
 import io.github.wi_wissen.goldfish.apps.DroppedApps
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.NetworkWait
 import io.github.wi_wissen.goldfish.apps.NightlyLook
 import io.github.wi_wissen.goldfish.apps.SchoolDownloads
 import io.github.wi_wissen.goldfish.apps.Shortcuts
+import io.github.wi_wissen.goldfish.apps.StandardApps
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.capture.Monitors
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
@@ -66,16 +69,16 @@ import io.github.wi_wissen.goldfish.kiosk.FileGuard
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.kiosk.Pin
 import io.github.wi_wissen.goldfish.kiosk.keepPupilHeld
-import io.github.wi_wissen.goldfish.notices.NoticeListener
-import io.github.wi_wissen.goldfish.notices.NoticeSound
-import io.github.wi_wissen.goldfish.notices.Notices
-import io.github.wi_wissen.goldfish.reset.NewDay
-import io.github.wi_wissen.goldfish.reset.NewDayReceiver
 import io.github.wi_wissen.goldfish.look.LookController
 import io.github.wi_wissen.goldfish.look.ReadingAids
 import io.github.wi_wissen.goldfish.network.SchoolSockets
+import io.github.wi_wissen.goldfish.notices.NoticeListener
+import io.github.wi_wissen.goldfish.notices.NoticeSound
+import io.github.wi_wissen.goldfish.notices.Notices
 import io.github.wi_wissen.goldfish.projector.Projector
 import io.github.wi_wissen.goldfish.reset.MediaList
+import io.github.wi_wissen.goldfish.reset.NewDay
+import io.github.wi_wissen.goldfish.reset.NewDayReceiver
 import io.github.wi_wissen.goldfish.reset.ResetController
 import io.github.wi_wissen.goldfish.reset.ResetRunner
 import io.github.wi_wissen.goldfish.reset.ResetState
@@ -102,14 +105,15 @@ import io.github.wi_wissen.goldfish.webapp.StartPage
 import io.github.wi_wissen.goldfish.webapp.StartPages
 import io.github.wi_wissen.goldfish.webapp.WebAppWindows
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -214,8 +218,24 @@ class AppGraph(
 
     /** What keeps pupils from being shut out of Android's settings completely, in short technical words. */
     fun settingsGaps(): List<String> = buildList {
-        if (GuppyAccessibilityService.instance.value == null) add("accessibility service")
-        addAll(permissionPages.missing())
+        if (GuppyAccessibilityService.instance.value != null) {
+            addAll(permissionPages.missing())
+        } else if (SettingsWatch.isNeeded() && !control.holds(OwnRight.PAGE_IN_FRONT)) {
+            add("page in front")
+        }
+    }
+
+    /** Not Android's "not allowed", which is only a notice above the app somebody works in. */
+    private fun isSettingsPage(app: String, page: String) =
+        if (app == catalog.settingsPackage()) AdminNotice().judge(page) == AdminNotice.Page.SETTINGS else systemPages.isSetting(app, page)
+
+    private var toldAt = 0L
+
+    private fun sendAway() {
+        focusHome()
+        val now = SystemClock.elapsedRealtime()
+        if (now - toldAt > TOLD_MS) Toast.makeText(context, R.string.settings_closed, Toast.LENGTH_LONG).show()
+        toldAt = now
     }
 
     /** On a pupil tablet nobody can switch the Wi-Fi on, so it must not stay off. */
@@ -462,6 +482,11 @@ class AppGraph(
         onUnlocked()
         monitors.start()
         overlays.start()
+        scope.launch(Dispatchers.IO) {
+            combine(settingsGuard.isLeading, GuppyAccessibilityService.instance) { leads, service -> leads && service == null }.distinctUntilChanged().collectLatest { alone ->
+                if (alone && control.holds(OwnRight.PAGE_IN_FRONT)) SettingsWatch.of(context, ::isSettingsPage) { scope.launch(Dispatchers.Main) { sendAway() } }.run()
+            }
+        }
         Radios(context, control, scope) { settingsGuard.isClosed }.start()
         BlockNotes(context, blocks.active).follow(scope)
         projector.start()
@@ -897,6 +922,7 @@ class AppGraph(
     }
 
     companion object {
+        private const val TOLD_MS = 3_000L
         const val TAG = "Guppy"
         private const val KEYBOARD_WAIT_MS = 25_000L
         private const val SWITCH_WAIT_MS = 8_000L

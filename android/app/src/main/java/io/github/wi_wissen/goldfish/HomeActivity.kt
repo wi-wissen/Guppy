@@ -234,12 +234,9 @@ class HomeActivity : ComponentActivity() {
                     // The clock of Android stands on the picture too.
                     backdrop?.let { SideEffect { darkSystemIcons(it.ink.black) } }
                     val home by homePressed.collectAsStateWithLifecycle()
-                    val top by topTouched.collectAsStateWithLifecycle()
-                    val own by graph.settingsGuard.isStatusBarClosed.collectAsStateWithLifecycle()
                     val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
-                    if (own && !state.kiosk) TouchesAtTheTop()
                     CompositionLocalProvider(LocalOrigin provides { origin = Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }) {
-                        StartScreen(state.copy(controls = controls, ownQuickSettings = own), actions, home, top)
+                        StartScreen(state.copy(controls = controls), actions, home)
                     }
                 }
             }
@@ -248,20 +245,6 @@ class HomeActivity : ComponentActivity() {
 
     /** Opened by hand from the app list before the setup, it is an ordinary window and gives way afterwards. */
     private val isHome get() = intent.hasCategory(Intent.CATEGORY_HOME)
-
-    private val topTouched = MutableStateFlow(0)
-
-    /** Only while this page is in front, and gone as soon as a dialog of Android has the focus. */
-    @Composable
-    private fun TouchesAtTheTop() {
-        val service by GuppyAccessibilityService.instance.collectAsStateWithLifecycle()
-        val height = WindowInsets.statusBars.getTop(LocalDensity.current)
-        val focused = LocalWindowInfo.current.isWindowFocused
-        LifecycleResumeEffect(service, height, focused) {
-            if (focused) service?.topStrip?.show(height) { topTouched.value++ }
-            onPauseOrDispose { service?.topStrip?.hide() }
-        }
-    }
 
     /** Closes what lies over the start screen, as in every launcher. */
     private val homePressed = MutableStateFlow(0)

@@ -5,11 +5,12 @@ import android.os.UserManager
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Pupils do not get into Android's settings. Up to Android 14 a device owner may suspend that app; it survives a
  * restart. Android 15 and newer refuse it: there the most important pages are closed one by one, and the accessibility
- * service leads back to the start screen.
+ * service leads back to the start screen, or without it [SettingsWatch].
  *
  * Android's own bar, notifications and quick settings stay open. Up to Android 14 every way from there into the settings
  * ends at Android's "not allowed", because the app is suspended.
@@ -32,11 +33,13 @@ class SettingsGuard(
 
     private enum class State { UNKNOWN, OPEN, SUSPENDED, LED_AWAY }
 
-    /** The accessibility service has to lead away from the settings. */
+    /** The accessibility service or [SettingsWatch] has to lead away from the settings. */
     val leadsAway: Boolean get() = state == State.LED_AWAY
 
-    /** Never any more. Goes with Guppy's own panel. */
-    val isStatusBarClosed: StateFlow<Boolean> = MutableStateFlow(false)
+    private val leading = MutableStateFlow(false)
+
+    /** [leadsAway], and when that changes. */
+    val isLeading: StateFlow<Boolean> = leading.asStateFlow()
 
     val isClosed: Boolean get() = state == State.SUSPENDED || state == State.LED_AWAY
 
@@ -49,6 +52,7 @@ class SettingsGuard(
         rules().forEach { attempt(it) { control.setRestriction(it, true) } }
         val suspended = attempt("suspend") { control.setSuspended(listOf(settingsPackage()), true).isEmpty() } == true
         state = if (suspended) State.SUSPENDED else State.LED_AWAY
+        leading.value = !suspended
     }
 
     /** For an admin, on a teacher tablet, before a restart, and when the tablet is given back. */
@@ -60,6 +64,7 @@ class SettingsGuard(
         attempt("status bar") { control.setStatusBarClosed(false) }
         tiles.open()
         state = State.OPEN
+        leading.value = false
     }
 
     private fun <T> attempt(name: String, action: () -> T): T? = try {
