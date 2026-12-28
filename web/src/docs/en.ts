@@ -16,7 +16,7 @@ const docs: Docs = {
       title: "Set up a tablet",
       lead: "A computer with Chrome or Edge, a USB cable and a few minutes.",
       blocks: [
-        { note: "Guppy is a preview, for tests only. So far everything ran on simulated tablets, not yet on real ones." },
+        { note: "Guppy is a proof of concept, for tests only. So far everything ran in emulators, never on a real tablet." },
         { h: "Before" },
         { list: [
           "A tablet with Android 11 or later. Everything on it is erased.",

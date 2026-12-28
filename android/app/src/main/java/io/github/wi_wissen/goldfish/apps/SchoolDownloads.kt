@@ -74,6 +74,9 @@ class SchoolDownloads(
             if (sent.status == 206) HttpDownloads.part(sent.contentRange, sent.content, count) else null
         } ?: direct.range(url, from, count)
 
+    /** A cache keeps files, not where a page leads to. */
+    override suspend fun redirect(url: String): String? = direct.redirect(url)
+
     /** Null: no cache could help. */
     private suspend fun <T : Any> cached(url: String, etag: String? = null, range: String? = null, use: (SentFile) -> T?): T? {
         if (bypass) return null

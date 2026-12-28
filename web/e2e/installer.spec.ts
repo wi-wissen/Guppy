@@ -23,6 +23,16 @@ function watch(page: Page) {
 const withoutUsb = (page: Page) => page.addInitScript(() => delete (Navigator.prototype as { usb?: unknown }).usb);
 
 test.describe("start page", () => {
+  test("home, documentation and installer say how far Guppy is", async ({ page }) => {
+    for (const [lang, text] of [["", "never tried on a real tablet"], ["de/", "noch nie auf einem echten Tablet"]]) {
+      for (const path of ["", "docs/", "install/"]) {
+        await page.goto(`${lang}${path}`);
+        await expect(page.getByTestId("concept")).toContainText("Proof of Concept");
+        await expect(page.getByTestId("concept")).toContainText(text!);
+      }
+    }
+  });
+
   test("has both languages, and links that exist", async ({ page, request, baseURL }) => {
     for (const path of ["", "de/", "install/", "de/install/", "start-screen/", "de/start-screen/", "websites/", "de/websites/"]) {
       const seen = watch(page);

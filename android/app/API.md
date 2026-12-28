@@ -24,6 +24,12 @@ that is not installed yet is compared with the signature block on f-droid.org (`
 waits. The source `server` is an app the school has uploaded to its server: an APK or a ZIP file with the parts of one app (`.apks`,
 `.xapk`, `.apkm`), always served as `PACKAGE.apk`. The tablet looks into the file, not at its name.
 
+An app of the standard list may also come from a release at GitHub whose file names carry the version
+(`AppSource.GitHubRelease`, only inside Guppy, no app uses it yet). `apps.GitHubReleases` asks where the page `releases/latest`
+leads to, always GitHub itself and not a cache, and without GitHub's API. The file then comes by way of the caches like any
+other. Such an app needs the signer in Guppy's list. A tag that is no plain version, a nightly and another host count as "not
+found".
+
 `apps.AppArchive` reads such a file and trusts nothing in it: names are never used as paths, sizes are counted while reading, all
 parts must be of the same app, version and signer. It chooses base and parts for this tablet; Android checks them again when it
 installs them. `apps.HandInstall` does the same for a file an admin has chosen in "Geräte-Einrichtung", and the reset keeps that app
