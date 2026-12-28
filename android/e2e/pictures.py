@@ -32,7 +32,7 @@ TOONCRAFT = "io.github.artcraftandroid.tooncraft"
 APPS = {"localsend": LOCALSEND, "fossify": GALLERY, "brave": BRAVE, "tooncraft": TOONCRAFT}
 # What each of them is called in the standard list, and the apps that are never needed here.
 LISTED = {"localsend": "localsend", "fossify": "gallery", "brave": "browser", "tooncraft": "animation"}
-OTHERS = ["documents", "notes", "camera", "calculator", "clock", "calendar", "music", "music-studio"]
+OTHERS = ["documents", "notes", "camera", "calculator", "clock", "calendar", "music", "painting", "video-studio"]
 SITE = "www.teichprojekt.example"  # names that end in .example belong to nobody
 ALBUM = "Teichprojekt"
 

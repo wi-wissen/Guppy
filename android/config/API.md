@@ -182,8 +182,8 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `home.pages[][].folder`, `.items` | name of the folder, and 1 to 200 items; no folder in a folder |
 | `app_sets` | at most 100 sets for a teacher to choose from |
 | `app_sets[].name`, `.items` | name of the set, and 1 to 200 items |
-| `apps` | the whole list of apps. Not together with `add` or `remove` |
-| `add`, `remove` | change the standard list below. `add[]` has the same keys as `apps[]`, `remove` the names of the table |
+| `apps` | the whole list of apps. Not together with `add`, `remove` or `extra` |
+| `add`, `remove`, `extra` | change the standard list below. `add[]` has the same keys as `apps[]`, `remove` and `extra` the names of the tables |
 
 Every bookmark of `desktop.json` opens in a window of its own, so `web_apps` needs only the exceptions. An entry
 belongs to the bookmark with the same address; `https://Anton.app` and `https://anton.app/` are the same. An entry
@@ -214,7 +214,7 @@ screen.
 
 ### The standard list
 
-Every tablet gets the same twelve apps, whatever its maker, also without `android.json` or with one that names no apps.
+Every tablet gets the same thirteen apps, whatever its maker, also without `android.json` or with one that names no apps.
 Guppy knows their addresses, signers and settings itself (`apps/StandardApps.kt` in the app).
 
 | `remove` | App | Application ID |
@@ -230,10 +230,17 @@ Guppy knows their addresses, signers and settings itself (`apps/StandardApps.kt`
 | `music` | Fossify Music Player | `org.fossify.musicplayer` |
 | `localsend` | LocalSend | `org.localsend.localsend_app` |
 | `animation` | ToonCraft (drawn animation), the newest release at GitHub | `io.github.artcraftandroid.tooncraft` |
-| `music-studio` | Honeydew (music studio), the newest release at GitHub, 800 MB with its sounds, so it comes last | `dev.daijro.honeydew` |
+| `painting` | ProCraft (painting), the newest release at GitHub, 330 MB, so it comes after the others | `io.github.artcraftandroid.procraft` |
+| `video-studio` | CapCraft (cutting films), the newest release at GitHub, only for tablets with 64 bits | `io.github.artcraftandroid.capcraft` |
 
 - `"add": [...]` puts apps on top. They stand in front, so a browser of the school opens the links. An entry for an app of the standard list replaces Guppy's own, for example with `"source": "server"`.
 - `"remove": ["music"]` leaves some out. The names stay when Guppy changes the app behind one.
+- `"extra": ["music-studio"]` brings an app that Guppy knows as well as the others, with its address, signer and rights, but does not bring by itself:
+
+  | `extra` | App | Application ID |
+  | --- | --- | --- |
+  | `music-studio` | Honeydew (music studio), the newest release at GitHub, 800 MB with its sounds, so it comes last | `dev.daijro.honeydew` |
+
 - `"apps": [...]` is the whole list instead; `"apps": []` is none.
 
 The Fossify apps have the rights they need, so they do not ask. They open their files without the

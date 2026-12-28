@@ -294,13 +294,14 @@ const en = {
     saveText: "Everything entered, in one file for the next time. It holds the passwords and the key of the school: keep it safe.",
   },
   apps: {
-    standardText: "Every tablet gets these free apps. Untick what is not needed.",
+    standardText: "Every tablet gets the free apps with a tick. Untick what is not needed.",
     standard: {
       browser: ["Brave", "Browser with an ad blocker"], documents: ["Documents", "Read PDF files"], notes: ["Notes", "Write down short texts and lists"],
       camera: ["Camera", "Photos and videos"], gallery: ["Gallery", "Look at and crop pictures"], calculator: ["Calculator", "For quick sums"],
       clock: ["Clock", "Alarm, timer and stopwatch"], calendar: ["Calendar", "Dates on the tablet"], music: ["Music", "Play music and audio files"],
       localsend: ["LocalSend", "Send files to devices nearby"],
-      animation: ["ToonCraft", "Draw animated films frame by frame"], "music-studio": ["Honeydew", "Make your own music, 800 MB"],
+      animation: ["ToonCraft", "Draw animated films frame by frame"], painting: ["ProCraft", "Paint and draw with layers, 330 MB"],
+      "video-studio": ["CapCraft", "Cut videos"], "music-studio": ["Honeydew", "Make your own music, 800 MB"],
     } as Record<string, [name: string, use: string]>,
     whole: "The loaded file brings its own list. The standard apps are left out.",
     useStandard: "Add the standard apps",

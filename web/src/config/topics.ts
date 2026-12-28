@@ -3,7 +3,7 @@
  * over the file: what the form does not know stays. Null means "no file": the standard. Free of any framework.
  */
 import { hasLayout, readLayout } from "../layout/model";
-import { STANDARD_APPS } from "./checks";
+import { ON_REQUEST, STANDARD_APPS } from "./checks";
 import { parseDocument, plain, strip } from "./json";
 import type { ConfigFileName } from "./checks";
 
@@ -65,6 +65,7 @@ export const writeWifi = ({ ssid, password, hidden }: Wifi): File => fileOf({
 // --- Apps
 
 export const STANDARD_IDS = Object.keys(STANDARD_APPS);
+export const REQUEST_IDS = Object.keys(ON_REQUEST);
 
 /** An app of the school. [rest]: signer aside, what the form does not show, for example "settings". */
 export interface OwnApp {
@@ -79,17 +80,21 @@ export interface Apps {
   /** The file has a whole list of its own instead of the standard list. */
   whole: boolean;
   removed: string[];
+  /** Of those that come only on request. */
+  extra: string[];
   own: OwnApp[];
   /** Icons as a drawing in the colour of the school. */
   themed: boolean;
 }
 export const newApp = (): OwnApp => ({ package: "", from: "fdroid", address: "", signer: "", rest: {} });
 
+const namesOf = (list: unknown): string[] => (Array.isArray(list) ? list.filter((it) => typeof it === "string") : []);
+
 export function readApps(bytes: File): Apps {
   const data = dataOf("android.json", bytes);
   return {
     whole: Array.isArray(data.apps), themed: data.themed_icons === true,
-    removed: Array.isArray(data.remove) ? data.remove.filter((it) => typeof it === "string") : [],
+    removed: namesOf(data.remove), extra: namesOf(data.extra),
     own: listOf(data.apps ?? data.add).map(({ package: name, source, signer, ...rest }) => {
       const from = source === "fdroid" || source === "server" ? source : "address";
       return { package: textOf(name), from, address: from === "address" ? textOf(source) : "", signer: textOf(signer), rest };
@@ -97,8 +102,8 @@ export function readApps(bytes: File): Apps {
   };
 }
 
-export function writeApps({ whole, removed, own, themed }: Apps, bytes: File): File {
-  const { apps: _apps, add: _add, remove: _remove, themed_icons: _themed, ...others } = dataOf("android.json", bytes);
+export function writeApps({ whole, removed, extra, own, themed }: Apps, bytes: File): File {
+  const { apps: _apps, add: _add, remove: _remove, extra: _extra, themed_icons: _themed, ...others } = dataOf("android.json", bytes);
   const rest = themed ? { ...others, themed_icons: true } : others;
   // A line that nobody has filled in yet is no app.
   const list = own.filter((it) => strip(it.package) || strip(it.address)).map((it) => ({
@@ -108,7 +113,7 @@ export function writeApps({ whole, removed, own, themed }: Apps, bytes: File): F
     ...it.rest,
   }));
   return fileOf(whole ? { ...rest, apps: list }
-    : { ...rest, add: list.length ? list : undefined, remove: removed.length ? removed : undefined });
+    : { ...rest, add: list.length ? list : undefined, remove: removed.length ? removed : undefined, extra: extra.length ? extra : undefined });
 }
 
 /** What a person copies from f-droid.org: the address of an app's page stands for its name. */
@@ -212,8 +217,8 @@ export function isChanged(topic: Topic, bytes: File): boolean {
   if (topic === "classroom") return !readSchoolKey(bytes);
   if (!bytes) return false;
   if (topic === "apps") {
-    const { whole, removed, own, themed } = readApps(bytes);
-    return whole || themed || removed.length + own.length > 0;
+    const { whole, removed, extra, own, themed } = readApps(bytes);
+    return whole || themed || removed.length + extra.length + own.length > 0;
   }
   if (topic === "layout") {
     const layout = readLayout(bytes);
