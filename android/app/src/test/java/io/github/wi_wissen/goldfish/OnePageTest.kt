@@ -82,8 +82,21 @@ class OnePageTest {
         runCurrent()
         assertEquals(2, homes)
         assertFalse(guard.onePage)
-        assertFalse("nor does it open then", page.mayOpen(settings) || page.open())
+        started = 0
+        assertTrue("without the service all of them are open on this version", page.mayOpen(settings) && page.open())
+        assertEquals(1, started)
+        assertFalse(guard.onePage)
         assertTrue("an app of its own is no matter of the settings", page.mayOpen("com.samsung.android.smartmirroring"))
+    }
+
+    @Test
+    fun `without the service a suspended app stays closed`() = runTest {
+        guard.close()
+        watched.value = false
+        val page = page()
+        assertFalse(page.mayOpen(settings) || page.open())
+        assertEquals(setOf(settings), device.suspended)
+        assertEquals(0, started)
     }
 
     @Test

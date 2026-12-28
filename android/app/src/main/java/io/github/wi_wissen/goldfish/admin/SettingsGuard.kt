@@ -49,6 +49,9 @@ class SettingsGuard(
     /** Also while one page of them is open. */
     val isClosed: Boolean get() = state == State.SUSPENDED || leadsAway
 
+    /** Android itself keeps the app closed. Otherwise only the service leads away, and without it the settings are open. */
+    val isSuspended: Boolean get() = state == State.SUSPENDED
+
     val onePage: Boolean get() = state == State.ONE_PAGE
 
     /** A window of the settings that needs no leading away: the open page, or a dialog, which has no name of its own. */

@@ -14,7 +14,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The page of Android's settings on which a projector is chosen, while all the others stay closed. The accessibility
- * service leads away from any other page; without it nothing would, so the page does not open then.
+ * service leads away from any other page. Without it Android 11 to 14 keep the page closed, because opening it would open
+ * all of them; from Android 15 on they are open then anyway.
  *
  * It closes when the picture is there, after some minutes, when the start screen or another app comes, at the sign-out
  * and with every lock.
@@ -34,13 +35,16 @@ class OnePage(
     @Volatile
     private var openedAt = 0L
 
-    fun mayOpen(app: String): Boolean = app != settingsPackage() || !guard.isClosed || isWatched.value
+    fun mayOpen(app: String): Boolean = app != settingsPackage() || isWatched.value || !guard.isSuspended && !guard.onePage
+
+    /** Closed, and somebody leads away: only then there is something to keep closed. */
+    private val needsGuard get() = guard.isClosed && isWatched.value
 
     /** [page] is the name of the page's class. */
     @Synchronized
     fun open(app: String, page: String, start: () -> Unit): Boolean {
         if (!mayOpen(app)) return false
-        if (app != settingsPackage() || !guard.isClosed) {
+        if (app != settingsPackage() || !needsGuard) {
             start()
             return true
         }

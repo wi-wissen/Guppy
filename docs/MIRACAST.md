@@ -160,7 +160,7 @@ The emulator has no Wi-Fi Direct. With one Samsung tablet and one projector, abo
 - Pupils: `DISALLOW_WIFI_DIRECT` from Android 13 on, lifted while a teacher is signed in there and set again at every start.
 
 - Where Android's settings are closed, only this page of them opens (`projector/OnePage.kt`), the restrictions stay in force. Every other page leads back to Guppy, also one reached from the page. It closes when the picture is there, after five
-  minutes, when the start screen or another app comes, at the sign-out and with every lock. It needs Guppy's accessibility service, which does the leading back; without it the page stays closed.
+  minutes, when the start screen or another app comes, at the sign-out and with every lock. The leading back is done by Guppy's accessibility service. Without it: on Android 11 to 14 the page stays closed on a pupils' tablet, because opening it would open all settings; from Android 15 on they are open then anyway, and the page opens.
 - Samsung's page is an app of its own and comes first where it is there. Pages of other makers beside Android's are not named: no reliable source for them was found. A maker's app that answers to `ACTION_CAST_SETTINGS` opens as well.
 
 ## Next steps
