@@ -31,6 +31,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import io.github.wi_wissen.goldfish.bar.Bar
 import io.github.wi_wissen.goldfish.bar.Side
 import io.github.wi_wissen.goldfish.bar.TopPanel
@@ -69,6 +70,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "de-w1280dp-h800dp-land-mdpi")
 class TopPanelTest {
     @get:Rule val compose = createComposeRule()
+    private val samples = Samples(ApplicationProvider.getApplicationContext())
     private val state = StartState(
         deviceName = "", files = true, user = "mia.muster", settings = true, blocks = setOf(Block.INTERNET, Block.WEBFILTER),
         controls = ControlsState(sound = 6, brightness = 0.7f, rotates = true, wifi = ControlsState.Wifi.INTERNET, battery = 82, charging = true),
@@ -89,7 +91,7 @@ class TopPanelTest {
 
     @Composable
     private fun Said(notices: List<Notice>, all: () -> Unit = {}) = Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        TopSheet(true, setOf(Side.NOTICES), state, StartActions(), {}, 24.dp) { NoticeSheet(notices, { NoticeApp(if (it == "chat") "Schulnachrichten" else "LocalSend", null) }, NoticeActions(), all) }
+        TopSheet(true, setOf(Side.NOTICES), state, StartActions(), {}, 24.dp) { NoticeSheet(notices, samples::noticeApp, NoticeActions(), all) }
     }
 
     @Test fun noticesThere() = compose.bothLooks("panel-notices") { Said(said) }
@@ -235,7 +237,7 @@ class TopPanelTest {
             Icon(painterResource(R.drawable.ic_battery), null, Modifier.size(16.dp), tint = ink)
         }
         if (!open) Box(Modifier.align(Alignment.TopCenter).padding(top = 2.dp).size(TopPanel.marksWidth(marks.count, 1f).dp, 20.dp)) { MarksPill(marks) }
-        if (open) TopSheet(true, TopPanel.BOTH, state.copy(blocks = blocks, raise = RaiseState(true)), StartActions(), {}, 24.dp + if (watched) NOTE_HEIGHT else 0.dp) { NoticeSheet(said, { NoticeApp(if (it == "chat") "Schulnachrichten" else "LocalSend", null) }, NoticeActions(), { }) }
+        if (open) TopSheet(true, TopPanel.BOTH, state.copy(blocks = blocks, raise = RaiseState(true)), StartActions(), {}, 24.dp + if (watched) NOTE_HEIGHT else 0.dp) { NoticeSheet(said, samples::noticeApp, NoticeActions(), { }) }
         if (watched) Box(Modifier.align(Alignment.TopCenter).padding(top = 24.dp)) { ViewedPill(false, null) { } }
         else if (!open) Box(Modifier.align(Alignment.TopCenter).padding(top = 24.dp)) { Tab { } }
     }

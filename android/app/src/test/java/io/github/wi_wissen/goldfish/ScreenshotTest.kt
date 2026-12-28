@@ -180,7 +180,7 @@ class ScreenshotTest {
             Notice("a", "chat", "Klasse 7b", "Anna: Das Arbeitsblatt für morgen liegt in „Meine Dateien“.", 2, listOf(Notice.Action(0, "Gelesen")), opens = true),
             Notice("b", "files", "Physik.pdf", "Wird geladen", 1, stays = true),
         ),
-        { NoticeApp(if (it == "chat") "Schulnachrichten" else "LocalSend", null) }, NoticeActions(), { },
+        samples::noticeApp, NoticeActions(), { },
     )
 
     @Test fun startWatched() = shot("start-watched") { Watched(start) }

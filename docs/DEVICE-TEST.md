@@ -27,7 +27,7 @@ Google-Konto beginnen, dessen Passwort bekannt ist.
 | 6 | Sperrseite | auf der Testseite „Sperrseite zeigen“; Home, Zurück, Letzte Apps, Leiste oben, Ein/Aus-Taste, Tastatur, Neustart versuchen | keine Eingabe sie verlässt |
 | 7 | Monitor | einen Monitor anstecken, eine App öffnen, „Sperrseite zeigen“ | auch der Monitor gesperrt ist |
 | 8 | Update | einen Release Candidate, dann den nächsten installieren | Raum, Nummer und Einstellungen bleiben |
-| 9 | Android-Einstellungen | als Schüler: Zahnrad in der Leiste oben, langer Druck auf WLAN und Bluetooth, Einstellungs-Links aus den Apps; dreimal neu starten und wiederholen; danach „Geräte-Einrichtung“ → Android-Einstellungen | Schüler keine Seite der Einstellungen bedienen können, das Tablet jedes Mal normal startet und der Admin hineinkommt |
+| 9 | Android-Einstellungen | als Schüler: an der Leiste oben ziehen, Einstellungs-Links aus den Apps; dreimal neu starten und wiederholen; danach „Geräte-Einrichtung“ → Android-Einstellungen | Schüler keine Seite der Einstellungen bedienen können, das Tablet jedes Mal normal startet und der Admin hineinkommt |
 | 10 | Websites | Gerätetest: Zeile „Android System WebView“; ein Lesezeichen öffnen, anmelden (mit dem Finger und, falls vorhanden, mit dem Stift ins Feld tippen), eine Datei hochladen und eine laden | die Version mindestens 120 ist und alles klappt |
 
 Schritt 5 zuletzt machen: Danach muss das Tablet neu eingerichtet werden.
@@ -78,11 +78,13 @@ was die installierte Version schon anbietet.
 | J | Internet sperren mit Web-Proxy | nur an Schulen, deren WLAN einen Proxy verlangt: den Proxy im WLAN des Tablets eintragen, als Lehrkraft „Internet sperren“, dann im Browser eine Seite öffnen | die Seite nicht lädt **oder** das Lehrergerät „nicht gesperrt“ zeigt. Lädt sie trotz „gesperrt“, bitte melden |
 | K | Musik | eine MP3 im Browser herunterladen und in „Dateien“ unter „Downloads“ antippen; dieselbe Datei in den Ordner „Music“ kopieren und dort antippen; eine MP3 aus „Meine Dateien“ von einem Laufwerk öffnen; den Musikplayer selbst öffnen und ein Lied wählen | sie jedes Mal spielt. Im Emulator ging es aus „Downloads“ nie („unbekannter Fehler“ oder Absturz), aus „Music“ nur, wenn der Musikplayer selbst einmal offen war, seit die Datei da ist. Sonst kam „column 'date_added' does not exist“ oder das vorige Lied, auf Android 11 und 16. Nach jedem Zurücksetzen gilt das neu. Ein Lied im Player selbst antippen ging immer; vom Laufwerk hat es noch niemand versucht. Bitte für jeden Weg notieren, was geschah |
 | L | Honeydew und ToonCraft | nach dem Einrichten warten, bis beide unter „Alle Apps“ stehen. In Honeydew ein paar Töne spielen und das Projekt sichern, in ToonCraft etwas zeichnen. Dann zurücksetzen und beide noch einmal öffnen | beide laufen, man Honeydew hört, und es nach dem Zurücksetzen nicht noch einmal Klänge laden will. Im Emulator beendet sich Honeydew selbst, auch ohne Guppy: Er hat keinen ARM-Prozessor und übersetzt die App nur. ToonCraft läuft dort |
+| M | Leiste oben | ohne Fernsteuerung eine App öffnen, den kleinen Griff unter der Leiste zehnmal mit dem Finger antippen und einmal daran ziehen; am Rand oben nach unten wischen, in der App und auf dem Startbildschirm; dann die Fernsteuerung einschalten und in einer App links und rechts an der Leiste ziehen; alles auch hochkant, auf einem Handy und bei einer Kamera im Bild | der Griff fast immer trifft und in der App nichts Wichtiges verdeckt, nie Androids eigene Benachrichtigungen aufgehen, die Zeichen weder auf der Uhr noch unter der Kamera stehen und „Fernansicht aktiv“ immer zu lesen ist. Leisten der Hersteller sehen anders aus: bitte Fotos |
 
 ```text
 A Zurücksetzen [ ]   B Windows [ ]   C Passwort [ ]   D Verknüpfung [ ]   E Ordner [ ]
 F Nextcloud    [ ]   G Server  [ ]   H WLAN     [ ]   I QR-Code     [ ]
 J Proxy        [ ]   K Musik   [ ]   L Studios  [ ]
+M Leiste       [ ]
 ```
 
 Fehlt A oder D, darf das Tablet nicht in den Unterricht: Dann bleiben oder verschwinden Dateien anderer.

@@ -13,7 +13,7 @@ import re
 import tempfile
 import time
 
-from tablet import (APP, Teacher, adb, build_app, check, end, find, hook, on_top, reset_done, said, say, school_key, sees, set_up, shade, shell, shot, state,
+from tablet import (APP, Picture, Teacher, adb, build_app, check, close, end, find, hook, on_top, reset_done, said, say, school_key, sees, set_up, shade, shell, shot, state,
                     tap, until, windows)
 
 READER = "org.example.reader"
@@ -142,8 +142,14 @@ for x in (width // 8, width // 2, width * 7 // 8):
         shot("bar-start-open")
     back()
     check("back closes it", not find("Brightness"), said())
-pull(width // 2)
-time.sleep(6)
+# How long Android's own bar lies over ours after the swipe: its signs stand farther to the right.
+shell(f"input swipe {width // 2} 1 {width // 2} {height // 2} 600")
+began, looks = time.monotonic(), []
+while time.monotonic() - began < 8:
+    picture = Picture()
+    looks.append((time.monotonic() - began, [picture.at(x, y) for x in range(width // 40, width, 6) for y in range(8, 44, 6)]))
+gone = next((at for at, look in looks if sum(not close(a, b) for a, b in zip(look, looks[-1][1])) < 8), None)
+print(f"note  after the swipe the bar looks as it stays after {gone:.1f} s, first look after {looks[0][0]:.1f} s, {len(looks)} looks", flush=True)
 shot("bar-start-open-later")
 shell("input keyevent HOME")
 time.sleep(1.2)

@@ -15,6 +15,7 @@ import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.look.AppIcons
 import io.github.wi_wissen.goldfish.look.letterPicture
+import io.github.wi_wissen.goldfish.ui.NoticeApp
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StartTile
 
@@ -66,6 +67,9 @@ class Samples(private val context: Context) {
     fun page(label: String) = "https://${label.lowercase()}.example.org".let { StartTile(it, label, maker.of(it, letterPicture(context.resources, label, it))) }
 
     val tiles by lazy { apps.map { tile(it) } }
+    /** As a notification shows its app: LocalSend, or one for messages of the school. */
+    fun noticeApp(name: String) = if (name.endsWith("files")) NoticeApp("LocalSend", tiles.first().icon) else NoticeApp("Schulnachrichten", messages.icon)
+    private val messages by lazy { tile(App("Schulnachrichten", "org.example.chat", old(Kind.SQUARE, "S", 0xFF3B78E7.toInt()))) }
     val pages by lazy { listOf("Schulwebsite", "LernSax").map(::page) }
 
     /** One app of each old kind. */
