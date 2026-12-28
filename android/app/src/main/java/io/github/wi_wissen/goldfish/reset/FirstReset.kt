@@ -41,7 +41,7 @@ class FirstReset(
         updates.first { !it.running } // an app half installed cannot be emptied
         if (!state.firstResetDue) return
         state.firstResetDue = false
-        if (!isUnused()) return
+        if (!isUnused()) return Unit.also { Log.i("Guppy", "the apps of the school are there, but the tablet is in use") }
         Log.i("Guppy", "the apps of the school are there, one more reset")
         reset()
     }
