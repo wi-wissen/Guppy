@@ -65,7 +65,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
             .unsafeCheckOpNoThrow(right.op, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
         OwnRight.FILES -> Environment.isExternalStorageManager()
         OwnRight.SETTINGS -> Settings.System.canWrite(context)
-        OwnRight.EXTRA_FILES -> context.packageManager.canRequestPackageInstalls()
+        OwnRight.WINDOWS -> Settings.canDrawOverlays(context)
     }
 
     override fun grantOwn(right: OwnRight) {
@@ -74,10 +74,6 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
         AppOpsManager::class.java
             .getMethod("setMode", String::class.java, Integer.TYPE, String::class.java, Integer.TYPE)
             .invoke(context.getSystemService(AppOpsManager::class.java), right.op, Process.myUid(), context.packageName, AppOpsManager.MODE_ALLOWED)
-        // Android 11 and 12 also ask for the old right to the shared storage.
-        if (right == OwnRight.EXTRA_FILES && Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
-            setRights(context.packageName, mapOf(Manifest.permission.WRITE_EXTERNAL_STORAGE to true))
-        }
     }
 
     override fun setUserControlDisabled(packages: List<String>) =

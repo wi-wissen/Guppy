@@ -49,7 +49,6 @@
     <string name="projector_ends_text">Android kann nicht zugleich auf den Beamer und auf die Tablets der Klasse übertragen. Die Verbindung zu %1$s endet.</string>
     <string name="hand_no_space">Auf dem Tablet ist nicht genug Platz.</string>
     <string name="hand_older">Auf dem Tablet ist schon eine neuere Version.</string>
-    <string name="app_no_extra_files">Die App braucht Zusatzdateien (OBB), die Guppy auf diesem Tablet nicht ablegen konnte</string>
     <string name="station_title">Dieses Tablet mit dem Computer verbinden</string>
     <string name="switch_remote_control_text">Die Lehrkraft kann auf dem Tablet zusehen und helfen. Das Tablet zeigt dabei immer an, dass jemand zusieht.</string>
 </resources>

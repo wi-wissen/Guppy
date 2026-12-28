@@ -9,7 +9,6 @@ import io.github.wi_wissen.goldfish.apps.AppArchive
 import io.github.wi_wissen.goldfish.apps.ArchiveException
 import io.github.wi_wissen.goldfish.apps.ArchiveProblem
 import io.github.wi_wissen.goldfish.apps.DeviceTraits
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -68,7 +67,7 @@ class AppArchiveTest {
         val file = File(folder.root, "app.apk").with(apk())
         archive().open(file, "app.apk", out).use {
             assertEquals(file, it.base)
-            assertTrue(it.parts.isEmpty() && it.extras.isEmpty() && !out.exists())
+            assertTrue(it.parts.isEmpty() && !out.exists())
         }
         assertTrue("and is not deleted with it", file.exists())
         refused(ArchiveProblem.ONLY_A_PART, part("config.de"), "split.apk")
@@ -106,17 +105,10 @@ class AppArchiveTest {
     }
 
     @Test
-    fun `extra files get a name of our own`() {
-        val extra = ByteArray(50_000) { 7 }
-        val all = zip("org.example.app.apk" to apk(), "Android/obb/org.example.app/main.12.org.example.app.obb" to extra, "../../../sdcard/patch.12.org.example.app.obb" to extra)
-        archive().open(File(folder.root, "x").with(all), "app.xapk", out).use { app ->
-            assertEquals(setOf("main.12.org.example.app.obb", "patch.12.org.example.app.obb"), app.extras.map { it.name }.toSet())
-            assertTrue(app.extras.all { it.file.parentFile == out })
-            assertArrayEquals(extra, app.extras.first().file.readBytes())
+    fun `an app that brings extra files is refused before anything is unpacked`() {
+        for (name in listOf("Android/obb/org.example.app/main.12.org.example.app.obb", "x.OBB")) {
+            refused(ArchiveProblem.EXTRA_FILES, zip("org.example.app.apk" to apk(), name to ByteArray(50_000)))
         }
-        assertTrue("gone with the archive", !out.exists())
-        refused(ArchiveProblem.MIXED, zip("a.apk" to apk(), "main.1.org.example.other.obb" to extra))
-        refused(ArchiveProblem.MIXED, zip("a.apk" to apk(), "main.1.org.example.app.obb" to extra, "x/main.2.org.example.app.obb" to extra))
     }
 
     @Test
@@ -137,7 +129,7 @@ class AppArchiveTest {
         val zeros = ByteArray(3_000_000)
         val small = AppArchive.Limits(entries = 20, parts = 3, bytes = 2_000_000, part = 1_000_000)
         refused(ArchiveProblem.TOO_LARGE, zip("a.apk" to apk(more = arrayOf("x" to ByteArray(9))), "b.apk" to zip("big" to zeros, "AndroidManifest.xml" to manifest("org.example.app", 7, "x"))), archive = archive(limits = small))
-        refused(ArchiveProblem.TOO_LARGE, zip("a.apk" to apk(), "main.1.org.example.app.obb" to zeros), archive = archive(limits = small))
+        refused(ArchiveProblem.TOO_LARGE, zip("a.apk" to apk(more = arrayOf("x" to ByteArray(1_500_000).also(Random(1)::nextBytes)))), archive = archive(limits = small))
         refused(ArchiveProblem.TOO_LARGE, zip(*parts), archive = archive(limits = small))
         refused(ArchiveProblem.TOO_LARGE, zip("a.apk" to apk(), *Array(30) { "f$it" to ByteArray(0) }), archive = archive(limits = small))
     }

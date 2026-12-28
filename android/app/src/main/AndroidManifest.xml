@@ -2,12 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Only an app that may install others reaches Android/obb. Guppy installs as device owner, without this right. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32"
-        tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -27,6 +21,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- "Fernansicht aktiv" above every app. Guppy takes the right as device owner, see OwnRight. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Empties the shared storage at the reset. Granted by the installer. -->
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
@@ -168,12 +164,6 @@
             android:exported="false"
             android:isolatedProcess="true"
             android:process=":icons" />
-        <!-- Started only while Guppy may write to Android/obb, see ApartExtraFiles. -->
-        <provider
-            android:name=".apps.ExtraFilesProvider"
-            android:authorities="io.github.wi_wissen.goldfish.extras"
-            android:exported="false"
-            android:process=":extras" />
         <provider
             android:name=".files.DriveDocumentsProvider"
             android:authorities="io.github.wi_wissen.goldfish.files"
@@ -244,6 +234,9 @@
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver
             android:name=".reset.NewDayReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".projector.PageReceiver"
             android:exported="false" />
         <receiver
             android:name=".reset.BootReceiver"

@@ -382,7 +382,7 @@ class ScreenshotTest {
     @Test fun adminApps() = page(AdminSection.APPS)
     @Test fun adminAppByHand() = shot("admin-app-by-hand") {
         val facts = PackageFacts("org.example.physik", 42, "4.2", setOf("affdb124d3f4720c2f98dbca9eacba0514fba4306e20a2786c861c3c0d6ff292"))
-        HandDialog(HandState.Ready("Physik-Labor", facts, null, false, 3, 0), object : AdminActions {})
+        HandDialog(HandState.Ready("Physik-Labor", facts, null, false, 3), object : AdminActions {})
     }
     @Test fun adminKiosk() = page(AdminSection.KIOSK)
     @Test fun adminProtection() = page(AdminSection.PROTECTION)

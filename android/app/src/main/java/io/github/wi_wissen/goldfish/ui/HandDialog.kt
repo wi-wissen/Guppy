@@ -70,7 +70,6 @@ private fun Ready(state: HandState.Ready) {
     Text(state.facts.packageName, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(if (state.installed == null) stringResource(R.string.hand_version, version) else stringResource(R.string.hand_update, state.installed, version))
     if (state.parts > 0) Text(pluralStringResource(R.plurals.hand_parts, state.parts + 1, state.parts + 1))
-    if (state.extras > 0) Text(pluralStringResource(R.plurals.hand_extras, state.extras, state.extras))
     Text(stringResource(if (state.known) R.string.hand_signer_known else R.string.hand_signer_new))
     // In groups, to compare it with what the publisher names.
     if (!state.known) state.facts.signers.forEach { Text(it.chunked(4).joinToString(" "), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
@@ -84,6 +83,7 @@ private fun HandProblem.text(): Int = when (this) {
         ArchiveProblem.TOO_LARGE -> R.string.hand_too_large
         ArchiveProblem.NO_SPACE -> R.string.hand_no_space
         ArchiveProblem.ONLY_A_PART -> R.string.hand_only_a_part
+        ArchiveProblem.EXTRA_FILES -> R.string.app_no_extra_files
         ArchiveProblem.MIXED -> R.string.hand_mixed
         ArchiveProblem.WRONG_PROCESSOR -> R.string.app_wrong_processor
         ArchiveProblem.TOO_OLD_ANDROID -> R.string.hand_too_old
@@ -91,6 +91,5 @@ private fun HandProblem.text(): Int = when (this) {
     HandProblem.OtherSigner -> R.string.hand_other_signer
     HandProblem.Older -> R.string.hand_older
     HandProblem.Refused -> R.string.app_refused
-    HandProblem.NoExtraFiles -> R.string.app_no_extra_files
     HandProblem.Guppy -> R.string.hand_guppy
 }

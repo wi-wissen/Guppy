@@ -397,7 +397,7 @@ const docs: Docs = {
           ["Verwaltung", "Zurücksetzen, Neustart, Android-Einstellungen öffnen, aus der Verwaltung entfernen"],
         ] },
         { h: "Eine App aus einer Datei installieren" },
-        { p: "Apps → „App installieren“, dann die Datei wählen: vom USB-Stick, aus „Meine Dateien“ oder aus den Downloads. Es gehen APK, APKS, XAPK und APKM. Vor dem Installieren zeigt das Tablet Name, Version und den Fingerabdruck der Signatur. Nur Dateien verwenden, die der Herausgeber der Schule gegeben oder erlaubt hat. Die App bleibt auch nach dem Zurücksetzen. Für alle Tablets geht es über den [Schulserver](server)." },
+        { p: "Apps → „App installieren“, dann die Datei wählen: vom USB-Stick, aus „Meine Dateien“ oder aus den Downloads. Es gehen APK, APKS, XAPK und APKM, aber keine App mit Zusatzdateien (OBB). Vor dem Installieren zeigt das Tablet Name, Version und den Fingerabdruck der Signatur. Nur Dateien verwenden, die der Herausgeber der Schule gegeben oder erlaubt hat. Die App bleibt auch nach dem Zurücksetzen. Für alle Tablets geht es über den [Schulserver](server)." },
         { picture: "app/admin-app-by-hand", alt: "Vor dem Installieren: Name, Version und Fingerabdruck der App." },
         { h: "Ein Tablet abgeben" },
         { p: "Verwaltung → „Aus der Verwaltung entfernen“. Das löscht die Einstellungen und den Schulschlüssel. Danach ist es ein gewöhnliches Tablet." },

@@ -33,7 +33,6 @@ import io.github.wi_wissen.goldfish.admin.SchoolHome
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.admin.SystemPages
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
-import io.github.wi_wissen.goldfish.apps.ApartExtraFiles
 import io.github.wi_wissen.goldfish.apps.AppArchive
 import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
@@ -418,9 +417,8 @@ class AppGraph(
             DeviceTraits(Build.VERSION.SDK_INT, Build.SUPPORTED_ABIS.toList(), now.densityDpi, own.toSet() + "de" + "en")
         },
     )
-    private val extraFiles = ApartExtraFiles(context.contentResolver) { policies.whileExtraFilesAllowed(it) }
     val handInstall = HandInstall(
-        packages, archive, extraFiles,
+        packages, archive,
         folder = File(context.cacheDir, "by-hand"),
         ownPackage = context.packageName,
         listed = { config.settings()?.android?.apps.orEmpty() },
@@ -448,7 +446,6 @@ class AppGraph(
         onInstalled = ::afterInstallation,
         school = downloads,
         archive = archive,
-        extras = extraFiles,
     )
     val nightlyLook = NightlyLook(context, state)
 

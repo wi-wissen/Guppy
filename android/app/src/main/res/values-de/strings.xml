@@ -120,14 +120,10 @@
     <string name="hand_other_signer">Abgelehnt: Die App ist von jemand anderem signiert als die installierte oder die in der Liste der Schule.</string>
     <string name="hand_older">Auf dem Gerät ist schon eine neuere Version.</string>
     <string name="hand_guppy">Guppy aktualisiert sich selbst.</string>
-    <string name="app_no_extra_files">Die App braucht Zusatzdateien (OBB), die Guppy auf diesem Gerät nicht ablegen konnte</string>
+    <string name="app_no_extra_files">Die App braucht Zusatzdateien (OBB). Guppy kann sie nicht ablegen und installiert die App deshalb nicht.</string>
     <plurals name="hand_parts">
         <item quantity="one">%d Teil</item>
         <item quantity="other">%d passende Teile</item>
-    </plurals>
-    <plurals name="hand_extras">
-        <item quantity="one">%d Zusatzdatei (OBB)</item>
-        <item quantity="other">%d Zusatzdateien (OBB)</item>
     </plurals>
     <string name="kiosk_not_listed">Diese App ist gerade gesperrt.</string>
     <string name="kiosk_no_files">Dateien und Bilder sind gerade gesperrt.</string>
