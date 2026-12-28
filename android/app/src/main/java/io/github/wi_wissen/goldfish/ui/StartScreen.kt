@@ -134,6 +134,8 @@ data class ProjectorState(val connected: String? = null)
 data class StartState(
     val deviceName: String,
     val teacher: Boolean = false,
+    /** Null where Android's own bar can be pulled down, which shows it. The time is always in that bar. */
+    val date: String? = null,
     val apps: List<StartTile> = emptyList(),
     val bookmarks: List<StartTile> = emptyList(),
     val kiosk: Boolean = false,
@@ -401,7 +403,7 @@ private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, 
     }
 }
 
-/** The card, and below it what limits the tablet now. */
+/** The card, and below it the date and what limits the tablet now. */
 @Composable
 private fun Head(state: StartState, actions: StartActions, margin: Dp, reset: () -> Unit) = Column(
     Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
@@ -409,8 +411,9 @@ private fun Head(state: StartState, actions: StartActions, margin: Dp, reset: ()
     Arrangement.spacedBy(12.dp),
 ) {
     StartCard(state, actions)
-    if (state.kiosk || state.blocks.isNotEmpty()) {
+    if (state.date != null || state.kiosk || state.blocks.isNotEmpty()) {
         FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (state.date != null) Text(state.date, Modifier.padding(start = if (isPhone()) 20.dp else 16.dp, end = 4.dp).softVeil(veil(state, Ink::head)), color = inkColor(state), style = MaterialTheme.typography.titleMedium)
             if (state.kiosk) KioskMark(state.byTeacher, state.kioskUntil, actions, reset)
             BlockMarks(state.blocks, inkColor(state))
         }

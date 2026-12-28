@@ -174,7 +174,9 @@ class StartCardTest {
             "teacher" to guest.copy(user = "e.beyer", teacher = true, classroom = true, raise = null),
             "nothing" to guest.copy(files = false, raise = null),
             "long" to signedIn.copy(user = LONG, raise = RaiseState(true, Sign.SLOWER)),
-            "blocked" to signedIn.copy(blocks = setOf(Block.INTERNET)),
+            "blocked" to signedIn.copy(blocks = setOf(Block.INTERNET), date = DATE),
+            "date" to signedIn.copy(date = DATE),
+            "kiosk" to signedIn.copy(date = DATE, kiosk = true, byTeacher = true, kioskUntil = "10:30", home = null, settings = false, apps = guest.apps.take(1), bookmarks = emptyList()),
         ).forEach { (name, case) ->
             next(case)
             captureScreenRoboImage("build/outputs/screenshots/start-card-$screen-$name.png")
@@ -189,7 +191,16 @@ class StartCardTest {
         captureScreenRoboImage("build/outputs/screenshots/start-card-phone-large-text.png")
     }
 
+    @Test
+    fun `the date is there where Android does not show it`() {
+        show(guest.copy(date = DATE))
+        compose.onNodeWithText(DATE).assertIsDisplayed()
+        next(guest)
+        compose.onNodeWithText(DATE).assertDoesNotExist()
+    }
+
     private companion object {
+        const val DATE = "Montag, 28. Dezember"
         const val LONG = "maximiliane-katharina.von-hohenstein"
     }
 }
