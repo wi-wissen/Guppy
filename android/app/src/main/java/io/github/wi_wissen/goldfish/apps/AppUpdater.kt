@@ -32,7 +32,8 @@ enum class AppResult {
     NOT_FOUND, NO_CONNECTION, REFUSED, NO_SERVER,
 
     /** It needs extra files (OBB) that Guppy may not put in place on this tablet. */
-    NO_EXTRA_FILES;
+    NO_EXTRA_FILES,
+    NO_SPACE;
 
     val busy: Boolean get() = this == CHECKING || this == LOADING || this == INSTALLING
     val ok: Boolean get() = this == CURRENT || this == UPDATED || busy
@@ -134,7 +135,7 @@ class AppUpdater(
         school?.begin(bypass = false)
         var result = outcome(action)
         // The signer was right for a file for other processors: the publisher has no other one either.
-        if (!result.ok && result != AppResult.WRONG_PROCESSOR && school?.used == true) {
+        if (!result.ok && result != AppResult.WRONG_PROCESSOR && result != AppResult.NO_SPACE && school?.used == true) {
             // Perhaps the cache is to blame: once more from the publisher itself. If he cannot be reached, the
             // first answer says more.
             Log.w("Guppy", "$name by way of a cache: $result, now without")
@@ -151,6 +152,8 @@ class AppUpdater(
         throw e
     } catch (e: InstallException) {
         AppResult.REFUSED
+    } catch (_: NoSpaceException) {
+        AppResult.NO_SPACE
     } catch (e: HttpStatusException) {
         if (e.status == 404 || e.status == 410) AppResult.NOT_FOUND else AppResult.NO_CONNECTION
     } catch (e: IOException) {
@@ -272,6 +275,7 @@ class AppUpdater(
             return when (e.problem) {
                 ArchiveProblem.WRONG_PROCESSOR -> AppResult.WRONG_PROCESSOR
                 ArchiveProblem.EXTRA_FILES -> AppResult.NO_EXTRA_FILES
+                ArchiveProblem.NO_SPACE -> AppResult.NO_SPACE
                 else -> AppResult.DAMAGED
             }
         }

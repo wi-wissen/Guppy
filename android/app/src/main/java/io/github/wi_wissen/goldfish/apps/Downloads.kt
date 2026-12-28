@@ -13,6 +13,9 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.coroutineContext
 
+/** Not a fault of the network: loading it again does not help. */
+class NoSpaceException : Exception("not enough space")
+
 /** What the updater needs from the web, replaceable in tests. */
 interface Downloads {
     /** A small text file. Throws [IOException]. */
@@ -34,7 +37,12 @@ interface Downloads {
 }
 
 /** [tlsOnly] is false in the tests of this class alone. */
-class HttpDownloads(private val connectMs: Int = 15_000, private val readMs: Int = 30_000, private val tlsOnly: Boolean = true) : Downloads {
+class HttpDownloads(
+    private val connectMs: Int = 15_000,
+    private val readMs: Int = 30_000,
+    private val tlsOnly: Boolean = true,
+    private val free: (File) -> Long = File::getUsableSpace,
+) : Downloads {
     override suspend fun text(url: String): String = withContext(Dispatchers.IO) {
         open(url) { connection ->
             connection.expect(HttpURLConnection.HTTP_OK)
@@ -51,6 +59,7 @@ class HttpDownloads(private val connectMs: Int = 15_000, private val readMs: Int
             val announced = connection.contentLengthLong
             if (announced > MAX_FILE) throw IOException("file too large")
             target.parentFile?.mkdirs()
+            expectSpace(announced, target, free)
             val context = coroutineContext
             val written = connection.inputStream.use { it.copyAtMost(target) { context.ensureActive() } }
             if (announced >= 0 && written != announced) throw IOException("file incomplete")
@@ -112,6 +121,15 @@ class HttpDownloads(private val connectMs: Int = 15_000, private val readMs: Int
     internal companion object {
         const val MAX_TEXT = 4 * 1024 * 1024
         const val MAX_FILE = 1024L * 1024 * 1024
+
+        /** Left for Android and the person at the tablet, who also saves something. */
+        private const val SPARE = 256L * 1024 * 1024
+
+        /** An app lies there twice while it is being installed. Loading 800 MB to find that out at the end helps nobody. */
+        fun expectSpace(announced: Long, target: File, free: (File) -> Long = File::getUsableSpace) {
+            if (announced > 0 && free(target.absoluteFile.parentFile!!) < 2 * announced + SPARE) throw NoSpaceException()
+        }
+
         private val REDIRECTS = setOf(301, 302, 303, 307, 308)
         private val CONTENT_RANGE = Regex("bytes (\\d{1,18})-\\d+/(\\d{1,18})")
 

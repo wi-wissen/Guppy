@@ -15,6 +15,7 @@ import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.HttpStatusException
 import io.github.wi_wissen.goldfish.apps.InstallException
 import io.github.wi_wissen.goldfish.apps.NetworkGate
+import io.github.wi_wissen.goldfish.apps.NoSpaceException
 import io.github.wi_wissen.goldfish.apps.NetworkWait.Companion.awaitSteady
 import io.github.wi_wissen.goldfish.apps.PackageFacts
 import io.github.wi_wissen.goldfish.apps.Packages
@@ -47,6 +48,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -123,11 +125,11 @@ class UpdaterTest {
     private val web = FakeDownloads()
     private val url = "https://example.org/app.apk"
 
-    private fun updater(android: String): AppUpdater {
+    private fun updater(android: String, downloads: Downloads = web): AppUpdater {
         val config = ConfigStore(folder.root.resolve("config"), testBox())
         config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.ANDROID to """{"version": 1, "apps": [$android]}""")
         return AppUpdater(
-            packages, web, {}, folder.root.resolve("apk"), config::settings, "own", 5, "https://example.org/guppy",
+            packages, downloads, {}, folder.root.resolve("apk"), config::settings, "own", 5, "https://example.org/guppy",
             FDroid(web, listOf("arm64-v8a")), Random(1), onInstalled = { told++ }, abis = listOf("arm64-v8a"),
         )
     }
@@ -545,6 +547,43 @@ class UpdaterTest {
         offer(6, io.github.wi_wissen.goldfish.apps.AndroidPackages.sha256(own.toByteArray()))
         updater.run()
         assertEquals("own 6", packages.installs.last())
+    }
+
+    @Test
+    fun `a file that does not fit is not loaded at all, and not tried again`() = runTest {
+        var asked = 0
+        server.createContext("/large.apk") { request ->
+            asked++
+            request.sendResponseHeaders(200, 1000)
+            try {
+                request.responseBody.write(ByteArray(1000))
+            } catch (_: IOException) {
+                // the tablet has hung up
+            }
+            request.close()
+        }
+        server.start()
+        val address = "http://127.0.0.1:${server.address.port}/large.apk"
+        val target = File.createTempFile("large", ".apk").apply { delete() }
+        val spare = 256L * 1024 * 1024
+        try {
+            HttpDownloads(tlsOnly = false, free = { spare + 1999 }).file(address, target, null)
+            fail("there is no space for it")
+        } catch (_: NoSpaceException) {
+            assertTrue("nothing was written", !target.exists())
+        }
+        HttpDownloads(tlsOnly = false, free = { spare + 2000 }).file(address, target, null)
+        assertEquals(1000, target.length())
+        target.delete()
+        assertEquals(2, asked)
+
+        val full = object : Downloads by web {
+            override suspend fun file(url: String, target: File, etag: String?): String? = throw NoSpaceException()
+        }
+        val updater = updater(listed, downloads = full)
+        updater.run()
+        assertEquals(AppResult.NO_SPACE, updater.result())
+        assertTrue("other apps are not held up", !updater.status.value.running)
     }
 
     @Test

@@ -6,7 +6,7 @@ and opens from there, and Brave opens a page.
     GUPPY_APK       the test build
     GUPPY_OUT       directory for screenshots and logs (default: e2e-out)
 
-For a fresh emulator with internet. Loads the real files from F-Droid and GitHub, about 600 MB, so it is not for every
+For a fresh emulator with internet. Loads the real files from F-Droid and GitHub, about 1.5 GB, so it is not for every
 change.
 """
 import http.server
@@ -38,6 +38,8 @@ STANDARD = {
     "org.fossify.calendar": ("com.google.android.calendar", "com.android.calendar"),
     "org.fossify.math": ("com.google.android.calculator", "com.android.calculator2"),
     "org.fossify.notes": ("com.google.android.keep",),
+    "io.github.artcraftandroid.tooncraft": (),
+    "dev.daijro.honeydew": (),
 }
 
 # Where nobody has arranged anything (apps/StartPreset.kt). The others are in "All apps".

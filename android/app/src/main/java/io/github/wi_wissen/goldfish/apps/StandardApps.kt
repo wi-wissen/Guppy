@@ -34,7 +34,7 @@ data class Opens(val action: String, val type: String? = null)
  */
 class StandardAppFacts(
     val packageName: String,
-    /** SHA-256 of the certificate, from the index of F-Droid. */
+    /** SHA-256 of the certificate, from the index of F-Droid or the file itself. */
     val signer: String,
     /** Granted (true) or refused beforehand, so that it does not ask. */
     val rights: Map<String, Boolean> = emptyMap(),
@@ -73,6 +73,9 @@ object StandardApps {
         "x86_64" -> "BraveMonox64.apk" // emulators
         else -> "Bravearm64Universal.apk"
     }
+
+    /** Only for ARM. Emulators translate the one for 64 bits. */
+    private val TOONCRAFT = "tooncraft-{version}-android-" + (if (Build.SUPPORTED_ABIS.firstOrNull() == "armeabi-v7a") "legacy-armeabi-v7a" else "arm64") + ".apk"
 
     /** No private tabs, no AI, no wallet, no news. The same as in shared/config-fixtures/valid/android-brave.json. */
     private val BRAVE_SETTINGS = mapOf(
@@ -126,6 +129,16 @@ object StandardApps {
             "org.fossify.math", FOSSIFY, twins = setOf("com.google.android.calculator", "com.android.calculator2"),
         ),
         StandardApp.NOTES to StandardAppFacts("org.fossify.notes", FOSSIFY, twins = setOf("com.google.android.keep")),
+        StandardApp.ANIMATION to StandardAppFacts(
+            "io.github.artcraftandroid.tooncraft", "75c802d4487299b7a5ff236077b90aed19124ca49fe046b381d467af038ceff2", allow(listOf(RECORD_AUDIO)),
+            source = AppSource.GitHubRelease("bearcraft-studios/tooncraft", TOONCRAFT),
+        ),
+        // The file with the sounds inside, 800 MB. The small one asks to load them, after every reset again.
+        // It cannot replace itself with the small one: nobody but Guppy installs apps on the tablet.
+        StandardApp.MUSIC_STUDIO to StandardAppFacts(
+            "dev.daijro.honeydew", "984dcba46c91497e007b46877d6eb266aea582dedfefb4d8fe53105648cb97c6", allow(listOf(RECORD_AUDIO)),
+            source = AppSource.GitHubRelease("daijro/honeydew", "honeydew-android-{version}-arm.apk"),
+        ),
     )
 
     val all: Collection<StandardAppFacts> = facts.values

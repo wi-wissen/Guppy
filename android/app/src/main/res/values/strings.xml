@@ -100,6 +100,7 @@
     <string name="app_no_connection">The source does not answer</string>
     <string name="app_refused">Android refused the installation</string>
     <string name="app_no_server">Not connected to a school server</string>
+    <string name="app_no_space">Not enough free storage</string>
     <string name="app_installed">Installed</string>
     <string name="app_missing">Not installed</string>
     <string name="hand_title">Install an app</string>
