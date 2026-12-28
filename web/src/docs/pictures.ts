@@ -3,7 +3,7 @@ import { PICTURES, type PictureName } from "./pages";
 
 const files = import.meta.glob<string>([
   "../../../docs/screenshots/app/{start,reset-dialog,admin-device,admin-wifi,admin-apps,admin-kiosk,admin-users,accounts-choose,admin-protection,admin-server-compare,files-sign-in,files-drives,web-app-note,lock,teacher-overview,teacher-view-control,classroom-shown,look-home-folder}.webp",
-  "../../../docs/screenshots/web/{guide-cable,guide-qr,guide-many}.webp",
+  "../../../docs/screenshots/web/{guide-qr,guide-many}.webp",
 ], { eager: true, query: "?url", import: "default" });
 
 export const pictures = Object.fromEntries(PICTURES.map((name) => [name, files[`../../../docs/screenshots/${name}.webp`]])) as Record<PictureName, string>;
