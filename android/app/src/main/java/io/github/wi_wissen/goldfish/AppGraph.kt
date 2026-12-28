@@ -109,6 +109,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -561,6 +562,13 @@ class AppGraph(
         guarding?.cancel()
         guarding = scope.launch {
             launch { kiosk.screen.map { it.kiosk }.distinctUntilChanged().collect { prepareStandardApps() } }
+            // Nothing is hidden during a reset. Whoever was at it when one began left the rest undone.
+            launch {
+                reset.status.map { it is ResetState.Idle }.distinctUntilChanged().drop(1).filter { it }.collect {
+                    launch { chooseBrowser() }
+                    launch { prepareStandardApps() }
+                }
+            }
             fileGuard.follow(kiosk.screen)
         }
     }

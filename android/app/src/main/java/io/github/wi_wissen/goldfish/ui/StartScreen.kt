@@ -361,8 +361,7 @@ internal fun arrange(state: StartState, actions: StartActions, columns: Int, ope
     val own = apps.take(state.first.coerceAtMost(apps.size))
     val favourites = (own.ifEmpty { apps.filter { it.tile.id == state.browser } } + apps).distinct()
     val dock = if (state.kiosk) emptyList() else (listOfNotNull(classroom, files) + favourites.take(DOCK_APPS)).take(columns)
-    // A single app stands alone. The way to one's files is the name at the top.
-    val ownPages = listOfNotNull(classroom, files.takeUnless { state.kiosk && apps.size + pages.size == 1 })
+    val ownPages = listOfNotNull(classroom, files)
     val others = (ownPages + own + ((apps - own.toSet()) + pages).sortedWith(byName)) - dock.toSet()
     return Arranged(dock, listOf(others), all)
 }

@@ -252,9 +252,15 @@ class LauncherTest {
 
     @Test
     fun `the only app of a kiosk stands alone`() {
-        val kiosk = start.copy(kiosk = true, settings = false, files = true, bookmarks = emptyList())
-        live(kiosk.copy(apps = start.apps.take(1)))
+        live(start.copy(kiosk = true, settings = false, files = false, bookmarks = emptyList(), apps = start.apps.take(1)))
         compose.onNodeWithText("Meine Dateien").assertDoesNotExist()
+        compose.onNodeWithText(start.apps[0].label).assertExists()
+    }
+
+    @Test
+    fun `a kiosk that names one app and the files shows both`() {
+        live(start.copy(kiosk = true, settings = false, files = true, bookmarks = emptyList(), apps = start.apps.take(1)))
+        compose.onNodeWithText("Meine Dateien").assertExists()
         compose.onNodeWithText(start.apps[0].label).assertExists()
     }
 
