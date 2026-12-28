@@ -264,7 +264,7 @@ class InputInjector(
     fun close() {
         hand.post {
             search.shutdown()
-            thread.quitSafely()
+            thread.quit() // what still waits is dropped: it would ask the search, which is over
         }
     }
 
