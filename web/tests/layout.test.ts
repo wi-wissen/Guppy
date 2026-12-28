@@ -5,7 +5,7 @@ import { checkFile } from "../src/config/package";
 import { bestQr, EASY_QR_BYTES, MAX_QR_BYTES } from "../src/installer/qr";
 import { appName, CATEGORIES, type Category } from "../src/layout/catalog";
 import {
-  choices, combine, dissolve, emptyLayout, fromPages, inKiosk, itemKey, itemProblems, type Layout, newFolder, pagesOf, place, positionOf, readLayout, remove,
+  choices, combine, comesByItself, dissolve, emptyLayout, fromPages, inKiosk, itemKey, itemProblems, type Layout, newFolder, pagesOf, place, positionOf, readLayout, remove,
   renameFolder, shift, toNewPage,
   suggestFolders, withoutLayout, writeLayout,
 } from "../src/layout/model";
@@ -60,6 +60,15 @@ describe("the file", () => {
     expect(labels({ apps: [] })).toEqual([]);
     const after = writeLayout(file({ version: 1, ...own }), { ...emptyLayout(), notifying: [GEO] });
     expect(json(after)).toEqual({ version: 1, add: [{ package: GEO, source: "fdroid", notifications: true }], remove: ["music", "camera"] });
+  });
+
+  it("without all apps, what is installed but not named comes behind the rest by itself", () => {
+    const own = file({ version: 1, apps: [GEO, "e.f", "x.y"].map((it) => ({ package: it, source: "fdroid" })) });
+    expect(comesByItself(own, start)).toEqual([]);
+    // One in a folder is named, a bookmark or an app that only the layout knows is not installed by Guppy.
+    expect(comesByItself(own, { ...start, allApps: false })).toEqual(["x.y"]);
+    expect(comesByItself(file({ version: 1, remove: ["music"] }), { ...start, allApps: false })).toHaveLength(9);
+    expect(comesByItself(file({ version: 2 }), { ...start, allApps: false })).toEqual([]);
   });
 
   it("ticks the notifications of single apps, also without a start screen", () => {

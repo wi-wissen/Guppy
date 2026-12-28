@@ -10,7 +10,7 @@ import { MAX_DOCK, MAX_NAME } from "../../config/home";
 import { APP } from "../../config/checks";
 import type { Problem } from "../../config/json";
 import {
-  type AppSet, choices, type Choice, combine, dissolve, emptyLayout, type Entry, type Folder, folderAt, inKiosk, isAddress, isFolder,
+  type AppSet, choices, type Choice, combine, comesByItself, dissolve, emptyLayout, type Entry, type Folder, folderAt, inKiosk, isAddress, isFolder,
   itemKey, itemProblems, keyOf, type Layout, listedApps, type ListKey, listOf, newFolder, NO_APPS, place, placedKeys, positionOf,
   entriesOf, gridPage, isOnPages, pagesOf, readLayout, remove, renameFolder, shift, suggestFolders, toNewPage, writeLayout,
 } from "../../layout/model";
@@ -31,6 +31,8 @@ interface Screen {
   page: number;
   name: string;
   entries: Entry[];
+  /** Apps that the tablet adds behind them by itself. */
+  more: string[];
 }
 
 interface Drop {
@@ -134,11 +136,13 @@ export default defineComponent({
     pages(): Screen[] {
       const pages = pagesOf(this.shown);
       const screens: Screen[] = [];
+      const behind = comesByItself(this.android, this.shown);
       pages.forEach((entries, page) => {
-        for (let at = 0, part = 0; at < entries.length || part === 0; part++) {
+        const more = page === pages.length - 1 ? behind : [];
+        for (let at = 0, part = 0; at < entries.length + more.length || part === 0; part++) {
           const room = screens.length ? PER_PAGE : PER_PAGE - 1;
           const name = pages.length > 1 ? `${page + 1}${"+".repeat(part)}` : String(part + 1);
-          screens.push({ page, name, entries: entries.slice(at, at + room) });
+          screens.push({ page, name, entries: entries.slice(at, at + room), more: more.slice(Math.max(0, at - entries.length), Math.max(0, at + room - entries.length)) });
           at += room;
         }
       });
@@ -670,6 +674,10 @@ export default defineComponent({
               :aria-label="$t.layout.grid" :data-list="pageList" data-testid="grid"
             >
               <li v-for="entry in pages[page]?.entries ?? []" :key="keyOf(entry)" class="min-w-0"><ItemTile v-bind="tileProps(entry)" preview /></li>
+              <li v-for="item in pages[page]?.more ?? []" :key="item" class="flex min-w-0 flex-col items-center gap-1 rounded-2xl border border-dashed border-navy/50 px-0.5 py-1.5 text-center" data-testid="by-itself">
+                <TilePicture class="max-w-full" :items="[{ item, label: nameOf(item) }]" />
+                <span class="w-full text-xs leading-tight wrap-anywhere hyphens-auto">{{ nameOf(item) }}<br><em>{{ $t.layout.byItself }}</em></span>
+              </li>
               <li v-if="page === 0" class="flex min-w-0 flex-col items-center gap-1 p-1.5 text-center">
                 <TilePicture icon="settings" />
                 <span class="w-full text-xs leading-tight wrap-anywhere hyphens-auto">{{ $t.layout.settings }}</span>
@@ -732,7 +740,7 @@ export default defineComponent({
           </div>
 
           <div class="rounded-2xl bg-surface p-4" :class="{ 'ring-2 ring-primary': isTarget('store') }" data-list="store" data-testid="store">
-            <h3 class="font-semibold">{{ $t.layout.store }}</h3>
+            <h3 class="font-semibold">{{ shown.allApps ? $t.layout.store : $t.layout.storeByItself }}</h3>
             <p class="text-sm text-on-surface-variant">{{ all.length ? (store.length ? $t.layout.storeHint : $t.layout.storeEmpty) : $t.layout.noChoices }}</p>
             <ul v-if="store.length" class="my-3 grid max-h-96 grid-cols-3 gap-1 overflow-y-auto p-1">
               <li v-for="it in store" :key="it.item" class="min-w-0"><ItemTile v-bind="tileProps(it.item)" /></li>
