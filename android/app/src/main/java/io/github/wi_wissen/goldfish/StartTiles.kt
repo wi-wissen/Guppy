@@ -11,7 +11,6 @@ import io.github.wi_wissen.goldfish.look.AppIcons
 import io.github.wi_wissen.goldfish.notices.Notices
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.store.DeviceSettings
-import io.github.wi_wissen.goldfish.ui.ProjectorState
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StartTile
 import io.github.wi_wissen.goldfish.ui.clockTime
@@ -63,8 +62,7 @@ class StartTiles(private val context: Context) {
             user = graph.files.session.value?.user ?: graph.server.teacherPass.value?.user,
             blocks = graph.blocks.active.value,
             settings = kiosk == null,
-            canBeDark = graph.control.canSetNight,
-            projector = graph.projector.connected.value.let { if (it != null || graph.projector.isAvailable) ProjectorState(it) else null },
+            projector = graph.projector.connected.value != null || graph.projector.isAvailable,
         )
     }
 }

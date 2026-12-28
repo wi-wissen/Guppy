@@ -10,7 +10,6 @@ import io.github.wi_wissen.goldfish.ui.HandDialog
 import io.github.wi_wissen.goldfish.ui.NoticeActions
 import io.github.wi_wissen.goldfish.ui.NoticeApp
 import io.github.wi_wissen.goldfish.ui.NoticeCard
-import io.github.wi_wissen.goldfish.ui.NoticeList
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
@@ -415,8 +414,7 @@ class ScreenshotTest {
 
     @Composable
     private fun Notes() = Column(Modifier.width(480.dp).padding(8.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        NoticeCard(said[0], app(said[0].app), NoticeActions())
-        NoticeList(said, ::app, NoticeActions())
+        said.forEach { NoticeCard(it, app(it.app), NoticeActions()) }
     }
 
     @Test fun notices() = shot("notices") { Notes() }

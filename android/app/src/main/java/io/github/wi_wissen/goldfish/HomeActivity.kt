@@ -21,18 +21,12 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -42,8 +36,6 @@ import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilState
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
-import io.github.wi_wissen.goldfish.config.Style
-import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.files.settled
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
@@ -67,7 +59,6 @@ import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StuckScreen
 import io.github.wi_wissen.goldfish.ui.NamedScreen
 import io.github.wi_wissen.goldfish.ui.StationScreen
-import io.github.wi_wissen.goldfish.ui.actions
 import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.showSystemBars
 import io.github.wi_wissen.goldfish.webapp.StartPages
@@ -244,10 +235,9 @@ class HomeActivity : ComponentActivity() {
                     backdrop?.let { SideEffect { darkSystemIcons(it.ink.black) } }
                     val classroom by (pupil?.state ?: NO_CLASSROOM).collectAsStateWithLifecycle()
                     val home by homePressed.collectAsStateWithLifecycle()
-                    val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
                     CompositionLocalProvider(LocalOrigin provides { origin = Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }) {
                         val raise = classroom?.let { RaiseState(it.connected, it.sign) }
-                        StartScreen(state.copy(date = state.date.takeIf { state.kiosk }, raise = raise, controls = controls), actions, home)
+                        StartScreen(state.copy(date = state.date.takeIf { state.kiosk }, raise = raise), actions, home)
                     }
                 }
             }
@@ -289,8 +279,6 @@ class HomeActivity : ComponentActivity() {
             startActivity(Intent(this, page).putExtra(SettingsActivity.SECTION, section.name))
         },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
-        controls = graph.controls.actions(),
-        dark = { on -> graph.look.change { it.with(if (on) Style.DARK else Style.LIGHT) } },
         signOut = { startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.SECTION, SettingsSection.ACCOUNT.name).putExtra(SettingsActivity.SIGN_OUT, true)) },
         androidShade = { GuppyAccessibilityService.instance.value?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) },
     ) }
