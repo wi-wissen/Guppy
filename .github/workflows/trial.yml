@@ -1,0 +1,42 @@
+name: Trial Honeydew
+on:
+  push:
+    branches: [claude/trial-honeydew]
+permissions:
+  contents: read
+jobs:
+  alone:
+    name: Honeydew without Guppy (API ${{ matrix.api }}, ${{ matrix.file }}, ${{ matrix.gpu }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 36, file: arm-base, gpu: swiftshader_indirect }
+          - { api: 36, file: arm, gpu: swiftshader_indirect }
+          - { api: 36, file: arm-base, gpu: swangle_indirect }
+          - { api: 34, file: arm-base, gpu: swiftshader_indirect }
+          - { api: 30, file: arm-base, gpu: swiftshader_indirect }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/app.apk" https://github.com/daijro/honeydew/releases/download/v0.5.6/honeydew-android-0.5.6-${{ matrix.file }}.apk
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          cores: 4
+          ram-size: 4096M
+          disk-size: 12G
+          force-avd-creation: true
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash ./trial.sh "$RUNNER_TEMP/app.apk"
