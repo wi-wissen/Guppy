@@ -13,10 +13,7 @@ import { HOME_PICTURES, type HomePicture } from "../home/names";
 export default defineComponent({
   name: "HomePage",
   components: { AppIcon, ConceptNote, LightBox, ScreenShot, ShotFigure, SiteFooter, SiteHeader },
-  data: () => ({ shots: HOME_PICTURES, all: Object.values(HOME_PICTURES).flat(),
-    /** Rows of three if that leaves no gap, else of two. */
-    threeApps: HOME_PICTURES.apps.length % 3 === 0,
-  }),
+  data: () => ({ shots: HOME_PICTURES, all: Object.values(HOME_PICTURES).flat(), }),
   computed: {
     highlights(): { icon: IconName; title: string; text: string }[] {
       return this.$t.home.highlights.map(([icon, title, text]) => ({ icon: icon as IconName, title: title!, text: text! }));
@@ -33,6 +30,10 @@ export default defineComponent({
     enlarge(name: HomePicture): void {
       (this.$refs.lightbox as InstanceType<typeof LightBox>).open(name);
     },
+    /** Wide pictures stand two in a row, the others three: 3 + 2, or 2 + 2. */
+    isWideApp: (index: number): boolean => HOME_PICTURES.apps.length === 4 || (HOME_PICTURES.apps.length === 5 && index > 2),
+    /** On a phone they stand in pairs, and the last one alone is as wide as the page. */
+    isAloneApp: (index: number): boolean => index === HOME_PICTURES.apps.length - 1 && index % 2 === 0,
     appName: (name: string): string => ({ "app-brave": "Brave", "app-fossify": "Fossify", "app-localsend": "LocalSend", "app-tooncraft": "ToonCraft" })[name]!,
   },
 });
@@ -113,9 +114,9 @@ export default defineComponent({
     <section class="wrap-page mt-20">
       <h2 class="mb-3 text-3xl sm:text-4xl">{{ $t.home.appsTitle }}</h2>
       <p class="mb-8 max-w-3xl text-lg text-on-surface-variant">{{ $t.home.appsLead }}</p>
-      <ul class="grid grid-cols-2 gap-x-4 gap-y-6" :class="{ 'lg:grid-cols-3': threeApps }">
-        <li v-for="name in shots.apps" :key="name">
-          <ShotFigure :name="name" :sizes="`(min-width: 72rem) ${threeApps ? '23rem' : '34rem'}, 47vw`" @open="enlarge">
+      <ul class="grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-6">
+        <li v-for="(name, index) in shots.apps" :key="name" :class="[isWideApp(index) ? 'lg:col-span-3' : 'lg:col-span-2', { 'max-lg:col-span-2': isAloneApp(index) }]">
+          <ShotFigure :name="name" :sizes="`(min-width: 72rem) ${isWideApp(index) ? '34rem' : '23rem'}, ${isAloneApp(index) ? '100vw' : '47vw'}`" @open="enlarge">
             <h3 class="text-lg text-on-surface">{{ appName(name) }}</h3>{{ $t.home.pictures[name].caption }}
           </ShotFigure>
         </li>
