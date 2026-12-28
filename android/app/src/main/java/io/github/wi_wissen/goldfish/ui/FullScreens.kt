@@ -87,6 +87,12 @@ fun CoverScreen(state: ResetState.Running, saving: Boolean = false) {
     }
 }
 
+/** Above LocalSend for some seconds, while it gets the name of the tablet. */
+@Composable
+fun PreparingScreen() = FullScreen(R.drawable.mark_dark, stringResource(R.string.localsend_preparing), stringResource(R.string.localsend_preparing_text)) {
+    LinearWavyProgressIndicator(Modifier.padding(top = 16.dp).width(320.dp))
+}
+
 /** With the time on top, as on Android's own lock screen. */
 @Composable
 fun LockScreen(now: Pair<String, String> = rememberNow()) {

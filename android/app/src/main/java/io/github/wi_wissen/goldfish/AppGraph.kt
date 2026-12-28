@@ -82,6 +82,7 @@ import io.github.wi_wissen.goldfish.kiosk.FileGuard
 import io.github.wi_wissen.goldfish.kiosk.KioskController
 import io.github.wi_wissen.goldfish.kiosk.Pin
 import io.github.wi_wissen.goldfish.kiosk.keepPupilHeld
+import io.github.wi_wissen.goldfish.localsend.LocalSendNamer
 import io.github.wi_wissen.goldfish.look.LookController
 import io.github.wi_wissen.goldfish.look.ReadingAids
 import io.github.wi_wissen.goldfish.network.SchoolSockets
@@ -380,9 +381,17 @@ class AppGraph(
     /** Whether this session has read that LocalSend must stay open. */
     val localSendTold = AtomicBoolean(false)
 
+    /** Under which name others see this tablet in LocalSend. */
+    val localSend = LocalSendNamer(
+        object : LocalSendNamer.Memory {
+            override var given by state::localSendName
+        },
+    ) { config.settings()?.device?.name?.let { LocalSendNamer.nameOf(it, files.session.value?.user ?: server.teacherPass.value?.user) } }
+
     /** Nothing an app has told one person stays for the next. */
     fun forgetNotices() {
         localSendTold.set(false)
+        state.localSendName = null // LocalSend is emptied and makes up a new one
         NoticeListener.instance.value?.removeAll()
         notices.clear()
     }
@@ -529,6 +538,7 @@ class AppGraph(
         )
     }
     private val ownPages = OwnPages()
+    val isOwnPageInFront: Boolean get() = ownPages.isOneNow
 
     /** Another app is in front, and somebody can see it. A window of a website counts as one. */
     internal suspend fun isAppInUse(): Boolean = power.isInteractive && !ownPages.isOneInFront() &&

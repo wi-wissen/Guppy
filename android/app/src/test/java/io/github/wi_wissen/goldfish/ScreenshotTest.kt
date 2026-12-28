@@ -70,6 +70,7 @@ import io.github.wi_wissen.goldfish.ui.AppRow
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.ChooseAccountScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
+import io.github.wi_wissen.goldfish.ui.PreparingScreen
 import io.github.wi_wissen.goldfish.ui.CutOffScreen
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.KioskChoice
@@ -252,6 +253,8 @@ class ScreenshotTest {
     }
 
     @Test fun coverSaving() = shot("cover-saving") { CoverScreen(ResetState.Running(null, 0, 7), saving = true) }
+
+    @Test fun localsendPreparing() = shot("localsend-preparing") { PreparingScreen() }
 
     @Test fun cover() = shot("cover") { CoverScreen(ResetState.Running(ResetStepId.STORAGE, 1, 7)) }
 
