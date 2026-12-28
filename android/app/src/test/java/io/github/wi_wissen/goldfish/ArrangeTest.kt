@@ -91,7 +91,7 @@ class ArrangeTest {
 
     private fun show(layout: HomeLayout = begun, dark: Boolean = false, draft: Boolean = false) {
         now = layout
-        val state = StartState("r204-07", date = "Montag, 28. Dezember", apps = apps, bookmarks = samples.pages, files = true, settings = true, backdrop = pictures.backdrop(Look().picture, dark), home = layout)
+        val state = StartState("r204-07", apps = apps, bookmarks = samples.pages, files = true, settings = true, backdrop = pictures.backdrop(Look().picture, dark), home = layout)
         compose.setContent {
             GuppyTheme(dark = dark) {
                 val scope = rememberCoroutineScope()

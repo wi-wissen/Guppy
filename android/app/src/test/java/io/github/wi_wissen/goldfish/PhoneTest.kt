@@ -36,7 +36,7 @@ class PhoneTest(private val name: String, private val qualifiers: String) {
     private val backdrop = Pictures(ApplicationProvider.getApplicationContext()).backdrop(Look().picture, false)
     private val controls = ControlsState(sound = 6, brightness = 0.7f, rotates = true, wifi = ControlsState.Wifi.INTERNET, battery = 82, charging = true)
     private val start = StartState(
-        deviceName = "r204-07", date = "Montag, 28. Dezember", files = true, settings = true, user = "mia.muster", backdrop = backdrop,
+        deviceName = "r204-07", files = true, settings = true, user = "mia.muster", backdrop = backdrop,
         apps = samples.tiles, bookmarks = samples.pages, controls = controls, ownQuickSettings = true,
     )
     private val ids = samples.tiles.associate { it.label to it.id }
