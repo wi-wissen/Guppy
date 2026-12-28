@@ -183,7 +183,11 @@ if check("Android knows the song", row[-1]):
     check("the player opens", opens(MUSIC, "Music Player", in_list), said())
     time.sleep(10)
     shell("input keyevent HOME")
-    shell("am start -a android.intent.action.VIEW -t vnd.android.document/root -d content://com.android.externalstorage.documents/root/primary")
+    for _ in range(4):      # on Android 11 it sometimes keeps a folder from uiautomator that is on the screen, until it starts anew
+        shell("am force-stop com.google.android.documentsui; am force-stop com.android.documentsui")
+        shell("am start -a android.intent.action.VIEW -t vnd.android.document/root -d content://com.android.externalstorage.documents/root/primary")
+        if until(lambda: find("Music"), 12):
+            break
     for name in ("Music", "song.wav"):
         time.sleep(3)
         place = until(lambda: find(name), 15) and find(name)
