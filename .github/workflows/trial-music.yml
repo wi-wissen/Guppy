@@ -31,20 +31,22 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 3
   trial:
-    name: ${{ matrix.trial }} (API ${{ matrix.api }}, sound ${{ matrix.sound }})
+    name: ${{ matrix.trial }} (API ${{ matrix.api }}) ${{ matrix.again }}
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 3
       matrix:
         include:
           - { api: 36, trial: standard_apps, sound: "off" }
           - { api: 36, trial: exam, sound: "off" }
+          - { api: 36, trial: exam, sound: "off", again: 2 }
           - { api: 36, trial: brave, sound: "off" }
           - { api: 30, trial: standard_apps, sound: "off" }
           - { api: 30, trial: exam, sound: "off" }
+          - { api: 30, trial: exam, sound: "off", again: 2 }
           - { api: 30, trial: brave, sound: "off" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,7 +98,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: ${{ matrix.trial }}-${{ matrix.api }}
+          name: ${{ matrix.trial }}-${{ matrix.api }}-${{ matrix.again }}
           path: e2e-out
           if-no-files-found: ignore
           retention-days: 7
