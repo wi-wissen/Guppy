@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish
 import android.app.NotificationManager
 import android.database.Cursor
 import android.net.Uri
+import android.os.StrictMode
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
 import androidx.compose.runtime.Composable
@@ -48,6 +49,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -71,6 +73,7 @@ class FakeServer : DriveFactory {
     var accept = true
     var beforeConnect: () -> Unit = {}
     var beforeWrite: () -> Unit = {}
+    var beforeStat: () -> Unit = {}
 
     private inner class FakeDrive(private val url: String) : Drive {
         private fun key(path: DrivePath) = "$url/$path"
@@ -86,8 +89,12 @@ class FakeServer : DriveFactory {
             if (!accept) throw DriveException(DriveProblem.SIGN_IN)
             if ("off" in url) throw DriveException(DriveProblem.UNREACHABLE)
         }
-        override fun stat(path: DrivePath) = entry(path)
+        override fun stat(path: DrivePath): DriveEntry {
+            beforeStat()
+            return entry(path)
+        }
         override fun list(folder: DrivePath): List<DriveEntry> {
+            beforeStat()
             entry(folder)
             val prefix = if (folder.isRoot) "$url/" else key(folder) + "/"
             return files.keys.filter { it.startsWith(prefix) && '/' !in it.removePrefix(prefix) }.map { entry(folder.child(it.removePrefix(prefix))) }
@@ -125,7 +132,7 @@ class FakeServer : DriveFactory {
 class TestApp : GoldfishApp() {
     val server = FakeServer()
     val device = FakeDevice()
-    override val graph: AppGraph by lazy { AppGraph(this, device, testBox(), server) }
+    override val graph: AppGraph by lazy { AppGraph(this, device, testBox(), server, classroomPort = 0) }
     override fun onCreate() = Unit
 }
 
@@ -336,6 +343,52 @@ class FilesTest {
     }
 
     private fun notices() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.map { it.extras.getString("android.text") }
+
+    @Test
+    fun `a file that cannot even be opened for writing is told`() {
+        setUp()
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        assertNull(signIn())
+        fun refused(mode: String) = assertThrows(FileNotFoundException::class.java) { provider.openDocument(id("Aufsatz.txt"), mode, null) }
+        app.server.beforeStat = { throw DriveException(DriveProblem.UNREACHABLE) }
+        refused("rw")
+        assertEquals("perhaps somebody only wants to look at it", emptyList<String>(), notices())
+        refused("wt")
+        assertEquals(listOf("Aufsatz.txt"), notices())
+        // As on Android 11, which fails over a caller without a name. No app may crash over that and take its text along.
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        app.server.beforeStat = { throw NullPointerException() }
+        refused("w")
+        assertEquals(listOf("Aufsatz.txt"), notices())
+        app.server.beforeStat = {}
+        save("neu")
+        closeArrives()
+        assertTrue(runBlocking { graph.files.uploads.awaitAll(5_000) })
+        assertEquals("the sign goes when it is there", emptyList<String>(), notices())
+        assertEquals("neu", app.server.files["$own/Aufsatz.txt"]!!.decodeToString())
+    }
+
+    @Test
+    fun `an app may open and save from its main thread`() {
+        setUp()
+        assertNull(signIn())
+        val before = StrictMode.getThreadPolicy()
+        val app = StrictMode.ThreadPolicy.Builder().detectNetwork().penaltyDeathOnNetwork().build() // every app has it there
+        val allowed = StrictMode.ThreadPolicy.Builder(app).permitNetwork().build().toString()
+        assertNotEquals(app.toString(), allowed)
+        val seen = mutableSetOf<String>()
+        this.app.server.beforeStat = { seen += StrictMode.getThreadPolicy().toString() }
+        try {
+            StrictMode.setThreadPolicy(app)
+            provider.queryDocument(id("Aufsatz.txt"), null).close()
+            provider.queryChildDocuments(id(""), null, null as String?).close()
+            save("neu")
+            assertEquals(setOf(allowed), seen)
+            assertEquals("and the app keeps its ban", app.toString(), StrictMode.getThreadPolicy().toString())
+        } finally {
+            StrictMode.setThreadPolicy(before)
+        }
+    }
 
     @Test
     fun `signing out and in goes on or is undone when the page is closed`() {

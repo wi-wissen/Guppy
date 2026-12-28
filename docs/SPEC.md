@@ -158,6 +158,8 @@ Eine statische Seite richtet Tablets über USB ein. Sie läuft in Chrome und Edg
 
 Zum Schluss bietet die Seite `inventory.csv` mit Name, Modell, Seriennummer, Version und Datum an. Die Konfiguration verlässt den Browser nur über das USB-Kabel.
 
+**Dokumentation:** Auf derselben Website steht unter `docs/` eine Seite je Thema, deutsch und englisch: Einrichten, Einstellungen, Alltag, Klassenraum, Schulserver. Auf den Seiten der Einstellungen lässt sich die jeweilige Datei gleich bearbeiten und einzeln speichern. Die Bilder kommen aus `docs/screenshots` und sind damit so aktuell wie die Tests. Das ist vorerst nur gebaut und mit keiner Schule erprobt.
+
 ### Schritte des Installers
 
 `APP` steht für `io.github.wi_wissen.goldfish`.
@@ -228,7 +230,8 @@ Neu sind zwei Befehle: `{"cmd": "reset"}` und `{"cmd": "kiosk", "packages": ["�
 
 ### Bildschirmbild auf Android
 
-- **Aufnahme:** MediaProjection, freigegeben durch den Installer. Der Bedienungshilfen-Dienst liefert Einzelbilder, wenn die Aufnahme nicht läuft.
+- **Aufnahme:** MediaProjection, freigegeben durch den Installer oder durch die App selbst als Geräteinhaber. Der Bedienungshilfen-Dienst liefert Einzelbilder, wenn die Aufnahme nicht läuft.
+- **Hinweis:** „Fernansicht aktiv“ steht auch ohne den Bedienungshilfen-Dienst über jeder App. Android blendet ihn dann über einigen eigenen Seiten aus, zum Beispiel bei der Frage nach einer Berechtigung. So lange geht kein Bild hinaus, die Lehrkraft sieht „Pausiert: Android zeigt gerade eine eigene Seite“.
 - **Übersicht:** WebP mit 480 Pixeln Breite, höchstens ein Bild pro Sekunde und nur bei Änderungen.
 - **Große Ansicht:** volle Auflösung, höchstens 5 Bilder pro Sekunde, etwa 1 Mbit/s.
 - **Steuern:** Tippen, Wischen und Text über den Bedienungshilfen-Dienst. Rechtsklick entspricht langem Drücken, `Esc` entspricht Zurück.

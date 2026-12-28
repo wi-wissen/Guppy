@@ -40,6 +40,24 @@ export interface TabletConnector {
   connect(onPhase: (phase: ConnectPhase) => void, signal: AbortSignal): Promise<Tablet | null>;
 }
 
+/** A tablet on the cable that nobody has connected to yet. */
+export interface Plugged {
+  /** The same for the same tablet: its serial number, if USB tells it. */
+  readonly key: string;
+  /** The maker's number at USB, for the browser's policy. */
+  readonly vendorId: number;
+  /** Waits until the person has allowed it on the tablet. */
+  connect(signal: AbortSignal): Promise<Tablet>;
+}
+
+/** For the station: tablets come by themselves, if the browser may see them. */
+export interface StationConnector {
+  /** Reports those that are there already, and every new one. Returns how to stop it. */
+  watch(onPlugged: (tablet: Plugged) => void): Promise<() => void>;
+  /** The browser's window. Null: the person chose none, or [watch] reports it. */
+  request(): Promise<Plugged | null>;
+}
+
 export type ConnectionProblem =
   | "disconnected" | "timeout" | "busy" | "access" | "approvalTimeout" | "protocol";
 

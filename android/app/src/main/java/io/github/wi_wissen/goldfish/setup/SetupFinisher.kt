@@ -67,6 +67,8 @@ class SetupFinisher(
     private val config: ConfigStore,
     private val state: LocalState,
     private val rights: () -> SetupRights,
+    /** The tablet shows its name afterwards. */
+    private val showsName: () -> Boolean = { false },
     private val hash: (String) -> String = PasswordHash::create,
 ) {
     /** [adminHash]: of a QR setup, which brings no password and no admin.json. */
@@ -118,7 +120,8 @@ class SetupFinisher(
         state.lastResetBoot = -1
         state.resetAttempts = null
         state.policiesPending = true
-        state.switchesPending = true
+        state.switchesPending = GuidedSwitches.REQUIRED
+        state.nameToShow = showsName()
         state.finished = true
         staged.clear()
         return FinishOutcome.Accepted

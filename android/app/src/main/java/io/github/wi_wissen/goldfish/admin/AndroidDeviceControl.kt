@@ -64,6 +64,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
             .unsafeCheckOpNoThrow(right.op, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
         OwnRight.FILES -> Environment.isExternalStorageManager()
         OwnRight.SETTINGS -> Settings.System.canWrite(context)
+        OwnRight.WINDOWS -> Settings.canDrawOverlays(context)
     }
 
     override fun grantOwn(right: OwnRight) {
