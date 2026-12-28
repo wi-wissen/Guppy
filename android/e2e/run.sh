@@ -410,26 +410,8 @@ if [ -n "$at" ]; then
     sh_ input keyevent HOME; for n in 1 2 3; do shot 03-motion-4-close-$n; done; sleep 5
 fi
 speed "${speeds:-0}"; sh_ input keyevent HOME; sleep 1
-# The strip that catches these touches lies nowhere but over the start screen.
-strip() { [ "$(sh_ dumpsys window windows | grep -cE 'Window #[0-9]+ .*Guppy top')" = "$1" ]; }
-check "one strip lies over the start screen" until_ 10 strip 1
-sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null; until_ 20 on_top "$VICTIM"
-check "none over another app" until_ 5 strip 0
-sh_ input keyevent HOME; check "it is back" until_ 10 strip 1
-sh_ input keyevent --longpress POWER; sleep 2
-check "none under Android's power menu" until_ 5 strip 0
-sh_ input keyevent BACK; sleep 1; sh_ input keyevent HOME
-# On some images it is Google's assistant. After the lock page Guppy would lead back to it.
-check "it is back when that has gone" until_ 20 strip 1
-do_ lock >/dev/null; until_ 20 on_top HomeActivity; check "none over the lock page" until_ 10 strip 0
-do_ unlock >/dev/null; check "it is back after the lock page" until_ 15 strip 1
-do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null; check "none in the kiosk" until_ 15 strip 0
-do_ kiosk_end >/dev/null; check "it is back after the kiosk" until_ 15 strip 1
+hasnot "nothing of Guppy lies over Android's bar" "$(sh_ dumpsys window windows)" 'Window #[0-9]+ .*Guppy top'
 crash; check "the start screen comes back after a crash" until_ 60 again
-check "and one strip with it" until_ 15 strip 1
-do_ admin >/dev/null
-check "none where Android's bar is open" until_ 15 strip 0
-sh_ input keyevent HOME; check "it is back when the admin is done" until_ 15 strip 1
 sh_ am start -n $APP/.SettingsActivity >/dev/null; sleep 3; shot 03-controls
 before=$(sh_ settings get system screen_brightness)
 check "a pupil may change the brightness" tap_desc 'Helligkeit|Brightness'
