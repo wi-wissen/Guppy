@@ -562,16 +562,31 @@ class AppGraph(
     /** What holds for the whole tablet, although it is meant for the shared account. */
     private fun onAway(away: Boolean) {
         val role = config.settings()?.device?.role ?: return
+        if (!away) pauseService(false)
         if (away) settingsGuard.open() else settingsGuard.close()
         policies.setPupilRules(role, away)
         blocks.setAway(away)
-        if (!away) pauseService(false)
+    }
+
+    /** The start screen is in front. In "Schule" its service is asked for again every time, in case it was refused before. */
+    fun onStartScreen() {
+        accounts.onFront(true) // Android says it a little later
+        if (!ownAccount.isHere && state.finished) scope.launch { if (!accounts.away.value) pauseService(false) }
     }
 
     /** Somebody has chosen their account on the start screen. False: Android does not switch. */
     suspend fun enter(account: Account): Boolean {
-        pupil.setAbsent(true)
-        return accounts.enter(account, ::endService).also { if (!it) pupil.setAbsent(false) }
+        var done = false
+        try {
+            pupil.setAbsent(true)
+            done = accounts.enter(account, ::endService)
+        } finally {
+            if (!done) {
+                pupil.setAbsent(false)
+                pauseService(false)
+            }
+        }
+        return done
     }
 
     /**
@@ -600,8 +615,11 @@ class AppGraph(
             },
             IntentFilter(Intent.ACTION_USER_FOREGROUND).apply { addAction(Intent.ACTION_USER_BACKGROUND) },
         )
+        // This app may have died while another account was in front, and the start screen may be faster than the lines below.
+        val atStart = accounts.away.value
         scope.launch {
-            var before = false
+            if (atStart) onAway(true)
+            var before = atStart
             accounts.away.collect { away ->
                 if (away != before) onAway(away)
                 before = away

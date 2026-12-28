@@ -76,9 +76,15 @@ class Accounts(
 
     /** False: Android does not switch. [prepare] comes after everything knows that the shared account is leaving. */
     suspend fun enter(account: Account, prepare: suspend () -> Unit): Boolean {
-        onFront(false) // before the other account shows anything
-        prepare()
-        return control.switchTo(account.user).also { if (!it) onFront(true) }
+        var done = false
+        try {
+            onFront(false) // before the other account shows anything
+            prepare()
+            done = control.switchTo(account.user)
+        } finally {
+            if (!done) onFront(true) // also if Android throws: nobody has left
+        }
+        return done
     }
 
     /** The shared account is in front or not any more, by whatever way. */

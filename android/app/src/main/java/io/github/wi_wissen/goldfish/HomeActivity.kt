@@ -106,7 +106,7 @@ class HomeActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 launch(Dispatchers.Default) { graph.look.onAndroidChanged() }
                 launch(Dispatchers.Default) { graph.closeSettings() }
-                graph.accounts.onFront(true) // Android says it a little later
+                graph.onStartScreen()
                 graph.stopWaitingForHelp()
                 graph.rights.refresh() // a screen lock may have been set
                 // The way back may be so short that the page has never stopped, for example from setting the screen lock.
