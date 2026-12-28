@@ -21,6 +21,10 @@ import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.config.ConfigFile
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -37,6 +41,7 @@ import org.robolectric.annotation.Config
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
 
 class FakeAccounts : AccountControl {
     override var isAccount = false
@@ -45,6 +50,7 @@ class FakeAccounts : AccountControl {
     var takesPassword = true
     var removes = true
     var switches = true
+    var breaks = false
     var front = 0L
     var handout: Handout? = null
     val taken = mutableListOf<String>()
@@ -54,13 +60,16 @@ class FakeAccounts : AccountControl {
     override fun users() = there.keys.toSet()
     override fun add(name: String): Added = refuses?.let { Added.Refused(it) } ?: Added.User(++last).also { there[it.serial] = null }
     override suspend fun setPassword(user: Long, password: String) = takesPassword.also { if (it) there[user] = password }
-    override fun switchTo(user: Long) = switches.also { if (it) front = user }
+    override fun switchTo(user: Long) = if (breaks) throw SecurityException() else switches.also { if (it) front = user }
     override suspend fun remove(user: Long) = removes.also { if (it) there -= user }
     override fun join() = Unit
     override fun setOwnPassword(password: String) = takesPassword
     override suspend fun fetch() = handout
     override fun takeOver(packageName: String) { taken += packageName }
-    override fun leave() { left = true }
+    override suspend fun leave() = true.also { left = true }
+    var closed = 0L
+    override suspend fun bringBack(user: Long) = switches.also { if (it) front = 0L }
+    override suspend fun close(user: Long) { closed = user }
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -199,6 +208,57 @@ class AccountsTest {
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, component())
         control.setAccessibilityPaused(false)
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, component())
+    }
+
+    @Test
+    fun `the accessibility service comes back however the way back was`() {
+        setUp()
+        val device = app.device
+        // Guppy has died while another account was in front, and the start screen is there before anything else has run.
+        graph.state.awayBoot = graph.bootCount()
+        val died = AppGraph(app, device, testBox(), app.server, classroomPort = 0, accountControl = android)
+        assertTrue(died.accounts.away.value)
+        device.serviceRests = true
+        val gate = CountDownLatch(1)
+        repeat(Runtime.getRuntime().availableProcessors() + 2) { CoroutineScope(Dispatchers.Default).launch { gate.await() } } // nothing in the background gets on
+        try {
+            died.onProcessStart()
+            died.accounts.onFront(true)
+        } finally {
+            gate.countDown()
+        }
+        until("back after a crash") { !device.serviceRests }
+        died.scope.cancel()
+
+        // It was refused once: the next time the start screen comes, it is asked for again.
+        device.serviceRests = true
+        graph.accounts.onFront(true)
+        graph.onStartScreen()
+        until("asked for again") { !device.serviceRests }
+
+        // Android throws in the middle of the change.
+        add()
+        device.serviceRests = true
+        android.breaks = true
+        assertThrows(SecurityException::class.java) { runBlocking { graph.enter(graph.accounts.list.value.single()) } }
+        assertFalse(graph.accounts.away.value)
+        assertFalse(device.serviceRests)
+    }
+
+    @Test
+    fun `the shared account comes back where Android does not sign out`() {
+        setUp()
+        add()
+        val account = graph.accounts.list.value.single()
+        var changes = 0
+        assertTrue(runBlocking { graph.accounts.enter(account) { changes++ } })
+        assertTrue(runBlocking { graph.accounts.enter(account) { changes++ } })
+        assertEquals("touched twice is one change", 1, changes)
+        assertEquals(account.user, android.front)
+        assertFalse("only for an account of here", runBlocking { graph.accounts.bringBack(99, graph.scope) })
+        assertTrue(runBlocking { graph.accounts.bringBack(account.user, graph.scope) })
+        assertEquals(0L, android.front)
+        until("its files are closed") { android.closed == account.user }
     }
 
     @Test

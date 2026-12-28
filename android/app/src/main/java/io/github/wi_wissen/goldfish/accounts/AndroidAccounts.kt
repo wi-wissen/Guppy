@@ -8,6 +8,7 @@ import android.content.ServiceConnection
 import android.os.IBinder
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import android.os.RemoteException
 import android.os.UserHandle
 import android.os.UserManager
@@ -93,12 +94,17 @@ class AndroidAccounts(private val context: Context) : AccountControl {
         }
     }
 
+    /** On a further account: the shared one, as soon as Android lets them talk. */
+    private suspend fun home(): UserHandle? = withTimeoutOrNull(ASK_MS) {
+        while (true) dpm.getBindDeviceAdminTargetUsers(admin).firstOrNull()?.let { return@withTimeoutOrNull it } ?: delay(200)
+        @Suppress("UNREACHABLE_CODE") null
+    }
+
+    private fun ownNumber() = manager.getSerialNumberForUser(Process.myUserHandle())
+
     override suspend fun fetch(): Handout? = withContext(Dispatchers.IO) {
-        val home = withTimeoutOrNull(ASK_MS) {
-            while (true) dpm.getBindDeviceAdminTargetUsers(admin).firstOrNull()?.let { return@withTimeoutOrNull it } ?: delay(200)
-            @Suppress("UNREACHABLE_CODE") null
-        } ?: return@withContext null
-        val pipe = ask(home, AccountService.HANDOUT, { writeLong(manager.getSerialNumberForUser(android.os.Process.myUserHandle())) }) { readFileDescriptor() }
+        val home = home() ?: return@withContext null
+        val pipe = ask(home, AccountService.HANDOUT, { writeLong(ownNumber()) }) { readFileDescriptor() }
         try {
             pipe?.let { ParcelFileDescriptor.AutoCloseInputStream(it).use(Handout::read) }
         } catch (e: IOException) {
@@ -115,9 +121,26 @@ class AndroidAccounts(private val context: Context) : AccountControl {
         }
     }
 
-    override fun leave() {
+    /**
+     * Android 16 goes back to the user that was in front when the device owner switched. If somebody else has switched it
+     * knows none and refuses, every time, and nobody would get out. The shared account can always come to the front itself.
+     */
+    override suspend fun leave(): Boolean = withContext(Dispatchers.IO) {
         val answer = dpm.logoutUser(admin)
-        if (answer != UserManager.USER_OPERATION_SUCCESS) Log.w(TAG, "not signed out: $answer")
+        if (answer == UserManager.USER_OPERATION_SUCCESS) return@withContext true
+        Log.w(TAG, "not signed out: $answer, the shared account is asked")
+        home()?.let { home -> ask(home, AccountService.BRING_BACK, { writeLong(ownNumber()) }) { readInt() == 1 } } ?: false
+    }
+
+    override suspend fun bringBack(user: Long): Boolean = withContext(Dispatchers.IO) {
+        dpm.switchUser(admin, null) // null: the first user of the tablet
+    }
+
+    override suspend fun close(user: Long): Unit = withContext(Dispatchers.IO) {
+        val handle = handle(user) ?: return@withContext
+        // Refused as long as it is still in front.
+        withTimeoutOrNull(GONE_MS) { while (dpm.stopUser(admin, handle) != UserManager.USER_OPERATION_SUCCESS) delay(300) } ?: Log.w(TAG, "user not closed")
+        Unit
     }
 
     /** One question to the Guppy of another user. A user that has only just started needs a moment. */

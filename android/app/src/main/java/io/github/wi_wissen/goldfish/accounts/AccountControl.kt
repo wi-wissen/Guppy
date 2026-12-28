@@ -32,8 +32,14 @@ interface AccountControl {
     /** On a further account: an app that is on the tablet already. */
     fun takeOver(packageName: String)
 
-    /** On a further account: signs out, the shared account comes to the front. */
-    fun leave()
+    /** On a further account: signs out, the shared account comes to the front. False if Android does not. */
+    suspend fun leave(): Boolean
+
+    /** On the shared account: comes to the front instead of [user]. False if Android does not switch. */
+    suspend fun bringBack(user: Long): Boolean
+
+    /** On the shared account: closes the files of a user that has been in front, only the password opens them again. */
+    suspend fun close(user: Long)
 }
 
 sealed interface Added {
