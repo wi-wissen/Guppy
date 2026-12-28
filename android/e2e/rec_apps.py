@@ -6,6 +6,7 @@ MORE = r"""
   static volatile String seen = "not asked";
   static void watch(View t, WindowManager m) { if (Build.VERSION.SDK_INT < 35 || t.getDisplay() == null && t.getWindowToken() == null) return; m.registerTrustedPresentationListener(t.getWindowToken(), new android.window.TrustedPresentationThresholds(0.9f, 0.9f, 100), Runnable::run, is -> { seen = "" + is; say("pill presented " + is); }); }
   static volatile int frames, marked, unmarked, colour; static volatile boolean on; static volatile long asked, first; static volatile String note = "";
+  static long Process_cpu() { return android.os.Process.getElapsedCpuTime(); }
   static void record(Context c) { frames = marked = unmarked = 0; first = 0; note = ""; asked = SystemClock.elapsedRealtime();
     c.startActivity(new Intent(c, Ask.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION)); }
   static String state() { return "recording " + on + ", first picture after " + (first == 0 ? "never" : (first - asked) + " ms") + ", pictures " + frames + ", with pill " + marked + ", without " + unmarked + ", colour " + Integer.toHexString(colour) + ", Android says the pill is seen: " + seen + " " + note; }
@@ -32,10 +33,24 @@ MORE = r"""
     static int[] at(java.nio.ByteBuffer d, android.media.Image.Plane e, int x, int y) { int o = y * e.getRowStride() + x * e.getPixelStride(); return new int[]{d.get(o) & 255, d.get(o + 1) & 255, d.get(o + 2) & 255}; }
   }
   public static class Early extends Activity { protected void onCreate(Bundle b) { super.onCreate(b); say("early page"); TextView t = new TextView(this); t.setText("Starting"); t.setTextSize(40); t.setPadding(200, 300, 0, 0); setContentView(t); } }
+  static volatile long pushed, seenAt; static volatile String seenWhat = ""; static final List<String> log = Collections.synchronizedList(new ArrayList<>());
+  /** Sees which page came to the front, and puts the start screen above those of the settings. */
+  public static class Guard {
+    static HandlerThread t; static Handler h; static volatile int every; static long from; static int rounds;
+    static void set(Context c, int ms) { every = ms; if (t == null) { t = new HandlerThread("guard", -8); t.start(); h = new Handler(t.getLooper()); } h.removeCallbacksAndMessages(null); from = System.currentTimeMillis(); if (ms > 0) h.post(() -> look(c)); }
+    static boolean away(String p, String k) { if (p == null || k == null) return false; if (p.equals("com.android.settings")) return !k.contains("ActionDisabledByAdmin") && !k.contains("FallbackHome");
+      return p.endsWith("permissioncontroller") && !k.contains("GrantPermissions") && (k.contains("role.ui") || k.contains("safetycenter") || k.contains("ManagePermissions")); }
+    static void look(Context c) { rounds++; try {
+        long now = System.currentTimeMillis(); android.app.usage.UsageEvents all = c.getSystemService(android.app.usage.UsageStatsManager.class).queryEvents(from - 50, now + 1000); android.app.usage.UsageEvents.Event e = new android.app.usage.UsageEvents.Event(); String p = null, k = null; long at = 0;
+        while (all.getNextEvent(e)) if (e.getEventType() == 1) { p = e.getPackageName(); k = e.getClassName(); at = e.getTimeStamp(); }
+        if (at > 0) from = at + 51;
+        if (away(p, k)) { seenAt = at; seenWhat = k.substring(k.lastIndexOf('.') + 1); pushed = now; c.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION)); }
+      } catch (Throwable x) { say("guard ERROR " + x); } if (every > 0) h.postDelayed(() -> look(c), every); }
+  }
   public static class Tile extends android.service.quicksettings.TileService { public void onStartListening() { android.service.quicksettings.Tile t = getQsTile(); t.setLabel("Internet of the class"); t.setState(2); t.updateTile(); } public void onClick() { say("tile clicked"); } }
   public static class Boot extends BroadcastReceiver { public void onReceive(Context c, Intent i) {
     Context a = c.getApplicationContext(); if (!a.getSharedPreferences("s", 0).getBoolean("auto", false)) return;
-    say("boot"); pin = true; if (now != null) now.follow();
+    say("boot"); int g = a.getSharedPreferences("s", 0).getInt("guard", 0); if (g > 0) { Guard.set(a, g); say("guard after boot " + g); return; } pin = true; if (now != null) now.follow();
     try { say("pill after boot " + new Do().act(a, "pill", "", 1)); } catch (Throwable e) { say("pill after boot ERROR " + e); }
     new Handler(Looper.getMainLooper()).postDelayed(() -> { say("recording after boot"); record(a); }, 45000); } }
 """
@@ -47,6 +62,10 @@ CASES = r"""
         case "wifi": return "asked " + c.getSystemService(android.net.wifi.WifiManager.class).setWifiEnabled(n == 1);
         case "blue": android.bluetooth.BluetoothAdapter blue = c.getSystemService(android.bluetooth.BluetoothManager.class).getAdapter(); return "asked " + (n == 1 ? blue.enable() : blue.disable());
         case "data": c.getSystemService(android.telephony.TelephonyManager.class).setDataEnabled(n == 1); return "asked";
+        case "guard": Guard.set(c, n); c.getSharedPreferences("s", 0).edit().putInt("guard", n).commit(); return "every " + n;
+        case "pushes": String all = String.join(";", log); log.clear(); return all;
+        case "cost": return Process_cpu() + "," + Guard.rounds + "," + SystemClock.elapsedRealtime();
+        case "usage": android.app.usage.UsageEvents u = c.getSystemService(android.app.usage.UsageStatsManager.class).queryEvents(System.currentTimeMillis() - 60000, System.currentTimeMillis()); return "may read " + u.hasNextEvent();
         case "tiles": return "" + android.provider.Settings.Secure.putString(c.getContentResolver(), "sysui_qs_tiles", arg);
         case "hide": return "hidden asked " + d.setApplicationHidden(a, arg, n == 1) + ", is " + d.isApplicationHidden(a, arg);
         case "own": Object ops = c.getSystemService(AppOpsManager.class); for (String o : arg.split(",")) AppOpsManager.class.getMethod("setMode", String.class, int.class, String.class, int.class).invoke(ops, o, android.os.Process.myUid(), c.getPackageName(), n);
@@ -59,7 +78,7 @@ CASES = r"""
 
 
 def owner(early=False):
-    code = apps.OWNER_CODE.replace("m.addView(t, p);", "m.addView(t, p); if (s.getDisplayId() == 0) t.postDelayed(() -> watch(t, m), 500);", 1).replace("  public static class Admin extends", MORE + "  public static class Admin extends", 1).replace("      switch (what) {", "      switch (what) {" + CASES, 1)
+    code = apps.OWNER_CODE.replace("super.onResume(); now = this; follow();", "super.onResume(); now = this; follow(); if (pushed > 0) { log.add(seenWhat + \":\" + (pushed - seenAt) + \":\" + (System.currentTimeMillis() - seenAt)); pushed = 0; }", 1).replace("m.addView(t, p);", "m.addView(t, p); if (s.getDisplayId() == 0) t.postDelayed(() -> watch(t, m), 500);", 1).replace("  public static class Admin extends", MORE + "  public static class Admin extends", 1).replace("      switch (what) {", "      switch (what) {" + CASES, 1)
     inside = """<activity android:name="@.Main" android:exported="true" android:launchMode="singleTask" android:label="Owner"><intent-filter><action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.HOME" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>
         <activity android:name="@.Main$Ask" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:taskAffinity="org.example.ask" android:excludeFromRecents="true" android:exported="false" />
@@ -72,4 +91,4 @@ def owner(early=False):
         inside = """<activity android:name="@.Main$Early" android:exported="true" android:directBootAware="true" android:excludeFromRecents="true"><intent-filter><action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.HOME" /><category android:name="android.intent.category.DEFAULT" /></intent-filter></activity>""" + inside
     return apps.build(OWNER, code, inside.replace("@xml", "\0xml").replace("@android", "\0android"),
-        ("SYSTEM_ALERT_WINDOW", "QUERY_ALL_PACKAGES", "POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "WRITE_SECURE_SETTINGS", "CHANGE_WIFI_STATE", "ACCESS_WIFI_STATE", "BLUETOOTH", "BLUETOOTH_ADMIN", "BLUETOOTH_CONNECT", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PROJECTION"))
+        ("SYSTEM_ALERT_WINDOW", "QUERY_ALL_PACKAGES", "POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "WRITE_SECURE_SETTINGS", "PACKAGE_USAGE_STATS", "CHANGE_WIFI_STATE", "ACCESS_WIFI_STATE", "BLUETOOTH", "BLUETOOTH_ADMIN", "BLUETOOTH_CONNECT", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PROJECTION"))

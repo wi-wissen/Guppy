@@ -25,8 +25,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 31, 33, 34, 35, 36]
-        test: [own_change]
+        api: [35, 36]
+        test: [own_guard]
         try: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1]' || '[1]') }}
     env:
       GUPPY_API: ${{ matrix.api }}
