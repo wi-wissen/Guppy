@@ -288,7 +288,7 @@ const en = {
     saveText: "Everything entered, in one file for the next time. It holds the passwords and the key of the school: keep it safe.",
   },
   apps: {
-    standardText: "Every tablet gets these free apps. Untick what is not needed.",
+    standardText: "Every tablet gets the free apps with a tick. Untick what is not needed.",
     standard: {
       browser: ["Brave", "Browser with an ad blocker"], documents: ["Documents", "Read PDF files"], notes: ["Notes", "Write down short texts and lists"],
       camera: ["Camera", "Photos and videos"], gallery: ["Gallery", "Look at and crop pictures"], calculator: ["Calculator", "For quick sums"],

@@ -2385,8 +2385,8 @@
         {
           "line": 9,
           "code": "value",
-          "en": "\"recorder\" is not in the standard list (there are: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend, animation, painting, video-studio, music-studio).",
-          "de": "\"recorder\" steht nicht in der Standardliste (es gibt: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend, animation, painting, video-studio, music-studio)."
+          "en": "\"recorder\" is not in the standard list (there are: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend, animation, painting, video-studio).",
+          "de": "\"recorder\" steht nicht in der Standardliste (es gibt: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend, animation, painting, video-studio)."
         },
         {
           "line": 11,
@@ -2396,6 +2396,59 @@
         },
         {
           "line": 12,
+          "code": "type",
+          "en": "\"3\" must be a text in quotation marks.",
+          "de": "\"3\" muss ein Text in Anführungszeichen sein."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "valid/android-extra.json",
+      "as": "android.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-extra-and-apps.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 4,
+          "code": "value",
+          "en": "\"extra\" changes the standard list, \"apps\" replaces it: use one or the other.",
+          "de": "\"extra\" ändert die Standardliste, \"apps\" ersetzt sie: Nur eines von beiden geht."
+        }
+      ],
+      "goldfish": "none"
+    },
+    {
+      "file": "invalid/android-extra.json",
+      "as": "android.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "value",
+          "en": "\"music-studio\" is not in the standard list (there are: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend, animation, painting, video-studio).",
+          "de": "\"music-studio\" steht nicht in der Standardliste (es gibt: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend, animation, painting, video-studio)."
+        },
+        {
+          "line": 5,
+          "code": "value",
+          "en": "\"music\" is not an app that Guppy brings only on request (there are: music-studio).",
+          "de": "\"music\" ist keine App, die Guppy nur auf Wunsch mitbringt (es gibt: music-studio)."
+        },
+        {
+          "line": 7,
+          "code": "duplicate",
+          "en": "\"music-studio\" is listed twice.",
+          "de": "\"music-studio\" steht doppelt in der Liste."
+        },
+        {
+          "line": 8,
           "code": "type",
           "en": "\"3\" must be a text in quotation marks.",
           "de": "\"3\" muss ein Text in Anführungszeichen sein."
