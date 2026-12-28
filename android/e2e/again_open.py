@@ -7,11 +7,6 @@ import sys
 src = open(os.path.join(os.path.dirname(__file__), "pupil.py"), encoding="utf-8").read()
 head = src[:src.index('say("')] if 'say("' in src else src
 exec(compile(head, "pupil.py", "exec"))
-adb("wait-for-device")
-until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
-adb("install", "-r", opener_app())
-set_up(FILES, os.environ["GUPPY_APK"])
-until(reset_done, 180)
 if os.environ["TURN"] == "2":
     shell(f"pm revoke {APP} android.permission.WRITE_SECURE_SETTINGS")
     time.sleep(5)
