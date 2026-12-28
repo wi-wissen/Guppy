@@ -60,6 +60,7 @@ class AppUpdater(
     /** [downloads] once more, if they can come from the network of the school. */
     private val school: SchoolDownloads? = null,
     private val archive: AppArchive? = null,
+    private val github: GitHubReleases = GitHubReleases(downloads),
 ) {
     private val progress = MutableStateFlow(UpdateState())
     val status: StateFlow<UpdateState> = progress.asStateFlow()
@@ -178,16 +179,20 @@ class AppUpdater(
                     ?: return if (installed == null) AppResult.NOT_FOUND else AppResult.CURRENT
                 loadAndInstall(app.packageName, found.url, signer, installed, null).first
             }
-            is AppSource.Https -> {
-                // A file for other processors stays wrong until it changes, so it is not loaded at every start.
-                val name = if (installed == null) app.packageName + UNFIT else app.packageName
-                val known = etag(name, source.url)
-                val (result, mark) = loadAndInstall(app.packageName, source.url, signer, installed, known)
-                if (mark != null && result.ok) storeEtag(app.packageName, source.url, mark)
-                if (mark != null && result == AppResult.WRONG_PROCESSOR && installed == null) storeEtag(name, source.url, mark)
-                if (known != null && installed == null && result == AppResult.CURRENT) AppResult.WRONG_PROCESSOR else result
-            }
+            is AppSource.Https -> fromAddress(app.packageName, source.url, signer, installed)
+            // Whoever may publish there could publish anything, so the signer has to be known.
+            is AppSource.GitHubRelease -> if (signer == null) AppResult.WRONG_SIGNER else fromAddress(app.packageName, github.find(source), signer, installed)
         }
+    }
+
+    private suspend fun fromAddress(packageName: String, url: String, signer: String?, installed: PackageFacts?): AppResult {
+        // A file for other processors stays wrong until it changes, so it is not loaded at every start.
+        val name = if (installed == null) packageName + UNFIT else packageName
+        val known = etag(name, url)
+        val (result, mark) = loadAndInstall(packageName, url, signer, installed, known)
+        if (mark != null && result.ok) storeEtag(packageName, url, mark)
+        if (mark != null && result == AppResult.WRONG_PROCESSOR && installed == null) storeEtag(name, url, mark)
+        return if (known != null && installed == null && result == AppResult.CURRENT) AppResult.WRONG_PROCESSOR else result
     }
 
     private suspend fun updateSelf(channel: String): AppResult {
