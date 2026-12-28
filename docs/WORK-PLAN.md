@@ -25,22 +25,32 @@ Check every question against these first. What they answer is decided and is not
 9. **Complete or not at all.** If a wish cannot be met completely, the maintainer decides: what is missing, on which version, which ways there are.
    Ask once, only if these rules do not answer it. A question of the maintainer is a question, not an order.
 
-## Now: finish, start nothing new
+## Now: finished, nothing new is started
 
-The maintainer, 2026-12-28: finish what is running; what has no end in sight is listed as open; nothing new for now.
+The maintainer, 2026-12-28: finish what is running; what has no end in sight is listed as open; nothing new for now. Everything that was
+running is on `main`; the full run 52237396552 was green on Android 11 and 16 after its four red jobs (all Android 16) were repeated once.
 
-| Being finished | Track |
-|---|---|
-| Viewing without the service (#151), Android's bar | F |
-| Several users | A |
-| Start screen (#153 with #154) | D, B |
-| Projector (#138), QR form and many tablets (#147), set-up without the switches | G, B |
-| Drives (#150), standard list and exam (#136), APKS/XAPK without OBB (had been begun) | E |
-| Documentation (#152, #157) | B |
-| One full run of all tests at the end | H |
+Waits for the maintainer: goldfish-os#16 (draft), the signing key and Google's registration, a real tablet.
 
-Open, not started: Fossify's keyboard in the product (works as a trial, claude/trial-keyboard; needs a place and a signature for our build; the patches and the texts for Fossify lie there, nothing was offered),
-admin tablet over Wi-Fi, signing key and Google's registration, real tablet.
+Open, not started: Fossify's keyboard in the product (works as a trial, claude/trial-keyboard; needs a place and a signature for our build; the
+patches and the texts for Fossify lie there, nothing was offered), admin tablet over Wi-Fi.
+
+Never tried: a real tablet and everything only it shows (projector, many tablets on one hub, Samsung's Auto Blocker, scanning with the camera,
+battery); Android 12 to 15 with further users and with leading away from the settings; tapping "Abmelden" inside a further account.
+
+Known limits, for the documentation and not to be repaired: [LOCK-TASK.md](LOCK-TASK.md) for what a reset cannot put back; "Further users" in
+[SPEC.md](SPEC.md).
+
+Seen once or rarely in the emulator, cause not known:
+
+- Android 16, "accounts": after leaving a further account the accessibility service was not back within 60 s; 10 s in the repeat (A).
+- Android 16, "setups": the page for the projector closed once, "Meine Dateien" was in front, shortly after the teacher's sign-in (G).
+- Android 11, "rules": a lock 0.44 s after an app was opened leads back to the start screen instead of that app.
+- Android 16, "exam": Android's choice of pictures stood for more than 3 s before Guppy closed it, 1 of 9.
+- Android 16: the first request to the school server failed once, 1 of 10 (E).
+- In the tests rather than the app: "unplugged, the tablet is still locked" on Android 16 (the tablet was locked, Android still listed the
+  monitor; the check should ask for the two one by one; the red on Android 11 before may be the same), "the quick settings open after the
+  restart", contacts and "Manage" in "pupil" on 16.
 
 Open, begun and set aside (E):
 
@@ -53,7 +63,7 @@ Open, begun and set aside (E):
   installation gets in meanwhile; nothing is written outside of the app's folder, also not through a link the app has put there.
 - *The school server's half* of "apps in several parts" and of the search for F-Droid's apps: goldfish-os, claude/tablets-app-search, tested, without a
   pull request until the maintainer has taken #16 there. It still accepts files with OBB; the tablets refuse them, so it should do so too.
-- *Search for F-Droid's apps on the website* is #161. A browser may not load F-Droid's index (no CORS header, 80 MB, 25.6 MB compressed), so the
+- *Search for F-Droid's apps on the website* is on `main` (#161). A browser may not load F-Droid's index (no CORS header, 80 MB, 25.6 MB compressed), so the
   build of the website makes a list of 0.5 MB out of the signed index.
 
 Open in the tests, resting: one restart less in the QR test (claude/e2e-proved-twice), shorter pauses in "rules" and "lessons", checks proved

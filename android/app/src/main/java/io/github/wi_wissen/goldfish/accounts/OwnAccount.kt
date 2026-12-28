@@ -8,6 +8,7 @@ import io.github.wi_wissen.goldfish.config.GoldfishConfig
 import io.github.wi_wissen.goldfish.store.Arranged
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -80,7 +81,14 @@ class OwnAccount(
     /** The start screen as an admin has arranged it on this tablet. */
     private fun layout(home: String) = (GoldfishConfig.parse(ConfigFile.ANDROID, "{\"version\": 1, \"home\": $home}".toByteArray()).getOrNull() as? AndroidConfig)?.home
 
-    fun leave() = accounts.leave()
+    suspend fun leave() {
+        try {
+            if (!accounts.leave()) Log.w("Guppy", "the shared account does not come")
+        } catch (e: RuntimeException) {
+            if (e is CancellationException) throw e
+            Log.w("Guppy", "not signed out: ${e.javaClass.simpleName}")
+        }
+    }
 
     private fun guarded(what: String, action: () -> Unit) = try {
         action()

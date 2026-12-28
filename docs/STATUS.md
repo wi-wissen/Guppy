@@ -152,6 +152,10 @@ Nothing has been tested on a real tablet yet.
 - 2026-12-28: With a publisher's permission a school brings the file itself: APK, APKS, XAPK and APKM, by the school server or on one
   tablet (E, planned).
 - The permanent signing key is created by the maintainer, never by an agent.
+- 2026-12-28: Everything that was being built is on `main`: new start screen (#153), Android's own bar with the settings led away (#163, the
+  own panel is gone with #166), several users (#167), apps from a file without OBB (#160), search in F-Droid's apps on the website (#161),
+  standard list and exam (#136), set-up without the switches (#162), and their documentation (#164, #165). Full run 52237396552:
+  Android 11 green at once, Android 16 with four red jobs that were green in one repeat. What stays open: [WORK-PLAN.md](WORK-PLAN.md).
 
 ## How the stages are tested without a tablet
 

@@ -10,6 +10,7 @@ import android.util.Log
 import io.github.wi_wissen.goldfish.graph
 import java.io.IOException
 import kotlin.concurrent.thread
+import kotlinx.coroutines.runBlocking
 
 /**
  * The line between the Guppy of the shared account and that of a further one. The permission
@@ -29,6 +30,11 @@ class AccountService : Service() {
                     val handout = graph.accounts.handout(data.readLong())
                     reply.writeNoException()
                     if (handout != null) send(handout, reply)
+                }
+                BRING_BACK -> {
+                    val done = runBlocking { graph.accounts.bringBack(data.readLong(), graph.scope) }
+                    reply.writeNoException()
+                    reply.writeInt(if (done) 1 else 0)
                 }
                 else -> return super.onTransact(code, data, reply, flags)
             }
@@ -52,5 +58,6 @@ class AccountService : Service() {
     companion object {
         const val PASSWORD = IBinder.FIRST_CALL_TRANSACTION
         const val HANDOUT = IBinder.FIRST_CALL_TRANSACTION + 1
+        const val BRING_BACK = IBinder.FIRST_CALL_TRANSACTION + 2
     }
 }

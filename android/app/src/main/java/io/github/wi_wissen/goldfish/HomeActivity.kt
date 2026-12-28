@@ -106,7 +106,7 @@ class HomeActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 launch(Dispatchers.Default) { graph.look.onAndroidChanged() }
                 launch(Dispatchers.Default) { graph.closeSettings() }
-                graph.accounts.onFront(true) // Android says it a little later
+                graph.onStartScreen()
                 graph.stopWaitingForHelp()
                 graph.rights.refresh() // a screen lock may have been set
                 // The way back may be so short that the page has never stopped, for example from setting the screen lock.
@@ -149,7 +149,10 @@ class HomeActivity : ComponentActivity() {
                         rule = graph.kiosk.screen.first { !it.covered && !it.held }
                         delay(300) // lock task mode ends first
                     } while (graph.kiosk.screen.value != rule)
-                    if (graph.files.services.isEmpty() || rule.pinned) {
+                    // Shortly after a start only a touch ends the offer. Whoever has signed in without one is not asked again:
+                    // the sign-in would come over whatever they have opened meanwhile.
+                    val isSignedIn = graph.files.session.value != null || graph.server.teacherPass.value != null
+                    if (graph.files.services.isEmpty() || rule.pinned || isSignedIn) {
                         graph.newSession.value = false
                     } else {
                         // The page itself says when somebody has seen it: shortly after the start Android may open
@@ -293,7 +296,7 @@ class HomeActivity : ComponentActivity() {
             startActivity(Intent(this, page).putExtra(SettingsActivity.SECTION, section.name))
         },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
-        signOut = { if (graph.ownAccount.isHere) graph.ownAccount.leave() else startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.SECTION, SettingsSection.ACCOUNT.name).putExtra(SettingsActivity.SIGN_OUT, true)) },
+        signOut = { if (graph.ownAccount.isHere) graph.leaveAccount() else startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.SECTION, SettingsSection.ACCOUNT.name).putExtra(SettingsActivity.SIGN_OUT, true)) },
         androidShade = { GuppyAccessibilityService.instance.value?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) },
     ) }
 

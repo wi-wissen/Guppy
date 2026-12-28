@@ -64,6 +64,20 @@ class FilesActivityTest {
         assertEquals(FilesActivity::class.java.name, shadowOf(app).nextStartedActivity?.component?.className)
     }
 
+    @Test
+    fun `whoever is signed in already is not offered the sign-in again`() {
+        graph.config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.NETDRIVES to DRIVES)
+        graph.state.finished = true
+        graph.state.lastResetBoot = graph.bootCount()
+        graph.newSession.value = true
+        val answer = kotlinx.coroutines.runBlocking { graph.files.signIn(graph.files.services[0], "mia", "right".toCharArray()) }
+        assertEquals(io.github.wi_wissen.goldfish.files.SignInAnswer.Done, answer)
+        Robolectric.buildActivity(HomeActivity::class.java, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)).setup()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        assertNull("it would come over the page opened meanwhile", shadowOf(app).nextStartedActivity)
+        assertFalse(graph.newSession.value)
+    }
+
     /** An app that can show a drive. Only the one of Android has the permission. */
     private fun install(name: String, permission: Boolean) {
         val packages = shadowOf(app.packageManager)

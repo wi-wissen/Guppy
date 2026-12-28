@@ -53,6 +53,13 @@ def in_front():
     return next((line.strip() for line in shell("dumpsys activity activities").splitlines() if "ResumedActivity" in line), "")
 
 
+def leave():
+    """Signs out. Guppy starts there only after the password has opened the files: an order before that is lost."""
+    until(lambda: facts(user).get("here"), 60)
+    ask(user, "account_leave")
+    return until(lambda: current() == 0, 30)
+
+
 def is_locked():
     return bool(re.search(r"(mShowingLockscreen|isKeyguardShowing|mIsShowing|showing)=true", shell("dumpsys window | grep -iE 'keyguard|showing'")))
 
@@ -213,8 +220,7 @@ shell("input keyevent HOME")
 check("and for the account as soon as its start screen comes", until(lambda: LATER in facts(user).get("apps", []), 40), (facts(user), why()))
 
 say("Signing out")
-ask(user, "account_leave")
-check("leads to the shared account", until(lambda: current() == 0, 20))
+check("leads to the shared account", leave(), why())
 check("which asks again", sees(*WHO), (said(), in_front()))
 check("the files of the account are closed", until(lambda: "running" not in users()[user], 30) and left(user) == [False, False], users())
 tap("School")
@@ -245,8 +251,7 @@ check("home still knows that somebody else is in front", facts(0).get("away") is
 check("and nothing is lost", left(user) == [True, True])
 
 say("Without the right that a cable gives")
-ask(user, "account_leave")
-until(lambda: current() == 0, 20)
+check("the shared account comes to the front", leave(), why())
 check("the accessibility service is back", until(lambda: facts(0, "state").get("accessibility"), 30))
 shell(f"pm revoke --user 0 {APP} android.permission.WRITE_SECURE_SETTINGS")  # ends the app
 check("it runs as a person has switched it on", until(lambda: facts(0, "state").get("accessibility") and not facts(0, "state").get("secure_settings"), 60), facts(0, "state"))
@@ -254,8 +259,18 @@ started = time.monotonic()
 check("the account opens", ask(0, "account_enter", f"--es name {NAME}") == "true" and until(is_locked, 30), why())
 print(f"note  {time.monotonic() - started:.0f} s")
 check("with its password", sign_in())
-ask(user, "account_leave")
-check("and the service comes back by itself", until(lambda: current() == 0 and facts(0, "state").get("accessibility"), 60), facts(0, "state"))
+check("the shared account comes to the front again", leave(), why())
+check("and the service comes back by itself", until(lambda: facts(0, "state").get("accessibility"), 60), facts(0, "state"))
+
+if int(os.environ["GUPPY_API"]) >= 36:  # on Android 11 its password page takes no keys then: only Guppy ends the service before
+    say("An account that somebody else than Guppy has brought to the front")
+    shell("logcat -c")
+    shell(f"am switch-user {user}")
+    check("Android asks for the password", until(lambda: current() == user and is_locked(), 30), why())
+    check("which opens it", sign_in())
+    check("signing out leads to the shared account all the same", leave(), why())
+    print("note ", shell("logcat -d -v time | grep -E 'not signed out|logoutUser'").strip())
+    check("and closes the files", until(lambda: "running" not in users()[user], 30), users())
 
 say("Away again")
 check("an admin removes the account", ask(0, "account_remove", f"--es name {NAME}") == "true", why())

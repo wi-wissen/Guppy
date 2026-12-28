@@ -106,7 +106,7 @@ class SettingsActivity : ComponentActivity() {
     private val actions by lazy { SettingsActions(
         close = ::finish,
         files = { startActivity(Intent(this, FilesActivity::class.java)) },
-        signOut = { if (graph.ownAccount.isHere) graph.ownAccount.leave() else leaving.value = leaving.value ?: Leaving.ASKED },
+        signOut = { if (graph.ownAccount.isHere) graph.leaveAccount() else leaving.value = leaving.value ?: Leaving.ASKED },
         reset = {
             graph.reset.start()
             finish()
