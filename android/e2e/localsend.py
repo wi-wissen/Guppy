@@ -94,6 +94,13 @@ dav.start()
 key = school_key(tempfile.mkdtemp())
 with open(key, encoding="utf-8") as f:
     private = f.read()
+adb("wait-for-device")
+until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
+apk = os.path.join(folder, "localsend.apk")
+subprocess.run(["curl", "-sfL", "--retry", "5", "--retry-all-errors", "-o", apk, f"https://f-droid.org/repo/{LOCALSEND}_{VERSION}.apk"], check=True)
+answer = adb("install", "-r", apk)
+if not check("LocalSend is there", "Success" in answer, answer):
+    end()
 set_up({
     "device.json": {"room": "r204", "number": "07"},
     "admin.json": {"password": "e2e-password"},
@@ -101,11 +108,6 @@ set_up({
     "netdrives.json": DRIVES,
 }, os.environ["GUPPY_APK"])
 until(reset_done, 120)
-apk = os.path.join(folder, "localsend.apk")
-subprocess.run(["curl", "-sfL", "--retry", "5", "--retry-all-errors", "-o", apk, f"https://f-droid.org/repo/{LOCALSEND}_{VERSION}.apk"], check=True)
-answer = adb("install", "-r", apk)
-if not check("LocalSend is there", "Success" in answer, answer):
-    end()
 print("note  LocalSend", shell(f"dumpsys package {LOCALSEND} | grep versionName").strip())
 check("the accessibility service runs", until(lambda: state().get("accessibility"), 30), state())
 
