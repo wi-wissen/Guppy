@@ -49,7 +49,6 @@ import io.github.wi_wissen.goldfish.ui.SettingsSection
 import io.github.wi_wissen.goldfish.ui.SettingsState
 import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
-import io.github.wi_wissen.goldfish.ui.ProjectorState
 import io.github.wi_wissen.goldfish.ui.StartState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -137,17 +136,8 @@ class LookScreenshotTest {
 
     @Test fun startAllApps() = openedShot("look-start-all-apps") { StartScreen(it, StartActions(), allAppsOpen = true) }
 
-    @Test fun startQuick() = openedShot("look-start-quick") { StartScreen(it, StartActions(), quickOpen = true) }
-
-    @Test @Config(qualifiers = PORTRAIT, fontScale = 2f)
-    fun startQuickLargeText() = openedShot("look-start-quick-large-text") { StartScreen(it, StartActions(), quickOpen = true) }
-
-    @Test fun startQuickProjector() = openedShot("look-start-quick-projector") {
-        StartScreen(it.copy(teacher = true, projector = ProjectorState("Epson R204")), StartActions(), quickOpen = true)
-    }
-
     private fun openedShot(name: String, content: @Composable (StartState) -> Unit) = compose.bothLooks(name) {
-        content(start.copy(user = "mia.muster", controls = SETTINGS.controls, ownQuickSettings = true, backdrop = pictures.backdrop(Look().picture, isSystemInDarkTheme())))
+        content(start.copy(user = "mia.muster", backdrop = pictures.backdrop(Look().picture, isSystemInDarkTheme())))
     }
 
     private val opened = mutableListOf<String>()
@@ -193,35 +183,29 @@ class LookScreenshotTest {
     }
 
     @Test
-    fun `swiping down opens the quick settings that hold`() {
-        live(start.copy(user = "mia.muster", ownQuickSettings = true))
-        swipe(up = false)
-        compose.onNodeWithContentDescription("Helligkeit").assertExists()
-        compose.onNodeWithText("Dunkles Design").assertExists()
-        compose.onNodeWithText("Abmelden").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Dunkles Design").assertDoesNotExist()
-        assertEquals(listOf("sign out"), opened)
-    }
-
-    @Test
-    fun `where Android's own are open, those come`() {
+    fun `swiping down opens those of Android`() {
         live()
         swipe(up = false)
         assertEquals(listOf("Android"), opened)
-        compose.onNodeWithText("Dunkles Design").assertDoesNotExist()
     }
 
     @Test
     fun `a kiosk has neither`() {
-        live(start.copy(kiosk = true, home = null, settings = false, ownQuickSettings = true))
+        live(start.copy(kiosk = true, home = null, settings = false))
         swipe(up = true)
         swipe(up = false)
         compose.onNodeWithText("Apps suchen").assertDoesNotExist()
         compose.onNodeWithContentDescription("Alle Apps").assertDoesNotExist()
-        compose.onNodeWithText("Dunkles Design").assertDoesNotExist()
         assertEquals(emptyList<String>(), opened)
         compose.onNodeWithText("Kiwix").assertExists()
+    }
+
+    @Test
+    fun `a teacher finds the projector in all apps`() {
+        var shown = 0
+        compose.setContent { GuppyTheme { StartScreen(start.copy(teacher = true, projector = true), StartActions(projector = { shown++ }), allAppsOpen = true) } }
+        compose.onNodeWithText("Auf Beamer zeigen").performClick()
+        assertEquals(1, shown)
     }
 
     @Test
@@ -345,14 +329,6 @@ class LookScreenshotTest {
         compose.onNodeWithContentDescription("Lila").assertExists()
         canBeDark = true // the right has come by cable
         compose.onNodeWithText("Dunkel").assertExists()
-    }
-
-    @Test
-    fun `nor do the quick settings`() {
-        live(start.copy(ownQuickSettings = true, canBeDark = false))
-        swipe(up = false)
-        compose.onNodeWithContentDescription("Helligkeit").assertExists()
-        compose.onNodeWithText("Dunkles Design").assertDoesNotExist()
     }
 
     @Test
