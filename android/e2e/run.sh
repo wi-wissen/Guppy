@@ -355,8 +355,9 @@ page_open() { top | grep -qE 'DisplaySettings|SettingsHomepage'; }
 opened=$(one_page); has "the one page is allowed" "$opened" 'true$'
 check "and opens" until_ 10 page_open; shot projector-one
 sleep 5; check "and stays" page_open || note
-for page in WIFI_SETTINGS SETTINGS; do
-    [ "$page" = WIFI_SETTINGS ] || { one_page >/dev/null; until_ 10 page_open; sleep 4; }
+# Not a page that a rule closes: it goes away by itself, and the one page stays, as it may.
+for page in SOUND_SETTINGS SETTINGS; do
+    [ "$page" = SOUND_SETTINGS ] || { one_page >/dev/null; until_ 10 page_open; sleep 4; }
     sh_ am start -a android.settings.$page >/dev/null 2>&1
     check "$page beside it leads back" until_ 10 led_back
     sleep 2; check "and stays closed" no_settings
