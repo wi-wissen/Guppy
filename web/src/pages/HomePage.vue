@@ -107,8 +107,7 @@ export default defineComponent({
       </section>
       <section class="rounded-3xl bg-primary-container p-6 text-on-primary-container md:col-span-2">
         <h2 class="mb-2 text-2xl">{{ $t.home.familyTitle }}</h2>
-        <p class="mb-4 max-w-3xl">{{ $t.home.familyText }}</p>
-        <a href="https://goldfish-os.de/" class="inline-flex items-center gap-2 font-semibold underline underline-offset-3">{{ $t.home.familyLink }}<AppIcon name="open_in_new" class="size-5" /></a>
+        <p class="max-w-3xl">{{ $t.home.familyText }}</p>
       </section>
     </div>
   </main>

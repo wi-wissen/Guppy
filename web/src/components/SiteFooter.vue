@@ -10,7 +10,6 @@ export default defineComponent({ name: "SiteFooter" });
       <p>{{ $t.common.privacy }}<br>{{ $t.common.license }}</p>
       <p class="flex flex-wrap gap-x-6 gap-y-2">
         <a class="link" href="https://github.com/wi-wissen/guppy">{{ $t.common.source }}</a>
-        <a class="link" href="https://goldfish-os.de/">{{ $t.common.goldfish }}</a>
       </p>
     </div>
   </footer>
