@@ -171,7 +171,7 @@ def start(package):
 
 
 def brave(name):
-    shell(f"am force-stop {BRAVE}")
+    shell(f"pm clear {BRAVE}")  # one tab only
     before = len(Web.asked)
     shell(f"am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -p {BRAVE} -d 'http://{SITE}/'")
     for _ in range(6):  # it greets everybody whose data are empty
@@ -191,6 +191,11 @@ def brave(name):
 
 def fossify(name):
     start(GALLERY)
+    asks = find("Nur Medien")  # it wants all files once; for its pictures it needs no more than it has
+    if asks:
+        shell(f"input tap {asks.x} {asks.y}")
+        time.sleep(3)
+        print("note  after the question:", shell("dumpsys activity activities | grep -m1 ResumedActivity").strip(), said(), flush=True)
     album = until(lambda: find(ALBUM), 20) and find(ALBUM)
     if check("the album is there", album, said()):
         shell(f"input tap {album.x} {album.y}")
