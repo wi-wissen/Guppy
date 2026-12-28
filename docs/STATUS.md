@@ -152,6 +152,9 @@ Nothing has been tested on a real tablet yet.
   Guppy. We explain it. Guppy on top of it is not built: too little of it would be left. At most the sign-in to the school's files, open.
 - 2026-12-28: With a publisher's permission a school brings the file itself: APK, APKS, XAPK and APKM, by the school server or on one
   tablet (E, planned).
+- 2026-12-28, decision: Guppy gets its own bar after all, on every tablet: Android's cannot be pulled down, the start screen draws the whole bar, in other apps
+  the marks stand in Android's bar and Guppy's notifications and quick settings open from there. This replaces "Android's bar stays". Built and tried on emulators with
+  Android 11 and 16 (`android/e2e/bar.py`), not on a real tablet, where makers draw their own bars. A teacher no longer reaches Android's own quick settings either.
 - The permanent signing key is created by the maintainer, never by an agent.
 - 2026-12-28: Everything that was being built is on `main`: new start screen (#153), Android's own bar with the settings led away (#163, the
   own panel is gone with #166), several users (#167), apps from a file without OBB (#160), search in F-Droid's apps on the website (#161),

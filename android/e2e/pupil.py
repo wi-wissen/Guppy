@@ -16,7 +16,7 @@ import threading
 import time
 
 from tablet import (APP, OUT, Picture, Teacher, adb, boot_count, build_app, check, close, end, find, hook, nodes, on_top, reconnect, reset_done, said, say,
-                    school_key, sees, set_up, shell, shot, state, tap, until)
+                    school_key, sees, set_up, shell, shot, state, tap, until, windows)
 
 CHROME = "com.android.chrome"
 SECRET = "geheime-seite"
@@ -124,22 +124,17 @@ def opens_again(how, waits):
     check("its page of the settings leads to the start screen", until(lambda: on_top("HomeActivity"), 10), in_front())
     from_all_apps("Opener")
     check("and the app opens again", comes_back(), in_front())
+    time.sleep(12)  # until then it would start anew by itself
     tap("To the settings")
     until(lambda: on_top("HomeActivity"), 10)
-    def noted():
-        shell("cmd statusbar expand-notifications")  # the way to the start screen, still going on, closes it again
-        time.sleep(3)
-        return find("Words of the opener") or find("Opener")  # folded, Android only shows the name of the app
-
-    note = noted() or noted() or noted()
-    if check("its notification is there", note, said()):
-        shell(f"input tap {note.x} {note.y}")
-    time.sleep(6)
-    check("which leads to no settings", "com.android.settings" not in in_front(), in_front())
-    print("note  from a notification:", in_front().splitlines()[0].strip())
-    shell("cmd statusbar collapse")
+    tap("e2e-01 · Guest")  # our own bar
+    tap("Words of the opener")
+    check("and by its notification too", comes_back(), in_front())
+    time.sleep(12)  # until then it would start anew by itself
+    tap("To the settings")
+    until(lambda: on_top("HomeActivity"), 10)
     from_all_apps("Opener")
-    check("after a notification too", comes_back(), in_front())
+    check("and once more from there", comes_back(), in_front())
     hook("kiosk", f"--es package {OPENER}")
     check("a kiosk with this one app shows it", comes_back(), in_front())
     tap("To the settings")
@@ -373,35 +368,20 @@ density = int(re.findall(r"\d+", shell("wm density"))[-1]) / 160
 shot("pupil-1-note")
 
 
-def overlays():
-    """The windows of the app above everything: left, top, right, bottom."""
-    found = []
-    for block in shell("dumpsys window windows").split("Window #")[1:]:
-        if "ty=ACCESSIBILITY_OVERLAY" in block or "ty=2032" in block:
-            frame = re.search(r"\bm?[fF]rame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", block)
-            if frame:
-                found.append(tuple(map(int, frame.groups())))
-    return found
-
-
 def touch(x, y):
     shell(f"input tap {int(x)} {int(y)}")
     time.sleep(1)
 
 
-print(f"      {overlays()}")
-if overlays():
-    left, top, right, bottom = overlays()[0]
-    touch((left + right) / 2, (top + bottom) / 2)  # the note
+note = windows("note")
+if check("the note stands in the bar", note, windows()):
+    left, top, right, bottom = note[0][2]
+    touch((left + right) / 2, (top + bottom) / 2)
+check("a touch on it opens notifications and quick settings", sees("Brightness"), said())
 shot("pupil-2-signs")
-print(f"      {overlays()}")
-if overlays():
-    left, top, right, bottom = overlays()[0]
-    y = top + 70 * density
-    while not teacher.state.get("sign") and y < bottom:
-        touch((left + right) / 2, y)
-        y += 24 * density
-if check("a touch on the note, then on a sign: the teacher sees it", teacher.state.get("sign"), teacher.state):
+tap("Raise a sign")
+tap("Thumbs up")
+if check("and a sign there reaches the teacher", until(lambda: teacher.state.get("sign"), 10), teacher.state):
     print(f"      {teacher.state['sign']}")
     teacher.send(cmd="clear-sign")
     check("and takes it away", teacher.becomes("sign", ""), teacher.state)
@@ -502,9 +482,8 @@ if check("the window is there", until(orange, 20)):
     check("on the right, and beside it the tablet stays free", left > width * .4 and right > width * .9, (left, right, width))
     shot("pupil-3-window")
     check("the tablet is not locked", not state().get("locked_page"))
-    print(f"      {overlays()}")
     # The cross in the bar above the picture, at its right end.
-    window = max(overlays(), key=lambda it: it[2] - it[0], default=(0, 0, 0, 0))
+    window = next((place for _, _, place in windows("picture")), (0, 0, 0, 0))
     touch(window[2] - 24 * density, window[1] + 24 * density)
     if not check("the pupil can close it", teacher.becomes("shown", "", 10), teacher.state):
         shot("pupil-4-window-stays")
@@ -533,7 +512,7 @@ def helped():
 
 
 def note_shown():
-    return any("ty=APPLICATION_OVERLAY" in block and APP in block for block in shell("dumpsys window windows").split("Window #")[1:])
+    return bool(windows("note"))
 
 
 def watch(when):
@@ -555,7 +534,7 @@ def picture(name):
     return teacher.picture
 
 
-say("Android's own quick settings")
+say("Wi-Fi and Bluetooth")
 API = int(shell("getprop ro.build.version.sdk"))
 radio = lambda name: shell(f"settings get global {name}_on").strip() != "0"
 shell("svc wifi disable")
@@ -571,29 +550,6 @@ if until(lambda: radio("bluetooth"), 20):
     check("Bluetooth too", until(lambda: not radio("bluetooth"), 10) and until(lambda: radio("bluetooth"), 20), shell("logcat -d -s Guppy:* | tail -5"))
 else:
     print("note  no Bluetooth on this emulator")
-tiles = lambda: shell("settings get secure sysui_qs_tiles").strip()
-if API < 35:
-    check("only the tiles that change nothing for the next one", tiles() == "rotation,dnd,flashlight,dark,night", tiles())
-    shell("settings put secure sysui_qs_tiles wifi,bt,rotation")
-    check("a pupil's own list does not last", until(lambda: tiles() == "rotation,dnd,flashlight,dark,night", 10), tiles())
-
-
-def icons():
-    """The notifications of Guppy for what is blocked."""
-    return sorted(set(re.findall(r"NotificationRecord\([^\n]*?" + APP.replace(".", r"\.") + r"[^\n]*?\bid=(2[0-2])\b", shell("dumpsys notification --noredact"))))
-
-
-for block in ("localsend", "media", "webfilter"):
-    teacher.send(cmd=block, on=True)
-until(lambda: teacher.state.get("media") and teacher.state.get("webfilter"), 20)
-check("blocks are icons in Android's bar", until(lambda: len(icons()) == 2, 10), icons())
-shell("cmd statusbar expand-notifications")
-time.sleep(2)
-shot("pupil-5-blocks-in-the-shade")
-shell("cmd statusbar collapse")
-for block in ("localsend", "media", "webfilter"):
-    teacher.send(cmd=block, on=False)
-check("and go with them", until(lambda: icons() == [], 20), icons())
 
 say("What a pupil has changed is gone after a reset")
 LEFT = {"system screen_off_timeout": "1800000", "system font_scale": "1.3", "secure ui_night_mode": "2", "secure accessibility_display_inversion_enabled": "1", "secure high_text_contrast_enabled": "1"}
@@ -676,7 +632,7 @@ def led_away(name, open_page, times=20):
         time.sleep(2)
         stayed += in_settings()
         came += bool(re.search(r"wm_(set_resumed|on_resume_called|resume)[^\n]*(settings|DefaultApp|[Ss]afety)", shell("logcat -b events -d")))
-        shell("cmd statusbar collapse; input keyevent HOME")
+        shell("input keyevent HOME")
         time.sleep(.5)
     check(f"{name}: gone every time", came and not stayed, f"{came} of {times} came, {stayed} stayed")
 
@@ -686,32 +642,7 @@ if API >= 35:
     for name, action in (("the settings", "android.settings.SETTINGS"), ("the page of an app", f"android.settings.APPLICATION_DETAILS_SETTINGS -d package:{ASKING}"), ("the theme", "android.settings.DARK_THEME_SETTINGS"),
                          ("the start screen", "android.settings.HOME_SETTINGS"), ("the default apps", "android.settings.MANAGE_DEFAULT_APPS_SETTINGS"), ("privacy", "android.settings.PRIVACY_SETTINGS")):
         led_away(name, lambda action=action: shell(f"am start -a {action}"))
-    shell("cmd statusbar expand-settings")
-    time.sleep(3)
-    spots = {it: find(it) for it in ("Internet", "Bluetooth", "Airplane mode", "Auto-rotate screen")}
-    shell("cmd statusbar collapse")
-    for name, spot in spots.items():
-        if check(f"a tile: {name}", spot, "not found"):
-            led_away(f"{name}, held", lambda spot=spot: shell(f"cmd statusbar expand-settings; sleep 1.2; input swipe {spot.x} {spot.y} {spot.x} {spot.y} 900"), 8)
-    # The buttons are only there below a notification, and every version calls them something else.
-    shell("cmd notification post -t E2E e2e Words")
-    leads = re.compile(r"(?i)^manage|^history$|notification (settings|history)")
-    # Right after the tiles Android 16 once showed the notifications without the button, with room enough for it.
-    for attempt in range(1, 4):
-        shell("cmd statusbar expand-notifications")
-        time.sleep(3)
-        manage = next((it for it in nodes() if any(leads.search(word) for word in it.words)), None)
-        there = said()
-        shot("pupil-5d-shade")
-        shell("cmd statusbar collapse")
-        if manage:
-            break
-        print(f"note  the shade came without the button (attempt {attempt})", flush=True)
-        time.sleep(2)
-    if check("\"Manage\" in the shade", manage, there):
-        print("note  it is called", manage.words)
-        led_away("Manage", lambda: shell(f"cmd statusbar expand-notifications; sleep 1.2; input tap {manage.x} {manage.y}"), 8)
-    opens_again("without the service", 5)
+    opens_again("without the service", 12)
     hook("admin")
     shell("am start -a android.settings.SETTINGS")
     time.sleep(5)

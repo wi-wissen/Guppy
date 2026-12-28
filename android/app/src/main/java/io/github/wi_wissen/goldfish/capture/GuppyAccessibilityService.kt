@@ -66,6 +66,7 @@ class GuppyAccessibilityService : AccessibilityService() {
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         homeGuard.onEvent(event)
+        graph.overlays.panel.value?.windowsChanged()
         rememberPage(event)
         if (choosesPictures(event)) closePictures(event.packageName.toString())
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) cameForward(event.packageName?.toString())

@@ -19,6 +19,8 @@ import tempfile
 import threading
 import time
 
+from tablet import windows
+
 KEY, DEVICE, TEST_APP = sys.argv[1:4]
 CRASH = sys.argv[4:] == ["crash"]
 MONITOR = sys.argv[4:] == ["monitor"]
@@ -268,14 +270,7 @@ def monitor():
 
     def overlays():
         """(display, width, height) of every window that this app has put above the others."""
-        found = []
-        for window in re.split(r"(?m)^  Window #", shell("dumpsys window windows"))[1:]:
-            display = re.search(r"mDisplayId=(\d+)", window)
-            frame = re.search(r"[ m][fF]rame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", window)
-            if APP in window.splitlines()[0] and re.search("ACCESSIBILITY_OVERLAY|ty=2032", window) and display and frame:
-                left, top, right, bottom = map(int, frame.groups())
-                found.append((display[1], right - left, bottom - top))
-        return found
+        return [(display, right - left, bottom - top) for name, display, (left, top, right, bottom) in windows() if name.split()[0] in ("note", "picture", "cover", "card")]
 
     def there(width, height):
         return [size for display, *size in overlays() if display == number and size[0] >= width and size[1] >= height]
@@ -484,8 +479,7 @@ def help_works():
     check("as a recording, not as single pictures", until(lambda: inside("recording"), 25))
     view = View()
     check("a large view with a picture", until(lambda: view.frame() > 5, 15))
-    windows = shell("dumpsys window windows")
-    check("\"Fernansicht aktiv\" stands above everything", "ACCESSIBILITY_OVERLAY" in windows or "ty=2032" in windows)
+    check("\"Fernansicht aktiv\" stands above everything", windows("note"), windows())
     shell(f"am start -n {APP}/.E2eFieldActivity")
     if check("the test page is open", until(lambda: on_top("E2eFieldActivity"))):
         time.sleep(2)
@@ -501,8 +495,7 @@ if HELP:
     shell("settings delete secure enabled_accessibility_services")
     check("switched off, the teacher is no longer offered remote control", until(lambda: "control" not in control.state.get("features", ["control"])), control.state)
     # Watching goes on, and Guppy itself shows the note then.
-    own_note = lambda: any(APP in it and ("APPLICATION_OVERLAY" in it or "ty=2038" in it) for it in shell("dumpsys window windows").split("Window #"))
-    check("and nobody can watch unnoticed", until(own_note, 15), control.state)
+    check("and nobody can watch unnoticed", until(lambda: windows("note"), 15), control.state)
     before = control.pictures
     shell("input keyevent HOME; am start -n " + APP + "/.E2eFieldActivity")
     check("the overview goes on without the service", until(lambda: control.pictures > before, 30) and control.state.get("picture") == "ok", control.state)
@@ -534,8 +527,7 @@ if not check("the app stays in front when the teacher starts to watch", again an
     why_no_recording()
 shell("input keyevent HOME")
 until(lambda: on_top("HomeActivity"))
-windows = shell("dumpsys window windows")
-check("\"Fernansicht aktiv\" stands above everything", "ACCESSIBILITY_OVERLAY" in windows or "ty=2032" in windows, [l for l in windows.splitlines() if "ty=" in l][:12])
+check("\"Fernansicht aktiv\" stands above everything", windows("note"), windows())
 
 control.send(cmd="lock")
 check("lock", until(held) and control.becomes("locked", True), control.state)

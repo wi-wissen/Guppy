@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -27,7 +28,8 @@ import org.junit.runner.RunWith
 class NoticesTest {
     @get:Rule val folder = TemporaryFolder()
     private val kiosk = setOf("org.chat", "org.game", "org.unknown")
-    private val screen = MutableStateFlow(ScreenRule(kiosk = kiosk))
+    private val screen = MutableStateFlow(ScreenRule())
+    private val barClosed = MutableStateFlow(true)
     private var sounds = 0
 
     private fun settings(role: String = "pupil", allowed: Boolean = true) = ConfigStore(folder.newFolder(), testBox()).apply {
@@ -37,7 +39,7 @@ class NoticesTest {
         )
     }.settings()!!
 
-    private fun TestScope.notices() = Notices(screen, backgroundScope) { sounds++ }.also { it.follow(settings()) }
+    private fun TestScope.notices() = Notices(screen, barClosed, backgroundScope) { sounds++ }.also { it.follow(settings()) }
 
     private fun notice(key: String, app: String = "org.chat", text: String = "Hello", at: Long = 0) =
         Notice(key, app, "Anna", text, at, listOf(Notice.Action(1, "Answer")), opens = true)
@@ -47,7 +49,7 @@ class NoticesTest {
         val notices = notices()
         assertEquals(listOf(true, false, true, true), listOf("org.chat" to null, "org.game" to "msg", "org.game" to "call", "org.game" to "alarm").map { (app, kind) -> notices.mayComeForward(app, kind) })
         notices.follow(settings("teacher"))
-        assertTrue("a teacher's tablet is as Android has it", notices.mayComeForward("org.game", null))
+        assertFalse("on a teacher's tablet too", notices.mayComeForward("org.game", null))
     }
 
     @Test
@@ -69,13 +71,17 @@ class NoticesTest {
     }
 
     @Test
-    fun `outside of a kiosk Android shows it, so Guppy does not say it twice`() = runTest {
+    fun `while Android's bar is open, Android shows it, so Guppy does not say it twice`() = runTest {
         val notices = notices()
-        screen.value = ScreenRule()
+        barClosed.value = false
         notices.post(notice("a"), alert = true)
         runCurrent()
         assertNull(notices.card.value)
         assertEquals(0, sounds)
+        screen.value = ScreenRule(kiosk = kiosk)
+        notices.post(notice("b"), alert = true)
+        runCurrent()
+        assertEquals("in a kiosk Android shows none", "b", notices.card.value?.key)
     }
 
     @Test
@@ -126,7 +132,7 @@ class NoticesTest {
     }
 
     @Test
-    fun `nothing is left for the next person, on a teacher tablet, or when the school takes the app off`() = runTest {
+    fun `nothing is left for the next person, or when the school takes the app off`() = runTest {
         val notices = notices()
         notices.post(notice("a"), alert = true)
         notices.clear()
@@ -138,7 +144,7 @@ class NoticesTest {
         runCurrent()
         assertNull(notices.card.value)
         assertEquals(emptyList<Notice>(), notices.list.value)
-        assertEquals(emptySet<String>(), Notices.allowedApps(settings(role = "teacher")))
+        assertEquals("the same for teachers", setOf("org.chat"), Notices.allowedApps(settings(role = "teacher")))
     }
 
     @Test

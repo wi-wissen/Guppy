@@ -247,18 +247,15 @@ accessible() { [ "$(field "$(state)" accessibility)" = True ]; }
 kiosk_on() { [ "$(field "$(state)" lock_task)" = 1 ]; }
 kiosk_off() { [ "$(field "$(state)" lock_task)" = 0 ]; }
 
-# shade <check>: Android's own notifications and quick settings open, by a swipe and by any other way
+# shade <check>: Android's own notifications and quick settings open neither by a swipe nor in any other way. bar.py looks at ours.
 shade_open() { sh_ dumpsys window | grep mCurrentFocus | grep -q NotificationShade; }
 shade() {
-    local shut=
-    # As slow as a finger, see swipe_up. The second one only tells what kind of failure it is.
-    local bar; bar=$(sh_ dumpsys window | grep -E 'mCurrentFocus|type=statusBars|ITYPE_STATUS_BAR|StatusBar.*isVisible' | cut -c1-200 | sort -u | head -12)
-    sh_ input swipe 1900 3 1900 1300 900
-    until_ 8 shade_open || { echo "      before: $bar"; echo "      after: $(sh_ dumpsys window | grep mCurrentFocus)"; shut=swipe; sh_ input swipe 1900 3 1900 1300 900; sleep 2; shade_open && shut="the first swipe, but the second"; }
-    sh_ cmd statusbar collapse; sleep 1
-    sh_ cmd statusbar expand-notifications; until_ 8 shade_open || shut="$shut notifications"; sh_ cmd statusbar collapse; sleep 1
-    sh_ cmd statusbar expand-settings; until_ 8 shade_open || shut="$shut settings"; sh_ cmd statusbar collapse; sleep 1
-    if [ -z "$shut" ]; then ok "$1"; else bad "$1" "not by: $shut"; fi
+    local open=
+    sh_ input swipe 1900 3 1900 1300 900; sleep 1; ! shade_open || open=swipe
+    sh_ cmd statusbar expand-notifications; sleep 1; ! shade_open || open="$open notifications"
+    sh_ cmd statusbar expand-settings; sleep 1; ! shade_open || open="$open settings"
+    sh_ cmd statusbar collapse; sh_ input keyevent BACK; sleep 1
+    if [ -z "$open" ]; then ok "$1"; else bad "$1" "they open by: $open"; fi
 }
 
 # with_python <script> [arguments...]: runs a script that prints the same lines, and counts them
@@ -343,7 +340,7 @@ camera() { sh_ "dumpsys package $APP | grep 'android.permission.CAMERA: granted'
 granted() { [[ $(camera) == *granted=true* ]]; }
 until_ 10 granted; has "and the answer counts" "$(camera)" 'granted=true'
 sh_ input keyevent HOME; sleep 1
-shade "Android's own notifications and quick settings open on the start screen"
+shade "Android's own notifications and quick settings stay shut on the start screen"
 sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null; until_ 20 on_top "$VICTIM"
 shade "and in an app"
 sh_ input keyevent HOME; sleep 1
@@ -432,7 +429,7 @@ sh_ input keyevent SLEEP; sleep 2; sh_ input keyevent WAKEUP
 check "and comes back when the screen goes on" until_ 20 wifi_is 1
 sleep 5; until_ 60 answers
 gaps=$(do_ gaps); if [ "$gaps" = "[]" ]; then ok "the admin sees no gap in this"; else bad "the admin sees no gap in this" "$gaps"; fi
-shade "and the quick settings afterwards"
+shade "Android's bar is shut again after an admin"
 for scale in 0.85 1.15 1.3 1.5 1.8 2.0; do has "font size $scale" "$(do_ aids --es scale $scale --ez magnify true)" "^true $scale true$"; sleep 1; done
 # The change reaches the pages a moment later. Without the pause above, Android has once stayed at the size before.
 scales() { sh_ "dumpsys activity activities | grep -oE '[{ ][0-9.]+ [0-9?]+mcc' | sort | uniq -c"; }
@@ -502,7 +499,7 @@ sleep 3; do_ unlock >/dev/null
 unlocked() { [ "$(field "$(state)" locked_page)" = False ] && [ "$(field "$(state)" lock_task)" = 0 ]; }
 check "lifted" until_ 20 unlocked
 has "lock task mode ended" "$(field "$(state)" lock_task)" '^0$'
-sleep 1; shade "the quick settings open after the lock page"
+sleep 1; shade "Android's bar stays shut after the lock page"
 
 say "Lock while an app is open"
 sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null
@@ -580,7 +577,7 @@ do_ kiosk --es package "$VICTIM" --ei minutes 5 >/dev/null
 check "its only app opens, also over another app" until_ 25 on_top "$VICTIM"
 do_ kiosk_end >/dev/null
 check "kiosk ended" until_ 20 kiosk_off
-sleep 2; shade "the quick settings open after the kiosk"
+sleep 2; shade "Android's bar stays shut after the kiosk"
 
 say "Reset on demand"
 traces
@@ -674,7 +671,7 @@ check "accessibility service is connected without a touch" until_ 60 accessible
 alive_since
 to_start_screen
 sleep 2; shot 06-after-restart
-shade "the quick settings open after the restart"
+shade "Android's bar is shut after the restart"
 taken=$(do_ capture)
 has "a picture of the screen without a question" "$taken" '^true$'
 [ "$taken" = true ] || { shot 06-capture; explain; sh_ dumpsys media_projection | head -30; }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The notifications of the apps a school allows: Android shows them itself, and only in a kiosk Guppy does.
+"""The notifications of the apps a school allows. Android's bar is closed, so Guppy shows them.
 
     GUPPY_APK      the test build
     ANDROID_HOME   the Android SDK, for two apps that notify
@@ -147,13 +147,13 @@ if API >= 33:
 post("hidden", GAME)
 time.sleep(4)
 check("the other app is not shown", not listed("hidden") and not card("hidden"), there())
-check("nor by Android", not at_android(GAME), shell("dumpsys notification --noredact | grep NotificationRecord"))
+if API >= 33:  # before, Android has it and nobody can see it
+    check("nor does Android have it", not at_android(GAME), shell("dumpsys notification --noredact | grep NotificationRecord"))
 post("hello")
-check("the allowed one is shown by Android", until(lambda: at_android(CHAT), 10), there())
-time.sleep(2)
-check("and not a second time by Guppy", card("null"), there())
-shot("notices-android")
-check("it is known", listed("hello"), there())
+check("a card of the allowed one comes", until(lambda: card("hello"), 10), there())
+shot("notices-card-anywhere")
+check("and goes by itself", until(lambda: card("null"), 20), there())
+check("the list has it", listed("hello"), there())
 post("low", more="--ei level 2 --ei id 2")
 check("a quiet one is in the list only", until(lambda: listed("low"), 10) and not card("low"), there())
 post("none", more="--ei level 1 --ei id 3")

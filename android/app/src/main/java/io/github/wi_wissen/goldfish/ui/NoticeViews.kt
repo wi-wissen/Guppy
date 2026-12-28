@@ -22,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
@@ -45,7 +46,21 @@ class NoticeActions(val open: (Notice) -> Unit = {}, val press: (Notice, Notice.
 @Composable
 fun NoticeCard(notice: Notice, app: NoticeApp, actions: NoticeActions) {
     Away(notice, actions, stringResource(R.string.notice_hide), Modifier.padding(8.dp).widthIn(max = 480.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-        Content(notice, app, actions)
+        Content(notice, app, actions, raised = true)
+    }
+}
+
+/** What has come in this session. A swipe to the side removes one. */
+@Composable
+fun NoticeList(notices: List<Notice>, app: (String) -> NoticeApp, actions: NoticeActions, modifier: Modifier = Modifier) {
+    if (notices.isEmpty()) return
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        notices.forEach { notice ->
+            key(notice.key) {
+                val content = @Composable { Content(notice, app(notice.app), actions, raised = false) }
+                if (notice.stays) content() else Away(notice, actions, stringResource(R.string.notice_remove), Modifier, content)
+            }
+        }
     }
 }
 
@@ -65,12 +80,12 @@ private fun Away(notice: Notice, actions: NoticeActions, name: String, modifier:
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Content(notice: Notice, app: NoticeApp, actions: NoticeActions) {
+private fun Content(notice: Notice, app: NoticeApp, actions: NoticeActions, raised: Boolean) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(24.dp),
-        shadowElevation = 6.dp,
+        shadowElevation = if (raised) 6.dp else 0.dp,
     ) {
         Column(
             Modifier.fillMaxWidth()

@@ -33,7 +33,7 @@ interface DeviceControl {
     fun allowOwnNotifications()
 
     /** Whether an app may notify, from Android 13 on; null leaves it to the person. Nobody can change it otherwise. */
-    fun setMayNotify(packageName: String, allowed: Boolean?)
+    fun setMayNotify(packageName: String, allowed: Boolean)
 
     fun setAsHome(active: Boolean)
     fun setKeyguardDisabled(disabled: Boolean)
@@ -68,16 +68,12 @@ interface DeviceControl {
     /** Does nothing if it is on, or if the tablet has none. */
     fun turnOnBluetooth()
 
-    /** The tiles of Android's quick settings in its own words, null: Android's choice. Writing needs the right of [canSetAids]. */
-    var quickTiles: String?
-    fun onQuickTilesChanged(action: () -> Unit)
-
     /** A setting of Android, one of [KeptSettings]. */
     fun readSetting(key: String): String?
     fun writeSetting(key: String, value: String?)
     fun endDoNotDisturb()
 
-    /** Android's notifications and quick settings, everywhere. Outside of lock task mode they stay open. */
+    /** Android's notifications and quick settings, everywhere. Clock, Wi-Fi and battery stay. */
     fun setStatusBarClosed(closed: Boolean)
 
     /** Prepares [removeScreenLock]. Works at once while no screen lock is set. */
