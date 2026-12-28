@@ -409,13 +409,13 @@ private fun Accent.text(): Int = when (this) {
 }
 
 private fun wallpaperName(id: String): Int = when (id) {
+    "blossoms" -> R.string.wallpaper_blossoms
     "tones" -> R.string.wallpaper_tones
     "goldfish" -> R.string.wallpaper_goldfish
     "reef" -> R.string.wallpaper_reef
     "waves" -> R.string.wallpaper_waves
     "bubbles" -> R.string.wallpaper_bubbles
     "shapes" -> R.string.wallpaper_shapes
-    "seabed" -> R.string.wallpaper_seabed
     "lilies" -> R.string.wallpaper_lilies
     "scales" -> R.string.wallpaper_scales
     "beach" -> R.string.wallpaper_beach

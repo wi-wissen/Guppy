@@ -12,7 +12,7 @@ Google's own additions are not open; those lines are from general knowledge and 
 | --- | --- | --- | --- |
 | Grid | 6 × 5, icons 60 dp, names 14 sp, margins 120 dp (portrait 54 dp) | the same; fewer columns with large text, names on two lines | names of schools are long and must be readable at 200 % |
 | Filled from | the bottom rows | the same | |
-| Top left | date and weather* | a card: person, device, signing in or out, "Melden" | the school needs to know whose tablet it is; the date is in the bar above |
+| Top left | date and weather* | a card: person, device, signing in or out, "Melden" | the school needs to know whose tablet it is; the date is in the quick settings |
 | Dock | up to 6, without names, the same on every page | the same, with "Meine Dateien" and three apps, on teacher tablets the classroom | |
 | A new tablet | a few basic apps* | the same: three in the dock, four on the page, everything else in all apps | |
 | A new app | in all apps; on the screen too if the owner wants it* | in all apps only | only what somebody has put there stands on the screen |
