@@ -311,6 +311,27 @@ const standardApps = (data: ReadonlyMap<string, Json>): string[] => {
   return data.has("apps") ? [] : Object.entries(STANDARD_APPS).filter(([id]) => !removed.includes(id)).map(([, name]) => name);
 };
 
+/** The browsers whose names this page knows. The tablet asks Android. */
+const BROWSERS = ["com.brave.browser", "com.android.chrome", "org.mozilla.fennec_fdroid", "org.mozilla.firefox", "org.mozilla.focus", "com.duckduckgo.mobile.android",
+  "com.microsoft.emmx", "com.vivaldi.browser", "org.cromite.cromite"];
+
+/**
+ * The start screen that Guppy brings, as StartPreset.kt makes it on the tablet: a few basic apps, without gaps. [apps] are those
+ * that Guppy installs, the school's in front. Where one is missing, a tablet may show Android's own instead, which this page cannot know.
+ */
+export function presetOf(apps: readonly string[]): Pick<Layout, "dock" | "grid" | "breaks"> {
+  const { camera, gallery, clock, calendar, calculator, notes } = STANDARD_APPS;
+  const there = (names: (string | undefined)[]) => names.filter((it) => it !== undefined && apps.includes(it)) as string[];
+  return { dock: there([apps.find((it) => BROWSERS.includes(it)), camera, gallery]), grid: there([clock, calendar, calculator, notes]), breaks: [] };
+}
+
+/** [layout], and if the school has none of its own, with the one that Guppy brings. Every step that moves something makes it the school's. */
+export function withPreset(layout: Layout, android: Uint8Array | null): Layout {
+  if (!layout.preset) return layout;
+  const data = read("android.json", android) ?? new Map<string, Json>();
+  return { ...layout, ...presetOf([...listedApps(android), ...standardApps(data)]) };
+}
+
 /** The apps with an entry in the file: only they have settings of their own. */
 export const listedApps = (android: Uint8Array | null): string[] =>
   ownApps(read("android.json", android) ?? new Map()).map((it) => String(mapOf(it).get("package")));

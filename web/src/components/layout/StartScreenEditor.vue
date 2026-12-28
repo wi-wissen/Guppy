@@ -12,7 +12,7 @@ import type { Problem } from "../../config/json";
 import {
   type AppSet, choices, type Choice, combine, dissolve, emptyLayout, type Entry, type Folder, folderAt, inKiosk, isAddress, isFolder,
   itemKey, itemProblems, keyOf, type Layout, listedApps, type ListKey, listOf, newFolder, NO_APPS, place, placedKeys, positionOf,
-  entriesOf, gridPage, isOnPages, pagesOf, readLayout, remove, renameFolder, shift, suggestFolders, toNewPage, writeLayout,
+  entriesOf, gridPage, isOnPages, pagesOf, readLayout, remove, renameFolder, shift, suggestFolders, toNewPage, withPreset, writeLayout,
 } from "../../layout/model";
 import type { TabletConnector } from "../../tablet/tablet";
 import { type Difference, difference, type Found, isSame, onlyMissing, readArrangement, strangers, takeOver } from "../../layout/takeover";
@@ -197,7 +197,7 @@ export default defineComponent({
         if (bytes && bytes === this.own) return;
         const layout = readLayout(bytes);
         this.readable = layout !== null;
-        this.layout = layout ?? emptyLayout();
+        this.layout = withPreset(layout ?? emptyLayout(), bytes);
         this.past = [];
         this.proposal = this.taken = null;
         this.takeProblems = [];
