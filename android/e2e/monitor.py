@@ -149,7 +149,8 @@ def tests():
     time.sleep(4)
     check("and the monitor repeats it", mirrors(monitor), windows().get(monitor))
     disconnect()
-    check("unplugged, the tablet is still locked", lambda: monitor not in displays() and asked("E2eReceiver").get("locked_page") and "HomeActivity" in top(0))
+    check("unplugged, the tablet is still locked", lambda: monitor not in displays() and asked("E2eReceiver").get("locked_page") and "HomeActivity" in top(0),
+          lambda: (displays(), asked("E2eReceiver"), top(0), windows()))
     teacher.send(cmd="unlock")
     check("the lock ends", lambda: asked("E2eReceiver").get("lock_task") == 0, asked("E2eReceiver"))
     teacher.send(cmd="pictures", on=False)

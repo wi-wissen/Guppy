@@ -211,7 +211,7 @@ class E2eReceiver : BroadcastReceiver() {
             .put("reset_failures", JSONArray(report?.steps?.filterNot { it.ok }?.map { "${it.step} ${it.failures}" }.orEmpty()))
             .put("policy_failures", JSONArray(graph.state.policyFailures))
             .put("missing_rules", JSONArray(PolicyManager.ALL.filterNot(graph.policies::isActive)))
-            .put("missing_rights", JSONArray(OwnRight.entries.filterNot(graph.control::holds).map { it.op }))
+            .put("missing_rights", JSONArray(OwnRight.wanted().filterNot(graph.control::holds).map { it.op }))
             .put("secure_settings", graph.rights().secureSettings)
             .put("accessibility", GuppyAccessibilityService.instance.value != null)
             .put("lock_task", lockTask)

@@ -88,7 +88,7 @@ class PolicyManager(
 
     /** Takes the rights Guppy may give itself, looks whether they hold, and returns those that do not. */
     @Synchronized
-    fun grantOwnRights(): List<OwnRight> = OwnRight.entries.filterNot { right ->
+    fun grantOwnRights(): List<OwnRight> = OwnRight.wanted().filterNot { right ->
         control.holds(right) || control.isDeviceOwner && run {
             mutableListOf<String>().guarded(right.op) { control.grantOwn(right) }
             control.holds(right)

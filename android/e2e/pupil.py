@@ -15,7 +15,7 @@ import tempfile
 import threading
 import time
 
-from tablet import (APP, OUT, Picture, Teacher, adb, boot_count, build_app, check, close, end, find, hook, on_top, reconnect, reset_done, said, say,
+from tablet import (APP, OUT, Picture, Teacher, adb, boot_count, build_app, check, close, end, find, hook, nodes, on_top, reconnect, reset_done, said, say,
                     school_key, sees, set_up, shell, shot, state, tap, until)
 
 CHROME = "com.android.chrome"
@@ -464,6 +464,77 @@ def picture(name):
     return teacher.picture
 
 
+say("Android's own quick settings")
+API = int(shell("getprop ro.build.version.sdk"))
+radio = lambda name: shell(f"settings get global {name}_on").strip() != "0"
+shell("svc wifi disable")
+if API >= 33:  # a rule for device owners forbids it
+    time.sleep(3)
+    check("the Wi-Fi cannot be switched off", radio("wifi"))
+else:
+    check("Wi-Fi that was switched off comes back", until(lambda: not radio("wifi"), 10) and until(lambda: radio("wifi"), 20), shell("settings get global wifi_on"))
+shell("svc bluetooth enable")
+if until(lambda: radio("bluetooth"), 20):
+    time.sleep(3)
+    shell("svc bluetooth disable")
+    check("Bluetooth too", until(lambda: not radio("bluetooth"), 10) and until(lambda: radio("bluetooth"), 20), shell("logcat -d -s Guppy:* | tail -5"))
+else:
+    print("note  no Bluetooth on this emulator")
+tiles = lambda: shell("settings get secure sysui_qs_tiles").strip()
+if API < 35:
+    check("only the tiles that change nothing for the next one", tiles() == "rotation,dnd,flashlight,dark,night", tiles())
+    shell("settings put secure sysui_qs_tiles wifi,bt,rotation")
+    check("a pupil's own list does not last", until(lambda: tiles() == "rotation,dnd,flashlight,dark,night", 10), tiles())
+
+
+def icons():
+    """The notifications of Guppy for what is blocked."""
+    return sorted(set(re.findall(r"NotificationRecord\([^\n]*?" + APP.replace(".", r"\.") + r"[^\n]*?\bid=(2[0-2])\b", shell("dumpsys notification --noredact"))))
+
+
+for block in ("localsend", "media", "webfilter"):
+    teacher.send(cmd=block, on=True)
+until(lambda: teacher.state.get("media") and teacher.state.get("webfilter"), 20)
+check("blocks are icons in Android's bar", until(lambda: len(icons()) == 2, 10), icons())
+shell("cmd statusbar expand-notifications")
+time.sleep(2)
+shot("pupil-5-blocks-in-the-shade")
+shell("cmd statusbar collapse")
+for block in ("localsend", "media", "webfilter"):
+    teacher.send(cmd=block, on=False)
+check("and go with them", until(lambda: icons() == [], 20), icons())
+
+say("What a pupil has changed is gone after a reset")
+LEFT = {"system screen_off_timeout": "1800000", "system font_scale": "1.3", "secure ui_night_mode": "2", "secure accessibility_display_inversion_enabled": "1", "secure high_text_contrast_enabled": "1"}
+values = lambda: {name: shell(f"settings get {name}").strip() for name in LEFT}
+zen = lambda: shell("settings get global zen_mode").strip()
+meant = values()
+for name, value in LEFT.items():
+    if name != "secure ui_night_mode":
+        shell(f"settings put {name} {value}")
+shell("cmd uimode night yes; cmd notification set_dnd on")
+keyboards = lambda: sorted(shell("ime list -s").split())
+voices = keyboards()
+if len(voices) > 1:
+    shell(f"ime disable {voices[-1]}")
+    check("a keyboard or the voice typing is off", keyboards() == voices[:-1], (voices, keyboards()))
+else:
+    print("note  only one keyboard on this emulator", voices)
+time.sleep(3)
+changed = values()
+check("they are changed", sum(changed[name] != meant[name] for name in LEFT) >= 4 and zen() != "0", (meant, changed, zen()))
+last = state().get("reset_time")
+hook("reset")
+check("the reset ran", until(lambda: state().get("reset_time") != last and reset_done(), 180), state())
+time.sleep(3)
+# What Android writes for the same thing: a switch that is off, the usual size, the light theme.
+SAME = ({"null", "0"}, {"null", "1.0"}, {"null", "1"})
+same = lambda name, a, b: a == b or {a, b} <= SAME[1 if name.endswith("font_scale") else 2 if name.endswith("night_mode") else 0]
+wrong = {name: (meant[name], now) for name, now in values().items() if not same(name, now, meant[name])}
+check("all of it is as before", not wrong, wrong)
+check("the keyboards too", keyboards() == voices, (voices, keyboards()))
+check("do not disturb has ended", until(lambda: zen() == "0", 10), zen())
+
 teacher.close()
 shell(f"pm revoke {APP} android.permission.WRITE_SECURE_SETTINGS")  # otherwise Guppy switches the service on again
 shell("settings delete secure enabled_accessibility_services; settings put secure accessibility_enabled 0")
@@ -480,6 +551,7 @@ shell(f"pm revoke {ASKING} android.permission.CAMERA; pm clear-permission-flags 
 check("Android asks a question", until(lambda: on_top("GrantPermissionsActivity"), 20), shell("dumpsys activity activities | grep -m1 ResumedActivity"))
 shot("pupil-5b-question")
 paused = picture("5b-paused")
+check("and the question stays", on_top("GrantPermissionsActivity"), shell("dumpsys activity activities | grep -m1 ResumedActivity"))
 shell("am force-stop com.google.android.permissioncontroller; input keyevent HOME")
 until(lambda: on_top("HomeActivity"))
 home = picture("5c-home")
@@ -494,6 +566,60 @@ check("a recording that was stopped starts again", until(lambda: teacher.picture
 again = picture("5e-again")
 check("and shows the tablet", again not in (paused, b""), len(again))
 
+
+
+def in_settings():
+    return bool(re.search(r"com\.android\.settings/(?!.*ActionDisabledByAdmin)|DefaultApp|[Ss]afety[Cc]enter", next((it for it in shell("dumpsys activity activities").splitlines() if "ResumedActivity" in it), "")))
+
+
+def led_away(name, open_page, times=20):
+    """How long a page of the settings can be in front. Counted is every one that is still there after two seconds."""
+    stayed, came = 0, 0
+    for _ in range(times):
+        shell("logcat -b events -c")
+        open_page()
+        time.sleep(2)
+        stayed += in_settings()
+        came += bool(re.search(r"wm_(set_resumed|on_resume_called|resume)[^\n]*(settings|DefaultApp|[Ss]afety)", shell("logcat -b events -d")))
+        shell("cmd statusbar collapse; input keyevent HOME")
+        time.sleep(.5)
+    check(f"{name}: gone every time", came and not stayed, f"{came} of {times} came, {stayed} stayed")
+
+
+if API >= 35:
+    say("Android's settings without the accessibility service")
+    for name, action in (("the settings", "android.settings.SETTINGS"), ("the page of an app", f"android.settings.APPLICATION_DETAILS_SETTINGS -d package:{ASKING}"), ("the theme", "android.settings.DARK_THEME_SETTINGS"),
+                         ("the start screen", "android.settings.HOME_SETTINGS"), ("the default apps", "android.settings.MANAGE_DEFAULT_APPS_SETTINGS"), ("privacy", "android.settings.PRIVACY_SETTINGS")):
+        led_away(name, lambda action=action: shell(f"am start -a {action}"))
+    shell("cmd statusbar expand-settings")
+    time.sleep(3)
+    spots = {it: find(it) for it in ("Internet", "Bluetooth", "Airplane mode", "Auto-rotate screen")}
+    shell("cmd statusbar collapse")
+    for name, spot in spots.items():
+        if check(f"a tile: {name}", spot, "not found"):
+            led_away(f"{name}, held", lambda spot=spot: shell(f"cmd statusbar expand-settings; sleep 1.2; input swipe {spot.x} {spot.y} {spot.x} {spot.y} 900"), 8)
+    # The buttons are only there below a notification, and every version calls them something else.
+    shell("cmd notification post -t E2E e2e Words")
+    shell("cmd statusbar expand-notifications")
+    time.sleep(3)
+    leads = re.compile(r"(?i)^manage|^history$|notification (settings|history)")
+    manage = next((it for it in nodes() if any(leads.search(word) for word in it.words)), None)
+    there = said()
+    shot("pupil-5d-shade")
+    shell("cmd statusbar collapse")
+    if check("\"Manage\" in the shade", manage, there):
+        print("note  it is called", manage.words)
+        led_away("Manage", lambda: shell(f"cmd statusbar expand-notifications; sleep 1.2; input tap {manage.x} {manage.y}"), 8)
+    hook("admin")
+    shell("am start -a android.settings.SETTINGS")
+    time.sleep(5)
+    check("for an admin they stay open", in_settings(), shell("dumpsys activity activities | grep -m1 ResumedActivity"))
+    shell("input keyevent HOME")
+    time.sleep(3)
+    led_away("afterwards", lambda: shell("am start -a android.settings.SETTINGS"), 5)
+    shell("input keyevent SLEEP; sleep 20; input keyevent WAKEUP; wm dismiss-keyguard")
+    led_away("after a sleep", lambda: shell("am start -a android.settings.SETTINGS"), 5)
+
 say("Restart from the classroom")
 boot = boot_count()
 teacher.send(cmd="power", action="reboot")
@@ -505,6 +631,8 @@ if check("the tablet restarts", until(lambda: "device" not in adb("devices").spl
     teacher.close()
     teacher = connect()
     watch("after the restart")
+    if API >= 35:
+        led_away("after the restart", lambda: shell("am start -a android.settings.SETTINGS"), 5)
     shot("pupil-5f-after-restart")
 
 say("A kiosk for good, from android.json")
