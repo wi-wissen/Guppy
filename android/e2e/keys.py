@@ -91,20 +91,36 @@ def shut_up():
     shell(f"am start --user 0 -n com.android.chrome/com.google.android.apps.chrome.Main; sleep 4; am stack list | grep -B3 HomeActivity | head -4")
 
 
-ways = [
-    ("as it is", lambda: None, lambda: None),
-    ("without the accessibility service", lambda: service(False), lambda: service(True)),
-    ("without the listener", lambda: listener(False), lambda: listener(True)),
-    ("another page in front", settings_in_front, lambda: None),
-    ("Chrome in front", shut_up, lambda: None),
-    ("Android switches, not Guppy", lambda: globals().update(own=by_shell), lambda: globals().update(own=None)),
-]
-own = None
-if os.environ.get("TURN") == "2":
-    ways.reverse()
-print(shell("dumpsys window windows | grep -E 'Window #|mAttrs|isOnScreen' | grep -A2 wi_wissen | cut -c1-300"))
-enter("first")
-for turn in range(3):
-    for name, before, after in ways:
-        enter(name, before)
-        after()
+def stands(pid):
+    """Where the main thread of a process is."""
+    before = shell("ls -t /data/anr | head -1").strip()
+    shell(f"kill -3 {pid}; sleep 4")
+    newest = shell("ls -t /data/anr | head -1").strip()
+    text = shell(f"cat /data/anr/{newest}")
+    part = text[text.find(f"pid {pid} "):]
+    for name in re.findall(r'^"([^"]+)"', part, re.M):
+        if name == "main" or "Default" in name:
+            block = part[part.index(f'"{name}"'):].split("\n\n")[0]
+            if name == "main" or "goldfish" in block:
+                print("\n".join("      @ " + line for line in block.splitlines()[:45]))
+
+
+for turn in range(5):
+    ask("account_enter", "--es name Weber")
+    time.sleep(6)
+    shell(f"input swipe {W // 2} {H * 9 // 10} {W // 2} {H // 5} 150")
+    time.sleep(3)
+    shell("input text geheim12")
+    time.sleep(2)
+    print(f"RESULT {dots()}", flush=True)
+    if not dots():
+        print(shell("ps -A -o USER,PID,S,WCHAN,NAME | grep -E 'goldfish|systemui'"))
+        for pid in shell("pidof com.android.systemui").split() + shell(f"pidof {APP}").split():
+            print("PROCESS", pid, shell(f"ps -o USER,NAME -p {pid} | tail -1").strip())
+            stands(pid)
+        print(shell("dumpsys window windows | sed -n '/NotificationShade/,/Window #/p' | head -70"))
+        print(shell("dumpsys window | grep -iE 'mLosingFocus|mLastFocus|mCurrentFocus|mFocusedApp|WaitingForDrawn|mSystemBooted|Keyguard' | head -30"))
+        print(shell("dumpsys activity service com.android.systemui | grep -iE 'bouncer|keyguard|focus' | head -50"))
+        print(shell("logcat -d -v time | grep -E 'ViewRootImpl|InputEventReceiver|WindowManager|InputDispatcher|InputMethodManagerService|ANR|not responding|Choreographer' | tail -50"))
+        break
+    back()
