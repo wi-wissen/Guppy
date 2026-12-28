@@ -649,7 +649,7 @@ def stood():
 def led_away(name, open_page, times=20):
     """How long a page of the settings can be in front. One that is still there after two seconds is measured."""
     longest, came = 0, 0
-    shell(f"touch {BEAT}.on; (while [ -f {BEAT}.on ]; do date +%s%3N; sleep 0.1; done > {BEAT}) >/dev/null 2>&1 &")
+    shell(f"touch {BEAT}.on; setsid sh -c 'while [ -f {BEAT}.on ]; do date +%s%3N; sleep 0.1; done' </dev/null >{BEAT} 2>/dev/null &")
     for _ in range(times):
         shell("logcat -b events -c")
         open_page()
@@ -683,9 +683,12 @@ if API >= 35:
     led_away("afterwards", lambda: shell("am start -a android.settings.SETTINGS"), 5)
     shell("input keyevent SLEEP; sleep 20; input keyevent WAKEUP; wm dismiss-keyguard")
     led_away("after a sleep", lambda: shell("am start -a android.settings.SETTINGS"), 5)
-    shell("settings put global auto_time 0; cmd alarm set-time $(( $(date +%s%3N) - 60000 ))")  # as the network does it when the clock was fast
+    # As the network does it when the clock was fast.
+    before = int(shell("settings put global auto_time 0; date +%s"))
+    shell("date @$(( $(date +%s) - 60 ))")
+    check("the clock is set back", int(shell("date +%s")) < before - 50, (before, shell("date +%s")))
     led_away("with the clock set back", lambda: shell("am start -a android.settings.SETTINGS"), 5)
-    shell("cmd alarm set-time $(( $(date +%s%3N) + 60000 )); settings put global auto_time 1")
+    shell("date @$(( $(date +%s) + 60 )); settings put global auto_time 1")
 
 say("Restart from the classroom")
 boot = boot_count()
