@@ -230,6 +230,7 @@ teacher.send(cmd="pictures", on=True)
 check("the pupil is watched", teacher.becomes("picture", "ok", 40), teacher.state)
 time.sleep(2)
 check("and stays in the app", on_top(CHROME), shell("dumpsys activity activities | grep ResumedActivity"))
+check("no strip at the upper edge of it", "Guppy top" not in shell("dumpsys window windows"))
 shell("input keyevent HOME")
 time.sleep(2)
 screen = Picture()
@@ -238,9 +239,11 @@ shot("pupil-1-note")
 
 
 def overlays():
-    """The windows of the app above everything: left, top, right, bottom."""
+    """The windows of the app above everything: left, top, right, bottom. Not the strip that takes touches at the upper edge."""
     found = []
     for block in shell("dumpsys window windows").split("Window #")[1:]:
+        if "Guppy top" in block.splitlines()[0]:
+            continue
         if "ty=ACCESSIBILITY_OVERLAY" in block or "ty=2032" in block:
             frame = re.search(r"\bm?[fF]rame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", block)
             if frame:
