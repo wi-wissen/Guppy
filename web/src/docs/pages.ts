@@ -8,7 +8,7 @@ import type { Topic } from "../config/topics";
 
 /** The groups of the navigation, and their pages in the order of reading. */
 export const GROUPS = {
-  setup: ["cable", "qr", "many", "network", "google"],
+  setup: ["cable", "qr", "many", "network"],
   /** One page for each file, in the order in which a school needs them. */
   config: ["config", "device", "wifi", "admin", "apps", "bookmarks", "start-screen", "drives", "school-key", "server-key"],
   everyday: ["files", "reset", "bar", "pupils", "certain-apps", "users", "device-setup"],
