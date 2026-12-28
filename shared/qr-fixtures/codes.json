@@ -1,0 +1,107 @@
+{
+  "password": "Übungs-Passwort",
+  "codes": [
+    {
+      "name": "open, one tablet",
+      "code": null,
+      "text": "0.nVNdc6IwFP0rTqZvtVVARJ3pAyj1o36htSpNZydARBQCTUDEjv99J6Kuuw_b2b0PmeSee29yzz35AjQMA9AAVCxXQBGQJLAwBQ1QVkAR0NDHoAFijOw1pqAIkBN4BDRAZG2dlfjA1kiUq3fVMrc7VdWbamo8a67dbRphv6WWR630TjoMa-VeEiSH2qdXIpnSFzpjUwnvd-4sPnj-_UBZ1sVm1t4MQBGsPB8z0PgCBMdpSLePGxbyG78gKRQg2GHKvJBA0CgIxdyVeiuPn08R3MGY53AHBFN7nfgYguIFihBjaUjPMN6jIPLxQ16BxxwhOUICisD2EWOcmu_vj6i3QzH-scVZXvaBm6a3u8PCaKwPp9NOYTzpvqmveuFFX55QCIklab5FhgfUFKi52MbORle5aW15ZwUzvtWtoJ6YhnoxjS-DlK_xwRbd2JxDSIxs-Drbj3hYsyUqg-5GsjdJTVPd6XoQzyS3L-tzK55Qqj77-0rUVCu4wggv0_MihZDqJ5ZlCMm9e1v5f8tCSPjTtXrooJLRktK3qL4v91TjZc-0fc-W9uoIDayWtTDpqqY4i3BssdQbO9lISfWm9qJnwitWd1sIycRMhHbC1Pmi4227rbXiZasTMaIj2B1N7i8mvi0ZsSXKDE9PPGqq-_QEITnRrA9bfxsBn3k-boJjh3o7zC7jfuezvSqKoADns0U3YsozuP89d10z_syyrlk5klA_B1hgNUolu5Srj9sx33yc1fhxeh7DdIfp91K8StBcrNfWQmPmVEiXcz9Dc5n057GPp0JiSUa8nAoHcz7MzIXx9IsFRBwaes7396Aouu372jX_YPYWuee2Q-o-nv_YI7qhAAIWJtQ-R-XN_Q57LuEuDpcFUarIVaVWR5bt4NW_ni_Unoj9yFs9Hn8C",
+      "content": {
+        "room": "r204",
+        "number": "07",
+        "role": "teacher",
+        "admin": "pbkdf2-sha256$600000$AAECAwQFBgcICQoLDA0ODw$3zN80Jumuz8qi/ny7L1HPZ7o+vgUtzil+M7Y92CyGjM",
+        "files": {
+          "network.json": "{\n  \"version\": 1,\n  \"wifi\": {\n    \"ssid\": \"Schule\",\n    \"password\": \"example-wifi\"\n  }\n}\n",
+          "classroom.json": "{\n  \"version\": 1,\n  \"private_key\": \"-----BEGIN OPENSSH PRIVATE KEY-----\\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\\nQyNTUxOQAAACD27MIj3cju8BAgShMtU3gL5EWbtRrrAFlx4pCA4e4snwAAAJip7nn6qe55\\n+gAAAAtzc2gtZWQyNTUxOQAAACD27MIj3cju8BAgShMtU3gL5EWbtRrrAFlx4pCA4e4snw\\nAAAEB9oda/QD3wVp9x0JAQKxsBxJc3xAOaMbDbXZrf87dXoPbswiPdyO7wECBKEy1TeAvk\\nRZu1GusAWXHikIDh7iyfAAAAE2d1cHB5LXRlc3Qtb25seS1rZXkBAg==\\n-----END OPENSSH PRIVATE KEY-----\\n\"\n}\n",
+          "netdrives.json": "[\n  {\n    \"name\": \"a\",\n    \"drives\": [\n      {\n        \"name\": \"b\",\n        \"url\": \"smb://c/\"\n      }\n    ]\n  }\n]\n",
+          "server.json": "{\n  \"version\": 1,\n  \"key\": \"ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=\"\n}\n",
+          "android.json": "{\n  \"version\": 1,\n  \"apps\": [\n    {\n      \"package\": \"org.example.a\",\n      \"source\": \"server\",\n      \"signer\": \"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\n    }\n  ]\n}\n"
+        }
+      }
+    },
+    {
+      "name": "open, only the room",
+      "code": null,
+      "text": "0.nVNtc6IwEP4rTqbfaquAFHWmH0Cp2vqG1qo0nZsAEaMYaAIidvzvNxH1vPtwnbv9kMnusy_ZZzdfgIXhBtQBk8sVUAQsDDCogyiJSACKAHkbQoXurL2FfMeXSFYfbh7KQm503WzoqfVk-G6nYYXdpl4eNNMbZd-vlp-TTbKvfpISzbSu1B7aWni79SfxngS3PW1ekxtZa9UDRbAgAeag_gUojtOQre9XPBQVvyAtFCDYYsZJSCGoF6RibkrJggj96CEMnBNPGCAYu8skwBAUz1CEOE9DdoLxDm2iAN_lGYTPAdIDpKAI3ABxLqj4vn7EyBbF-McaZ3naOyGG2er0C4Oh2R-P24XhqPOmv5qFF3N-RCGkjmIEDu3vUUNi9mwdeytTF2K01K2zmYir6WxqiW3pZzHE0UvFGe9d2Y_tKYTUyvqvk91AuDWastbrrBR3lVQN3R8ve_FE8buqOXXiEWP6U7CrRA29giucijTPJNIoffjEqgohvfWvM_9vWgipeLpRCz1UsppK-hbVduVn3XrZcWP37Co7fYB6TtOZ2WxR1bxZOHR4SoZeNtBSs2G8mJn0ivXtGkI6shOplXB9OmuTdae51Ei2OBIje5LbNtTubBS4ihU7ssrx-MijofuPjxDSI81mv_m3EYiZ5-OmOPYY2WJ-Hve7mO1loyja4Hy26GqZ8ghhf89Nl4g_o5xLVI4kLMgBvnHqpZJbyrdPyCG_fJy28eP4PI7ZFrPvV_GygvZsuXRmBrfHUjqfBhmaqrQ7jQM8lhJHseL5WNrb035mz6zHXywg6rGQeN_XQVF03fela_HB3DXyT22HzL8__bF7dEUBBDxMmHvyypv7HSY-FSYBlyVZqagPWrWGHNfDi3_Vz9Qeif3IWz0cfgI",
+      "content": {
+        "room": "r204",
+        "role": "pupil",
+        "admin": "pbkdf2-sha256$600000$AAECAwQFBgcICQoLDA0ODw$3zN80Jumuz8qi/ny7L1HPZ7o+vgUtzil+M7Y92CyGjM",
+        "files": {
+          "network.json": "{\n  \"version\": 1,\n  \"wifi\": {\n    \"ssid\": \"Schule\",\n    \"password\": \"example-wifi\"\n  }\n}\n",
+          "classroom.json": "{\n  \"version\": 1,\n  \"private_key\": \"-----BEGIN OPENSSH PRIVATE KEY-----\\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\\nQyNTUxOQAAACD27MIj3cju8BAgShMtU3gL5EWbtRrrAFlx4pCA4e4snwAAAJip7nn6qe55\\n+gAAAAtzc2gtZWQyNTUxOQAAACD27MIj3cju8BAgShMtU3gL5EWbtRrrAFlx4pCA4e4snw\\nAAAEB9oda/QD3wVp9x0JAQKxsBxJc3xAOaMbDbXZrf87dXoPbswiPdyO7wECBKEy1TeAvk\\nRZu1GusAWXHikIDh7iyfAAAAE2d1cHB5LXRlc3Qtb25seS1rZXkBAg==\\n-----END OPENSSH PRIVATE KEY-----\\n\"\n}\n",
+          "netdrives.json": "[\n  {\n    \"name\": \"a\",\n    \"drives\": [\n      {\n        \"name\": \"b\",\n        \"url\": \"smb://c/\"\n      }\n    ]\n  }\n]\n",
+          "server.json": "{\n  \"version\": 1,\n  \"key\": \"ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=\"\n}\n",
+          "android.json": "{\n  \"version\": 1,\n  \"apps\": [\n    {\n      \"package\": \"org.example.a\",\n      \"source\": \"server\",\n      \"signer\": \"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\n    }\n  ]\n}\n"
+        }
+      }
+    },
+    {
+      "name": "open, the whole school",
+      "code": null,
+      "text": "0.nVNbc6IwFP4rDtO32ioios70AZR6qTekVqXp7ASIGIVAExCx43_fiajr7sN2ds9DJud855LznZMvgYY-EppClETYF4oCdANMuG5v3VXlga1hRa7d1cpc7lRVb6mp8ax5Tq9lhIO2Wh630zvpMKqX-0mQHOqfuEQyZSB2J5YS3u-8WXzA_v1QWTYqrayzGQpFYYV9xITml0BQnIZ0-7hhIa_4BUihAIQdogyHBAjNgljMTSleYa6fPLiBMexyAxBMZ534CAjFCxRBxtKQnmG0h0Hko4c8A_c5AnIERCgKjg8Zo2EYfF8_ongHY_Rji7I87QMXTe_0RoXxRB-ZZrcwmfbe1Fe98KIvTygAxJY03yajA2yJ1FpsY3ejq1y0jryzgxm_6nbQSCxDvYjGj2HKz_jgVLzYmgNAjGz0OtuPuVurXVGGvY3kbJK6pnrmehjPJG8g63M7nlKqPvv7atRSq6jKCE_Tx5FCSO0TyTIA5N67zfy_aQEg_OlaI3RhyWhL6VvU2Jf7qvGyZ9q-70h7dQyHdtteWHRVV9xFOLFZiiduNlZSvaW96Jn4itTdFgAytRKxkzB1vujiba-9VnC2OhFTcUWnq8mDxdR3JCO2KzJD5olHTfWengAgJ5r1UftvI-Azz8dNUOxSvEPsMu53PtvrRhEYoHy28GaZ8ghuf89N14g_o-xrVI4k1M8BFtjNUskp5dvH5ZhfPs7b-HF6HkN0h-j3q3hdQWuxXtsLjVmmmC7nfgbnMhnMYx-ZYmJLRrw0xYM1H2XWwnj6xQIkLg2x-30dGEW3fV-75h_M2ULv3HZIvcfzH3uENxQAgYUJdc5eeXO_w9gj3MThsliRqnJNqTeg7bho9a_6hdoTsR95q8fjTw",
+      "content": {
+        "role": "pupil",
+        "admin": "pbkdf2-sha256$600000$AAECAwQFBgcICQoLDA0ODw$3zN80Jumuz8qi/ny7L1HPZ7o+vgUtzil+M7Y92CyGjM",
+        "files": {
+          "network.json": "{\n  \"version\": 1,\n  \"wifi\": {\n    \"ssid\": \"Schule\",\n    \"password\": \"example-wifi\"\n  }\n}\n",
+          "classroom.json": "{\n  \"version\": 1,\n  \"private_key\": \"-----BEGIN OPENSSH PRIVATE KEY-----\\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\\nQyNTUxOQAAACD27MIj3cju8BAgShMtU3gL5EWbtRrrAFlx4pCA4e4snwAAAJip7nn6qe55\\n+gAAAAtzc2gtZWQyNTUxOQAAACD27MIj3cju8BAgShMtU3gL5EWbtRrrAFlx4pCA4e4snw\\nAAAEB9oda/QD3wVp9x0JAQKxsBxJc3xAOaMbDbXZrf87dXoPbswiPdyO7wECBKEy1TeAvk\\nRZu1GusAWXHikIDh7iyfAAAAE2d1cHB5LXRlc3Qtb25seS1rZXkBAg==\\n-----END OPENSSH PRIVATE KEY-----\\n\"\n}\n",
+          "netdrives.json": "[\n  {\n    \"name\": \"a\",\n    \"drives\": [\n      {\n        \"name\": \"b\",\n        \"url\": \"smb://c/\"\n      }\n    ]\n  }\n]\n",
+          "server.json": "{\n  \"version\": 1,\n  \"key\": \"ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=\"\n}\n",
+          "android.json": "{\n  \"version\": 1,\n  \"apps\": [\n    {\n      \"package\": \"org.example.a\",\n      \"source\": \"server\",\n      \"signer\": \"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\n    }\n  ]\n}\n"
+        }
+      }
+    },
+    {
+      "name": "sealed, one tablet",
+      "code": "TDYNH-YA79X",
+      "text": "1.nuiUFKNRYsRxJo2YT7nmFg.V9uSh8mgkEAv1X8D.jizcfHDilk8wuTNhWQyPzEuajItT4Xomd7CeZ5qQ_CFlT4uqTOraH6AzUSM0UwYsRmWp74a-I9JtB0R7_vmMspzDM6003QvgB2ar7nz470O2ly5crmdSLjfNsQnhO6E5F-UTZ_HbHxWndnCD5UxjpxbtscnJs3Sj-J9XUR8h_nGIx_L-2kV3heiu6hI34lGHYv-9D1QTwDV_WOW3-oxw5pd5ZQVzkxYLmRnjsMGXUDua7G4FBNtcIbc0WBOPWtz7mjua1o1LcyE6hJJci5xlPmmNri9l_QVll_jcEFBOe-ZnbNN0BfdOSne4tVmflv-WqoOaAIKYop4i0myADm5c0SndjCxFKq6m_TA2sDbEKcY4d7lL1p91mfg96nIEsQt5Wx96BxIgHmsWs4G5cEufFVc3hpbXPkpJxcHwHlSOiafzxri7H1Y8zatovS4AarYL79yPx6Z4EeDaIntwbNoFu9zp43a4E2TijhC7xNy0WtBUa78JmhFApLHQJDj1BbXCEV8JYKlPeqUguphp1RfxP7i0bNCx2LyqxlZ4dbU86XCXa4YbdiF4czjGJxgLVwrd22UXcRi0rhfUVklCf31JV6gkkzyELEB4lhvjdonMEX1ChoQco_BuSZc4ZVWhXeeLNAMRmyLspW7FDHK1jCgs9ey-0QNOK4KSxtu-RSDKKUyD0OO98pYDVTGwPGg5X9V0p8Q1i0sCdapWsZIn1DwFKuy-eH_jIUSRZjfCK8-VwvvuvKXd6IYJ0CZNE8V_gcksSnDPV975m_uEmx64qr_81_7DsBq_5cjUSMMkqJ3Qihb04XB_qzo4CWGz4mN_wzewH-WzdLCYA0p6Mf5TpeELfN-xDyozZxe32T1mlzqDeuMDICPbP1e15W7ot0lN8jn2VMmebfndhd1s0DBPU6x9DNjsjRCuu5SZ5fn2cw",
+      "content": {
+        "room": "r204",
+        "number": "07",
+        "role": "teacher",
+        "admin": "pbkdf2-sha256$600000$AAECAwQFBgcICQoLDA0ODw$3zN80Jumuz8qi/ny7L1HPZ7o+vgUtzil+M7Y92CyGjM",
+        "files": {
+          "network.json": "{\n  \"version\": 1,\n  \"wifi\": {\n    \"ssid\": \"Schule\",\n    \"password\": \"example-wifi\"\n  }\n}\n",
+          "classroom.json": "{\n  \"version\": 1,\n  \"private_key\": \"-----BEGIN OPENSSH PRIVATE KEY-----\\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\\nQyNTUxOQAAACD27MIj3cju8BAgShMtU3gL5EWbtRrrAFlx4pCA4e4snwAAAJip7nn6qe55\\n+gAAAAtzc2gtZWQyNTUxOQAAACD27MIj3cju8BAgShMtU3gL5EWbtRrrAFlx4pCA4e4snw\\nAAAEB9oda/QD3wVp9x0JAQKxsBxJc3xAOaMbDbXZrf87dXoPbswiPdyO7wECBKEy1TeAvk\\nRZu1GusAWXHikIDh7iyfAAAAE2d1cHB5LXRlc3Qtb25seS1rZXkBAg==\\n-----END OPENSSH PRIVATE KEY-----\\n\"\n}\n",
+          "netdrives.json": "[\n  {\n    \"name\": \"a\",\n    \"drives\": [\n      {\n        \"name\": \"b\",\n        \"url\": \"smb://c/\"\n      }\n    ]\n  }\n]\n",
+          "server.json": "{\n  \"version\": 1,\n  \"key\": \"ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=\"\n}\n",
+          "android.json": "{\n  \"version\": 1,\n  \"apps\": [\n    {\n      \"package\": \"org.example.a\",\n      \"source\": \"server\",\n      \"signer\": \"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\n    }\n  ]\n}\n"
+        }
+      }
+    },
+    {
+      "name": "sealed, only the room",
+      "code": "TDYNH-YA79X",
+      "text": "1.9QxQrxeJr6eY0_gTW7lOaQ.AbIXREPWEjujGUrF.6IEAP3LxZt_CYD85q4YPKUsWwjbtIUm9H5UwGIpF3rSXa7rNuzUf-eGJ1BoD0dE9vgxMXxLbkz-AfpKfbBPtnV_5t4C_qB1Y71c1msf2d3c5H2ZoJuhlsP7kqD9L_-gr-izkPlGZmxT1g-JjpfBIjM6ohWox-DPObWO3ie6mu66NhVUykOEj01tbm-ZlD0SDiN7hY4TXAT2IQdJ4uJbshPI3ujPOkkdSrngFOZVCfLBOpixd1QGa25GgNrD2FweyB8FBIk7YiueF4Mi5o-M4mA9wetYBNf1GxRTJoVTQCJOgEzewMYnE_srXhtYKW__nP7s-JR2D3Q_Bh-aBtigLyc75pj1yJuj8nrwS_PCC3x7PvswR__Sic0A_wmj9Zebrk103zJL3qMpSLWMR_LASIMM5Xdn4TwqQeS7rk88FXBVaMXBlVT_wFq9RqKFiCEDPH5ccZBakNZiH-cs7zWXfDv2Mvvvrpo6RBye73We4GSbIcHHGBKwGx8Bb9nGhe2rNOlDPHoRy1yHuidl1z6i6RIo9-VeFSBxzLMIGk5ip9_k9guR4NPNLHe8nEXE6O5F_4hgwLWy1N-N9duycNflLiMiUpa61GkDj_tuJy7nr5a8hPcjgP6eqrT7xbGDyPwOEFRXfT8lf7jk-0CJQWBmgXmNEDMHzvGbth7GwBcV9jytlZIoaCpYTeDnZWCgo1vDQsL7Q_9-5sTxurgoe4MTVZ94K31ev61Rf18xA9uA2sanfIIRE-Ugcx4oFraz0687ix2nv7tG5QLfm3-p2lD_c1o4wKS1NVouuDzh-O95Wq_6xW4837PBpz5Pj-_X5VWSpfCqvaRB5jmpyWXHwEFqmzSfR__cVdCjbBxTkAPeOCUWj_II_pzJXLyoYZeIs-1XDadP9ZQW051rD_wbtPDGV",
+      "content": {
+        "room": "r204",
+        "role": "pupil",
+        "admin": "pbkdf2-sha256$600000$AAECAwQFBgcICQoLDA0ODw$3zN80Jumuz8qi/ny7L1HPZ7o+vgUtzil+M7Y92CyGjM",
+        "files": {
+          "network.json": "{\n  \"version\": 1,\n  \"wifi\": {\n    \"ssid\": \"Schule\",\n    \"password\": \"example-wifi\"\n  }\n}\n",
+          "classroom.json": "{\n  \"version\": 1,\n  \"private_key\": \"-----BEGIN OPENSSH PRIVATE KEY-----\\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\\nQyNTUxOQAAACD27MIj3cju8BAgShMtU3gL5EWbtRrrAFlx4pCA4e4snwAAAJip7nn6qe55\\n+gAAAAtzc2gtZWQyNTUxOQAAACD27MIj3cju8BAgShMtU3gL5EWbtRrrAFlx4pCA4e4snw\\nAAAEB9oda/QD3wVp9x0JAQKxsBxJc3xAOaMbDbXZrf87dXoPbswiPdyO7wECBKEy1TeAvk\\nRZu1GusAWXHikIDh7iyfAAAAE2d1cHB5LXRlc3Qtb25seS1rZXkBAg==\\n-----END OPENSSH PRIVATE KEY-----\\n\"\n}\n",
+          "netdrives.json": "[\n  {\n    \"name\": \"a\",\n    \"drives\": [\n      {\n        \"name\": \"b\",\n        \"url\": \"smb://c/\"\n      }\n    ]\n  }\n]\n",
+          "server.json": "{\n  \"version\": 1,\n  \"key\": \"ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=\"\n}\n",
+          "android.json": "{\n  \"version\": 1,\n  \"apps\": [\n    {\n      \"package\": \"org.example.a\",\n      \"source\": \"server\",\n      \"signer\": \"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\n    }\n  ]\n}\n"
+        }
+      }
+    },
+    {
+      "name": "sealed, the whole school",
+      "code": "TDYNH-YA79X",
+      "text": "1.RdNhjR6mXQRS5-1zY2VYjw.OxLsJJIEHKnCSzrv.IE4S4OQklqftMduW6QIjJerQFPp2GWBpdl_tmtFPAX_FE6pOxfJe1SpNl-7ZohILXoJQs8zpOGy3mCkiqEYFh7JO7xweys6S6nA2Ph0Z9B7E5ouYRKw0rDXuWtZUAp8Y31-g0P0MqhkdyZ1mE1GRO1jfrY-52H1vylEQZsH07Phjcv6mikuqfksPKbYwmdpa901ZhWReiibeurt0oyehVXgoXOVxAxpJ6eCXp9lKSS06224q0Gk7awUcvQ9vpkhP4OuebIYLyCBah9uwy3Gq8CKkrh0OliUegu2XISd_TztgngV-InUHVNC9A-M8s6rpFzFY-kAxwWpB-YMz_G9fLxJY9ZwEbdmIJYqN83swldRpVUiroN3a3KAePdSNghbZSe7Wp_tQXPUIWi-y0jGfHWkwkXPPnCPSlIhubV4_CSq6Amgxpndx1FxMc7ldQ7227vV3e0ltDzGSELoCrOg3g7l6ud77zA4z5IE3ibbdmidxyKzOZiPdF-oQ7RiVCCoJiThJrVy9izxxJ-uhFvDci72adIWijQ9ajTZOsAeAo75_x_3VjbS-nNDO57hSqlKFM99XQl-63AnLnZG1iy0Gi2Zak51Lg4W2z6HHz8CaSBURUnvgphESxfb-fiCvm_CHLK7PsL5gtF4-mRdYXdAyzY6HIxYTfW7YFjGDx_t17Uxu4csYfe5W6BbX9wgsJa_wsbZNG6NxcpKC_X1Zt_4UOXuKptN8vtWOj5-7wE_ss0N3gJ1ADMnLsavFgMk1BAwq4rKS_FoDORtZ3mFsPq1vWo-VxPQKlYz7V_JQAKwIxiU3UuXhhOr4q_4BHqE9SOI6JQpouW329tjCmgVlmR5K79PoVfSQc0HjXEacquT4cD8xHMcB4rGObcQR1jlt0rPDOBHTccs",
+      "content": {
+        "role": "pupil",
+        "admin": "pbkdf2-sha256$600000$AAECAwQFBgcICQoLDA0ODw$3zN80Jumuz8qi/ny7L1HPZ7o+vgUtzil+M7Y92CyGjM",
+        "files": {
+          "network.json": "{\n  \"version\": 1,\n  \"wifi\": {\n    \"ssid\": \"Schule\",\n    \"password\": \"example-wifi\"\n  }\n}\n",
+          "classroom.json": "{\n  \"version\": 1,\n  \"private_key\": \"-----BEGIN OPENSSH PRIVATE KEY-----\\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\\nQyNTUxOQAAACD27MIj3cju8BAgShMtU3gL5EWbtRrrAFlx4pCA4e4snwAAAJip7nn6qe55\\n+gAAAAtzc2gtZWQyNTUxOQAAACD27MIj3cju8BAgShMtU3gL5EWbtRrrAFlx4pCA4e4snw\\nAAAEB9oda/QD3wVp9x0JAQKxsBxJc3xAOaMbDbXZrf87dXoPbswiPdyO7wECBKEy1TeAvk\\nRZu1GusAWXHikIDh7iyfAAAAE2d1cHB5LXRlc3Qtb25seS1rZXkBAg==\\n-----END OPENSSH PRIVATE KEY-----\\n\"\n}\n",
+          "netdrives.json": "[\n  {\n    \"name\": \"a\",\n    \"drives\": [\n      {\n        \"name\": \"b\",\n        \"url\": \"smb://c/\"\n      }\n    ]\n  }\n]\n",
+          "server.json": "{\n  \"version\": 1,\n  \"key\": \"ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=\"\n}\n",
+          "android.json": "{\n  \"version\": 1,\n  \"apps\": [\n    {\n      \"package\": \"org.example.a\",\n      \"source\": \"server\",\n      \"signer\": \"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\n    }\n  ]\n}\n"
+        }
+      }
+    }
+  ]
+}

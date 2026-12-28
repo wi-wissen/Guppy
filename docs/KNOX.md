@@ -17,7 +17,7 @@ additional fields.
 1. Release a signed version ([RELEASING.md](RELEASING.md)). KME loads the APK from its address.
 2. Create an account for the Knox Admin Portal at [samsungknox.com](https://www.samsungknox.com) and wait for the
    approval. KME itself is free of charge according to Samsung.
-3. Get the sealed configuration: create the QR code of the room on the page `qr/`, read it with any scanner, and copy
+3. Get the sealed configuration: on the page `install/`, with room and number empty, create the QR code of the whole school, read it with any scanner, and copy
    the value of `guppy`. Keep the setup code. Scan it on your own device: the QR code holds the Wi-Fi password.
 4. Create a profile for Android Enterprise, fully managed device:
    - EMM: "Other"

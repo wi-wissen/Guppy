@@ -6,6 +6,7 @@ import DeviceCard from "../components/install/DeviceCard.vue";
 import FilesCard, { type LoadedRow } from "../components/install/FilesCard.vue";
 import InventoryCard from "../components/install/InventoryCard.vue";
 import RightsPanel from "../components/install/RightsPanel.vue";
+import QrPanel from "../components/install/QrPanel.vue";
 import StepList, { type StepRows } from "../components/install/StepList.vue";
 import BasicsForm, { type Password } from "../components/setup/BasicsForm.vue";
 import TopicList from "../components/setup/TopicList.vue";
@@ -28,7 +29,10 @@ import { addRights, type Right, setUpTablet } from "../installer/rights";
 import { SetupRun, type StepEvent, STEPS } from "../installer/run";
 import { type ConnectPhase, ConnectionError, type ConnectionProblem, type Tablet, type TabletConnector } from "../tablet/tablet";
 
-const MISSING = ["password", "device", "files", "app", "saved", "tablet"] as const;
+const WAYS = ["cable", "qr"] as const;
+type Way = (typeof WAYS)[number];
+
+const MISSING = ["key", "password", "device", "files", "app", "saved", "tablet"] as const;
 type Missing = (typeof MISSING)[number];
 
 const allWaiting = (): StepRows =>
@@ -44,13 +48,15 @@ interface Loaded {
 
 export default defineComponent({
   name: "InstallPage",
-  components: { AdviceBox, AppIcon, BasicsForm, DeviceCard, FilesCard, InventoryCard, RightsPanel, SiteFooter, SiteHeader, StepList, TopicList },
+  components: { AdviceBox, AppIcon, BasicsForm, DeviceCard, FilesCard, InventoryCard, QrPanel, RightsPanel, SiteFooter, SiteHeader, StepList, TopicList },
   data: () => ({
     scenarios: SCENARIOS,
     demo: new URLSearchParams(location.search).has("demo"),
     /** Milliseconds per command of the simulated tablet. The tests set it to 1. */
     demoDelay: Number(new URLSearchParams(location.search).get("delay") ?? 250) || 250,
     scenario: "ok" as Scenario,
+    ways: WAYS,
+    way: (new URLSearchParams(location.search).has("qr") ? "qr" : "cable") as Way,
     hasUsb: "usb" in navigator,
     secure: window.isSecureContext,
 
@@ -62,8 +68,11 @@ export default defineComponent({
     wifi: { ssid: "", password: "", hidden: false } as Wifi,
     /** Whose key was made here and is saved nowhere yet. No tablet gets one before that: all devices need the same. */
     fresh: [] as Topic[],
+    /** The loaded settings have no key for the classroom. Only a person knows whether other tablets have none either. */
+    asksForKey: false,
 
     releases: {} as Releases,
+    signer: "",
     chosenChannel: null as Channel | null,
     releasesRead: false,
     releaseFailed: false,
@@ -147,13 +156,17 @@ export default defineComponent({
     },
     missing(): Missing[] {
       const { room, number } = this.identity;
+      const qr = this.way === "qr";
+      const named = isNamePart(room) && isNamePart(number) && isDeviceNameShort(this.identity);
       const present: Record<Missing, boolean> = {
+        key: !this.asksForKey,
         password: this.loaded["admin.json"] !== undefined,
         files: this.problems.every((it) => it.file === "admin.json" && it.code === "missing_file"),
-        device: isNamePart(room) && isNamePart(number) && isDeviceNameShort(this.identity),
-        app: this.demo || this.ownApk !== null || this.channels.length > 0,
+        // What a QR code does not say the tablet asks for.
+        device: named || (qr && !number.trim() && (!room.trim() || isNamePart(room))),
+        app: qr ? this.channels.length > 0 && this.signer !== "" : this.demo || this.ownApk !== null || this.channels.length > 0,
         saved: this.demo || !this.fresh.length,
-        tablet: this.tablet !== null,
+        tablet: qr || this.tablet !== null,
       };
       return MISSING.filter((it) => !present[it]);
     },
@@ -166,9 +179,17 @@ export default defineComponent({
     passwordProblem(): string {
       return this.loaded["admin.json"] ? this.problemText("admin.json") : "";
     },
+    root(): URL {
+      return new URL(this.$lang === "de" ? "../../" : "../", location.href);
+    },
+    /** The address of a channel stays the same. A preview is another app with every publish of this site. */
+    qrApk(): URL | null {
+      const release = this.releases[this.channel];
+      return release ? new URL(`apk/${this.channel === "preview" ? release.file : `guppy-${this.channel}.apk`}`, this.root) : null;
+    },
     /** Everything is entered: now the settings have to be saved, once. */
     mustSave(): boolean {
-      return this.missing.includes("saved") && !this.missing.some((it) => ["password", "device", "files"].includes(it));
+      return this.missing.includes("saved") && !this.missing.some((it) => ["key", "password", "device", "files"].includes(it));
     },
     /** The files and the name must not change under a setup that has begun. */
     locked(): boolean {
@@ -245,8 +266,8 @@ export default defineComponent({
       const sorted = await sortFiles(files);
       if (sorted.config.has("classroom.json")) this.fresh = this.fresh.filter((it) => it !== "classroom");
       if (sorted.config.has("server.json")) this.fresh = this.fresh.filter((it) => it !== "server");
-      // The settings of a school that has no key: its other tablets have none either, and a new one would fit none of them.
-      if (sorted.config.has("admin.json") && this.fresh.includes("classroom") && !this.demo) this.changeFile("classroom.json", null);
+      if (sorted.config.has("classroom.json")) this.asksForKey = false;
+      else if (sorted.config.has("admin.json") && this.fresh.includes("classroom") && !this.demo) this.asksForKey = true;
       for (const [name, file] of sorted.config) {
         this.loaded = { ...this.loaded, [name]: markRaw({ ...file, made: false }) };
         if (name === "admin.json") this.password = { first: readPassword(file.bytes), again: readPassword(file.bytes) };
@@ -269,6 +290,11 @@ export default defineComponent({
       this.forgetRun();
     },
 
+    /** With the key that this page has made, or without the classroom. */
+    answerKey(wanted: boolean): void {
+      this.asksForKey = false;
+      if (!wanted) this.changeFile("classroom.json", null);
+    },
     /** The classroom is on from the start, so the page makes the key. A browser that cannot leaves it off. */
     async startClassroom(): Promise<void> {
       const key = await newSchoolKey().catch(() => "");
@@ -282,6 +308,7 @@ export default defineComponent({
     /** What a form has made of a file. Null: back to the standard. */
     changeFile(name: ConfigFileName, bytes: Uint8Array | null): void {
       if (!bytes) this.fresh = this.fresh.filter((it) => TOPIC_FILES[it] !== name);
+      if (name === "classroom.json") this.asksForKey = false;
       const { [name]: before, ...rest } = this.loaded;
       const { version: _version, ...content } = dataOf(name, bytes);
       this.loaded = bytes && Object.keys(content).length
@@ -316,7 +343,7 @@ export default defineComponent({
 
     async readReleases(): Promise<void> {
       try {
-        ({ releases: this.releases } = await loadReleases(new URL(this.$lang === "de" ? "../../" : "../", location.href)));
+        ({ releases: this.releases, signer: this.signer } = await loadReleases(this.root));
         this.releaseFailed = false;
       } catch {
         this.releaseFailed = true;
@@ -340,7 +367,7 @@ export default defineComponent({
     async apk(): Promise<Uint8Array> {
       if (this.demo) return demoApk();
       if (this.ownApk) return this.ownApk.bytes;
-      return loadApk(new URL(this.$lang === "de" ? "../../" : "../", location.href), this.releases[this.channel]!);
+      return loadApk(this.root, this.releases[this.channel]!);
     },
 
     // --- The tablet
@@ -451,6 +478,10 @@ export default defineComponent({
     loadInventory(entries: InventoryEntry[]): void {
       this.inventory = this.inventory.reduce(addEntry, entries);
     },
+    chooseWay(way: Way): void {
+      if (this.locked || this.connecting) return;
+      this.way = way;
+    },
     next(): void {
       this.doneAs = "";
       this.identity = { ...this.identity, number: nextNumber(this.identity.number) };
@@ -475,12 +506,12 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="on-navy bg-navy text-light">
+  <div class="on-navy bg-navy text-light print:hidden">
     <SiteHeader page="install" />
   </div>
 
   <main id="main">
-    <div class="on-navy bg-navy text-light">
+    <div class="on-navy bg-navy text-light print:hidden">
       <div class="wrap-page pt-4 pb-10">
         <h1 class="mb-2 text-4xl font-extrabold sm:text-5xl">{{ $t.install.title }}</h1>
         <p class="flex max-w-3xl items-start gap-2 text-lg text-mist"><AppIcon name="lock" class="mt-0.5" />{{ $t.install.lead }}</p>
@@ -504,23 +535,37 @@ export default defineComponent({
         <a href="?demo" class="btn border border-current">{{ $t.common.demo }}</a>
       </div>
 
-      <FilesCard :line="$t.install.again" :hint="$t.install.againText" :rows="rows" :notes="fileNotes" :disabled="locked" @add="addFiles" @remove="removeFile" />
+      <FilesCard class="print:hidden" :line="$t.install.again" :hint="$t.install.againText" :rows="rows" :notes="fileNotes" :disabled="locked" @add="addFiles" @remove="removeFile" />
+      <section v-if="asksForKey" class="rounded-3xl bg-primary-container p-5 text-on-primary-container sm:p-6 print:hidden" role="alert" data-testid="key-question">
+        <p class="mb-1 flex items-start gap-2 text-lg font-semibold"><AppIcon name="school" />{{ $t.install.keyMissing }}</p>
+        <p class="mb-4">{{ $t.install.keyQuestion }}</p>
+        <div class="flex flex-wrap gap-3">
+          <button type="button" class="btn-filled" data-testid="key-new" @click="answerKey(true)">{{ $t.install.keyNew }}</button>
+          <button type="button" class="btn border border-current" data-testid="key-none" @click="answerKey(false)">{{ $t.install.keyNone }}</button>
+        </div>
+      </section>
 
       <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1.2fr_1fr]">
-        <section class="card grid grid-cols-1 gap-6" aria-labelledby="basics-title">
+        <section class="card grid grid-cols-1 gap-6 print:hidden" aria-labelledby="basics-title">
           <h2 id="basics-title" class="text-xl">{{ $t.basics.title }}</h2>
           <BasicsForm part="password" :password="password" :wifi="wifi" :problem="passwordProblem" :disabled="locked" @update:password="typePassword" />
           <DeviceCard v-model="identity" :used="nameUsed" :disabled="locked" />
           <BasicsForm part="wifi" :password="password" :wifi="wifi" :problem="problemText('network.json')" :disabled="locked" @update:wifi="typeWifi" />
         </section>
 
-        <section class="card lg:sticky lg:top-4" aria-labelledby="setup-title">
-          <h2 id="setup-title" class="mb-3 text-xl">{{ $t.install.connectAndSetUp }}</h2>
-          <nav class="mb-4 flex overflow-hidden rounded-full border border-outline" :aria-label="$t.install.connectAndSetUp">
-            <span class="flex min-h-12 grow basis-0 items-center justify-center gap-2 bg-primary-container px-3 font-semibold text-on-primary-container" aria-current="page"><AppIcon name="usb" class="size-5" />{{ $t.install.withCable }}</span>
-            <a href="../qr/" class="flex min-h-12 grow basis-0 items-center justify-center gap-2 border-l border-outline px-3 font-semibold no-underline hover:bg-surface-high focus-visible:-outline-offset-3"><AppIcon name="apps" class="size-5" />{{ $t.install.withQr }}</a>
-          </nav>
-          <details class="mb-4 border-b border-outline-variant pb-4">
+        <section class="card lg:sticky lg:top-4 print:static print:p-0" aria-labelledby="setup-title">
+          <h2 id="setup-title" class="mb-3 text-xl print:hidden">{{ $t.install.connectAndSetUp }}</h2>
+          <div class="mb-4 flex overflow-hidden rounded-full border border-outline print:hidden" role="radiogroup" aria-labelledby="setup-title">
+            <label
+              v-for="it in ways" :key="it"
+              class="flex min-h-12 grow basis-0 cursor-pointer items-center justify-center gap-2 px-3 text-center font-semibold not-first:border-l not-first:border-outline has-focus-visible:outline-3 has-focus-visible:-outline-offset-3 has-focus-visible:outline-primary"
+              :class="way === it ? 'bg-primary-container text-on-primary-container' : ''"
+            >
+              <input class="sr-only" type="radio" name="way" :value="it" :checked="way === it" :disabled="locked || connecting !== null" :data-testid="`way-${it}`" @change="chooseWay(it)">
+              <AppIcon :name="it === 'qr' ? 'qr_code' : 'usb'" class="size-5" />{{ it === "qr" ? $t.install.withQr : $t.install.withCable }}
+            </label>
+          </div>
+          <details v-if="way === 'cable'" class="mb-4 border-b border-outline-variant pb-4">
             <summary class="cursor-pointer font-semibold">{{ $t.install.prepare }}</summary>
             <ol class="mt-3 grid gap-2 text-sm">
               <li v-for="(step, index) in $t.install.prepareSteps" :key="step" class="flex gap-3">
@@ -529,7 +574,7 @@ export default defineComponent({
             </ol>
           </details>
 
-          <div v-if="!demo && releasesRead && !(choosesApk && ownApk) && (channels.length !== 1 || channel !== 'stable' || releaseFailed)" class="mb-4 border-b border-outline-variant pb-4">
+          <div v-if="!demo && releasesRead && !(choosesApk && ownApk && way === 'cable') && (channels.length !== 1 || channel !== 'stable' || releaseFailed)" class="mb-4 border-b border-outline-variant pb-4 print:hidden">
             <label v-if="channels.length > 1" class="flex flex-wrap items-center gap-3">
               <span class="font-semibold">{{ $t.install.app }}</span>
               <select :value="channel" class="min-h-12 max-w-full rounded-lg border border-outline bg-transparent px-3" :disabled="locked" @change="chooseChannel">
@@ -542,7 +587,7 @@ export default defineComponent({
               {{ $t.install.releaseError }}<button type="button" class="btn-tonal" @click="readReleases">{{ $t.install.retry }}</button>
             </p>
           </div>
-          <div v-if="choosesApk" class="mb-4 border-b border-outline-variant pb-4">
+          <div v-if="choosesApk && way === 'cable'" class="mb-4 border-b border-outline-variant pb-4">
             <label class="btn-tonal has-focus-visible:outline-3 has-focus-visible:outline-primary" :class="{ 'opacity-60': locked }">
               <AppIcon name="android" />{{ ownApk?.name ?? $t.install.chooseApk }}
               <input type="file" accept=".apk" class="sr-only" data-testid="apk" :disabled="locked" @change="chooseApk">
@@ -550,70 +595,77 @@ export default defineComponent({
             <p v-if="ownApkWrong" class="mt-2 text-sm text-error">{{ $t.install.notApk }}</p>
           </div>
 
-          <div
-            v-if="doneAs" class="mb-4 rounded-2xl p-4" data-testid="done"
-            :class="missingSwitches.length ? 'bg-primary-container text-on-primary-container' : 'bg-success-container text-on-success-container'"
-          >
-            <p class="flex items-center gap-2 text-lg font-semibold"><AppIcon :name="missingSwitches.length ? 'touch_app' : 'check_circle'" />{{ doneTitle }}</p>
-            <p>{{ doneText }}</p>
-          </div>
-          <div v-else-if="tablet" class="mb-4 flex items-center gap-3 rounded-2xl bg-surface p-3" data-testid="tablet">
-            <AppIcon name="tablet_android" class="text-primary" />
-            <div class="min-w-0 grow">
-              <p class="truncate font-semibold">{{ tablet.info.model }}</p>
-              <p class="text-sm text-on-surface-variant">{{ $t.install.android(tablet.info.androidRelease) }} · {{ $t.install.serial }} {{ tablet.info.serial }}</p>
+          <template v-if="way === 'cable'">
+            <div
+              v-if="doneAs" class="mb-4 rounded-2xl p-4" data-testid="done"
+              :class="missingSwitches.length ? 'bg-primary-container text-on-primary-container' : 'bg-success-container text-on-success-container'"
+            >
+              <p class="flex items-center gap-2 text-lg font-semibold"><AppIcon :name="missingSwitches.length ? 'touch_app' : 'check_circle'" />{{ doneTitle }}</p>
+              <p>{{ doneText }}</p>
             </div>
-            <button v-if="!running" type="button" class="btn min-h-12 px-4 text-primary hover:bg-surface-high" @click="disconnect">{{ $t.install.otherTablet }}</button>
-          </div>
+            <div v-else-if="tablet" class="mb-4 flex items-center gap-3 rounded-2xl bg-surface p-3" data-testid="tablet">
+              <AppIcon name="tablet_android" class="text-primary" />
+              <div class="min-w-0 grow">
+                <p class="truncate font-semibold">{{ tablet.info.model }}</p>
+                <p class="text-sm text-on-surface-variant">{{ $t.install.android(tablet.info.androidRelease) }} · {{ $t.install.serial }} {{ tablet.info.serial }}</p>
+              </div>
+              <button v-if="!running" type="button" class="btn min-h-12 px-4 text-primary hover:bg-surface-high" @click="disconnect">{{ $t.install.otherTablet }}</button>
+            </div>
 
-          <div v-if="rightsDone" class="mb-4 rounded-2xl bg-success-container p-4 text-on-success-container" data-testid="rights-done">
-            <p class="flex items-center gap-2 text-lg font-semibold"><AppIcon name="check_circle" />{{ $t.rights.done(rightsDone) }}</p>
-            <p>{{ $t.rights.doneText }}</p>
-          </div>
-          <RightsPanel v-if="toAdd" :missing="toAdd" :running="running" @add="completeRights" />
-          <StepList v-else :rows="steps" />
+            <div v-if="rightsDone" class="mb-4 rounded-2xl bg-success-container p-4 text-on-success-container" data-testid="rights-done">
+              <p class="flex items-center gap-2 text-lg font-semibold"><AppIcon name="check_circle" />{{ $t.rights.done(rightsDone) }}</p>
+              <p>{{ $t.rights.doneText }}</p>
+            </div>
+            <RightsPanel v-if="toAdd" :missing="toAdd" :running="running" @add="completeRights" />
+            <StepList v-else :rows="steps" />
 
-          <AdviceBox
-            v-if="failure" class="mt-4" :advice="$t.install.failures[failure.code]" :problems="failure.problems" :report="failure.output"
-            data-testid="failure" :data-code="failure.code"
-          />
-          <AdviceBox v-if="connectionProblem" class="mt-4" :advice="$t.install.connection[connectionProblem]" data-testid="connection-problem" />
-
-          <div v-if="mustSave && !running" class="mt-4 rounded-2xl bg-primary-container p-4 text-on-primary-container" data-testid="save-first">
+            <AdviceBox
+              v-if="failure" class="mt-4" :advice="$t.install.failures[failure.code]" :problems="failure.problems" :report="failure.output"
+              data-testid="failure" :data-code="failure.code"
+            />
+            <AdviceBox v-if="connectionProblem" class="mt-4" :advice="$t.install.connection[connectionProblem]" data-testid="connection-problem" />
+          </template>
+          <div v-if="mustSave && !running" class="mb-4 rounded-2xl bg-primary-container p-4 text-on-primary-container" data-testid="save-first">
             <p class="mb-1 flex items-center gap-2 font-semibold"><AppIcon name="key" />{{ $t.install.saveFirst }}</p>
             <p class="mb-3 text-sm">{{ $t.install.saveFirstText }}</p>
             <button type="button" class="btn-filled" data-testid="save-now" @click="saveAll"><AppIcon name="download" />{{ $t.topics.save }}</button>
           </div>
-          <p class="sr-only" role="status" data-testid="message">{{ message }}</p>
-          <div v-show="!toAdd" ref="actions" class="mt-5 flex flex-wrap items-center gap-3">
-            <button v-if="doneAs" type="button" class="btn-filled" data-testid="next" @click="next">{{ $t.install.next(nextName) }}<AppIcon name="arrow_forward" /></button>
-            <template v-else-if="connecting">
-              <p class="flex grow items-center gap-3"><AppIcon :name="phase === 'approval' ? 'touch_app' : 'usb'" class="text-primary" />{{ phase ? $t.install.phases[phase] : "" }}</p>
-              <button type="button" class="btn-outlined" @click="connecting.abort()">{{ $t.install.cancel }}</button>
-            </template>
-            <p v-else-if="running" class="flex items-center gap-2"><AppIcon name="cable" class="text-primary" />{{ $t.install.running }}</p>
-            <template v-else>
-              <button v-if="!tablet" type="button" class="btn-filled" data-testid="connect" :disabled="!canUseUsb" @click="connect">
-                <AppIcon name="usb" />{{ lostTablet ? $t.install.reconnect : $t.install.connect }}
-              </button>
-              <button v-else type="button" class="btn-filled" data-testid="start" :disabled="missing.length > 0" @click="setUp">
-                <AppIcon :name="failure ? 'refresh' : 'play_arrow'" />{{ failure ? $t.install.retry : $t.install.start }}
-              </button>
-            </template>
+          <div v-show="way === 'cable'">
+            <p class="sr-only" role="status" data-testid="message">{{ message }}</p>
+            <div v-show="!toAdd" ref="actions" class="mt-5 flex flex-wrap items-center gap-3">
+              <button v-if="doneAs" type="button" class="btn-filled" data-testid="next" @click="next">{{ $t.install.next(nextName) }}<AppIcon name="arrow_forward" /></button>
+              <template v-else-if="connecting">
+                <p class="flex grow items-center gap-3"><AppIcon :name="phase === 'approval' ? 'touch_app' : 'usb'" class="text-primary" />{{ phase ? $t.install.phases[phase] : "" }}</p>
+                <button type="button" class="btn-outlined" @click="connecting.abort()">{{ $t.install.cancel }}</button>
+              </template>
+              <p v-else-if="running" class="flex items-center gap-2"><AppIcon name="cable" class="text-primary" />{{ $t.install.running }}</p>
+              <template v-else>
+                <button v-if="!tablet" type="button" class="btn-filled" data-testid="connect" :disabled="!canUseUsb" @click="connect">
+                  <AppIcon name="usb" />{{ lostTablet ? $t.install.reconnect : $t.install.connect }}
+                </button>
+                <button v-else type="button" class="btn-filled" data-testid="start" :disabled="missing.length > 0" @click="setUp">
+                  <AppIcon :name="failure ? 'refresh' : 'play_arrow'" />{{ failure ? $t.install.retry : $t.install.start }}
+                </button>
+              </template>
+            </div>
           </div>
-          <p v-if="!locked && !connecting && !toAdd && missing.length" class="mt-3 text-sm text-on-surface-variant" data-testid="missing">
+          <QrPanel
+            v-if="way === 'qr'" :class="{ 'mt-5': mustSave }" :files="files" :identity="identity" :apk="qrApk" :signer="signer" :preview="channel === 'preview'"
+            :ready="missing.length === 0" @next="next"
+          />
+          <p v-if="!locked && !connecting && !toAdd && missing.length" class="mt-3 text-sm text-on-surface-variant print:hidden" data-testid="missing">
             {{ $t.install.notReady }} {{ missing.map((it) => $t.install.missing[it]).join(", ") }}
           </p>
         </section>
       </div>
 
-      <TopicList
+      <TopicList class="print:hidden"
         :files="files" :picture="picture?.name ?? ''" :problems="problems" :fresh="fresh" :can-save="canSave" :disabled="locked"
         @change="changeFile" @picture="choosePicture" @made="fresh.push($event)" @save="saveAll"
       />
-      <InventoryCard v-if="!demo || inventory.length" :entries="inventory" @saved="unsaved = false" @load="loadInventory" />
-      <p class="px-2 text-on-surface-variant">{{ $t.install.bookmarks }} <a class="link" href="../websites/">{{ $t.websites.title }}</a></p>
+      <InventoryCard class="print:hidden" v-if="!demo || inventory.length" :entries="inventory" @saved="unsaved = false" @load="loadInventory" />
+      <p class="px-2 text-on-surface-variant print:hidden">{{ $t.install.bookmarks }} <a class="link" href="../websites/">{{ $t.websites.title }}</a></p>
     </div>
   </main>
-  <SiteFooter />
+  <SiteFooter class="print:hidden" />
 </template>
