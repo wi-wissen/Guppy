@@ -20,7 +20,7 @@ on:
       # Before a merge: the tests the change concerns and those that were red lately.
       tests:
         description: >-
-          Or only these several times, the others once: rules, lessons, setups (all three: emulator), pupil, blocks, exam, tap, arrange, teacher, finding, school_apps, notices, websites, web_kiosk.
+          Or only these several times, the others once: rules, lessons, setups (all three: emulator), pupil, blocks, exam, tap, arrange, teacher, finding, school_apps, notices, websites, web_kiosk, archives.
           Name what the change concerns and what was red lately
         type: string
         default: ""
@@ -557,8 +557,8 @@ jobs:
           retention-days: 14
 
   # What the blocks do to other apps and to a USB stick, what is left of a pupil after a reset, that an exam with one
-  # app has no way to files, and what the taps of a teacher do. Each needs a fresh emulator. blocks.py, exam.py, notices.py
-  # and tap.py build stand-ins of apps with the Android SDK of the runner.
+  # app has no way to files, what the taps of a teacher do, and an app from a file. Each needs a fresh emulator. archives.py,
+  # blocks.py, exam.py, notices.py and tap.py build stand-ins of apps with the Android SDK of the runner.
   pupil:
     name: Pupil tablet, ${{ matrix.test }} (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
     needs: [parts, app]
@@ -569,7 +569,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ${{ fromJSON(needs.parts.outputs.apis) }}
-        test: [blocks, pupil, exam, notices, tap, arrange, web_kiosk]
+        test: [blocks, pupil, exam, notices, tap, arrange, web_kiosk, archives]
         try: ${{ fromJSON(needs.parts.outputs.try_pupil) }}
         exclude: ${{ fromJSON(needs.parts.outputs.pupil_leaves_out) }}
     env:
