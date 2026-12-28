@@ -15,7 +15,7 @@ import tempfile
 import threading
 import time
 
-from tablet import APP, Teacher, adb, boot_count, check, end, find, on_top, reconnect, reset_done, said, say, school_key, set_up, shell, shot, state, tap, until
+from tablet import APP, Teacher, adb, boot_count, browsers, check, end, find, on_top, reconnect, reset_done, said, say, school_key, set_up, shell, shot, state, tap, until
 
 LOCALSEND, CHROME = "org.localsend.localsend_app", "com.android.chrome"
 STARTED = f"{LOCALSEND}/android.app.Activity"
@@ -113,8 +113,8 @@ until(lambda: shell("getprop sys.boot_completed").strip() == "1", 180)
 installed = adb("install", "-r", stand_in())
 check("a stand-in for LocalSend", "Success" in installed, installed)
 has_chrome = "package:" in shell(f"pm path {CHROME}")
-browsers = shell("cmd package query-activities --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d https://example.org | grep /")
-note(f"Chrome: {'yes, ' + shell(f'dumpsys package {CHROME} | grep -m1 versionName').strip() if has_chrome else 'not on this image'}; browsers: {' '.join(browsers.split())}")
+BROWSERS = browsers()
+note(f"Chrome: {'yes, ' + shell(f'dumpsys package {CHROME} | grep -m1 versionName').strip() if has_chrome else 'not on this image'}")
 with open(key, encoding="utf-8") as f:
     private = f.read()
 web = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Web)
@@ -261,9 +261,9 @@ if has_chrome:
         block("webfilter", False)
         check("everything is open again", in_force(lambda: arrives(FREE, 4) and arrives(BLOCKED, 4)))
     shot("blocks-4-chrome")
-others = [name.split("/")[0] for name in browsers.split() if "/" in name and not name.startswith(CHROME)]
+others = sorted(BROWSERS - {CHROME})
 block("webfilter", True, settings=FILTER)
-for name in dict.fromkeys(others):
+for name in others:
     paused = "suspended=true" in shell(f"dumpsys package {name} | grep -m1 'suspended='")
     check(f"{name}, which knows no filter, pauses", paused, shell(f"dumpsys package {name} | grep 'suspended='"))
 block("webfilter", False)
@@ -290,7 +290,9 @@ rules = shell("dumpsys user | grep -A40 'Effective restrictions'")
 check("the rules can be read", "no_factory_reset" in rules, rules)
 check("no rule for USB is left", "no_physical_media" not in rules and "no_usb_file_transfer" not in rules, rules)
 check("no VPN is left", "tun0" not in shell("ip -o link show"), shell("ip -o link show"))
-check("no browser pauses", all("suspended=true" not in shell(f"dumpsys package {name} | grep -m1 'suspended='") for name in others))
+# Chrome as well, and the line has to be there: an empty answer is no proof.
+told = {name: shell(f"dumpsys package {name} | grep -m1 'suspended='").strip() for name in sorted(BROWSERS)}
+check("no browser pauses", told and all("suspended=false" in line for line in told.values()), told)
 if has_chrome:
     check("and Chrome opens everything", arrives(BLOCKED, 60), said())
 crash = shell("logcat -d -b crash -v brief")

@@ -500,7 +500,13 @@ if HELP:
     services = shell("settings get secure enabled_accessibility_services").strip()
     shell("settings delete secure enabled_accessibility_services")
     check("switched off, the teacher is no longer offered remote control", until(lambda: "control" not in control.state.get("features", ["control"])), control.state)
-    check("and nobody can watch unnoticed", control.becomes("picture", "none") and until(lambda: not inside("recording")), control.state)
+    # Watching goes on, and Guppy itself shows the note then.
+    own_note = lambda: any(APP in it and ("APPLICATION_OVERLAY" in it or "ty=2038" in it) for it in shell("dumpsys window windows").split("Window #"))
+    check("and nobody can watch unnoticed", until(own_note, 15), control.state)
+    before = control.pictures
+    shell("input keyevent HOME; am start -n " + APP + "/.E2eFieldActivity")
+    check("the overview goes on without the service", until(lambda: control.pictures > before, 30) and control.state.get("picture") == "ok", control.state)
+    shell("input keyevent HOME")
     shell(f"settings put secure enabled_accessibility_services {services}; settings put secure accessibility_enabled 1")
     check("switched on again, it is back", until(lambda: "control" in control.state.get("features", [])), control.state)
     sys.exit(0)
@@ -693,8 +699,8 @@ check("and goes away", until(lambda: not inside("locked_page"), 30), control.sta
 
 control.send(cmd="kiosk", packages=[TEST_APP], minutes=5)
 check("kiosk", control.becomes("kiosk", [TEST_APP]) and until(lambda: inside("lock_task") == 1), control.state)
-shell(f"monkey -p {TEST_APP} -c android.intent.category.LAUNCHER 1")
-check("its app is open", until(lambda: on_top(TEST_APP)))
+# Nobody else opens it here: Chrome closes when it is started twice within a moment, and the start screen is left.
+check("its only app opens by itself", until(lambda: on_top(TEST_APP)))
 quiet = recording(False)
 again = recording(True) and control.becomes("picture", "ok")
 time.sleep(2)
