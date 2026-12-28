@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The pictures of apps on the home page: a tablet with the standard list, each app with content that is made here.
+
+    GUPPY_APK       the test build
+    GUPPY_OUT       directory for the pictures (default: e2e-out): app-<name>.webp and app-<name>-dark.webp, 1280x800
+
+For a fresh tablet emulator (Android 13 or later, for the language of an app) with internet. Needs Pillow. It is no test,
+it only says when a picture could not be taken. Look at the pictures before they go to docs/screenshots/app.
+"""
+import http.server
+import io
+import math
+import os
+import pathlib
+import random
+import re
+import tempfile
+import threading
+import time
+
+from PIL import Image, ImageDraw, ImageFilter
+
+from tablet import OUT, adb, check, end, find, on_top, reset_done, said, set_up, shell, state, until
+
+BRAVE, GALLERY, LOCALSEND = "com.brave.browser", "org.fossify.gallery", "org.localsend.localsend_app"
+OTHERS = ["documents", "notes", "camera", "calculator", "clock", "calendar", "music"]
+SITE = "www.teichprojekt.example"  # names that end in .example belong to nobody
+ALBUM = "Teichprojekt"
+
+
+# --- Drawings, so that nobody's photos are needed
+
+def blend(one, two, share):
+    return tuple(round(a + (b - a) * share) for a, b in zip(one, two))
+
+
+def canvas(top, bottom, width=1600, height=1200):
+    picture = Image.new("RGB", (width, height))
+    draw = ImageDraw.Draw(picture)
+    for y in range(height):
+        draw.line((0, y, width, y), fill=blend(top, bottom, y / height))
+    return picture, draw
+
+
+def fish(draw, x, y, size, colour, right):
+    way = 1 if right else -1
+    dark = blend(colour, (20, 30, 50), 0.25)
+    draw.polygon([(x - way * size * 0.8, y), (x - way * size * 1.5, y - size * 0.5), (x - way * size * 1.3, y), (x - way * size * 1.5, y + size * 0.5)], fill=dark)
+    draw.polygon([(x - way * size * 0.3, y - size * 0.35), (x + way * size * 0.1, y - size * 0.8), (x + way * size * 0.4, y - size * 0.3)], fill=dark)
+    draw.ellipse((x - size, y - size * 0.5, x + size, y + size * 0.5), fill=colour)
+    eye = x + way * size * 0.65
+    draw.ellipse((eye - size * 0.1, y - size * 0.2, eye + size * 0.1, y), fill="white")
+    draw.ellipse((eye - size * 0.05, y - size * 0.15, eye + size * 0.05, y - size * 0.05), fill=(20, 30, 50))
+
+
+def water(luck):
+    picture, draw = canvas((120, 205, 220), (15, 70, 110))
+    for _ in range(9):
+        x = luck.randrange(1600)
+        for step in range(60):
+            sway = math.sin(step / 7 + x) * 25
+            y = 1200 - step * luck.choice((6, 7, 8))
+            draw.ellipse((x + sway - 14, y - 14, x + sway + 14, y + 14), fill=(30, 120 + step, 90))
+    for _ in range(luck.randrange(3, 7)):
+        colour = luck.choice([(245, 130, 31), (255, 176, 0), (230, 80, 60), (240, 240, 235)])
+        fish(draw, luck.randrange(200, 1400), luck.randrange(200, 950), luck.randrange(70, 190), colour, luck.random() < 0.5)
+    for _ in range(25):
+        x, y, r = luck.randrange(1600), luck.randrange(1100), luck.randrange(5, 18)
+        draw.ellipse((x - r, y - r, x + r, y + r), outline=(220, 245, 250), width=3)
+    return picture
+
+
+def hills(luck):
+    evening = luck.random() < 0.5
+    picture, draw = canvas((250, 170, 110) if evening else (130, 190, 240), (255, 225, 170) if evening else (225, 240, 250))
+    x = luck.randrange(300, 1300)
+    draw.ellipse((x - 90, 220, x + 90, 400), fill=(255, 240, 190))
+    for layer in range(4):
+        colour = blend((120, 160, 150), (30, 90, 60), layer / 3)
+        phase, wide = luck.random() * 6, luck.randrange(180, 330)
+        draw.polygon([(0, 1200), *((px, 560 + layer * 120 + math.sin(px / wide + phase) * 70) for px in range(0, 1601, 10)), (1600, 1200)], fill=colour)
+    draw.ellipse((350, 960, 1250, 1130), fill=blend((130, 190, 240), (250, 170, 110), 0.3 if evening else 0))
+    return picture
+
+
+def lily(luck):
+    picture, draw = canvas((40, 110, 120), (20, 70, 90))
+    for _ in range(9):
+        x, y, r = luck.randrange(1600), luck.randrange(1200), luck.randrange(110, 230)
+        notch = luck.randrange(360)
+        draw.pieslice((x - r, y - r * 0.6, x + r, y + r * 0.6), notch, notch + 325, fill=(60, luck.randrange(130, 170), 80))
+    x, y = luck.randrange(600, 1000), luck.randrange(500, 700)
+    colour = luck.choice([(250, 200, 220), (255, 250, 240), (250, 225, 140)])
+    for ring, long in ((12, 260), (9, 180)):
+        for at in range(ring):
+            turn = at / ring * math.tau + long
+            tip = (x + math.cos(turn) * long, y + math.sin(turn) * long * 0.75)
+            side = [(x + math.cos(turn + way) * long * 0.6, y + math.sin(turn + way) * long * 0.45) for way in (-0.28, 0.28)]
+            draw.polygon([(x, y), side[0], tip, side[1]], fill=blend(colour, (200, 120, 160), 0.25 if long == 260 else 0))
+    draw.ellipse((x - 50, y - 40, x + 50, y + 40), fill=(255, 190, 40))
+    return picture
+
+
+def drawings():
+    luck = random.Random(7)
+    return [kind(luck).filter(ImageFilter.GaussianBlur(1)) for kind in (water, lily, hills, water, hills, lily, water, hills, water, lily, hills, water)]
+
+
+# --- A website of the school, for a browser that asks for everything by way of this program
+
+PAGE = """<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Unser Teich – Projekt der 6b</title><style>
+:root{color-scheme:light dark;--a:#1b2b4b;--b:#f2f4f8;--c:#fff}
+@media(prefers-color-scheme:dark){:root{--a:#e8ecf4;--b:#141a26;--c:#202939}}
+*{box-sizing:border-box}body{margin:0;font:18px/1.5 system-ui,sans-serif;color:var(--a);background:var(--b)}
+header{height:280px;background:url(/0.jpg) center/cover;display:flex;align-items:end}
+h1{margin:0;padding:24px 48px;width:100%;color:#fff;font-size:44px;line-height:1.1;background:linear-gradient(transparent,#0b1e33cc)}
+h1 small{display:block;font-size:19px;font-weight:400;margin-top:8px}
+main{padding:28px 48px;display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+article{background:var(--c);border-radius:18px;overflow:hidden}article img{width:100%;height:150px;object-fit:cover;display:block}
+h2{font-size:22px;margin:0 0 6px}div{padding:16px 20px 20px}p{margin:0}</style>
+<header><h1>Unser Teich<small>Ein Projekt der Klasse 6b</small></h1></header><main>
+<article><img src="/3.jpg"><div><h2>Wer lebt im Teich?</h2><p>Karpfen, Rotfeder und Moderlieschen: So erkennst du sie an Flossen und Maul.</p></div></article>
+<article><img src="/1.jpg"><div><h2>Pflanzen am Ufer</h2><p>Die Seerose hält das Wasser kühl. Miss selbst nach: im Schatten und in der Sonne.</p></div></article>
+<article><img src="/2.jpg"><div><h2>Das Teichtagebuch</h2><p>Jede Woche ein Bild von derselben Stelle. Was hat sich seit dem Herbst verändert?</p></div></article></main></html>"""
+
+
+class Web(http.server.BaseHTTPRequestHandler):
+    pictures, asked = [], []
+
+    def do_GET(self):
+        path = self.path.removeprefix(f"http://{SITE}")
+        found = re.fullmatch(r"/(\d+)\.jpg", path)
+        if path == "/":
+            Web.asked.append(path)
+            self.answer("text/html; charset=utf-8", PAGE.encode())
+        elif found and int(found[1]) < len(Web.pictures):
+            data = io.BytesIO()
+            Web.pictures[int(found[1])].resize((1200, 900)).save(data, "JPEG", quality=88)
+            self.answer("image/jpeg", data.getvalue())
+        else:
+            self.send_error(404)
+
+    def do_CONNECT(self):
+        self.send_error(502)
+
+    def answer(self, kind, data):
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *_):
+        pass
+
+
+def take(name):
+    picture = Image.open(io.BytesIO(adb("exec-out", "screencap", "-p", raw=True))).convert("RGB")
+    if picture.width < picture.height:
+        check(f"{name} is wide", False, picture.size)
+    picture.resize((1280, 800), Image.LANCZOS).save(f"{OUT}/{name}.webp", quality=85, method=6)
+    print(f"note  {name}: {said()}", flush=True)
+
+
+def german(package):
+    shell(f"cmd locale set-app-locales {package} --user 0 --locales de-DE")
+
+
+def start(package):
+    shell(f"am force-stop {package}; monkey -p {package} -c android.intent.category.LAUNCHER 1")
+    check(f"{package} opens", until(lambda: on_top(package), 40), shell("dumpsys activity activities | grep -m1 ResumedActivity"))
+    time.sleep(6)
+
+
+def brave(name):
+    shell(f"pm clear {BRAVE}")  # one tab only
+    german(BRAVE)
+    before = len(Web.asked)
+    shell(f"am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -p {BRAVE} -d 'http://{SITE}/'")
+    for _ in range(6):  # it greets everybody whose data are empty
+        if until(lambda: len(Web.asked) > before, 12):
+            break
+        text = shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null; cat /sdcard/ui.xml")
+        button = re.search(r'resource-id="[^"]*:id/onboarding_(?:later|continue|start_browsing)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', text)
+        if button:
+            left, top, right, bottom = map(int, button.groups())
+            shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+        else:
+            print("note  no greeting:", said(), flush=True)
+    check("the page is there", len(Web.asked) > before, said())
+    time.sleep(8)
+    take(name)
+
+
+def fossify(name):
+    start(GALLERY)
+    album = until(lambda: find(ALBUM), 20) and find(ALBUM)
+    if check("the album is there", album, said()):
+        shell(f"input tap {album.x} {album.y}")
+    time.sleep(5)
+    take(name)
+
+
+def localsend(name):
+    start(LOCALSEND)
+    check("LocalSend is in the network", until(lambda: any(word.startswith("#") for word in said()), 30), said())
+    time.sleep(3)
+    take(name)
+
+
+set_up({"device.json": {"room": "Bio", "number": "07"}, "admin.json": {"password": "e2e-password"}, "android.json": {"remove": OTHERS}}, os.environ["GUPPY_APK"], standard=True)
+until(reset_done, 180)
+before = state().get("reset_time")
+wanted = {BRAVE, GALLERY, LOCALSEND}
+if not check("the apps are there", until(lambda: wanted <= {it.removeprefix("package:") for it in shell("pm list packages --user 0").split()}, 1200), shell("logcat -d -s Guppy:* | tail -20")):
+    end()
+until(lambda: state().get("reset_time") != before and reset_done(), 240)  # nobody has used the tablet, so it resets once more
+time.sleep(5)
+
+Web.pictures = drawings()
+web = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Web)
+threading.Thread(target=web.serve_forever, daemon=True).start()
+folder = pathlib.Path(tempfile.mkdtemp())
+shell(f"mkdir -p /sdcard/Pictures/{ALBUM}")
+for number, picture in enumerate(Web.pictures):
+    picture.save(folder / f"Teich-{number + 1:02}.jpg", quality=90)
+    adb("push", str(folder / f"Teich-{number + 1:02}.jpg"), f"/sdcard/Pictures/{ALBUM}/")
+shell("content call --uri content://media --method scan_volume --arg external_primary")
+shell(f"settings put global http_proxy 10.0.2.2:{web.server_port}")
+for package in wanted:
+    german(package)
+for ending, night in (("", "no"), ("-dark", "yes")):
+    shell(f"cmd uimode night {night}")
+    time.sleep(3)
+    localsend(f"app-localsend{ending}")
+    fossify(f"app-fossify{ending}")
+    brave(f"app-brave{ending}")
+end()
