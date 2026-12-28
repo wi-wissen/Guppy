@@ -103,10 +103,12 @@ ssh-keygen -q -t ed25519 -N '' -C goldfish-classroom -f "$KEYS/school"
 sealed=$(node -e '
 const c = require("node:crypto"), z = require("node:zlib");
 const salt = c.randomBytes(16), iv = c.randomBytes(12), key = c.pbkdf2Sync("ABCDE12345", salt, 600000, 32, "sha256");
-const files = { "android.json": JSON.stringify({ version: 1, apps: [] }), "admin.json": JSON.stringify({ version: 1, password: "e2e-password" }),
+const plain = (it) => it.toString("base64").replace(/=+$/, ""), salted = c.randomBytes(16);
+const admin = ["pbkdf2-sha256", 600000, plain(salted), plain(c.pbkdf2Sync("e2e-password", salted, 600000, 32, "sha256"))].join("$");
+const files = { "android.json": JSON.stringify({ version: 1, apps: [] }),
     "classroom.json": JSON.stringify({ version: 1, private_key: require("node:fs").readFileSync(process.argv[1], "utf8") }) };
 const cipher = c.createCipheriv("aes-256-gcm", key, iv).setAAD(Buffer.from("guppy-qr-1"));
-const text = z.deflateRawSync(JSON.stringify({ room: "qr", role: "pupil", files }));
+const text = z.deflateRawSync(JSON.stringify({ role: "pupil", admin, files }));
 const data = Buffer.concat([cipher.update(text), cipher.final(), cipher.getAuthTag()]);
 console.log(["1", ...[salt, iv, data].map((it) => it.toString("base64url"))].join("."));' "$KEYS/school")
 sh_ am broadcast -n $APP/.E2eQrReceiver --es sealed "$sealed" --ez knox true >/dev/null
@@ -114,8 +116,12 @@ if until_ 30 shows "Setup code"; then ok "asks for the setup code"; else bad "as
 sh_ input keyevent BACK; sleep 1
 if on_top PolicyComplianceActivity; then ok "the back key does not leave it"; else bad "the back key does not leave it" "$(top)"; fi
 type_into "Setup code" ABCDE-12345
-type_into "Number" 03
 shot qr-1-code
+sh_ input keyevent ENTER
+if until_ 40 shows "Room"; then ok "a code for the whole school asks for the room"; else bad "a code for the whole school asks for the room" "$(top)"; on_screen; shot qr-1-place; exit 1; fi
+type_into "Room" qr
+type_into "Number" 03
+shot qr-1-place
 sh_ input keyevent ENTER
 if until_ 40 shows "This tablet is called qr-03"; then ok "shows the name before it is taken"; else bad "shows the name before it is taken" "$(top)"; on_screen; shot qr-1-name; exit 1; fi
 has "takes no rights before that" "$(field missing_rights)" 'project_media.*manage_external_storage'

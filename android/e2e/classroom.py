@@ -699,8 +699,8 @@ check("and goes away", until(lambda: not inside("locked_page"), 30), control.sta
 
 control.send(cmd="kiosk", packages=[TEST_APP], minutes=5)
 check("kiosk", control.becomes("kiosk", [TEST_APP]) and until(lambda: inside("lock_task") == 1), control.state)
-shell(f"monkey -p {TEST_APP} -c android.intent.category.LAUNCHER 1")
-check("its app is open", until(lambda: on_top(TEST_APP)))
+# Nobody else opens it here: Chrome closes when it is started twice within a moment, and the start screen is left.
+check("its only app opens by itself", until(lambda: on_top(TEST_APP)))
 quiet = recording(False)
 again = recording(True) and control.becomes("picture", "ok")
 time.sleep(2)

@@ -5,7 +5,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,8 +14,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -51,7 +48,8 @@ import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
 
 class QrActions(
-    val enter: (code: String, number: String) -> Unit = { _, _ -> },
+    val enter: (code: String) -> Unit = {},
+    val place: (room: String, number: String) -> Unit = { _, _ -> },
     val confirm: () -> Unit = {},
     val change: () -> Unit = {},
     val openFilesPage: () -> Unit = {},
@@ -61,7 +59,17 @@ class QrActions(
 /** What is typed. Not saveable on purpose: the code opens the admin password, it must not land in the saved state. */
 class QrInput {
     var code by mutableStateOf("")
+    var room by mutableStateOf("")
     var number by mutableStateOf("")
+    private var filled: QrState.Place? = null
+
+    /** What the QR code says, or what was typed before. */
+    fun fill(place: QrState.Place) {
+        if (place === filled) return // the page was only built anew
+        filled = place
+        room = place.room
+        number = place.number
+    }
 }
 
 @Composable
@@ -79,12 +87,18 @@ fun QrSetupScreen(state: QrState, actions: QrActions, input: QrInput = remember 
             ) {
                 Image(painterResource(if (isSystemInDarkTheme()) R.drawable.mark_dark else R.drawable.mark), null, Modifier.size(96.dp))
                 when (state) {
-                    is QrState.Code -> CodePage(state, input.code, { input.code = it }, input.number, { input.number = it }) { actions.enter(input.code, input.number) }
+                    is QrState.Code -> CodePage(state, input.code, { input.code = it }) { actions.enter(input.code) }
+                    is QrState.Place -> {
+                        LaunchedEffect(state) { input.fill(state) }
+                        PlacePage(state, input) { actions.place(input.room, input.number) }
+                    }
+                    is QrState.Failed -> FailedPage(state)
+                    QrState.Reading -> CircularProgressIndicator()
                     is QrState.Name -> NamePage(state, actions)
                     is QrState.Files -> FilesPage(state, actions.openFilesPage)
                     QrState.Done -> Texts(stringResource(R.string.qr_title), stringResource(R.string.qr_ending))
                 }
-                if (state is QrState.Files || state is QrState.Code && !state.busy) {
+                if (state is QrState.Files || state is QrState.Place || state is QrState.Failed || state is QrState.Code && !state.busy) {
                     TextButton(actions.useUsb) { Text(stringResource(R.string.qr_use_usb)) }
                 }
             }
@@ -99,91 +113,87 @@ private fun Texts(title: String, text: String) {
 }
 
 @Composable
-private fun ColumnScope.CodePage(
-    state: QrState.Code,
-    code: String,
-    onCode: (String) -> Unit,
-    number: String,
-    onNumber: (String) -> Unit,
-    onNext: () -> Unit,
-) {
-    val ready = !state.busy && code.isNotBlank() && number.isNotBlank()
-    val next = { if (ready) onNext() }
-    val wrongCode = state.message == QrState.Message.WRONG_CODE
-    val wrongNumber = state.message == QrState.Message.WRONG_NUMBER
+private fun CodePage(state: QrState.Code, code: String, onCode: (String) -> Unit, onNext: () -> Unit) {
+    val ready = !state.busy && code.isNotBlank()
     Texts(stringResource(R.string.qr_title), stringResource(R.string.qr_code_text))
-    val codeField = @Composable { modifier: Modifier ->
-        OutlinedTextField(
-            code,
-            onCode,
-            modifier,
-            enabled = !state.busy,
-            label = { Text(stringResource(R.string.qr_code)) },
-            placeholder = { Text("ABCDE-12345") },
-            singleLine = true,
-            isError = wrongCode,
-            supportingText = if (wrongCode) ({ Text(stringResource(R.string.qr_wrong_code)) }) else null,
-            keyboardOptions = KeyboardOptions(KeyboardCapitalization.Characters, autoCorrectEnabled = false, KeyboardType.Ascii, ImeAction.Next),
-        )
-    }
-    val numberField = @Composable { modifier: Modifier ->
-        OutlinedTextField(
-            number,
-            onNumber,
-            modifier,
-            enabled = !state.busy,
-            label = { Text(stringResource(R.string.device_number)) },
-            placeholder = { Text("01") },
-            singleLine = true,
-            isError = wrongNumber,
-            supportingText = { Text(stringResource(if (wrongNumber) R.string.qr_wrong_number else R.string.qr_number_hint)) },
-            keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, KeyboardType.Ascii, ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { next() }),
-        )
-    }
-    BoxWithConstraints {
-        // One below the other, the keyboard of a tablet covers the second. Side by side needs room for large text.
-        if (maxWidth / LocalDensity.current.fontScale >= 360.dp) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                codeField(Modifier.weight(3f))
-                numberField(Modifier.weight(2f))
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                codeField(Modifier.fillMaxWidth())
-                numberField(Modifier.fillMaxWidth())
-            }
-        }
-    }
-    val message = when (state.message) {
-        QrState.Message.UNREADABLE -> R.string.qr_unreadable
-        QrState.Message.BAD_FILES -> R.string.qr_bad_files
-        else -> null
-    }
-    if (message != null) {
-        val german = LocalConfiguration.current.locales[0].language == "de"
-        val view = remember { BringIntoViewRequester() }
-        LaunchedEffect(state) { view.bringIntoView() } // it may stand below the keyboard
-        Column(
-            Modifier.fillMaxWidth().bringIntoViewRequester(view).semantics { liveRegion = LiveRegionMode.Assertive },
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(stringResource(message), color = MaterialTheme.colorScheme.error)
-            state.problems.forEach { Text(if (german) it.de else it.en, style = MaterialTheme.typography.bodyMedium) }
-        }
-    }
-    Button(next, enabled = ready) {
+    OutlinedTextField(
+        code,
+        onCode,
+        Modifier.fillMaxWidth(),
+        enabled = !state.busy,
+        label = { Text(stringResource(R.string.qr_code)) },
+        placeholder = { Text("ABCDE-12345") },
+        singleLine = true,
+        isError = state.wrong,
+        supportingText = if (state.wrong) ({ Text(stringResource(R.string.qr_wrong_code)) }) else null,
+        keyboardOptions = KeyboardOptions(KeyboardCapitalization.Characters, autoCorrectEnabled = false, KeyboardType.Ascii, ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { if (ready) onNext() }),
+    )
+    Button(onNext, enabled = ready) {
         if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.qr_next))
     }
 }
 
+/** The words of Goldfish's installer. */
+@Composable
+private fun PlacePage(state: QrState.Place, input: QrInput, onNext: () -> Unit) {
+    val ready = input.room.isNotBlank() && input.number.isNotBlank()
+    Texts(stringResource(R.string.qr_title), stringResource(R.string.qr_place_text))
+    val field = @Composable { modifier: Modifier, value: String, onValue: (String) -> Unit, label: Int, example: String, isLast: Boolean ->
+        OutlinedTextField(
+            value,
+            onValue,
+            modifier,
+            label = { Text(stringResource(label)) },
+            placeholder = { Text(example) },
+            singleLine = true,
+            isError = state.wrong,
+            keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, KeyboardType.Ascii, if (isLast) ImeAction.Done else ImeAction.Next),
+            keyboardActions = KeyboardActions(onDone = { if (ready) onNext() }),
+        )
+    }
+    val room = @Composable { modifier: Modifier -> field(modifier, input.room, { input.room = it }, R.string.device_room, "r204", false) }
+    val number = @Composable { modifier: Modifier -> field(modifier, input.number, { input.number = it }, R.string.device_number, "07", true) }
+    BoxWithConstraints {
+        // One below the other, the keyboard of a tablet covers the second. Side by side needs room for large text.
+        if (maxWidth / LocalDensity.current.fontScale >= 360.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                room(Modifier.weight(1f))
+                number(Modifier.weight(1f))
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                room(Modifier.fillMaxWidth())
+                number(Modifier.fillMaxWidth())
+            }
+        }
+    }
+    Text(
+        stringResource(if (state.wrong) R.string.qr_wrong_place else R.string.qr_number_hint),
+        Modifier.semantics { if (state.wrong) liveRegion = LiveRegionMode.Assertive },
+        color = if (state.wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.Center,
+    )
+    Button(onNext, enabled = ready) { Text(stringResource(R.string.qr_next)) }
+}
+
+@Composable
+private fun FailedPage(state: QrState.Failed) {
+    Texts(stringResource(R.string.qr_title), stringResource(if (state.problems.isEmpty()) R.string.qr_unreadable else R.string.qr_bad_files))
+    val german = LocalConfiguration.current.locales[0].language == "de"
+    state.problems.forEach { Text(if (german) it.de else it.en, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium) }
+}
+
 @Composable
 private fun NamePage(state: QrState.Name, actions: QrActions) {
-    Texts(stringResource(R.string.qr_name_title, state.name), stringResource(R.string.qr_name_text))
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(actions.change, enabled = !state.busy) { Text(stringResource(R.string.qr_name_change)) }
-        Button(actions.confirm, enabled = !state.busy) {
-            if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.qr_name_right))
+    Texts(stringResource(R.string.qr_name_title, state.name), stringResource(if (state.busy) R.string.qr_ending else R.string.qr_name_text))
+    if (state.busy) {
+        CircularProgressIndicator()
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TextButton(actions.change) { Text(stringResource(R.string.qr_name_change)) }
+            Button(actions.confirm) { Text(stringResource(R.string.qr_name_right)) }
         }
     }
 }

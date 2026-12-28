@@ -24,7 +24,7 @@ const withoutUsb = (page: Page) => page.addInitScript(() => delete (Navigator.pr
 
 test.describe("start page", () => {
   test("has both languages, and links that exist", async ({ page, request, baseURL }) => {
-    for (const path of ["", "de/", "install/", "de/install/", "qr/", "de/qr/", "start-screen/", "de/start-screen/", "websites/", "de/websites/"]) {
+    for (const path of ["", "de/", "install/", "de/install/", "start-screen/", "de/start-screen/", "websites/", "de/websites/"]) {
       const seen = watch(page);
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -52,7 +52,7 @@ test.describe("start page", () => {
 
   test("does not scroll sideways on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
-    for (const path of ["de/", "de/install/?demo&delay=5", "de/install/", "de/qr/", "de/start-screen/"]) {
+    for (const path of ["de/", "de/install/?demo&delay=5", "de/install/", "de/install/?qr", "de/start-screen/"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
@@ -252,13 +252,24 @@ test.describe("forms", () => {
     expect(await saved(page)).toEqual(files);
   });
 
-  test("give a school without a key none", async ({ page }) => {
+  test("ask about settings without a key for the classroom", async ({ page }) => {
     await page.goto("install/");
-    await expect(topic(page, "classroom")).toHaveAttribute("data-state", "standard");
+    const question = page.getByTestId("key-question");
+    const missing = page.getByTestId("missing");
     await page.getByTestId("files").setInputFiles(ADMIN);
-    await expect(topic(page, "classroom")).toHaveAttribute("data-state", "changed");
-    await expect(page.getByText("so the classroom is off")).toBeVisible();
-    await expect(page.getByTestId("missing")).not.toContainText("saved settings");
+    await expect(question).toContainText("These settings lack the key for the classroom.");
+    await expect(missing).toContainText("the answer about the classroom");
+    await page.getByTestId("key-new").click();
+    await expect(question).toHaveCount(0);
+    await expect(topic(page, "classroom")).toHaveAttribute("data-state", "standard");
+    await expect(missing).toContainText("saved settings");
+    expect(await saved(page)).toHaveProperty(["classroom.json", "private_key"]);
+    await page.reload();
+    await page.getByTestId("files").setInputFiles(ADMIN);
+    await page.getByTestId("key-none").click();
+    await expect(topic(page, "classroom")).toContainText("Off: tablets cannot be seen");
+    await expect(missing).not.toContainText("saved settings");
+    expect(await saved(page)).toEqual({ "admin.json": { version: 1, password: "example-secret" } });
   });
 
   test("write the files, and take them back", async ({ page }) => {
@@ -336,43 +347,103 @@ test.describe("forms", () => {
 test.describe("QR code", () => {
   const release = { version: "1.0.0", file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) };
   const NETWORK = file("network.json", { version: 1, wifi: { ssid: "School", password: "example-wifi" } });
+  const releases = (page: Page, channel = "stable") =>
+    page.route("**/apk/releases.json", (route) => route.fulfill({ json: { [channel]: release, signer: "ab".repeat(32) } }));
 
-  test("needs a release", async ({ page }) => {
-    await page.goto("qr/");
-    await expect(page.getByTestId("no-release")).toBeVisible();
+  test("needs an app and the saved settings, no tablet", async ({ page }) => {
+    await page.goto("install/");
+    await page.getByTestId("way-qr").check({ force: true });
+    await expect(page.getByTestId("connect")).toBeHidden();
     await expect(page.getByTestId("make")).toBeDisabled();
+    await expect(page.getByTestId("missing")).toHaveText("Still missing: the admin password, twice the same, the app, the saved settings");
+    // A number belongs to a room.
+    await page.getByLabel("Number", { exact: true }).fill("7");
+    await expect(page.getByTestId("missing")).toContainText("room and number");
+    await page.getByLabel("Number", { exact: true }).fill("");
+    await page.getByLabel("Admin password").fill("example-secret");
+    await page.getByLabel("Repeat the password").fill("example-secret");
+    await Promise.all([page.waitForEvent("download"), page.getByTestId("save-now").click()]);
+    await expect(page.getByTestId("missing")).toHaveText("Still missing: the app");
   });
 
-  test("is made of the files, and gone after a change", async ({ page, baseURL }) => {
-    await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { stable: release, signer: "ab".repeat(32) } }));
+  test("for one tablet after the other: open, never on paper, away after a while", async ({ page, baseURL }) => {
+    await releases(page);
     const seen = watch(page);
-    await page.goto("qr/");
-    await page.getByTestId("files").setInputFiles([ADMIN, NETWORK, file("device.json", { version: 1, room: "R7", number: "1", role: "teacher" })]);
-    await expect(page.getByLabel("Room", { exact: true })).toHaveValue("r7");
-    await expect(page.getByRole("radio", { name: /Teacher tablet/ })).toBeChecked();
+    await page.clock.install();
+    await page.goto("install/?qr");
+    await page.getByTestId("files").setInputFiles([ADMIN, NETWORK, file("device.json", { version: 1, room: "R7", number: "09", role: "teacher" })]);
+    await page.getByTestId("key-none").click();
+    await expect(page.getByTestId("qr-for")).toHaveText("For one tablet");
+    await expect(page.locator("ol").filter({ hasText: "Scan the QR code" })).toContainText("“Guppy: remote control”");
     await page.getByTestId("make").click();
-    await expect(page.getByTestId("qr")).toBeVisible();
-    await expect(page.getByTestId("code")).toHaveText(/^[0-9A-Z]{5}-[0-9A-Z]{5}$/);
-    await expect(page.getByText("“School” can be read")).toBeVisible();
-    // What is printed holds the QR code, but not the setup code that opens it.
+    await expect(page.getByTestId("qr-name")).toHaveText("r7-09");
+    await expect(page.getByTestId("next-code")).toBeFocused();
+    await expect(page.getByTestId("open-warning")).toContainText("like a password");
+    await expect(page.getByTestId("print")).toHaveCount(0);
+    await expect(page.getByTestId("toggle-code")).toHaveCount(0);
     await page.emulateMedia({ media: "print" });
-    await expect(page.getByTestId("qr")).toBeVisible();
-    await expect(page.getByTestId("code")).toBeHidden();
+    await expect(page.getByTestId("qr")).toBeHidden();
     await page.emulateMedia({ media: "screen" });
+    const picture = () => page.getByTestId("qr").locator("path").getAttribute("d");
+    const first = await picture();
+    // Enter goes on. (The picture for the printer took the focus away.)
+    await page.getByTestId("next-code").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("qr-name")).toHaveText("r7-10");
+    await expect(page.getByLabel("Number", { exact: true })).toHaveValue("10");
+    expect(await picture()).not.toBe(first);
+    await expect(page.getByTestId("next-code")).toBeFocused();
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await expect(page.getByTestId("qr")).toHaveCount(0);
+    await page.getByTestId("show-again").click();
+    await expect(page.getByTestId("qr")).toBeVisible();
+    await page.clock.runFor(3 * 60_000 + 100);
+    await expect(page.getByTestId("qr")).toHaveCount(0);
     expect(await page.content()).not.toContain("example-secret");
     expect(seen.console).toEqual([]);
     expect(seen.requests.filter((it) => !it.startsWith(baseURL!))).toEqual([]);
-    await page.getByLabel("Room", { exact: true }).fill("r8");
-    await expect(page.getByTestId("qr")).toHaveCount(0);
   });
 
-  test("says when the configuration is too large, or names a picture", async ({ page }) => {
-    await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { testing: release, signer: "ab".repeat(32) } }));
-    await page.goto("qr/");
-    await page.getByLabel("Room", { exact: true }).fill("r7");
-    await page.getByTestId("files").setInputFiles([ADMIN, file("desktop.json", { version: 1, wallpaper: "a.png" })]);
-    await expect(page.getByTestId("file-desktop.json")).toContainText("too large for a QR code");
+  test("for the whole school: with a setup code that never stands beside it", async ({ page }) => {
+    await releases(page);
+    await page.goto("install/?qr");
+    await page.getByTestId("files").setInputFiles([ADMIN, NETWORK]);
+    await page.getByTestId("key-none").click();
+    await expect(page.getByTestId("qr-for")).toHaveText("For the whole school");
+    await expect(page.getByTestId("protect").getByRole("checkbox")).toBeChecked();
+    await page.getByTestId("make").click();
+    await expect(page.getByTestId("qr")).toBeVisible();
+    await expect(page.getByTestId("code")).toHaveCount(0);
+    await expect(page.getByText("“School” can be read")).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await expect(page.getByTestId("qr")).toBeVisible();
+    await page.emulateMedia({ media: "print" });
+    await expect(page.getByTestId("qr")).toBeVisible();
+    await expect(page.getByLabel("Room", { exact: true })).toBeHidden();
+    await page.emulateMedia({ media: "screen" });
+    await page.getByTestId("toggle-code").click();
+    await expect(page.getByTestId("code")).toHaveText(/^[0-9A-Z]{5}-[0-9A-Z]{5}$/);
+    await expect(page.getByTestId("qr")).toHaveCount(0);
+    await page.getByLabel("Room", { exact: true }).fill("r8");
+    await expect(page.getByTestId("make")).toBeVisible();
+    // Open only if somebody wants it, and with a long password.
+    await page.getByTestId("protect").getByRole("checkbox").uncheck();
+    await expect(page.getByTestId("weak")).toHaveCount(0);
+    await page.getByLabel("Admin password").fill("short");
+    await page.getByLabel("Repeat the password").fill("short");
+    await expect(page.getByTestId("weak")).toContainText("at least 12 characters");
     await expect(page.getByTestId("make")).toBeDisabled();
+  });
+
+  test("leaves the wallpaper out, and says when the settings are too large", async ({ page }) => {
+    await releases(page, "preview");
+    await page.goto("install/?qr");
+    await page.getByTestId("files").setInputFiles([ADMIN, file("desktop.json", { version: 1, wallpaper: "a.png" }),
+      { name: "a.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) }]);
+    await page.getByTestId("key-none").click();
+    await page.getByTestId("make").click();
+    await expect(page.getByText("Your wallpaper is too large for a QR code.")).toBeVisible();
+    await expect(page.getByText("only until this website is published anew")).toBeVisible();
     const bookmarks = Array.from({ length: 80 }, () => ({ title: crypto.randomUUID(), url: `https://example.org/${crypto.randomUUID()}` }));
     await page.getByTestId("files").setInputFiles(file("desktop.json", { version: 1, bookmarks }));
     await page.getByTestId("make").click();

@@ -31,7 +31,7 @@
     <string name="sign_out_text">The tablet is emptied afterwards. What is only on the tablet will be gone, also in the apps.</string>
     <string name="look_lasts_guest">Lasts until the next reset of the tablet.</string>
     <string name="qr_title">Set up tablet</string>
-    <string name="qr_code_text">Enter the setup code and the number of this tablet. The code is on the page that shows the QR code.</string>
+    <string name="qr_place_text">What is this tablet called? Room and number, as on the label.</string>
     <string name="qr_name_title">This tablet is called %1$s</string>
     <string name="settings_reset">Delete everything on this tablet</string>
     <string name="settings_about">About this tablet</string>

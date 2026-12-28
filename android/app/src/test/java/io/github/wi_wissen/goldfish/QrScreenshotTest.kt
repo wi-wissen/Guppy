@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -49,15 +50,26 @@ class QrScreenshotTest {
 
     @Test
     fun codeIsSentAsTyped() {
-        val sent = mutableListOf<Pair<String, String>>()
-        compose.setContent { GuppyTheme { QrSetupScreen(QrState.Code(), QrActions(enter = { code, number -> sent += code to number })) } }
+        val sent = mutableListOf<String>()
+        compose.setContent { GuppyTheme { QrSetupScreen(QrState.Code(), QrActions(enter = { sent += it })) } }
         compose.onNodeWithText("Weiter").assertIsNotEnabled()
         compose.onNodeWithText("Einrichtungscode").performTextInput("ABCDE-12345")
-        compose.onNodeWithText("Nummer").performTextInput("07")
         compose.onNodeWithText("Weiter").assertIsEnabled()
         save("qr-code")
         compose.onNodeWithText("Weiter").performClick()
-        assertEquals(listOf("ABCDE-12345" to "07"), sent)
+        assertEquals(listOf("ABCDE-12345"), sent)
+    }
+
+    @Test
+    fun roomOfTheCodeCanBeChanged() {
+        val sent = mutableListOf<Pair<String, String>>()
+        compose.setContent { GuppyTheme { QrSetupScreen(QrState.Place("r204"), QrActions(place = { room, number -> sent += room to number })) } }
+        compose.onNodeWithText("Weiter").assertIsNotEnabled()
+        compose.onNodeWithText("r204").performTextReplacement("r205")
+        compose.onNodeWithText("Nummer").performTextInput("07")
+        save("qr-place")
+        compose.onNodeWithText("Weiter").performClick()
+        assertEquals(listOf("r205" to "07"), sent)
     }
 
     /** The keyboard takes the lower part of the page: the field in use stays visible, and "Next" leads to the number. */
@@ -66,36 +78,40 @@ class QrScreenshotTest {
         compose.setContent {
             GuppyTheme {
                 CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
-                    Box(height?.let { Modifier.height(it.dp) } ?: Modifier.fillMaxHeight()) { QrSetupScreen(QrState.Code(), QrActions()) }
+                    Box(height?.let { Modifier.height(it.dp) } ?: Modifier.fillMaxHeight()) { QrSetupScreen(QrState.Place(), QrActions()) }
                 }
             }
         }
-        compose.onNodeWithText("Einrichtungscode").performClick()
+        compose.onNodeWithText("Raum").performClick()
         height = left
-        compose.onNodeWithText("Einrichtungscode").assertIsFocused().assertIsDisplayed().performTextInput("ABCDE-12345")
-        compose.onNodeWithText("ABCDE-12345").performImeAction()
+        compose.onNodeWithText("Raum").assertIsFocused().assertIsDisplayed().performTextInput("r204")
+        compose.onNodeWithText("r204").performImeAction()
         compose.onNodeWithText("Nummer").assertIsFocused().assertIsDisplayed()
         save(name)
     }
 
-    @Test fun keyboardInLandscape() = keyboardCovers(400, 1f, "qr-code-keyboard")
+    @Test fun keyboardInLandscape() = keyboardCovers(400, 1f, "qr-place-keyboard")
 
-    @Test fun keyboardWithLargeText() = keyboardCovers(360, 2f, "qr-code-keyboard-large-text")
+    @Test fun keyboardWithLargeText() = keyboardCovers(360, 2f, "qr-place-keyboard-large-text")
 
     @Test
     @Config(qualifiers = "de-w600dp-h960dp-port-mdpi")
-    fun keyboardInPortraitWithLargeText() = keyboardCovers(420, 2f, "qr-code-keyboard-portrait")
+    fun keyboardInPortraitWithLargeText() = keyboardCovers(420, 2f, "qr-place-keyboard-portrait")
 
     @Test
     @Config(qualifiers = "de-w1280dp-h800dp-land-night-mdpi")
-    fun wrongCode() = shot("qr-code-wrong-dark", QrState.Code(message = QrState.Message.WRONG_CODE))
+    fun wrongCode() = shot("qr-code-wrong-dark", QrState.Code(wrong = true))
 
     @Test
     @Config(qualifiers = "de-w600dp-h960dp-port-mdpi")
     fun badFiles() = shot(
         "qr-problems-portrait",
-        QrState.Code(message = QrState.Message.BAD_FILES, problems = listOf(QrProblem("", "network.json: ein WPA-WLAN-Passwort hat 8 bis 63 Zeichen."))),
+        QrState.Failed(listOf(QrProblem("", "network.json: ein WPA-WLAN-Passwort hat 8 bis 63 Zeichen."))),
     )
+
+    @Test fun wrongPlace() = shot("qr-place-wrong", QrState.Place("r 204", "07", wrong = true))
+
+    @Test fun nameAsksNothing() = shot("qr-name-busy", QrState.Name("r204-03", busy = true))
 
     @Test fun name() = shot("qr-name", QrState.Name("r204-03"))
 
