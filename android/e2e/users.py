@@ -172,7 +172,6 @@ show("in front", front())
 show("Guppy there", facts(user))
 
 say("A restart")
-boot = boot_count()
 adb("reboot")
 time.sleep(20)
 adb("wait-for-device")
