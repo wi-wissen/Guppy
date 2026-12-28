@@ -30,7 +30,8 @@ export interface Layout {
   grid: Entry[];
   /** The entries that begin a new page. See [pagesOf]. */
   breaks: string[];
-  allApps: boolean;
+  /** The school has no start screen of its own: dock and pages show the one that Guppy brings, and are not written. */
+  preset: boolean;
   sets: AppSet[];
   kiosk: Kiosk;
   /** The apps of the list whose notifications pupils see and hear. */
@@ -45,7 +46,7 @@ export interface Target {
 }
 
 
-export const emptyLayout = (): Layout => ({ dock: [], grid: [], breaks: [], allApps: true, sets: [], kiosk: { enabled: false, items: [] }, notifying: [] });
+export const emptyLayout = (): Layout => ({ dock: [], grid: [], breaks: [], preset: true, sets: [], kiosk: { enabled: false, items: [] }, notifying: [] });
 
 export const isFolder = (entry: Entry): entry is Folder => typeof entry !== "string";
 export const isAddress = (item: string): boolean => item.includes("://");
@@ -83,7 +84,7 @@ interface Open {
 const open = (layout: Layout): Open => ({
   dock: [...layout.dock], pages: pagesOf(layout).map((page) => page.map((it) => (isFolder(it) ? copyFolder(it) : it))),
 });
-const close = (layout: Layout, { dock, pages }: Open): Layout => ({ ...layout, dock, ...fromPages(pages) });
+const close = (layout: Layout, { dock, pages }: Open): Layout => ({ ...layout, preset: false, dock, ...fromPages(pages) });
 
 const itemsOf = (layout: Layout): string[] =>
   [...layout.dock, ...layout.grid.flatMap((it) => (isFolder(it) ? it.items : [it]))];
@@ -291,7 +292,7 @@ export function readLayout(android: Uint8Array | null): Layout | null {
     dock: texts(home.get("dock")),
     ...fromPages(pages.map((page) => page.map((it) =>
       it instanceof Map ? { folder: strip(String(it.get("folder"))), items: texts(it.get("items")) } : String(it)))),
-    allApps: home.get("all_apps") !== false,
+    preset: !data.has("home"),
     sets: listIn(data.get("app_sets")).map((it) => ({ name: strip(String(mapOf(it).get("name"))), items: texts(mapOf(it).get("items")) })),
     kiosk: { enabled: kiosk.get("enabled") === true, items: [...texts(kiosk.get("packages")), ...texts(kiosk.get("web_apps"))] },
     notifying: ownApps(data).map(mapOf).filter((it) => it.get("notifications") === true).map((it) => String(it.get("package"))),
@@ -309,6 +310,27 @@ const standardApps = (data: ReadonlyMap<string, Json>): string[] => {
   const removed = texts(data.get("remove"));
   return data.has("apps") ? [] : Object.entries(STANDARD_APPS).filter(([id]) => !removed.includes(id)).map(([, name]) => name);
 };
+
+/** The browsers whose names this page knows. The tablet asks Android. */
+const BROWSERS = ["com.brave.browser", "com.android.chrome", "org.mozilla.fennec_fdroid", "org.mozilla.firefox", "org.mozilla.focus", "com.duckduckgo.mobile.android",
+  "com.microsoft.emmx", "com.vivaldi.browser", "org.cromite.cromite"];
+
+/**
+ * The start screen that Guppy brings, as StartPreset.kt makes it on the tablet: a few basic apps, without gaps. [apps] are those
+ * that Guppy installs, the school's in front. Where one is missing, a tablet may show Android's own instead, which this page cannot know.
+ */
+export function presetOf(apps: readonly string[]): Pick<Layout, "dock" | "grid" | "breaks"> {
+  const { camera, gallery, clock, calendar, calculator, notes } = STANDARD_APPS;
+  const there = (names: (string | undefined)[]) => names.filter((it) => it !== undefined && apps.includes(it)) as string[];
+  return { dock: there([apps.find((it) => BROWSERS.includes(it)), camera, gallery]), grid: there([clock, calendar, calculator, notes]), breaks: [] };
+}
+
+/** [layout], and if the school has none of its own, with the one that Guppy brings. Every step that moves something makes it the school's. */
+export function withPreset(layout: Layout, android: Uint8Array | null): Layout {
+  if (!layout.preset) return layout;
+  const data = read("android.json", android) ?? new Map<string, Json>();
+  return { ...layout, ...presetOf([...listedApps(android), ...standardApps(data)]) };
+}
 
 /** The apps with an entry in the file: only they have settings of their own. */
 export const listedApps = (android: Uint8Array | null): string[] =>
@@ -389,7 +411,6 @@ export function writeLayout(android: Uint8Array | null, layout: Layout): Uint8Ar
   const home = {
     ...(layout.dock.length ? { dock: layout.dock } : {}),
     ...(layout.grid.length ? { pages: pagesOf(layout) } : {}),
-    ...(layout.allApps ? {} : { all_apps: false }),
   };
   const before = readLayout(android)!.kiosk;
   const { enabled, items } = layout.kiosk;
@@ -404,18 +425,18 @@ export function writeLayout(android: Uint8Array | null, layout: Layout): Uint8Ar
   }) } : {});
   const result = {
     version: 1, ...rest, ...kiosk, ...marked("apps"), ...marked("add"),
-    ...(Object.keys(home).length ? { home } : {}),
+    ...(layout.preset ? {} : { home }),
     ...(layout.sets.length ? { app_sets: layout.sets } : {}),
   };
   return new TextEncoder().encode(`${JSON.stringify(result, null, 2)}\n`);
 }
 
 export const hasLayout = (layout: Layout): boolean =>
-  layout.dock.length + layout.grid.length + layout.sets.length > 0 || !layout.allApps;
+  !layout.preset || layout.sets.length > 0;
 
 /** What the configuration rules say about an app or address that a person typed. */
 export function itemProblems(item: string): Problem[] {
-  return checkFile("android.json", writeLayout(null, { ...emptyLayout(), grid: [item] }));
+  return checkFile("android.json", writeLayout(null, { ...emptyLayout(), preset: false, grid: [item] }));
 }
 
 /** For a QR code that would get too dense. */

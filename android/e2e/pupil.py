@@ -15,8 +15,8 @@ import tempfile
 import threading
 import time
 
-from tablet import (APP, OUT, Picture, Teacher, adb, boot_count, build_app, check, close, end, find, hook, on_top, reconnect, reset_done, say, school_key,
-                    set_up, shell, shot, state, until)
+from tablet import (APP, OUT, Picture, Teacher, adb, boot_count, build_app, check, close, end, find, hook, on_top, reconnect, reset_done, said, say,
+                    school_key, sees, set_up, shell, shot, state, tap, until)
 
 CHROME = "com.android.chrome"
 SECRET = "geheime-seite"
@@ -242,6 +242,27 @@ say("Signs")
 teacher = connect()
 if not check("the teacher is connected", teacher.state):
     end()
+
+def raises_from_card(sign):
+    """On the start screen, whether somebody watches or not."""
+    tap("Raise a sign")
+    tap(sign)
+
+
+shell("input keyevent HOME")
+check("the card offers a sign, although nobody watches", sees("Raise a sign") and teacher.state.get("picture") in (None, "", "none"), (said(), teacher.state))
+shot("pupil-1-card")
+raises_from_card("Question")
+check("raised from the card: the teacher sees it", teacher.becomes("sign", "question"), teacher.state)
+check("the card shows it", sees("Take back: Question"), said())
+shot("pupil-1-card-raised")
+tap("Take back: Question")
+check("a touch takes it back", teacher.becomes("sign", ""), teacher.state)
+raises_from_card("Done")
+check("another one", teacher.becomes("sign", "done"), teacher.state)
+teacher.send(cmd="clear-sign")
+check("the teacher takes it away", teacher.becomes("sign", ""), teacher.state)
+check("and the card offers it again", sees("Raise a sign"), said())
 # Five seconds after an app was emptied, Android 11 ends the process its helpers come from. If Chrome starts one in that
 # moment, Android stumbles (ProcessList.createAppZygoteForProcessIfNeeded, NullPointerException) and closes Chrome.
 time.sleep(max(0, 8 - (time.monotonic() - emptied)))

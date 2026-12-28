@@ -188,6 +188,12 @@
     <string name="view_ended">Recording was stopped, starts again</string>
     <string name="control_active">Remote control active</string>
     <string name="sign_menu">Raise a sign</string>
+    <string name="sign_no_teacher">No teacher is connected at the moment.</string>
+    <string name="sign_examples">Question, done, break …</string>
+    <string name="sign_raised">Touch to take it back</string>
+    <string name="sign_nobody">No teacher is connected</string>
+    <string name="start_classroom_text">All devices of the class</string>
+    <string name="sign_take_back">Take back: %1$s</string>
     <string name="block_internet">Internet blocked</string>
     <string name="block_webfilter">Web filter on</string>
     <string name="block_drives">Network drives locked</string>
