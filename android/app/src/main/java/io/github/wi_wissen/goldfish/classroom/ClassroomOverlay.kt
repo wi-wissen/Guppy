@@ -88,6 +88,13 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
     private val tablet = Screen(context, isMonitor = false)
     private val monitors = mutableMapOf<Int, Screen>()
 
+    /**
+     * Android did not take a window on the tablet, so perhaps the note is missing. It does so when the service was switched
+     * off a moment ago and the app has not been told yet. Soon another overlay follows, see [Overlays].
+     */
+    @Volatile
+    private var refused = false
+
     private data class Wanted(val note: Boolean, val window: Boolean, val cover: Boolean, val card: Boolean) {
         val any get() = note || window || cover || card
     }
@@ -102,11 +109,11 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
         }
         scope.launch {
             combine(note, window, cover, graph.notices.card.map { it != null }, ::Wanted).distinctUntilChanged().collectLatest { wanted ->
-                tablet.show(wanted)
                 do {
+                    refused = !tablet.show(wanted)
                     followMonitors(wanted)
                     delay(LOOK_MS)
-                } while (wanted.any)
+                } while (wanted.any || refused)
             }
         }
     }
@@ -159,7 +166,7 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
     }
 
     /** Can whoever sits in front of the tablet read in this picture of it that somebody watches? */
-    fun showsNoteIn(frame: Frame): Boolean = service != null || drawn.value?.isIn(frame) == true
+    fun showsNoteIn(frame: Frame): Boolean = if (service != null) !refused else drawn.value?.isIn(frame) == true
 
     fun close() {
         scope.cancel()
@@ -177,7 +184,7 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
         private val cover = Window { Cover() }
         private val card = Window { Card() }
 
-        /** False: Android does not take windows for this display. */
+        /** False: Android does not take windows for this display now. What is there already stays, so it may be asked again. */
         fun show(wanted: Wanted): Boolean = try {
             if (isMonitor) {
                 // The newest window lies above the others, and nothing may hide the note.
@@ -190,7 +197,6 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
             true
         } catch (e: RuntimeException) {
             Log.w("Guppy", "no window on this display: ${e.javaClass.simpleName}")
-            if (!isMonitor && service != null) throw e
             false
         }
 
