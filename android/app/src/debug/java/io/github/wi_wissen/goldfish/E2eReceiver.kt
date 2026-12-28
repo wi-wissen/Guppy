@@ -180,7 +180,9 @@ class E2eReceiver : BroadcastReceiver() {
                 if (Build.VERSION.SDK_INT >= 31) "%08x".format(graph.context.getColor(android.R.color.system_accent1_500)) else "-"
             "install" -> {
                 val apk = File(intent.getStringExtra("file")!!)
-                graph.packages.install(apk, graph.packages.inspect(apk) ?: return "not an APK")
+                val facts = graph.packages.inspect(apk) ?: return "not an APK"
+                // Not waited for: Android 16 hands the answer over only after this broadcast, and ends the app meanwhile.
+                graph.scope.launch { graph.packages.install(apk, facts) }
             }
             "remove" -> {
                 graph.removeManagement()
