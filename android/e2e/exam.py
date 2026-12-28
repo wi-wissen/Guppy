@@ -237,9 +237,6 @@ camera = re.search(r"^([\w.]+)/", shell("cmd package resolve-activity --brief -a
 if check("this Android has a camera app", camera):
     kiosk(EXAM, camera.group(1))
     ask("photo")
-    print("LOG camera", camera.group(0), shell("cmd package query-activities --brief -a android.media.action.IMAGE_CAPTURE"), said(), flush=True)
-    time.sleep(6)
-    print("LOG", front(), shell("logcat -d -v time | grep -E 'Guppy|START u0|LockTask|am_kill|Exam  ' | tail -30"), flush=True)
     check("the app can take a picture", until(lambda: camera.group(1) in front(), 15), front())
     time.sleep(5)
     check("and the camera stays", camera.group(1) in front(), front())

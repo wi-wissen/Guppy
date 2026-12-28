@@ -66,6 +66,7 @@ jobs:
         include:
           - { test: exam.py, api: 30, try: 1 }
           - { test: exam.py, api: 30, try: 2 }
+          - { test: exam.py, api: 36, try: 1 }
     env:
       GUPPY_API: ${{ matrix.api }}
       TURN: ${{ matrix.try }}
@@ -100,7 +101,7 @@ jobs:
           ram-size: 4096M
           disk-size: 8G
           force-avd-creation: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back ${{ matrix.test == 'exam.py' && 'emulated' || 'none' }}
           disable-animations: true
           script: ./android/e2e/${{ matrix.test }}
       - name: Pictures into the log
