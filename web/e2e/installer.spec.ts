@@ -432,7 +432,7 @@ test.describe("forms", () => {
   });
 
   test("bring a large app only where the school ticks it", async ({ page }) => {
-    await page.goto("install/");
+    await page.goto("install/?apk");
     await open(page, "apps");
     const honeydew = page.getByTestId("standard-music-studio");
     await expect(honeydew).toContainText("800 MB");
