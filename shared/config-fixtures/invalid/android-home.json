@@ -21,7 +21,6 @@
       { "folder": "Zwei\nZeilen", "items": ["org.example.b"] },
       ["org.example.f"]
     ]],
-    "all_apps": "no",
     "rows": 2
   }
 }

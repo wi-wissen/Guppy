@@ -26,7 +26,7 @@ from tablet import APP, adb, check, end, find, hook, nodes, on_top, reset_done, 
 
 BRAVE, MUSIC = "com.brave.browser", "org.fossify.musicplayer"
 SOURCE = pathlib.Path(__file__).resolve().parents[1] / "app/src/main/java/io/github/wi_wissen/goldfish/apps/StandardApps.kt"
-# Name of the app: what came with the tablet for the same and is hidden.
+# Name of the app: what came with the tablet for the same. It stays beside ours.
 STANDARD = {
     BRAVE: (),
     "org.localsend.localsend_app": (),
@@ -39,6 +39,9 @@ STANDARD = {
     "org.fossify.math": ("com.google.android.calculator", "com.android.calculator2"),
     "org.fossify.notes": ("com.google.android.keep",),
 }
+
+# Where nobody has arranged anything (apps/StartPreset.kt). The others are in "All apps".
+START = {BRAVE} | {f"org.fossify.{name}" for name in ("camera", "gallery", "clock", "calendar", "math", "notes")}
 
 
 class Web(http.server.BaseHTTPRequestHandler):
@@ -79,6 +82,24 @@ def finger(x, y):
         time.sleep(0.1)
 
 
+def in_list(name):
+    """Where "All apps" has it."""
+    shell("input keyevent HOME")
+    time.sleep(2)
+    entry = find("All apps")
+    if not entry:
+        return []
+    shell(f"input tap {entry.x} {entry.y}")
+    time.sleep(2)
+    for _ in range(6):
+        found = [it for it in nodes() if name in it.words and height // 8 < it.y < height - height // 12]
+        if found:
+            return found
+        shell(f"input swipe {width // 2} {height * 3 // 4} {width // 2} {height // 3} 400")
+        time.sleep(1.5)
+    return []
+
+
 def icons(name):
     """Where the start screen has this name: the dock, then page after page. The camera of the maker is called the same."""
     shell("input keyevent HOME")
@@ -91,10 +112,11 @@ def icons(name):
     return []
 
 
-def opens(package, name):
+def opens(package, name, where=None):
     """By a touch on its icon."""
-    for number in range(len(icons(name))):
-        target = icons(name)[number:number + 1]
+    where = where or icons
+    for number in range(len(where(name))):
+        target = where(name)[number:number + 1]
         if target:
             shell(f"input tap {target[0].x} {target[0].y}")
             if until(lambda: on_top(package), 30):
@@ -121,6 +143,7 @@ check("the first reset is done", until(reset_done, 180), state())
 width, height = map(int, re.search(r"cur=(\d+)x(\d+)", shell("dumpsys window displays")).groups())
 before = state().get("reset_time")
 begun = time.monotonic()
+came = there()
 complete = until(lambda: updates().get("running") is False and set(STANDARD) <= there(), 1500)
 now = updates()
 check("the tablet has loaded every app of the standard list", complete, (sorted(set(STANDARD) - there()), now, shell("logcat -d -s Guppy:* | tail -30")))
@@ -129,8 +152,8 @@ check("and no other", set(now.get("results", {})) - {APP} == set(STANDARD), now)
 check("each of them without a fault", set(now.get("results", {}).values()) <= {"UPDATED", "CURRENT"}, now)
 twins = {twin for those in STANDARD.values() for twin in those}
 check("nobody has used the tablet, so it resets once more by itself", until(lambda: state().get("reset_time") != before and reset_done(), 240), state())
-check("the apps of the tablet for the same are hidden with it", not twins & there(), sorted(twins & there()))
-check("and Chrome too", "com.android.chrome" not in there())
+check("the apps of the tablet for the same stay beside ours", twins & came == twins & there(), sorted(twins & (came ^ there())))
+check("only Chrome is hidden, for Brave", "com.android.chrome" not in there())
 
 say("The start screen")
 shell("input keyevent HOME")
@@ -138,8 +161,9 @@ time.sleep(3)
 shot("standard-start")
 for package in sorted(set(STANDARD) & there()):
     name = hook("label", f"--es package {package}")
-    if check(f"{name} ({package}) stands on the start screen", icons(name), said()):
-        check("  and opens from there", opens(package, name), (shell("dumpsys activity activities | grep -m1 ResumedActivity"), said()))
+    where, said_so = (icons, "stands on the start screen") if package in START else (in_list, 'is in "All apps"')
+    if check(f"{name} ({package}) {said_so}", where(name), said()):
+        check("  and opens from there", opens(package, name, where), (shell("dumpsys activity activities | grep -m1 ResumedActivity"), said()))
         time.sleep(3)
         shot(f"standard-{package.rsplit('.', 1)[-1]}")
 
@@ -159,7 +183,7 @@ if check("Android knows the song", row[-1]):
     # A fault of the player, on Android 11 and 16: it plays a file only if it was opened itself since the file came
     # (docs/DEVICE-TEST.md, line K).
     shell(f"am force-stop {MUSIC}")
-    check("the player opens", opens(MUSIC, "Music Player"), said())
+    check("the player opens", opens(MUSIC, "Music Player", in_list), said())
     time.sleep(10)
     shell("input keyevent HOME")
     shell("am start -a android.intent.action.VIEW -t vnd.android.document/root -d content://com.android.externalstorage.documents/root/primary")

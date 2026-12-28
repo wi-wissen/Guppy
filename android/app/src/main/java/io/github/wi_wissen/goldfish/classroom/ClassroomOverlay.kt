@@ -371,7 +371,7 @@ class ClassroomOverlay(private val context: Context, private val graph: AppGraph
         private val NOTHING = MutableStateFlow<ShownPicture?>(null)
 
         /** Whoever can be seen must know it: also in a large view without an overview, and until the recording has ended. */
-        fun showsNote(pupil: PupilState?, recording: Boolean): Boolean = recording || pupil?.viewed == true || pupil?.sign != null
+        fun showsNote(pupil: PupilState?, recording: Boolean): Boolean = recording || pupil?.viewed == true
     }
 
     private class Owner : LifecycleOwner, SavedStateRegistryOwner {

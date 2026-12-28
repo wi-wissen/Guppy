@@ -1,0 +1,175 @@
+{
+  "format": 1,
+  "cases": [
+    {
+      "name": "the standard list",
+      "apps": [
+        "com.brave.browser",
+        "org.fossify.documents",
+        "org.fossify.notes",
+        "org.fossify.camera",
+        "org.fossify.gallery",
+        "org.fossify.math",
+        "org.fossify.clock",
+        "org.fossify.calendar",
+        "org.akanework.gramophone",
+        "org.localsend.localsend_app"
+      ],
+      "browsers": [
+        "com.brave.browser"
+      ],
+      "home": {
+        "dock": [
+          "com.brave.browser",
+          "org.fossify.camera",
+          "org.fossify.gallery"
+        ],
+        "pages": [
+          [
+            "org.fossify.clock",
+            "org.fossify.calendar",
+            "org.fossify.math",
+            "org.fossify.notes"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "what the school adds is in all apps only",
+      "apps": [
+        "org.geogebra.android",
+        "com.brave.browser",
+        "org.fossify.documents",
+        "org.fossify.notes",
+        "org.fossify.camera",
+        "org.fossify.gallery",
+        "org.fossify.math",
+        "org.fossify.clock",
+        "org.fossify.calendar",
+        "org.akanework.gramophone",
+        "org.localsend.localsend_app"
+      ],
+      "browsers": [
+        "com.brave.browser"
+      ],
+      "home": {
+        "dock": [
+          "com.brave.browser",
+          "org.fossify.camera",
+          "org.fossify.gallery"
+        ],
+        "pages": [
+          [
+            "org.fossify.clock",
+            "org.fossify.calendar",
+            "org.fossify.math",
+            "org.fossify.notes"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "a browser of the school stands in front of the other",
+      "apps": [
+        "org.mozilla.fennec_fdroid",
+        "com.brave.browser",
+        "org.fossify.documents",
+        "org.fossify.notes",
+        "org.fossify.camera",
+        "org.fossify.gallery",
+        "org.fossify.math",
+        "org.fossify.clock",
+        "org.fossify.calendar",
+        "org.akanework.gramophone",
+        "org.localsend.localsend_app"
+      ],
+      "browsers": [
+        "com.brave.browser",
+        "org.mozilla.fennec_fdroid"
+      ],
+      "home": {
+        "dock": [
+          "org.mozilla.fennec_fdroid",
+          "org.fossify.camera",
+          "org.fossify.gallery"
+        ],
+        "pages": [
+          [
+            "org.fossify.clock",
+            "org.fossify.calendar",
+            "org.fossify.math",
+            "org.fossify.notes"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "what the school takes out leaves no gap",
+      "apps": [
+        "org.fossify.documents",
+        "org.fossify.notes",
+        "org.fossify.camera",
+        "org.fossify.math",
+        "org.fossify.clock",
+        "org.akanework.gramophone",
+        "org.localsend.localsend_app"
+      ],
+      "browsers": [],
+      "home": {
+        "dock": [
+          "org.fossify.camera"
+        ],
+        "pages": [
+          [
+            "org.fossify.clock",
+            "org.fossify.math",
+            "org.fossify.notes"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "a list of the school's own without any of it",
+      "apps": [
+        "org.geogebra.android",
+        "org.krita"
+      ],
+      "browsers": [],
+      "home": {
+        "dock": [],
+        "pages": []
+      }
+    },
+    {
+      "name": "in their place what Android brings itself",
+      "apps": [
+        "org.krita",
+        "com.android.camera2",
+        "com.android.chrome",
+        "com.google.android.apps.photos",
+        "com.google.android.calculator",
+        "com.google.android.calendar",
+        "com.google.android.deskclock",
+        "com.google.android.keep"
+      ],
+      "browsers": [
+        "com.android.chrome"
+      ],
+      "home": {
+        "dock": [
+          "com.android.chrome",
+          "com.android.camera2",
+          "com.google.android.apps.photos"
+        ],
+        "pages": [
+          [
+            "com.google.android.deskclock",
+            "com.google.android.calendar",
+            "com.google.android.calculator",
+            "com.google.android.keep"
+          ]
+        ]
+      }
+    }
+  ]
+}
