@@ -126,7 +126,7 @@ class ServerConfig(val pairingKey: String, val server: String?)   // server: "r1
 data class AndroidConfig(apps: List<AndroidApp> = emptyList(), kiosk: Kiosk = Kiosk(false, emptyList()),
                          factoryResetAccounts: List<String> = emptyList(),
                          webApps: List<WebApp> = emptyList(),
-                         home: HomeLayout? = null, appSets: List<AppSet> = emptyList())
+                         home: HomeLayout? = null, themedIcons: Boolean = false, appSets: List<AppSet> = emptyList())
 data class AndroidApp(val packageName: String, val source: AppSource, val signer: String?,
                       val settings: Map<String, Any> = emptyMap(),   // Boolean, Int, String or List<String>
                       val notifications: Boolean = false)
@@ -175,6 +175,7 @@ Every key except `version` is optional. Unknown keys are refused, as in the othe
 | `web_apps[].name` | name on the start screen; without it the title of the bookmark, or the name of the server |
 | `web_apps[].hosts` | further websites that open in its window, such as `login.example.org`, each with its subdomains; no `*` |
 | `web_apps[].open` | `"window"` or `"browser"`. Without the key: a window on tablets for pupils, the browser on teacher tablets |
+| `themed_icons` | `true`: app icons as drawings in the colour of the theme; `false` (default): as the apps have them. A person may choose otherwise, until the reset or on their own drive |
 | `home.dock` | at most 4 items. "Klassenraum" and "Meine Dateien" stand in front of them by themselves |
 | `home.pages` | the pages of the start screen: at most 20 lists of items and folders, none empty, at most 200 entries together. In the order of the screen, without gaps; what does not fit on a screen goes on in a page of its own right after it |
 | `home.pages[][].folder`, `.items` | name of the folder, and 1 to 200 items; no folder in a folder |

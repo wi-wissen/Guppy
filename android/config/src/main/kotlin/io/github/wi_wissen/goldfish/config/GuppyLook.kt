@@ -21,8 +21,8 @@ public data class GuppyLook(
     val wallpaper: String? = null,
     /** Wins over the accent colour in `.goldfish.json`. */
     val color: LookColor? = null,
-    /** App icons as drawings in the colour of the theme, not as the apps have them. */
-    val themedIcons: Boolean = false,
+    /** App icons as drawings in the colour of the theme, not as the apps have them. Null: as the school has it. */
+    val themedIcons: Boolean? = null,
 ) {
     public fun toBytes(): ByteArray {
         val fields = listOfNotNull(
@@ -33,7 +33,7 @@ public data class GuppyLook(
                 LookColor.Picture -> "\"color\": \"$FROM_PICTURE\""
                 is LookColor.Seed -> "\"color\": \"#%06x\"".format(color.rgb and 0xffffff)
             },
-            "\"themed_icons\": true".takeIf { themedIcons },
+            themedIcons?.let { "\"themed_icons\": $it" },
         )
         return fields.joinToString(",\n", "{\n", "\n}\n") { " $it" }.toByteArray()
     }
@@ -63,7 +63,7 @@ public data class GuppyLook(
                     COLOR.matches(color) -> LookColor.Seed(color.drop(1).toInt(16))
                     else -> null
                 },
-                themedIcons = (root.entries["themed_icons"] as? Node.Bool)?.value == true,
+                themedIcons = (root.entries["themed_icons"] as? Node.Bool)?.value,
             )
         }
     }
