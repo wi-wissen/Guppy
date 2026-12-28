@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
@@ -57,18 +58,19 @@ object IconShape : Shape {
 @Composable
 fun AppIconView(tile: StartTile, themed: Boolean, modifier: Modifier) = TilePicture(tile, themed, modifier.testTag(ICON))
 
+/** [plain]: the ground of a single-colour one. */
 @Composable
-internal fun TilePicture(tile: StartTile, themed: Boolean, shaped: Modifier) {
+internal fun TilePicture(tile: StartTile, themed: Boolean, shaped: Modifier, plain: Color = MaterialTheme.colorScheme.iconGround) {
     val mark = tile.mark
     when {
         tile.inside.isNotEmpty() -> FolderPicture(tile.inside, themed, shaped)
         tile.symbol != null -> {
-            val ground = if (themed) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary
+            val ground = if (themed) plain else MaterialTheme.colorScheme.primary
             BoxWithConstraints(shaped.background(ground, IconShape), contentAlignment = Alignment.Center) {
                 Icon(painterResource(tile.symbol), null, Modifier.size(maxWidth / 2), tint = if (themed) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimary)
             }
         }
-        themed && mark != null -> Box(shaped.background(MaterialTheme.colorScheme.primaryContainer, IconShape)) {
+        themed && mark != null -> Box(shaped.background(plain, IconShape)) {
             Image(mark, null, Modifier.fillMaxSize(), colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimaryContainer))
         }
         tile.icon != null -> Image(tile.icon, null, shaped)

@@ -6,10 +6,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,9 +44,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.classroom.Sign
@@ -67,87 +71,173 @@ internal fun StartState.act(actions: StartActions) = when (account) {
 }
 
 /**
- * Who is here, on which tablet, with the way in and out, and "Melden", for a teacher "Klassenraum". Date, clock and battery
- * are in Android's own bar. Where there is nothing to do, only the name of the tablet is left.
+ * Who is here, on which tablet, with the way in and out, and "Melden", for a teacher "Klassenraum". On a narrow window both
+ * parts share one card, on a wide one each is a widget of its own. Date, clock and battery are in Android's own bar. Where
+ * there is nothing to do, only the name of the tablet is left.
  */
 @Composable
 internal fun StartCard(state: StartState, actions: StartActions, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    if (state.account == null && state.raise == null && !state.classroom) {
-        Surface(modifier, color = colors.surface.copy(alpha = 0.8f), shape = CircleShape) {
+    when {
+        state.account == null && !state.hasAction -> Surface(modifier, color = colors.surface.copy(alpha = 0.8f), shape = CircleShape) {
             Text(state.deviceName, Modifier.padding(horizontal = 14.dp, vertical = 6.dp), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
         }
-        return
+        isPhone() -> OneCard(state, actions, modifier)
+        else -> Row(modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(16.dp)) {
+            AccountWidget(state, actions, Modifier.weight(1f).fillMaxHeight())
+            if (state.hasAction) ActionWidget(state, actions, Modifier.weight(1f).fillMaxHeight())
+        }
     }
-    val phone = isPhone()
-    // Large text needs a second line there.
-    val stacked = phone && LocalDensity.current.fontScale > 1.15f
-    Surface(modifier.fillMaxWidth(), color = colors.surface, shape = RoundedCornerShape(28.dp), shadowElevation = 1.dp) {
-        if (stacked) {
+}
+
+private val StartState.hasAction get() = raise != null || classroom
+
+@Composable
+private fun StartState.who(): String = user ?: stringResource(if (teacher) R.string.start_teacher else R.string.start_guest)
+
+// --- Narrow: both in one card
+
+/** Longer names of signs would leave no room for the person: there the picture stands for them. */
+private const val SHORT = 10
+
+@Composable
+private fun OneCard(state: StartState, actions: StartActions, modifier: Modifier) =
+    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(28.dp), shadowElevation = 1.dp) {
+        // Large text needs a second line.
+        if (LocalDensity.current.fontScale > 1.15f) {
             Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
                 WhoAndWhere(state)
-                Row(Modifier.fillMaxWidth(), Arrangement.End, Alignment.CenterVertically) { CardButtons(state, actions, 4.dp, short = false) }
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp, Alignment.End), Alignment.CenterVertically) { CardButtons(state, actions, short = false) }
             }
         } else {
-            Row(Modifier.heightIn(min = 56.dp).padding(start = if (phone) 20.dp else 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (!phone) PersonMark(state.user, 40.dp)
-                WhoAndWhere(state, Modifier.weight(1f).padding(start = if (phone) 0.dp else 12.dp, end = 4.dp))
-                CardButtons(state, actions, if (phone) 4.dp else 8.dp, short = phone)
+            Row(Modifier.heightIn(min = 56.dp).padding(start = 20.dp, end = 8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+                WhoAndWhere(state, Modifier.weight(1f))
+                CardButtons(state, actions, short = true)
+            }
+        }
+    }
+
+@Composable
+private fun CardButtons(state: StartState, actions: StartActions, short: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    if (state.account != null) CardButton({ state.act(actions) }) { AccountPill(state) }
+    if (state.classroom) CardButton(actions.classroom) { Pill(stringResource(R.string.classroom), R.drawable.ic_tablet, colors.primary, colors.onPrimary) }
+    else state.raise?.let { raise ->
+        Raise(raise, actions.raise) { modifier, touch ->
+            CardButton(touch, modifier) {
+                val sign = raise.raised
+                if (sign != null) Pill(sign.label().takeIf { !short || it.length <= SHORT }, sign.icon(), Brand.Amber, Brand.DeepNavy, closes = true)
+                else Pill(stringResource(R.string.sign_menu), Sign.QUESTION.icon(), raise.ground(), raise.ink())
+            }
+        }
+    }
+}
+
+/** As high as a finger needs it, what is seen of it a little lower. */
+@Composable
+private fun CardButton(onClick: () -> Unit, modifier: Modifier = Modifier, pill: @Composable () -> Unit) =
+    Box(modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) { pill() }
+
+// --- Wide: a widget each, which can be touched everywhere
+
+@Composable
+private fun AccountWidget(state: StartState, actions: StartActions, modifier: Modifier) {
+    val content: @Composable RowScope.() -> Unit = {
+        PersonMark(state.user)
+        WhoAndWhere(state, Modifier.weight(1f))
+        if (state.account != null) AccountPill(state)
+    }
+    val colors = MaterialTheme.colorScheme
+    Widget(if (state.account == null) null else ({ state.act(actions) }), colors.surface, colors.onSurface, modifier, content)
+}
+
+@Composable
+private fun ActionWidget(state: StartState, actions: StartActions, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val raise = state.raise
+    if (state.classroom) {
+        Widget(actions.classroom, colors.primary, colors.onPrimary, modifier) { Told(R.drawable.ic_tablet, stringResource(R.string.classroom), stringResource(R.string.start_classroom_text)) }
+    } else if (raise != null) {
+        Box(modifier) {
+            Raise(raise, actions.raise) { spoken, touch ->
+                val sign = raise.raised
+                Widget(touch, if (sign != null) Brand.Amber else if (raise.connected) MaterialTheme.colorScheme.iconGround else raise.ground(), if (sign != null) Brand.DeepNavy else raise.ink(), spoken.fillMaxSize()) {
+                    if (sign != null) {
+                        Told(sign.icon(), sign.label(), stringResource(R.string.sign_raised))
+                        Icon(Icons.Filled.Close, null, Modifier.padding(end = 4.dp).size(24.dp))
+                    } else {
+                        Told(Sign.QUESTION.icon(), stringResource(R.string.sign_menu), stringResource(if (raise.connected) R.string.sign_examples else R.string.sign_nobody))
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-internal fun StartState.who(): String = user ?: stringResource(if (teacher) R.string.start_teacher else R.string.start_guest)
+private fun Widget(onClick: (() -> Unit)?, ground: Color, ink: Color, modifier: Modifier, content: @Composable RowScope.() -> Unit) {
+    val row = @Composable {
+        Row(Modifier.heightIn(min = 80.dp).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically, content)
+    }
+    val shape = RoundedCornerShape(28.dp)
+    if (onClick == null) Surface(modifier, shape, ground, ink, shadowElevation = 1.dp, content = row)
+    else Surface(onClick, modifier.semantics { role = Role.Button }, shape = shape, color = ground, contentColor = ink, shadowElevation = 1.dp, content = row)
+}
 
-/** Longer names of signs would leave no room for the person on a phone: there the picture stands for them. */
-private const val SHORT = 10
+@Composable
+private fun RowScope.Told(icon: Int, title: String, text: String) {
+    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(painterResource(icon), null, Modifier.size(28.dp)) }
+    Column(Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun PersonMark(user: String?) =
+    Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+        val color = MaterialTheme.colorScheme.onSecondaryContainer
+        if (user.isNullOrBlank()) Icon(painterResource(R.drawable.ic_person), null, Modifier.size(26.dp), tint = color)
+        else Text(user.first().uppercase(), color = color, style = MaterialTheme.typography.titleLarge)
+    }
+
+// --- The parts of both
 
 /** A long name is shortened, the buttons never. */
 @Composable
 private fun WhoAndWhere(state: StartState, modifier: Modifier = Modifier) = Column(modifier) {
-    Text(state.who(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Text(state.deviceName, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val type = MaterialTheme.typography
+    val phone = isPhone()
+    Text(state.who(), style = if (phone) type.titleSmall else type.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(state.deviceName, color = MaterialTheme.colorScheme.onSurfaceVariant, style = if (phone) type.labelSmall else type.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
-internal fun PersonMark(user: String?, size: Dp) =
-    Box(Modifier.size(size).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-        val color = MaterialTheme.colorScheme.onSecondaryContainer
-        if (user.isNullOrBlank()) Icon(painterResource(R.drawable.ic_person), null, Modifier.size(size * 0.55f), tint = color)
-        else Text(user.first().uppercase(), color = color, style = MaterialTheme.typography.titleMedium)
-    }
-
-@Composable
-private fun CardButtons(state: StartState, actions: StartActions, gap: Dp, short: Boolean) {
+private fun AccountPill(state: StartState) {
     val colors = MaterialTheme.colorScheme
-    when (state.account) {
-        Account.SIGN_IN -> CardButton(stringResource(R.string.files_sign_in), null, colors.primary, colors.onPrimary) { state.act(actions) }
-        Account.SIGN_OUT -> CardButton(stringResource(R.string.files_sign_out), null, Color.Transparent, colors.primary) { state.act(actions) }
-        null -> Unit
-    }
-    if (state.account != null) Spacer(Modifier.size(gap))
-    if (state.classroom) CardButton(stringResource(R.string.classroom), R.drawable.ic_tablet, colors.primary, colors.onPrimary, onClick = actions.classroom)
-    else state.raise?.let { Raise(it, short, actions.raise) }
+    if (state.account == Account.SIGN_IN) Pill(stringResource(R.string.files_sign_in), null, colors.primary, colors.onPrimary)
+    else Pill(stringResource(R.string.files_sign_out), null, Color.Transparent, colors.primary)
 }
+
+@Composable
+private fun RaiseState.ground() = if (connected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+
+@Composable
+private fun RaiseState.ink() = if (connected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
 
 /** "Melden": the choices, or what is raised, which a touch takes back. Grey without a teacher, but always in its place. */
 @Composable
-private fun Raise(state: RaiseState, short: Boolean, raise: (Sign?) -> Unit) {
-    val colors = MaterialTheme.colorScheme
+private fun Raise(state: RaiseState, raise: (Sign?) -> Unit, face: @Composable (modifier: Modifier, touch: () -> Unit) -> Unit) {
     val context = LocalContext.current
     var open by remember(state.connected) { mutableStateOf(false) }
+    val raised = state.raised
+    val back = raised?.let { stringResource(R.string.sign_take_back, it.label()) }
     Box {
-        val raised = state.raised
-        when {
-            raised != null -> {
-                val back = stringResource(R.string.sign_take_back, raised.label())
-                CardButton(raised.label().takeIf { !short || it.length <= SHORT }, raised.icon(), Brand.Amber, Brand.DeepNavy, Modifier.semantics { contentDescription = back }, closes = true) { raise(null) }
-            }
-            state.connected -> CardButton(stringResource(R.string.sign_menu), Sign.QUESTION.icon(), colors.secondaryContainer, colors.onSecondaryContainer) { open = true }
-            else -> CardButton(stringResource(R.string.sign_menu), Sign.QUESTION.icon(), colors.surfaceContainerHigh, colors.onSurfaceVariant) {
-                Toast.makeText(context, R.string.sign_no_teacher, Toast.LENGTH_SHORT).show()
+        face(if (back == null) Modifier else Modifier.semantics { contentDescription = back }) {
+            when {
+                raised != null -> raise(null)
+                state.connected -> open = true
+                else -> Toast.makeText(context, R.string.sign_no_teacher, Toast.LENGTH_SHORT).show()
             }
         }
         DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) {
@@ -164,18 +254,15 @@ private fun Raise(state: RaiseState, short: Boolean, raise: (Sign?) -> Unit) {
 }
 
 @Composable
-internal fun CardButton(text: String?, icon: Int?, ground: Color, ink: Color, modifier: Modifier = Modifier, closes: Boolean = false, onClick: () -> Unit) {
+private fun Pill(text: String?, icon: Int?, ground: Color, ink: Color, closes: Boolean = false) {
     val end = if (isPhone()) 14.dp else 18.dp
-    // As high as a finger needs it, the button in it a little lower.
-    Box(modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
-        Row(
-            Modifier.background(ground, CircleShape).heightIn(min = 40.dp).padding(start = if (icon == null) end else 12.dp, end = if (closes) 10.dp else end),
-            Arrangement.spacedBy(8.dp),
-            Alignment.CenterVertically,
-        ) {
-            if (icon != null) Icon(painterResource(icon), null, Modifier.size(20.dp), tint = ink)
-            if (text != null) Text(text, Modifier.widthIn(max = 200.dp), color = ink, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (closes) Icon(Icons.Filled.Close, null, Modifier.size(18.dp), tint = ink)
-        }
+    Row(
+        Modifier.background(ground, CircleShape).heightIn(min = 40.dp).padding(start = if (icon == null) end else 12.dp, end = if (closes) 10.dp else end),
+        Arrangement.spacedBy(8.dp),
+        Alignment.CenterVertically,
+    ) {
+        if (icon != null) Icon(painterResource(icon), null, Modifier.size(20.dp), tint = ink)
+        if (text != null) Text(text, Modifier.widthIn(max = 200.dp), color = ink, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (closes) Icon(Icons.Filled.Close, null, Modifier.size(18.dp), tint = ink)
     }
 }

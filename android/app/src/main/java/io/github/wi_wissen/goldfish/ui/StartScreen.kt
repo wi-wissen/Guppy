@@ -34,6 +34,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
@@ -92,6 +93,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.wi_wissen.goldfish.R
@@ -607,13 +609,17 @@ internal fun Modifier.softVeil(color: Color): Modifier = if (color.alpha == 0f) 
 
 @Composable
 internal fun Tile(place: Place, themed: Boolean, ink: Color, veil: Color, modifier: Modifier, actions: StartActions, list: HomeList? = null) = Pressable(place, actions, modifier, list) { open, press ->
-    AppTile(place.tile, themed, ICON_SIZE, open, Modifier.fillMaxWidth(), PaddingValues(horizontal = if (isPhone()) 1.dp else 4.dp), press) {
+    AppTile(place.tile, themed, ICON_SIZE, open, Modifier.fillMaxWidth(), PaddingValues(horizontal = if (isPhone()) 3.dp else 4.dp), press) {
+        val phone = isPhone()
+        val style = if (phone) MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.1.sp) else MaterialTheme.typography.labelLarge
         Text(
             place.tile.label,
             Modifier.padding(top = 8.dp).softVeil(veil),
             color = ink,
-            style = if (isPhone()) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
-            maxLines = 2,
+            style = style,
+            // A single long word gets a little smaller before it is shortened. It is not broken in the middle.
+            autoSize = if (phone) TextAutoSize.StepBased(style.fontSize * 0.85f, style.fontSize, 0.25.sp) else null,
+            maxLines = if (phone && ' ' !in place.tile.label && '-' !in place.tile.label) 1 else 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )

@@ -162,6 +162,10 @@
     <string name="control_active">Fernsteuerung aktiv</string>
     <string name="sign_menu">Melden</string>
     <string name="sign_no_teacher">Gerade ist keine Lehrkraft verbunden.</string>
+    <string name="sign_examples">Frage, fertig, Pause …</string>
+    <string name="sign_raised">Antippen zum Zurücknehmen</string>
+    <string name="sign_nobody">Keine Lehrkraft verbunden</string>
+    <string name="start_classroom_text">Alle Geräte der Klasse</string>
     <string name="sign_take_back">%1$s zurücknehmen</string>
     <string name="block_internet">Internet gesperrt</string>
     <string name="block_webfilter">Webfilter an</string>

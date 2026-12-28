@@ -2,6 +2,8 @@ package io.github.wi_wissen.goldfish.ui
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.hct.Hct
@@ -13,6 +15,15 @@ import com.materialkolor.scheme.SchemeVibrant
  * Material's colour roles, computed from one colour with Google's own algorithm in the version of Material 3 Expressive
  * (2025). So every Android from 11 on has the same colours, not only those with dynamic colour of their own.
  */
+/**
+ * The ground of a single-colour icon and of a folder: a tone away from the containers, in which the wallpaper is drawn.
+ * Otherwise an icon that stands on one of its shapes would vanish.
+ */
+val ColorScheme.iconGround: Color get() {
+    val dark = onPrimaryContainer.luminance() > primaryContainer.luminance() // there the shapes of the wallpaper are fainter
+    return lerp(primaryContainer, onPrimaryContainer, if (dark) 0.08f else 0.18f)
+}
+
 object Schemes {
     /** [seed] is 0xRRGGBB, null: the colours of Goldfish. */
     fun of(seed: Int?, dark: Boolean): ColorScheme {

@@ -135,6 +135,14 @@ class StartCardTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = "en-w360dp-h640dp-port-xhdpi")
+    fun `in English too`() {
+        show(signedIn)
+        listOf("mia.muster", "Sign out", "Raise a sign").forEach { assertTrue("$it is cut", !isCut(it)) }
+        captureScreenRoboImage("build/outputs/screenshots/start-card-phone-english.png")
+    }
+
     private fun isCut(text: String): Boolean {
         val lines = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(lines)
