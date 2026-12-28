@@ -29,18 +29,39 @@ def show(name):
 
 
 show("1-open")
-tried = set()
-for step in range(2, 8):
-    found = next((it for it in nodes() for word in it.words if word not in tried and re.search(r"(?i)^(new|create|start|skip|ok|got it|continue|next|allow|neu|erstell|leer|los|weiter|überspringen|verstanden|projekt)|new (project|animation)|neues", word)), None)
-    if not found:
-        break
-    tried |= found.words
-    print("TAP", sorted(found.words), flush=True)
-    shell(f"input tap {found.x} {found.y}")
-    time.sleep(5)
-    show(f"{step}-tapped")
 W, H = Picture().width, Picture().height
-shell(f"input swipe {W * 4 // 10} {H // 2} {W * 6 // 10} {H * 4 // 10} 600")
-time.sleep(3)
-show("9-drawn")
+if os.environ["TURN"] == "2":  # the example
+    shell("input tap 350 520")
+    time.sleep(15)
+    show("2-example")
+    shell(f"input tap {W // 2} {H // 2}")
+    time.sleep(3)
+    show("3-touched")
+    end()
+shell("input tap 2510 50")
+time.sleep(6)
+show("2-plus")
+found = [it for it in nodes() for word in it.words if re.search(r"(?i)^(create|ok|done|start|new project|blank|empty|project|1920|1080)", word)]
+print("FOUND", [sorted(it.words) for it in found], flush=True)
+if found:
+    best = next((it for it in found if any(word.lower().startswith(("create", "ok", "done")) for word in it.words)), found[0])
+    shell(f"input tap {best.x} {best.y}")
+    time.sleep(10)
+    show("3-created")
+
+
+def line(points, ms=900):
+    """One stroke of a finger."""
+    steps = [f"input motionevent DOWN {points[0][0]} {points[0][1]}"] + [f"input motionevent MOVE {x} {y}" for x, y in points[1:]] + [f"input motionevent UP {points[-1][0]} {points[-1][1]}"]
+    shell("; ".join(steps))
+
+
+import math
+X, Y = W // 2, H // 2
+line([(int(X + 360 * math.cos(a / 24 * math.tau)), int(Y + 200 * math.sin(a / 24 * math.tau))) for a in range(25)])
+time.sleep(2)
+show("4-body")
+line([(X - 350, Y), (X - 560, Y - 170), (X - 500, Y), (X - 560, Y + 170), (X - 350, Y)])
+time.sleep(2)
+show("5-tail")
 end()
