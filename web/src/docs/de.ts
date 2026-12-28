@@ -377,6 +377,13 @@ const docs: Docs = {
         ] },
         { note: "Was nur auf dem Tablet liegt, ist nach dem Zurücksetzen verloren. Wichtiges gehört auf ein [Netzlaufwerk](drives) oder geht mit LocalSend an ein anderes Gerät." },
         { p: "Ein Lehrertablet wird genauso geleert. Es bleibt aber ein Lehrertablet, und die Bildschirmsperre bleibt auch." },
+        { h: "Was in Android selbst geändert wurde" },
+        { table: [
+          ["Geändert", "Nach dem Zurücksetzen"],
+          ["Helligkeit, Lautstärke, Schriftgröße, Drehen, „Nicht stören“, Hintergrundbild", "wieder wie von der Schule vorgegeben"],
+          ["Dunkles Design, Nachtlicht, Tastaturen und Spracheingabe, Vergrößerung und andere Bedienungshilfen", "Mit dem Kabel eingerichtet: wieder wie vorher. Nur mit QR-Code eingerichtet: bleibt, wie jemand es zuletzt eingestellt hat"],
+          ["Anzeigegröße, gekoppelte Bluetooth-Geräte", "bleibt"],
+        ] },
       ],
     },
     "device-setup": {
@@ -403,6 +410,12 @@ const docs: Docs = {
         { p: "Verwaltung → „Aus der Verwaltung entfernen“. Das löscht die Einstellungen und den Schulschlüssel. Danach ist es ein gewöhnliches Tablet." },
         { h: "Was Schüler:innen nicht können" },
         { p: "Das Tablet in den Einstellungen zurücksetzen, Konten anlegen, Apps installieren oder entfernen, WLAN und Android-Einstellungen ändern. Lautstärke, Helligkeit, Farbe und Schriftgröße dürfen sie ändern." },
+        { h: "Androids Leiste und Einstellungen" },
+        { list: [
+          "Alle benutzen die Leiste, die Benachrichtigungen und die Schnelleinstellungen von Android. Schaltet jemand auf einem Schülergerät WLAN oder Bluetooth aus, schaltet Guppy es wieder ein.",
+          "Die Einstellungen von Android bleiben Schüler:innen verschlossen. Öffnet sich doch eine Seite davon, führt Guppy sofort zurück zum Startbildschirm. Sie kann dabei kurz aufblitzen.",
+          "**Datenschutz:** Ab Android 15 sieht Guppy dafür nach, welche Seite gerade vorn ist, während Schüler:innen arbeiten. Das dient nur dazu, Seiten der Android-Einstellungen zu schließen. Guppy speichert davon nichts und gibt es an niemanden weiter.",
+        ] },
         { picture: "app/admin-protection", alt: "Die Seite „Schutz“: Zurücksetzen, neue Konten und USB-Debugging sind gesperrt." },
       ],
     },
