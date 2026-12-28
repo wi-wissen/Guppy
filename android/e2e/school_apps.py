@@ -37,6 +37,10 @@ folder = web.work / "school"
 folder.mkdir()
 GOOD, BUILD = f"{HOST}/{good}.apk", f"https://f-droid.org/repo/{free}_2.apk"
 INDEX = f"https://f-droid.org/api/v1/packages/{free}"
+# An app of the standard list that comes from the newest release at GitHub (StandardApps.kt), with a file of our own.
+STUDIO = "io.github.artcraftandroid.tooncraft"
+RELEASES = "https://github.com/bearcraft-studios/tooncraft/releases"
+FROM_RELEASE = f"{RELEASES}/download/v9.1-beta/tooncraft-9.1-beta-android-arm64.apk"
 school = ready = None
 
 
@@ -233,6 +237,16 @@ def tests():
     check("again only with its own parts", parts() == {"base", "config.x86_64", "config.de"}, parts())
     hand_out(*everything)
 
+    print("\n== The newest release at GitHub", flush=True)
+    names = [it for it in json.loads((HERE.parents[1] / "shared/config-fixtures/valid/android-remove.json").read_text())["remove"] if it != "animation"]
+    page("put", text=json.dumps({"version": 1, "remove": names}))
+    web.agents.clear()
+    search()
+    # The real signer is on the list, and this file is not by them. So the tablet asks the publisher once more, past the cache.
+    web.results({STUDIO: ("WRONG_SIGNER", None, "a file by somebody else is not installed")}, 240)
+    check("the cache found the same file as the tablet, and loaded it once", loads("goldfish-os", FROM_RELEASE) == 1, web.agents)
+    hand_out(*everything)
+
     print("\n== A cache with wrong files", flush=True)
     web.files[GOOD] = web.app(good, 2, maker)
     later()
@@ -332,6 +346,11 @@ def rehearsal():
     check("without internet", classmate(GOOD) == web.files[GOOD])
     nginx(signal.SIGSTOP)
     nginx(signal.SIGCONT)
+    web.offline.clear()
+    page("put", text='{"version": 1}')
+    time.sleep(REST)        # the cache looks at its lists once a minute
+    check("the newest release at GitHub", classmate(FROM_RELEASE) == web.files[FROM_RELEASE])
+    check("loaded once", loads("goldfish-os", FROM_RELEASE) == 1, web.agents)
     hand_out(own, large)
     check("an app in several parts", take(xapk(1)).get("app", {}).get("package") == large)
     refuses()
@@ -358,6 +377,8 @@ def main():
         web.files[f"{web.BASE}/guppy.apk"] = released
         web.files[f"{web.BASE}/stable.json"] = json.dumps({
             "version_code": 1, "url": f"{web.BASE}/guppy.apk", "sha256": hashlib.sha256(released).hexdigest()}).encode()
+        web.files[f"{RELEASES}/latest"] = f"{RELEASES}/tag/v9.1-beta"
+        web.files[FROM_RELEASE] = web.app(STUDIO, 9, maker)
         start_school()
         hand_out(good, free, own)
         answer = upload(1)
