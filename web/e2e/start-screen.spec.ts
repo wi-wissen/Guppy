@@ -152,7 +152,7 @@ test("switches all apps off and makes sets for lessons", async ({ page }) => {
   await sets.getByLabel("Moodle").check();
   await sets.getByRole("button", { name: "Save app set" }).click();
   expect(await save(page)).toEqual({
-    ...APPS, home: { pages: [["org.krita"]], all_apps: false }, app_sets: [{ name: "Test", items: ["org.videolan.vlc", "https://moodle.example.org"] }],
+    ...APPS, home: { pages: [["org.krita"]] }, app_sets: [{ name: "Test", items: ["org.videolan.vlc", "https://moodle.example.org"] }],
   });
 });
 
@@ -278,7 +278,7 @@ test("takes over the arrangement of a tablet, after a look at it", async ({ page
   const take = page.getByTestId("take-file");
   await drag(page, tile(page, "VLC"), page.getByTestId("grid"));
   await take.setInputFiles(arrangement({
-    dock: ["https://moodle.example.org"], pages: [["com.android.camera2", { folder: "Mathe", items: [IDS[0], IDS[1]] }, "https://fremd.example.org"]], all_apps: false,
+    dock: ["https://moodle.example.org"], pages: [["com.android.camera2", { folder: "Mathe", items: [IDS[0], IDS[1]] }, "https://fremd.example.org"]],
   }, { names: { "com.android.camera2": "Kamera <b>", [IDS[2]!]: "Not Krita" }, not_installed: [IDS[3]] }));
   const proposal = page.getByTestId("proposal");
   await expect(proposal.getByText("This is how the tablet is arranged.")).toBeFocused();
@@ -295,7 +295,7 @@ test("takes over the arrangement of a tablet, after a look at it", async ({ page
   await page.getByTestId("accept").click();
   await expect(page.getByTestId("layout-message")).toHaveText("Arrangement taken over.");
   expect(await save(page)).toEqual({
-    ...APPS, home: { dock: ["https://moodle.example.org"], pages: [["com.android.camera2", { folder: "Mathe", items: [IDS[0], IDS[1]] }, IDS[3]]], all_apps: false },
+    ...APPS, home: { dock: ["https://moodle.example.org"], pages: [["com.android.camera2", { folder: "Mathe", items: [IDS[0], IDS[1]] }, IDS[3]]] },
   });
   await page.getByTestId("undo").click();
   expect(await labels(page.getByTestId("grid"))).toEqual(["Krita", "VLC"]);
@@ -311,7 +311,7 @@ test("says why an arrangement is not taken over", async ({ page }) => {
   await expect(page.getByTestId("take-problems")).toBeHidden();
   await expect(page.getByText("Nobody has arranged anything on that tablet yet.")).toBeVisible();
   // Discarded, nothing has changed. Without any tile and without "all apps" it cannot be accepted.
-  await take.setInputFiles(arrangement({ pages: [["com.android.camera2"]], all_apps: false }));
+  await take.setInputFiles(arrangement({ pages: [["com.android.camera2"]] }));
   await page.getByTestId("strangers").getByRole("checkbox").uncheck();
   await expect(page.getByTestId("accept")).toBeDisabled();
   await page.getByTestId("discard").click();
@@ -363,7 +363,7 @@ test("makes pages, moves tiles between them, and takes over those of a tablet", 
   expect(await labels(grid)).toEqual(["VLC", "Krita"]);
   expect((await save(page)).home).toEqual({ pages: [[IDS[0], IDS[1], "https://moodle.example.org"], [IDS[3], IDS[2]]] });
 
-  await page.getByTestId("take-file").setInputFiles(arrangement({ dock: [], pages: [[IDS[0]], [IDS[1], IDS[2]], ["https://moodle.example.org", IDS[3]]], all_apps: true }));
+  await page.getByTestId("take-file").setInputFiles(arrangement({ dock: [], pages: [[IDS[0]], [IDS[1], IDS[2]], ["https://moodle.example.org", IDS[3]]] }));
   await expect(page.getByTestId("changes")).toContainText("The pages are divided differently.");
   await page.getByTestId("accept").click();
   await expect(page.getByRole("button", { name: "Page 3", exact: true })).toBeVisible();

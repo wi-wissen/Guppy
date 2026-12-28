@@ -18,7 +18,7 @@ const names = Object.fromEntries(CATEGORIES.map((it) => [it, it])) as Record<Cat
 const GEO = "org.geogebra.android";
 const SUITE = "org.geogebra.android.calculator.suite";
 const start: Layout = {
-  dock: ["a.b", "https://anton.app"], grid: ["c.d", { folder: "Mathe", items: [GEO, "e.f"] }, "g.h"], breaks: [], allApps: true, sets: [{ name: "Test", items: [GEO] }],
+  dock: ["a.b", "https://anton.app"], grid: ["c.d", { folder: "Mathe", items: [GEO, "e.f"] }, "g.h"], breaks: [], preset: false, sets: [{ name: "Test", items: [GEO] }],
   kiosk: { enabled: false, items: [] }, notifying: [],
 };
 
