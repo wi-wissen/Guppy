@@ -7,6 +7,7 @@ import {
   bestQr, EASY_QR_BYTES, hashPassword, MAX_QR_BYTES, MIN_OPEN_PASSWORD, newSetupCode, OPEN_BY_DEFAULT, openText, type QrContent, seal,
 } from "../../installer/qr";
 import type { Release } from "../../installer/release";
+import { SWITCHES } from "../../installer/switches";
 import AppIcon from "../AppIcon.vue";
 import TickBox from "../setup/TickBox.vue";
 import AdviceBox from "./AdviceBox.vue";
@@ -71,10 +72,13 @@ export default defineComponent({
       const network = this.files.get("network.json");
       return network ? wifiOf(network) : null;
     },
+    switches(): (typeof SWITCHES)[keyof typeof SWITCHES] {
+      return SWITCHES[this.$lang];
+    },
     steps(): string[] {
       const t = this.$t.qr;
       const typed = this.oneTablet ? (this.sealed ? [t.typeCode] : []) : [this.sealed ? t.typeAll : t.typeName];
-      return [...t.how, ...typed, t.ready];
+      return [...t.how, ...typed, this.switches.step, t.ready];
     },
   },
   watch: {
@@ -208,8 +212,8 @@ export default defineComponent({
         </li>
       </ol>
       <details class="mt-4" data-testid="add-later">
-        <summary class="cursor-pointer font-semibold">{{ $t.rights.howTitle }}</summary>
-        <p class="my-2 text-sm">{{ $t.rights.howLead }}</p>
+        <summary class="cursor-pointer font-semibold">{{ switches.laterTitle }}</summary>
+        <p class="my-2 text-sm">{{ switches.later }}</p>
         <ol class="grid list-decimal gap-1 pl-6 text-sm"><li v-for="step in $t.rights.how" :key="step">{{ step }}</li></ol>
       </details>
       <p class="mt-4 flex items-start gap-2 text-sm text-on-surface-variant"><AppIcon name="info" class="size-5" />{{ $t.qr.playProtect }}</p>

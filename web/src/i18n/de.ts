@@ -357,8 +357,6 @@ const de: Texts = {
     running: "Bis zu 20 Sekunden …",
     done: (model) => `${model} hat alle Rechte.`,
     doneText: "Das Tablet startet jetzt neu und schließt USB-Debugging wieder. Das Kabel kann ab.",
-    howTitle: "Fernsteuern und dunkles Design nachrüsten",
-    howLead: "Beides fehlt nach der Einrichtung mit QR-Code. Es lässt sich mit dem Kabel nachrüsten, ohne das Tablet neu einzurichten:",
     how: [
       "Am Tablet die „Geräte-Einrichtung“ öffnen und „USB-Debugging erlauben“ einschalten. Ist dort „Nur bestimmte Apps“ eingeschaltet, vorher ausschalten.",
       "Das Kabel anstecken, die Seite „Tablet einrichten“ öffnen und „Tablet verbinden“ anklicken.",
