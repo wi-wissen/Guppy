@@ -43,6 +43,8 @@ CASES = r"""
           nm.createNotificationChannel(new NotificationChannel("locks", "Locks", 2)); int[] icons = {android.R.drawable.ic_lock_lock, android.R.drawable.ic_menu_search, android.R.drawable.ic_menu_camera, android.R.drawable.ic_menu_call, android.R.drawable.ic_menu_mapmode, android.R.drawable.ic_lock_silent_mode, android.R.drawable.ic_menu_view, android.R.drawable.ic_delete};
           for (int k = 0; k < n; k++) { Notification.Builder b = new Notification.Builder(c, "locks").setSmallIcon(icons[k]).setContentTitle("Lock " + k).setContentText("Closed by the teacher").setOngoing(true).setShowWhen(false); if (arg.equals("own")) b.setGroup("lock" + k); nm.notify(100 + k, b.build()); }
           return "posted " + n;
+        case "wifi": return "asked " + c.getSystemService(android.net.wifi.WifiManager.class).setWifiEnabled(n == 1);
+        case "blue": android.bluetooth.BluetoothAdapter blue = c.getSystemService(android.bluetooth.BluetoothManager.class).getAdapter(); return "asked " + (n == 1 ? blue.enable() : blue.disable());
         case "tiles": return "" + android.provider.Settings.Secure.putString(c.getContentResolver(), "sysui_qs_tiles", arg);
         case "hide": return "hidden asked " + d.setApplicationHidden(a, arg, n == 1) + ", is " + d.isApplicationHidden(a, arg);
         case "own": Object ops = c.getSystemService(AppOpsManager.class); for (String o : arg.split(",")) AppOpsManager.class.getMethod("setMode", String.class, int.class, String.class, int.class).invoke(ops, o, android.os.Process.myUid(), c.getPackageName(), n);
@@ -65,4 +67,4 @@ def owner():
         <receiver android:name="@.Main$Do" android:exported="true" /><receiver android:name="@.Main$Admin" android:exported="true" android:permission="android.permission.BIND_DEVICE_ADMIN">
         <meta-data android:name="android.app.device_admin" android:resource="@xml/admin" /><intent-filter><action android:name="android.app.action.DEVICE_ADMIN_ENABLED" /></intent-filter></receiver>"""
     return apps.build(OWNER, code, inside.replace("@xml", "\0xml").replace("@android", "\0android"),
-        ("SYSTEM_ALERT_WINDOW", "QUERY_ALL_PACKAGES", "POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "WRITE_SECURE_SETTINGS", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PROJECTION"))
+        ("SYSTEM_ALERT_WINDOW", "QUERY_ALL_PACKAGES", "POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "WRITE_SECURE_SETTINGS", "CHANGE_WIFI_STATE", "ACCESS_WIFI_STATE", "BLUETOOTH", "BLUETOOTH_ADMIN", "BLUETOOTH_CONNECT", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PROJECTION"))
