@@ -70,7 +70,7 @@ class HandInstall(
         if (progress.value !is HandState.Ready) clear()
     }
 
-    private fun look(name: String, open: () -> InputStream?): HandState {
+    private suspend fun look(name: String, open: () -> InputStream?): HandState {
         val file = File(folder, "file")
         folder.mkdirs()
         (open() ?: throw IOException("no file")).use { input -> copy(input, file) }
@@ -84,7 +84,7 @@ class HandInstall(
             signer != null && signer !in facts.signers -> HandState.Failed(HandProblem.OtherSigner)
             installed != null && installed.signers.none { it in facts.signers } -> HandState.Failed(HandProblem.OtherSigner)
             installed != null && installed.versionCode > facts.versionCode -> HandState.Failed(HandProblem.Older)
-            unpacked.extras.isNotEmpty() && !extras.canPlace(facts.packageName) -> HandState.Failed(HandProblem.NoExtraFiles)
+            unpacked.extras.isNotEmpty() && !extras.canPlace(facts.packageName, unpacked.extras.sumOf { it.file.length() }) -> HandState.Failed(HandProblem.NoExtraFiles)
             else -> HandState.Ready(label(unpacked.base) ?: facts.packageName, facts, installed?.versionName, signer != null || installed != null, unpacked.parts.size, unpacked.extras.size)
         }
     }
@@ -110,9 +110,12 @@ class HandInstall(
         progress.value = try {
             remember(ready.facts.packageName)
             packages.install(unpacked.base, ready.facts, unpacked.parts)
-            withContext(Dispatchers.IO) { if (unpacked.extras.isNotEmpty()) extras.place(ready.facts.packageName, unpacked.extras) }
-            onInstalled()
-            HandState.Done(ready.label, ready.facts.versionName)
+            if (placed(ready, unpacked)) {
+                onInstalled()
+                HandState.Done(ready.label, ready.facts.versionName)
+            } else {
+                HandState.Failed(HandProblem.NoExtraFiles)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: IOException) {
@@ -122,6 +125,14 @@ class HandInstall(
         } finally {
             clear()
         }
+    }
+
+    private suspend fun placed(ready: HandState.Ready, unpacked: UnpackedApp): Boolean = try {
+        if (unpacked.extras.isNotEmpty()) extras.place(ready.facts.packageName, unpacked.extras)
+        true
+    } catch (_: IOException) {
+        if (ready.installed == null) packages.remove(ready.facts.packageName) // it would not work without them
+        false
     }
 
     /** The admin has seen how it ended, or does not want it. */

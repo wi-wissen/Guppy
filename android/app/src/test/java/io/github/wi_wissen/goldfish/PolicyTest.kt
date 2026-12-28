@@ -113,10 +113,10 @@ class PolicyTest {
         assertEquals(listOf(OwnRight.FILES), policies.grantOwnRights())
         device.rights.clear()
         device.ignoresRights = true
-        assertEquals("Android says nothing and does nothing", OwnRight.entries, policies.grantOwnRights())
+        assertEquals("Android says nothing and does nothing", OwnRight.entries.filter { it.always }, policies.grantOwnRights())
         device.calls.clear()
         device.isDeviceOwner = false
-        assertEquals(OwnRight.entries, policies.grantOwnRights())
+        assertEquals(OwnRight.entries.filter { it.always }, policies.grantOwnRights())
         assertEquals("only as device owner", emptyList<String>(), device.calls)
     }
 
@@ -151,6 +151,24 @@ class PolicyTest {
         runCatching { policies.whileInstallAllowed { error("broken file") } }
         assertTrue(UserManager.DISALLOW_INSTALL_APPS in device.restrictions)
         assertTrue(UserManager.DISALLOW_DEBUGGING_FEATURES in device.restrictions)
+    }
+
+    @Test
+    fun `extra files lift the ban on unknown sources only for that moment`() = runTest {
+        state.finished = true
+        config.fill(ConfigFile.DEVICE to DEVICE_JSON)
+        policies.apply(config.settings()!!)
+        device.rights -= OwnRight.EXTRA_FILES
+        policies.openUsb()
+        policies.whileInstallAllowed {}
+        assertFalse("open over USB", UserManager.DISALLOW_INSTALL_APPS in device.restrictions)
+        policies.whileExtraFilesAllowed {
+            assertFalse(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES in device.restrictions)
+            assertTrue(OwnRight.EXTRA_FILES in device.rights)
+        }
+        assertTrue("also while USB is open", UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES in device.restrictions)
+        runCatching { policies.whileExtraFilesAllowed { error("no space") } }
+        assertTrue(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES in device.restrictions)
     }
 
     @Test

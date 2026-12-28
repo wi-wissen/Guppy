@@ -86,7 +86,7 @@ class PolicyManager(
 
     /** Takes the rights Guppy may give itself, looks whether they hold, and returns those that do not. */
     @Synchronized
-    fun grantOwnRights(): List<OwnRight> = OwnRight.entries.filterNot { right ->
+    fun grantOwnRights(): List<OwnRight> = OwnRight.entries.filter { it.always }.filterNot { right ->
         control.holds(right) || control.isDeviceOwner && run {
             mutableListOf<String>().guarded(right.op) { control.grantOwn(right) }
             control.holds(right)
@@ -126,12 +126,18 @@ class PolicyManager(
     /** The same for removing an app. */
     suspend fun <T> whileRemovalAllowed(action: suspend () -> T): T = without(UserManager.DISALLOW_UNINSTALL_APPS, action)
 
+    /** For a process of Guppy that puts the extra files of an app in place. */
+    suspend fun <T> whileExtraFilesAllowed(action: suspend () -> T): T = without(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES) {
+        if (!control.holds(OwnRight.EXTRA_FILES)) control.grantOwn(OwnRight.EXTRA_FILES)
+        action()
+    }
+
     private suspend fun <T> without(restriction: String, action: suspend () -> T): T = installs.withLock {
         control.setRestriction(restriction, false)
         try {
             action()
         } finally {
-            if (state.finished && !usbOpen) control.setRestriction(restriction, true)
+            if (state.finished && !(usbOpen && restriction in USB_LOCK)) control.setRestriction(restriction, true)
         }
     }
 
