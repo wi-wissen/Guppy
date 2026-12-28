@@ -138,14 +138,13 @@ class AppGraph(
     val finisher = SetupFinisher(setupStore, config, state, ::rights)
     val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
     val policies = PolicyManager(control, state, box, context.packageName, ::bootCount) { rights.teacher.value }
-    val catalog = AppCatalog(context, ::fileAppBehind)
+    val catalog = AppCatalog(context, ::fileAppBehind) { config.settings()?.android?.named.orEmpty() }
     val shortcuts = Shortcuts(context)
     val kiosk: KioskController = KioskController(
         control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope,
         companions = { setOfNotNull(fileAppBehind()) },
     ) {
-        // What Guppy has hidden is shown again as soon as the kiosk names it.
-        if (StartPages.isAddress(it)) isSchoolPage(it) else catalog.isInstalled(it) || it in state.hiddenTwins
+        if (StartPages.isAddress(it)) isSchoolPage(it) else catalog.isInstalled(it)
     }
 
     val fileApp = FileApp(context)
@@ -261,7 +260,7 @@ class AppGraph(
         control, state, ::browserRules, catalog::isInstalled, catalog::browsers,
         mayHide = { reset.status.value is ResetState.Idle },
     )
-    private val standardApps = StandardAppRules(control, state, ::standardRules, catalog::isInstalled, catalog::isPartOfAndroid) { reset.status.value is ResetState.Idle }
+    private val standardApps = StandardAppRules(control, ::standardRules, catalog::isInstalled)
     val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
 
     val windows = WebAppWindows(context)
@@ -619,7 +618,7 @@ class AppGraph(
     }
 
     private fun standardRules(): StandardAppRules.Rules? = config.settings()?.let {
-        StandardAppRules.Rules(it.device.role == DeviceRole.PUPIL, it.android, kiosk.screen.value.kiosk)
+        StandardAppRules.Rules(it.android, kiosk.screen.value.kiosk)
     }
 
     private suspend fun prepareStandardApps() {

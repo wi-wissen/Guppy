@@ -234,9 +234,8 @@ Guppy knows their addresses, signers and settings itself (`apps/StandardApps.kt`
 - `"apps": [...]` is the whole list instead; `"apps": []` is none.
 
 The Fossify apps and Gramophone have the rights they need, so they do not ask. They open their files without the
-question "open with", and the app of Android or Google for the same is hidden as long as ours is there, except the
-camera. That is the same for pupils and teachers; on a teacher's tablet the hidden app keeps its data. An app that the
-school names anywhere in this file, or a teacher in a kiosk, is never hidden. Nothing of the list belongs to a kiosk by
+question "open with". The apps of Android or Google for the same stay beside them. That is the same for pupils and
+teachers. Nothing of the list belongs to a kiosk by
 itself: only what is on the list of the kiosk opens. An app that no list names any more goes with the next reset, if
 Guppy installed it.
 
