@@ -138,7 +138,7 @@ const docs: Docs = {
           ["[Admin-Passwort, Gerät und WLAN](basics)", "Kein Standard: Das fragt die Seite. Das WLAN ist freiwillig."],
           ["[Apps](apps)", "Zehn freie Apps, vom Browser bis zum Rechner"],
           ["[Lesezeichen und Aussehen](bookmarks)", "Keine Lesezeichen, helles Design, Hintergrundbild von Guppy"],
-          ["[Startbildschirm](start-screen)", "Guppy ordnet die Apps von selbst"],
+          ["[Startbildschirm](start-screen)", "Guppys Vorgabe mit den wichtigsten Apps"],
           ["[Netzlaufwerke](drives)", "Keine"],
           ["[Klassenraum](school-key)", "An: Die Seite erzeugt den Schulschlüssel"],
           ["[Schulserver](server-key)", "Keiner"],
@@ -183,7 +183,7 @@ const docs: Docs = {
       lead: "Zehn freie Apps sind auf jedem Tablet, egal von welchem Hersteller. Weitere kommen dazu.",
       blocks: [
         { h: "Die Standard-Apps" },
-        { p: "Browser, PDF, Notizen, Kamera, Galerie, Rechner, Uhr, Kalender, Musik und LocalSend. Sie sind kostenlos, brauchen kein Konto und fragen nicht nach Rechten. Die gleiche App des Herstellers ist solange ausgeblendet." },
+        { p: "Browser, PDF, Notizen, Kamera, Galerie, Rechner, Uhr, Kalender, Musik und LocalSend. Sie sind kostenlos, brauchen kein Konto und fragen nicht nach Rechten. Die gleiche App des Herstellers bleibt daneben stehen. Nur andere Browser sind auf Schülergeräten ausgeblendet, damit niemand am Webfilter vorbeikommt. Ein Browser, den die Schule nennt, ist da." },
         { h: "Weitere Apps" },
         { steps: [
           "Unten bei „Freie Apps suchen“ eintippen, wie die App heißt oder was sie kann.",
@@ -257,7 +257,7 @@ const docs: Docs = {
     },
     bookmarks: {
       title: "Lesezeichen und Aussehen",
-      lead: "Websites der Schule stehen wie Apps auf dem Startbildschirm.",
+      lead: "Websites der Schule stehen wie Apps unter „Alle Apps“ und auf Wunsch auf dem Startbildschirm.",
       blocks: [
         { h: "Lesezeichen" },
         { p: "Ein Lesezeichen öffnet sich auf Schülergeräten in einem eigenen Fenster ohne Adresszeile. Man kommt von dort nicht weiter ins Netz: Links zu fremden Websites öffnen sich nicht, und ein Hinweis nennt den Grund. Auf Lehrertablets öffnet es sich im Browser." },
@@ -278,9 +278,10 @@ const docs: Docs = {
     },
     "start-screen": {
       title: "Startbildschirm",
-      lead: "Ohne Zutun ordnet Guppy die Apps selbst. Wer will, legt Seiten, Ordner und die Leiste unten fest.",
+      lead: "Guppy bringt einen mit den wichtigsten Apps mit. Wer will, legt Seiten, Ordner und die Leiste unten fest.",
       blocks: [
         { picture: "app/start", alt: "Der Startbildschirm eines Schülergeräts mit Apps, Lesezeichen und der Leiste unten." },
+        { p: "Auf dem Startbildschirm liegt nur, was jemand dorthin gelegt hat. Alle anderen Apps und Lesezeichen stehen unter „Alle Apps“, auch neue: vom unteren Rand nach oben wischen." },
         { h: "Zwei Wege" },
         { list: [
           "**Im Browser:** auf der Seite „Startbildschirm anordnen“ Apps und Lesezeichen an ihren Platz ziehen. „Ordner vorschlagen“ sortiert bekannte Schul-Apps nach Fächern.",
@@ -289,10 +290,9 @@ const docs: Docs = {
         { go: "Startbildschirm anordnen", to: "/start-screen/" },
         { h: "Was sich noch festlegen lässt" },
         { list: [
-          "**Alle Apps:** Ausgeschaltet lassen sich auf Schülergeräten nur die Apps öffnen, die auf dem Startbildschirm stehen.",
           "**App-Auswahlen:** zum Beispiel „Klassenarbeit“. Lehrkräfte schalten sie im [Klassenraum](classroom) ein.",
           "**Benachrichtigungen:** welche Apps sich melden dürfen.",
-          "[Nur bestimmte Apps](certain-apps), dauerhaft.",
+          "[Nur bestimmte Apps](certain-apps), dauerhaft: Alles andere lässt sich dann nicht öffnen.",
         ] },
         { picture: "app/look-home-folder", alt: "Ein geöffneter Ordner mit Apps auf dem Startbildschirm." },
         { p: "Was auf einem Tablet fehlt, lässt es weg. In der Geräte-Einrichtung steht dann, was es war." },

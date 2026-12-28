@@ -228,7 +228,7 @@ internal fun ArrangeBar(margin: Dp, asHigh: @Composable () -> Unit) {
                         if (!isPhone()) Text(stringResource(if (arranger.isDraft && arranger.before.isEmpty()) R.string.arrange_draft else R.string.arrange_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     if (!isPhone()) TextButton(arranger::undo, enabled = arranger.before.isNotEmpty()) { Text(stringResource(R.string.arrange_undo)) }
-                    Button({ actions.done(arranger.layout) }, enabled = arranger.layout.allApps || arranger.layout.items.isNotEmpty()) { Text(stringResource(R.string.arrange_done)) }
+                    Button({ actions.done(arranger.layout) }) { Text(stringResource(R.string.arrange_done)) }
                     BarMenu(arranger, discard) { asked = R.string.arrange_school_ask }
                 }
             }

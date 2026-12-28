@@ -29,7 +29,6 @@ import io.github.wi_wissen.goldfish.admin.PermissionPages
 import io.github.wi_wissen.goldfish.admin.PolicyManager
 import io.github.wi_wissen.goldfish.admin.Rights
 import io.github.wi_wissen.goldfish.admin.SchoolBrowser
-import io.github.wi_wissen.goldfish.admin.SchoolHome
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.admin.SystemPages
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
@@ -150,19 +149,18 @@ class AppGraph(
     val finisher = SetupFinisher(setupStore, config, state, ::rights, showsName = { state.station })
     val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
     val policies = PolicyManager(control, state, box, context.packageName, ::bootCount) { rights.teacher.value }
-    val catalog = AppCatalog(context, ::fileAppBehind)
+    val catalog = AppCatalog(context, ::fileAppBehind) { config.settings()?.android?.named.orEmpty() }
     val shortcuts = Shortcuts(context)
     val kiosk: KioskController = KioskController(
         control, state, context.packageName, ::bootCount, SystemClock::elapsedRealtime, scope,
-        companions = { setOfNotNull(fileAppBehind()) }, beforeOpen = { schoolHome.apply(alsoOpen = it) },
+        companions = { setOfNotNull(fileAppBehind()) },
     ) {
-        // What Guppy has hidden is shown again as soon as the kiosk names it.
-        if (StartPages.isAddress(it)) isSchoolPage(it) else catalog.isInstalled(it) || it in state.hiddenTwins
+        if (StartPages.isAddress(it)) isSchoolPage(it) else catalog.isInstalled(it)
     }
 
     val fileApp = FileApp(context)
     val fileGuard = FileGuard(
-        control, context.packageName, { fileApp.packageName }, { fileApp.pictureChoosers() }, pausedElsewhere = { state.pausedApps },
+        control, context.packageName, { fileApp.packageName }, { fileApp.pictureChoosers() },
     ) { fileApp.givers() - FileApp.MEDIA_STORAGE + StandardApps.packages }
     private var guarding: Job? = null
 
@@ -315,16 +313,8 @@ class AppGraph(
         control, state, ::browserRules, catalog::isInstalled, catalog::browsers,
         mayHide = { reset.status.value is ResetState.Idle },
     )
-    private val standardApps = StandardAppRules(control, state, ::standardRules, catalog::isInstalled, catalog::isPartOfAndroid) { reset.status.value is ResetState.Idle }
+    private val standardApps = StandardAppRules(control, ::standardRules, catalog::isInstalled)
     val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
-    private val schoolHome: SchoolHome = SchoolHome(
-        control, state,
-        { config.settings()?.takeIf { it.device?.role == DeviceRole.PUPIL }?.android?.home },
-        offered = { catalog.offered() - setOfNotNull(fileAppBehind()) }, // "Meine Dateien" opens it
-        browsers = catalog::browsers,
-        kiosk = { kiosk.screen.value.kiosk.orEmpty() },
-        pausedElsewhere = { blocks.paused() + fileGuard.held },
-    )
 
     val windows = WebAppWindows(context)
     val icons = SiteIcons(context, NetworkWait(context))
@@ -439,7 +429,6 @@ class AppGraph(
     internal fun afterInstallation() {
         appSettings.apply()
         blocks.onInstalled()
-        schoolHome.apply()
         applyKiosk() // it may be the only one that is allowed
         applyNotifications()
         scope.launch { chooseBrowser() }
@@ -628,7 +617,6 @@ class AppGraph(
                 projectorPage.recover()
             }
             blocks.restore()
-            launch { merge(blocks.active, kiosk.screen.map { it.kiosk }.distinctUntilChanged()).drop(1).collect { schoolHome.apply() } }
             val afterSetup = state.policiesPending
             applySettings()
             state.policiesPending = false
@@ -673,7 +661,6 @@ class AppGraph(
         settingsGuard.close() // or open them, for example after the change to a teacher tablet
         appSettings.apply()
         applyKiosk()
-        schoolHome.apply()
         applyNotifications()
         pupil.refresh()
         look.start()
@@ -719,7 +706,7 @@ class AppGraph(
     }
 
     private fun standardRules(): StandardAppRules.Rules? = config.settings()?.let {
-        StandardAppRules.Rules(it.device.role == DeviceRole.PUPIL, it.android, kiosk.screen.value.kiosk)
+        StandardAppRules.Rules(it.android, kiosk.screen.value.kiosk)
     }
 
     private suspend fun prepareStandardApps() {
@@ -742,7 +729,6 @@ class AppGraph(
             showHome()
             appSettings.apply()
             applyKiosk()
-            schoolHome.apply()
             reset.start()
             look.start() // no page has to come to the front for it: the start screen may have been open all the time
             delay(USB_LOCK_DELAY_MS) // the installer still has to read the answer
@@ -813,7 +799,6 @@ class AppGraph(
         pages = null
         forgetNotices()
         blocks.liftAll()
-        schoolHome.releaseAll()
         appSettings.clear()
         browser.showAll()
         guarding?.cancel()
