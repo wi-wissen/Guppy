@@ -30,6 +30,10 @@ const states: { name: string; path: string; act?: (page: Page) => Promise<unknow
     for (const add of ["add-app", "add-bookmark", "add-service", "make-key"]) if (await page.getByTestId(add).count()) await page.getByTestId(add).click();
     await page.waitForTimeout(200);
   } })),
+  { name: "installer, the question about the key", path: "de/install/", act: async (page) => {
+    await page.getByTestId("files").setInputFiles([ADMIN]);
+    await expect(page.getByTestId("key-question")).toBeVisible();
+  } },
   { name: "installer, running", path: "install/?demo&delay=400", act: async (page) => {
     await setUp(page);
     await expect(page.getByTestId("step-install")).toHaveAttribute("data-state", "running");
@@ -67,15 +71,23 @@ const states: { name: string; path: string; act?: (page: Page) => Promise<unknow
     await page.getByTestId("folder").getByRole("button", { name: /Graphing/ }).click();
     await page.getByTestId("new-set").click();
   } },
-  { name: "QR code, no release", path: "de/qr/" },
+  { name: "QR code, no app", path: "de/install/?qr" },
   { name: "websites", path: "de/websites/", act: async (page) => {
     await page.getByTestId("files").setInputFiles([json("desktop.json", { version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }] })]);
     await page.getByTestId("add").click();
     await expect(page.getByRole("alert")).toBeVisible();
   } },
-  { name: "QR code, made", path: "qr/", act: async (page) => {
-    await page.getByLabel("Room", { exact: true }).fill("r7");
+  { name: "QR code, the setup code", path: "install/?qr", act: async (page) => {
     await page.getByTestId("files").setInputFiles([ADMIN, NETWORK]);
+    await page.getByTestId("key-none").click();
+    await page.getByTestId("make").click();
+    await page.getByTestId("toggle-code").click();
+  } },
+  { name: "QR code, one tablet", path: "install/?qr", act: async (page) => {
+    await page.getByLabel("Room", { exact: true }).fill("r7");
+    await page.getByLabel("Number", { exact: true }).fill("01");
+    await page.getByTestId("files").setInputFiles([ADMIN, NETWORK]);
+    await page.getByTestId("key-none").click();
     await page.getByTestId("make").click();
     await expect(page.getByTestId("qr")).toBeVisible();
   } },
@@ -86,7 +98,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     test.use({ colorScheme, contextOptions: { reducedMotion: "reduce" } });
     for (const { name, path, act } of states) {
       test(name, async ({ page }) => {
-        if (path === "qr/") {
+        if (path === "install/?qr") {
           await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { stable: release, signer: "ab".repeat(32) } }));
         }
         await page.goto(path);
@@ -120,14 +132,10 @@ test("the installer works with the keyboard alone", async ({ page }) => {
   await expect(page.getByTestId("connect")).toBeFocused();
 });
 
-test("the focus stays near a removed file and goes to the new setup code", async ({ page }) => {
-  await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { stable: release, signer: "ab".repeat(32) } }));
-  await page.goto("qr/");
-  await page.getByLabel("Room", { exact: true }).fill("r7");
-  await page.getByTestId("files").setInputFiles([ADMIN, NETWORK]);
-  await expect(page.getByTestId("summary")).toHaveText("admin.json: in order. network.json: in order");
-  await page.getByRole("button", { name: "Remove network.json" }).press("Enter");
+test("the focus stays near a removed file", async ({ page }) => {
+  await page.goto("start-screen/");
+  await page.getByTestId("files").setInputFiles([APPS]);
+  await expect(page.getByTestId("summary")).toHaveText("android.json: in order");
+  await page.getByRole("button", { name: "Remove android.json" }).press("Enter");
   await expect(page.getByRole("button", { name: "Choose files" })).toBeFocused();
-  await page.getByTestId("make").press("Enter");
-  await expect(page.locator(":focus")).toContainText(/Setup code\s*[0-9A-Z]{5}-/);
 });

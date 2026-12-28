@@ -242,7 +242,7 @@ class HomeActivity : ComponentActivity() {
                     val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
                     if (own && !state.kiosk) TouchesAtTheTop()
                     CompositionLocalProvider(LocalOrigin provides { origin = Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }) {
-                        StartScreen(state.copy(raise = classroom?.let { RaiseState(it.connected, it.sign) }, controls = controls, ownQuickSettings = own), actions, home, top)
+                        StartScreen(state.copy(date = state.date.takeIf { own || state.kiosk }, raise = classroom?.let { RaiseState(it.connected, it.sign) }, controls = controls, ownQuickSettings = own), actions, home, top)
                     }
                 }
             }

@@ -37,7 +37,7 @@ class PhoneTest(private val name: String, private val qualifiers: String) {
     private val controls = ControlsState(sound = 6, brightness = 0.7f, rotates = true, wifi = ControlsState.Wifi.INTERNET, battery = 82, charging = true)
     private val start = StartState(
         deviceName = "r204-07", files = true, settings = true, user = "mia.muster", backdrop = backdrop,
-        apps = samples.tiles, bookmarks = samples.pages, controls = controls, ownQuickSettings = true,
+        apps = samples.tiles, bookmarks = samples.pages, controls = controls, ownQuickSettings = true, date = "Montag, 28. Dezember",
     ).arranged()
     private val ids = samples.tiles.associate { it.label to it.id }
     private val school = start.copy(
