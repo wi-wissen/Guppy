@@ -11,6 +11,7 @@ import android.view.inputmethod.InputMethodManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wi_wissen.goldfish.apps.AppCatalog
+import io.github.wi_wissen.goldfish.apps.StandardApps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,6 +48,14 @@ class AppCatalogTest {
         apps.forEach { install(it, system = it.startsWith("com.google")) }
         assertEquals(apps, shown())
         assertTrue(catalog.emptiedPackages().containsAll(apps))
+    }
+
+    @Test
+    fun `the app for YouTube counts as a browser for the web filter, and only for it`() {
+        assertTrue(catalog.onTheWeb().isEmpty())
+        listOf(StandardApps.LIBRETUBE, "org.example.new").forEach { install(it) }
+        assertEquals(listOf(StandardApps.LIBRETUBE), catalog.onTheWeb())
+        assertTrue("it is not hidden as a strange browser is", catalog.browsers().isEmpty())
     }
 
     @Test

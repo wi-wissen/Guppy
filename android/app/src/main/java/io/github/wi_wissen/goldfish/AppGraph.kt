@@ -370,7 +370,7 @@ class AppGraph(
         mayHide = ::isNobodyThere,
     )
     private val standardApps = StandardAppRules(control, ::standardRules, catalog::isInstalled) { it.signer in packages.installed(it.packageName)?.signers.orEmpty() }
-    val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
+    val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::onTheWeb, context.packageName, scope)
 
     val windows = WebAppWindows(context)
     val icons = SiteIcons(context, NetworkWait(context))

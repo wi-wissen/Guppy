@@ -64,6 +64,9 @@ object StandardApps {
     /** Does not play a note without the right to notify: it shows a page about it instead. */
     const val MUSIC_PLAYER = "org.fossify.musicplayer"
 
+    /** Shows the videos of YouTube, past the lists of the web filter. */
+    const val LIBRETUBE = "com.github.libretube"
+
     /** Up to Android 12 the rights for the storage, then those for media. An app gets of them what it asks for. */
     private val PICTURES = listOf(
         READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_VISUAL_USER_SELECTED, READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE, ACCESS_MEDIA_LOCATION,
@@ -123,6 +126,10 @@ object StandardApps {
         StandardApp.MUSIC to StandardAppFacts(
             MUSIC_PLAYER, FOSSIFY, allow(listOf(READ_MEDIA_AUDIO, READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE)), opens = view("audio/*"),
             twins = setOf("com.google.android.apps.youtube.music", "com.android.music"),
+        ),
+        // It loads from YouTube itself, without a server between, and asks for no right. It looks for updates only by hand.
+        StandardApp.YOUTUBE to StandardAppFacts(
+            LIBRETUBE, "a86631e8cc555838e8dfc29019fb0f7dac333ef1cda1139c424d1a08d68a030b", twins = setOf("com.google.android.youtube"),
         ),
         // The camera of the maker stays beside it: it often can do more, for example read texts.
         StandardApp.CAMERA to StandardAppFacts(
