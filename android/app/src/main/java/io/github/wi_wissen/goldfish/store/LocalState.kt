@@ -29,6 +29,11 @@ class LocalState(context: Context) {
         get() = prefs.getBoolean("switches_pending", false)
         set(value) = prefs.edit(commit = true) { putBoolean("switches_pending", value) }
 
+    /** The one page of Android's settings is open for a teacher, see OnePage. */
+    var pageOpen: Boolean
+        get() = prefs.getBoolean("page_open", false)
+        set(value) = prefs.edit(commit = true) { putBoolean("page_open", value) }
+
     /** Set at the finish of a setup without a computer's page for this one tablet: its name stays until somebody has seen it. */
     var nameToShow: Boolean
         get() = prefs.getBoolean("name_to_show", false)

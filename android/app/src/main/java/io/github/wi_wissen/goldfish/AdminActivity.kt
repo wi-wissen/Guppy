@@ -348,6 +348,7 @@ class AdminActivity : ComponentActivity() {
             recovery = graph.policies.factoryResetProtection,
             settingsGaps = graph.settingsGaps().takeUnless { settings?.device?.role == DeviceRole.TEACHER },
             unsaved = graph.files.uploads.unsaved.value.count,
+            projector = graph.projector.state,
             usbOpen = graph.policies.usbOpen,
             lastReset = report?.let { done ->
                 val failures = done.steps.filterNot { it.ok }.joinToString { "${it.step.name} (${it.failures.joinToString()})" }

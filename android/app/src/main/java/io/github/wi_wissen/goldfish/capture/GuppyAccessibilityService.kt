@@ -12,7 +12,6 @@ import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.admin.AdminNotice
-import io.github.wi_wissen.goldfish.classroom.ClassroomOverlay
 import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.files.FileApp
 import io.github.wi_wissen.goldfish.graph
@@ -31,13 +30,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Remote control, single pictures of the screen, and the note "Fernansicht aktiv" above every app. It asks for
- * no events but that windows open: Android's settings are closed for pupils, and in an exam the choice of pictures.
+ * Remote control, single pictures of the screen, and windows Android hides nowhere, for the note "Fernansicht aktiv"
+ * (see [io.github.wi_wissen.goldfish.classroom.Overlays]). It asks for no events but that windows open: Android's settings are closed for pupils, and in an exam the choice of pictures.
  */
 class GuppyAccessibilityService : AccessibilityService() {
     val injector = InputInjector(this)
-    private var overlay: ClassroomOverlay? = null
-    val topStrip = TopStrip(this) { overlay?.raiseNote() }
+    val topStrip = TopStrip(this) { graph.overlays.overlay.value?.raiseNote() }
     private val settingsPackage by lazy { graph.catalog.settingsPackage() }
     private val notice = AdminNotice()
 
@@ -59,7 +57,6 @@ class GuppyAccessibilityService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
-        overlay = overlay ?: ClassroomOverlay(this, graph)
         guarding = guarding ?: scope.launch { homeGuard.run() }
         current.value = this
     }
@@ -75,6 +72,7 @@ class GuppyAccessibilityService : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) cameForward(event.packageName?.toString())
         val guard = graph.settingsGuard
         if (!guard.isClosed) return
+        if (guard.onePage && isWithin(event)) return
         val isSettings = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             (guard.leadsAway && event.packageName == settingsPackage || isSystemPage(event)) && !isNotice(event)
         if (!isSettings) {
@@ -82,6 +80,15 @@ class GuppyAccessibilityService : AccessibilityService() {
         } else if (SystemClock.uptimeMillis() >= quietUntil) { // the page reports itself several times while it closes
             leadAway("the settings")
         }
+    }
+
+    /** While one page of the settings is open: true for that page. Any app that comes in front closes it. */
+    private fun isWithin(event: AccessibilityEvent): Boolean {
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return false
+        val app = event.packageName?.toString() ?: return false
+        if (app == settingsPackage) return graph.projectorPage.belongs(event.className?.toString().orEmpty())
+        if (graph.catalog.isOffered(app)) graph.projectorPage.end()
+        return false
     }
 
     /** In a kiosk: another app that offers its files, and without files Android's choice of pictures, where no suspension can stop it. */
@@ -165,6 +172,7 @@ class GuppyAccessibilityService : AccessibilityService() {
     private fun leadAway(from: String) {
         quietUntil = SystemClock.uptimeMillis() + QUIET_MS
         Log.i("Guppy", "led away from $from")
+        graph.projectorPage.end()
         performGlobalAction(GLOBAL_ACTION_HOME)
         Toast.makeText(this, R.string.settings_closed, Toast.LENGTH_LONG).show()
     }
@@ -227,8 +235,6 @@ class GuppyAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         current.compareAndSet(this, null)
         topStrip.hide()
-        overlay?.close()
-        overlay = null
         scope.cancel()
         injector.close()
         super.onDestroy()

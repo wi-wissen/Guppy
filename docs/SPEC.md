@@ -242,7 +242,8 @@ Neu sind zwei Befehle: `{"cmd": "reset"}` und `{"cmd": "kiosk", "packages": ["�
 
 ### Bildschirmbild auf Android
 
-- **Aufnahme:** MediaProjection, freigegeben durch den Installer. Der Bedienungshilfen-Dienst liefert Einzelbilder, wenn die Aufnahme nicht läuft.
+- **Aufnahme:** MediaProjection, freigegeben durch den Installer oder durch die App selbst als Geräteinhaber. Der Bedienungshilfen-Dienst liefert Einzelbilder, wenn die Aufnahme nicht läuft.
+- **Hinweis:** „Fernansicht aktiv“ steht auch ohne den Bedienungshilfen-Dienst über jeder App. Android blendet ihn dann über einigen eigenen Seiten aus, zum Beispiel bei der Frage nach einer Berechtigung. So lange geht kein Bild hinaus, die Lehrkraft sieht „Pausiert: Android zeigt gerade eine eigene Seite“.
 - **Übersicht:** WebP mit 480 Pixeln Breite, höchstens ein Bild pro Sekunde und nur bei Änderungen.
 - **Große Ansicht:** volle Auflösung, höchstens 5 Bilder pro Sekunde, etwa 1 Mbit/s.
 - **Steuern:** Tippen, Wischen und Text über den Bedienungshilfen-Dienst. Rechtsklick entspricht langem Drücken, `Esc` entspricht Zurück.
