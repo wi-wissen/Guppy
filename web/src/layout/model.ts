@@ -314,17 +314,6 @@ const standardApps = (data: ReadonlyMap<string, Json>): string[] => {
 export const listedApps = (android: Uint8Array | null): string[] =>
   ownApps(read("android.json", android) ?? new Map()).map((it) => String(mapOf(it).get("package")));
 
-/**
- * Without "all apps": what Guppy installs but the layout does not name. The tablet puts it behind the last tile of the
- * last page by itself (HomeLayout.withNew in the app). Otherwise nothing: it stands in "All apps".
- */
-export function comesByItself(android: Uint8Array | null, layout: Layout): string[] {
-  const data = read("android.json", android);
-  if (layout.allApps || !data) return [];
-  const placed = placedKeys(layout);
-  return [...new Set([...listedApps(android), ...standardApps(data)])].filter((it) => !placed.has(it) && it !== APP);
-}
-
 /** An android.json that wants none, not even those of the standard list. */
 export const NO_APPS = new TextEncoder().encode('{"version": 1, "apps": []}');
 

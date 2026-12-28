@@ -137,12 +137,7 @@ test("switches all apps off and makes sets for lessons", async ({ page }) => {
   await expect(all).toBeDisabled();
   await tile(page, "Krita").click();
   await page.getByRole("button", { name: "To the pages" }).click();
-  await expect(page.getByTestId("by-itself")).toHaveCount(0);
   await all.uncheck();
-  // The other apps of the list come by themselves, behind it. The bookmark does not.
-  await expect(page.getByTestId("by-itself")).toHaveCount(3);
-  await expect(page.getByTestId("by-itself").last()).toContainText("added by itself");
-  await expect(page.getByTestId("layout")).toContainText("New apps are added at the end.");
   // The last one has to stay, or no app could be opened.
   await tile(page, "Krita").click();
   await tile(page, "Krita").click();
