@@ -85,6 +85,7 @@ import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.projector.Projector
 import io.github.wi_wissen.goldfish.apps.AppResult
+import io.github.wi_wissen.goldfish.apps.HandState
 import io.github.wi_wissen.goldfish.devicetest.TestItem
 import io.github.wi_wissen.goldfish.devicetest.TestResult
 import io.github.wi_wissen.goldfish.devicetest.TestVerdict
@@ -120,6 +121,8 @@ data class AdminState(
     val apps: List<AppRow> = emptyList(),
     /** What android.json puts on the start screen and this tablet leaves out. */
     val homeWithout: List<String> = emptyList(),
+    /** An app from a file, step by step. */
+    val byHand: HandState? = null,
     val updating: Boolean = false,
     val selfUpdate: AppResult? = null,
     val kioskEnabled: Boolean = false,
@@ -166,6 +169,9 @@ interface AdminActions {
     suspend fun saveDevice(room: String, number: String, teacher: Boolean): String? = null
     suspend fun saveWifi(ssid: String, password: String?, hidden: Boolean): String? = null
     fun checkUpdates() = Unit
+    fun chooseApp() = Unit
+    fun installApp() = Unit
+    fun dismissApp() = Unit
     suspend fun saveKiosk(enabled: Boolean, packages: Set<String>): String? = null
     fun arrange() = Unit
     fun startKiosk(packages: Set<String>) = Unit
@@ -440,10 +446,12 @@ private fun WifiPage(state: AdminState, actions: AdminActions, messages: Snackba
 
 @Composable
 private fun AppsPage(state: AdminState, actions: AdminActions) {
+    state.byHand?.let { HandDialog(it, actions) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Button(actions::checkUpdates, enabled = !state.updating) {
             Text(stringResource(if (state.updating) R.string.apps_checking else R.string.apps_check))
         }
+        OutlinedButton(actions::chooseApp, enabled = !state.updating && state.byHand == null) { Text(stringResource(R.string.hand_title)) }
         OutlinedButton(actions::arrange) { Text(stringResource(R.string.arrange_title)) }
         if (state.updating) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
     }
@@ -476,6 +484,7 @@ private fun AppResult.text(): Int = when (this) {
     AppResult.INSTALLING -> R.string.app_installing
     AppResult.WRONG_SIGNER -> R.string.app_wrong_signer
     AppResult.WRONG_PACKAGE -> R.string.app_wrong_package
+    AppResult.NO_EXTRA_FILES -> R.string.app_no_extra_files
     AppResult.WRONG_PROCESSOR -> R.string.app_wrong_processor
     AppResult.DAMAGED -> R.string.app_damaged
     AppResult.OLDER -> R.string.app_older

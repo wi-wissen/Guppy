@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
+import android.provider.OpenableColumns
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -106,14 +107,29 @@ class AdminActivity : ComponentActivity() {
         }
     }
 
+    /** The same while an admin chooses the file of an app. */
+    private var choosing = false
+    private val chooseApp = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        choosing = false
+        if (uri == null || !open.value) return@registerForActivityResult
+        graph.scope.launch {
+            val name = runCatching {
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+            }.getOrNull()
+            graph.handInstall.read(name.orEmpty()) { applicationContext.contentResolver.openInputStream(uri) }
+        }
+    }
+    private val inDialog get() = toSave != null || choosing
+
     /** Whoever finds the file dialog later must not get behind the password with it. */
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = closeBehindDialog()
     }
 
     private fun closeBehindDialog() {
-        if (toSave == null) return
+        if (!inDialog) return
         toSave = null
+        choosing = false
         close()
     }
 
@@ -139,11 +155,12 @@ class AdminActivity : ComponentActivity() {
                 val isOpen by open.collectAsStateWithLifecycle()
                 val current by state.collectAsStateWithLifecycle()
                 val arranged by arranging.collectAsStateWithLifecycle()
+                val byHand by graph.handInstall.state.collectAsStateWithLifecycle()
                 when {
                     !isOpen -> Login()
                     else -> {
                         val held = arranged
-                        if (held == null) AdminScreen(current, actions) else Arrange(held)
+                        if (held == null) AdminScreen(current.copy(byHand = byHand), actions) else Arrange(held)
                     }
                 }
             }
@@ -162,14 +179,14 @@ class AdminActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (toSave != null && !isChangingConfigurations) lifecycleScope.launch {
+        if (inDialog && !isChangingConfigurations) lifecycleScope.launch {
             delay(DIALOG_MS)
             if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) closeBehindDialog()
         }
         graph.pupil.setPrivate(false)
         graph.adminInFront = false
         // The device test and the lock page put another window in front for a moment.
-        if (!testing && toSave == null && !isChangingConfigurations) close()
+        if (!testing && !inDialog && !isChangingConfigurations) close()
     }
 
     private fun close() {
@@ -400,6 +417,26 @@ class AdminActivity : ComponentActivity() {
 
         override fun checkUpdates() {
             graph.scope.launch { graph.updater.run() }
+        }
+
+        override fun chooseApp() {
+            choosing = true
+            try {
+                this@AdminActivity.chooseApp.launch(arrayOf("*/*")) // hardly any app knows the types of these files
+            } catch (_: ActivityNotFoundException) {
+                choosing = false
+            }
+        }
+
+        override fun installApp() {
+            graph.scope.launch { graph.handInstall.install() }
+        }
+
+        override fun dismissApp() {
+            graph.scope.launch {
+                graph.handInstall.dismiss()
+                reload.update { it + 1 }
+            }
         }
 
         override fun arrange() {

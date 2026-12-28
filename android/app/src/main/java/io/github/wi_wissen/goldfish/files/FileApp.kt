@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -42,12 +43,17 @@ class FileApp(private val context: Context) {
     /**
      * Android's choice of pictures. From Android 15 on it is an app of its own; before that it is a part of the storage
      * for media, which every app needs and nobody may stop. There the accessibility service closes it.
+     *
+     * Also while it does not answer: its pages are off at first, and Android switches them on at some time after a start,
+     * perhaps in the middle of an exam.
      */
-    fun pictureChoosers(): Set<String> = listOf(
-        Intent("android.provider.action.PICK_IMAGES"),
-        Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),
-    ).flatMap { packages.queryIntentActivities(it, PackageManager.MATCH_SYSTEM_ONLY) }.map { it.activityInfo.packageName }
-        .filterTo(mutableSetOf()) { it in setOf("com.android.photopicker", "com.google.android.photopicker") }
+    fun pictureChoosers(): Set<String> = setOf("com.android.photopicker", "com.google.android.photopicker").filterTo(mutableSetOf()) {
+        try {
+            packages.getApplicationInfo(it, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+    }
 
     /** The apps that let another app choose a file from them, such as a gallery. */
     fun givers(): Set<String> = listOf("image/*", "video/*", "audio/*", "*/*").flatMap { type ->

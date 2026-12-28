@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import io.github.wi_wissen.goldfish.notices.Notice
+import io.github.wi_wissen.goldfish.ui.HandDialog
 import io.github.wi_wissen.goldfish.ui.NoticeActions
 import io.github.wi_wissen.goldfish.ui.NoticeApp
 import io.github.wi_wissen.goldfish.ui.NoticeCard
@@ -38,6 +39,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.apps.AppResult
+import io.github.wi_wissen.goldfish.apps.PackageFacts
+import io.github.wi_wissen.goldfish.apps.HandState
 import io.github.wi_wissen.goldfish.ui.PageProblem
 import io.github.wi_wissen.goldfish.ui.WebAppActions
 import io.github.wi_wissen.goldfish.ui.WebAppScreen
@@ -414,6 +417,10 @@ class ScreenshotTest {
     @Test fun adminWifi() = page(AdminSection.WIFI)
     @Test fun adminApps() = page(AdminSection.APPS)
     @Test fun adminUsers() = page(AdminSection.USERS)
+    @Test fun adminAppByHand() = shot("admin-app-by-hand") {
+        val facts = PackageFacts("org.example.physik", 42, "4.2", setOf("affdb124d3f4720c2f98dbca9eacba0514fba4306e20a2786c861c3c0d6ff292"))
+        HandDialog(HandState.Ready("Physik-Labor", facts, null, false, 3), object : AdminActions {})
+    }
     @Test fun adminKiosk() = page(AdminSection.KIOSK)
     @Test fun adminProtection() = page(AdminSection.PROTECTION)
     @Test fun adminTest() = page(AdminSection.TEST)

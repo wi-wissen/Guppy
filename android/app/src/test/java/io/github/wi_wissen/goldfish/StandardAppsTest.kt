@@ -31,7 +31,7 @@ class StandardAppsTest {
         val all = names(AndroidConfig())
         assertEquals("one app for each", StandardApp.entries.size, all.distinct().size)
         assertEquals(AppSettings.BRAVE, all.first())
-        assertEquals(all - "org.akanework.gramophone", names(AndroidConfig(remove = setOf(StandardApp.MUSIC))))
+        assertEquals(all - "org.fossify.musicplayer", names(AndroidConfig(remove = setOf(StandardApp.MUSIC))))
         val own = AndroidApp("org.fossify.math", AppSource.SchoolServer, "ab".repeat(32))
         val changed = StandardApps.resolve(AndroidConfig(add = listOf(AndroidApp("org.example.app", AppSource.FDroid, null), own))).apps
         assertEquals("the school's own first", listOf("org.example.app", "org.fossify.math", AppSettings.BRAVE), changed.take(3).map { it.packageName })
