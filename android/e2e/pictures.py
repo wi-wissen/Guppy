@@ -332,6 +332,7 @@ def procraft(name):
             shell(f"input swipe {a} {y} {b} {y} 400")
         time.sleep(3)
     check("the water is painted", not strokes, strokes)
+    take("app-pc1")
     brush("teal", 470)
     for x, tall in ((330, 9), (2200, 7), (2330, 10)):
         line([(round(x + 45 * math.sin(at * 1.2)), 1530 - at * 85) for at in range(tall)])
