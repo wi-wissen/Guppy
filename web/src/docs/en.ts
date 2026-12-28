@@ -41,7 +41,7 @@ const docs: Docs = {
         { table: [
           ["What happens", "What helps"],
           ["The camera for the QR code does not open.", "That works only on the very first screen. Reset the tablet once more."],
-          ["Google blocks the installation after the scan.", "Google is still checking Guppy. Take the cable until then."],
+          ["Google blocks the installation after the scan.", "Guppy is not registered with Google yet. Take the cable until then."],
           ["The tablet is not in the browser's window.", "Take a cable that carries data, some charging cables do not. Check USB debugging. Unlock the screen."],
           ["“Another program is using the tablet.”", "Close Android Studio, other tabs with this page and programs of the maker, then plug the cable in again."],
           ["“There is still an account on the tablet.”", "Reset it once more and finish the assistant without an account."],

@@ -574,7 +574,7 @@ const en = {
     dense: "This QR code is very fine. Show it large, on a bright screen.",
     alt: "QR code for the setup",
     print: "Print QR code",
-    playProtect: "Google is still checking Guppy and may block the installation until then.",
+    playProtect: "Guppy is not registered with Google yet, so Google may block the installation.",
     howTitle: "On every tablet",
     laterTitle: "Add the extras with the cable",
     how: [

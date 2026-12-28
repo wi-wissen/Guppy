@@ -562,7 +562,7 @@ const de: Texts = {
     dense: "Dieser QR-Code ist sehr fein. Groß und auf einem hellen Bildschirm zeigen.",
     alt: "QR-Code zum Einrichten",
     print: "QR-Code drucken",
-    playProtect: "Google prüft Guppy noch und kann die Installation bis dahin blockieren.",
+    playProtect: "Guppy ist bei Google noch nicht angemeldet. Google kann die Installation deshalb blockieren.",
     howTitle: "An jedem Tablet",
     laterTitle: "Extras mit dem Kabel ergänzen",
     how: [

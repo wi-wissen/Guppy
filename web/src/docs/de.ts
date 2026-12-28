@@ -41,7 +41,7 @@ const docs: Docs = {
         { table: [
           ["Was passiert", "Was hilft"],
           ["Die Kamera für den QR-Code geht nicht auf.", "Das geht nur auf dem allerersten Bildschirm. Das Tablet noch einmal zurücksetzen."],
-          ["Google blockiert die Installation nach dem Scannen.", "Google prüft Guppy noch. Bis dahin das Kabel nehmen."],
+          ["Google blockiert die Installation nach dem Scannen.", "Guppy ist bei Google noch nicht angemeldet. Bis dahin das Kabel nehmen."],
           ["Das Tablet steht nicht im Fenster des Browsers.", "Ein Kabel nehmen, das Daten überträgt, manche Ladekabel können das nicht. USB-Debugging prüfen. Den Bildschirm entsperren."],
           ["„Ein anderes Programm benutzt das Tablet.“", "Android Studio, andere Tabs dieser Seite und Programme des Herstellers schließen, das Kabel neu anstecken."],
           ["„Auf dem Tablet ist noch ein Konto.“", "Noch einmal zurücksetzen und den Assistenten ohne Konto abschließen."],
