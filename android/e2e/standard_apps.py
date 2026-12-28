@@ -6,7 +6,7 @@ and opens from there, and Brave opens a page.
     GUPPY_APK       the test build
     GUPPY_OUT       directory for screenshots and logs (default: e2e-out)
 
-For a fresh emulator with internet. Loads the real files from F-Droid and GitHub, about 1.5 GB, so it is not for every
+For a fresh emulator with internet. Loads the real files from F-Droid and GitHub, about 2 GB, so it is not for every
 change.
 """
 import http.server
@@ -26,7 +26,7 @@ from tablet import APP, adb, check, end, find, hook, nodes, on_top, reset_done, 
 
 BRAVE, MUSIC = "com.brave.browser", "org.fossify.musicplayer"
 LARGE = "dev.daijro.honeydew"     # 800 MB, comes after the others
-STUDIOS = (LARGE, "io.github.artcraftandroid.tooncraft")
+STUDIOS = (LARGE, *(f"io.github.artcraftandroid.{name}" for name in ("tooncraft", "procraft", "capcraft")))
 SOURCE = pathlib.Path(__file__).resolve().parents[1] / "app/src/main/java/io/github/wi_wissen/goldfish/apps/StandardApps.kt"
 # Name of the app: what came with the tablet for the same. It stays beside ours.
 STANDARD = {
@@ -41,6 +41,8 @@ STANDARD = {
     "org.fossify.math": ("com.google.android.calculator", "com.android.calculator2"),
     "org.fossify.notes": ("com.google.android.keep",),
     "io.github.artcraftandroid.tooncraft": (),
+    "io.github.artcraftandroid.procraft": (),
+    "io.github.artcraftandroid.capcraft": (),
     LARGE: (),
 }
 

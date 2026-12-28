@@ -183,6 +183,8 @@ public enum class StandardApp(public val id: String) {
     MUSIC("music"),
     LOCALSEND("localsend"),
     ANIMATION("animation"),
+    PAINTING("painting"),
+    VIDEO_STUDIO("video-studio"),
     MUSIC_STUDIO("music-studio"),
 }
 

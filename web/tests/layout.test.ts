@@ -53,10 +53,10 @@ describe("the file", () => {
   it("offers the standard list as the school has changed it", () => {
     const labels = (data: object) => choices(file({ version: 1, ...data }), null, emptyLayout()).map((it) => it.label);
     expect(labels({})).toEqual(["Brave", "Fossify Documents", "Fossify Notes", "Fossify Camera", "Fossify Gallery", "Fossify Calculator", "Fossify Clock",
-      "Fossify Calendar", "Fossify Music Player", "LocalSend", "ToonCraft", "Honeydew"]);
+      "Fossify Calendar", "Fossify Music Player", "LocalSend", "ToonCraft", "ProCraft", "CapCraft", "Honeydew"]);
     const own = { add: [{ package: GEO, source: "fdroid" }], remove: ["music", "camera"] };
     expect(labels(own).slice(0, 2)).toEqual(["GeoGebra Graphing Calculator", "Brave"]);
-    expect(labels(own)).toHaveLength(11);
+    expect(labels(own)).toHaveLength(13);
     expect(labels({ apps: [] })).toEqual([]);
     const after = writeLayout(file({ version: 1, ...own }), { ...emptyLayout(), notifying: [GEO] });
     expect(json(after)).toEqual({ version: 1, add: [{ package: GEO, source: "fdroid", notifications: true }], remove: ["music", "camera"] });

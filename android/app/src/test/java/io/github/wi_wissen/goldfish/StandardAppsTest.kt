@@ -53,12 +53,14 @@ class StandardAppsTest {
     }
 
     @Test
-    fun `the large one comes last, both studios as releases of GitHub`() {
-        val (animation, music) = StandardApps.resolve(AndroidConfig()).apps.takeLast(2)
+    fun `the large one comes last, the studios as releases of GitHub`() {
+        val (animation, painting, video, music) = StandardApps.resolve(AndroidConfig()).apps.takeLast(4)
         assertEquals("dev.daijro.honeydew", music.packageName)
         assertEquals(setOf(music.packageName), StandardApps.large)
         assertEquals(AppSource.GitHubRelease("daijro/honeydew", "honeydew-android-{version}-arm.apk"), music.source)
         assertTrue("${animation.source}", (animation.source as AppSource.GitHubRelease).file.startsWith("tooncraft-{version}-android-"))
+        assertTrue("${painting.source}", (painting.source as AppSource.GitHubRelease).file.startsWith("procraft-{version}-android-"))
+        assertEquals(AppSource.GitHubRelease("bearcraft-studios/capcraft-android", "capcraft-android-{version}.apk"), video.source)
     }
 
     @Test

@@ -87,7 +87,8 @@ object StandardApps {
     }
 
     /** Only for ARM. Emulators translate the one for 64 bits. */
-    private val TOONCRAFT = "tooncraft-{version}-android-" + (if (Build.SUPPORTED_ABIS.firstOrNull() == "armeabi-v7a") "legacy-armeabi-v7a" else "arm64") + ".apk"
+    private val ARM = (if (Build.SUPPORTED_ABIS.firstOrNull() == "armeabi-v7a") "legacy-armeabi-v7a" else "arm64") + ".apk"
+    private const val BEARCRAFT = "75c802d4487299b7a5ff236077b90aed19124ca49fe046b381d467af038ceff2"
 
     /** No private tabs, no AI, no wallet, no news. The same as in shared/config-fixtures/valid/android-brave.json. */
     private val BRAVE_SETTINGS = mapOf(
@@ -142,8 +143,17 @@ object StandardApps {
         ),
         StandardApp.NOTES to StandardAppFacts("org.fossify.notes", FOSSIFY, twins = setOf("com.google.android.keep")),
         StandardApp.ANIMATION to StandardAppFacts(
-            "io.github.artcraftandroid.tooncraft", "75c802d4487299b7a5ff236077b90aed19124ca49fe046b381d467af038ceff2", allow(listOf(RECORD_AUDIO)),
-            source = AppSource.GitHubRelease("bearcraft-studios/tooncraft", TOONCRAFT),
+            "io.github.artcraftandroid.tooncraft", BEARCRAFT, allow(listOf(RECORD_AUDIO)),
+            source = AppSource.GitHubRelease("bearcraft-studios/tooncraft", "tooncraft-{version}-android-$ARM"),
+        ),
+        StandardApp.PAINTING to StandardAppFacts(
+            "io.github.artcraftandroid.procraft", BEARCRAFT, source = AppSource.GitHubRelease("bearcraft-studios/procraft", "procraft-{version}-android-$ARM"),
+        ),
+        // Only for 64 bits.
+        StandardApp.VIDEO_STUDIO to StandardAppFacts(
+            "io.github.artcraftandroid.capcraft", "7356d58ae3446b3e6cc457d0b9901700376c787310c9dba14e9c11866588eeb5",
+            allow(PICTURES + READ_MEDIA_AUDIO + RECORD_AUDIO),
+            source = AppSource.GitHubRelease("bearcraft-studios/capcraft-android", "capcraft-android-{version}.apk"),
         ),
         // The file with the sounds inside, 800 MB. The small one asks to load them, after every reset again.
         // It cannot replace itself with the small one: nobody but Guppy installs apps on the tablet.

@@ -556,7 +556,8 @@ export const STANDARD_APPS: Record<string, string> = {
   browser: "com.brave.browser", documents: "org.fossify.documents", notes: "org.fossify.notes", camera: "org.fossify.camera",
   gallery: "org.fossify.gallery", calculator: "org.fossify.math", clock: "org.fossify.clock", calendar: "org.fossify.calendar",
   music: "org.fossify.musicplayer", localsend: "org.localsend.localsend_app",
-  animation: "io.github.artcraftandroid.tooncraft", "music-studio": "dev.daijro.honeydew",
+  animation: "io.github.artcraftandroid.tooncraft", painting: "io.github.artcraftandroid.procraft",
+  "video-studio": "io.github.artcraftandroid.capcraft", "music-studio": "dev.daijro.honeydew",
 };
 
 function checkRemoved(c: Checker, removed: Json[]): void {
