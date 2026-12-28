@@ -89,7 +89,8 @@ class LookController(private val context: Context, private val graph: AppGraph) 
         val personal = graph.files.look.value
         if (personal == null) trouble.value = null
         val now = personal ?: kept
-        var look = Look.of(now, graph.config.settings()?.desktop?.appearance, schoolPicture()).asAndroid()
+        val school = graph.config.settings()
+        var look = Look.of(now, school?.desktop?.appearance, schoolPicture(), school?.android?.themedIcons == true).asAndroid()
         if (look.color == LookColor.Picture) {
             val seed = pictures.knownSeed(look.picture)
             if (seed == null) graph.scope.launch { if (pictures.seed(look.picture) != null) refresh() }

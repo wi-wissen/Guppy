@@ -35,6 +35,7 @@ import io.github.wi_wissen.goldfish.ui.Schemes
 import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -287,6 +288,18 @@ class LookTest {
         graph.look.forgetAll()
         assertEquals(Look(), graph.look.current.value)
         assertNull(graph.state.look)
+    }
+
+    @Test
+    fun `the school presets icons in the colour, and a person changes it until the reset`() {
+        graph.config.fill(ConfigFile.DEVICE to """{"version": 1, "room": "r204", "number": "07"}""", ConfigFile.ANDROID to """{"version": 1, "themed_icons": true}""")
+        graph.look.start()
+        assertTrue(graph.look.current.value.themedIcons)
+        graph.look.change { it.withThemedIcons(false) }
+        runBlocking { graph.look.flush(5_000) }
+        assertFalse("also when the app starts again", LookController(app, graph).apply { start() }.current.value.themedIcons)
+        graph.look.forgetAll()
+        assertTrue(graph.look.current.value.themedIcons)
     }
 
     private fun night(on: Boolean) {

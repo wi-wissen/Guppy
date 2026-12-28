@@ -323,9 +323,10 @@ const de: Texts = {
     waiting: "Ein Tablet anstecken und mit „Tablet hinzufügen“ auswählen.",
     count: (done) => (done === 1 ? "1 Tablet ist eingerichtet." : `${done} Tablets sind eingerichtet.`),
     states: {
-      approval: "Am Tablet „Zulassen“ antippen", name: "Wartet auf Raum und Nummer", running: "Wird eingerichtet", done: "Fertig, abziehen",
-      old: "Ist schon eingerichtet", gone: "Wieder anstecken, dann geht es weiter", failed: "Das hat nicht geklappt",
+      approval: "Am Tablet „Zulassen“ antippen", name: "Raum und Nummer eintragen", running: "Angesteckt lassen", done: "Fertig, abziehen",
+      old: "Schon eingerichtet, abziehen", gone: "Wieder anstecken", failed: "Fehlgeschlagen, Hinweis beachten",
     },
+    working: "Wird eingerichtet …",
     almost: "Abziehen und am Tablet weitermachen: Es zeigt „Fast fertig“",
     giveUp: "Aufgeben",
     policyTitle: "Ohne jedes Tablet im Browser auszuwählen",

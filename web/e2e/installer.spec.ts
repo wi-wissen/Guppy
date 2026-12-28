@@ -169,6 +169,8 @@ test.describe("many tablets", () => {
     expect(JSON.parse((await page.getByTestId("policy").textContent())!)).toEqual([{ devices: [{ vendor_id: 1256 }], urls: [new URL(page.url()).origin] }]);
     await page.getByTestId("station-stop").click();
     await expect(page.getByLabel("Admin password")).toBeEnabled();
+    const [list] = await Promise.all([page.waitForEvent("download"), page.getByTestId("station-save").click()]);
+    expect(await readFile(await list.path(), "utf8")).toContain("r205-7");
     expect(seen.console).toEqual([]);
   });
 
