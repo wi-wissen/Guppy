@@ -55,6 +55,7 @@ teacher's device in the school network, encrypted, and are not recorded by Guppy
 | Screen recording (`PROJECT_MEDIA`) | The teacher's view described above |
 | Accessibility service | The teacher's help by remote control, the note that somebody watches, and leading pupils away from Android's settings. It is switched on by a person during the setup |
 | `WRITE_SETTINGS`, `WRITE_SECURE_SETTINGS` | Text size and magnification; the accessibility service when the setup runs over USB |
+| `REQUEST_INSTALL_PACKAGES`, `WRITE_EXTERNAL_STORAGE` (up to Android 12) | Extra files (OBB) of an app the school installs. Android gives no other way to that folder. Void except in that moment |
 | `QUERY_ALL_PACKAGES` | The start screen and the reset have to know the school's apps |
 | VPN service | Blocks the internet on the tablet when the teacher asks for it. It forwards no traffic to anybody |
 

@@ -86,7 +86,8 @@ There is no shell in this setup, so the app takes the rights itself:
 
 | Right | How |
 | --- | --- |
-| `PROJECT_MEDIA`, `MANAGE_EXTERNAL_STORAGE`, `WRITE_SETTINGS` | The device owner sets these app-ops for itself with `AppOpsManager.setMode(String, …)`, reads them back, and does so again at every start and in the device test. Nothing but these three, only for its own package |
+| `PROJECT_MEDIA`, `MANAGE_EXTERNAL_STORAGE`, `WRITE_SETTINGS` | The device owner sets these app-ops for itself with `AppOpsManager.setMode(String, …)`, reads them back, and does so again at every start and in the device test. Nothing but these three and the next one, only for its own package |
+| `REQUEST_INSTALL_PACKAGES` | The same way, but only when an app brings extra files (OBB): Android lets a process write to `Android/obb` only with it. The ban on unknown sources makes it void except in that moment (`apps.ApartExtraFiles`) |
 | accessibility service | A person: the app opens Android's list, there "Guppy: remote control", the switch, "Allow". The app comes back by itself. Required, see [Switches](#switches) |
 | access to notifications | A person: the app opens Android's page for it, there "Allow notification access" and "Allow". Required too |
 | `WRITE_SECURE_SETTINGS` | Not available: `setPermissionGrantState` refuses it. Guppy therefore cannot turn its accessibility service on again after somebody has turned it off |
@@ -130,7 +131,7 @@ the finish and is set with it, as after every setup.
 
 - It installs the app only if `version_code` in the status is lower than its own, and never calls `dpm set-device-owner`. An app with
   another signature (a preview of another build) cannot be replaced: reset the tablet and scan the current QR code.
-- The checks for accounts and users stay. Rights, configuration, status and finish are the same. All rights come over USB, so no
+- Accounts and users are not looked at again: Guppy manages the tablet already. Rights, configuration, status and finish are the same. All rights come over USB, so no
   switch is left for a person.
 - If `status` does not answer, the tablet is set up already: the page says so and leaves it alone.
 

@@ -1,33 +1,15 @@
 package io.github.wi_wissen.goldfish.setup
 
-import android.content.Context
-import android.content.Intent
-import android.provider.Settings
-import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.store.LocalState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** What only a person can switch on, on a page of Android. [id] is the name in docs/SETUP-PROTOCOL.md. */
-enum class GuidedSwitch(val id: String, private val page: String) {
-    /** The accessibility service: remote control, and the note that somebody watches. */
-    REMOTE_CONTROL("remote_control", Settings.ACTION_ACCESSIBILITY_SETTINGS),
-
-    /** The access to notifications: Guppy shows those of the apps a school allows. */
-    NOTIFICATIONS("notifications", Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS);
-
-    /** Android's page with the switch, or with the list it is in. */
-    fun open(context: Context): Intent = Intent(page).apply {
-        if (this@GuidedSwitch == NOTIFICATIONS) {
-            putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, NoticeListener.component(context).flattenToString())
-        }
-    }
-}
-
 /**
  * The setup is not finished before every switch is on: until then the home screen shows the page with the missing one,
  * also after a restart. Once all were on, that is over for good: what is lost later never stops a class.
+ *
+ * [REQUIRED] is the one place that decides whether the setup asks for them.
  */
 class GuidedSwitches(
     private val state: LocalState,
@@ -54,5 +36,9 @@ class GuidedSwitches(
         }
         if (complete || fewer) onTurnedOn(complete)
         return open.value
+    }
+
+    companion object {
+        const val REQUIRED = true
     }
 }
