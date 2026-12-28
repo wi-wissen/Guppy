@@ -14,7 +14,8 @@ right. Nothing here has been seen on a real tablet, and makers change the status
 - Guppy closes the ways that lead past the start screen into Android's settings. Each gap that is left goes to the
   maintainer with version and effect; which there are is still being measured.
 - Watching works without the accessibility service, see below. Remote control and the picture of a monitor need it.
-- **Never hide Android's settings app on Android 11.** A tablet did not finish starting after that (5 minutes) **[T]**.
+- **Android's settings app is never hidden or disabled, on no version.** Android 11 to 15 did not finish starting after
+  that (5 minutes each); Android 16 did **[T]**. Suspending it on Android 11 to 14 is harmless.
 
 What follows is what was found, also about the way that was not taken.
 
@@ -39,8 +40,19 @@ Android 16.
 
 ## The open bar without lock task
 
-Android 11, settings suspended: a tap still switches Wi-Fi, Bluetooth and the rotation. Android 16 refuses to suspend the
-settings; tiles held down lead into them. **[T]**
+With all restrictions of `SettingsGuard` and more, and the settings suspended on Android 11 to 14 **[T]**. Not measured:
+single tiles, what can be changed on an open page, and the bars of makers.
+
+| | 11 | 12 to 14 | 15, 16 |
+|---|---|---|---|
+| Wi-Fi tile | switches off; the owner can switch it on again | stays on | stays on |
+| Bluetooth tile | switches off; the owner can switch it on again | the same | opens a panel with the switch |
+| Airplane mode | refused | refused | refused |
+| Do not disturb | refused | refused | 15 refused, 16 opens a panel |
+| Rotation | switches | switches | switches |
+| Tiles held down | refused | refused | open pages of the settings |
+| Links from apps into the settings | refused | refused | open |
+| Pages for default apps and the start screen, opened by an app | open | open | open |
 
 ## Notifications without access to them
 
@@ -56,8 +68,8 @@ of its own, otherwise Android 16 merges them. A pupil cannot swipe them away. Af
 
 ## Tiles of the quick settings
 
-Only without lock task. On Android 11 `sysui_qs_tiles` can be written with `WRITE_SECURE_SETTINGS` (cable) and holds over
-a restart, but a pupil can edit it. Android 16 writes its own list back at once; `cmd statusbar set-tiles` only adds. **[T]**
+Only without lock task. On Android 11 to 14 `sysui_qs_tiles` can be written with `WRITE_SECURE_SETTINGS` (cable). On 11 it
+held over a restart, and a pupil could edit it. Android 15 and 16 keep their own list; `cmd statusbar set-tiles` only adds. **[T]**
 
 ## Watching without the accessibility service
 
