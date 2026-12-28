@@ -5,7 +5,7 @@ name: Website
 on:
   push:
     branches: [main]
-    paths: ["web/**", "android/**", "!android/e2e/**", "!android/**/src/test/**", "!**.md", "scripts/site_releases.py", "scripts/sign-*.sh",
+    paths: ["web/**", "docs/screenshots/**", "android/**", "!android/e2e/**", "!android/**/src/test/**", "!**.md", "scripts/site_releases.py", "scripts/sign-*.sh",
       "scripts/release_version.py", ".github/workflows/site.yml"]
   workflow_dispatch:
   workflow_call:

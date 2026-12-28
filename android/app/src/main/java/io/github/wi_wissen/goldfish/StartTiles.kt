@@ -8,8 +8,8 @@ import io.github.wi_wissen.goldfish.config.WebAddress
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.look.AppIcon
 import io.github.wi_wissen.goldfish.look.AppIcons
-import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.notices.Notices
+import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.store.DeviceSettings
 import io.github.wi_wissen.goldfish.ui.ProjectorState
 import io.github.wi_wissen.goldfish.ui.StartState
@@ -58,8 +58,8 @@ class StartTiles(private val context: Context) {
             allApps = allApps,
             kioskUntil = rule.kioskUntil?.let { clockTime(context, inMs = it - SystemClock.elapsedRealtime()) },
             lockMissing = teacher && !graph.control.isScreenLockSet,
-            helpMissing = !graph.control.isAccessibilityEnabled(),
-            noticesMissing = Notices.allowedApps(settings).isNotEmpty() && !NoticeListener.isAccessGranted(context),
+            helpMissing = graph.isLost(GuidedSwitch.REMOTE_CONTROL),
+            noticesMissing = Notices.allowedApps(settings).isNotEmpty() && graph.isLost(GuidedSwitch.NOTIFICATIONS),
             classroom = graph.teacher.isAvailable,
             classroomSignIn = kiosk == null && graph.teacher.canSignIn,
             files = graph.files.services.isNotEmpty() && graph.kiosk.filesAllowed,

@@ -31,7 +31,7 @@ class SetupTest {
     private val staged by lazy { SetupStore(folder.root.resolve("setup"), testBox()) }
     private val config by lazy { ConfigStore(folder.root.resolve("config"), testBox()) }
     private var rights = SetupRights(true, true, true, true)
-    private val finisher by lazy { SetupFinisher(staged, config, state, { rights }, { PasswordHash.create(it, 1000) }) }
+    private val finisher by lazy { SetupFinisher(staged, config, state, { rights }, hash = { PasswordHash.create(it, 1000) }) }
 
     private fun send(name: String, text: String) = staged.write(name, text.byteInputStream())
     private fun codes(outcome: FinishOutcome) = (outcome as FinishOutcome.Refused).problems.map { it.code to it.file }
