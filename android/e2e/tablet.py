@@ -10,6 +10,8 @@ import sys
 import tempfile
 import threading
 import time
+import base64
+import zlib
 import xml.etree.ElementTree
 
 from frozen import report
@@ -206,6 +208,19 @@ def set_up(files, apk):
 def shot(name):
     with open(f"{OUT}/{name}.png", "wb") as f:
         f.write(adb("exec-out", "screencap", "-p", raw=True))
+    _log(name)
+
+
+def _log(name):
+    """A small picture in the log."""
+    p = Picture()
+    wide = 480
+    high = wide * p.height // p.width
+    rows = b"".join(b"\0" + b"".join(bytes(c >> 4 << 4 for c in p.at(x * p.width // wide, y * p.height // high)) for x in range(wide)) for y in range(high))
+    def part(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    png = b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", wide, high, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows, 9)) + part(b"IEND", b"")
+    print(f"PICTURE {name} {base64.b64encode(png).decode()}", flush=True)
 
 
 class Picture:
