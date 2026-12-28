@@ -31,6 +31,7 @@ MORE = r"""
       } catch (Exception e) { note = "ERROR " + e; say(note); stopSelf(); } return START_NOT_STICKY; }
     static int[] at(java.nio.ByteBuffer d, android.media.Image.Plane e, int x, int y) { int o = y * e.getRowStride() + x * e.getPixelStride(); return new int[]{d.get(o) & 255, d.get(o + 1) & 255, d.get(o + 2) & 255}; }
   }
+  public static class Tile extends android.service.quicksettings.TileService { public void onStartListening() { android.service.quicksettings.Tile t = getQsTile(); t.setLabel("Internet of the class"); t.setState(2); t.updateTile(); } public void onClick() { say("tile clicked"); } }
   public static class Boot extends BroadcastReceiver { public void onReceive(Context c, Intent i) {
     Context a = c.getApplicationContext(); if (!a.getSharedPreferences("s", 0).getBoolean("auto", false)) return;
     say("boot"); pin = true; if (now != null) now.follow();
@@ -38,6 +39,12 @@ MORE = r"""
     new Handler(Looper.getMainLooper()).postDelayed(() -> { say("recording after boot"); record(a); }, 45000); } }
 """
 CASES = r"""
+        case "locks": NotificationManager nm = c.getSystemService(NotificationManager.class); for (int k = 0; k < 12; k++) nm.cancel(100 + k);
+          nm.createNotificationChannel(new NotificationChannel("locks", "Locks", 2)); int[] icons = {android.R.drawable.ic_lock_lock, android.R.drawable.ic_menu_search, android.R.drawable.ic_menu_camera, android.R.drawable.ic_menu_call, android.R.drawable.ic_menu_mapmode, android.R.drawable.ic_lock_silent_mode, android.R.drawable.ic_menu_view, android.R.drawable.ic_delete};
+          for (int k = 0; k < n; k++) { Notification.Builder b = new Notification.Builder(c, "locks").setSmallIcon(icons[k]).setContentTitle("Lock " + k).setContentText("Closed by the teacher").setOngoing(true).setShowWhen(false); if (arg.equals("own")) b.setGroup("lock" + k); nm.notify(100 + k, b.build()); }
+          return "posted " + n;
+        case "tiles": return "" + android.provider.Settings.Secure.putString(c.getContentResolver(), "sysui_qs_tiles", arg);
+        case "hide": return "hidden asked " + d.setApplicationHidden(a, arg, n == 1) + ", is " + d.isApplicationHidden(a, arg);
         case "own": Object ops = c.getSystemService(AppOpsManager.class); for (String o : arg.split(",")) AppOpsManager.class.getMethod("setMode", String.class, int.class, String.class, int.class).invoke(ops, o, android.os.Process.myUid(), c.getPackageName(), n);
           return "may draw " + android.provider.Settings.canDrawOverlays(c) + ", project_media " + c.getSystemService(AppOpsManager.class).unsafeCheckOpNoThrow("android:project_media", android.os.Process.myUid(), c.getPackageName());
         case "later": new Handler(Looper.getMainLooper()).postDelayed(() -> record(c), n * 1000L); return "ok";
@@ -53,8 +60,9 @@ def owner():
         <category android:name="android.intent.category.HOME" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>
         <activity android:name="@.Main$Ask" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:taskAffinity="org.example.ask" android:excludeFromRecents="true" android:exported="false" />
         <service android:name="@.Main$Cap" android:exported="false" android:foregroundServiceType="mediaProjection" />
+        <service android:name="@.Main$Tile" android:exported="true" android:label="Internet of the class" android:icon="@android:drawable/ic_lock_lock" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter></service>
         <receiver android:name="@.Main$Boot" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter></receiver>
         <receiver android:name="@.Main$Do" android:exported="true" /><receiver android:name="@.Main$Admin" android:exported="true" android:permission="android.permission.BIND_DEVICE_ADMIN">
         <meta-data android:name="android.app.device_admin" android:resource="@xml/admin" /><intent-filter><action android:name="android.app.action.DEVICE_ADMIN_ENABLED" /></intent-filter></receiver>"""
     return apps.build(OWNER, code, inside.replace("@xml", "\0xml").replace("@android", "\0android"),
-        ("SYSTEM_ALERT_WINDOW", "QUERY_ALL_PACKAGES", "POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PROJECTION"))
+        ("SYSTEM_ALERT_WINDOW", "QUERY_ALL_PACKAGES", "POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "WRITE_SECURE_SETTINGS", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PROJECTION"))
