@@ -34,7 +34,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
@@ -67,12 +67,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toArgb
@@ -95,11 +93,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.apps.Shortcut
 import io.github.wi_wissen.goldfish.classroom.Block
+import io.github.wi_wissen.goldfish.classroom.Sign
 import io.github.wi_wissen.goldfish.config.HomeEntry
 import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.config.HomeList
@@ -134,7 +134,8 @@ data class ProjectorState(val connected: String? = null)
 data class StartState(
     val deviceName: String,
     val teacher: Boolean = false,
-    val date: String = "",
+    /** Null where Android's own bar can be pulled down, which shows it. The time is always in that bar. */
+    val date: String? = null,
     val apps: List<StartTile> = emptyList(),
     val bookmarks: List<StartTile> = emptyList(),
     val kiosk: Boolean = false,
@@ -152,25 +153,19 @@ data class StartState(
     /** Who is signed in there, null: the guest. In a further account of the tablet: its name. */
     val user: String? = null,
     /** A further account of the tablet. */
-    val account: Boolean = false,
+    val ownAccount: Boolean = false,
     val blocks: Set<Block> = emptySet(),
     val backdrop: Backdrop? = null,
-    /** So many of the apps, from the first on, stand in the school's own order. The others are sorted with the bookmarks. */
-    val first: Int = Int.MAX_VALUE,
     /** False in the kiosk. */
     val settings: Boolean = false,
     val themedIcons: Boolean = false,
-    /** The first installed browser of the school, for the dock. */
-    val browser: String? = null,
     val controls: ControlsState = ControlsState(),
     /** Android's quick settings are closed, so Guppy's own come from the top. */
     val ownQuickSettings: Boolean = false,
     /** See [AppearanceState.canBeDark]. */
     val canBeDark: Boolean = true,
-    /** What the school has put where. Null: Guppy arranges it. */
+    /** What stands where: as the school wants it, an admin on this tablet, or StartPreset. Null in a kiosk with a list of its own. */
     val home: HomeLayout? = null,
-    /** False: there is nothing but the start screen. */
-    val allApps: Boolean = true,
     /** The kiosk comes from a teacher in the classroom, for now. */
     val byTeacher: Boolean = false,
     val unsaved: Unsaved = Unsaved(),
@@ -179,8 +174,10 @@ data class StartState(
     /** The person was signed out without wanting it. */
     val cutOff: Boolean = false,
     val projector: ProjectorState? = null,
+    /** Null: this tablet is in no classroom. */
+    val raise: RaiseState? = null,
 ) {
-    val hasDrawer get() = allApps && !kiosk
+    val hasDrawer get() = !kiosk
 }
 
 class StartActions(
@@ -202,10 +199,12 @@ class StartActions(
     val saveAgain: () -> Unit = {},
     val lostSeen: () -> Unit = {},
     val projector: () -> Unit = {},
+    /** Null takes the sign back. */
+    val raise: (Sign?) -> Unit = {},
 )
 
 /**
- * The home screen as Android's launcher has it on a tablet: the date with who and where at the top left, icons in a
+ * The home screen as Android's launcher has it on a tablet: a card with who and where at the top, icons in a
  * grid directly on the picture, favourites in a dock, all apps with a search after swiping up. The measures are those of
  * the grid "6_by_5" for tablets in Launcher3, res/xml/device_profiles.xml. The time is in Android's status bar.
  */
@@ -213,7 +212,7 @@ class StartActions(
 fun StartScreen(everything: StartState, actions: StartActions, homePressed: Int = 0, topTouched: Int = 0, allAppsOpen: Boolean = false, quickOpen: Boolean = false, helped: Boolean = rememberHelped()) {
     val arranger = LocalArranger.current
     // Whoever arranges has all apps to choose from, also where the school shows none but its own.
-    val state = if (arranger == null) everything else everything.copy(home = arranger.shown, allApps = true, kiosk = false, blocks = emptySet(), lockMissing = false, helpMissing = false, noticesMissing = false, unsaved = Unsaved(), lost = false)
+    val state = if (arranger == null) everything else everything.copy(home = arranger.shown, kiosk = false, blocks = emptySet(), lockMissing = false, helpMissing = false, noticesMissing = false, unsaved = Unsaved(), lost = false)
     var asking by rememberSaveable { mutableStateOf(false) }
     val drawer = rememberDrawer(allAppsOpen)
     var quick by rememberSaveable { mutableStateOf(quickOpen) }
@@ -359,14 +358,8 @@ internal fun arrange(state: StartState, actions: StartActions, columns: Int, ope
         }
         return Arranged(dock.take(columns), if (there.isEmpty()) listOf(rest) else listOf(rest + there[0]) + there.drop(1), all, rest.size)
     }
-    // The school's order, otherwise the browser and then the first ones. A kiosk has few apps, they keep their names.
-    val own = apps.take(state.first.coerceAtMost(apps.size))
-    val favourites = (own.ifEmpty { apps.filter { it.tile.id == state.browser } } + apps).distinct()
-    val dock = if (state.kiosk) emptyList() else (listOfNotNull(classroom, files) + favourites.take(DOCK_APPS)).take(columns)
-    // A single app stands alone. The way to one's files is the name at the top.
-    val ownPages = listOfNotNull(classroom, files.takeUnless { state.kiosk && apps.size + pages.size == 1 })
-    val others = (ownPages + own + ((apps - own.toSet()) + pages).sortedWith(byName)) - dock.toSet()
-    return Arranged(dock, listOf(others), all)
+    // A kiosk has few apps, all of them stand there with their names, and "Meine Dateien" if its list names it.
+    return Arranged(emptyList(), listOf(listOfNotNull(classroom, files) + apps + pages), all)
 }
 
 @Composable
@@ -386,7 +379,7 @@ private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, 
         val arranged = arrange(state, actions, columns, openFolder)
         val settings = Place(stringResource(R.string.settings_title), R.drawable.ic_settings, actions.settings).takeIf { state.settings }
         Column(Modifier.fillMaxSize()) {
-            if (LocalArranger.current == null) Glance(state, actions, margin, reset) else ArrangeBar(margin) { Glance(state, StartActions(), margin) { } }
+            if (LocalArranger.current == null) Head(state, actions, margin, reset) else ArrangeBar(margin) { Head(state, StartActions(), margin) { } }
             Column(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(insets).padding(horizontal = margin)) {
                 val sign = Modifier.widthIn(max = 640.dp).padding(bottom = 12.dp)
                 if (state.lost) LostSign(actions.lostSeen, sign)
@@ -410,35 +403,19 @@ private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, 
     }
 }
 
-/** At the place of Android's glance area. */
+/** The card, and below it the date and what limits the tablet now. */
 @Composable
-private fun Glance(state: StartState, actions: StartActions, margin: Dp, reset: () -> Unit) {
-    val color = inkColor(state)
-    val veil = veil(state) { it.head }
-    Row(
-        Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to veil, 0.6f to veil, 1f to veil.copy(alpha = 0f)))
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
-            .padding(start = margin, end = margin, top = 20.dp, bottom = 24.dp),
-    ) {
-        val hint = stringResource(if (state.account) R.string.settings_account else if (state.user == null) R.string.files_sign_in else R.string.files_title)
-        val person = { if (state.account) actions.openSettings(SettingsSection.ACCOUNT) else actions.files() }
-        Row(
-            Modifier.clip(RoundedCornerShape(28.dp)).clickable(state.files || state.account, onClickLabel = hint, role = Role.Button, onClick = person).padding(8.dp),
-            Arrangement.spacedBy(16.dp),
-            Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.secondaryContainer, CookieShape()), contentAlignment = Alignment.Center) {
-                Image(painterResource(if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) R.drawable.mark_dark else R.drawable.mark), null, Modifier.size(34.dp))
-            }
-            Column {
-                Text(state.date, color = color, style = MaterialTheme.typography.headlineSmall)
-                FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val who = state.user ?: stringResource(if (state.teacher) R.string.start_teacher else R.string.start_guest)
-                    Text(stringResource(R.string.start_who_where, who, state.deviceName), color = color, style = MaterialTheme.typography.bodyLarge)
-                    if (state.kiosk) KioskMark(state.byTeacher, state.kioskUntil, actions, reset)
-                    BlockMarks(state.blocks, color)
-                }
-            }
+private fun Head(state: StartState, actions: StartActions, margin: Dp, reset: () -> Unit) = Column(
+    Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+        .padding(start = margin, end = margin, top = 12.dp, bottom = 16.dp),
+    Arrangement.spacedBy(12.dp),
+) {
+    StartCard(state, actions)
+    if (state.date != null || state.kiosk || state.blocks.isNotEmpty()) {
+        FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (state.date != null) Text(state.date, Modifier.padding(start = if (isPhone()) 20.dp else 16.dp, end = 4.dp).softVeil(veil(state, Ink::head)), color = inkColor(state), style = MaterialTheme.typography.titleMedium)
+            if (state.kiosk) KioskMark(state.byTeacher, state.kioskUntil, actions, reset)
+            BlockMarks(state.blocks, inkColor(state))
         }
     }
 }
@@ -596,9 +573,6 @@ private val NOTICE = 88.dp
 /** Launcher3's workspace_content_scale is 0.97. */
 private const val AWAY = 0.03f
 
-/** Beside "Klassenraum" and "Meine Dateien". */
-internal const val DOCK_APPS = 3
-
 @Composable
 internal fun Dots(pager: PagerState, ink: Color, veil: Color) = Row(
     Modifier.clearAndSetSemantics { },
@@ -625,13 +599,17 @@ internal fun Modifier.softVeil(color: Color): Modifier = if (color.alpha == 0f) 
 
 @Composable
 internal fun Tile(place: Place, themed: Boolean, ink: Color, veil: Color, modifier: Modifier, actions: StartActions, list: HomeList? = null) = Pressable(place, actions, modifier, list) { open, press ->
-    AppTile(place.tile, themed, ICON_SIZE, open, Modifier.fillMaxWidth(), PaddingValues(horizontal = if (isPhone()) 1.dp else 4.dp), press) {
+    AppTile(place.tile, themed, ICON_SIZE, open, Modifier.fillMaxWidth(), PaddingValues(horizontal = if (isPhone()) 3.dp else 4.dp), press) {
+        val phone = isPhone()
+        val style = if (phone) MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.1.sp) else MaterialTheme.typography.labelLarge
         Text(
             place.tile.label,
             Modifier.padding(top = 8.dp).softVeil(veil),
             color = ink,
-            style = if (isPhone()) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
-            maxLines = 2,
+            style = style,
+            // A single long word gets a little smaller before it is shortened. It is not broken in the middle.
+            autoSize = if (phone) TextAutoSize.StepBased(style.fontSize * 0.85f, style.fontSize, 0.25.sp) else null,
+            maxLines = if (phone && ' ' !in place.tile.label && '-' !in place.tile.label) 1 else 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )

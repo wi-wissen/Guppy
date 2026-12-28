@@ -165,6 +165,9 @@ public data class AndroidConfig(
     val remove: Set<StandardApp> = emptySet(),
 ) : ConfigModel {
     override val file: ConfigFile get() = ConfigFile.ANDROID
+    /** Every app the school names, wherever it is. Among them can be addresses of bookmarks. */
+    val named: Set<String>
+        get() = (apps.map { it.packageName } + kiosk.packages + home?.items.orEmpty() + appSets.flatMap { it.items }).toSet()
 }
 
 /** The standard list, by what each app is for. Which app that is, is up to Guppy. */
@@ -189,8 +192,6 @@ public data class HomeLayout(
     val dock: List<String> = emptyList(),
     /** In this order, without gaps. What does not fit on a page goes on in one of its own right after it. */
     val pages: List<List<HomeEntry>> = emptyList(),
-    /** False: only what stands here can be opened. */
-    val allApps: Boolean = true,
 ) {
     /** All pages one after the other. */
     val entries: List<HomeEntry> get() = pages.flatten()

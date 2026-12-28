@@ -13,7 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-/** The device owner could change every app-op of every app. Guppy takes three, for itself. */
+/** The device owner could change every app-op of every app. Guppy takes four, for itself. */
 @RunWith(AndroidJUnit4::class)
 class OwnRightTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
@@ -24,8 +24,8 @@ class OwnRightTest {
     private fun modes(uid: Int, name: String) = known.associateWith { runCatching { ops.unsafeCheckOpNoThrow(it, uid, name) }.getOrNull() }
 
     @Test
-    fun `only these three`() =
-        assertEquals(setOf("android:project_media", "android:manage_external_storage", "android:write_settings"), OwnRight.entries.map { it.op }.toSet())
+    fun `only these four`() =
+        assertEquals(setOf("android:project_media", "android:manage_external_storage", "android:write_settings", "android:system_alert_window"), OwnRight.entries.map { it.op }.toSet())
 
     @Test
     fun `nothing else changes, neither for Guppy nor for another app`() {
