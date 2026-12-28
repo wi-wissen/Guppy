@@ -205,6 +205,8 @@ def fossify(name):
 
 def localsend(name):
     start(LOCALSEND)
+    check("LocalSend is in the network", until(lambda: any(word.startswith("#") for word in said()), 30), said())
+    time.sleep(3)
     take(name)
 
 
