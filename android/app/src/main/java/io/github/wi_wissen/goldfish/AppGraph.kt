@@ -37,6 +37,7 @@ import io.github.wi_wissen.goldfish.admin.SettingsGuard
 import io.github.wi_wissen.goldfish.admin.SettingsWatch
 import io.github.wi_wissen.goldfish.admin.StandardAppRules
 import io.github.wi_wissen.goldfish.admin.SystemPages
+import io.github.wi_wissen.goldfish.admin.named
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppArchive
 import io.github.wi_wissen.goldfish.apps.AppCatalog
@@ -59,7 +60,6 @@ import io.github.wi_wissen.goldfish.classroom.ClassroomNetwork
 import io.github.wi_wissen.goldfish.classroom.Overlays
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
-import io.github.wi_wissen.goldfish.config.AndroidConfig
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
@@ -81,6 +81,7 @@ import io.github.wi_wissen.goldfish.notices.Notices
 import io.github.wi_wissen.goldfish.projector.OnePage
 import io.github.wi_wissen.goldfish.projector.PageReceiver
 import io.github.wi_wissen.goldfish.projector.Projector
+import io.github.wi_wissen.goldfish.reset.FirstReset
 import io.github.wi_wissen.goldfish.reset.MediaList
 import io.github.wi_wissen.goldfish.reset.NewDay
 import io.github.wi_wissen.goldfish.reset.NewDayReceiver
@@ -127,12 +128,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -340,7 +339,7 @@ class AppGraph(
     }
     private val browser = SchoolBrowser(
         control, state, ::browserRules, catalog::isInstalled, catalog::browsers,
-        mayHide = { reset.status.value is ResetState.Idle },
+        mayHide = ::isNobodyThere,
     )
     private val standardApps = StandardAppRules(control, ::standardRules, catalog::isInstalled)
     val blocks = Blocks(control, state, ::bootCount, appSettings, catalog::browsers, context.packageName, scope)
@@ -363,7 +362,7 @@ class AppGraph(
     /** Also for apps that were installed a moment ago. */
     private fun applyNotifications() {
         val settings = config.settings() ?: return
-        policies.applyNotifications(settings, catalog.allApps(), catalog.clocks())
+        policies.applyNotifications(settings, catalog.allApps(), catalog.clocks(), notWithout = setOf(StandardApps.MUSIC_PLAYER))
         if (notices.follow(settings)) NoticeListener.instance.value?.reload()
     }
 
@@ -422,6 +421,8 @@ class AppGraph(
             controls.forget()
             kiosk.forgetOpened()
             droppedApps.remove()
+            // Behind the cover, so that nobody loses an app they are using.
+            browser.apply(covered = true)
         },
         afterwards = {
             newSession.value = true
@@ -477,6 +478,20 @@ class AppGraph(
         archive = archive,
     )
     val nightlyLook = NightlyLook(context, state)
+    val firstReset = FirstReset(
+        state,
+        listed = { config.settings()?.android?.apps.orEmpty().map { it.packageName } },
+        isInstalled = { packages.installed(it) != null },
+        updates = updater.status,
+        isUnused = {
+            reset.status.first { it is ResetState.Idle }
+            val inFront = GuppyAccessibilityService.instance.value?.appInFront()
+            // In a kiosk something may have opened by itself, and nobody can say whether a person is at it.
+            kiosk.screen.value.kiosk == null && !state.hasOwner && files.session.value == null && server.teacherPass.value == null &&
+                (inFront == null || inFront == context.packageName)
+        },
+        reset = { reset.start() },
+    )
 
     /** An app has just come, at a start, at night, or because a teacher or an admin wanted it. */
     internal fun afterInstallation() {
@@ -684,6 +699,7 @@ class AppGraph(
             if (!afterSetup && server.isUsed) delay(Random.nextLong(SERVER_WAIT_MS)) // not the whole school at once
             nightlyLook.plan()
             server.run()
+            launch { firstReset.follow() }
             updater.runAtStart(immediately = afterSetup)
             if (updater.hasReached) nightlyLook.done()
         }
@@ -756,8 +772,11 @@ class AppGraph(
     private fun browserRules(): SchoolBrowser.Rules {
         val settings = config.settings()
         val android = settings?.android
-        return SchoolBrowser.Rules(settings?.device?.role == DeviceRole.PUPIL, android?.apps?.map { it.packageName }.orEmpty(), android?.kiosk?.packages.orEmpty())
+        return SchoolBrowser.Rules(settings?.device?.role == DeviceRole.PUPIL, android?.apps?.map { it.packageName }.orEmpty(), android?.named.orEmpty().toList())
     }
+
+    /** The tablet is empty and nobody has taken it since. Only then an app may go, or with the next reset. */
+    private fun isNobodyThere() = reset.status.value is ResetState.Idle && !power.isInteractive && newDay.isUntouched
 
     private suspend fun chooseBrowser() {
         reset.status.first { it is ResetState.Idle }
@@ -785,6 +804,7 @@ class AppGraph(
         scope.launch {
             val settings = config.settings() ?: return@launch
             policies.apply(settings, lockUsb = false) // from here on this app is the home screen
+            firstReset.begin()
             overlays.refresh()
             showHome()
             appSettings.apply()
@@ -800,6 +820,7 @@ class AppGraph(
             nightlyLook.plan()
             server.run()
             applyNotifications()
+            launch { firstReset.follow() }
             updater.runAtStart(immediately = true)
             if (updater.hasReached) nightlyLook.done()
         }
@@ -842,6 +863,7 @@ class AppGraph(
      * home screen appears.
      */
     private fun afterQrSetup() {
+        firstReset.begin()
         setSetupOpen(false)
         switches.check()
         station.end()

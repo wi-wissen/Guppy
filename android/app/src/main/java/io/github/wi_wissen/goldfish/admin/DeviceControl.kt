@@ -140,6 +140,9 @@ interface DeviceControl {
     /** Hidden apps are as good as not installed, but keep their data. This app and the WebView of Android stay. */
     fun setHidden(packages: List<String>, hidden: Boolean)
 
+    /** False: Android needs this package itself, so it is not hidden, and must not be emptied for that either. */
+    fun mayHide(packageName: String): Boolean
+
     /** Grants (true) or refuses rights beforehand; null leaves them to the person. What the app does not ask for is left out. */
     fun setRights(packageName: String, rights: Map<String, Boolean?>)
 

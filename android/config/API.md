@@ -226,14 +226,14 @@ Guppy knows their addresses, signers and settings itself (`apps/StandardApps.kt`
 | `calculator` | Fossify Calculator | `org.fossify.math` |
 | `clock` | Fossify Clock | `org.fossify.clock` |
 | `calendar` | Fossify Calendar | `org.fossify.calendar` |
-| `music` | Gramophone | `org.akanework.gramophone` |
+| `music` | Fossify Music Player | `org.fossify.musicplayer` |
 | `localsend` | LocalSend | `org.localsend.localsend_app` |
 
 - `"add": [...]` puts apps on top. They stand in front, so a browser of the school opens the links. An entry for an app of the standard list replaces Guppy's own, for example with `"source": "server"`.
 - `"remove": ["music"]` leaves some out. The names stay when Guppy changes the app behind one.
 - `"apps": [...]` is the whole list instead; `"apps": []` is none.
 
-The Fossify apps and Gramophone have the rights they need, so they do not ask. They open their files without the
+The Fossify apps have the rights they need, so they do not ask. They open their files without the
 question "open with". The apps of Android or Google for the same stay beside them. That is the same for pupils and
 teachers. Nothing of the list belongs to a kiosk by
 itself: only what is on the list of the kiosk opens. An app that no list names any more goes with the next reset, if

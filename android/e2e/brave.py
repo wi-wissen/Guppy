@@ -20,7 +20,7 @@ import tempfile
 import threading
 import time
 
-from tablet import APP, Teacher, adb, boot_count, check, end, find, nodes, on_top, reconnect, reset_done, said, say, school_key, set_up, shell, shot, state, until
+from tablet import APP, Teacher, adb, boot_count, check, end, find, hook, nodes, on_top, reconnect, reset_done, said, say, school_key, set_up, shell, shot, state, until
 
 BRAVE, CHROME = "com.brave.browser", "com.android.chrome"
 FREE, BLOCKED = "free.guppy-e2e.example.org", "blocked.guppy-e2e.example.org"
@@ -266,9 +266,18 @@ until(lambda: not state().get("owner"), 30)
 time.sleep(3)
 check("Brave is gone", "Success" in adb("uninstall", BRAVE) and version() is None)
 set_up(FILES, os.environ["GUPPY_APK"])
+if has_chrome:  # somebody uses it while Brave is on its way
+    until(reset_done, 180)
+    shell("am start -n com.android.chrome/com.google.android.apps.chrome.Main")
 check("the search for updates ends", until(result, 600), shell("logcat -d -s Guppy:* | tail -20"))
 check("Brave is there", (result(), version()) == ("UPDATED", now), (result(), version()))
 check("the reset ran", until(reset_done, 180), state())
+if has_chrome:
+    time.sleep(10)
+    check("Chrome stays while somebody uses it", on_top(CHROME), shell("dumpsys activity activities | grep ResumedActivity"))
+hook("reset")
+time.sleep(3)
+check("the next reset ran", until(reset_done, 180), state())
 until(lambda: opens_links() == BRAVE, 60)
 check("Android opens links in Brave", opens_links() == BRAVE, opens_links())
 if has_chrome:

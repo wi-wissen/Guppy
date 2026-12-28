@@ -368,9 +368,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Loads the real Brave from GitHub, so only at night and by hand.
+  # Load the real apps from GitHub and F-Droid, so only at night and by hand.
   brave:
-    name: Brave (API ${{ matrix.api }})
+    name: ${{ matrix.test == 'brave' && 'Brave' || 'Standard apps' }} (API ${{ matrix.api }})
     needs: app
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -379,6 +379,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
+        test: [brave, standard_apps]
         api: [36, 30]
     env:
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
@@ -392,6 +393,7 @@ jobs:
           name: apk-e2e
           path: apk
       - name: Load the version of Brave before the current one
+        if: matrix.test == 'brave'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -423,11 +425,11 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: ./android/e2e/brave.py
+          script: ./android/e2e/${{ matrix.test }}.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: brave-${{ matrix.api }}
+          name: ${{ matrix.test }}-${{ matrix.api }}
           path: e2e-out
           if-no-files-found: ignore
           retention-days: 14
