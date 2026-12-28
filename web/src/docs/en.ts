@@ -490,7 +490,12 @@ const docs: Docs = {
           ["Management", "Reset, restart, open Android's settings, remove from the management"],
         ] },
         { h: "Install an app from a file" },
-        { p: "Apps → “Install an app”, then choose the file: from a USB stick, from “My files” or from the downloads. APK, APKS, XAPK and APKM work, but no app with extra files (OBB). Before it installs, the tablet shows name, version and the fingerprint of the signature. Only use files the publisher has given to the school or allowed. The app stays after a reset. For all tablets use the [school server](server)." },
+        { steps: [
+          "Tap Apps → “Install an app”.",
+          "Choose the file: from a USB stick, from “My files” or from the downloads. APK, APKS, XAPK and APKM work, but no app with extra files (OBB).",
+          "Compare name, version and the fingerprint of the signature, then “Install”. The app stays after a reset.",
+        ] },
+        { p: "Only use files the publisher has given to the school or allowed. Other ways, also for all tablets at once: [Apps](apps)." },
         { picture: "app/admin-app-by-hand", alt: "Before installing: name, version and fingerprint of the app." },
         { h: "Give a tablet away" },
         { p: "Management → “Remove from management”. That deletes the settings and the school's key. Then it is an ordinary tablet." },
