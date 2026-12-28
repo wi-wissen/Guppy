@@ -135,6 +135,7 @@ class ModelsTest {
         )
         assertEquals(Kiosk(true, listOf("org.example.app", "com.android.chrome")), config.kiosk)
         assertEquals(listOf("100000000000000000001"), config.factoryResetAccounts)
+        assertTrue(config.themedIcons)
         assertEquals(AndroidConfig(), valid<AndroidConfig>("android-defaults.json"))
     }
 

@@ -43,7 +43,7 @@ class LookFixturesTest {
             LookColor.Picture -> "color" to "wallpaper"
             is LookColor.Seed -> "color" to "#%06x".format(color.rgb)
         },
-        ("themed_icons" to true).takeIf { look.themedIcons },
+        look.themedIcons?.let { "themed_icons" to it },
     ).toMap()
 
     @Suppress("UNCHECKED_CAST")
