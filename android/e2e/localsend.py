@@ -22,6 +22,7 @@ from tablet import APP, Teacher, adb, check, end, hook, on_top, reset_done, say,
 
 DRIVES = {"services": [{"name": "E2E", "drives": [{"name": "E2E", "url": "dav://10.0.2.2:8765/", "personal": True}]}]}
 LOCALSEND = "org.localsend.localsend_app"
+VERSION = 661  # 1.19.1 for x86_64: Guppy would take the one for ARM, and that dies on the emulator with Android 11
 DEVICE = "r204-07"
 folder = tempfile.mkdtemp()
 subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-sha256", "-days", "7", "-subj", "/CN=test", "-keyout", folder + "/key", "-out", folder + "/cert"], stderr=subprocess.DEVNULL, check=True)
@@ -44,7 +45,7 @@ def answers(name, seconds=25):
 
 
 def log():
-    return shell("logcat -d -v time -s Guppy:* | tail -25")
+    return shell(f"logcat -d -v time -s Guppy:* | tail -25; logcat -d -b crash -v brief | grep -A12 {LOCALSEND} | tail -25")
 
 
 def open_app():
@@ -98,13 +99,13 @@ set_up({
     "admin.json": {"password": "e2e-password"},
     "classroom.json": {"private_key": private},
     "netdrives.json": DRIVES,
-    "android.json": {"apps": [{"package": LOCALSEND, "source": "fdroid"}]},
 }, os.environ["GUPPY_APK"])
 until(reset_done, 120)
-first = state().get("reset_time")
-if not check("LocalSend is there", until(lambda: LOCALSEND in shell("pm list packages --user 0"), 600), log()):
+apk = os.path.join(folder, "localsend.apk")
+subprocess.run(["curl", "-sfL", "--retry", "5", "--retry-all-errors", "-o", apk, f"https://f-droid.org/repo/{LOCALSEND}_{VERSION}.apk"], check=True)
+answer = adb("install", "-r", apk)
+if not check("LocalSend is there", "Success" in answer, answer):
     end()
-until(lambda: state().get("reset_time") != first and reset_done(), 90)  # nobody has used the tablet, so it resets once more
 print("note  LocalSend", shell(f"dumpsys package {LOCALSEND} | grep versionName").strip())
 check("the accessibility service runs", until(lambda: state().get("accessibility"), 30), state())
 
