@@ -251,7 +251,10 @@ kiosk_off() { [ "$(field "$(state)" lock_task)" = 0 ]; }
 shade_open() { sh_ dumpsys window | grep mCurrentFocus | grep -q NotificationShade; }
 shade() {
     local shut=
-    sh_ input swipe 1900 3 1900 1300 250; until_ 8 shade_open || shut=swipe; sh_ cmd statusbar collapse; sleep 1
+    # As slow as a finger, see swipe_up. The second one only tells what kind of failure it is.
+    sh_ input swipe 1900 3 1900 1300 900
+    until_ 8 shade_open || { shut=swipe; sh_ input swipe 1900 3 1900 1300 900; sleep 2; shade_open && shut="the first swipe, but the second"; }
+    sh_ cmd statusbar collapse; sleep 1
     sh_ cmd statusbar expand-notifications; until_ 8 shade_open || shut="$shut notifications"; sh_ cmd statusbar collapse; sleep 1
     sh_ cmd statusbar expand-settings; until_ 8 shade_open || shut="$shut settings"; sh_ cmd statusbar collapse; sleep 1
     if [ -z "$shut" ]; then ok "$1"; else bad "$1" "not by: $shut"; fi
@@ -417,7 +420,7 @@ hasnot "nothing of Guppy lies over Android's bar" "$(sh_ dumpsys window windows)
 crash; check "the start screen comes back after a crash" until_ 60 again
 sh_ am start -n $APP/.SettingsActivity >/dev/null; sleep 3; shot 03-controls
 before=$(sh_ settings get system screen_brightness)
-check "a pupil may change the brightness" tap_desc 'Helligkeit|Brightness'
+check "a pupil may change the brightness" until_ 15 tap_desc 'Helligkeit|Brightness'
 sleep 1; hasnot "and it changes" "$(sh_ settings get system screen_brightness)" "^$before\$"
 sh_ input keyevent HOME; sleep 1
 sh_ settings put system screen_brightness_mode 0
