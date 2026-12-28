@@ -29,8 +29,8 @@ FILES = {
     "admin.json": {"password": "e2e-password"},
     "network.json": {"wifi": {"ssid": "AndroidWifi", "password": ""}},
     "classroom.json": {"private_key": private},
-    # It may notify, and pupils see that. Nobody can load it from there, it is installed already.
-    "android.json": {"apps": [{"package": "org.example.opener", "source": "server", "signer": "ab" * 32, "notifications": True}]},
+    # It may notify, and pupils see that. The address belongs to nobody, the app is installed already.
+    "android.json": {"apps": [{"package": "org.example.opener", "source": "https://opener.example/app.apk", "signer": "ab" * 32, "notifications": True}]},
 }
 
 
