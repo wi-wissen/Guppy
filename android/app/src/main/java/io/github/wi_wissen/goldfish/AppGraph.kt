@@ -45,6 +45,7 @@ import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.capture.Monitors
 import io.github.wi_wissen.goldfish.capture.ScreenCapture
 import io.github.wi_wissen.goldfish.classroom.Blocks
+import io.github.wi_wissen.goldfish.classroom.ClassroomNetwork
 import io.github.wi_wissen.goldfish.classroom.PupilController
 import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.config.AndroidConfig
@@ -123,6 +124,8 @@ class AppGraph(
     val control: DeviceControl = AndroidDeviceControl(context),
     private val box: SecretBox = AesGcmBox.androidKeystore("guppy"),
     drives: DriveFactory? = null,
+    /** 0: any free one, so that tests do not wait for each other. */
+    val classroomPort: Int = ClassroomNetwork.PORT,
 ) {
     val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->

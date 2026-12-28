@@ -10,6 +10,7 @@ import android.content.pm.PackageInfo
 import android.os.Looper
 import android.view.KeyEvent
 import android.view.MotionEvent
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wi_wissen.goldfish.config.ConfigFile
@@ -19,7 +20,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -30,7 +30,10 @@ import java.time.Duration
 @RunWith(AndroidJUnit4::class)
 @Config(application = TestApp::class)
 class FilesActivityTest {
-    /** Without it only the first page of the whole test process is ever drawn anew: Compose keeps the clock of that one. */
+    /**
+     * Pages are drawn by this rule. Without it Compose draws with one dispatcher for all tests of the process, and Robolectric
+     * empties its queue between two tests: if something was still waiting there, no page of a later test is drawn again.
+     */
     @get:Rule val compose = createEmptyComposeRule()
 
     private val app = ApplicationProvider.getApplicationContext<TestApp>()
