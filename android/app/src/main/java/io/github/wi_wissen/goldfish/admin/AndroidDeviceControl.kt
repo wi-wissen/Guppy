@@ -343,7 +343,7 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
             return
         }
         // After a setup with a QR code a person has switched it on, and only a person could again. So Android's switch stays
-        // as it is and the service itself is taken away. Android notices that up to ten seconds later.
+        // as it is and the service itself is taken away. Android notices that about twenty seconds later.
         val state = if (paused) PackageManager.COMPONENT_ENABLED_STATE_DISABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
         val service = ComponentName(context, GuppyAccessibilityService::class.java)
         if (context.packageManager.getComponentEnabledSetting(service) != state) context.packageManager.setComponentEnabledSetting(service, state, PackageManager.DONT_KILL_APP)
