@@ -398,6 +398,7 @@ const docs: Docs = {
         ] },
         { h: "Install an app from a file" },
         { p: "Apps → “Install an app”, then choose the file: from a USB stick, from “My files” or from the downloads. APK, APKS, XAPK and APKM work. Before it installs, the tablet shows name, version and the fingerprint of the signature. Only use files the publisher has given to the school or allowed. The app stays after a reset. For all tablets use the [school server](server)." },
+        { picture: "app/admin-app-by-hand", alt: "Before installing: name, version and fingerprint of the app." },
         { h: "Give a tablet away" },
         { p: "Management → “Remove from management”. That deletes the settings and the school's key. Then it is an ordinary tablet." },
         { h: "What pupils cannot do" },
