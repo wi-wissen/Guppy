@@ -18,10 +18,10 @@ export const SLUGS = Object.values(GROUPS).flat() as Slug[];
 
 /** The screenshots of docs/screenshots a page can show. */
 export const PICTURES = [
-  "app/start", "app/start-teacher", "app/reset-dialog", "app/cover", "app/login", "app/admin-device", "app/admin-wifi", "app/admin-apps", "app/admin-kiosk",
-  "app/admin-protection", "app/admin-server", "app/admin-server-compare", "app/files-sign-in", "app/files-drives", "app/web-app-note", "app/lock",
-  "app/teacher-overview", "app/teacher-view-control", "app/teacher-webfilter", "app/teacher-kiosk", "app/classroom-shown", "app/look-home-folder",
-  "web/installer", "web/qr-tablet", "web/station",
+  "app/start", "app/reset-dialog", "app/admin-device", "app/admin-wifi", "app/admin-apps", "app/admin-kiosk",
+  "app/admin-protection", "app/admin-server-compare", "app/files-sign-in", "app/files-drives", "app/web-app-note", "app/lock",
+  "app/teacher-overview", "app/teacher-view-control", "app/classroom-shown", "app/look-home-folder",
+  "web/guide-cable", "web/guide-qr", "web/guide-many",
 ] as const;
 export type PictureName = (typeof PICTURES)[number];
 

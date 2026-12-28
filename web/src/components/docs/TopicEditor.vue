@@ -82,6 +82,7 @@ export default defineComponent({
         <li v-for="(problem, index) in problems" :key="index">{{ $lang === "de" ? problem.de : problem.en }}</li>
       </ul>
       <template v-if="readable">
+        <h3 class="sr-only">{{ $t.topics.names[topic] }}</h3>
         <AppsForm v-if="topic === 'apps'" :bytes="bytes" @change="change" />
         <DesktopForm v-else-if="topic === 'desktop'" :bytes="bytes" :picture="picture?.name ?? ''" @change="change" @picture="choosePicture" />
         <DrivesForm v-else-if="topic === 'netdrives'" :bytes="bytes" @change="change" />

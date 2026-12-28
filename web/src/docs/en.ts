@@ -12,7 +12,7 @@ const docs: Docs = {
   },
   pages: {
     cable: {
-      title: "Set up a tablet with the cable",
+      title: "Set up a tablet",
       lead: "A computer with Chrome or Edge, a USB cable and a few minutes.",
       blocks: [
         { note: "Guppy is a preview, for tests only. So far everything ran on simulated tablets, not yet on real ones." },
@@ -31,7 +31,7 @@ const docs: Docs = {
           "**Connect and set up.** Plug in the cable, click “Connect tablet”, tap “Allow” on the tablet, then “Set up”.",
           "**Done.** The tablet resets itself and shows the start screen. The apps follow by themselves in the next minutes.",
         ] },
-        { picture: "web/installer", alt: "The page “Set up a tablet”: the entries on the left, the steps with the button “Connect tablet” on the right." },
+        { picture: "web/guide-cable", alt: "The page “Set up a tablet”: the entries on the left, the steps with the button “Connect tablet” on the right." },
         { go: "Set up a tablet", to: "/install/" },
         { h: "The next time" },
         { p: "Click “Load settings” at the top of the page and choose the saved file. Then only room and number are left to enter." },
@@ -63,7 +63,7 @@ const docs: Docs = {
           "Scan the code. The tablet connects to the Wi-Fi and loads Guppy.",
           "With the code for the whole school: type setup code, room and number. Give out every number only once.",
         ] },
-        { picture: "web/qr-tablet", alt: "The page with the QR code for the tablet r204-01 and the button “Next tablet”." },
+        { picture: "web/guide-qr", alt: "The page with the QR code for the tablet r204-01 and the button “Next tablet”." },
         { p: "“Next tablet” or the Enter key counts the number up and shows the next code." },
         { note: "In the code for one tablet the Wi-Fi and the school's keys can be read. Treat it like a password: let nobody take a photo. It goes away by itself after three minutes." },
         { go: "Create QR code", to: "/install/?qr" },
@@ -80,8 +80,9 @@ const docs: Docs = {
           "Tick “Many tablets” and click “Start”. The page shows in large letters what the next tablet will be called.",
           "Plug in a tablet and choose it with “Add tablet”. Tap “Allow” on the tablet.",
           "The page does the rest. When it says “Done, unplug it”: unplug it and stick its name on it.",
+          "**Click “Save list” at the end:** name, model and serial number of every tablet as a table.",
         ] },
-        { picture: "web/station", alt: "The list with one tablet done, one in work, one with a problem and one that waits for “Allow”." },
+        { picture: "web/guide-many", alt: "The list with one tablet done, one in work, one with a problem and one that waits for “Allow”." },
         { h: "Numbers" },
         { list: [
           "The number shown goes to the tablet on which “Allow” is tapped first. Then it counts on.",
@@ -202,6 +203,7 @@ const docs: Docs = {
           ["add[].notifications", "`true`: this app may notify."],
           ["kiosk, home, app_sets", "Belong to the [start screen](start-screen) and to [Only certain apps](certain-apps)."],
           ["web_apps", "Exceptions for [bookmarks](bookmarks): further allowed addresses, or open in the browser."],
+          ["themed_icons", "`true`: all app icons in one colour, that of the school."],
           ["factory_reset_accounts", "Numbers of Google accounts that unlock a tablet after a reset through the recovery menu."],
         ] },
       ],
@@ -418,6 +420,7 @@ const docs: Docs = {
         { picture: "app/teacher-view-control", alt: "The large view of a tablet under control." },
         { h: "What pupils see" },
         { p: "When somebody watches, the screen says so. From there they can also send a sign, for example a question or “Done”." },
+        { picture: "app/classroom-shown", alt: "A pupil tablet shows the teacher’s screen." },
         { picture: "app/lock", alt: "A locked tablet." },
         { h: "A tablet is missing in the overview" },
         { list: [

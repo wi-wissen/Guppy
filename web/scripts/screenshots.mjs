@@ -36,6 +36,9 @@ const enterApps = async (page) => {
   await page.locator("#app-0").fill("org.krita");
   await page.getByTestId("save-first").waitFor();
 };
+/** The part of the installer that the documentation shows, as a picture of its own. */
+const SETUP = "section[aria-labelledby=setup-title]";
+const GUIDES = { installer: ["guide-cable", `div:has(> ${SETUP})`], "qr-tablet": ["guide-qr", SETUP], station: ["guide-many", SETUP] };
 const shots = [
   { name: "start", path: "de/" },
   { name: "start-dark", path: "de/", options: { colorScheme: "dark" }, visible: true },
@@ -74,6 +77,9 @@ const shots = [
     await page.getByTestId("station-add").click();
     await page.locator("[data-testid=station-row][data-state=approval]").waitFor();
   } })),
+  ...["", "cable", "many", "apps"].flatMap((slug) => [["", {}], ["-phone", PHONE]].map(([end, options]) => ({
+    name: `docs${slug && `-${slug}`}${end}`, path: `de/docs/${slug && `${slug}/`}`, options,
+  }))),
   { name: "websites", path: "de/websites/", async act(page) {
     await page.getByTestId("files").setInputFiles([
       ["desktop.json", { version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }, { title: "Schulwebsite", url: "https://www.schule.example/" }] }],
@@ -133,17 +139,18 @@ try {
       await page.setViewportSize({ width: page.viewportSize().width, height });
       await page.evaluate(() => scrollTo(0, 0));
     }
-    const png = await page.screenshot();
+    const pictures = [[name, await page.screenshot()]];
+    if (GUIDES[name]) pictures.push([GUIDES[name][0], await page.locator(GUIDES[name][1]).screenshot()]);
     // The browser itself makes a small WebP of it, on an empty page without the site's policy.
     const canvas = await context.newPage();
-    const webp = await canvas.evaluate(async (data) => {
+    const toWebp = (png) => canvas.evaluate(async (data) => {
       const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
       const surface = new OffscreenCanvas(picture.width, picture.height);
       surface.getContext("2d").drawImage(picture, 0, 0);
       const blob = await surface.convertToBlob({ type: "image/webp", quality: 0.85 });
       return btoa(Array.from(new Uint8Array(await blob.arrayBuffer()), (byte) => String.fromCharCode(byte)).join(""));
     }, png.toString("base64"));
-    await writeFile(`${target}${name}.webp`, Buffer.from(webp, "base64"));
+    for (const [file, png] of pictures) await writeFile(`${target}${file}.webp`, Buffer.from(await toWebp(png), "base64"));
     await context.close();
   }));
 } finally {

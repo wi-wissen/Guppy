@@ -41,12 +41,12 @@ export default defineComponent({
     <a :href="home" class="flex items-center gap-2 text-xl font-bold no-underline sm:text-2xl" :aria-label="$t.common.home">
       <img :src="mark" alt="" width="44" height="44" class="size-9 sm:size-11">Guppy
     </a>
-    <div class="flex items-center gap-2 sm:gap-4">
+    <div class="flex items-center gap-1 sm:gap-4">
       <nav class="flex" :aria-label="$t.common.mainNavigation">
-        <a :href="`${home}docs/`" class="rounded-full px-3 py-2 font-semibold text-mist no-underline hover:bg-white/10 hover:text-light" :aria-current="page === 'docs' ? 'page' : undefined">
+        <a :href="`${home}docs/`" class="rounded-full px-2 py-2 font-semibold text-mist max-sm:text-sm sm:px-3 no-underline hover:bg-white/10 hover:text-light" :aria-current="page === 'docs' ? 'page' : undefined">
           <span class="max-sm:hidden">{{ $t.common.docs }}</span><span class="sm:hidden">{{ $t.common.docsShort }}</span>
         </a>
-        <a v-if="page !== 'install'" :href="`${home}install/`" class="rounded-full px-3 py-2 font-semibold text-mist no-underline hover:bg-white/10 hover:text-light">
+        <a v-if="page !== 'install'" :href="`${home}install/`" class="rounded-full px-2 py-2 font-semibold text-mist max-sm:text-sm sm:px-3 no-underline hover:bg-white/10 hover:text-light">
           <span class="max-sm:hidden">{{ $t.common.install }}</span><span class="sm:hidden">{{ $t.common.installShort }}</span>
         </a>
       </nav>
@@ -54,7 +54,7 @@ export default defineComponent({
         <a
           v-for="it in languages" :key="it.code" :href="it.href" :hreflang="it.code" :lang="it.code"
           :aria-current="it.code === $lang ? 'page' : undefined"
-          class="rounded-full px-3 py-1 text-sm font-semibold no-underline"
+          class="rounded-full px-2 py-1 text-sm font-semibold no-underline sm:px-3"
           :class="it.code === $lang ? 'bg-light text-navy' : 'hover:bg-white/10'"
           @click="rememberLanguage(it.code)"
         ><span class="max-sm:sr-only">{{ it.name }}</span><span class="uppercase sm:hidden" aria-hidden="true">{{ it.code }}</span></a>

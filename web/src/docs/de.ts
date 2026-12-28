@@ -12,7 +12,7 @@ const docs: Docs = {
   },
   pages: {
     cable: {
-      title: "Ein Tablet mit dem Kabel einrichten",
+      title: "Ein Tablet einrichten",
       lead: "Ein Computer mit Chrome oder Edge, ein USB-Kabel und ein paar Minuten.",
       blocks: [
         { note: "Guppy ist eine Vorschau, nur für Tests. Bisher lief alles auf simulierten Tablets, noch nicht auf echten." },
@@ -31,7 +31,7 @@ const docs: Docs = {
           "**Verbinden und einrichten.** Kabel anstecken, „Tablet verbinden“ anklicken, am Tablet „Zulassen“ antippen, dann „Einrichten“.",
           "**Fertig.** Das Tablet setzt sich zurück und zeigt den Startbildschirm. Die Apps kommen in den nächsten Minuten von selbst.",
         ] },
-        { picture: "web/installer", alt: "Die Seite „Tablet einrichten“: links die Angaben, rechts die Schritte mit dem Knopf „Tablet verbinden“." },
+        { picture: "web/guide-cable", alt: "Die Seite „Tablet einrichten“: links die Angaben, rechts die Schritte mit dem Knopf „Tablet verbinden“." },
         { go: "Tablet einrichten", to: "/install/" },
         { h: "Beim nächsten Mal" },
         { p: "Auf der Seite oben „Einstellungen laden“ anklicken und die gespeicherte Datei auswählen. Dann nur noch Raum und Nummer eintragen." },
@@ -63,7 +63,7 @@ const docs: Docs = {
           "Den Code scannen. Das Tablet verbindet sich mit dem WLAN und lädt Guppy.",
           "Beim Code für die ganze Schule: Einrichtungscode, Raum und Nummer eintippen. Jede Nummer nur einmal vergeben.",
         ] },
-        { picture: "web/qr-tablet", alt: "Die Seite mit dem QR-Code für das Tablet r204-01 und dem Knopf „Nächstes Tablet“." },
+        { picture: "web/guide-qr", alt: "Die Seite mit dem QR-Code für das Tablet r204-01 und dem Knopf „Nächstes Tablet“." },
         { p: "„Nächstes Tablet“ oder die Eingabetaste zählt die Nummer hoch und zeigt den nächsten Code." },
         { note: "Im Code für ein Tablet stehen das WLAN und die Schlüssel der Schule offen. Er ist wie ein Passwort: niemanden fotografieren lassen. Er verschwindet nach drei Minuten von selbst." },
         { go: "QR-Code erstellen", to: "/install/?qr" },
@@ -80,8 +80,9 @@ const docs: Docs = {
           "„Viele Tablets“ ankreuzen und „Starten“ anklicken. Die Seite zeigt groß, wie das nächste Tablet heißen wird.",
           "Ein Tablet anstecken und mit „Tablet hinzufügen“ auswählen. Am Tablet „Zulassen“ antippen.",
           "Den Rest macht die Seite. Wenn bei dem Tablet „Fertig, abziehen“ steht: abziehen und den Namen daraufkleben.",
+          "**Am Ende „Liste speichern“** anklicken: Name, Modell und Seriennummer jedes Tablets als Tabelle.",
         ] },
-        { picture: "web/station", alt: "Die Liste mit einem fertigen Tablet, einem in Arbeit, einem mit Fehler und einem, das auf „Zulassen“ wartet." },
+        { picture: "web/guide-many", alt: "Die Liste mit einem fertigen Tablet, einem in Arbeit, einem mit Fehler und einem, das auf „Zulassen“ wartet." },
         { h: "Nummern" },
         { list: [
           "Die gezeigte Nummer bekommt das Tablet, an dem zuerst „Zulassen“ angetippt wird. Danach zählt sie weiter.",
@@ -202,6 +203,7 @@ const docs: Docs = {
           ["add[].notifications", "`true`: Diese App darf sich melden."],
           ["kiosk, home, app_sets", "Gehören zum [Startbildschirm](start-screen) und zu [Nur bestimmte Apps](certain-apps)."],
           ["web_apps", "Ausnahmen für [Lesezeichen](bookmarks): weitere erlaubte Adressen, oder im Browser öffnen."],
+          ["themed_icons", "`true`: alle App-Icons einfarbig in der Farbe der Schule."],
           ["factory_reset_accounts", "Nummern von Google-Konten, die ein Tablet nach einem Zurücksetzen über das Recovery-Menü wieder freischalten."],
         ] },
       ],
@@ -418,6 +420,7 @@ const docs: Docs = {
         { picture: "app/teacher-view-control", alt: "Die große Ansicht eines Tablets beim Steuern." },
         { h: "Was Schüler:innen sehen" },
         { p: "Wird jemand angesehen, steht das auf dem Bildschirm. Von dort können sie sich auch melden, zum Beispiel mit einer Frage oder mit „Fertig“." },
+        { picture: "app/classroom-shown", alt: "Ein Schülergerät zeigt den Bildschirm der Lehrkraft." },
         { picture: "app/lock", alt: "Ein gesperrtes Tablet." },
         { h: "Ein Tablet fehlt in der Übersicht" },
         { list: [

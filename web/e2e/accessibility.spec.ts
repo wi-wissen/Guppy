@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { SLUGS } from "../src/docs/pages";
 
 /* axe finds missing names, wrong roles and weak contrast. What it cannot judge (order of the keyboard, what is
    read out) is tested below. */
@@ -21,6 +22,7 @@ const setUp = async (page: Page) => {
 const states: { name: string; path: string; act?: (page: Page) => Promise<unknown> }[] = [
   { name: "start page", path: "de/" },
   { name: "installer", path: "install/" },
+  ...["", ...SLUGS].map((slug) => ({ name: `documentation ${slug}`, path: `de/docs/${slug && `${slug}/`}` })),
   { name: "installer, problem in a file", path: "de/install/?demo&delay=5", act: async (page) => {
     await page.getByTestId("files").setInputFiles([json("network.json", { version: 2 }), json("rooms.json", {})]);
     await page.getByLabel("Raum").fill("r 7");

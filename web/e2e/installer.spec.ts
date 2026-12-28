@@ -575,7 +575,7 @@ test("websites: the page writes android.json", async ({ page }) => {
   await page.goto("websites/");
   await page.getByTestId("files").setInputFiles([
     file("desktop.json", { version: 1, bookmarks: [{ title: "ANTON", url: "https://anton.app/" }] }),
-    file("android.json", { version: 1, factory_reset_accounts: [] }),
+    file("android.json", { version: 1, factory_reset_accounts: [], kiosk: { enabled: true, packages: [], web_apps: ["https://anton.app/"] } }),
   ]);
   await expect(page.getByTestId("site")).toHaveCount(1);
   await page.getByLabel("Also allowed").fill("https://login.example.org/start");
@@ -585,7 +585,8 @@ test("websites: the page writes android.json", async ({ page }) => {
     version: 1,
     factory_reset_accounts: [],
     web_apps: [{ url: "https://anton.app/", hosts: ["login.example.org"] }],
-    kiosk: { enabled: true, packages: [], web_apps: ["https://anton.app"] },
+    // Set on the page for the start screen, and left alone here.
+    kiosk: { enabled: true, packages: [], web_apps: ["https://anton.app/"] },
   });
   await page.getByTestId("add").click();
   await expect(page.getByRole("alert")).toContainText("is not an http:// or https:// address");

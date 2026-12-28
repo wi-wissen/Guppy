@@ -4,9 +4,9 @@ import tailwindcss from "@tailwindcss/vite";
 import vue from "@vitejs/plugin-vue";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
-import de from "./src/docs/de";
-import en from "./src/docs/en";
-import { SLUGS } from "./src/docs/pages";
+import de from "./src/docs/de.ts";
+import en from "./src/docs/en.ts";
+import { SLUGS } from "./src/docs/pages.ts";
 
 const page = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -81,5 +81,7 @@ export default defineConfig({
         page("websites/index.html"), page("de/websites/index.html"), ...writeDocs()],
     },
   },
+  // The documentation shows pictures of ../docs/screenshots.
+  server: { fs: { allow: [".."] } },
   test: { include: ["tests/**/*.test.ts"] },
 });

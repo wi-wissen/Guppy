@@ -92,10 +92,10 @@ export default defineComponent({
             </li>
           </ol>
           <p v-else-if="'note' in block" class="flex max-w-3xl items-start gap-3 rounded-2xl bg-primary-container p-4 text-on-primary-container"><AppIcon name="info" /><RichText :text="block.note" /></p>
-          <img v-else-if="'picture' in block" :src="pictures[block.picture]" :alt="block.alt" loading="lazy" class="max-h-128 w-auto max-w-full justify-self-start rounded-2xl border border-outline-variant">
+          <img v-else-if="'picture' in block" :src="pictures[block.picture]" :alt="block.alt" loading="lazy" class="max-h-192 w-auto max-w-full justify-self-start rounded-2xl border border-outline-variant">
           <div v-else-if="'table' in block" class="overflow-x-auto rounded-2xl bg-surface-low" tabindex="0" role="group" :aria-label="block.table[0]!.join(', ')">
             <table class="w-full text-left text-sm">
-              <thead><tr class="border-b border-outline-variant"><th v-for="it in block.table[0]" :key="it" scope="col" class="px-4 py-3">{{ it }}</th></tr></thead>
+              <thead><tr class="border-b border-outline-variant"><component :is="it ? 'th' : 'td'" v-for="it in block.table[0]" :key="it" :scope="it ? 'col' : undefined" class="px-4 py-3">{{ it }}</component></tr></thead>
               <tbody><tr v-for="row in block.table.slice(1)" :key="row[0]" class="border-b border-outline-variant align-top last:border-0"><td v-for="(it, cell) in row" :key="cell" class="px-4 py-3"><RichText :text="it" /></td></tr></tbody>
             </table>
           </div>
