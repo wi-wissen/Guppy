@@ -59,6 +59,11 @@ class LocalState(context: Context) {
     private fun hash(salt: String, person: String): String =
         java.security.MessageDigest.getInstance("SHA-256").digest("$salt $person".toByteArray()).joinToString("") { "%02x".format(it) }
 
+    /** See FirstReset. */
+    var firstResetDue: Boolean
+        get() = prefs.getBoolean("first_reset_due", false)
+        set(value) = prefs.edit(commit = true) { putBoolean("first_reset_due", value) }
+
     /** The boot and the `elapsedRealtime` at which the session began, see NewDay. */
     var sessionBegan: Pair<Int, Long>?
         get() = prefs.getInt("session_boot", -1).takeIf { it >= 0 }?.let { it to prefs.getLong("session_began", 0) }

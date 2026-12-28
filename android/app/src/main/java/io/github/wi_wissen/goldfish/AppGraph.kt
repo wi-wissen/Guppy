@@ -65,6 +65,7 @@ import io.github.wi_wissen.goldfish.kiosk.keepPupilHeld
 import io.github.wi_wissen.goldfish.notices.NoticeListener
 import io.github.wi_wissen.goldfish.notices.NoticeSound
 import io.github.wi_wissen.goldfish.notices.Notices
+import io.github.wi_wissen.goldfish.reset.FirstReset
 import io.github.wi_wissen.goldfish.reset.NewDay
 import io.github.wi_wissen.goldfish.reset.NewDayReceiver
 import io.github.wi_wissen.goldfish.look.LookController
@@ -384,6 +385,20 @@ class AppGraph(
         school = downloads,
     )
     val nightlyLook = NightlyLook(context, state)
+    val firstReset = FirstReset(
+        state,
+        listed = { config.settings()?.android?.apps.orEmpty().map { it.packageName } },
+        isInstalled = { packages.installed(it) != null },
+        updates = updater.status,
+        isUnused = {
+            reset.status.first { it is ResetState.Idle }
+            val inFront = GuppyAccessibilityService.instance.value?.appInFront()
+            // In a kiosk something may have opened by itself, and nobody can say whether a person is at it.
+            kiosk.screen.value.kiosk == null && !state.hasOwner && files.session.value == null && server.teacherPass.value == null &&
+                (inFront == null || inFront == context.packageName)
+        },
+        reset = { reset.start() },
+    )
 
     /** An app has just come, at a start, at night, or because a teacher or an admin wanted it. */
     internal fun afterInstallation() {
@@ -553,6 +568,7 @@ class AppGraph(
             if (!afterSetup && server.isUsed) delay(Random.nextLong(SERVER_WAIT_MS)) // not the whole school at once
             nightlyLook.plan()
             server.run()
+            launch { firstReset.follow() }
             updater.runAtStart(immediately = afterSetup)
             if (updater.hasReached) nightlyLook.done()
         }
@@ -655,6 +671,7 @@ class AppGraph(
         scope.launch {
             val settings = config.settings() ?: return@launch
             policies.apply(settings, lockUsb = false) // from here on this app is the home screen
+            firstReset.begin()
             showHome()
             appSettings.apply()
             applyKiosk()
@@ -670,6 +687,7 @@ class AppGraph(
             nightlyLook.plan()
             server.run()
             applyNotifications()
+            launch { firstReset.follow() }
             updater.runAtStart(immediately = true)
             if (updater.hasReached) nightlyLook.done()
         }
@@ -712,6 +730,7 @@ class AppGraph(
      * home screen appears.
      */
     private fun afterQrSetup() {
+        firstReset.begin()
         setSetupOpen(false)
         switches.check()
         applySettings()
