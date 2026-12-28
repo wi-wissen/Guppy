@@ -136,7 +136,7 @@ class PartsTest(unittest.TestCase):
         workflow = (SCRIPT.parent.parent / ".github/workflows/ci.yml").read_text()
         self.assertEqual(re.findall(r"^        try: (.*)$", workflow, re.M),
                          [f"${{{{ fromJSON(needs.parts.outputs.try_{name}) }}}}" for name in ("emulator", "finding", "teacher", "pupil", "websites", "school_apps")])
-        self.assertEqual(re.findall(r"^        test: (.*)$", workflow, re.M), ["[rules, lessons, setups]", "[teacher, two_networks]", "[blocks, pupil, exam, notices, tap, arrange, web_kiosk, archives]"])
+        self.assertEqual(re.findall(r"^        test: (.*)$", workflow, re.M), ["[rules, lessons, setups]", "[brave, standard_apps]", "[teacher, two_networks]", "[blocks, pupil, exam, notices, tap, arrange, web_kiosk, archives]"])
 
     def test_every_emulator_waits_for_its_whole_system_image(self):
         for path in (SCRIPT.parent.parent / ".github/workflows").glob("*.yml"):

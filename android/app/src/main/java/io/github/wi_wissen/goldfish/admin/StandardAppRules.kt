@@ -6,6 +6,15 @@ import io.github.wi_wissen.goldfish.config.AndroidConfig
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/** Every app the school names, wherever it is. Websites are among them. */
+val AndroidConfig.named: Set<String>
+    get() = buildSet {
+        apps.forEach { add(it.packageName) }
+        addAll(kiosk.packages)
+        addAll(home?.items.orEmpty())
+        appSets.forEach { addAll(it.items) }
+    }
+
 /**
  * Makes the standard apps ready for use: they have their rights and open their files without a question. The apps that
  * came with the tablet for the same stay beside them. Pupils and teachers see the same.

@@ -364,10 +364,10 @@ class UpdaterTest {
 
     @Test
     fun `an app of the standard list goes when it is not wanted any more`() = runTest {
-        val standard = listOf("org.fossify.math", "org.akanework.gramophone")
+        val standard = listOf("org.fossify.math", "org.fossify.musicplayer")
         val others = setOf("org.example.app", "org.example.other")
         assertEquals("no list of the school", others, dropped("""{"version": 1}""", also = standard))
-        assertEquals(others + "org.akanework.gramophone", dropped("""{"version": 1, "remove": ["music"]}""", also = standard))
+        assertEquals(others + "org.fossify.musicplayer", dropped("""{"version": 1, "remove": ["music"]}""", also = standard))
         assertEquals(setOf("org.example.other"), dropped("""{"version": 1, "add": [{"package": "org.example.app", "source": "fdroid"}]}""", also = standard))
         assertEquals(others + standard, dropped("""{"version": 1, "apps": []}""", also = standard))
     }

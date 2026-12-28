@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish
 
 import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
 import android.app.ActivityOptions
 import android.app.admin.DevicePolicyManager
 import android.content.BroadcastReceiver
@@ -11,6 +12,8 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -338,6 +341,17 @@ class HomeActivity : ComponentActivity() {
     private fun options(): Bundle? {
         val from = origin.also { origin = null } ?: return null
         return ActivityOptions.makeClipRevealAnimation(window.decorView, from.left, from.top, from.width(), from.height()).toBundle()
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) graph.firstReset.touched()
+        return super.dispatchTouchEvent(event)
+    }
+
+    @SuppressLint("RestrictedApi") // as in FilesActivity
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) graph.firstReset.touched()
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

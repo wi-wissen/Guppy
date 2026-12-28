@@ -201,13 +201,11 @@ check("the file dialog once more", files_open(20), front())
 say("An exam with one app")
 kiosk(EXAM)
 check("the kiosk is on", state().get("lock_task") == 1, state())
-shell(f"am start -n {EXAM}/.Main")
 check("a file dialog from before is gone", not files_open(), front())
 check("the file app is stopped, without a gap", stopped() and state().get("files_gap") is False, state())
-# On some versions the app is there, but the storage for media answers instead; there the service closes it, see "pick" below.
-answering = shell("cmd package query-activities --brief -a android.provider.action.PICK_IMAGES -t 'image/*'") + \
-    shell("cmd package query-activities --brief -a android.provider.action.PICK_IMAGES")
-for name in sorted(set(re.findall(r"^\s*(\S*\.photopicker)/", answering, re.M))):
+# Also where it does not answer yet: Android switches its pages on some time after a start. Before Android 15 there is none,
+# there the service closes the one of the storage for media, see "pick" below.
+for name in re.findall(r"^package:(\S*\.photopicker)$", shell("pm list packages -s photopicker"), re.M):
     held = re.findall(r"User 0:.*", shell(f"dumpsys package {name}"))
     check(f"and Android's choice of pictures, {name}", any("suspended=true" in it for it in held), held)
 shot("exam-before")

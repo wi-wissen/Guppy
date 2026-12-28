@@ -32,7 +32,6 @@ import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import android.provider.Settings
 import android.util.Log
-import android.webkit.WebView
 import io.github.wi_wissen.goldfish.HomeActivity
 import io.github.wi_wissen.goldfish.apps.Opens
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
@@ -428,10 +427,12 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     }
 
     override fun setHidden(packages: List<String>, hidden: Boolean) {
-        // From Android 10 on WebView is a package of its own; a manufacturer may still have put it into a browser.
-        val never = setOfNotNull(context.packageName, WebView.getCurrentWebViewPackage()?.packageName)
-        packages.filter { !hidden || it !in never }.forEach { dpm.setApplicationHidden(admin, it, hidden) }
+        packages.filter { !hidden || mayHide(it) }.forEach { dpm.setApplicationHidden(admin, it, hidden) }
     }
+
+    override fun mayHide(packageName: String): Boolean = (packageName !in neverHidden).also { if (!it) Log.w("Guppy", "$packageName stays, Android needs it") }
+
+    private val neverHidden = NeverHidden(context)
 
     override fun setRights(packageName: String, rights: Map<String, Boolean?>) {
         val asked = context.packageManager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()

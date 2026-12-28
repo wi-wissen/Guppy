@@ -87,6 +87,11 @@ class LocalState(context: Context) {
     private fun hash(salt: String, person: String): String =
         java.security.MessageDigest.getInstance("SHA-256").digest("$salt $person".toByteArray()).joinToString("") { "%02x".format(it) }
 
+    /** See FirstReset. */
+    var firstResetDue: Boolean
+        get() = prefs.getBoolean("first_reset_due", false)
+        set(value) = prefs.edit(commit = true) { putBoolean("first_reset_due", value) }
+
     /** Apps an admin has installed from a file. No list names them, and a reset must not remove them. */
     var handInstalled: Set<String>
         get() = prefs.getStringSet("hand_installed", null).orEmpty().toSet()
