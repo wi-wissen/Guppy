@@ -37,14 +37,33 @@ time.sleep(5)
 print(shell("content query --uri content://media/external/audio/media --projection _id:title:mime_type:_data"), flush=True)
 print(shell(f"cmd package query-activities --brief -a android.intent.action.VIEW -t audio/x-wav -d content://x/y"), flush=True)
 print(shell(f"dumpsys package {MUSIC} | grep -E 'granted=|versionName'"), flush=True)
-for turn in range(4):
-    print(f"== turn {turn}, stopped before: {turn % 2 == 0}", flush=True)
-    if turn % 2 == 0:
-        shell(f"am force-stop {MUSIC}")
+subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=60", "-metadata", "title=Lied", "-metadata", "artist=Die Beispiele",
+                "-metadata", "album=Probe", str(folder / "lied.mp3")], check=True)
+
+
+def player():
+    """As a person: opens the player, so that it looks for songs."""
+    shell("input keyevent HOME")
+    shell(f"monkey -p {MUSIC} -c android.intent.category.LAUNCHER 1")
+    time.sleep(10)
+
+
+WAYS = [("wav never opened", "song.wav", False), ("wav opened before", "song.wav", True), ("mp3 opened before the file came", "lied.mp3", False),
+        ("mp3 opened after", "lied.mp3", True)]
+for turn, (tag, file_name, first) in enumerate(WAYS):
+    print(f"== turn {turn} {tag}", flush=True)
+    if turn == 2:
+        adb("push", str(folder / "lied.mp3"), "/sdcard/Music/lied.mp3")
+        shell("content call --uri content://media --method scan_volume --arg external_primary")
+        time.sleep(5)
+    shell(f"am force-stop {MUSIC}")
+    if first:
+        player()
+        picture(f"t{turn}-player")
     shell("am force-stop com.google.android.documentsui; input keyevent HOME; logcat -c")
     shell("am start -a android.intent.action.VIEW -t vnd.android.document/root -d content://com.android.externalstorage.documents/root/primary")
-    for name in ("Music", "song.wav"):
-        time.sleep(3 if turn < 2 else 6)
+    for name in ("Music", file_name):
+        time.sleep(5)
         place = find(name)
         print(name, place, flush=True)
         if place:
@@ -53,5 +72,16 @@ for turn in range(4):
         time.sleep(wait)
         print(wait, shell("dumpsys activity activities | grep -m1 ResumedActivity").strip()[-90:], re.findall(r"state=PlaybackState \{state=\w+", shell("dumpsys media_session")), flush=True)
         picture(f"t{turn}-{wait}")
-    print(shell("logcat -d -v time | grep -iE 'ActivityTaskManager|ActivityManager: Start|musicplayer|documentsui|Guppy|MediaSession|Toast' | grep -v 'Displayed' | tail -40 | cut -c1-330"), flush=True)
+    print(shell("logcat -d -v time | grep -iE 'START u0|musicplayer|Toast|playlist' | grep -v 'Skipping' | tail -25 | cut -c1-330"), flush=True)
     print(shell("logcat -d -b crash -v brief | tail -30"), flush=True)
+
+print("== in the player itself", flush=True)
+player()
+for name in ("Tracks", "Lied"):
+    place = find(name)
+    print(name, bool(place), flush=True)
+    if place:
+        shell(f"input tap {place.x} {place.y}")
+    time.sleep(4)
+    picture(f"own-{name}")
+print(re.findall(r"state=PlaybackState \{state=\w+", shell("dumpsys media_session")), said(), flush=True)
