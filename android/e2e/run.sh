@@ -251,9 +251,9 @@ kiosk_off() { [ "$(field "$(state)" lock_task)" = 0 ]; }
 shade_open() { sh_ dumpsys window | grep mCurrentFocus | grep -q NotificationShade; }
 shade() {
     local shut=
-    sh_ input swipe 1900 3 1900 1300 250; sleep 1; shade_open || shut=swipe; sh_ cmd statusbar collapse; sleep 1
-    sh_ cmd statusbar expand-notifications; sleep 1; shade_open || shut="$shut notifications"; sh_ cmd statusbar collapse; sleep 1
-    sh_ cmd statusbar expand-settings; sleep 1; shade_open || shut="$shut settings"; sh_ cmd statusbar collapse; sleep 1
+    sh_ input swipe 1900 3 1900 1300 250; until_ 8 shade_open || shut=swipe; sh_ cmd statusbar collapse; sleep 1
+    sh_ cmd statusbar expand-notifications; until_ 8 shade_open || shut="$shut notifications"; sh_ cmd statusbar collapse; sleep 1
+    sh_ cmd statusbar expand-settings; until_ 8 shade_open || shut="$shut settings"; sh_ cmd statusbar collapse; sleep 1
     if [ -z "$shut" ]; then ok "$1"; else bad "$1" "not by: $shut"; fi
 }
 
