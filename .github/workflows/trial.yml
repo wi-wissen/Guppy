@@ -15,8 +15,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          gh run download 52197389790 --repo "$GITHUB_REPOSITORY" --name emulator-lessons-36-1 --dir out
+          gh run download 52288501833 --repo "$GITHUB_REPOSITORY" --name tap-36-1 --dir out
           ls -la out | head -60
-          for f in $(grep -laE "START u0.*com.android.chrome" out/*log*.txt); do echo "== $f"; grep -aE "START u0|ActivityTaskManager|Displayed|LockTask|lockTask|Guppy|am_crash|FATAL|has died|Killing.*chrome|wm_|onTopResumed|Force stopping com.android.chrome" "$f" | grep -aE "^12-28 01:0[56]" | cut -c1-260 | grep -avE "Broadcast completed|callingPackage for" | tail -400; done
+          f=out/failed-1-logcat.txt
+          grep -an "GuppyTap" "$f" | tail -14 | cut -c1-200
+          at=$(grep -an "GuppyTap.*gesture" "$f" | tail -1 | cut -d: -f1)
+          tail -n +$((at - 20)) "$f" | cut -c1-260 | head -1500
         env:
           GH_TOKEN: ${{ github.token }}
