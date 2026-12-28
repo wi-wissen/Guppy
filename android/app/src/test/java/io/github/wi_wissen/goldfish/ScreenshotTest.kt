@@ -129,10 +129,9 @@ class ScreenshotTest {
         settings = true,
         backdrop = io.github.wi_wissen.goldfish.look.Pictures(androidx.test.core.app.ApplicationProvider.getApplicationContext())
             .backdrop(io.github.wi_wissen.goldfish.look.Picture.Collection("tones"), dark = false),
-        date = "Montag, 28. Dezember",
         apps = samples.tiles,
         bookmarks = samples.pages,
-    )
+    ).arranged()
 
     private val admin = AdminState(
         name = "r204-07", room = "r204", number = "07", schoolKey = "SHA256:9xK2vYFh0example0example0example0example00w",
@@ -165,7 +164,7 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = PORTRAIT)
     fun startKiosk() = shot("start-kiosk-portrait") {
-        StartScreen(start.copy(kiosk = true, settings = false, kioskUntil = "10:30", apps = start.apps.take(2), bookmarks = emptyList()).here(), StartActions())
+        StartScreen(start.copy(kiosk = true, home = null, settings = false, kioskUntil = "10:30", apps = start.apps.take(2), bookmarks = emptyList()).here(), StartActions())
     }
 
     @Test fun startTeacher() = shot("start-teacher") { StartScreen(start.copy(teacher = true, lockMissing = true, classroom = true).here(), StartActions()) }
@@ -184,7 +183,7 @@ class ScreenshotTest {
     fun resetAsksFirst() {
         var resets = 0
         // In the kiosk there are no settings, but an admin finds the way.
-        compose.setContent { GuppyTheme { StartScreen(start.copy(kiosk = true, settings = false), StartActions(reset = { resets++ })) } }
+        compose.setContent { GuppyTheme { StartScreen(start.copy(kiosk = true, home = null, settings = false), StartActions(reset = { resets++ })) } }
         compose.onNodeWithText("Einstellungen").assertDoesNotExist()
         compose.onNodeWithText("Nur bestimmte Apps").performClick()
         compose.onNodeWithText("Geräte-Einrichtung").assertExists()

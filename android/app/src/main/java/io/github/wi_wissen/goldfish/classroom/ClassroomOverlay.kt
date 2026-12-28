@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish.classroom
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.util.Log
 import android.view.Gravity
@@ -8,18 +9,30 @@ import android.view.View
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -31,9 +44,9 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
+import io.github.wi_wissen.goldfish.isDark
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.ui.CoverScreen
-import io.github.wi_wissen.goldfish.isDark
 import io.github.wi_wissen.goldfish.ui.GuppyTheme
 import io.github.wi_wissen.goldfish.ui.LockScreen
 import io.github.wi_wissen.goldfish.ui.NoticeActions
@@ -50,6 +63,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -61,15 +75,17 @@ import kotlin.math.roundToInt
 
 /**
  * What stands above every app: "Fernansicht aktiv" with "Melden", the notice before a restart, and the window
- * with the teacher's screen. An accessibility service may put windows there without a further right.
+ * with the teacher's screen. Android hides the windows of an accessibility service nowhere. Those of an app it hides
+ * above some of its own pages, so without the [service] [showsNoteIn] looks whether the note is to be seen.
  *
  * All of it is on a connected monitor as well, and there also the lock page, the cover of a reset and the teacher's
  * screen in full: on the tablet these are the home screen, but whether Android shows that on a monitor is its choice.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class ClassroomOverlay(private val service: GuppyAccessibilityService, private val graph: AppGraph) {
+class ClassroomOverlay(private val context: Context, private val graph: AppGraph, val service: GuppyAccessibilityService?) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val tablet = Screen(service, isMonitor = false)
+    private val type = if (service != null) LayoutParams.TYPE_ACCESSIBILITY_OVERLAY else LayoutParams.TYPE_APPLICATION_OVERLAY
+    private val tablet = Screen(context, isMonitor = false)
     private val monitors = mutableMapOf<Int, Screen>()
 
     private data class Wanted(val note: Boolean, val window: Boolean, val cover: Boolean, val card: Boolean) {
@@ -100,12 +116,12 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
 
     private fun keepOn(on: Boolean) {
         if (on == (light != null)) return
-        val manager = service.getSystemService(WindowManager::class.java)
+        val manager = context.getSystemService(WindowManager::class.java)
         try {
             if (on) {
                 val flags = LayoutParams.FLAG_KEEP_SCREEN_ON or LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCHABLE
-                val view = View(service)
-                manager.addView(view, LayoutParams(1, 1, LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags, PixelFormat.TRANSLUCENT))
+                val view = View(context)
+                manager.addView(view, LayoutParams(1, 1, type, flags, PixelFormat.TRANSLUCENT))
                 light = view
             } else {
                 light?.let(manager::removeView)
@@ -118,9 +134,11 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
 
     /**
      * Only monitors with a picture of their own. The others repeat the tablet and its notes, and a window there would
-     * end that.
+     * end that. Without the service nobody knows which they are; the lock page comes there as a page of its own then
+     * ([AppGraph.showHome]), and no teacher sees the picture of a monitor.
      */
     private suspend fun followMonitors(wanted: Wanted) {
+        if (service == null) return
         val used = if (wanted.any) service.monitorsWithWindows() ?: return else emptyMap()
         monitors.keys.filter { it !in used }.forEach { monitors.remove(it)?.close() }
         used.forEach { (id, display) ->
@@ -128,6 +146,20 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
             if (!screen.show(wanted)) monitors.remove(id)?.close() // it was unplugged at this moment
         }
     }
+
+    /** What the note looks like now, null: it is not drawn yet. */
+    val note: StateFlow<Note?> get() = drawn
+    private val drawn = MutableStateFlow<Note?>(null)
+
+    class Note(private val mark: NoteMark, private val view: View, private val left: Int, private val top: Int) {
+        fun isIn(frame: Frame): Boolean {
+            val window = IntArray(2).also(view::getLocationOnScreen)
+            return mark.isIn(frame, window[0] + left, window[1] + top)
+        }
+    }
+
+    /** Can whoever sits in front of the tablet read in this picture of it that somebody watches? */
+    fun showsNoteIn(frame: Frame): Boolean = service != null || drawn.value?.isIn(frame) == true
 
     /** Something else has come above everything: it would take the touches on the note. */
     fun raiseNote() = tablet.raiseNote()
@@ -143,7 +175,7 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
     /** The windows of this app on one display. */
     private inner class Screen(private val context: Context, private val isMonitor: Boolean) {
         private val manager = context.getSystemService(WindowManager::class.java)
-        private val pill = Window { Pill() }
+        private val pill = Window { Pill(isMonitor) }
         private val shown: Window = Window { Shown { x, y -> moveShown(x, y) } }
         private val cover = Window { Cover() }
         private val card = Window { Card() }
@@ -161,7 +193,7 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
             true
         } catch (e: RuntimeException) {
             Log.w("Guppy", "no window on this display: ${e.javaClass.simpleName}")
-            if (!isMonitor) throw e
+            if (!isMonitor && service != null) throw e
             false
         }
 
@@ -179,7 +211,7 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
         private fun moveShown(x: Float, y: Float) = shown.move(x, y)
 
         private fun place(width: Int, height: Int, flags: Int) =
-            LayoutParams(width, height, LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags, PixelFormat.TRANSLUCENT)
+            LayoutParams(width, height, type, flags, PixelFormat.TRANSLUCENT)
 
         private fun pillPlace() = place(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, BESIDE).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -244,8 +276,32 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
         }
     }
 
+    /** Keeps [drawn] up to date: the note as it is drawn, and where. */
     @Composable
-    private fun Pill() {
+    private fun Watched(vararg looks: Any?, content: @Composable () -> Unit) {
+        val view = LocalView.current
+        val layer = rememberGraphicsLayer()
+        var place by remember { mutableStateOf<Rect?>(null) }
+        Box(
+            Modifier.onGloballyPositioned { place = it.boundsInRoot() }.drawWithContent {
+                layer.record { this@drawWithContent.drawContent() }
+                drawLayer(layer)
+            },
+        ) { content() }
+        LaunchedEffect(place, *looks) {
+            drawn.value = null
+            val at = place?.takeIf { !it.isEmpty } ?: return@LaunchedEffect
+            repeat(2) { withFrameNanos { } } // until it is drawn
+            val bitmap = layer.toImageBitmap().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            drawn.value = Note(NoteMark(pixels, bitmap.width, bitmap.height), view, at.left.roundToInt(), at.top.roundToInt())
+        }
+        DisposableEffect(Unit) { onDispose { drawn.value = null } }
+    }
+
+    @Composable
+    private fun Pill(isMonitor: Boolean) {
         val pupil by graph.pupil.service.collectAsStateWithLifecycle()
         val notice by graph.pupil.rebootNotice.collectAsStateWithLifecycle()
         var open by remember { mutableStateOf(false) }
@@ -255,7 +311,11 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
             val state by current.state.collectAsStateWithLifecycle()
             val recording by graph.capture.recording.collectAsStateWithLifecycle()
             if (!showsNote(state, recording)) return@Column
-            ViewedPill(state.controlled, state.sign) { open = !open }
+            if (service != null || isMonitor) {
+                ViewedPill(state.controlled, state.sign) { open = !open }
+            } else {
+                Watched(state.controlled, state.sign) { ViewedPill(state.controlled, state.sign) { open = !open } }
+            }
             if (open && state.connected) { // a sign needs somebody who sees it
                 SignMenu(state.sign, state.blocks) {
                     current.setSign(it)
@@ -311,7 +371,7 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
         private val NOTHING = MutableStateFlow<ShownPicture?>(null)
 
         /** Whoever can be seen must know it: also in a large view without an overview, and until the recording has ended. */
-        fun showsNote(pupil: PupilState?, recording: Boolean): Boolean = recording || pupil?.viewed == true || pupil?.sign != null
+        fun showsNote(pupil: PupilState?, recording: Boolean): Boolean = recording || pupil?.viewed == true
     }
 
     private class Owner : LifecycleOwner, SavedStateRegistryOwner {

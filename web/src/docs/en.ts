@@ -138,7 +138,7 @@ const docs: Docs = {
           ["[Admin password, device and Wi-Fi](basics)", "None: the page asks for them. The Wi-Fi is optional."],
           ["[Apps](apps)", "Ten free apps, from the browser to the calculator"],
           ["[Bookmarks and appearance](bookmarks)", "No bookmarks, light style, a wallpaper of Guppy"],
-          ["[Start screen](start-screen)", "Guppy arranges the apps by itself"],
+          ["[Start screen](start-screen)", "The one that Guppy brings, with the most important apps"],
           ["[Network drives](drives)", "None"],
           ["[Classroom](school-key)", "On: the page makes the school's key"],
           ["[School server](server-key)", "None"],
@@ -183,11 +183,11 @@ const docs: Docs = {
       lead: "Ten free apps are on every tablet, whatever its maker. More can be added.",
       blocks: [
         { h: "The standard apps" },
-        { p: "Browser, PDF, notes, camera, gallery, calculator, clock, calendar, music and LocalSend. They cost nothing, need no account and do not ask for rights. The maker's app for the same is hidden meanwhile." },
+        { p: "Browser, PDF, notes, camera, gallery, calculator, clock, calendar, music and LocalSend. They cost nothing, need no account and do not ask for rights. The maker's app for the same stays beside it. Only other browsers are hidden on pupils' devices, so that nobody gets around the web filter. A browser the school names is shown." },
         { h: "More apps" },
         { steps: [
-          "Look for the app on [f-droid.org](https://f-droid.org/) and open its page.",
-          "Copy the address of the page and paste it below at “Add app”.",
+          "Below at “Search free apps”, type what the app is called or what it does.",
+          "Click “Add” next to the app that fits.",
         ] },
         { p: "Other apps work too if the maker offers the APK file on a website. Then Guppy also needs the fingerprint of the signature. Apps that are only in the Play Store do not work, because the tablets have no Google account. What there is instead: [Apps for school](school-apps)." },
         { h: "Loading and updating" },
@@ -215,7 +215,7 @@ const docs: Docs = {
       lead: "Where the apps come from that a school needs, and what about apps from the Play Store.",
       blocks: [
         { h: "1. Free apps" },
-        { p: "For many things there are free and open apps that cost nothing. The address of the app on [f-droid.org](https://f-droid.org/) is enough, see [Apps](apps)." },
+        { p: "For many things there are free and open apps that cost nothing. They come from [F-Droid](https://f-droid.org/). Search and add them: [Apps](apps)." },
         { h: "2. A file from the maker" },
         { p: "Some makers and publishers also give out their app as a file. Ask them for these three things:" },
         { list: [
@@ -257,7 +257,7 @@ const docs: Docs = {
     },
     bookmarks: {
       title: "Bookmarks and appearance",
-      lead: "Websites of the school stand on the start screen like apps.",
+      lead: "Websites of the school are in “All apps” like apps, and on the start screen if you like.",
       blocks: [
         { h: "Bookmarks" },
         { p: "On pupil devices a bookmark opens in a window of its own without an address bar. It leads no further into the web: links to other websites do not open, and a note says why. On teacher tablets it opens in the browser." },
@@ -278,9 +278,10 @@ const docs: Docs = {
     },
     "start-screen": {
       title: "Start screen",
-      lead: "Guppy arranges the apps by itself. If you like, set pages, folders and the dock yourself.",
+      lead: "Guppy brings one with the most important apps. If you like, set pages, folders and the dock yourself.",
       blocks: [
         { picture: "app/start", alt: "The start screen of a pupil device with apps, bookmarks and the dock." },
+        { p: "On the start screen stands only what somebody put there. All other apps and bookmarks are in “All apps”, new ones too: swipe up from the lower edge." },
         { h: "Two ways" },
         { list: [
           "**In the browser:** drag apps and bookmarks to their place on the page “Arrange the start screen”. “Suggest folders” sorts well-known school apps by subject.",
@@ -289,10 +290,9 @@ const docs: Docs = {
         { go: "Arrange the start screen", to: "/start-screen/" },
         { h: "What else can be set" },
         { list: [
-          "**All apps:** switched off, pupil devices open only the apps on the start screen.",
           "**App sets:** for example “Test”. Teachers switch them on in the [classroom](classroom).",
           "**Notifications:** which apps may notify.",
-          "[Only certain apps](certain-apps), for good.",
+          "[Only certain apps](certain-apps), for good: nothing else can be opened then.",
         ] },
         { picture: "app/look-home-folder", alt: "An open folder with apps on the start screen." },
         { p: "What is missing on a tablet is left out there. Device setup then says what it was." },

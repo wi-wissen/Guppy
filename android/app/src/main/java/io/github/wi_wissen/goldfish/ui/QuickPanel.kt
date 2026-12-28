@@ -92,7 +92,7 @@ internal fun QuickSettings(state: StartState, actions: StartActions, close: () -
                 }
             }
         }
-        if (state.files || state.account) {
+        if (state.files || state.ownAccount) {
             val person = state.user ?: stringResource(R.string.start_guest)
             val what = stringResource(if (state.user == null) R.string.files_sign_in else R.string.files_sign_out)
             add { modifier ->

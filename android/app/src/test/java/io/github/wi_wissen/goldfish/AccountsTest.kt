@@ -211,7 +211,7 @@ class AccountsTest {
         assertFalse("no teacher on it", graph.teacher.isOffered)
 
         val state = StartTiles(app).state(graph.config.settings()!!)
-        assertTrue(state.account && state.allApps && !state.files)
+        assertTrue(state.ownAccount && !state.files)
         assertEquals("Frau Müller", state.user)
 
         Robolectric.buildActivity(SettingsActivity::class.java).setup()

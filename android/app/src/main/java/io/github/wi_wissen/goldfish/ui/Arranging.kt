@@ -9,7 +9,6 @@ import io.github.wi_wissen.goldfish.config.combine
 import io.github.wi_wissen.goldfish.config.place
 import io.github.wi_wissen.goldfish.config.placeFolder
 import io.github.wi_wissen.goldfish.config.without
-import java.text.Collator
 import kotlin.math.min
 
 /** What can be moved: an app or a page of the school by its [name], or a folder. */
@@ -116,16 +115,4 @@ internal class Cells(private val origin: Offset, private val columns: Int, priva
         /** ICON_VISIBLE_AREA_FACTOR */
         const val VISIBLE = 0.92f
     }
-}
-
-/**
- * What the start screen shows while nobody has arranged it: as a beginning. [apps] in the order of the start screen, the
- * [first] ones are the school's.
- */
-internal fun beginning(apps: List<StartTile>, first: Int, pages: List<StartTile>, browser: String?): HomeLayout {
-    val collator = Collator.getInstance()
-    val own = apps.take(first)
-    val dock = (own.ifEmpty { apps.filter { it.id == browser } } + apps).distinctBy { it.id }.take(DOCK_APPS)
-    val grid = own + (apps.drop(first) + pages).sortedWith { a, b -> collator.compare(a.label, b.label) }
-    return HomeLayout(dock.map { it.id }, listOf((grid - dock.toSet()).map { HomeEntry.Item(it.id) }).filter { it.isNotEmpty() })
 }
