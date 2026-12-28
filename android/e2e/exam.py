@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 import time
 
-from tablet import APP, adb, boot_count, check, end, find, hook, on_top, reconnect, reset_done, said, say, sees, set_up, shell, shot, state, tap, until
+from tablet import APP, adb, boot_count, check, end, find, hook, on_top, reconnect, reset_done, said, say, sees, set_up, shell, shot, standard_without, state, tap, until
 
 EXAM = "org.example.exam"
 folder = tempfile.mkdtemp()
@@ -176,10 +176,21 @@ check("this Android has a clock or a calendar of its own", twins)
 set_up({
     "device.json": {"room": "e2e", "number": "01"},
     "admin.json": {"password": "e2e-password"},
-    "android.json": {"remove": ["browser", "gallery", "music", "camera", "notes", "localsend", "animation", "music-studio"]},
+    "android.json": {"remove": standard_without("documents", "calculator", "clock", "calendar")},
     "netdrives.json": {"services": [{"name": "Schule", "drives": [{"name": "Eigene Dateien", "url": "dav://10.0.2.2:8765/"}]}]},
 }, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180), state())
+
+# The sign-in is offered until somebody touches it. Else it comes over an app that this test opens without a touch.
+
+
+def touched():
+    shell("input tap 20 400")
+    time.sleep(1)
+    return state().get("new_session") is False
+
+
+check("a touch ends the offer to sign in", until(touched, 60), state())
 
 say("Without a kiosk, so that the test can see the difference")
 shell("input keyevent HOME")

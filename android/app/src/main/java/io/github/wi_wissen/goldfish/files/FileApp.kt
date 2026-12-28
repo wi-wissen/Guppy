@@ -60,8 +60,8 @@ class FileApp(private val context: Context) {
         listOf(Intent(Intent.ACTION_PICK).setType(type), Intent(Intent.ACTION_GET_CONTENT).setType(type))
     }.flatMap { packages.queryIntentActivities(it, 0) }.mapTo(mutableSetOf()) { it.activityInfo.packageName }
 
-    /** False: the page of this app has to show the drive. */
-    fun openDrive(drive: String): Boolean = open(root(drive))
+    /** [root]: from [FilesController.rootId]. False: the page of this app has to show the drive. */
+    fun openDrive(root: String): Boolean = open(root(root))
 
     /** What is stored on the tablet itself. */
     fun openTablet(): Boolean = open(DocumentsContract.buildRootUri("com.android.externalstorage.documents", "primary"))

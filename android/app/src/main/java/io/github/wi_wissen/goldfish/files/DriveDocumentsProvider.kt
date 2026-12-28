@@ -56,6 +56,7 @@ class DriveDocumentsProvider : DocumentsProvider() {
                 drive = text.substring(dash + 1, colon)
                 path = DrivePath.parse(text.substring(colon + 1).removePrefix("/"))
             } catch (_: DriveException) {
+                files.onOldRoot()
                 throw FileNotFoundException("unknown document")
             }
         }
@@ -66,7 +67,7 @@ class DriveDocumentsProvider : DocumentsProvider() {
         val session = files.session.value ?: return cursor
         session.drives.filter { it.problem == null }.forEach { drive ->
             cursor.newRow()
-                .add(Root.COLUMN_ROOT_ID, drive.id)
+                .add(Root.COLUMN_ROOT_ID, files.rootId(drive.id))
                 .add(Root.COLUMN_DOCUMENT_ID, files.documentId(drive.id, DrivePath.ROOT))
                 .add(Root.COLUMN_TITLE, drive.name)
                 .add(Root.COLUMN_SUMMARY, session.user)
@@ -123,16 +124,17 @@ class DriveDocumentsProvider : DocumentsProvider() {
     private val searches = AtomicInteger()
 
     override fun querySearchDocuments(rootId: String, query: String, projection: Array<String>?): Cursor {
-        val session = files.session.value ?: throw FileNotFoundException("nobody is signed in")
+        val root = Id("$rootId:/")
+        val session = root.session
         val mine = searches.incrementAndGet()
         val cursor = Entries(projection)
         try {
             // A transfer of its own for each folder: so a sign-out waits for one folder at most and then ends the search.
             val found = DriveSearch().run(query) { folder ->
                 if (searches.get() != mine) throw DriveException(DriveProblem.CLOSED)
-                online { session.use(rootId) { it.list(folder) } }
+                online { session.use(root.drive) { it.list(folder) } }
             }
-            found.entries.forEach { cursor.add(rootId, it) }
+            found.entries.forEach { cursor.add(root.drive, it) }
             if (!found.complete) cursor.note = requireContext().getString(R.string.files_search_part)
         } catch (e: DriveException) {
             cursor.problem = requireContext().getString(e.problem.text())
