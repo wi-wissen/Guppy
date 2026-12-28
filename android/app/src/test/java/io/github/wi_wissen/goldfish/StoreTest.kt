@@ -75,6 +75,26 @@ class StoreTest {
     }
 
     @Test
+    fun `an app the school installs is on the start screen, also without all apps`() {
+        fun fill(allApps: Boolean, vararg apps: String) = store.take(
+            mapOf(ConfigFile.ANDROID to """{"version": 1, "apps": [${apps.joinToString { """{"package": "$it", "source": "fdroid"}""" }}], "home": {"dock": ["a.dock"], "pages": [["a.one"], ["a.two"]], "all_apps": $allApps}}""".toByteArray()), null, null,
+        )
+        fun pages() = store.settings()!!.android.home!!.pages.map { page -> page.map { (it as HomeEntry.Item).item } }
+        store.fill(ConfigFile.DEVICE to DEVICE_JSON)
+        fill(true, "a.dock", "a.new")
+        assertEquals("there it is in all apps", listOf(listOf("a.one"), listOf("a.two")), pages())
+        fill(false, "a.dock", "a.new")
+        assertEquals(listOf(listOf("a.one"), listOf("a.two", "a.new")), pages())
+        assertEquals("the school's own is untouched", 2, store.schoolHome()!!.entries.size)
+
+        // An admin takes it away on the tablet.
+        assertTrue(store.arrange(Arranged.IN_FORCE, store.schoolHome()!!.copy(pages = listOf(listOf(HomeEntry.Item("a.two"))))))
+        assertEquals(listOf(listOf("a.two")), pages())
+        fill(false, "a.dock", "a.new", "a.later")
+        assertEquals("a later one comes", listOf(listOf("a.two", "a.later")), pages())
+    }
+
+    @Test
     fun `a start screen arranged by hand holds until the school changes its own`() {
         fun android(home: String) = """{"version": 1, "apps": [{"package": "a.b", "source": "fdroid"}]$home}"""
         fun home() = ConfigStore(folder.root.resolve("config"), testBox()).settings()!!.android.home

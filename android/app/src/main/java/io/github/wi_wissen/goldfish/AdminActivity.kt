@@ -223,7 +223,7 @@ class AdminActivity : ComponentActivity() {
             done = { layout ->
                 // Without a step it only looked: the pages of this screen are nobody's wish.
                 if (unfinished == null && !held.isDraft) end { } else end {
-                    graph.config.arrange(Arranged.IN_FORCE, layout.takeIf { it != graph.config.schoolHome() })
+                    graph.config.arrange(Arranged.IN_FORCE, layout.takeIf { it != graph.config.schoolStart() })
                     graph.applySettings()
                 }
             },

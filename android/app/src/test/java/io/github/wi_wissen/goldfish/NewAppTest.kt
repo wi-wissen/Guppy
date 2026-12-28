@@ -68,6 +68,18 @@ class NewAppTest {
     }
 
     @Test
+    fun `without all apps it stands behind the last one`() {
+        fun app(name: String) = """{"package": "$name", "source": "fdroid"}"""
+        open("""{"version": 1, "apps": [${app("org.example.new")}], "home": {"pages": [["org.example.old"]], "all_apps": false}}""")
+        install("org.example.other", "Fremd")
+        install("org.example.new", "Neu")
+        appears("Neu")
+        fun left(label: String) = compose.onNode(hasText(label)).fetchSemanticsNode().boundsInRoot.left
+        assertTrue(left("Alt") < left("Neu"))
+        assertTrue("nobody has asked for it", !there("Fremd"))
+    }
+
+    @Test
     fun `with the arrangement of a school it is in all apps, and the pages stay as they are`() {
         open("""{"version": 1, "apps": [], "home": {"pages": [["org.example.old"]]}}""")
         install("org.example.new", "Neu")
