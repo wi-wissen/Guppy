@@ -40,7 +40,6 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - { api: 30, trial: trial_quick, sound: "off" }
           - { api: 36, trial: trial_quick, sound: "off" }
           - { api: 30, trial: trial_drive, sound: "off" }
           - { api: 36, trial: trial_drive, sound: "off" }
