@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish.capture
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
 import android.os.Build
@@ -58,6 +59,28 @@ class GuppyAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         guarding = guarding ?: scope.launch { homeGuard.run() }
         current.value = this
+    }
+
+    private var usual: AccessibilityServiceInfo? = null
+
+    /**
+     * Before another account of the tablet comes to the front. While a service follows the windows, Android 11 does not tell
+     * its password page that it has the focus, and no key arrives there (measured: 0 of 12, without the service 12 of 12).
+     * When this account is back, Android starts the service anew, as it always is.
+     */
+    fun rest() {
+        val now = serviceInfo ?: return
+        usual = serviceInfo
+        serviceInfo = now.apply {
+            flags = 0
+            eventTypes = 0
+        }
+    }
+
+    /** The other account has not opened. */
+    fun goOn() {
+        usual?.let { serviceInfo = it }
+        usual = null
     }
 
     /**

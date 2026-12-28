@@ -157,7 +157,7 @@ class AccountsTest {
         assertTrue(rules.containsAll(listOf(UserManager.DISALLOW_SMS, UserManager.DISALLOW_AIRPLANE_MODE, UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA)))
         add()
         graph.onProcessStart()
-        assertTrue(graph.enter(graph.accounts.list.value.single()))
+        assertTrue(runBlocking { graph.enter(graph.accounts.list.value.single()) })
         until("lifted") { rules.none { it in listOf(UserManager.DISALLOW_SMS, UserManager.DISALLOW_AIRPLANE_MODE, UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA) } }
         assertTrue("but the tablet stays managed", rules.containsAll(listOf(UserManager.DISALLOW_FACTORY_RESET, UserManager.DISALLOW_SAFE_BOOT, UserManager.DISALLOW_ADD_USER)))
         assertFalse("nobody is led away from the settings of the other account", graph.settingsGuard.isClosed || graph.settingsGuard.isLeading.value)
@@ -175,7 +175,7 @@ class AccountsTest {
         setUp()
         add()
         android.switches = false
-        assertFalse(graph.enter(graph.accounts.list.value.single()))
+        assertFalse(runBlocking { graph.enter(graph.accounts.list.value.single()) })
         assertFalse(graph.accounts.away.value)
     }
 

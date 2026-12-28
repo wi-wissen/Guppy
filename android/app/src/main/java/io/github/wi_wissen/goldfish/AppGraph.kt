@@ -577,10 +577,17 @@ class AppGraph(
         blocks.setAway(away)
     }
 
-    /** Somebody has chosen their account on the start screen. False: Android does not switch. */
-    fun enter(account: Account): Boolean {
+    /** Somebody has chosen their account on the start screen. False: Android does not switch. Not on the main thread. */
+    suspend fun enter(account: Account): Boolean {
         pupil.setAbsent(true)
-        return accounts.enter(account).also { if (!it) pupil.setAbsent(false) }
+        val service = GuppyAccessibilityService.instance.value
+        service?.rest()
+        if (service != null) delay(REST_MS) // Android lets go of the windows a little later
+        return accounts.enter(account).also {
+            if (it) return@also
+            pupil.setAbsent(false)
+            service?.goOn()
+        }
     }
 
     private fun followFront() {
@@ -1121,6 +1128,7 @@ class AppGraph(
         const val TAG = "Guppy"
         private const val KEYBOARD_WAIT_MS = 25_000L
         private const val SWITCH_WAIT_MS = 8_000L
+        private const val REST_MS = 500L
         private const val SERVER_WAIT_MS = 60_000L
         private const val USB_LOCK_DELAY_MS = 3_000L
         private const val NEW_DAY_MS = 600_000L
