@@ -53,7 +53,7 @@ describe("the file", () => {
   it("offers the standard list as the school has changed it", () => {
     const labels = (data: object) => choices(file({ version: 1, ...data }), null, emptyLayout()).map((it) => it.label);
     expect(labels({})).toEqual(["Brave", "Fossify Documents", "Fossify Notes", "Fossify Camera", "Fossify Gallery", "Fossify Calculator", "Fossify Clock",
-      "Fossify Calendar", "Gramophone", "LocalSend"]);
+      "Fossify Calendar", "Fossify Music Player", "LocalSend"]);
     const own = { add: [{ package: GEO, source: "fdroid" }], remove: ["music", "camera"] };
     expect(labels(own).slice(0, 2)).toEqual(["GeoGebra Graphing Calculator", "Brave"]);
     expect(labels(own)).toHaveLength(9);

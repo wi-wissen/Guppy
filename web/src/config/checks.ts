@@ -555,7 +555,7 @@ function checkAccount(c: Checker, path: Path, account: string, seen: Set<string>
 export const STANDARD_APPS: Record<string, string> = {
   browser: "com.brave.browser", documents: "org.fossify.documents", notes: "org.fossify.notes", camera: "org.fossify.camera",
   gallery: "org.fossify.gallery", calculator: "org.fossify.math", clock: "org.fossify.clock", calendar: "org.fossify.calendar",
-  music: "org.akanework.gramophone", localsend: "org.localsend.localsend_app",
+  music: "org.fossify.musicplayer", localsend: "org.localsend.localsend_app",
 };
 
 function checkRemoved(c: Checker, removed: Json[]): void {

@@ -11,6 +11,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * The browser of the school. As soon as a browser of the school's list that can be filtered is there, every browser the
  * school has not listed is hidden on a pupil tablet. Then links open in the school's browser: Android lets no device
  * owner choose the default browser, but makes the only one the default by itself. Teacher tablets keep all of them.
+ *
+ * Nothing goes while somebody may be using the tablet: what comes during a lesson takes effect with the next reset.
  */
 class SchoolBrowser(
     private val control: DeviceControl,
@@ -19,7 +21,7 @@ class SchoolBrowser(
     private val isInstalled: (String) -> Boolean,
     /** The visible ones. */
     private val browsers: () -> List<String>,
-    /** Not while the tablet is being emptied: the reset empties what it sees. */
+    /** Nobody uses the tablet, and it is not being emptied: the reset empties what it sees. */
     private val mayHide: () -> Boolean,
 ) {
     /** [listed]: the apps of the school in their order. [kept]: what else the school names, for example in its kiosk or on the start screen. */
@@ -27,20 +29,24 @@ class SchoolBrowser(
 
     private val single = Mutex()
 
-    /** After a change of the configuration, at every start and when an app was installed. */
-    suspend fun apply() = single.withLock {
+    /**
+     * After a change of the configuration, at every start and when an app was installed, and [covered] before the tablet
+     * is emptied.
+     */
+    suspend fun apply(covered: Boolean = false) = single.withLock {
         val rules = rules()
         val wanted = rules.listed.firstOrNull { it in AppSettings.FILTERED && isInstalled(it) }
         if (!rules.pupil || wanted == null) return@withLock show(state.hiddenApps)
         val named = (rules.listed + rules.kept).toSet()
         show(state.hiddenApps.filter { it in named }) // also what a crash has left behind
-        hide(browsers().filter { it !in named })
+        if (!covered && !mayHide()) return@withLock
+        hide(browsers().filter { it !in named }, covered)
         if (control.defaultBrowser() == wanted) return@withLock
         // The school has listed another one too. It hides for a moment; Android keeps its choice when it is back.
         val others = browsers().filter { it != wanted }
         for (pause in CHOICE_MS) {
             // Links lead to the only one at once. That Android notes it as its choice takes longer, and nothing tells when.
-            if (hide(others)) delay(pause)
+            if (hide(others, covered)) delay(pause)
             show(others)
             delay(LOOK_MS)
             if (control.defaultBrowser() == wanted) {
@@ -57,11 +63,11 @@ class SchoolBrowser(
     /** Before the app gives the tablet back. */
     fun showAll() = show(state.hiddenApps)
 
-    private suspend fun hide(packages: List<String>): Boolean {
+    private suspend fun hide(packages: List<String>, covered: Boolean): Boolean {
         // What a pupil has left in it would come back with it.
         packages.forEach { name -> runCatching { withTimeoutOrNull(CLEAR_MS) { control.clearAppData(name) } } }
         return synchronized(this) {
-            if (!mayHide()) return false
+            if (!covered && !mayHide()) return false
             state.hiddenApps += packages // first written down, so that nothing stays hidden unnoticed
             change(packages, true)
         }

@@ -20,7 +20,7 @@ import tempfile
 import threading
 import time
 
-from tablet import APP, Teacher, adb, boot_count, check, end, find, nodes, on_top, reconnect, reset_done, said, say, school_key, set_up, shell, shot, state, until
+from tablet import APP, Teacher, adb, boot_count, check, end, find, hook, nodes, on_top, reconnect, reset_done, said, say, school_key, set_up, shell, shot, state, until
 
 BRAVE, CHROME = "com.brave.browser", "com.android.chrome"
 FREE, BLOCKED = "free.guppy-e2e.example.org", "blocked.guppy-e2e.example.org"
@@ -269,6 +269,11 @@ set_up(FILES, os.environ["GUPPY_APK"])
 check("the search for updates ends", until(result, 600), shell("logcat -d -s Guppy:* | tail -20"))
 check("Brave is there", (result(), version()) == ("UPDATED", now), (result(), version()))
 check("the reset ran", until(reset_done, 180), state())
+if has_chrome:
+    check("Chrome stays while somebody may use it", CHROME in shell("pm list packages --user 0"))
+hook("reset")
+time.sleep(3)
+check("the next reset ran", until(reset_done, 180), state())
 until(lambda: opens_links() == BRAVE, 60)
 check("Android opens links in Brave", opens_links() == BRAVE, opens_links())
 if has_chrome:

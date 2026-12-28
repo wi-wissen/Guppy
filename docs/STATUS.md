@@ -164,5 +164,7 @@ Known problems:
   NullPointerException, "start failure"). Seen in 1 of 60 rounds and once in CI.
 - Android 11 itself restarted in one trial in the emulator (run 52141123068), twice: a `SecurityException` in its permission
   service the second time, no log of the first. No code of the app is in it. Not seen again in 60 rounds with a full log.
-- 2026-12-28: Gramophone stays the music player, Fossify's (1.8.6) stays out: on Android 16 it never played a song opened from "Downloads", with one song on
-  the tablet or with four. By its source it needs the real path of a file and gives up when an app hands over only an address, so files of a drive should fail too (not tried).
+- 2026-12-28, decision of the maintainer: Fossify's music player replaces Gramophone in the standard list; he tries it on a real tablet. Known from the emulator
+  (1.8.6, Android 16): it starts a song from "Music", but never one opened from "Downloads". By its source it needs the real path of a file and gives up when an
+  app hands over only an address, so files of a drive should fail too (not tried). [DEVICE-TEST.md](DEVICE-TEST.md), line K.
+- 2026-12-28, decision: no app is hidden or emptied while somebody may be using the tablet. The tablet's own apps for the same, and other browsers, go with the next reset.

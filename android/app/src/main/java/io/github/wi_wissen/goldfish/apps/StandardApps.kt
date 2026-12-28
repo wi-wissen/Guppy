@@ -29,7 +29,7 @@ import io.github.wi_wissen.goldfish.config.StandardApp
 data class Opens(val action: String, val type: String? = null)
 
 /**
- * One app of the standard list. The apps of Fossify and Gramophone were tried on Android 11 and 16: they work without the
+ * One app of the standard list. The apps of Fossify were tried on Android 11 and 16: they work without the
  * internet and an account, and what is granted here holds over a reset.
  */
 class StandardAppFacts(
@@ -54,7 +54,9 @@ class StandardAppFacts(
  */
 object StandardApps {
     private const val FOSSIFY = "affdb124d3f4720c2f98dbca9eacba0514fba4306e20a2786c861c3c0d6ff292"
-    private const val GRAMOPHONE = "f451197ad7b80bd1bc981ba38a2c49d471856fb38bcc333676d6e8f8f3ce5d6e"
+
+    /** Does not play a note without the right to notify: it shows a page about it instead. */
+    const val MUSIC_PLAYER = "org.fossify.musicplayer"
 
     /** Up to Android 12 the rights for the storage, then those for media. An app gets of them what it asks for. */
     private val PICTURES = listOf(
@@ -103,7 +105,7 @@ object StandardApps {
         ),
         StandardApp.DOCUMENTS to StandardAppFacts("org.fossify.documents", FOSSIFY, opens = view("application/pdf")),
         StandardApp.MUSIC to StandardAppFacts(
-            "org.akanework.gramophone", GRAMOPHONE, allow(PICTURES + READ_MEDIA_AUDIO), view("audio/*"),
+            MUSIC_PLAYER, FOSSIFY, allow(listOf(READ_MEDIA_AUDIO, READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE)), view("audio/*"),
             setOf("com.google.android.apps.youtube.music", "com.android.music"),
         ),
         // The camera of the maker stays beside it: it often can do more, for example read texts.
