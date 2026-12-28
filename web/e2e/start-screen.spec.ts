@@ -264,12 +264,13 @@ test("the QR code leaves a large start screen to the school server", async ({ pa
     json: { stable: { version: "1.0.0", file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) }, signer: "ab".repeat(32) },
   }));
   const grid = Array.from({ length: 60 }, () => `org.x${crypto.randomUUID().replaceAll("-", "")}`);
-  await page.goto("qr/");
+  await page.goto("install/?qr");
   await page.getByLabel("Room", { exact: true }).fill("r7");
   await page.getByTestId("files").setInputFiles([
     json("admin.json", { version: 1, password: "example-secret" }), json("server.json", { version: 1, key: "ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=", server: "r12-01" }),
     json("android.json", { version: 1, home: { pages: [grid] } }),
   ]);
+  await page.getByTestId("key-none").click();
   await page.getByTestId("make").click();
   await expect(page.getByTestId("qr")).toBeVisible();
   await expect(page.getByTestId("layout-left-out")).toContainText("from the school server");

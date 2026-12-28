@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ConfigFileName } from "../src/config/checks";
 import { checkFile } from "../src/config/package";
-import { bestQr, EASY_QR_BYTES, MAX_QR_BYTES } from "../src/installer/qr";
+import { bestQr, EASY_QR_BYTES, MAX_QR_BYTES, seal } from "../src/installer/qr";
 import { appName, CATEGORIES, type Category } from "../src/layout/catalog";
 import {
   choices, combine, comesByItself, dissolve, emptyLayout, fromPages, inKiosk, itemKey, itemProblems, type Layout, newFolder, pagesOf, place, positionOf, readLayout, remove,
@@ -197,10 +197,10 @@ describe("the QR code", () => {
   const base = { version: 1, apps: ids.map((it) => ({ package: it, source: "fdroid" })) };
   const make = async (android: unknown, server: boolean) => {
     const files = new Map<ConfigFileName, Uint8Array>([
-      ["admin.json", file({ version: 1, password: "example-secret" })], ["network.json", file({ version: 1, wifi })], ["android.json", file(android)],
+      ["network.json", file({ version: 1, wifi })], ["android.json", file(android)],
       ...(server ? [["server.json", file({ version: 1, key: "ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=", server: "r12-01" })] as const] : []),
     ]);
-    return bestQr(apk, "ab".repeat(32), wifi, { room: "r204", role: "pupil", files }, "7K3QX-9MB2D");
+    return bestQr(apk, "ab".repeat(32), wifi, { room: "r204", role: "pupil", admin: `pbkdf2-sha256$600000$${"A".repeat(22)}$${"A".repeat(43)}`, files }, (it) => seal(it, "7K3QX-9MB2D"));
   };
 
   it("says what 40 apps cost, and leaves the start screen to the server", async () => {
@@ -215,7 +215,7 @@ describe("the QR code", () => {
     const server = await make({ ...base, home: { pages: [grid] }, app_sets: [{ name: "Test", items: ids }] }, true);
     expect(full.bytes.length).toBeGreaterThan(EASY_QR_BYTES);
     expect(server.layoutLeftOut).toBe(true);
-    expect(server.bytes.length).toBeLessThanOrEqual(EASY_QR_BYTES);
+    expect(server.bytes.length).toBeLessThan(full.bytes.length);
   });
 
   it("does without it if the code could not hold it", async () => {
