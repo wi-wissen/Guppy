@@ -15,11 +15,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          gh run download 52298091713 --repo "$GITHUB_REPOSITORY" --name tap-36-1 --dir out
+          gh run download 52299336692 --repo "$GITHUB_REPOSITORY" --name exam-30-1 --dir out
+          ls -la out
           f=out/failed-1-logcat.txt
-          grep -an "GuppyTap" "$f" | cut -c1-160
-          echo WINDOW
-          a=$(grep -an "GuppyTap" "$f" | head -1 | cut -d: -f1)
-          tail -n +$((a-30)) "$f" | grep -aiE "GuppyTap|GuppyE2e|goldfish|input_|InputDisp|gesture|MotionEvent|Accessibility|Choreographer|cancel|ANR|E2eReceiver|Slow|GC freed|view_enq|am_" | cut -c1-230 | head -700
+          grep -aE "^12-28 13:02:[12345]" "$f" | grep -aiE "START u0|Displayed|wm_|goldfish|Guppy|documentsui|LockTask|e2e|org.example|FATAL|am_crash|Force|Slow|onTop|am_proc|Skipped" | cut -c1-250 | tail -420
         env:
           GH_TOKEN: ${{ github.token }}
