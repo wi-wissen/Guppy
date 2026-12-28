@@ -195,7 +195,7 @@ class PupilController(private val context: Context, private val graph: AppGraph)
                         // Trouble with a picture must not end the connection, and with it the lock and the blocks.
                         while (true) {
                             try {
-                                ScreenFeed(context, graph.capture, pupil).run(demand)
+                                ScreenFeed(context, graph.capture, pupil, graph.overlays.overlay).run(demand)
                                 break
                             } catch (e: CancellationException) {
                                 throw e

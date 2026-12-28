@@ -183,6 +183,8 @@
     <string name="management_remove_failed">Android hat das abgelehnt.</string>
     <string name="remove">Entfernen</string>
     <string name="view_active">Fernansicht aktiv</string>
+    <string name="view_paused">Pausiert: Android zeigt gerade eine eigene Seite</string>
+    <string name="view_ended">Aufnahme wurde beendet, beginnt gleich wieder</string>
     <string name="control_active">Fernsteuerung aktiv</string>
     <string name="sign_menu">Melden</string>
     <string name="block_internet">Internet gesperrt</string>
