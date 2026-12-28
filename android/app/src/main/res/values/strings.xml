@@ -161,7 +161,7 @@
     <string name="remove">Remove</string>
     <string name="view_active">Remote view active</string>
     <string name="view_paused">Paused: Android is showing a page of its own</string>
-    <string name="view_ended">Ended at the tablet, starts again</string>
+    <string name="view_ended">Recording was stopped, starts again</string>
     <string name="control_active">Remote control active</string>
     <string name="sign_menu">Raise a sign</string>
     <string name="block_internet">Internet blocked</string>
