@@ -211,5 +211,5 @@ Known problems:
 - 2026-12-28, decision: no app is hidden or emptied while somebody may be using the tablet. The tablet's own apps for the same, and other browsers, go with the next reset.
 - 2026-12-28, decisions: Honeydew (800 MB) is not delivered by default. Google's management is not explained any more; APKPure stands among the
   sources of apps with a note that the school decides and is responsible. The photo of white blossoms is the default wallpaper.
-- 2026-12-28: "exam" was red once on Android 16 because the emulator needed 3 s until the window of Google Photos was there. Guppy closed it at once
-  then, no picture was in sight. The test takes that into account now.
+- 2026-12-28: "exam" was red once on Android 16 because the whole emulator stood still for four seconds. Guppy had closed the choice of pictures of
+  Google Photos one second after it came (#194). The test does not count a standstill any more.
