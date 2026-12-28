@@ -66,12 +66,24 @@ const contentSecurityPolicy: Plugin = {
   }],
 };
 
+/** The font together with the scripts, not only once the first text is there. */
+const fontFirst: Plugin = {
+  name: "font-first",
+  transformIndexHtml: {
+    order: "pre",
+    handler: () => [{
+      tag: "link", injectTo: "head",
+      attrs: { rel: "preload", href: "/src/fonts/google-sans-flex-latin-rond-normal.woff2", as: "font", type: "font/woff2", crossorigin: true },
+    }],
+  },
+};
+
 export default defineConfig({
   // Relative addresses, so that the site works below any path.
   base: "./",
   // A few pages, no router: an address that does not exist is a 404, as on GitHub Pages.
   appType: "mpa",
-  plugins: [vue(), tailwindcss(), imagetools(), contentSecurityPolicy],
+  plugins: [vue(), tailwindcss(), imagetools(), fontFirst, contentSecurityPolicy],
   build: {
     target: "es2024",
     // Small pictures would become data: addresses, which the policy does not allow.

@@ -23,5 +23,7 @@ if (language === "en" && isHome && prefersGerman()) {
         : document.body.dataset.page === "start-screen" ? defineAsyncComponent(() => import("./pages/StartScreenPage.vue"))
           : defineAsyncComponent(() => import("./pages/InstallPage.vue")));
   installTexts(app, language);
-  app.mount("#app");
+  // The page asks for the font at once (vite.config.ts). On a very slow line it goes on without it.
+  const font = document.fonts.load('1em "Google Sans Flex"').catch(() => []);
+  void Promise.race([font, new Promise((resolve) => setTimeout(resolve, 1500))]).then(() => app.mount("#app"));
 }

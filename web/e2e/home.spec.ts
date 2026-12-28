@@ -10,7 +10,12 @@ for (const [device, viewport] of [["phone", { width: 360, height: 760 }], ["desk
   test.describe(device, () => {
     test.use({ viewport });
 
-    test("the home page shows every picture, in both languages, and nothing jumps", async ({ page }) => {
+    // The font comes late, as on a slow line: after the page has given up waiting for it.
+    for (const late of [0, 2500]) test(`the home page shows every picture, in both languages, and nothing jumps, font ${late} ms late`, async ({ page }) => {
+      await page.route("**/*.woff2", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, late));
+        await route.continue();
+      });
       await page.addInitScript(() => {
         const seen = window as unknown as { shifts: number };
         seen.shifts = 0;
@@ -20,13 +25,14 @@ for (const [device, viewport] of [["phone", { width: 360, height: 760 }], ["desk
       });
       for (const [path, texts] of [["", en], ["de/", de]] as const) {
         await page.goto(path);
+        await page.waitForTimeout(late && 3000);
         for (const name of names) {
           const picture = page.locator("main").getByAltText(texts.home.pictures[name].alt, { exact: true });
           await picture.scrollIntoViewIfNeeded();
           await expect.poll(() => picture.evaluate((it: HTMLImageElement) => it.complete && it.naturalWidth > 0), name).toBe(true);
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
-        expect(await page.evaluate(() => (window as unknown as { shifts: number }).shifts)).toBeLessThan(0.02);
+        expect(await page.evaluate(() => (window as unknown as { shifts: number }).shifts)).toBeLessThan(0.005);
       }
     });
 
