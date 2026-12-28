@@ -83,7 +83,6 @@ import io.github.wi_wissen.goldfish.ui.StuckScreen
 import io.github.wi_wissen.goldfish.ui.TeacherSignInScreen
 import io.github.wi_wissen.goldfish.ui.NamedScreen
 import io.github.wi_wissen.goldfish.ui.StationScreen
-import io.github.wi_wissen.goldfish.ui.SwitchesScreen
 import io.github.wi_wissen.goldfish.ui.ViewedPill
 import io.github.wi_wissen.goldfish.ui.WithoutDrivesScreen
 import org.junit.Assert.assertEquals
@@ -235,19 +234,6 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = "en-w600dp-h960dp-port-mdpi")
     fun namedEnglish() = shot("named-english-portrait") { NamedScreen("r204-07", GuidedSwitch.entries, {}, {}) }
-
-    @androidx.compose.runtime.Composable
-    private fun switches() = SwitchesScreen("r204-07", GuidedSwitch.entries, {}, {})
-
-    @Test fun switchesMissing() = shot("switches") { switches() }
-
-    @Test
-    @Config(qualifiers = "de-w600dp-h960dp-port-mdpi")
-    fun switchesPortrait() = shot("switches-portrait") { switches() }
-
-    @Test
-    @Config(qualifiers = "en-w1280dp-h800dp-land-mdpi")
-    fun switchesEnglish() = shot("switches-english") { switches() }
 
     @Test fun startNoticesMissing() = shot("start-notices-missing") { StartScreen(start.copy(noticesMissing = true).here(), StartActions()) }
 

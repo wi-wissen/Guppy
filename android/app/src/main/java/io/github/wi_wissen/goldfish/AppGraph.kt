@@ -80,7 +80,6 @@ import io.github.wi_wissen.goldfish.server.Connections
 import io.github.wi_wissen.goldfish.server.ServerController
 import io.github.wi_wissen.goldfish.setup.FinishReceiver
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
-import io.github.wi_wissen.goldfish.setup.GuidedSwitches
 import io.github.wi_wissen.goldfish.setup.Station
 import io.github.wi_wissen.goldfish.setup.SetupFinisher
 import io.github.wi_wissen.goldfish.setup.SetupProvider
@@ -168,20 +167,10 @@ class AppGraph(
 
     /** Closed only in a session that has begun with a reset. */
     val settingsGuard = SettingsGuard(control, catalog::settingsPackage) {
-        state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil()
+        state.finished && state.lastResetBoot == bootCount() && isPupil()
     }
 
-    val switches = GuidedSwitches(state, ::isOn) { complete ->
-        scope.launch {
-            if (complete) {
-                settingsGuard.close()
-                applyKiosk()
-            }
-            showHome() // Android's page stays open otherwise
-        }
-    }
-
-    /** What only a person can switch on and is not on. */
+    /** What only a person can switch on and is not on. The tablet works without it. */
     fun missingSwitches(): List<GuidedSwitch> = GuidedSwitch.entries.filterNot(::isOn)
 
     /** It was on and is lost. Whoever never switched it on is not reminded. */
@@ -235,10 +224,10 @@ class AppGraph(
         return GuidedSwitch.entries.filterNot(::isOn)
     }
 
-    /** A kiosk would close Android's pages, on which a switch is still missing, and open its only app above the name of the tablet. */
+    /** Its only app would open above the name of the tablet. */
     @Synchronized
     private fun applyKiosk() {
-        kiosk.setPermanent(config.settings()?.android?.kiosk.takeUnless { switches.pending || state.nameToShow })
+        kiosk.setPermanent(config.settings()?.android?.kiosk.takeUnless { state.nameToShow })
     }
 
     val permissionPages = PermissionPages.of(context)
@@ -491,8 +480,8 @@ class AppGraph(
             },
         )
         waitForMidnight()
-        scope.launch { GuppyAccessibilityService.instance.collect { switches.check(); rememberSwitches() } }
-        scope.launch { NoticeListener.instance.collect { switches.check(); rememberSwitches() } }
+        scope.launch { GuppyAccessibilityService.instance.collect { rememberSwitches() } }
+        scope.launch { NoticeListener.instance.collect { rememberSwitches() } }
         onUnlocked()
         monitors.start()
         projector.start()
@@ -684,7 +673,6 @@ class AppGraph(
     fun afterSetup() {
         if (!started.getAndSet(true)) keepWatch()
         setSetupOpen(false)
-        switches.check()
         station.end()
         naming.value = state.nameToShow
         qrStore.clear() // of a setup with a QR code that was broken off
@@ -713,7 +701,7 @@ class AppGraph(
 
     /**
      * The setup with a QR code has a store of its own. Guppy gives itself what it can ([OwnRight]); without the access
-     * to all files the configuration is not taken over. What a person has to switch on follows on the home screen.
+     * to all files the configuration is not taken over. What only a person can switch on may follow at any time.
      */
     fun qrSetup(sealed: String): QrSetupFlow {
         val finisher = SetupFinisher(qrStore, config, state, { rights().copy(projectMedia = true, secureSettings = true) }, showsName = { true })
@@ -749,7 +737,6 @@ class AppGraph(
      */
     private fun afterQrSetup() {
         setSetupOpen(false)
-        switches.check()
         station.end()
         naming.value = state.nameToShow
         applySettings()
@@ -780,7 +767,6 @@ class AppGraph(
         qrStore.clear()
         state.clear()
         nightlyLook.forget()
-        switches.check()
         station.end()
         naming.value = false
         server.forget()

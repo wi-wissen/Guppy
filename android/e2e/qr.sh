@@ -162,32 +162,14 @@ if until_ 120 reset_done; then ok "the home screen begins with a reset"; else ba
 has "which worked" "$(field reset_failures)" '^\[\]$'
 has "and deleted a download" "$(sh_ "ls /sdcard/Download/qr.txt")" 'No such file'
 
-say "No way past a missing switch"
-# asks_for_switch <after what>: the page with the missing switch is there, not the start screen.
-almost_done() { on_top HomeActivity && shows "Almost done"; }
-missing="'remote_control', 'notifications'"
-asks_for_switch() {
-    if until_ 40 almost_done; then ok "$1: the page with the missing switch"; else bad "$1: the page with the missing switch" "$(top)"; on_screen; shot "qr-missed-$passed"; fi
-    has "$1: the switch is still missing" "$(field missing_switches)" "^\[$missing\]$"
-    if keyboard; then bad "$1: no keyboard lies over it"; shot "qr-keyboard-$passed"; else ok "$1: no keyboard lies over it"; fi
-}
-asks_for_switch "after the reset"
-shot qr-2-switches
-sh_ input keyevent BACK; sleep 1
-asks_for_switch "back"
-sh_ input keyevent HOME; sleep 1
-asks_for_switch "home"
-settings_open() { on_top com.android.settings; }
-for way in BACK HOME; do
-    tap "Open setting"
-    if until_ 20 settings_open; then ok "Android's page opens"; else bad "Android's page opens" "$(top)"; fi
-    sh_ input keyevent $way; sleep 1
-    asks_for_switch "$way without the switch"
-done
-tap "Device setup"
-admin_open() { on_top AdminActivity; }
-if until_ 20 admin_open; then ok "the device setup stays reachable"; else bad "the device setup stays reachable" "$(top)"; fi
-sh_ input keyevent HOME; sleep 1
+say "The name of the tablet, and nothing else is required"
+named() { on_top HomeActivity && shows "qr-03" && shows "Done"; }
+if until_ 60 named; then ok "the tablet shows its name"; else bad "the tablet shows its name" "$(top)"; on_screen; shot qr-2-name; fi
+if keyboard; then bad "no keyboard lies over it"; shot qr-2-keyboard; else ok "no keyboard lies over it"; fi
+has "both switches are off" "$(field missing_switches)" "^\\['remote_control', 'notifications'\\]$"
+shot qr-2-name
+sh_ input keyevent BACK; sleep 1; sh_ input keyevent HOME; sleep 1
+if named; then ok "it stays after back and home"; else bad "it stays after back and home" "$(top)"; on_screen; fi
 
 restart() {
     timeout 60 adb reboot
@@ -198,9 +180,26 @@ restart() {
 booted() { [ "$(sh_ getprop sys.boot_completed)" = 1 ]; }
 restart
 if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
-asks_for_switch "after a restart"
+if until_ 40 named; then ok "and after a restart"; else bad "and after a restart" "$(top)"; on_screen; fi
+tap "Done"
+guest() { shows "Guest" || shows "Guest · qr-03"; }
+start_screen() { on_top HomeActivity && guest && ! shows "Done"; }
+if until_ 40 start_screen; then ok "the start screen"; else bad "the start screen" "$(top)"; on_screen; fi
+quiet() { ! shows "Remote control and remote view are off on this tablet." && ! shows "Notifications do not arrive on this tablet."; }
+if quiet; then ok "which does not remind of the switches"; else bad "which does not remind of the switches"; on_screen; fi
+restart
+if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
+if until_ 40 start_screen; then ok "the name is not shown again"; else bad "the name is not shown again" "$(top)"; on_screen; fi
 
-tap "Open setting"
+say "The switches follow by hand"
+# With the sign-in of an admin, who finds both on the first page.
+admin_in() {
+    sh_ am start -n $APP/.AdminActivity >/dev/null; sleep 3
+    sh_ "input text e2e-password; input keyevent ENTER"
+    until_ 40 shows "Allow"
+}
+if admin_in; then ok "the device setup offers them"; else bad "the device setup offers them" "$(top)"; on_screen; shot qr-3-admin; fi
+tap "Allow"
 until_ 20 shows "Guppy: remote control"
 shot qr-3-list
 tap "Guppy: remote control"
@@ -209,37 +208,17 @@ tap "Use Guppy: remote control"
 until_ 20 shows "Allow"
 shot qr-4-question
 tap "Allow"
-missing="'notifications'"
-asks_for_switch "with one of two switches"
-shot qr-4-second
-tap "Open setting"
+one_left() { [ "$(field missing_switches)" = "['notifications']" ] && on_top HomeActivity; }
+if until_ 30 one_left; then ok "comes back by itself"; else bad "comes back by itself" "$(top) $(state)"; on_screen; fi
+admin_in
+tap "Allow"
 until_ 20 shows "Allow notification access"
 shot qr-4-access
-sh_ input keyevent BACK; sleep 1
-asks_for_switch "BACK without the second switch"
-restart
-if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
-asks_for_switch "after a restart with one of two"
-tap "Open setting"
-until_ 20 shows "Allow notification access"
 tap "Allow notification access"
 until_ 20 shows "Allow"
-shot qr-4-question-2
 tap "Allow"
 complete_() { [ "$(field missing_switches)" = "[]" ] && on_top HomeActivity; }
-if until_ 30 complete_; then ok "comes back by itself, and nothing is missing"; else bad "comes back by itself, and nothing is missing" "$(top) $(state)"; shot qr-4; fi
-say "The name of the tablet"
-named() { on_top HomeActivity && shows "qr-03" && shows "Done"; }
-if until_ 60 named; then ok "the tablet shows its name"; else bad "the tablet shows its name" "$(top)"; on_screen; shot qr-5-name; fi
-sh_ input keyevent BACK; sleep 1; sh_ input keyevent HOME; sleep 1
-if named; then ok "it stays after back and home"; else bad "it stays after back and home" "$(top)"; on_screen; fi
-restart
-if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(state)"; fi
-if until_ 40 named; then ok "and after a restart"; else bad "and after a restart" "$(top)"; on_screen; fi
-tap "Done"
-guest() { shows "Guest" || shows "Guest · qr-03"; }
-start_screen() { on_top HomeActivity && guest && ! shows "Done" && ! shows "Almost done"; }
-if until_ 40 start_screen; then ok "the start screen"; else bad "the start screen" "$(top)"; on_screen; fi
+if until_ 30 complete_; then ok "nothing is missing"; else bad "nothing is missing" "$(top) $(state)"; shot qr-4; fi
 echo "      $(state)"
 shot qr-5-start
 

@@ -62,7 +62,6 @@ import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StuckScreen
 import io.github.wi_wissen.goldfish.ui.NamedScreen
 import io.github.wi_wissen.goldfish.ui.StationScreen
-import io.github.wi_wissen.goldfish.ui.SwitchesScreen
 import io.github.wi_wissen.goldfish.ui.actions
 import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.showSystemBars
@@ -92,9 +91,6 @@ class HomeActivity : ComponentActivity() {
         /** Waits for the cable. */
         class Station(val name: String?, val open: Boolean) : Page
 
-        /** The setup is not finished: a person still has to switch something on. */
-        class Switches(val name: String, val missing: List<GuidedSwitch>) : Page
-
         /** Set up, and nobody has seen yet how it is called. */
         class Named(val name: String, val missing: List<GuidedSwitch>) : Page
         class Start(val state: StartState) : Page
@@ -114,7 +110,6 @@ class HomeActivity : ComponentActivity() {
                 launch(Dispatchers.Default) { graph.settingsGuard.close() } // an admin may have opened them
                 graph.stopWaitingForHelp()
                 graph.rights.refresh() // a screen lock may have been set
-                graph.switches.check()
                 // The way back may be so short that the page has never stopped, for example from setting the screen lock.
                 launch { if (graph.reset.status.value is ResetState.Idle && page.value is Page.Start) page.value = load() }
                 // Somebody is back from the repair.
@@ -128,7 +123,7 @@ class HomeActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.rights.teacher, graph.projector.connected, graph.server.teacherPass, graph.switches.missing, graph.nameToShow, graph.station.isOpen, graph.station.name, graph.icons.version), changes()) { reset, _, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.rights.teacher, graph.projector.connected, graph.server.teacherPass, graph.nameToShow, graph.station.isOpen, graph.station.name, graph.icons.version), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest {
                         if (graph.state.finished && !isHome) {
                             graph.showHome()
@@ -147,8 +142,7 @@ class HomeActivity : ComponentActivity() {
                     runCatching { getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
                     // A new session begins as in Goldfish OS: with the sign-in, which can be skipped.
                     // A class that was locked meanwhile gets it after the lock.
-                    // Nor before the setup is finished, nor above the name of the tablet.
-                    graph.switches.missing.first { it.isEmpty() }
+                    // Nor above the name of the tablet.
                     graph.nameToShow.first { !it }
                     var rule: ScreenRule
                     do {
@@ -232,7 +226,6 @@ class HomeActivity : ComponentActivity() {
                         asks -> CutOffScreen(actions.files, actions.reset)
                         shown is Page.SetupNeeded -> SetupNeededScreen(BuildConfig.VERSION_NAME, shown.connected)
                         shown is Page.Station -> StationScreen(shown.name, shown.open, BuildConfig.VERSION_NAME, graph.station::open)
-                        shown is Page.Switches -> SwitchesScreen(shown.name, shown.missing, ::openSwitch, ::openAdmin)
                         shown is Page.Named -> NamedScreen(shown.name, shown.missing, graph::nameSeen, ::openAdmin)
                         shown is Page.Broken -> BrokenScreen(::openAdmin)
                     }
@@ -357,12 +350,6 @@ class HomeActivity : ComponentActivity() {
         openAdmin()
     }
 
-    /** The service itself says when it runs, and that brings this page back, see [AppGraph.switches]. */
-    private fun openSwitch(switch: GuidedSwitch) {
-        graph.settingsGuard.open()
-        startActivity(switch.open(this))
-    }
-
     private fun openAdmin() = startActivity(Intent(this, AdminActivity::class.java))
 
     /** The minute, installed apps, and the first moment. */
@@ -395,8 +382,6 @@ class HomeActivity : ComponentActivity() {
             return@withContext Page.SetupNeeded(connected = graph.control.isDeviceOwner && graph.setupStore.hasFiles())
         }
         val settings = graph.config.settings() ?: return@withContext Page.Broken
-        val missing = graph.switches.check()
-        if (missing.isNotEmpty()) return@withContext Page.Switches(settings.device.name, missing)
         if (graph.nameToShow.value) return@withContext Page.Named(settings.device.name, graph.missingSwitches())
         Page.Start(tiles.state(settings))
     }
