@@ -129,6 +129,9 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
         }
     }
 
+    /** Something else has come above everything: it would take the touches on the note. */
+    fun raiseNote() = tablet.raiseNote()
+
     fun close() {
         scope.cancel()
         keepOn(false)
@@ -164,6 +167,13 @@ class ClassroomOverlay(private val service: GuppyAccessibilityService, private v
 
         fun close() {
             listOf(pill, card, shown, cover).forEach { window -> runCatching { window.show(false, ::pillPlace) } }
+        }
+
+        /** The newest window lies above the others. */
+        fun raiseNote() {
+            if (!pill.isThere) return
+            pill.show(false, ::pillPlace)
+            pill.show(true, ::pillPlace)
         }
 
         private fun moveShown(x: Float, y: Float) = shown.move(x, y)
