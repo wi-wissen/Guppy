@@ -23,6 +23,7 @@ import android.view.Display
 import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
 import io.github.wi_wissen.goldfish.admin.AppSettings
 import io.github.wi_wissen.goldfish.admin.StandardAppRules
+import io.github.wi_wissen.goldfish.admin.named
 import io.github.wi_wissen.goldfish.admin.DeviceControl
 import io.github.wi_wissen.goldfish.admin.OwnRight
 import io.github.wi_wissen.goldfish.admin.PermissionPages
@@ -621,7 +622,7 @@ class AppGraph(
     private fun browserRules(): SchoolBrowser.Rules {
         val settings = config.settings()
         val android = settings?.android
-        return SchoolBrowser.Rules(settings?.device?.role == DeviceRole.PUPIL, android?.apps?.map { it.packageName }.orEmpty(), android?.kiosk?.packages.orEmpty())
+        return SchoolBrowser.Rules(settings?.device?.role == DeviceRole.PUPIL, android?.apps?.map { it.packageName }.orEmpty(), android?.named.orEmpty().toList())
     }
 
     private suspend fun chooseBrowser() {

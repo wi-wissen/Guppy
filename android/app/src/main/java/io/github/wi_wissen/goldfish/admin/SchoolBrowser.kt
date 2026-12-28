@@ -22,7 +22,7 @@ class SchoolBrowser(
     /** Not while the tablet is being emptied: the reset empties what it sees. */
     private val mayHide: () -> Boolean,
 ) {
-    /** [listed]: the apps of the school in their order. [kept]: what else the school names, for example in its kiosk. */
+    /** [listed]: the apps of the school in their order. [kept]: what else the school names, for example in its kiosk or on the start screen. */
     class Rules(val pupil: Boolean, val listed: List<String>, val kept: List<String> = emptyList())
 
     private val single = Mutex()
