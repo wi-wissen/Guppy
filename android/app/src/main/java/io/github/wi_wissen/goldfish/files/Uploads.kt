@@ -382,6 +382,11 @@ class Uploads(
         if (files.session.value === session && !isShown) notify(name.hashCode(), context.getString(R.string.files_not_saved), name)
     }
 
+    /** An app could not even open the file for writing, so nothing of it is here. The page has no sign for that. */
+    fun tellRefused(session: DriveSession, name: String) = synchronized(this) {
+        if (files.session.value === session) notify(name.hashCode(), context.getString(R.string.files_not_saved), name)
+    }
+
     private fun notify(id: Int, title: String, text: String) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU

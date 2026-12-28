@@ -71,6 +71,7 @@ class FakeServer : DriveFactory {
     var accept = true
     var beforeConnect: () -> Unit = {}
     var beforeWrite: () -> Unit = {}
+    var beforeStat: () -> Unit = {}
 
     private inner class FakeDrive(private val url: String) : Drive {
         private fun key(path: DrivePath) = "$url/$path"
@@ -86,7 +87,10 @@ class FakeServer : DriveFactory {
             if (!accept) throw DriveException(DriveProblem.SIGN_IN)
             if ("off" in url) throw DriveException(DriveProblem.UNREACHABLE)
         }
-        override fun stat(path: DrivePath) = entry(path)
+        override fun stat(path: DrivePath): DriveEntry {
+            beforeStat()
+            return entry(path)
+        }
         override fun list(folder: DrivePath): List<DriveEntry> {
             entry(folder)
             val prefix = if (folder.isRoot) "$url/" else key(folder) + "/"
@@ -336,6 +340,29 @@ class FilesTest {
     }
 
     private fun notices() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.map { it.extras.getString("android.text") }
+
+    @Test
+    fun `a file that cannot even be opened for writing is told`() {
+        setUp()
+        assertNull(signIn())
+        fun refused(mode: String) = assertThrows(FileNotFoundException::class.java) { provider.openDocument(id("Aufsatz.txt"), mode, null) }
+        app.server.beforeStat = { throw DriveException(DriveProblem.UNREACHABLE) }
+        refused("rw")
+        assertEquals("perhaps somebody only wants to look at it", emptyList<String>(), notices())
+        refused("wt")
+        assertEquals(listOf("Aufsatz.txt"), notices())
+        // As on Android 11, which fails over a caller without a name. No app may crash over that and take its text along.
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        app.server.beforeStat = { throw NullPointerException() }
+        refused("w")
+        assertEquals(listOf("Aufsatz.txt"), notices())
+        app.server.beforeStat = {}
+        save("neu")
+        closeArrives()
+        assertTrue(runBlocking { graph.files.uploads.awaitAll(5_000) })
+        assertEquals("the sign goes when it is there", emptyList<String>(), notices())
+        assertEquals("neu", app.server.files["$own/Aufsatz.txt"]!!.decodeToString())
+    }
 
     @Test
     fun `signing out and in goes on or is undone when the page is closed`() {

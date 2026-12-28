@@ -16,6 +16,7 @@ import android.provider.DocumentsContract.Root
 import android.provider.DocumentsProvider
 import android.system.ErrnoException
 import android.system.OsConstants
+import android.util.Log
 import android.webkit.MimeTypeMap
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.drives.DriveEntry
@@ -27,6 +28,7 @@ import io.github.wi_wissen.goldfish.drives.DriveSearch
 import io.github.wi_wissen.goldfish.drives.DriveSession
 import io.github.wi_wissen.goldfish.graph
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Shows every connected drive in the file dialogs of Android, to open and to save. */
@@ -155,8 +157,8 @@ class DriveDocumentsProvider : DocumentsProvider() {
         val id = Id(documentId)
         val session = id.session
         if ('w' in mode) {
-            return drive {
-                files.uploads.open(session, id.drive, id.path, mode, isCopy = files.isFileApp(callingPackage)) {
+            return writing(session, id, mode) {
+                files.uploads.open(session, id.drive, id.path, mode, isCopy = files.isFileApp(caller())) {
                     try {
                         session.use(id.drive) { drive -> drive.stat(id.path) }
                     } catch (e: DriveException) {
@@ -179,6 +181,28 @@ class DriveDocumentsProvider : DocumentsProvider() {
             thread.quitSafely()
             throw FileNotFoundException(e.javaClass.simpleName)
         }
+    }
+
+    /** Null: Android does not know. Android 11 throws for a caller without a name, such as its own command "content". */
+    private fun caller(): String? = try {
+        callingPackage
+    } catch (e: RuntimeException) {
+        Log.w("Guppy", "a caller without a name: ${e.javaClass.simpleName}")
+        null
+    }
+
+    /**
+     * What an app cannot save must not fail in silence, whatever the app itself says about it. One that also asks to
+     * read ("rw") may only want to look at the file.
+     */
+    private fun <T> writing(session: DriveSession, id: Id, mode: String, work: () -> T): T = try {
+        drive(work)
+    } catch (e: Exception) {
+        if ('r' !in mode) files.uploads.tellRefused(session, id.path.name)
+        if (e is IOException) throw e
+        // Another exception would end the app that saves.
+        Log.w("Guppy", "not opened for writing: ${e.javaClass.simpleName}")
+        throw FileNotFoundException(e.javaClass.simpleName)
     }
 
     private fun whole(file: DriveFile): ParcelFileDescriptor {
