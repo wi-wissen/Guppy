@@ -13,8 +13,7 @@
         "folder": "Bücher & mehr 📚",
         "items": ["org.kiwix.kiwixmobile"]
       }
-    ]],
-    "all_apps": true
+    ]]
   },
   "app_sets": [
     { "name": "Klassenarbeit", "items": ["org.geogebra.android", "https://mathe.example.org"] },

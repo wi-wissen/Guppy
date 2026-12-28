@@ -392,13 +392,16 @@ offered=$(do_ shortcuts); has "Android gives the shortcuts of the apps" "$offere
 middle_of() { words | grep -oE '<node [^>]*>' | grep -m1 -F "text=\"$1\"" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ' | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }'; }
 press_shortcuts() {
     local app label first at
-    while IFS='=' read -r app first; do
+    swipe_up; until_ 10 all_apps # only there is every app
+    no_keyboard || { sh_ input keyevent BACK; until_ 10 no_keyboard; } # it covers the lower half
+    # The list comes on a channel of its own: "adb shell" would read the rest of it.
+    while IFS='=' read -r app first <&3; do
         label=$(do_ label --es package "$app"); at=$(middle_of "$label"); [ -n "$at" ] || continue
         # shellcheck disable=SC2086 # two numbers
         set -- $at; sh_ input swipe "$1" "$2" "$1" "$2" 1200; sleep 1; shot 03-shortcuts
         words | grep -qF "text=\"$first\"" && return 0
         sh_ input keyevent BACK
-    done < <(tr ';' '\n' <<<"$offered")
+    done 3< <(tr ';' '\n' <<<"$offered")
     return 1
 }
 echo "note  offered: $(head -c 400 <<<"$offered")"
@@ -479,12 +482,12 @@ runs() { ! paused "$1"; }
 # New settings lock USB debugging for a moment; what is asked meanwhile gets lost.
 settled() { sleep 5; until_ 60 answers; }
 do_ home --es package "$VICTIM" >/dev/null; settled
-[ -z "$other" ] || check "what is not on it pauses ($other)" until_ 20 paused "$other"
-check "what is on it does not" runs "$VICTIM"
+[ -z "$other" ] || check "what is not on it is not paused ($other)" runs "$other"
 sh_ input keyevent HOME
 folder() { words | grep -q 'Folder E2E'; }
 check "it has a folder" until_ 15 folder; shot 03-school
-swipe_up; sleep 2; check "and no way to all apps" no_all_apps
+swipe_up; check "and all apps are there as always" until_ 10 all_apps
+sh_ input keyevent HOME; until_ 10 no_all_apps
 at=$(middle_of E2E); label=$(do_ label --es package "$VICTIM")
 # shellcheck disable=SC2086 # two numbers
 [ -z "$at" ] || sh_ input tap $at
@@ -496,7 +499,6 @@ at=$(middle_of "$label")
 check "and the app in it" until_ 20 on_top "$VICTIM"
 sh_ input keyevent HOME; sleep 1; check "home leads back, the folder is closed" until_ 10 folder
 do_ home >/dev/null; settled
-[ -z "$other" ] || check "without a layout every app opens again" until_ 20 runs "$other"
 
 say "Lock page"
 do_ lock >/dev/null
