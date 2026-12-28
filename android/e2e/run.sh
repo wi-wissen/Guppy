@@ -252,8 +252,9 @@ shade_open() { sh_ dumpsys window | grep mCurrentFocus | grep -q NotificationSha
 shade() {
     local shut=
     # As slow as a finger, see swipe_up. The second one only tells what kind of failure it is.
+    local bar; bar=$(sh_ dumpsys window | grep -E 'mCurrentFocus|type=statusBars|ITYPE_STATUS_BAR|StatusBar.*isVisible' | cut -c1-200 | sort -u | head -12)
     sh_ input swipe 1900 3 1900 1300 900
-    until_ 8 shade_open || { shut=swipe; sh_ input swipe 1900 3 1900 1300 900; sleep 2; shade_open && shut="the first swipe, but the second"; }
+    until_ 8 shade_open || { echo "      before: $bar"; echo "      after: $(sh_ dumpsys window | grep mCurrentFocus)"; shut=swipe; sh_ input swipe 1900 3 1900 1300 900; sleep 2; shade_open && shut="the first swipe, but the second"; }
     sh_ cmd statusbar collapse; sleep 1
     sh_ cmd statusbar expand-notifications; until_ 8 shade_open || shut="$shut notifications"; sh_ cmd statusbar collapse; sleep 1
     sh_ cmd statusbar expand-settings; until_ 8 shade_open || shut="$shut settings"; sh_ cmd statusbar collapse; sleep 1
