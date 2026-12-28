@@ -181,6 +181,17 @@ set_up({
 }, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180), state())
 
+# The sign-in is offered until somebody touches it. Else it comes over an app that this test opens without a touch.
+
+
+def touched():
+    shell("input tap 20 400")
+    time.sleep(1)
+    return state().get("new_session") is False
+
+
+check("a touch ends the offer to sign in", until(touched, 60), state())
+
 say("Without a kiosk, so that the test can see the difference")
 shell("input keyevent HOME")
 check('"Meine Dateien" is there', sees("My files", "Meine Dateien"), said())
