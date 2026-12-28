@@ -96,7 +96,7 @@ class LocalSendNameTest {
 
     private val memory = Memory()
     private var wanted: String? = "r204-07"
-    private val namer = LocalSendNamer(memory) { wanted }
+    private val namer = LocalSendNamer(memory, clock = { 0 }) { wanted }
 
     @Test
     fun `the name is as on Goldfish OS`() {

@@ -42,7 +42,7 @@ class LocalSendNaming(private val service: GuppyAccessibilityService, private va
             }
             val uncover = cover()
             try {
-                Log.i("Guppy", "the name in LocalSend: ${graph.localSend.run(name, Screen())}, last step: ${graph.localSend.step}") // never the name itself
+                Log.i("Guppy", "the name in LocalSend: ${graph.localSend.run(name, Screen())}, ${graph.localSend.steps.trim()}") // never the name itself
             } finally {
                 leaving.cancel()
                 uncover()

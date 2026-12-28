@@ -72,6 +72,11 @@ def outcomes():
     return re.findall(r"the name in LocalSend: (\w+)", shell("logcat -d -v raw -s Guppy:*"))
 
 
+def timing():
+    """The steps of the last time, in ms."""
+    return (re.findall(r"the name in LocalSend: (.*)", shell("logcat -d -v raw -s Guppy:*")) or [""])[-1].strip()
+
+
 def reset():
     before = state().get("reset_time")
     hook("reset")
@@ -87,7 +92,7 @@ def named(who, name):
     came, seconds = open_app()
     check(f"{who}: a cover while LocalSend gets ready", came, log())
     check(f"{who}: others see {name}", answers(name), (alias(), log()))
-    print(f"note  {who}: the cover stood there for {seconds} s, {outcomes()[before:]}")
+    print(f"note  {who}: the cover stood there for {seconds} s, {timing()}")
     check(f"{who}: the cover goes, and soon", not windows("preparing") and seconds < 16, (seconds, windows()))
     check(f"{who}: LocalSend is in front", on_top(LOCALSEND + "/"), shell("dumpsys activity activities | grep ResumedActivity"))
     stood.append(seconds)

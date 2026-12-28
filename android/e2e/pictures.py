@@ -219,7 +219,7 @@ def localsend(name):
     # Guppy enters the name of the tablet below a cover, and whoever looks at the page with uiautomator stops it.
     until(lambda: windows("preparing"), 6)
     until(lambda: not windows("preparing"), 20)
-    check("LocalSend has the name of the tablet", "bio-07" in said(), said())
+    check("LocalSend has the name of the tablet", "bio-07" in said(), (said(), shell("logcat -d -v time -s Guppy:* | tail -5")))
     check("LocalSend is in the network", until(lambda: any(word.startswith("#") for word in said()), 30), said())
     time.sleep(3)
     take(name)
