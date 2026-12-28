@@ -1,7 +1,7 @@
 From e5cb8775555ecaf87c00784e2378d29ce5fe9f99 Mon Sep 17 00:00:00 2001
 From: Guppy <noreply@anthropic.com>
 Date: Mon, 28 Dec 2026 00:47:11 +0000
-Subject: [PATCH 2/2] feat: add a managed configuration to lock the settings
+Subject: [PATCH 2/4] feat: add a managed configuration to lock the settings
 
 ---
  CHANGELOG.md                                          |  3 +++

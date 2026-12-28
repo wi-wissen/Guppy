@@ -61,7 +61,9 @@ def _():
     result("it is the one", chosen() == IME, chosen())
     say("   " + basic("imes"))
     field("tablet", *PLAIN)
-    field("tablet password")
+    say("copied: " + basic("copy", "Geheimnis") + " " + basic("copied"))
+    field("copied", *PLAIN)
+    field("copied password")
 
 
 @step("Its settings")
@@ -89,6 +91,7 @@ def _():
     reset()
     result("still the one", chosen() == IME, chosen())
     field("reset", *PLAIN)
+    result("nothing of the person before is copied", "Geheimnis" not in basic("copied"), basic("copied"))
 
 
 @step("With the colour of a person")
@@ -109,7 +112,7 @@ def _():
 @step("As on a phone")
 def _():
     shell("wm size 1080x2340; wm density 420")
-    time.sleep(5)
+    time.sleep(12)
     field("phone", *PLAIN)
     shell("wm size reset; wm density reset")
     time.sleep(4)

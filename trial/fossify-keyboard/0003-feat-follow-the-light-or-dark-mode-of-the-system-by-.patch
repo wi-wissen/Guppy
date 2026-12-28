@@ -1,0 +1,49 @@
+From 055f741693ac12fbf0bd5b7db6bd99acf5a9a9d5 Mon Sep 17 00:00:00 2001
+From: Guppy <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 01:28:55 +0000
+Subject: [PATCH 3/4] feat: follow the light or dark mode of the system by
+ default
+
+---
+ CHANGELOG.md                             | 1 +
+ app/src/main/res/values-night/colors.xml | 6 ++++++
+ app/src/main/res/values/colors.xml       | 3 +++
+ 3 files changed, 10 insertions(+)
+ create mode 100644 app/src/main/res/values-night/colors.xml
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index b5a3c9b..00d905f 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
+ 
+ ### Changed
+ - The default keyboard language now follows the system languages, not only for Russian
++- Without dynamic colors (Android 11 and older) the default theme now follows the light or dark mode of the system
+ 
+ ### Fixed
+ - Fixed the letter ё being untypeable on the Russian keyboard; long-press the е key to type it ([#405])
+diff --git a/app/src/main/res/values-night/colors.xml b/app/src/main/res/values-night/colors.xml
+new file mode 100644
+index 0000000..4bf32db
+--- /dev/null
++++ b/app/src/main/res/values-night/colors.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- until the user chooses colors, for Android versions without dynamic ones -->
++    <color name="default_text_color">@color/theme_dark_text_color</color>
++    <color name="default_background_color">@color/theme_dark_background_color</color>
++</resources>
+diff --git a/app/src/main/res/values/colors.xml b/app/src/main/res/values/colors.xml
+index c4a92ef..0060bf4 100644
+--- a/app/src/main/res/values/colors.xml
++++ b/app/src/main/res/values/colors.xml
+@@ -1,4 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+     <color name="key_press_color">#11ffffff</color>
++    <!-- until the user chooses colors, for Android versions without dynamic ones -->
++    <color name="default_text_color">@color/theme_light_text_color</color>
++    <color name="default_background_color">@color/theme_light_background_color</color>
+ </resources>

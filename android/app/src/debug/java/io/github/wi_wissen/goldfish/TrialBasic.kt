@@ -54,6 +54,8 @@ fun trialBasic(context: Context, intent: Intent): String {
             "installed " + inputMethodList.joinToString { it.id } + "; enabled " + enabledInputMethodList.joinToString { it.id + ' ' + getEnabledInputMethodSubtypeList(it, true).map { sub -> sub.languageTag.ifEmpty { sub.locale } } }
         }
         "restrict" -> dpm.setApplicationRestrictions(admin, app, android.os.Bundle().apply { putBoolean(intent.getStringExtra("value"), true) }).let { "ok" }
+        "copy" -> context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("", app)).let { "ok" }
+        "copied" -> "[${context.getSystemService(android.content.ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text}]"
         "unprefer" -> { dpm.clearPackagePersistentPreferredActivities(admin, app); "ok" }
         "hide" -> dpm.setApplicationHidden(admin, app, intent.getBooleanExtra("on", true)).toString()
         "updates" -> context.graph.updater.status.value.toString()
