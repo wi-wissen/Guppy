@@ -25,7 +25,7 @@ import time
 
 from PIL import Image, ImageDraw, ImageFilter
 
-from tablet import OUT, adb, check, end, find, on_top, reset_done, said, set_up, shell, state, until
+from tablet import OUT, adb, check, end, find, on_top, reset_done, said, set_up, shell, state, tap, until
 
 BRAVE, GALLERY, LOCALSEND = "com.brave.browser", "org.fossify.gallery", "org.localsend.localsend_app"
 TOONCRAFT = "io.github.artcraftandroid.tooncraft"
@@ -240,8 +240,9 @@ def tooncraft(name):
         touch(COLOUR)
 
     def line(points):
-        # Piece by piece: of one long movement the emulator loses the half.
-        shell("; ".join(f"input swipe {a[0]} {a[1]} {b[0]} {b[1]} 120" for a, b in zip(points, points[1:])))
+        # Piece by piece, there and back: the emulator loses the end of each movement, and the colour would run out.
+        for way in (points, points[::-1]):
+            shell("; ".join(f"input swipe {a[0]} {a[1]} {b[0]} {b[1]} 250" for a, b in zip(way, way[1:])))
         time.sleep(1)
 
     def round_(x, y, wide, high, parts):
@@ -277,7 +278,7 @@ def tooncraft(name):
     line([(1610, 880), (1660, 890), (1700, 860)])
     touch(TIMELINE, 3)
     for _ in range(5):
-        touch((1465, 1550), 2)  # "Duplicate"
+        tap("Duplicate")
     take(name)
 
 
