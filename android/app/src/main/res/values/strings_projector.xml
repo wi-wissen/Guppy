@@ -11,4 +11,7 @@
     <string name="pictures_covered">The pictures of the pupils are covered because the class can see this screen.</string>
     <string name="pictures_covered_show">Show anyway</string>
     <string name="picture_covered">Picture covered</string>
+    <string name="device_projector">Projector</string>
+    <string name="device_projector_ready">Teachers can choose one in the quick settings. What it has to support, Miracast or Google Cast, is up to the maker.</string>
+    <string name="device_projector_none">Not possible: the maker has left out Android’s page for it.</string>
 </resources>

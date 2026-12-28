@@ -2,6 +2,7 @@
 """Further accounts of a pupils' tablet: added by an admin, with a password, apart from everything that belongs to "Schule".
 
     GUPPY_APK, GUPPY_APK_NEXT  the test build and its update
+    ANDROID_HOME               the Android SDK, for a small app
     GUPPY_OUT                  directory for screenshots and logs (default: e2e-out)
 
 For a fresh emulator with Chrome. The teacher is OpenSSH.
@@ -12,9 +13,10 @@ import re
 import tempfile
 import time
 
-from tablet import APP, Teacher, adb, check, end, find, give_up, reconnect, reset_done, said, say, school_key, sees, set_up, shell, shot, tap, until
+from tablet import APP, Picture, Teacher, adb, build_app, check, end, find, give_up, reconnect, reset_done, said, say, school_key, sees, set_up, shell, shot, tap, until
 
 CHROME = "com.android.chrome"
+LATER = "org.example.later"  # an app of the school that comes when the account is there already
 NAME, PASSWORD = "Weber", "geheim12"  # a name the shell needs no quotes for
 WHO = ("Who is signing in?", "Wer meldet sich an?")
 # The last two are Android's own beginning for every further user, on phones.
@@ -55,29 +57,26 @@ def is_locked():
 
 
 def sign_in():
-    """Types the password on Android's own page, and counts its dots: right after the change to another user some keys get lost."""
+    """Types the password on Android's own page. Only what has arrived completely is sent: five wrong ones make it wait."""
     seen = []
-    for _ in range(6):
-        shell("input keyevent WAKEUP; wm dismiss-keyguard")
+    for at in range(8):
+        shell("input keyevent WAKEUP; " + ("wm dismiss-keyguard" if at % 2 else f"input swipe {WIDTH // 2} {HEIGHT * 9 // 10} {WIDTH // 2} {HEIGHT // 5} 150"))
         time.sleep(3)
-        field = find("Device password", "Password", "Passwort")
-        if field:
-            shell(f"input tap {field.x} {field.y}")
         shell("input keyevent MOVE_END; input keyevent " + " ".join(["DEL"] * 12) + f"; sleep 1; input text {PASSWORD}")
-        time.sleep(1)
-        dots = max((word.count("\u2022") for word in said()), default=0)
-        seen.append(dots)
-        if dots in (0, len(PASSWORD)):  # 0: Android does not say it
+        time.sleep(2)
+        seen.append(max((word.count("\u2022") for word in said()), default=0))
+        if seen[-1] == len(PASSWORD):
             shell("input keyevent ENTER")
-            if until(lambda: not is_locked(), 10):
+            if until(lambda: not is_locked(), 15):
                 print(f"note  dots seen: {seen}")
                 return True
     print(f"note  dots seen: {seen}, {said()}")
+    shot("accounts-not-open")
     return False
 
 
 def why():
-    return shell("logcat -d -v time | grep -E 'Guppy|DevicePolicyManager|UserManagerService|UserController|ActivityManager.*[Uu]ser' | tail -60")
+    return shell("logcat -d -v time | grep -E 'Guppy|DevicePolicyManager|UserManagerService|UserController' | grep -vE 'Timing|StorageManager' | tail -25")
 
 
 def connected():
@@ -92,9 +91,11 @@ def connected():
 
 set_up({
     "device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}, "classroom.json": {"private_key": private},
+    "android.json": {"apps": [{"package": LATER, "source": "fdroid"}]},
     "network.json": {"wifi": {"ssid": "AndroidWifi", "password": ""}},
 }, os.environ["GUPPY_APK"])
 until(reset_done, 120)
+WIDTH, HEIGHT = Picture().width, Picture().height
 
 say("Only the shared account")
 check("signs in without a question", not facts(0).get("choosing") and not sees(*WHO, seconds=5), said())
@@ -121,13 +122,14 @@ teacher = connected()
 teacher.send(cmd="pictures", on=True)
 check("the teacher sees the tablet before", until(lambda: teacher.pictures > 0 and teacher.state.get("picture") == "ok", 40), teacher.state)
 tap(NAME)
+shot("accounts-2-touched")
 check("Android opens the account", until(lambda: current() == user, 20), why())
 check("and asks for its password", until(is_locked, 20))
 time.sleep(3)
 shot("accounts-2-password")
 check("the teacher gets no picture: no session", teacher.becomes("picture", "none"), teacher.state)
-if not check("the password opens it", sign_in(), shell("dumpsys window | grep -iE 'keyguard|showing' | head")):
-    shot("accounts-3-not-open")
+if not check("the password opens it", sign_in()):
+    give_up("without it nothing else can be tried", in_front())
 check("Guppy is the start screen there", until(lambda: f"u{user} {APP}/.HomeActivity" in in_front(), 60), in_front())
 check("and has the settings of the school", until(lambda: facts(user).get("finished"), 90), (facts(user), why()))
 check("with the name of the account", until(lambda: any(NAME in words for words in said()), 20), said())
@@ -170,6 +172,25 @@ check("the account is not", left(user) == [True, True], left(user))
 check("and stays in front", current() == user, in_front())
 check("a reset there does nothing", ask(user, "reset") == "ok" and not until(lambda: left(user) != [True, True], 8), left(user))
 
+say("An app of the school that comes later")
+folder = tempfile.mkdtemp()
+app = build_app(folder, LATER, """<application android:label="Later"><activity android:name="android.app.Activity" android:exported="true">
+    <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+    </activity></application>""", os.path.join(os.path.dirname(os.path.abspath(__file__)), "list"))
+
+
+def install(apk):
+    """By the Guppy of the shared account, as it installs the apps of the school."""
+    adb("push", apk, "/data/local/tmp/new.apk")
+    shell("mkdir -p /data/media/0/Download; cp /data/local/tmp/new.apk /data/media/0/Download/new.apk; chown -R media_rw:media_rw /data/media/0/Download; chmod 664 /data/media/0/Download/new.apk")
+    return ask(0, "install", "--es file /sdcard/Download/new.apk")
+
+
+print("note ", install(app))
+check("is there for the shared account only", until(lambda: LATER in shell("pm list packages --user 0"), 30) and LATER not in shell(f"pm list packages --user {user}"))
+shell("input keyevent HOME")
+check("and for the account as soon as its start screen comes", until(lambda: LATER in facts(user).get("apps", []), 40), (facts(user), why()))
+
 say("Signing out")
 ask(user, "account_leave")
 check("leads to the shared account", until(lambda: current() == 0, 20))
@@ -194,9 +215,7 @@ check("everything is still there", until(lambda: left(user) == [True, True], 30)
 check("Guppy is in front", until(lambda: f"u{user} {APP}/.HomeActivity" in in_front(), 60), in_front())
 
 say("Guppy updates itself while the account is in front")
-adb("push", os.environ["GUPPY_APK_NEXT"], "/sdcard/Download/next.apk")
-shell("mkdir -p /data/media/0/Download; cp /sdcard/Download/next.apk /data/media/0/Download/ 2>/dev/null; chown media_rw:media_rw /data/media/0/Download/next.apk; chmod 664 /data/media/0/Download/next.apk")
-print("note ", ask(0, "install", "--es file /sdcard/Download/next.apk"))
+print("note ", install(os.environ["GUPPY_APK_NEXT"]))
 check("for both", until(lambda: facts(0, "state").get("version") == 2 and facts(user, "state").get("version") == 2, 120), (facts(0, "state").get("version"), facts(user, "state").get("version")))
 check("the account goes on", current() == user and until(lambda: facts(user).get("here") and facts(user).get("name") == NAME, 60), facts(user))
 check("home still knows that somebody else is in front", facts(0).get("away") is True, facts(0))

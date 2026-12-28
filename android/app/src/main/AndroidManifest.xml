@@ -239,6 +239,9 @@
             android:name=".reset.NewDayReceiver"
             android:exported="false" />
         <receiver
+            android:name=".projector.PageReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".reset.BootReceiver"
             android:directBootAware="true"
             android:exported="false">

@@ -168,6 +168,8 @@ Eine statische Seite richtet Tablets über USB ein. Sie läuft in Chrome und Edg
 
 Zum Schluss bietet die Seite `inventory.csv` mit Name, Modell, Seriennummer, Version und Datum an. Die Konfiguration verlässt den Browser nur über das USB-Kabel.
 
+**Dokumentation:** Auf derselben Website steht unter `docs/` eine Seite je Thema, deutsch und englisch: Einrichten, Einstellungen, Alltag, Klassenraum, Schulserver. Auf den Seiten der Einstellungen lässt sich die jeweilige Datei gleich bearbeiten und einzeln speichern. Die Bilder kommen aus `docs/screenshots` und sind damit so aktuell wie die Tests. Das ist vorerst nur gebaut und mit keiner Schule erprobt.
+
 ### Schritte des Installers
 
 `APP` steht für `io.github.wi_wissen.goldfish`.
