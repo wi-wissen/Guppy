@@ -169,7 +169,8 @@ private fun Found(open: Boolean, there: Boolean, state: StartState, all: List<Pl
     var search by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     // With a keyboard one types at once. The one on the screen would cover half of the apps, it comes with a touch.
-    val keyboard = LocalConfiguration.current.keyboard == Configuration.KEYBOARD_QWERTY
+    // Whoever arranges wants to drag.
+    val keyboard = LocalConfiguration.current.keyboard == Configuration.KEYBOARD_QWERTY && LocalArranger.current == null
     val manager = LocalFocusManager.current
     var typing by remember { mutableStateOf(false) }
     LaunchedEffect(open) {
