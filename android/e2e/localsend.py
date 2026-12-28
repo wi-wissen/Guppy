@@ -94,7 +94,7 @@ def named(who, name):
     check(f"{who}: a cover while LocalSend gets ready", came, log())
     check(f"{who}: others see {name}", answers(name), (alias(), log()))
     print(f"note  {who}: the cover stood there for {seconds} s, {timing()}")
-    check(f"{who}: the cover goes, and soon", not windows("preparing") and seconds < 16, (seconds, windows()))
+    check(f"{who}: the cover goes, and soon", not windows("preparing") and seconds < 20, (seconds, windows()))
     check(f"{who}: LocalSend is in front", on_top(LOCALSEND + "/"), shell("dumpsys activity activities | grep ResumedActivity"))
     stood.append(seconds)
     home()

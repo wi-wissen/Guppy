@@ -34,7 +34,9 @@ there. The rules, in `localsend/`:
 
 - Things are found by their place, never by their text, which is in the language of the tablet. If a new version of
   LocalSend looks different, nothing is tapped.
-- After 15 seconds the cover goes in any case. After three failures LocalSend is left alone until the next reset or until somebody
+- After 15 seconds it stops, closes what it has opened (2.5 seconds at most), and the cover goes in any case. On the
+  emulators the cover stands 5 seconds if LocalSend is running already, and 10 to 17 at a cold start:
+  LocalSend itself needs most of it. After three failures LocalSend is left alone until the next reset or until somebody
   else signs in.
 - If files were shared to LocalSend or a transfer has a page open, nothing is touched. It is tried again when LocalSend
   comes to the front the next time. As long as LocalSend stays on its page for sending, it keeps the old name. LocalSend looks for shared files only after its server

@@ -65,6 +65,7 @@ class LocalSendNaming(private val service: GuppyAccessibilityService, private va
         ).apply {
             fitInsetsTypes = 0
             title = "Guppy preparing"
+            alpha = 0f
         }
         try {
             manager.addView(view, params)
@@ -73,8 +74,17 @@ class LocalSendNaming(private val service: GuppyAccessibilityService, private va
             owner.end()
             return { }
         }
-        // Not before the cover is drawn: until then the note stands where it was, and a new window is empty for a moment.
-        view.doOnPreDraw { view.post { if (view.isAttachedToWindow) graph.overlays.overlay.value?.noteToFront() } }
+        // Not to be seen before "Fernansicht aktiv" stands above it.
+        val seen = {
+            if (view.isAttachedToWindow && params.alpha == 0f) {
+                params.alpha = 1f
+                runCatching { manager.updateViewLayout(view, params) }
+            }
+        }
+        view.doOnPreDraw {
+            view.post { if (view.isAttachedToWindow) graph.overlays.overlay.value?.noteToFront(seen) ?: seen() }
+            view.postDelayed(seen, SEEN_MS)
+        }
         return {
             owner.end()
             runCatching { manager.removeView(view) }
@@ -118,5 +128,6 @@ class LocalSendNaming(private val service: GuppyAccessibilityService, private va
     private companion object {
         const val LEFT_MS = 100L
         const val MOST_NODES = 500
+        const val SEEN_MS = 500L // whatever the note does
     }
 }
