@@ -50,7 +50,6 @@ import io.github.wi_wissen.goldfish.drives.DriveProblem
 import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.ui.ResetDialog
 import io.github.wi_wissen.goldfish.classroom.Block
-import io.github.wi_wissen.goldfish.classroom.Frame
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
 import io.github.wi_wissen.goldfish.classroom.Sign
@@ -343,17 +342,6 @@ class ScreenshotTest {
     @Config(qualifiers = TABLET_DARK)
     fun loginDark() = shot("login-wait-dark") { LoginScreen(false, LoginMessage.Wait("0:27"), {}, {}) }
 
-    private fun picture(): Frame {
-        val width = 1280
-        val height = 800
-        val pixels = IntArray(width * height) { i ->
-            val x = i % width
-            val y = i / width
-            if (y < 90) 0xFFF5821F.toInt() else if ((x / 80 + y / 80) % 2 == 0) 0xFFF2F4F8.toInt() else 0xFFDDE3EE.toInt()
-        }
-        return Frame(pixels, width, height)
-    }
-
     private fun above(content: @Composable () -> Unit): @Composable () -> Unit = {
         Box {
             StartScreen(start.copy(blocks = setOf(Block.INTERNET, Block.WEBFILTER, Block.LOCALSEND)), StartActions())
@@ -374,13 +362,13 @@ class ScreenshotTest {
         SignMenu(null, emptySet()) {}
     })
 
-    @Test fun shownFull() = shot("classroom-shown") { ShownScreen(ShownPicture(picture(), ShowMode.FULLSCREEN, "r204-00")) }
+    @Test fun shownFull() = shot("classroom-shown") { ShownScreen(ShownPicture(Lessons.slide(), ShowMode.FULLSCREEN, "r204-00")) }
 
     @Test fun shownWindow() = shot("classroom-shown-window") {
         Box {
             StartScreen(start.here(), StartActions())
             Box(Modifier.align(Alignment.CenterEnd).size(560.dp, 398.dp)) {
-                ShownWindow(ShownPicture(picture(), ShowMode.WINDOW, "r204-00"), Modifier) {}
+                ShownWindow(ShownPicture(Lessons.slide(), ShowMode.WINDOW, "r204-00"), Modifier) {}
             }
         }
     }

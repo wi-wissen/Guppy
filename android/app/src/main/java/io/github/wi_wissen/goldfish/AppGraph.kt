@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.database.ContentObserver
+import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
@@ -46,6 +47,7 @@ import io.github.wi_wissen.goldfish.admin.named
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
 import io.github.wi_wissen.goldfish.apps.AppArchive
 import io.github.wi_wissen.goldfish.apps.AppCatalog
+import io.github.wi_wissen.goldfish.apps.AppResult
 import io.github.wi_wissen.goldfish.apps.AppUpdater
 import io.github.wi_wissen.goldfish.apps.DeviceTraits
 import io.github.wi_wissen.goldfish.apps.DroppedApps
@@ -476,15 +478,37 @@ class AppGraph(
         onInstalled = ::afterInstallation,
         school = downloads,
         archive = archive,
+        mine = { it.packageName !in StandardApps.large },
     )
+
+    /** Loads for a long time, so nothing waits for it: neither the other apps nor a reset. */
+    val largeUpdater = SchoolDownloads(HttpDownloads(), look = { server.appSources() }).let { own ->
+        AppUpdater(
+            packages = packages,
+            downloads = own,
+            network = NetworkWait(context),
+            cache = File(context.cacheDir, "apk-large"),
+            settings = config::settings,
+            ownPackage = context.packageName,
+            ownVersion = 0,
+            updateBase = "",
+            onInstalled = ::afterInstallation,
+            school = own,
+            archive = archive,
+            mine = { it.packageName in StandardApps.large },
+            updatesItself = false,
+            mayInstall = { reset.status.first { it is ResetState.Idle } },
+        )
+    }
     val nightlyLook = NightlyLook(context, state)
     val firstReset = FirstReset(
         state,
-        listed = { config.settings()?.android?.apps.orEmpty().map { it.packageName } },
+        listed = { config.settings()?.android?.apps.orEmpty().map { it.packageName } - StandardApps.large },
         isInstalled = { packages.installed(it) != null },
         updates = updater.status,
         isSettingUp = nameToShow,
         isUnused = {
+            largeAppAtRest()
             reset.status.first { it is ResetState.Idle }
             val inFront = GuppyAccessibilityService.instance.value?.appInFront()
             // In a kiosk something may have opened by itself, and nobody can say whether a person is at it.
@@ -508,7 +532,18 @@ class AppGraph(
     suspend fun lookForNews(): Boolean {
         server.run()
         updater.run()
-        return updater.hasReached
+        return updater.hasReached.also { largeUpdater.run() }
+    }
+
+    /** An app half installed cannot be emptied. Loading does no harm. */
+    private suspend fun largeAppAtRest() {
+        largeUpdater.status.first { AppResult.INSTALLING !in it.results.values }
+    }
+
+    /** At a start only what is missing. A new version comes at night, or when an admin looks for it. */
+    private suspend fun loadLargeApps() {
+        val missing = config.settings()?.android?.apps.orEmpty().any { it.packageName in StandardApps.large && packages.installed(it.packageName) == null }
+        if (missing && !context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered) largeUpdater.runAtStart(immediately = true)
     }
 
     val capture = ScreenCapture(context) { rights().projectMedia }
@@ -751,6 +786,7 @@ class AppGraph(
             try {
                 withTimeoutOrNull(NEW_DAY_MS) {
                     updater.status.first { !it.running } // an app half installed cannot be emptied
+                    largeAppAtRest()
                     if (!power.isInteractive && isNewDay() && reset.start()) reset.status.first { it !is ResetState.Running }
                 }
             } finally {
@@ -814,6 +850,7 @@ class AppGraph(
             launch { firstReset.follow() }
             updater.runAtStart(immediately = afterSetup)
             if (updater.hasReached) nightlyLook.done()
+            loadLargeApps()
         }
     }
 
@@ -935,6 +972,7 @@ class AppGraph(
             launch { firstReset.follow() }
             updater.runAtStart(immediately = true)
             if (updater.hasReached) nightlyLook.done()
+            loadLargeApps()
         }
     }
 

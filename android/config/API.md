@@ -131,7 +131,8 @@ data class AndroidApp(val packageName: String, val source: AppSource, val signer
                       val settings: Map<String, Any> = emptyMap(),   // Boolean, Int, String or List<String>
                       val notifications: Boolean = false)
 //   signer: 64 lower-case hex digits without colons; null only for FDroid
-sealed interface AppSource { data object FDroid; data object SchoolServer; data class Https(val url: String) }
+sealed interface AppSource { data object FDroid; data object SchoolServer; data class Https(val url: String)
+                             data class GitHubRelease(val repository: String, val file: String) }   // never from a file
 data class Kiosk(val enabled: Boolean, val packages: List<String>, val webApps: List<String>)
 data class WebApp(val url: String, val name: String?, val hosts: List<String>, val open: OpenIn?)
 enum class OpenIn { WINDOW, BROWSER }
@@ -213,7 +214,7 @@ screen.
 
 ### The standard list
 
-Every tablet gets the same ten apps, whatever its maker, also without `android.json` or with one that names no apps.
+Every tablet gets the same twelve apps, whatever its maker, also without `android.json` or with one that names no apps.
 Guppy knows their addresses, signers and settings itself (`apps/StandardApps.kt` in the app).
 
 | `remove` | App | Application ID |
@@ -228,6 +229,8 @@ Guppy knows their addresses, signers and settings itself (`apps/StandardApps.kt`
 | `calendar` | Fossify Calendar | `org.fossify.calendar` |
 | `music` | Fossify Music Player | `org.fossify.musicplayer` |
 | `localsend` | LocalSend | `org.localsend.localsend_app` |
+| `animation` | ToonCraft (drawn animation), the newest release at GitHub | `io.github.artcraftandroid.tooncraft` |
+| `music-studio` | Honeydew (music studio), the newest release at GitHub, 800 MB with its sounds, so it comes last | `dev.daijro.honeydew` |
 
 - `"add": [...]` puts apps on top. They stand in front, so a browser of the school opens the links. An entry for an app of the standard list replaces Guppy's own, for example with `"source": "server"`.
 - `"remove": ["music"]` leaves some out. The names stay when Guppy changes the app behind one.

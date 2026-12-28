@@ -77,11 +77,12 @@ was die installierte Version schon anbietet.
 | I | Einrichten per QR-Code | ein zurückgesetztes Tablet, sechsmal auf den ersten Bildschirm tippen | der Assistent bis zum Startbildschirm läuft, der Schalter „Guppy: Fernsteuerung“ sich einschalten lässt und danach im Klassenraum Bild und Steuern gehen. Hält Google die Installation auf oder nennt Android den Schalter „eingeschränkt“, den Text notieren |
 | J | Internet sperren mit Web-Proxy | nur an Schulen, deren WLAN einen Proxy verlangt: den Proxy im WLAN des Tablets eintragen, als Lehrkraft „Internet sperren“, dann im Browser eine Seite öffnen | die Seite nicht lädt **oder** das Lehrergerät „nicht gesperrt“ zeigt. Lädt sie trotz „gesperrt“, bitte melden |
 | K | Musik | eine MP3 im Browser herunterladen und in „Dateien“ unter „Downloads“ antippen; dieselbe Datei in den Ordner „Music“ kopieren und dort antippen; eine MP3 aus „Meine Dateien“ von einem Laufwerk öffnen; den Musikplayer selbst öffnen und ein Lied wählen | sie jedes Mal spielt. Im Emulator ging es aus „Downloads“ nie („unbekannter Fehler“ oder Absturz), aus „Music“ nur, wenn der Musikplayer selbst einmal offen war, seit die Datei da ist. Sonst kam „column 'date_added' does not exist“ oder das vorige Lied, auf Android 11 und 16. Nach jedem Zurücksetzen gilt das neu. Ein Lied im Player selbst antippen ging immer; vom Laufwerk hat es noch niemand versucht. Bitte für jeden Weg notieren, was geschah |
+| L | Honeydew und ToonCraft | nach dem Einrichten warten, bis beide unter „Alle Apps“ stehen. In Honeydew ein paar Töne spielen und das Projekt sichern, in ToonCraft etwas zeichnen. Dann zurücksetzen und beide noch einmal öffnen | beide laufen, man Honeydew hört, und es nach dem Zurücksetzen nicht noch einmal Klänge laden will. Im Emulator beendet sich Honeydew selbst, auch ohne Guppy: Er hat keinen ARM-Prozessor und übersetzt die App nur. ToonCraft läuft dort |
 
 ```text
 A Zurücksetzen [ ]   B Windows [ ]   C Passwort [ ]   D Verknüpfung [ ]   E Ordner [ ]
 F Nextcloud    [ ]   G Server  [ ]   H WLAN     [ ]   I QR-Code     [ ]
-J Proxy        [ ]   K Musik   [ ]
+J Proxy        [ ]   K Musik   [ ]   L Studios  [ ]
 ```
 
 Fehlt A oder D, darf das Tablet nicht in den Unterricht: Dann bleiben oder verschwinden Dateien anderer.

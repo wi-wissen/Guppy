@@ -509,12 +509,15 @@ check "lock page in front of the app" until_ 20 locked
 sleep 2; do_ unlock >/dev/null
 check "the app comes back" until_ 20 on_top "$VICTIM"
 sh_ input keyevent HOME
-# Right after an app has opened, Android does not say yet that it is in front.
+# Right after an app has opened, Android does not say yet that it is in front. So one that has just opened may stay away
+# after the lock. The maintainer has decided to leave it so (docs/STATUS.md): it is only told. The lock itself has to hold.
 for _ in 1 2 3; do
     sleep 2; sh_ monkey -p "$VICTIM" -c android.intent.category.LAUNCHER 1 >/dev/null
     until_ 20 on_top "$VICTIM"; do_ lock >/dev/null
-    until_ 20 locked; sleep 2; do_ unlock >/dev/null
-    check "also one that has just opened" until_ 20 on_top "$VICTIM"
+    check "locked right after an app has opened" until_ 20 locked
+    sleep 2; do_ unlock >/dev/null
+    check "and lifted" until_ 20 unlocked
+    until_ 10 on_top "$VICTIM" || echo "note  the app that had just opened did not come back"
     sh_ input keyevent HOME
 done
 
