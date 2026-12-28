@@ -2,7 +2,6 @@ package io.github.wi_wissen.goldfish.ui
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -86,15 +85,6 @@ private fun Level(name: String, icon: Int, value: Float, most: Float, change: (F
     }
 }
 
-/** As in Android's quick settings: thick, with its sign inside. */
-@Composable
-internal fun QuickLevel(name: String, icon: Int, value: Float, most: Float, change: (Float) -> Unit) = Box(contentAlignment = Alignment.CenterStart) {
-    var shown by remember { mutableStateOf(value) }
-    LevelSlider(name, value, most, 48.dp, Modifier.fillMaxWidth(), { shown = it }, change)
-    // Below that the handle would stand on it.
-    if (shown / most > 0.16f) Icon(painterResource(icon), null, Modifier.padding(start = 14.dp).size(22.dp), tint = MaterialTheme.colorScheme.onPrimary)
-}
-
 @Composable
 private fun percent(part: Float) = stringResource(R.string.controls_percent, (part * 100).roundToInt())
 
@@ -159,7 +149,7 @@ private fun Fact(icon: Int, name: String, value: String) = Row(
 }
 
 @Composable
-internal fun wifiText(wifi: ControlsState.Wifi?) = stringResource(
+private fun wifiText(wifi: ControlsState.Wifi?) = stringResource(
     when (wifi) {
         ControlsState.Wifi.INTERNET -> R.string.controls_wifi_on
         ControlsState.Wifi.NO_INTERNET -> R.string.controls_wifi_no_internet

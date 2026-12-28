@@ -21,18 +21,12 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -42,8 +36,6 @@ import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.PupilState
 import io.github.wi_wissen.goldfish.classroom.ShowMode
 import io.github.wi_wissen.goldfish.classroom.ShownPicture
-import io.github.wi_wissen.goldfish.config.Style
-import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.files.settled
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
@@ -51,6 +43,8 @@ import io.github.wi_wissen.goldfish.kiosk.followScreenRule
 import io.github.wi_wissen.goldfish.kiosk.isPinned
 import io.github.wi_wissen.goldfish.reset.ResetState
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
+import io.github.wi_wissen.goldfish.accounts.Account
+import io.github.wi_wissen.goldfish.ui.ChooseAccountScreen
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.CoverScreen
 import io.github.wi_wissen.goldfish.ui.CutOffScreen
@@ -68,7 +62,6 @@ import io.github.wi_wissen.goldfish.ui.StuckScreen
 import io.github.wi_wissen.goldfish.ui.NamedScreen
 import io.github.wi_wissen.goldfish.ui.StationScreen
 import io.github.wi_wissen.goldfish.ui.SwitchesScreen
-import io.github.wi_wissen.goldfish.ui.actions
 import io.github.wi_wissen.goldfish.ui.hideSystemBars
 import io.github.wi_wissen.goldfish.ui.showSystemBars
 import io.github.wi_wissen.goldfish.webapp.StartPages
@@ -117,6 +110,7 @@ class HomeActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 launch(Dispatchers.Default) { graph.look.onAndroidChanged() }
                 launch(Dispatchers.Default) { graph.closeSettings() }
+                graph.accounts.onFront(true) // Android says it a little later
                 graph.stopWaitingForHelp()
                 graph.rights.refresh() // a screen lock may have been set
                 graph.switches.check()
@@ -133,7 +127,7 @@ class HomeActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.rights.teacher, graph.projector.connected, graph.server.teacherPass, graph.switches.missing, graph.nameToShow, graph.station.isOpen, graph.station.name, graph.icons.version), changes()) { reset, _, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.rights.teacher, graph.projector.connected, graph.server.teacherPass, graph.switches.missing, graph.nameToShow, graph.station.isOpen, graph.station.name, graph.icons.version, graph.ownAccount.name, graph.accounts.list), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest {
                         if (graph.state.finished && !isHome) {
                             graph.showHome()
@@ -155,6 +149,7 @@ class HomeActivity : ComponentActivity() {
                     // Nor before the setup is finished, nor above the name of the tablet.
                     graph.switches.missing.first { it.isEmpty() }
                     graph.nameToShow.first { !it }
+                    graph.accounts.choosing.first { !it }
                     var rule: ScreenRule
                     do {
                         rule = graph.kiosk.screen.first { !it.covered && !it.held }
@@ -207,17 +202,27 @@ class HomeActivity : ComponentActivity() {
             val lost by graph.files.uploads.lost.collectAsStateWithLifecycle()
             val cutOff by graph.files.cutOff.collectAsStateWithLifecycle()
             val covered = reset !is ResetState.Idle || rule.held
+            val choosing by graph.accounts.choosing.collectAsStateWithLifecycle()
             val blocks by graph.blocks.active.collectAsStateWithLifecycle()
             // In a lesson with locked drives or chosen apps the person goes on, and the start screen says it.
             val asks = cutOff && !covered && current is Page.Start && rule.kiosk == null && Block.DRIVES !in blocks
             LaunchedEffect(asks) { graph.kiosk.setAsking(asks) }
+            // Like the sign-in of Goldfish OS. An exam or a kiosk has its apps and nothing else.
+            val chooses = choosing && !covered && !asks && current is Page.Start && rule.kiosk == null
             LaunchedEffect(covered) { if (covered) hideSystemBars() else showSystemBars() }
             val pupil by graph.pupil.service.collectAsStateWithLifecycle()
             val teacher by (pupil?.shown ?: NOTHING).collectAsStateWithLifecycle()
             // The teacher's screen stands above the lock page.
             val picture = teacher?.takeIf { rule.showing && it.mode == ShowMode.FULLSCREEN }
             val shown = current
-            if (shown !is Page.Start || covered || asks) {
+            if (chooses) {
+                val accounts by graph.accounts.list.collectAsStateWithLifecycle()
+                val opens by opening.collectAsStateWithLifecycle()
+                SchoolTheme {
+                    SideEffect { darkSystemIcons(false) }
+                    ChooseAccountScreen(accounts.map { it.name }, graph.accounts::chooseShared, { enter(accounts[it]) }, ::openAdmin, accounts.indexOf(opens).takeIf { it >= 0 })
+                }
+            } else if (shown !is Page.Start || covered || asks) {
                 SchoolTheme {
                     // These pages are always dark.
                     SideEffect { darkSystemIcons(false) }
@@ -251,10 +256,9 @@ class HomeActivity : ComponentActivity() {
                     backdrop?.let { SideEffect { darkSystemIcons(it.ink.black) } }
                     val classroom by (pupil?.state ?: NO_CLASSROOM).collectAsStateWithLifecycle()
                     val home by homePressed.collectAsStateWithLifecycle()
-                    val controls by graph.controls.state.collectAsStateWithLifecycle(ControlsState())
                     CompositionLocalProvider(LocalOrigin provides { origin = Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }) {
                         val raise = classroom?.let { RaiseState(it.connected, it.sign) }
-                        StartScreen(state.copy(date = state.date.takeIf { state.kiosk }, raise = raise, controls = controls), actions, home)
+                        StartScreen(state.copy(date = state.date.takeIf { state.kiosk }, raise = raise), actions, home)
                     }
                 }
             }
@@ -296,9 +300,7 @@ class HomeActivity : ComponentActivity() {
             startActivity(Intent(this, page).putExtra(SettingsActivity.SECTION, section.name))
         },
         setLock = { startActivity(Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) },
-        controls = graph.controls.actions(),
-        dark = { on -> graph.look.change { it.with(if (on) Style.DARK else Style.LIGHT) } },
-        signOut = { startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.SECTION, SettingsSection.ACCOUNT.name).putExtra(SettingsActivity.SIGN_OUT, true)) },
+        signOut = { if (graph.ownAccount.isHere) graph.ownAccount.leave() else startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.SECTION, SettingsSection.ACCOUNT.name).putExtra(SettingsActivity.SIGN_OUT, true)) },
         androidShade = { GuppyAccessibilityService.instance.value?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) },
     ) }
 
@@ -365,6 +367,21 @@ class HomeActivity : ComponentActivity() {
         startActivity(switch.open(this))
     }
 
+    private val opening = MutableStateFlow<Account?>(null)
+
+    private fun enter(account: Account) {
+        if (!opening.compareAndSet(null, account)) return
+        // In the scope of the app: this page goes to the background in the middle of it.
+        graph.scope.launch {
+            val done = try {
+                graph.enter(account)
+            } finally {
+                opening.value = null
+            }
+            if (!done) withContext(Dispatchers.Main) { Toast.makeText(this@HomeActivity, R.string.accounts_not_open, Toast.LENGTH_LONG).show() }
+        }
+    }
+
     private fun openAdmin() = startActivity(Intent(this, AdminActivity::class.java))
 
     /** The minute, installed apps, and the first moment. */
@@ -392,6 +409,7 @@ class HomeActivity : ComponentActivity() {
     }
 
     private suspend fun load(): Page = withContext(Dispatchers.IO) {
+        if (graph.ownAccount.isHere && !graph.state.finished) return@withContext Page.Blank // the shared account has not answered yet
         if (!graph.state.finished) {
             if (graph.station.isWaiting) return@withContext Page.Station(graph.station.name.value, graph.station.isOpen.value)
             return@withContext Page.SetupNeeded(connected = graph.control.isDeviceOwner && graph.setupStore.hasFiles())

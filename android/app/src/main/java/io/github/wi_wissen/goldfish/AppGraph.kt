@@ -21,6 +21,11 @@ import android.provider.Settings
 import android.util.Log
 import android.view.Display
 import android.widget.Toast
+import io.github.wi_wissen.goldfish.accounts.Account
+import io.github.wi_wissen.goldfish.accounts.AccountControl
+import io.github.wi_wissen.goldfish.accounts.Accounts
+import io.github.wi_wissen.goldfish.accounts.AndroidAccounts
+import io.github.wi_wissen.goldfish.accounts.OwnAccount
 import io.github.wi_wissen.goldfish.admin.AdminNotice
 import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
 import io.github.wi_wissen.goldfish.admin.AppSettings
@@ -144,6 +149,7 @@ class AppGraph(
     drives: DriveFactory? = null,
     /** 0: any free one, so that tests do not wait for each other. */
     val classroomPort: Int = ClassroomNetwork.PORT,
+    accountControl: AccountControl = AndroidAccounts(context),
 ) {
     val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
@@ -157,6 +163,8 @@ class AppGraph(
     val setupStore = SetupStore(File(context.filesDir, "setup"), box)
     private val qrStore = SetupStore(File(context.filesDir, "setup-qr"), box)
     val finisher = SetupFinisher(setupStore, config, state, ::rights, showsName = { state.station })
+    val accounts = Accounts(accountControl, config, state, ::bootCount)
+    val ownAccount: OwnAccount = OwnAccount(accountControl, control, config, state) { onAccountSettings() }
     val auth = AdminAuth(state, config::passwordHash, ::bootCount, SystemClock::elapsedRealtime)
     val policies = PolicyManager(control, state, box, context.packageName, ::bootCount) { rights.teacher.value }
     val catalog = AppCatalog(context, ::fileAppBehind) { config.settings()?.android?.named.orEmpty() }
@@ -186,7 +194,7 @@ class AppGraph(
 
     /** Closed only in a session that has begun with a reset. */
     val settingsGuard = SettingsGuard(control, catalog::settingsPackage, QuickTiles(control, state), kept) {
-        state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil()
+        state.finished && !state.switchesPending && state.lastResetBoot == bootCount() && isPupil() && !accounts.away.value
     }
 
     val switches = GuidedSwitches(state, ::isOn) { complete ->
@@ -301,7 +309,7 @@ class AppGraph(
         signedIn = { school -> server.teacherPass.value?.permission(school) },
     )
 
-    private fun isPupil() = config.settings()?.device?.role == DeviceRole.PUPIL
+    private fun isPupil() = !ownAccount.isHere && config.settings()?.device?.role == DeviceRole.PUPIL
 
     private var settingsTimer: Job? = null
 
@@ -405,6 +413,7 @@ class AppGraph(
         state = state,
         runner = ResetRunner(resetSteps.all()),
         bootCount = ::bootCount,
+        isAllowed = { !ownAccount.isHere },
         prepare = {
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome() // covers everything, then there is time for the last files
@@ -425,6 +434,7 @@ class AppGraph(
             browser.apply(covered = true)
         },
         afterwards = {
+            accounts.offer()
             newSession.value = true
             newDay.begin(power.isInteractive)
             settingsGuard.close()
@@ -546,7 +556,72 @@ class AppGraph(
 
     private val started = AtomicBoolean(false)
 
+    /** The start of Guppy in a further account: only what the start screen needs. */
+    private fun onAccountStart() {
+        setSetupOpen(false)
+        ownAccount.start()
+        onUnlocked()
+    }
+
+    private fun onAccountSettings() {
+        look.start()
+        look.refresh()
+        followPages()
+    }
+
+    /** What holds for the whole tablet, although it is meant for the shared account. */
+    private fun onAway(away: Boolean) {
+        val role = config.settings()?.device?.role ?: return
+        if (away) settingsGuard.open() else settingsGuard.close()
+        policies.setPupilRules(role, away)
+        blocks.setAway(away)
+        if (!away) pauseService(false)
+    }
+
+    /** Somebody has chosen their account on the start screen. False: Android does not switch. */
+    suspend fun enter(account: Account): Boolean {
+        pupil.setAbsent(true)
+        return accounts.enter(account, ::endService).also { if (!it) pupil.setAbsent(false) }
+    }
+
+    /**
+     * While an accessibility service runs in the account that is left, Android 11 does not tell the password page of the
+     * other one that it has the focus: no keyboard comes and no key arrives (measured, never without the service). Android 16
+     * does; the versions between them were not tried.
+     */
+    private suspend fun endService() {
+        val runs = GuppyAccessibilityService.instance
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA || runs.value == null) return
+        pauseService(true)
+        if (withTimeoutOrNull(SERVICE_END_MS) { runs.first { it == null } } == null) Log.w(TAG, "the accessibility service has not ended")
+    }
+
+    private fun pauseService(paused: Boolean) = try {
+        control.setAccessibilityPaused(paused)
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "accessibility service not paused or back: ${e.javaClass.simpleName}")
+        Unit
+    }
+
+    private fun followFront() {
+        context.registerReceiver(
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = accounts.onFront(intent.action == Intent.ACTION_USER_FOREGROUND)
+            },
+            IntentFilter(Intent.ACTION_USER_FOREGROUND).apply { addAction(Intent.ACTION_USER_BACKGROUND) },
+        )
+        scope.launch {
+            var before = false
+            accounts.away.collect { away ->
+                if (away != before) onAway(away)
+                before = away
+            }
+        }
+    }
+
     fun onProcessStart() {
+        if (ownAccount.isHere) return onAccountStart()
+        followFront()
         station.appear()
         listenForPower()
         // The cover and the lock page must not be left, so both change what Android allows.
@@ -611,6 +686,10 @@ class AppGraph(
      * the page meanwhile has said that they are leaving, so then the tablet is emptied in any case.
      */
     suspend fun signOut(): Boolean {
+        if (ownAccount.isHere) {
+            ownAccount.leave()
+            return true
+        }
         reset.announce()
         val work = scope.async { files.signOut().also { if (it) reset.start() } } // at once, not when the page has time
         try {
@@ -680,12 +759,20 @@ class AppGraph(
     /** Once per process, as soon as the configuration is readable. Called from every entry point. */
     fun onUnlocked() {
         if (!context.getSystemService(UserManager::class.java).isUserUnlocked) return
+        if (ownAccount.isHere) {
+            look.start()
+            scope.launch { ownAccount.refresh() }
+            return
+        }
         if (!state.finished) return
         look.start()
         state.takeOver(bootCount())
         reset.ensureBootReset()
         if (!started.compareAndSet(false, true)) return
         keepWatch()
+        accounts.offer()
+        scope.launch { accounts.tidy() }
+        if (!accounts.away.value) pauseService(false) // this app may have died while another account was in front
         scope.launch {
             if (state.pageOpen) { // this app died meanwhile
                 settingsGuard.close()
@@ -719,7 +806,7 @@ class AppGraph(
     private fun keepAccessibility() {
         val observer = object : ContentObserver(null) {
             override fun onChange(selfChange: Boolean) {
-                scope.launch { policies.keepAccessibility() }
+                scope.launch { if (!accounts.away.value) policies.keepAccessibility() }
             }
         }
         listOf(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, Settings.Secure.ACCESSIBILITY_ENABLED).forEach {
@@ -731,6 +818,7 @@ class AppGraph(
     fun applySettings() {
         val settings = config.settings() ?: return
         policies.apply(settings)
+        if (accounts.away.value) policies.setPupilRules(settings.device.role, away = true)
         overlays.refresh()
         BuildHooks.onUsbLocked(this)
         rights.refresh()
@@ -1054,6 +1142,7 @@ class AppGraph(
         const val TAG = "Guppy"
         private const val KEYBOARD_WAIT_MS = 25_000L
         private const val SWITCH_WAIT_MS = 8_000L
+        private const val SERVICE_END_MS = 15_000L
         private const val SERVER_WAIT_MS = 60_000L
         private const val USB_LOCK_DELAY_MS = 3_000L
         private const val NEW_DAY_MS = 600_000L

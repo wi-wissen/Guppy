@@ -25,7 +25,7 @@ fun settingsGuard(device: DeviceControl, settings: String): SettingsGuard {
 /** A tablet that remembers what was asked of it. */
 class FakeDevice : DeviceControl {
     val calls: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
-    val restrictions = mutableSetOf<String>()
+    val restrictions: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet() // read while the app still changes it
     val broken = mutableSetOf<String>()
     var lockTask: Pair<Set<String>, Int> = emptySet<String>() to 0
     var installed = mutableSetOf<String>()
@@ -129,6 +129,10 @@ class FakeDevice : DeviceControl {
     override fun removeScreenLock(token: ByteArray): Boolean {
         call("screen_lock_removed ${token.size}")
         return tokenActive
+    }
+    var serviceRests = false
+    override fun setAccessibilityPaused(paused: Boolean) {
+        serviceRests = paused
     }
     override fun enableAccessibility(): Boolean {
         call("accessibility")

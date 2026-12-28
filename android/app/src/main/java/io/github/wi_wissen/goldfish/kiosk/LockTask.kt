@@ -91,7 +91,7 @@ suspend fun AppGraph.keepPupilHeld() {
         if (!pinned && !ends || !control.isDeviceOwner) return@collectLatest
         delay(BESIDE_MS) // usually it is there already, or on its way
         while (context.isPinned() != pinned && repair.value == AppGraph.Repair.NONE) {
-            if (isSetUp()) focusHome()
+            if (isSetUp() && !accounts.away.value) focusHome()
             delay(AGAIN_MS)
         }
     }

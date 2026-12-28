@@ -37,7 +37,7 @@ class PhoneTest(private val name: String, private val qualifiers: String) {
     private val controls = ControlsState(sound = 6, brightness = 0.7f, rotates = true, wifi = ControlsState.Wifi.INTERNET, battery = 82, charging = true)
     private val start = StartState(
         deviceName = "r204-07", files = true, settings = true, user = "mia.muster", backdrop = backdrop,
-        apps = samples.tiles, bookmarks = samples.pages, controls = controls, ownQuickSettings = true, date = "Montag, 28. Dezember",
+        apps = samples.tiles, bookmarks = samples.pages, date = "Montag, 28. Dezember",
     ).arranged()
     private val ids = samples.tiles.associate { it.label to it.id }
     private val school = start.copy(
@@ -54,7 +54,6 @@ class PhoneTest(private val name: String, private val qualifiers: String) {
     private val pages: List<Pair<String, @Composable () -> Unit>> = listOf(
         "start" to { StartScreen(start, StartActions(), helped = false) },
         "all" to { StartScreen(start, StartActions(), allAppsOpen = true, helped = false) },
-        "quick" to { StartScreen(start, StartActions(), quickOpen = true, helped = false) },
         "calculator" to { StartScreen(calculator, StartActions(), helped = false) },
         "folder" to { StartScreen(school, StartActions(), helped = false) },
         "settings" to { SettingsScreen(settings, SettingsActions(), start = null) { } },
@@ -65,6 +64,8 @@ class PhoneTest(private val name: String, private val qualifiers: String) {
         "files" to { FolderScreen(FolderState("Mein Laufwerk", "mia.muster", rows), object : FolderActions {}) },
         "admin" to { AdminScreen(admin, object : AdminActions {}, AdminSection.APPS) },
         "admin-device" to { AdminScreen(admin, object : AdminActions {}, AdminSection.DEVICE) },
+        "users" to { AdminScreen(admin, object : AdminActions {}, AdminSection.USERS) },
+        "choose" to { ChooseAccountScreen(listOf("Frau Müller", "Herr Weber"), {}, {}, {}) },
         "login" to { LoginScreen(false, LoginMessage.Wrong, {}, {}) },
     )
 

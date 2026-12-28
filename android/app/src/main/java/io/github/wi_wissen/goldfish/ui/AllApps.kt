@@ -186,7 +186,7 @@ private fun Found(open: Boolean, there: Boolean, state: StartState, all: List<Pl
         search = ""
         grid.scrollToItem(0)
     }
-    val pages = SettingsSection.entries.filter { it.isThere(state.files) }
+    val pages = SettingsSection.entries.filter { it.isThere(state.files, state.ownAccount) }
         .map { section -> Place(stringResource(section.title), section.icon) { actions.openSettings(section) } }
     val wanted = search.trim()
     val found = if (wanted.isEmpty()) all else (all + pages.filter { state.settings }).filter { it.tile.label.contains(wanted, ignoreCase = true) }
