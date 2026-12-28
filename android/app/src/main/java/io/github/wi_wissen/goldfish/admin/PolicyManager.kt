@@ -79,15 +79,14 @@ class PolicyManager(
     }
 
     /**
-     * On a pupil tablet only the allowed apps notify, and [clocks], whose alarm would be silent without the right.
-     * Apps that do [notWithout] it have it on every tablet. Whether pupils see what they say is up to [Notices].
+     * Only the allowed apps notify, and [clocks], whose alarm would be silent without the right.
+     * Apps that do [notWithout] it have it always. Whether somebody sees what they say is up to [Notices].
      * Repeated after every installation.
      */
     fun applyNotifications(settings: DeviceSettings, apps: List<String>, clocks: Set<String>, notWithout: Set<String> = emptySet()) {
-        val pupil = settings.device.role == DeviceRole.PUPIL
         val allowed = Notices.allowedApps(settings)
         val failed = apps.filter { app ->
-            val may = if (app in notWithout) true else if (pupil) app in allowed || app in clocks else null
+            val may = app in notWithout || app in allowed || app in clocks
             mutableListOf<String>().also { it.guarded("notifications of an app") { control.setMayNotify(app, may) } }.isNotEmpty()
         }
         if (failed.isNotEmpty()) Log.w("Guppy", "notifications not set for ${failed.size} apps")

@@ -11,6 +11,7 @@ import io.github.wi_wissen.goldfish.ui.NoticeActions
 import io.github.wi_wissen.goldfish.ui.NoticeApp
 import io.github.wi_wissen.goldfish.ui.NoticeCard
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -77,6 +78,8 @@ import io.github.wi_wissen.goldfish.ui.LoginMessage
 import io.github.wi_wissen.goldfish.ui.LoginScreen
 import io.github.wi_wissen.goldfish.ui.MissingRight
 import io.github.wi_wissen.goldfish.ui.NewPasswordScreen
+import io.github.wi_wissen.goldfish.ui.NoticeSheet
+import io.github.wi_wissen.goldfish.ui.RaiseState
 import io.github.wi_wissen.goldfish.ui.RebootNotice
 import io.github.wi_wissen.goldfish.ui.ServerView
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
@@ -161,6 +164,30 @@ class ScreenshotTest {
     )
 
     @Test fun start() = shot("start") { StartScreen(start.here(), StartActions()) }
+    @Test fun startQuickSettings() = shot("start-quick-settings") {
+        StartScreen(start.copy(raise = RaiseState(connected = true)).here(), StartActions(), panelOpen = true) { said() }
+    }
+
+    /** With the note, which on a tablet is a window of its own. */
+    @Composable
+    private fun Watched(state: StartState, open: Boolean = false) {
+        StartScreen(state.copy(watched = true, blocks = setOf(Block.INTERNET, Block.LOCALSEND), raise = RaiseState(true, Sign.QUESTION)).here(), StartActions(), panelOpen = open) { said() }
+        Box(Modifier.fillMaxWidth(), Alignment.TopCenter) { ViewedPill(false, Sign.QUESTION) { } }
+    }
+
+    @Composable
+    private fun said() = NoticeSheet(
+        listOf(
+            Notice("a", "chat", "Klasse 7b", "Anna: Das Arbeitsblatt für morgen liegt in „Meine Dateien“.", 2, listOf(Notice.Action(0, "Gelesen")), opens = true),
+            Notice("b", "files", "Physik.pdf", "Wird geladen", 1, stays = true),
+        ),
+        { NoticeApp(if (it == "chat") "Schulnachrichten" else "LocalSend", null) }, NoticeActions(), { },
+    )
+
+    @Test fun startWatched() = shot("start-watched") { Watched(start) }
+    @Test fun startWatchedOpen() = shot("start-watched-quick-settings") { Watched(start, open = true) }
+    @Test @Config(qualifiers = "de-w360dp-h640dp-port-mdpi") fun phoneWatched() = shot("phone-watched") { Watched(start) }
+    @Test @Config(qualifiers = "de-w360dp-h640dp-port-mdpi") fun phoneWatchedOpen() = shot("phone-watched-quick-settings") { Watched(start, open = true) }
 
     @Test
     @Config(qualifiers = PORTRAIT)

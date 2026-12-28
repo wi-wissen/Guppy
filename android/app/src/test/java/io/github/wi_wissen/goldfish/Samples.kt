@@ -12,6 +12,7 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import io.github.wi_wissen.goldfish.config.HomeEntry
 import io.github.wi_wissen.goldfish.config.HomeLayout
+import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.look.AppIcons
 import io.github.wi_wissen.goldfish.look.letterPicture
 import io.github.wi_wissen.goldfish.ui.StartState
@@ -75,8 +76,13 @@ class Samples(private val context: Context) {
 }
 
 /** As if somebody had put everything on the start screen: three apps in the row at the bottom, the first ones in their order. */
+/** With what the bar at the top says. */
 fun StartState.arranged(first: Int = apps.size): StartState {
     val dock = apps.take(3)
     val rest = apps.take(first) + (apps.drop(first) + bookmarks).sortedBy { it.label }
-    return copy(home = HomeLayout(dock.map { it.id }, listOf((rest - dock.toSet()).map { HomeEntry.Item(it.id) }).filter { it.isNotEmpty() }))
+    return copy(
+        bar = true, time = "09:41", date = "Montag, 28. Dezember", canBeDark = true,
+        controls = ControlsState(sound = 6, brightness = 0.7f, rotates = true, wifi = ControlsState.Wifi.INTERNET, battery = 82),
+        home = HomeLayout(dock.map { it.id }, listOf((rest - dock.toSet()).map { HomeEntry.Item(it.id) }).filter { it.isNotEmpty() }),
+    )
 }

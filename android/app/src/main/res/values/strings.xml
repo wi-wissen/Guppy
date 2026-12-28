@@ -200,8 +200,6 @@
     <string name="block_localsend">LocalSend blocked</string>
     <string name="block_storage">USB sticks blocked</string>
     <string name="block_media">Media devices blocked</string>
-    <string name="blocks_channel">Blocked by the teacher</string>
-    <string name="blocks_by">By your teacher, until it is lifted or the device restarts</string>
     <string name="shown_from">Screen of %1$s</string>
     <string name="shown_waiting">The picture is coming …</string>
     <string name="reboot_notice">Restart in %1$s seconds. Save your work.</string>

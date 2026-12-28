@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish.ui
 
 import android.graphics.BlurMaskFilter
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
@@ -98,12 +99,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.apps.Shortcut
+import io.github.wi_wissen.goldfish.bar.Side
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.classroom.Sign
 import io.github.wi_wissen.goldfish.config.HomeEntry
 import io.github.wi_wissen.goldfish.config.HomeLayout
 import io.github.wi_wissen.goldfish.config.HomeList
 import io.github.wi_wissen.goldfish.config.WebAddress
+import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.files.Unsaved
 import io.github.wi_wissen.goldfish.look.AppIcon
 import io.github.wi_wissen.goldfish.look.Backdrop
@@ -130,8 +133,17 @@ class StartTile private constructor(
 data class StartState(
     val deviceName: String,
     val teacher: Boolean = false,
-    /** Null where Android's own bar can be pulled down, which shows it. The time is always in that bar. */
     val date: String? = null,
+    /** "09:41" */
+    val time: String = "",
+    /** Guppy draws the whole bar here, Android's is hidden. */
+    val bar: Boolean = false,
+    /** "Fernansicht aktiv" is there. */
+    val watched: Boolean = false,
+    val controls: ControlsState = ControlsState(),
+    /** Light or dark can be chosen for the whole tablet. */
+    val canBeDark: Boolean = false,
+    val hasNotices: Boolean = false,
     val apps: List<StartTile> = emptyList(),
     val bookmarks: List<StartTile> = emptyList(),
     val kiosk: Boolean = false,
@@ -191,20 +203,24 @@ class StartActions(
     val projector: () -> Unit = {},
     /** Null takes the sign back. */
     val raise: (Sign?) -> Unit = {},
+    val controls: ControlsActions = ControlsActions(),
+    val dark: (Boolean) -> Unit = {},
 )
 
 /**
  * The home screen as Android's launcher has it on a tablet: a card with who and where at the top, icons in a
  * grid directly on the picture, favourites in a dock, all apps with a search after swiping up. The measures are those of
- * the grid "6_by_5" for tablets in Launcher3, res/xml/device_profiles.xml. The time is in Android's status bar.
+ * the grid "6_by_5" for tablets in Launcher3, res/xml/device_profiles.xml. At the top Guppy's own bar, see [StartBar], and
+ * what comes down from it with [notices]. [panelAsked] counts how often something else wants it open.
  */
 @Composable
-fun StartScreen(everything: StartState, actions: StartActions, homePressed: Int = 0, allAppsOpen: Boolean = false, helped: Boolean = rememberHelped()) {
+fun StartScreen(everything: StartState, actions: StartActions, homePressed: Int = 0, allAppsOpen: Boolean = false, helped: Boolean = rememberHelped(), panelOpen: Boolean = false, panelAsked: Int = 0, notices: @Composable (close: () -> Unit) -> Unit = { }) {
     val arranger = LocalArranger.current
     // Whoever arranges has all apps to choose from, also where the school shows none but its own.
-    val state = if (arranger == null) everything else everything.copy(home = arranger.shown, kiosk = false, blocks = emptySet(), lockMissing = false, helpMissing = false, noticesMissing = false, unsaved = Unsaved(), lost = false)
+    val state = if (arranger == null) everything else everything.copy(home = arranger.shown, kiosk = false, bar = false, blocks = emptySet(), lockMissing = false, helpMissing = false, noticesMissing = false, unsaved = Unsaved(), lost = false)
     var asking by rememberSaveable { mutableStateOf(false) }
     val drawer = rememberDrawer(allAppsOpen)
+    var panel by rememberSaveable { mutableStateOf(panelOpen) }
     var pressed by remember { mutableStateOf<IntOffset?>(null) }
     var folder by remember { mutableStateOf<Pair<Place, Rect>?>(null) }
     var folderCloses by remember { mutableStateOf(false) }
@@ -219,15 +235,18 @@ fun StartScreen(everything: StartState, actions: StartActions, homePressed: Int 
         drawer.close()
         folderCloses = true
         pressed = null
+        panel = false
     }
+    LaunchedEffect(panelAsked) { if (panelAsked > 0) panel = !panel }
     // An app has grown out of all apps. Nobody comes back to them, as in Launcher3.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         drawer.shut()
         folder = null
+        panel = false
     }
-    val down = { if (!state.kiosk) actions.androidShade() }
+    val down = { if (state.bar) panel = true else if (!state.kiosk) actions.androidShade() }
     val haptic = LocalHapticFeedback.current
-    CompositionLocalProvider(LocalHomePressed provides homePressed, LocalOrigin provides { touched[0] = it; origin(it) }) {
+    CompositionLocalProvider(LocalHomePressed provides homePressed, LocalOrigin provides { touched[0] = it; origin(it) }, LocalBarHeight provides if (state.bar) barHeight(state.watched) else 0.dp) {
         BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).then(if (arranger == null) Modifier else Modifier.arranging(arranger, drawer))) {
             val height = constraints.maxHeight.toFloat()
             val swipes = Modifier.verticalSwipes(drawer.takeIf { state.hasDrawer }, height, down)
@@ -238,16 +257,23 @@ fun StartScreen(everything: StartState, actions: StartActions, homePressed: Int 
                 })
             }
             if (state.backdrop != null) Image(state.backdrop.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            val aside = if (!drawer.isThere && folder == null) Modifier else Modifier.clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
+            // What lies behind something is there for nobody.
+            fun behind(isCovered: Boolean) = if (!isCovered) Modifier else Modifier.clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
             Box(
-                Modifier.fillMaxSize().then(swipes).then(presses).then(aside).graphicsLayer {
+                Modifier.fillMaxSize().then(swipes).then(presses).then(behind(drawer.isThere || folder != null || panel)).graphicsLayer {
                     scaleX = 1 - AWAY * drawer.part
                     scaleY = scaleX
                 },
             ) { Home(state, actions, drawer::open, openFolder, helped) { asking = true } }
-            if (state.hasDrawer) AllApps(drawer, state, arrange(state, actions, 6, openFolder).all, actions, height)
+            if (state.hasDrawer) Box(behind(panel)) { AllApps(drawer, state, arrange(state, actions, 6, openFolder).all, actions, height) }
             if (arranger == null) folder?.let { (place, from) -> OpenFolder(place, from, folderCloses, state, actions, helped, { folderCloses = true }) { folder = null } }
             else ArrangedFolder(arranger, arrange(state, actions, 6, openFolder), state, actions, helped)
+            if (state.bar) {
+                StartBar(state, inkColor(state), veil(state, Ink::head), Modifier.verticalSwipes(null, height, down).then(behind(panel))) { panel = true }
+                BackHandler(panel) { panel = false }
+                val close = { panel = false }
+                TopSheet(panel, setOf(Side.NOTICES, Side.CONTROLS), state, actions, close, LocalBarHeight.current) { notices(close) }
+            }
             if (arranger != null) UnderFinger(arranger, state.themedIcons)
             pressed?.let { finger ->
                 val look = PressEntry(stringResource(R.string.start_style), painterResource(R.drawable.ic_palette), tinted = true) { actions.openSettings(SettingsSection.LOOK) }
@@ -383,19 +409,21 @@ private fun Home(state: StartState, actions: StartActions, showAll: () -> Unit, 
     }
 }
 
-/** The card, and below it the date and what limits the tablet now. */
+/** The card, and below it what limits the tablet now. Date and blocks only where Guppy's own bar does not say them. */
 @Composable
 private fun Head(state: StartState, actions: StartActions, margin: Dp, reset: () -> Unit) = Column(
-    Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
-        .padding(start = margin, end = margin, top = 12.dp, bottom = 16.dp),
+    Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(if (state.bar) WindowInsetsSides.Horizontal else WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+        .padding(start = margin, end = margin, top = if (state.bar) LocalBarHeight.current + 4.dp else 12.dp, bottom = 16.dp),
     Arrangement.spacedBy(12.dp),
 ) {
     StartCard(state, actions)
-    if (state.date != null || state.kiosk || state.blocks.isNotEmpty()) {
+    val date = state.date.takeIf { !state.bar && state.kiosk }
+    val blocks = if (state.bar) emptySet() else state.blocks
+    if (state.kiosk || blocks.isNotEmpty()) {
         FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (state.date != null) Text(state.date, Modifier.padding(start = if (isPhone()) 20.dp else 16.dp, end = 4.dp).softVeil(veil(state, Ink::head)), color = inkColor(state), style = MaterialTheme.typography.titleMedium)
+            if (date != null) Text(date, Modifier.padding(start = if (isPhone()) 20.dp else 16.dp, end = 4.dp).softVeil(veil(state, Ink::head)), color = inkColor(state), style = MaterialTheme.typography.titleMedium)
             if (state.kiosk) KioskMark(state.byTeacher, state.kioskUntil, actions, reset)
-            BlockMarks(state.blocks, inkColor(state))
+            BlockMarks(blocks, inkColor(state))
         }
     }
 }

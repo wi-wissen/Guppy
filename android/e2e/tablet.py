@@ -90,6 +90,24 @@ def until(condition, seconds=20):
         time.sleep(0.5)
 
 
+def windows(kind=""):
+    """The windows of Guppy above everything, or those of one kind (note, picture, cover, card, top, marks, tab, sheet, see
+    ClassroomOverlay and TopPanel): name, display, and left, top, right, bottom."""
+    found = []
+    for window in re.split(r"(?m)^  Window #", shell("dumpsys window windows"))[1:]:
+        name = re.search(r" Guppy ([^}]*)\}", window.splitlines()[0])
+        display = re.search(r"mDisplayId=(\d+)", window)
+        frame = re.search(r"[ m][fF]rame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", window)
+        if name and name[1].startswith(kind) and display and frame:
+            found.append((name[1], display[1], tuple(map(int, frame.groups()))))
+    return found
+
+
+def shade():
+    """Android's own notifications or quick settings are open."""
+    return "NotificationShade" in shell("dumpsys window | grep mCurrentFocus")
+
+
 def on_top(name):
     lines = [line for line in shell("dumpsys activity activities").splitlines() if "ResumedActivity" in line]
     return any(name in line for line in lines[:1])
