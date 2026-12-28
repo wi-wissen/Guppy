@@ -13,7 +13,7 @@ import re
 import tempfile
 import time
 
-from tablet import APP, Teacher, adb, build_app, check, end, find, give_up, reconnect, reset_done, said, say, school_key, sees, set_up, shell, shot, tap, until
+from tablet import APP, Picture, Teacher, adb, build_app, check, end, find, give_up, reconnect, reset_done, said, say, school_key, sees, set_up, shell, shot, tap, until
 
 CHROME = "com.android.chrome"
 LATER = "org.example.later"  # an app of the school that comes when the account is there already
@@ -57,29 +57,26 @@ def is_locked():
 
 
 def sign_in():
-    """Types the password on Android's own page, and counts its dots: right after the change to another user some keys get lost."""
+    """Types the password on Android's own page. Only what has arrived completely is sent: five wrong ones make it wait."""
     seen = []
-    for _ in range(6):
-        shell("input keyevent WAKEUP; wm dismiss-keyguard")
+    for at in range(8):
+        shell("input keyevent WAKEUP; " + ("wm dismiss-keyguard" if at % 2 else f"input swipe {WIDTH // 2} {HEIGHT * 9 // 10} {WIDTH // 2} {HEIGHT // 5} 150"))
         time.sleep(3)
-        field = find("Device password", "Password", "Passwort")
-        if field:
-            shell(f"input tap {field.x} {field.y}")
         shell("input keyevent MOVE_END; input keyevent " + " ".join(["DEL"] * 12) + f"; sleep 1; input text {PASSWORD}")
-        time.sleep(1)
-        dots = max((word.count("\u2022") for word in said()), default=0)
-        seen.append(dots)
-        if dots in (0, len(PASSWORD)):  # 0: Android does not say it
+        time.sleep(2)
+        seen.append(max((word.count("\u2022") for word in said()), default=0))
+        if seen[-1] == len(PASSWORD):
             shell("input keyevent ENTER")
-            if until(lambda: not is_locked(), 10):
+            if until(lambda: not is_locked(), 15):
                 print(f"note  dots seen: {seen}")
                 return True
     print(f"note  dots seen: {seen}, {said()}")
+    shot("accounts-not-open")
     return False
 
 
 def why():
-    return shell("logcat -d -v time | grep -E 'Guppy|DevicePolicyManager|UserManagerService|UserController|ActivityManager.*[Uu]ser' | tail -60")
+    return shell("logcat -d -v time | grep -E 'Guppy|DevicePolicyManager|UserManagerService|UserController' | grep -vE 'Timing|StorageManager' | tail -25")
 
 
 def connected():
@@ -98,6 +95,7 @@ set_up({
     "network.json": {"wifi": {"ssid": "AndroidWifi", "password": ""}},
 }, os.environ["GUPPY_APK"])
 until(reset_done, 120)
+WIDTH, HEIGHT = Picture().width, Picture().height
 
 say("Only the shared account")
 check("signs in without a question", not facts(0).get("choosing") and not sees(*WHO, seconds=5), said())
@@ -124,13 +122,14 @@ teacher = connected()
 teacher.send(cmd="pictures", on=True)
 check("the teacher sees the tablet before", until(lambda: teacher.pictures > 0 and teacher.state.get("picture") == "ok", 40), teacher.state)
 tap(NAME)
+shot("accounts-2-touched")
 check("Android opens the account", until(lambda: current() == user, 20), why())
 check("and asks for its password", until(is_locked, 20))
 time.sleep(3)
 shot("accounts-2-password")
 check("the teacher gets no picture: no session", teacher.becomes("picture", "none"), teacher.state)
-if not check("the password opens it", sign_in(), shell("dumpsys window | grep -iE 'keyguard|showing' | head")):
-    shot("accounts-3-not-open")
+if not check("the password opens it", sign_in()):
+    give_up("without it nothing else can be tried", in_front())
 check("Guppy is the start screen there", until(lambda: f"u{user} {APP}/.HomeActivity" in in_front(), 60), in_front())
 check("and has the settings of the school", until(lambda: facts(user).get("finished"), 90), (facts(user), why()))
 check("with the name of the account", until(lambda: any(NAME in words for words in said()), 20), said())
