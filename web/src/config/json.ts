@@ -390,3 +390,8 @@ const SPACE = "\\t\\n\\x0b\\x0c\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u
 const STRIP = new RegExp(`^[${SPACE}]+|[${SPACE}]+$`, "g");
 export const HAS_SPACE = new RegExp(`[${SPACE}]`);
 export const strip = (text: string): string => text.replace(STRIP, "");
+
+/** The value with ordinary objects, to be written again. */
+export const plain = (value: Json): unknown =>
+  value instanceof Map ? Object.fromEntries([...value].map(([key, it]) => [key, plain(it)]))
+    : Array.isArray(value) ? value.map(plain) : value;

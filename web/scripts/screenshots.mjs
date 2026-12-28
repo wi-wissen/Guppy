@@ -22,11 +22,25 @@ const loadApps = async (page) => {
   await page.getByTestId("suggest").click();
   await page.getByTestId("accept").click();
 };
+/** The basics are typed in, and the school has changed its list of apps. */
+const enterApps = async (page) => {
+  for (const [id, text] of [["password", "ein-langes-passwort"], ["password-again", "ein-langes-passwort"], ["room", "r204"], ["number", "01"], ["ssid", "Schule"], ["wifi-password", "beispiel-wlan"]]) {
+    await page.locator(`#${id}`).fill(text);
+  }
+  await page.getByTestId("topic-apps").getByRole("button").first().click();
+  await page.getByTestId("standard-music").getByRole("checkbox").uncheck();
+  await page.getByTestId("add-app").click();
+  await page.locator("#app-0").fill("org.krita");
+  await page.getByTestId("save-first").waitFor();
+};
 const shots = [
   { name: "start", path: "de/" },
   { name: "start-dark", path: "de/", options: { colorScheme: "dark" }, visible: true },
   { name: "start-phone", path: "de/", options: PHONE, visible: true },
-  { name: "installer", path: "de/install/" },
+  { name: "installer", path: "de/install/", preview: true },
+  { name: "installer-phone", path: "de/install/", options: PHONE, preview: true },
+  { name: "installer-apps", path: "de/install/", preview: true, act: enterApps },
+  { name: "installer-apps-phone", path: "de/install/", options: PHONE, preview: true, act: enterApps },
   { name: "installer-running", path: "de/install/?demo", async act(page) {
     await connect(page);
     await start(page);
@@ -84,12 +98,12 @@ const server = await preview({ root, preview: { host: "127.0.0.1", port: 4174, s
 const browser = await chromium.launch({ channel: process.env.GITHUB_ACTIONS ? "chrome" : undefined });
 try {
   await mkdir(target, { recursive: true });
-  await Promise.all(shots.map(async ({ name, path, options = {}, act, visible, release }) => {
+  await Promise.all(shots.map(async ({ name, path, options = {}, act, visible, release, preview: isPreview }) => {
     const context = await browser.newContext({ locale: "de-DE", viewport: { width: 1280, height: 860 }, ...options });
     const page = await context.newPage();
-    if (release) {
+    if (release || isPreview) {
       const app = { version: "1.0.0", file: "guppy-1.0.0.apk", size: 1, sha256: "0".repeat(64) };
-      await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { stable: app, signer: "ab".repeat(32) } }));
+      await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { [isPreview ? "preview" : "stable"]: app, signer: "ab".repeat(32) } }));
     }
     await page.goto(base + path);
     await page.getByRole("heading", { level: 1 }).waitFor();
