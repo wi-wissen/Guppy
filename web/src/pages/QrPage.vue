@@ -134,9 +134,11 @@ export default defineComponent({
       try {
         const code = newSetupCode();
         const files = new Map([...this.files].filter(([name]) => name !== "device.json"));
-        const channel = this.list!.releases.stable ? "stable" : "testing";
+        const { stable, testing, preview } = this.list!.releases;
+        // The address of a channel stays the same. A preview is another app with every publish of this site.
+        const file = stable ? "guppy-stable.apk" : testing ? "guppy-testing.apk" : preview!.file;
         const { bytes, layoutLeftOut } = await bestQr(
-          new URL(`apk/guppy-${channel}.apk`, this.root), this.list!.signer, this.wifi,
+          new URL(`apk/${file}`, this.root), this.list!.signer, this.wifi,
           { room: this.room.trim().toLowerCase(), role: this.role, files }, code);
         if (bytes.length > MAX_QR_BYTES) {
           this.tooLarge = true;

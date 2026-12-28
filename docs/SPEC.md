@@ -151,9 +151,9 @@ Eine statische Seite richtet Tablets über USB ein. Sie läuft in Chrome und Edg
 1. Tablet zurücksetzen und den Assistenten ohne Google-Konto abschließen.
 2. USB-Debugging einschalten und das Tablet anstecken.
 3. Auf der Seite „Tablet verbinden“ wählen und am Tablet „Zulassen“ antippen.
-4. Konfigurationsdateien auswählen, Raum und Nummer eintragen.
+4. Admin-Passwort, Raum und Nummer eintragen, auf Wunsch das WLAN. Alles andere hat einen Standard und lässt sich auf derselben Seite ändern. Gespeicherte Dateien lassen sich laden.
 5. „Einrichten“ klicken. Die Seite zeigt jeden Schritt mit Ergebnis.
-6. Nächstes Tablet anstecken. Die Nummer zählt hoch, die Dateien bleiben bis zum Schließen der Seite geladen.
+6. Nächstes Tablet anstecken. Die Nummer zählt hoch, die Einstellungen bleiben bis zum Schließen der Seite erhalten.
 
 Zum Schluss bietet die Seite `inventory.csv` mit Name, Modell, Seriennummer, Version und Datum an. Die Konfiguration verlässt den Browser nur über das USB-Kabel.
 
