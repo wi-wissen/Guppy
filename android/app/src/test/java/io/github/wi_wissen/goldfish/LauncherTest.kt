@@ -74,8 +74,8 @@ class LauncherTest {
 
     private val start = StartState(
         deviceName = "r204-07", files = true, settings = true, bookmarks = samples.pages,
-        apps = samples.apps.map { app ->
-            val own = if (app.label != "VLC") emptyList() else listOf("Video", "Audio", "Suche").map { Shortcut(app.packageName, it.lowercase(), it, sign(it.take(1), 0xFFE85E00.toInt())) }
+        apps = samples.few.map { app ->
+            val own = if (app.label != "ToonCraft") emptyList() else listOf("Video", "Audio", "Suche").map { Shortcut(app.packageName, it.lowercase(), it, sign(it.take(1), 0xFFE85E00.toInt())) }
             StartTile(app.packageName, app.label, samples.maker.of(app.packageName, app.icon), own)
         },
     ).arranged()
@@ -183,9 +183,9 @@ class LauncherTest {
     fun `enter opens the first hit`() {
         live()
         drag(-450f)
-        search.performTextInput("wiki")
-        compose.onNodeWithText("wiki").performImeAction()
-        assertEquals(listOf("org.wikipedia"), opened)
+        search.performTextInput("uhr")
+        compose.onNodeWithText("uhr").performImeAction()
+        assertEquals(listOf("org.fossify.clock"), opened)
     }
 
     @Test
@@ -212,18 +212,18 @@ class LauncherTest {
     @Test
     fun `a long press shows what an app itself offers`() {
         live()
-        compose.onNodeWithText("Wikipedia").performTouchInput { longClick() }
+        compose.onNodeWithText("Uhr").performTouchInput { longClick() }
         compose.onNodeWithText("Video").assertDoesNotExist()
         opened.clear()
-        compose.onNodeWithText("VLC").performTouchInput { longClick() }
+        compose.onNodeWithText("ToonCraft").performTouchInput { longClick() }
         compose.waitForIdle()
         save("look-start-shortcuts")
         compose.onNodeWithText("Audio").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Video").assertDoesNotExist()
-        assertEquals(listOf("org.videolan.vlc audio"), opened)
+        assertEquals(listOf("io.github.artcraftandroid.tooncraft audio"), opened)
         assertNotNull(origin)
-        compose.onNodeWithText("VLC").performTouchInput { longClick() }
+        compose.onNodeWithText("ToonCraft").performTouchInput { longClick() }
         home++
         compose.waitForIdle()
         compose.onNodeWithText("Video").assertDoesNotExist()
@@ -233,10 +233,10 @@ class LauncherTest {
     fun `in all apps too`() {
         live(start.copy(home = HomeLayout()))
         drag(-450f)
-        compose.onNodeWithText("VLC").performTouchInput { longClick() }
+        compose.onNodeWithText("ToonCraft").performTouchInput { longClick() }
         compose.waitForIdle()
         compose.onNodeWithText("Audio").performClick()
-        assertEquals(listOf("org.videolan.vlc audio"), opened)
+        assertEquals(listOf("io.github.artcraftandroid.tooncraft audio"), opened)
     }
 
     @Test
@@ -276,19 +276,19 @@ class LauncherTest {
     @Test
     fun `an app grows out of its icon`() {
         live()
-        compose.onNodeWithText("VLC").performClick()
+        compose.onNodeWithText("ToonCraft").performClick()
         val icon = origin!!
         assertEquals(60f, icon.width, 0.5f)
         assertEquals(60f, icon.height, 0.5f)
     }
 
-    private fun app(label: String) = samples.apps.first { it.label == label }.packageName
+    private fun app(label: String) = samples.few.first { it.label == label }.packageName
 
     private val layout = HomeLayout(
-        dock = listOf(app("Kiwix"), "https://LernSax.example.org/"),
+        dock = listOf(app("Kamera"), "https://LernSax.example.org/"),
         pages = listOf(listOf(
-            HomeEntry.Folder("Physik und Medien", listOf(app("phyphox"), app("VLC"), "org.example.not.here", app("Wikipedia"), "https://schulwebsite.example.org", app("LocalSend"))),
-            HomeEntry.Item(app("AnkiDroid")),
+            HomeEntry.Folder("Kreativ", listOf(app("Rechner"), app("ToonCraft"), "org.example.not.here", app("Uhr"), "https://schulwebsite.example.org", app("LocalSend"))),
+            HomeEntry.Item(app("Brave")),
             HomeEntry.Folder("Nichts davon ist hier", listOf("org.example.not.here")),
             HomeEntry.Item("https://nowhere.example.org"),
         )),
@@ -298,50 +298,50 @@ class LauncherTest {
     @Test
     fun `the school puts apps and folders where it likes`() {
         live(school)
-        listOf("Meine Dateien", "Kiwix", "LernSax").forEach { compose.onNodeWithContentDescription(it).assertIsDisplayed() }
-        listOf("Physik und Medien", "AnkiDroid", "Einstellungen").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        listOf("Meine Dateien", "Kamera", "LernSax").forEach { compose.onNodeWithContentDescription(it).assertIsDisplayed() }
+        listOf("Kreativ", "Brave", "Einstellungen").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         compose.onNodeWithText("Nichts davon ist hier").assertDoesNotExist()
-        compose.onNodeWithText("VLC").assertDoesNotExist()
+        compose.onNodeWithText("ToonCraft").assertDoesNotExist()
         save("look-home")
         drag(-450f)
-        compose.onNodeWithText("VLC").assertIsDisplayed()
+        compose.onNodeWithText("ToonCraft").assertIsDisplayed()
     }
 
     @Test
     fun `a folder opens in place`() {
         live(school)
-        val folder = compose.onNodeWithContentDescription("Ordner Physik und Medien, 5 Einträge")
+        val folder = compose.onNodeWithContentDescription("Ordner Kreativ, 5 Einträge")
         folder.performClick()
         compose.waitForIdle()
         save("look-home-folder")
-        compose.onNodeWithText("AnkiDroid").assertDoesNotExist() // TalkBack stays inside
-        compose.onNodeWithText("Physik und Medien").assertIsDisplayed()
+        compose.onNodeWithText("Brave").assertDoesNotExist() // TalkBack stays inside
+        compose.onNodeWithText("Kreativ").assertIsDisplayed()
         compose.onNodeWithText("Schulwebsite").performClick()
         assertEquals(listOf("https://schulwebsite.example.org"), opened)
         back()
         compose.waitForIdle()
-        compose.onNodeWithText("VLC").assertDoesNotExist()
+        compose.onNodeWithText("ToonCraft").assertDoesNotExist()
         folder.performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("VLC").performTouchInput { longClick() }
+        compose.onNodeWithText("ToonCraft").performTouchInput { longClick() }
         compose.onNodeWithText("Audio").performClick()
-        assertEquals("org.videolan.vlc audio", opened.last())
+        assertEquals("io.github.artcraftandroid.tooncraft audio", opened.last())
         home++
         compose.waitForIdle()
-        compose.onNodeWithText("VLC").assertDoesNotExist()
+        compose.onNodeWithText("ToonCraft").assertDoesNotExist()
         folder.performClick()
         compose.waitForIdle()
         compose.onRoot().performTouchInput { click(Offset(1200f, 100f)) } // beside it
         compose.waitForIdle()
-        compose.onNodeWithText("VLC").assertDoesNotExist()
-        compose.onNodeWithText("AnkiDroid").assertIsDisplayed()
+        compose.onNodeWithText("ToonCraft").assertDoesNotExist()
+        compose.onNodeWithText("Brave").assertIsDisplayed()
     }
 
     @Test
     @Config(qualifiers = "de-w1280dp-h800dp-land-night-mdpi")
     fun `a folder in the dark`() {
         compose.setContent { GuppyTheme(true) { StartScreen(school.copy(backdrop = pictures.backdrop(Look().picture, true)), StartActions(), helped = false) } }
-        compose.onNodeWithText("Physik und Medien").performClick()
+        compose.onNodeWithText("Kreativ").performClick()
         compose.waitForIdle()
         save("look-home-folder-dark")
     }
@@ -351,9 +351,9 @@ class LauncherTest {
     fun `a folder with large text`() {
         live(school)
         save("look-home-large-text")
-        compose.onNodeWithText("Physik und Medien").performClick()
+        compose.onNodeWithText("Kreativ").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("phyphox").assertIsDisplayed()
+        compose.onNodeWithText("Rechner").assertIsDisplayed()
         save("look-home-folder-large-text")
     }
 

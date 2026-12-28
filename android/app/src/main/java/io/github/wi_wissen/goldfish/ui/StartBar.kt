@@ -70,7 +70,7 @@ internal fun barHeight(watched: Boolean): Dp {
 }
 
 /**
- * The bar of the start screen, in the place of Android's, which is hidden there: time and date, tablet and person, what is in
+ * The bar of the start screen, in the place of Android's, which is hidden there: time, tablet and person, what is in
  * force, Wi-Fi and battery. "Fernansicht aktiv" is a window of its own above every app and lies in the middle. A tap opens
  * notifications and quick settings.
  */
@@ -81,7 +81,6 @@ internal fun StartBar(state: StartState, ink: Color, veil: Color, modifier: Modi
     val density = LocalDensity.current
     BoxWithConstraints(modifier.fillMaxWidth().height(LocalBarHeight.current).clickable(onClickLabel = label, role = Role.Button, onClick = open)) {
         val phone = isPhone()
-        val wide = maxWidth >= 1000.dp
         val (left, right) = besideCameras(view.rootWindowInsets?.displayCutout?.boundingRects.orEmpty(), constraints.maxWidth)
         val edge = if (!phone) 24.dp else if (state.watched) 12.dp else 20.dp
         Row(
@@ -91,7 +90,6 @@ internal fun StartBar(state: StartState, ink: Color, veil: Color, modifier: Modi
             val style = if (phone) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall
             Row(Modifier.weight(1f).softVeil(veil), Arrangement.spacedBy(if (phone) 8.dp else 16.dp), Alignment.CenterVertically) {
                 Text(state.time, color = ink, style = style, maxLines = 1)
-                if (wide && state.date != null) Text(state.date, color = ink, style = style, maxLines = 1)
                 // On a phone the card right below says who and where, and there is no room for both.
                 if (!phone) Text("${state.deviceName} · ${state.who()}", Modifier.weight(1f, fill = false), color = ink, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
