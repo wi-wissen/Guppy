@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -57,9 +58,12 @@ internal fun AccountProblem.text() = when (this) {
     AccountProblem.REFUSED -> R.string.accounts_refused
 }
 
-/** "Wer meldet sich an?", at the start and after signing out. The password of an account is asked by Android. */
+/**
+ * "Wer meldet sich an?", at the start and after signing out. The password of an account is asked by Android. [opening]: the
+ * account Android is changing to, which can take some seconds.
+ */
 @Composable
-fun ChooseAccountScreen(accounts: List<String>, onShared: () -> Unit, onAccount: (Int) -> Unit, onAdmin: () -> Unit) = AlwaysDark {
+fun ChooseAccountScreen(accounts: List<String>, onShared: () -> Unit, onAccount: (Int) -> Unit, onAdmin: () -> Unit, opening: Int? = null) = AlwaysDark {
     val colors = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize().background(colors.surface).windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.Center) {
         Column(
@@ -75,23 +79,23 @@ fun ChooseAccountScreen(accounts: List<String>, onShared: () -> Unit, onAccount:
                 style = MaterialTheme.typography.headlineMedium,
                 textAlign = TextAlign.Center,
             )
-            Person(stringResource(R.string.accounts_shared), locked = false, onShared)
-            accounts.forEachIndexed { at, name -> Person(name, locked = true) { onAccount(at) } }
-            TextButton(onAdmin, Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.admin_title)) }
+            Person(stringResource(R.string.accounts_shared), locked = false, opens = false, enabled = opening == null, onShared)
+            accounts.forEachIndexed { at, name -> Person(name, locked = true, opens = at == opening, enabled = opening == null) { onAccount(at) } }
+            TextButton(onAdmin, Modifier.padding(top = 12.dp), enabled = opening == null) { Text(stringResource(R.string.admin_title)) }
         }
     }
 }
 
 @Composable
-private fun Person(name: String, locked: Boolean, onClick: () -> Unit) {
+private fun Person(name: String, locked: Boolean, opens: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(onClick, Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = colors.surfaceContainerHigh) {
+    Surface(onClick, Modifier.fillMaxWidth(), enabled, shape = RoundedCornerShape(28.dp), color = colors.surfaceContainerHigh) {
         Row(Modifier.padding(16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).background(colors.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(painterResource(R.drawable.ic_person), null, tint = colors.onSecondaryContainer)
             }
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            if (locked) Icon(Icons.Filled.Lock, null, tint = colors.onSurfaceVariant)
+            if (opens) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp) else if (locked) Icon(Icons.Filled.Lock, null, tint = colors.onSurfaceVariant)
         }
     }
 }

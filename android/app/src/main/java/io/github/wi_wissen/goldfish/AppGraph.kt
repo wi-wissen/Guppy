@@ -575,19 +575,31 @@ class AppGraph(
         if (away) settingsGuard.open() else settingsGuard.close()
         policies.setPupilRules(role, away)
         blocks.setAway(away)
+        if (!away) pauseService(false)
     }
 
-    /** Somebody has chosen their account on the start screen. False: Android does not switch. Not on the main thread. */
+    /** Somebody has chosen their account on the start screen. False: Android does not switch. */
     suspend fun enter(account: Account): Boolean {
         pupil.setAbsent(true)
-        val service = GuppyAccessibilityService.instance.value
-        service?.rest()
-        if (service != null) delay(REST_MS) // Android lets go of the windows a little later
-        return accounts.enter(account).also {
-            if (it) return@also
-            pupil.setAbsent(false)
-            service?.goOn()
-        }
+        return accounts.enter(account, ::endService).also { if (!it) pupil.setAbsent(false) }
+    }
+
+    /**
+     * While an accessibility service runs in the account that is left, Android 11 does not tell the password page of the
+     * other one that it has the focus: no keyboard comes and no key arrives (measured 27 of 32 times, never without it).
+     */
+    private suspend fun endService() {
+        val runs = GuppyAccessibilityService.instance
+        if (runs.value == null) return
+        pauseService(true)
+        if (withTimeoutOrNull(SERVICE_END_MS) { runs.first { it == null } } == null) Log.w(TAG, "the accessibility service has not ended")
+    }
+
+    private fun pauseService(paused: Boolean) = try {
+        control.setAccessibilityPaused(paused)
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "accessibility service not paused or back: ${e.javaClass.simpleName}")
+        Unit
     }
 
     private fun followFront() {
@@ -759,6 +771,7 @@ class AppGraph(
         keepWatch()
         accounts.offer()
         scope.launch { accounts.tidy() }
+        if (!accounts.away.value) pauseService(false) // this app may have died while another account was in front
         scope.launch {
             if (state.pageOpen) { // this app died meanwhile
                 settingsGuard.close()
@@ -792,7 +805,7 @@ class AppGraph(
     private fun keepAccessibility() {
         val observer = object : ContentObserver(null) {
             override fun onChange(selfChange: Boolean) {
-                scope.launch { policies.keepAccessibility() }
+                scope.launch { if (!accounts.away.value) policies.keepAccessibility() }
             }
         }
         listOf(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, Settings.Secure.ACCESSIBILITY_ENABLED).forEach {
@@ -1128,7 +1141,7 @@ class AppGraph(
         const val TAG = "Guppy"
         private const val KEYBOARD_WAIT_MS = 25_000L
         private const val SWITCH_WAIT_MS = 8_000L
-        private const val REST_MS = 500L
+        private const val SERVICE_END_MS = 15_000L
         private const val SERVER_WAIT_MS = 60_000L
         private const val USB_LOCK_DELAY_MS = 3_000L
         private const val NEW_DAY_MS = 600_000L

@@ -130,6 +130,10 @@ class FakeDevice : DeviceControl {
         call("screen_lock_removed ${token.size}")
         return tokenActive
     }
+    var serviceRests = false
+    override fun setAccessibilityPaused(paused: Boolean) {
+        serviceRests = paused
+    }
     override fun enableAccessibility(): Boolean {
         call("accessibility")
         return true

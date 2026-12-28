@@ -74,9 +74,10 @@ class Accounts(
         control.remove(account.user).also { if (it) save(known.value - account) }
     }
 
-    /** False: Android does not switch. */
-    fun enter(account: Account): Boolean {
+    /** False: Android does not switch. [prepare] comes after everything knows that the shared account is leaving. */
+    suspend fun enter(account: Account, prepare: suspend () -> Unit): Boolean {
         onFront(false) // before the other account shows anything
+        prepare()
         return control.switchTo(account.user).also { if (!it) onFront(true) }
     }
 
