@@ -152,6 +152,10 @@ class E2eReceiver : BroadcastReceiver() {
                 intent.getStringExtra("password")!!.toCharArray(),
             ).let { if (it is SignInAnswer.Refused) graph.context.resources.getResourceEntryName(it.text) else null }
             "sign_out" -> return if (graph.signOut()) null else "busy"
+            "grant" -> graph.context.grantUriPermission( // as Android's file dialog does when somebody chooses a file
+                intent.getStringExtra("package"), Uri.parse(intent.getStringExtra("uri")),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
             "unsaved" -> return graph.files.uploads.unsaved.value.let { "${it.waiting} ${it.failed} ${it.problem} lost=${graph.files.uploads.lost.value}" }
             "look" -> return graph.files.look.value?.let { "${it.account.style} ${it.wallpaper}" }
             "settings" -> graph.context.startActivity(Intent(graph.context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -176,7 +180,9 @@ class E2eReceiver : BroadcastReceiver() {
                 if (Build.VERSION.SDK_INT >= 31) "%08x".format(graph.context.getColor(android.R.color.system_accent1_500)) else "-"
             "install" -> {
                 val apk = File(intent.getStringExtra("file")!!)
-                graph.packages.install(apk, graph.packages.inspect(apk) ?: return "not an APK")
+                val facts = graph.packages.inspect(apk) ?: return "not an APK"
+                // Not waited for: Android 16 hands the answer over only after this broadcast, and ends the app meanwhile.
+                graph.scope.launch { graph.packages.install(apk, facts) }
             }
             "remove" -> {
                 graph.removeManagement()
