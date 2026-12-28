@@ -112,7 +112,7 @@ const en = {
       "app-fossify": { alt: "The gallery of Fossify with pictures of fish, water lilies and landscapes.", caption: "Camera, gallery, notes, PDF, music, calculator, clock and calendar." },
       "app-localsend": { alt: "LocalSend waits on the page “Empfangen” (receive) under the name “Gorgeous Coconut”.", caption: "Sends files to devices nearby." },
       "app-honeydew": { alt: "Honeydew with a piece of music: coloured tracks for bass, drums and piano one above the other, controls on the right, a keyboard at the bottom.", caption: "A studio for your own music." },
-      "app-tooncraft": { alt: "ToonCraft on a tablet.", caption: "Draw animated films frame by frame." },
+      "app-tooncraft": { alt: "ToonCraft with a drawn goldfish between water plants, below it the single frames of the film on a timeline.", caption: "Draw animated films frame by frame." },
     },
     resetTitle: "What a restart does",
     resetLead: "Everybody shares one guest account. It is emptied after signing out, at every start and on every new day, or in between with “Reset” on the start screen.",

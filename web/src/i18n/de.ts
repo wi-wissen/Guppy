@@ -56,7 +56,7 @@ const de: Texts = {
       "app-fossify": { alt: "Die Galerie von Fossify mit Bildern von Fischen, Seerosen und Landschaften.", caption: "Kamera, Galerie, Notizen, PDF, Musik, Rechner, Uhr und Kalender." },
       "app-localsend": { alt: "LocalSend wartet auf der Seite „Empfangen“ unter dem Namen „Gorgeous Coconut“.", caption: "Schickt Dateien an Geräte in der Nähe." },
       "app-honeydew": { alt: "Honeydew mit einem Musikstück: bunte Spuren für Bass, Schlagzeug und Klavier übereinander, rechts Regler, unten eine Klaviatur.", caption: "Ein Studio für eigene Musik." },
-      "app-tooncraft": { alt: "ToonCraft auf einem Tablet.", caption: "Trickfilme Bild für Bild zeichnen." },
+      "app-tooncraft": { alt: "ToonCraft mit einem gezeichneten Goldfisch zwischen Wasserpflanzen, darunter die einzelnen Bilder des Trickfilms auf einer Zeitleiste.", caption: "Trickfilme Bild für Bild zeichnen." },
     },
     resetTitle: "Was ein Neustart macht",
     resetLead: "Alle teilen sich ein Gastkonto. Es wird nach dem Abmelden, bei jedem Start und an jedem neuen Tag geleert, zwischendurch auch mit „Zurücksetzen“ auf dem Startbildschirm.",
