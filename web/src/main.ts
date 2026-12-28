@@ -1,4 +1,5 @@
-import { createApp, defineAsyncComponent } from "vue";
+import { createApp, defineAsyncComponent, h } from "vue";
+import type { Slug } from "./docs/pages";
 import { installTexts, pageLanguage, prefersGerman } from "./i18n";
 import HomePage from "./pages/HomePage.vue";
 import "./style.css";
@@ -12,6 +13,12 @@ if (language === "en" && isHome && prefersGerman()) {
   // The installer brings the whole ADB library: each page loads only what it needs.
   const app = createApp(
     isHome ? HomePage
+      : document.body.dataset.page === "docs" ? defineAsyncComponent(async () => {
+        const [{ default: DocsPage }, { default: docs }] = await Promise.all([
+          import("./pages/DocsPage.vue"), language === "de" ? import("./docs/de") : import("./docs/en"),
+        ]);
+        return () => h(DocsPage, { docs, slug: (document.body.dataset.doc ?? "") as Slug | "" });
+      })
       : document.body.dataset.page === "websites" ? defineAsyncComponent(() => import("./pages/WebsitesPage.vue"))
         : document.body.dataset.page === "start-screen" ? defineAsyncComponent(() => import("./pages/StartScreenPage.vue"))
           : defineAsyncComponent(() => import("./pages/InstallPage.vue")));

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="station_title">Dieses Gerät mit dem Computer verbinden</string>
+    <string name="station_text">Alles Weitere macht die Installer-Seite. Hier muss niemand etwas eintippen.</string>
+    <string name="station_question">Android fragt „USB-Debugging zulassen?“: „Zulassen“ antippen, ohne Haken bei „Von diesem Computer immer zulassen“.</string>
+    <string name="station_closed">Es hat sich eine Weile kein Computer gemeldet, deshalb ist die Verbindung geschlossen.</string>
+    <string name="station_open">Verbindung wieder erlauben</string>
+    <string name="station_done">Fertig eingerichtet. Ein angestecktes Kabel kann ab.</string>
+    <string name="station_seen">Fertig</string>
+    <string name="station_extras">Lässt sich jederzeit in der Geräte-Einrichtung ergänzen: %1$s.</string>
+</resources>

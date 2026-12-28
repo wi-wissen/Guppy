@@ -62,6 +62,8 @@ import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StuckScreen
+import io.github.wi_wissen.goldfish.ui.NamedScreen
+import io.github.wi_wissen.goldfish.ui.StationScreen
 import io.github.wi_wissen.goldfish.ui.SwitchesScreen
 import io.github.wi_wissen.goldfish.ui.actions
 import io.github.wi_wissen.goldfish.ui.hideSystemBars
@@ -89,8 +91,14 @@ class HomeActivity : ComponentActivity() {
         class SetupNeeded(val connected: Boolean) : Page
         data object Broken : Page
 
+        /** Waits for the cable. */
+        class Station(val name: String?, val open: Boolean) : Page
+
         /** The setup is not finished: a person still has to switch something on. */
         class Switches(val name: String, val missing: List<GuidedSwitch>) : Page
+
+        /** Set up, and nobody has seen yet how it is called. */
+        class Named(val name: String, val missing: List<GuidedSwitch>) : Page
         class Start(val state: StartState) : Page
     }
 
@@ -105,7 +113,7 @@ class HomeActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 launch(Dispatchers.Default) { graph.look.onAndroidChanged() }
-                launch(Dispatchers.Default) { graph.settingsGuard.close() } // an admin may have opened them
+                launch(Dispatchers.Default) { graph.closeSettings() }
                 graph.accounts.onFront(true) // Android says it a little later
                 graph.stopWaitingForHelp()
                 graph.rights.refresh() // a screen lock may have been set
@@ -123,7 +131,7 @@ class HomeActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.rights.teacher, graph.projector.connected, graph.server.teacherPass, graph.switches.missing, graph.icons.version, graph.ownAccount.name, graph.accounts.list), changes()) { reset, _, _, _, _ -> reset }
+                combine(graph.reset.status, graph.kiosk.screen, graph.updater.status, merge(graph.blocks.active, graph.files.session, graph.rights.teacher, graph.projector.connected, graph.server.teacherPass, graph.switches.missing, graph.nameToShow, graph.station.isOpen, graph.station.name, graph.icons.version, graph.ownAccount.name, graph.accounts.list), changes()) { reset, _, _, _, _ -> reset }
                     .collectLatest {
                         if (graph.state.finished && !isHome) {
                             graph.showHome()
@@ -142,8 +150,9 @@ class HomeActivity : ComponentActivity() {
                     runCatching { getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
                     // A new session begins as in Goldfish OS: with the sign-in, which can be skipped.
                     // A class that was locked meanwhile gets it after the lock.
-                    // Nor before the setup is finished.
+                    // Nor before the setup is finished, nor above the name of the tablet.
                     graph.switches.missing.first { it.isEmpty() }
+                    graph.nameToShow.first { !it }
                     graph.accounts.choosing.first { !it }
                     var rule: ScreenRule
                     do {
@@ -235,7 +244,9 @@ class HomeActivity : ComponentActivity() {
                         rule.held -> LockScreen()
                         asks -> CutOffScreen(actions.files, actions.reset)
                         shown is Page.SetupNeeded -> SetupNeededScreen(BuildConfig.VERSION_NAME, shown.connected)
+                        shown is Page.Station -> StationScreen(shown.name, shown.open, BuildConfig.VERSION_NAME, graph.station::open)
                         shown is Page.Switches -> SwitchesScreen(shown.name, shown.missing, ::openSwitch, ::openAdmin)
+                        shown is Page.Named -> NamedScreen(shown.name, shown.missing, graph::nameSeen, ::openAdmin)
                         shown is Page.Broken -> BrokenScreen(::openAdmin)
                     }
                 }
@@ -287,6 +298,7 @@ class HomeActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         graph.onUnlocked()
+        graph.station.appear()
     }
 
     private val actions by lazy { StartActions(
@@ -399,11 +411,13 @@ class HomeActivity : ComponentActivity() {
     private suspend fun load(): Page = withContext(Dispatchers.IO) {
         if (graph.ownAccount.isHere && !graph.state.finished) return@withContext Page.Blank // the shared account has not answered yet
         if (!graph.state.finished) {
+            if (graph.station.isWaiting) return@withContext Page.Station(graph.station.name.value, graph.station.isOpen.value)
             return@withContext Page.SetupNeeded(connected = graph.control.isDeviceOwner && graph.setupStore.hasFiles())
         }
         val settings = graph.config.settings() ?: return@withContext Page.Broken
         val missing = graph.switches.check()
         if (missing.isNotEmpty()) return@withContext Page.Switches(settings.device.name, missing)
+        if (graph.nameToShow.value) return@withContext Page.Named(settings.device.name, graph.missingSwitches())
         Page.Start(tiles.state(settings))
     }
 

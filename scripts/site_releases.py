@@ -63,7 +63,7 @@ def checksums(text):
     return sums
 
 
-def fetch(repo, release, channel, version, target, download):
+def fetch(repo, release, channel, version, code, target, download):
     """Writes the APK of RELEASE to TARGET and returns its entry for releases.json. A copy named after the
     channel keeps its address, for QR codes."""
     file = f"guppy-{version}.apk"
@@ -77,7 +77,7 @@ def fetch(repo, release, channel, version, target, download):
         raise SystemExit(f"{file} does not match SHA256SUMS")
     (target / file).write_bytes(data)
     shutil.copyfile(target / file, target / f"guppy-{channel}.apk")
-    return {"version": version, "file": file, "size": len(data), "sha256": digest}
+    return {"version": version, "code": code, "file": file, "size": len(data), "sha256": digest}
 
 
 def download_asset(repo, asset):
@@ -100,7 +100,9 @@ def add_preview(directory, target):
     [apk] = directory.glob("guppy-*.apk")
     shutil.copyfile(apk, target / apk.name)
     data = apk.read_bytes()
-    return {"preview": {"version": apk.stem.removeprefix("guppy-"), "file": apk.name, "size": len(data),
+    version = apk.stem.removeprefix("guppy-")
+    # site.yml counts both up together: 0.1.0-preview.23 has the version code 23.
+    return {"preview": {"version": version, "code": int(version.rsplit(".", 1)[1]), "file": apk.name, "size": len(data),
                         "sha256": hashlib.sha256(data).hexdigest()},
             "signer": (directory / "signer.sha256").read_text().strip()}
 
@@ -109,8 +111,8 @@ def build(repo, site, releases, url, download=download_asset, signer=SIGNER, pre
     target = site / "apk"
     target.mkdir(parents=True, exist_ok=True)
     best = newest(releases)
-    result = {channel: fetch(repo, release, channel, version, target, download)
-              for channel, (_, version, release) in sorted(best.items())}
+    result = {channel: fetch(repo, release, channel, version, code, target, download)
+              for channel, (code, version, release) in sorted(best.items())}
     write_updates(site, url, best, result)
     if result and signer.exists():
         # Public: the fingerprint every APK here is signed with.
