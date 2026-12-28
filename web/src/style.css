@@ -4,7 +4,8 @@
   font-family: "Google Sans Flex";
   src: url("./fonts/google-sans-flex-latin-rond-normal.woff2") format("woff2");
   font-weight: 1 1000;
-  font-display: swap;
+  /* Never exchanged on a page that is shown already: the lines would break anew and everything would jump. main.ts waits for it. */
+  font-display: optional;
 }
 
 /* Material 3 colour roles in the colours of Goldfish OS: orange #F5821F, amber #FFB000, navy #1B2B4B,

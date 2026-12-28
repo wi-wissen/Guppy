@@ -21,18 +21,19 @@ const setUp = async (page: Page) => {
 
 const states: { name: string; path: string; act?: (page: Page) => Promise<unknown> }[] = [
   { name: "start page", path: "de/" },
-  { name: "installer", path: "install/" },
+  { name: "the two ways", path: "de/install/" },
+  { name: "installer", path: "install/?cable" },
   ...["", ...SLUGS].map((slug) => ({ name: `documentation ${slug}`, path: `de/docs/${slug && `${slug}/`}` })),
   { name: "installer, problem in a file", path: "de/install/?demo&delay=5", act: async (page) => {
     await page.getByTestId("files").setInputFiles([json("network.json", { version: 2 }), json("rooms.json", {})]);
     await page.getByLabel("Raum").fill("r 7");
   } },
-  ...["apps", "desktop", "layout", "netdrives", "classroom", "server"].map((topic) => ({ name: `installer, ${topic}`, path: "de/install/", act: async (page: Page) => {
+  ...["apps", "desktop", "layout", "netdrives", "classroom", "server"].map((topic) => ({ name: `installer, ${topic}`, path: "de/install/?cable", act: async (page: Page) => {
     await page.getByTestId(`topic-${topic}`).getByRole("button").first().click();
     for (const add of ["add-app", "add-bookmark", "add-service", "make-key"]) if (await page.getByTestId(add).count()) await page.getByTestId(add).click();
     await page.waitForTimeout(200);
   } })),
-  { name: "installer, the question about the key", path: "de/install/", act: async (page) => {
+  { name: "installer, the question about the key", path: "de/install/?cable", act: async (page) => {
     await page.getByTestId("files").setInputFiles([ADMIN]);
     await expect(page.getByTestId("key-question")).toBeVisible();
   } },

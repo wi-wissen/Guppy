@@ -34,7 +34,7 @@ test.describe("start page", () => {
   });
 
   test("has both languages, and links that exist", async ({ page, request, baseURL }) => {
-    for (const path of ["", "de/", "install/", "de/install/", "start-screen/", "de/start-screen/", "websites/", "de/websites/"]) {
+    for (const path of ["", "de/", "install/", "de/install/", "install/?cable", "de/install/?qr", "start-screen/", "de/start-screen/", "websites/", "de/websites/"]) {
       const seen = watch(page);
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -62,10 +62,71 @@ test.describe("start page", () => {
 
   test("does not scroll sideways on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
-    for (const path of ["de/", "de/install/?demo&delay=5", "de/install/", "de/install/?qr", "de/start-screen/"]) {
+    for (const path of ["de/", "de/install/?demo&delay=5", "de/install/", "de/install/?cable", "de/install/?qr", "de/start-screen/"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
+    }
+  });
+});
+
+test.describe("the two ways", () => {
+  test("stand at the start, before any form, and lead into their form", async ({ page }) => {
+    await page.goto("de/install/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tablet einrichten");
+    await expect(page.locator("main input, main select, main form")).toHaveCount(0);
+    await expect(page.getByTestId("ways-list")).toContainText("Fernsteuerung durch die Lehrkraft (oder am Tablet einschalten)");
+    await page.getByTestId("way-qr").click();
+    await expect(page).toHaveURL(/install\/\?qr$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mit QR-Code einrichten");
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expect(page.getByTestId("make")).toBeVisible();
+    for (const cable of ["connect", "many", "inventory", "unsupported"]) await expect(page.getByTestId(cable)).toHaveCount(cable === "connect" ? 1 : 0);
+    await expect(page.getByTestId("connect")).toBeHidden();
+    // What was typed stays on the way over the choice to the other form.
+    await page.getByLabel("Raum").fill("r7");
+    await page.getByTestId("other-way").click();
+    await expect(page).toHaveURL(/install\/$/);
+    await page.getByTestId("way-cable").click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mit USB-Kabel einrichten");
+    await expect(page.getByLabel("Raum")).toHaveValue("r7");
+    await expect(page.getByTestId("connect")).toBeVisible();
+    await expect(page.getByTestId("make")).toHaveCount(0);
+  });
+
+  test("have their own address, and the back button works", async ({ page }) => {
+    await page.goto("install/");
+    await page.getByTestId("way-cable").click();
+    await expect(page.getByTestId("connect")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByTestId("ways")).toBeVisible();
+    await page.goForward();
+    await expect(page.getByTestId("connect")).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId("connect")).toBeVisible();
+    await page.goto("de/docs/cable/");
+    await page.getByTestId("way-qr").click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mit QR-Code einrichten");
+  });
+
+  test("a setup under way is not left with the back button", async ({ page }) => {
+    await page.goto("install/?demo&delay=200");
+    await page.evaluate(() => { history.replaceState(null, "", "?qr"); history.pushState(null, "", "?demo&delay=200"); });
+    await page.getByTestId("connect").click();
+    await page.getByTestId("start").click();
+    await expect(page.getByTestId("step-install")).toHaveAttribute("data-state", "running");
+    await page.goBack();
+    await expect(page).toHaveURL(/\?demo&delay=200$/);
+    await expect(page.getByTestId("step-install")).toBeVisible();
+    await expect(page.getByTestId("make")).toHaveCount(0);
+  });
+
+  test("both buttons and the start of the list are on the first screen", async ({ page }) => {
+    for (const [width, height] of [[1280, 800], [390, 844]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto("de/install/");
+      for (const way of ["way-qr", "way-cable"]) await expect(page.getByTestId(way)).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("heading", { name: "Standard (QR-Code)" })).toBeInViewport();
     }
   });
 });
@@ -314,7 +375,7 @@ test.describe("forms", () => {
   });
 
   test("ask about settings without a key for the classroom", async ({ page }) => {
-    await page.goto("install/");
+    await page.goto("install/?cable");
     const question = page.getByTestId("key-question");
     const missing = page.getByTestId("missing");
     await page.getByTestId("files").setInputFiles(ADMIN);
@@ -340,7 +401,7 @@ test.describe("forms", () => {
       ["org.krita", signer, "Krita", "", "Professional painting program", "", ""], ["org.example.paint", signer, "Paint", "", "Draw", "", "a"],
       ["org.fossify.calendar", signer, "Calendar", "", "Plan your days", "", ""],
     ] } }) : route.fulfill({ status: 404 })));
-    await page.goto("install/");
+    await page.goto("install/?cable");
     await open(page, "apps");
     const search = page.getByTestId("app-search");
     await search.fill("paint");
@@ -385,7 +446,7 @@ test.describe("forms", () => {
 
   test("write the files, and take them back", async ({ page }) => {
     const seen = watch(page);
-    await page.goto("install/");
+    await page.goto("install/?cable");
     await page.getByLabel("Name of the Wi-Fi").fill("School");
     await page.getByLabel("Password of the Wi-Fi").fill("short");
     await expect(page.getByText("a WPA Wi-Fi password has 8 to 63 characters")).toBeVisible();
@@ -434,7 +495,7 @@ test.describe("forms", () => {
   });
 
   test("make the keys of the school, switch the classroom off and on", async ({ page }) => {
-    await page.goto("install/");
+    await page.goto("install/?cable");
     await open(page, "classroom");
     await expect(page.getByTestId("key")).toContainText("New key made");
     const before = (await saved(page))["classroom.json"].private_key;
@@ -463,7 +524,7 @@ test.describe("QR code", () => {
 
   test("needs an app and the saved settings, no tablet", async ({ page }) => {
     await page.goto("install/");
-    await page.getByTestId("way-qr").check({ force: true });
+    await page.getByTestId("way-qr").click();
     await expect(page.getByTestId("connect")).toBeHidden();
     await expect(page.getByTestId("make")).toBeDisabled();
     await expect(page.getByTestId("missing")).toHaveText("Still missing: the admin password, twice the same, the app, the saved settings");
@@ -486,7 +547,7 @@ test.describe("QR code", () => {
     await page.getByTestId("key-none").click();
     await expect(page.getByTestId("qr-for")).toHaveText("For one tablet");
     await expect(page.locator("ol").filter({ hasText: "Scan the QR code" })).not.toContainText("remote control");
-    await expect(page.locator("details").filter({ hasText: "Add the extras" })).toContainText("remote control by the teacher");
+    await expect(page.locator("details").filter({ hasText: "Add the extras" })).toContainText("without a new setup");
     await page.getByTestId("make").click();
     await expect(page.getByTestId("qr-name")).toHaveText("r7-09");
     await expect(page.getByTestId("next-code")).toBeFocused();
@@ -565,7 +626,7 @@ test.describe("QR code", () => {
 
 test.describe("without the demo", () => {
   test("goes on with an earlier list", async ({ page }) => {
-    await page.goto("de/install/");
+    await page.goto("de/install/?cable");
     const csv = (body: string) => ({ name: "inventory.csv", mimeType: "text/csv", buffer: Buffer.from(body) });
     await page.getByTestId("inventory").setInputFiles(csv("something else"));
     await expect(page.getByText("Das ist keine Liste dieser Seite.")).toBeVisible();
@@ -579,13 +640,13 @@ test.describe("without the demo", () => {
 
   test("explains a browser without USB", async ({ page }) => {
     await withoutUsb(page);
-    await page.goto("install/");
+    await page.goto("install/?cable");
     await expect(page.getByTestId("unsupported")).toContainText("Chrome or Edge");
     await expect(page.getByTestId("connect")).toBeDisabled();
   });
 
   test("says that the app is missing, and takes one from a developer", async ({ page }) => {
-    await page.goto("install/");
+    await page.goto("install/?cable");
     await expect(page.getByTestId("no-app")).toBeVisible();
     await expect(page.getByTestId("apk")).toHaveCount(0);
     await page.goto("install/?apk");
@@ -599,7 +660,7 @@ test.describe("without the demo", () => {
   test("offers the released channels", async ({ page }) => {
     const release = { version: "1.0.0", code: 1, file: "guppy-1.0.0.apk", size: 5, sha256: "0".repeat(64) };
     await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { stable: release, testing: { ...release, version: "1.1.0" } } }));
-    await page.goto("de/install/");
+    await page.goto("de/install/?cable");
     await expect(page.getByLabel("Version")).toHaveValue("stable");
     await expect(page.getByLabel("Version").locator("option")).toHaveText(["1.0.0 (stable)", "1.1.0 (testing)"]);
   });
@@ -607,7 +668,7 @@ test.describe("without the demo", () => {
   test("offers a preview as long as nothing is released", async ({ page }) => {
     const preview = { version: "0.1.0-preview.7", code: 1, file: "guppy-0.1.0-preview.7.apk", size: 5, sha256: "0".repeat(64) };
     await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { preview, signer: "ab".repeat(32) } }));
-    await page.goto("install/");
+    await page.goto("install/?cable");
     await expect(page.getByTestId("preview")).toHaveText("Preview, for tests only.");
     await expect(page.getByTestId("missing")).not.toContainText("the app");
   });
@@ -622,7 +683,7 @@ test.describe("without the demo", () => {
         value: { requestDevice: async () => answers.shift()!(), getDevices: async () => [], addEventListener: () => undefined },
       });
     });
-    await page.goto("install/");
+    await page.goto("install/?cable");
     await page.getByTestId("connect").click();
     await expect(page.getByTestId("connect")).toBeEnabled();
     await expect(page.getByTestId("connection-problem")).toHaveCount(0);
