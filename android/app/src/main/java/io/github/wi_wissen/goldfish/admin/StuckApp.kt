@@ -24,7 +24,7 @@ class StuckApp(private val now: () -> Long = SystemClock::elapsedRealtime) {
     fun onLedAway(): String? = app.takeIf { now() - at <= SOON_MS }.also { app = null }
 
     companion object {
-        /** So long an app may take to show what lies in its window. */
-        const val SOON_MS = 4_000L
+        /** So long an app may take to show what lies in its window, on a slow tablet too. Nobody has done much in it by then. */
+        const val SOON_MS = 10_000L
     }
 }
