@@ -226,9 +226,10 @@ class HomeActivity : ComponentActivity() {
             val shown = current
             if (chooses) {
                 val accounts by graph.accounts.list.collectAsStateWithLifecycle()
+                val opens by opening.collectAsStateWithLifecycle()
                 SchoolTheme {
                     SideEffect { darkSystemIcons(false) }
-                    ChooseAccountScreen(accounts.map { it.name }, graph.accounts::chooseShared, { enter(accounts[it]) }, ::openAdmin)
+                    ChooseAccountScreen(accounts.map { it.name }, graph.accounts::chooseShared, { enter(accounts[it]) }, ::openAdmin, accounts.indexOf(opens).takeIf { it >= 0 })
                 }
             } else if (shown !is Page.Start || covered || asks) {
                 SchoolTheme {
@@ -378,9 +379,18 @@ class HomeActivity : ComponentActivity() {
         startActivity(switch.open(this))
     }
 
+    private val opening = MutableStateFlow<Account?>(null)
+
     private fun enter(account: Account) {
-        lifecycleScope.launch {
-            if (!withContext(Dispatchers.IO) { graph.enter(account) }) Toast.makeText(this@HomeActivity, R.string.accounts_not_open, Toast.LENGTH_LONG).show()
+        if (!opening.compareAndSet(null, account)) return
+        // In the scope of the app: this page goes to the background in the middle of it.
+        graph.scope.launch {
+            val done = try {
+                graph.enter(account)
+            } finally {
+                opening.value = null
+            }
+            if (!done) withContext(Dispatchers.Main) { Toast.makeText(this@HomeActivity, R.string.accounts_not_open, Toast.LENGTH_LONG).show() }
         }
     }
 

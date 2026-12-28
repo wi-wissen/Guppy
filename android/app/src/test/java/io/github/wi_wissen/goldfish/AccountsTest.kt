@@ -1,8 +1,12 @@
 package io.github.wi_wissen.goldfish
 
+import android.Manifest
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Looper
 import android.os.UserManager
+import android.provider.Settings
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -13,6 +17,8 @@ import io.github.wi_wissen.goldfish.accounts.AccountControl
 import io.github.wi_wissen.goldfish.accounts.AccountProblem
 import io.github.wi_wissen.goldfish.accounts.Added
 import io.github.wi_wissen.goldfish.accounts.Handout
+import io.github.wi_wissen.goldfish.admin.AndroidDeviceControl
+import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
 import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import kotlinx.coroutines.runBlocking
@@ -168,6 +174,31 @@ class AccountsTest {
 
         graph.accounts.onFront(true)
         until("back") { rules.containsAll(listOf(UserManager.DISALLOW_SMS, UserManager.DISALLOW_AIRPLANE_MODE, UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA, UserManager.DISALLOW_USB_FILE_TRANSFER)) }
+    }
+
+    @Test
+    fun `the accessibility service is away while another account is in front`() {
+        val service = ComponentName(app, GuppyAccessibilityService::class.java)
+        val control = AndroidDeviceControl(app)
+        val settings = app.contentResolver
+        fun named() = Settings.Secure.getString(settings, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+        fun component() = app.packageManager.getComponentEnabledSetting(service)
+
+        shadowOf(app).grantPermissions(Manifest.permission.WRITE_SECURE_SETTINGS)
+        Settings.Secure.putString(settings, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, "org.example/.Reader")
+        control.enableAccessibility()
+        control.setAccessibilityPaused(true)
+        assertEquals("another service stays", "org.example/.Reader", named())
+        control.setAccessibilityPaused(false)
+        assertTrue(control.isAccessibilityEnabled() && "org.example/.Reader" in named())
+
+        // After a setup with a QR code only a person could switch it on again.
+        shadowOf(app).denyPermissions(Manifest.permission.WRITE_SECURE_SETTINGS)
+        control.setAccessibilityPaused(true)
+        assertTrue("the switch of the person stays", control.isAccessibilityEnabled())
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, component())
+        control.setAccessibilityPaused(false)
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, component())
     }
 
     @Test

@@ -244,9 +244,20 @@ check("the account goes on", current() == user and until(lambda: facts(user).get
 check("home still knows that somebody else is in front", facts(0).get("away") is True, facts(0))
 check("and nothing is lost", left(user) == [True, True])
 
-say("Away again")
+say("Without the right that a cable gives")
 ask(user, "account_leave")
 until(lambda: current() == 0, 20)
+check("the accessibility service is back", until(lambda: facts(0, "state").get("accessibility"), 30))
+shell(f"pm revoke --user 0 {APP} android.permission.WRITE_SECURE_SETTINGS")  # ends the app
+check("it runs as a person has switched it on", until(lambda: facts(0, "state").get("accessibility") and not facts(0, "state").get("secure_settings"), 60), facts(0, "state"))
+started = time.monotonic()
+check("the account opens", ask(0, "account_enter", f"--es name {NAME}") == "true" and until(is_locked, 30), why())
+print(f"note  {time.monotonic() - started:.0f} s")
+check("with its password", sign_in())
+ask(user, "account_leave")
+check("and the service comes back by itself", until(lambda: current() == 0 and facts(0, "state").get("accessibility"), 60), facts(0, "state"))
+
+say("Away again")
 check("an admin removes the account", ask(0, "account_remove", f"--es name {NAME}") == "true", why())
 check("with everything in it", until(lambda: list(users()) == [0] and shell(f"ls -d /data/user/{user} 2>/dev/null").strip() == "", 60), (users(), shell(f"ls -la /data/user/{user}")))
 ask(0, "reset")

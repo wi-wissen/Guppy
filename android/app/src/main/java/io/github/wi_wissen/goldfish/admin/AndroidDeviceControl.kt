@@ -333,6 +333,22 @@ class AndroidDeviceControl(private val context: Context) : DeviceControl {
     override fun isAccessibilityEnabled(): Boolean = SERVICE in enabledServices() &&
         Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
 
+    override fun setAccessibilityPaused(paused: Boolean) {
+        if (canSetAids) {
+            if (!paused) {
+                enableAccessibility()
+            } else if (isAccessibilityEnabled()) {
+                Settings.Secure.putString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, (enabledServices() - SERVICE).joinToString(":"))
+            }
+            return
+        }
+        // After a setup with a QR code a person has switched it on, and only a person could again. So Android's switch stays
+        // as it is and the service itself is taken away. Android notices that up to ten seconds later.
+        val state = if (paused) PackageManager.COMPONENT_ENABLED_STATE_DISABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+        val service = ComponentName(context, GuppyAccessibilityService::class.java)
+        if (context.packageManager.getComponentEnabledSetting(service) != state) context.packageManager.setComponentEnabledSetting(service, state, PackageManager.DONT_KILL_APP)
+    }
+
     override fun enableAccessibility(): Boolean {
         if (isAccessibilityEnabled()) return true // perhaps by hand, without the right to change it
         val services = enabledServices()
