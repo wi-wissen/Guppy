@@ -536,6 +536,7 @@ const docs: Docs = {
         { p: "The start screen shows which files are not on the drive yet. The tablet keeps trying by itself until the person signs out." },
         { h: "Without a drive" },
         { p: "LocalSend sends files to devices nearby, also to computers and phones. To receive, it has to be open." },
+        { p: "Others see the name of the tablet there, and after signing in that of the person too: “mia.muster (r204-07)”. For that, remote control has to be switched on at the tablet; otherwise LocalSend shows a random name." },
       ],
     },
     classroom: {
