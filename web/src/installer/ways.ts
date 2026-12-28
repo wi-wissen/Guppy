@@ -29,6 +29,7 @@ export const WAY_TEXTS: Record<"de" | "en", WayTexts> = {
     more: "Mit USB-Kabel zusätzlich",
     moreList: [
       ["Fernsteuerung durch die Lehrkraft", "oder am Tablet einschalten"], ["Benachrichtigungen der Apps", "oder am Tablet einschalten"],
+      ["LocalSend mit dem Namen des Tablets", "kommt mit der Fernsteuerung"],
       ["Dunkles Design"], ["Bildschirm vergrößern"], ["Aufräumen auch bei Tastaturen und Nachtlicht"], ["Hintergrundbild der Schule", "oder vom Schulserver"],
     ],
     later: "Alles außer dem Hintergrundbild ergänzt das Kabel auch später, ohne neu einzurichten.",
@@ -44,6 +45,7 @@ export const WAY_TEXTS: Record<"de" | "en", WayTexts> = {
     more: "In addition with a USB cable",
     moreList: [
       ["Remote control by the teacher", "or switch it on at the tablet"], ["Notifications of the apps", "or switch them on at the tablet"],
+      ["LocalSend with the name of the tablet", "comes with remote control"],
       ["Dark design"], ["Enlarging the screen"], ["Tidying up keyboards and night light too"], ["Wallpaper of the school", "or from the school server"],
     ],
     later: "The cable adds all but the wallpaper later too, without a new setup.",

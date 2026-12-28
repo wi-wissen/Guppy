@@ -2,14 +2,16 @@
  * What the documentation is made of. The texts of a page are plain data in de.ts and en.ts, so that both languages have the same
  * pages in the same order, and vite.config.ts can make an address for each.
  */
+import type { IconName } from "../assets/icons";
 import type { ConfigFileName } from "../config/checks";
 import type { Topic } from "../config/topics";
 
 /** The groups of the navigation, and their pages in the order of reading. */
 export const GROUPS = {
   setup: ["cable", "qr", "many", "network"],
-  config: ["config", "basics", "apps", "school-apps", "bookmarks", "start-screen", "drives", "school-key", "server-key"],
-  everyday: ["reset", "device-setup", "users", "certain-apps", "files"],
+  /** One page for each file, in the order in which a school needs them. */
+  config: ["config", "device", "wifi", "admin", "apps", "bookmarks", "start-screen", "drives", "school-key", "server-key"],
+  everyday: ["files", "reset", "bar", "pupils", "certain-apps", "users", "device-setup"],
   more: ["classroom", "server"],
 } as const;
 export type Group = keyof typeof GROUPS;
@@ -18,8 +20,8 @@ export const SLUGS = Object.values(GROUPS).flat() as Slug[];
 
 /** The screenshots of docs/screenshots a page can show. */
 export const PICTURES = [
-  "app/start", "app/reset-dialog", "app/admin-device", "app/admin-wifi", "app/admin-apps", "app/admin-kiosk", "app/admin-users", "app/accounts-choose",
-  "app/admin-app-by-hand", "app/admin-protection", "app/admin-server-compare", "app/files-sign-in", "app/files-drives", "app/web-app-note", "app/lock",
+  "app/start", "app/start-quick-settings", "app/look-start-all-apps", "app/reset-dialog", "app/admin-device", "app/admin-wifi", "app/admin-apps", "app/admin-kiosk", "app/admin-users", "app/accounts-choose",
+  "app/admin-app-by-hand", "app/admin-protection", "app/admin-server-compare", "app/files-sign-in", "app/files-drives", "app/lock",
   "app/teacher-overview", "app/teacher-view-control", "app/classroom-shown", "app/look-home-folder",
   "web/guide-qr", "web/guide-many",
 ] as const;
@@ -37,6 +39,8 @@ export type Block =
   | { note: string }
   | { picture: PictureName; alt: string }
   | { table: string[][] }
+  /** Things of the same kind side by side: what it is, and how to do it in a few steps. */
+  | { cards: { icon: IconName; title: string; text: string; steps: string[] }[] }
   /** The two ways to set up a tablet, with the list of what each can do. */
   | { ways: true }
   /** A button to a page of the site. */
@@ -48,6 +52,8 @@ export type Block =
 
 export interface Page {
   title: string;
+  /** The file these settings stand in. It is shown beside the title. */
+  file?: ConfigFileName;
   /** One sentence under the title, also for search engines. */
   lead: string;
   blocks: Block[];

@@ -2385,8 +2385,8 @@
         {
           "line": 9,
           "code": "value",
-          "en": "\"recorder\" is not in the standard list (there are: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend, animation, painting, video-studio).",
-          "de": "\"recorder\" steht nicht in der Standardliste (es gibt: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend, animation, painting, video-studio)."
+          "en": "\"recorder\" is not in the standard list (there are: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, youtube, localsend, animation, painting, video-studio).",
+          "de": "\"recorder\" steht nicht in der Standardliste (es gibt: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, youtube, localsend, animation, painting, video-studio)."
         },
         {
           "line": 11,
@@ -2432,8 +2432,8 @@
         {
           "line": 3,
           "code": "value",
-          "en": "\"music-studio\" is not in the standard list (there are: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend, animation, painting, video-studio).",
-          "de": "\"music-studio\" steht nicht in der Standardliste (es gibt: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, localsend, animation, painting, video-studio)."
+          "en": "\"music-studio\" is not in the standard list (there are: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, youtube, localsend, animation, painting, video-studio).",
+          "de": "\"music-studio\" steht nicht in der Standardliste (es gibt: browser, documents, notes, camera, gallery, calculator, clock, calendar, music, youtube, localsend, animation, painting, video-studio)."
         },
         {
           "line": 5,

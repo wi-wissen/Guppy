@@ -12,7 +12,7 @@ export interface Sizes {
 }
 
 const files = import.meta.glob<Sizes>(
-  "../../../docs/screenshots/app/{start,start-quick-settings,start-watched,arrange,files-drives,files-sign-in,accounts-choose,look-start-photo,teacher-overview,lock,classroom-shown-window,teacher-view-control,app-brave,app-fossify,app-localsend,app-honeydew,app-tooncraft}{,-dark}.webp",
+  "../../../docs/screenshots/app/{start,start-quick-settings,start-watched,arrange,files-drives,files-sign-in,accounts-choose,look-start-photo,teacher-overview,lock,classroom-shown-window,teacher-view-control,app-brave,app-fossify,app-localsend,app-tooncraft,app-procraft}{,-dark}.webp",
   { eager: true, query: "?w=480;800;1280&format=webp&as=picture", import: "default" },
 );
 const file = (name: string): Sizes | undefined => files[`../../../docs/screenshots/app/${name}.webp`];

@@ -69,7 +69,8 @@ such as in Firefox, cannot be seen by Guppy: schools with a proxy should block t
 Android's bar is closed, so Guppy shows them, only those of the apps with `"notifications": true` in `android.json`: as a card at
 the top with a short sound, and in the list. That needs the access to notifications; without it nobody sees any, and the list
 says so. The rule is the same on teachers' tablets. LocalSend receives only while it is
-open, and says nothing about a waiting request ([why](docs/LOCALSEND.md)).
+open, and says nothing about a waiting request. With the accessibility service on it carries the name of the tablet
+([why](docs/LOCALSEND.md)).
 
 ## Building
 
@@ -93,5 +94,3 @@ Material Symbols (Apache 2.0). The app computes its colours with
 [CREDITS.md](android/app/src/main/assets/wallpapers/CREDITS.md). Drawings of app icons come from
 [Lawnicons](https://github.com/LawnchairLauncher/lawnicons), and the way icons are made alike follows Android's Launcher3
 (both [Apache 2.0](LICENSES/Apache-2.0.txt)).
-The picture of Honeydew (`docs/screenshots/app/app-honeydew.webp`) is cut from one of the
-[Honeydew](https://github.com/daijro/honeydew) project, © The Honeydew contributors, GPL-3.0-or-later.

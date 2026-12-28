@@ -214,7 +214,7 @@ screen.
 
 ### The standard list
 
-Every tablet gets the same thirteen apps, whatever its maker, also without `android.json` or with one that names no apps.
+Every tablet gets the same fourteen apps, whatever its maker, also without `android.json` or with one that names no apps.
 Guppy knows their addresses, signers and settings itself (`apps/StandardApps.kt` in the app).
 
 | `remove` | App | Application ID |
@@ -228,6 +228,7 @@ Guppy knows their addresses, signers and settings itself (`apps/StandardApps.kt`
 | `clock` | Fossify Clock | `org.fossify.clock` |
 | `calendar` | Fossify Calendar | `org.fossify.calendar` |
 | `music` | Fossify Music Player | `org.fossify.musicplayer` |
+| `youtube` | LibreTube (videos of YouTube, without an account); it pauses while the web filter of the classroom is on | `com.github.libretube` |
 | `localsend` | LocalSend | `org.localsend.localsend_app` |
 | `animation` | ToonCraft (drawn animation), the newest release at GitHub | `io.github.artcraftandroid.tooncraft` |
 | `painting` | ProCraft (painting), the newest release at GitHub, 330 MB, so it comes after the others | `io.github.artcraftandroid.procraft` |
