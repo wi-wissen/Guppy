@@ -164,6 +164,10 @@ def take(name):
     print(f"note  {name}: {said()}", flush=True)
 
 
+def german(package):
+    shell(f"cmd locale set-app-locales {package} --user 0 --locales de-DE")
+
+
 def start(package):
     shell(f"am force-stop {package}; monkey -p {package} -c android.intent.category.LAUNCHER 1")
     check(f"{package} opens", until(lambda: on_top(package), 40), shell("dumpsys activity activities | grep -m1 ResumedActivity"))
@@ -172,6 +176,7 @@ def start(package):
 
 def brave(name):
     shell(f"pm clear {BRAVE}")  # one tab only
+    german(BRAVE)
     before = len(Web.asked)
     shell(f"am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -p {BRAVE} -d 'http://{SITE}/'")
     for _ in range(6):  # it greets everybody whose data are empty
@@ -191,11 +196,6 @@ def brave(name):
 
 def fossify(name):
     start(GALLERY)
-    asks = find("Nur Medien")  # it wants all files once; for its pictures it needs no more than it has
-    if asks:
-        shell(f"input tap {asks.x} {asks.y}")
-        time.sleep(3)
-        print("note  after the question:", shell("dumpsys activity activities | grep -m1 ResumedActivity").strip(), said(), flush=True)
     album = until(lambda: find(ALBUM), 20) and find(ALBUM)
     if check("the album is there", album, said()):
         shell(f"input tap {album.x} {album.y}")
@@ -228,7 +228,7 @@ for number, picture in enumerate(Web.pictures):
 shell("content call --uri content://media --method scan_volume --arg external_primary")
 shell(f"settings put global http_proxy 10.0.2.2:{web.server_port}")
 for package in wanted:
-    shell(f"cmd locale set-app-locales {package} --user 0 --locales de-DE")
+    german(package)
 for ending, night in (("", "no"), ("-dark", "yes")):
     shell(f"cmd uimode night {night}")
     time.sleep(3)
