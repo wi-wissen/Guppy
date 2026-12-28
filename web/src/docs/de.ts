@@ -16,7 +16,7 @@ const docs: Docs = {
       title: "Ein Tablet einrichten",
       lead: "Ein Computer mit Chrome oder Edge, ein USB-Kabel und ein paar Minuten.",
       blocks: [
-        { note: "Guppy ist eine Vorschau, nur für Tests. Bisher lief alles auf simulierten Tablets, noch nicht auf echten." },
+        { note: "Guppy ist ein Proof of Concept, nur für Tests. Bisher lief alles in Emulatoren, noch nie auf einem echten Tablet." },
         { h: "Vorher" },
         { list: [
           "Ein Tablet mit Android 11 oder neuer. Alles darauf wird gelöscht.",

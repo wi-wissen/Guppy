@@ -67,6 +67,7 @@ const en = {
     docs: "Documentation",
     docsShort: "Help",
     demo: "Try the demo",
+    concept: "works in emulators with Android 11 and 16, never tried on a real tablet, and has no signing key of its own yet. Not for productive use.",
     source: "Source code on GitHub",
     license: "Free software under the GPL 3.0 or later",
     privacy: "This site loads nothing from other servers and counts no visitors.",
@@ -75,7 +76,6 @@ const en = {
   home: {
     title: ["The tablet", "that ", "forgets", "."] as [string, string, string, string],
     lead: "Guppy turns Android tablets into shared devices of a school. After every restart the tablet is tidy again.",
-    preview: "Preview: tested on simulated tablets only, not yet on real ones.",
     highlights: [
       ["restart_alt", "Always tidy", "A restart removes downloads, photos, browser history and app data."],
       ["dns", "Works alone", "Rules, apps and Wi-Fi are on the tablet. It needs no server and no account."],
@@ -100,8 +100,6 @@ const en = {
     guideAll: "All guides",
     familyTitle: "Belongs to Goldfish OS",
     familyText: "Goldfish OS does the same for the computers of a school. Both use the same configuration files and the same school key. Guppy is being built so that laptops and tablets work together in one classroom.",
-    untriedTitle: "Built, not yet tried on a real tablet",
-    untried: ["Classroom: see, control and lock tablets", "Show the teacher's screen", "My files: network drives and school cloud", "School server: sign-in and settings", "Set-up with a QR code"],
     needsTitle: "What you need",
     needs: ["Tablets with Android 11 or later", "A computer with Chrome or Edge, or an Android device with Chrome", "A USB cable that carries data"],
   },
