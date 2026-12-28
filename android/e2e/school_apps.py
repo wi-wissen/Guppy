@@ -308,12 +308,12 @@ def tests():
 
     print("\n== The newest release at GitHub", flush=True)
     names = [it for it in json.loads((HERE.parents[1] / "shared/config-fixtures/valid/android-remove.json").read_text())["remove"] if it != "animation"]
+    web.agents.clear()      # from here on: the tablet may look by itself as soon as it has the new list
     page("put", text=json.dumps({"version": 1, "remove": names}))
     hook("E2eServerReceiver", "run")
     if not web.reconnected():
         return
     time.sleep(REST)        # the cache looks at its lists once a minute
-    web.agents.clear()
     web.search()
     # The real signer is on the list, and this file is not by them. So the tablet asks the publisher once more, past the cache.
     web.results({STUDIO: ("WRONG_SIGNER", None, "a file by somebody else is not installed")}, 240)
