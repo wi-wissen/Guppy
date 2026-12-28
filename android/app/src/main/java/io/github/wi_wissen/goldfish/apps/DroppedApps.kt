@@ -7,7 +7,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
 /**
- * Removes apps that this app once installed and that neither `android.json` nor the standard list names any more. Runs
+ * Removes apps that this app once installed and that neither `android.json`, the standard list nor an admin wants any more. Runs
  * only with a reset or right after a restart, never while somebody works. What came with the tablet stays, and so does
  * everything while `android.json` is damaged.
  */
@@ -18,10 +18,12 @@ class DroppedApps(
     /** The apps of the kiosk in force, also of one from the classroom. */
     private val kiosk: () -> Set<String>,
     private val ownPackage: String,
+    /** What an admin has installed on this tablet by hand. */
+    private val byHand: () -> Set<String> = { emptySet() },
 ) {
     suspend fun remove() {
         val android = config() ?: return
-        val kept = android.apps.map { it.packageName }.toSet() + android.kiosk.packages + kiosk() + ownPackage
+        val kept = android.apps.map { it.packageName }.toSet() + android.kiosk.packages + kiosk() + byHand() + ownPackage
         withTimeoutOrNull(LIMIT_MS) {
             for (name in packages.installedByUs() - kept) {
                 try {

@@ -38,9 +38,12 @@ import io.github.wi_wissen.goldfish.admin.SettingsWatch
 import io.github.wi_wissen.goldfish.admin.StandardAppRules
 import io.github.wi_wissen.goldfish.admin.SystemPages
 import io.github.wi_wissen.goldfish.apps.AndroidPackages
+import io.github.wi_wissen.goldfish.apps.AppArchive
 import io.github.wi_wissen.goldfish.apps.AppCatalog
 import io.github.wi_wissen.goldfish.apps.AppUpdater
+import io.github.wi_wissen.goldfish.apps.DeviceTraits
 import io.github.wi_wissen.goldfish.apps.DroppedApps
+import io.github.wi_wissen.goldfish.apps.HandInstall
 import io.github.wi_wissen.goldfish.apps.HttpDownloads
 import io.github.wi_wissen.goldfish.apps.NetworkWait
 import io.github.wi_wissen.goldfish.apps.NightlyLook
@@ -91,11 +94,11 @@ import io.github.wi_wissen.goldfish.server.ServerController
 import io.github.wi_wissen.goldfish.setup.FinishReceiver
 import io.github.wi_wissen.goldfish.setup.GuidedSwitch
 import io.github.wi_wissen.goldfish.setup.GuidedSwitches
-import io.github.wi_wissen.goldfish.setup.Station
 import io.github.wi_wissen.goldfish.setup.SetupFinisher
 import io.github.wi_wissen.goldfish.setup.SetupProvider
 import io.github.wi_wissen.goldfish.setup.SetupRights
 import io.github.wi_wissen.goldfish.setup.SetupStore
+import io.github.wi_wissen.goldfish.setup.Station
 import io.github.wi_wissen.goldfish.setup.qr.QrSetupFlow
 import io.github.wi_wissen.goldfish.store.AdminAuth
 import io.github.wi_wissen.goldfish.store.AesGcmBox
@@ -107,6 +110,9 @@ import io.github.wi_wissen.goldfish.webapp.SiteIcons
 import io.github.wi_wissen.goldfish.webapp.StartPage
 import io.github.wi_wissen.goldfish.webapp.StartPages
 import io.github.wi_wissen.goldfish.webapp.WebAppWindows
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -130,9 +136,6 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.random.Random
 
 /** Builds the parts of the app once per process and connects them. */
 class AppGraph(
@@ -435,6 +438,28 @@ class AppGraph(
         config = { config.settings()?.android },
         kiosk = { kiosk.screen.value.kiosk.orEmpty() },
         ownPackage = context.packageName,
+        byHand = { state.handInstalled },
+    )
+    private val archive = AppArchive(
+        context.resources.configuration.let { now ->
+            val own = (0 until now.locales.size()).map { now.locales[it].language }
+            DeviceTraits(Build.VERSION.SDK_INT, Build.SUPPORTED_ABIS.toList(), now.densityDpi, own.toSet() + "de" + "en")
+        },
+    )
+    val handInstall = HandInstall(
+        packages, archive,
+        folder = File(context.cacheDir, "by-hand"),
+        ownPackage = context.packageName,
+        listed = { config.settings()?.android?.apps.orEmpty() },
+        label = { apk ->
+            context.packageManager.getPackageArchiveInfo(apk.path, 0)?.applicationInfo?.let {
+                it.sourceDir = apk.path
+                it.publicSourceDir = apk.path
+                it.loadLabel(context.packageManager).toString()
+            }
+        },
+        remember = { state.handInstalled += it },
+        onInstalled = ::afterInstallation,
     )
     private val downloads = SchoolDownloads(HttpDownloads(), look = { server.appSources() })
     val updater = AppUpdater(
@@ -449,6 +474,7 @@ class AppGraph(
         channel = { server.channel },
         onInstalled = ::afterInstallation,
         school = downloads,
+        archive = archive,
     )
     val nightlyLook = NightlyLook(context, state)
 

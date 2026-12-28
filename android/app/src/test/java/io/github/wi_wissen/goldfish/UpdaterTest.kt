@@ -71,7 +71,7 @@ class UpdaterTest {
             val parts = apk.readText().split(' ')
             return if (parts.size >= 3) PackageFacts(parts[0], parts[1].toLong(), parts[1], setOf(parts[2]), parts.drop(3).toSet()) else null
         }
-        override suspend fun install(apk: File, facts: PackageFacts) {
+        override suspend fun install(apk: File, facts: PackageFacts, parts: List<File>) {
             if (refuse) throw InstallException(1)
             installs += "${facts.packageName} ${facts.versionCode}"
             present[facts.packageName] = facts
