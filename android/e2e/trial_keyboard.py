@@ -40,7 +40,14 @@ def field(tag, *extras):
     if node:
         finger(node["x"], node["y"])
     time.sleep(4)
-    drawn = "mInputShown=true" in shell("dumpsys input_method")
+    raw = subprocess.run(["adb", "exec-out", "screencap"], stdout=subprocess.PIPE, timeout=60).stdout
+    wide, high = int.from_bytes(raw[:4], "little"), int.from_bytes(raw[4:8], "little")
+    dots = raw[len(raw) - wide * high * 4:]
+    # What Android claims is not enough: a keyboard without keys counts as shown too. Keys change the colour many times.
+    lines = [[dots[(y * wide + x) * 4:(y * wide + x) * 4 + 3] for x in range(0, wide, 4)] for y in range(high * 7 // 10, high * 9 // 10, 20)]
+    edges = max(sum(a != b for a, b in zip(line, line[1:])) for line in lines)
+    drawn = edges > 30
+    say(f"claimed {'mInputShown=true' in shell('dumpsys input_method')}, edges {edges}")
     keys = [n["desc"] or n["text"] for n in nodes() if n["package"] != APP and (n["desc"] or n["text"])]
     result(f"{tag}: a keyboard is there", drawn, " ".join(keys)[:380])
     picture(tag.replace(" ", "-")[:50])
@@ -58,6 +65,8 @@ def _():
     for line in shell("ime list -a -s").split():
         ids[line.split("/")[0]] = line
     say(str(ids))
+    say("a keyboard is plugged into the emulator, as Android sees it: " + shell("settings get secure show_ime_with_hard_keyboard").strip())
+    shell("settings put secure show_ime_with_hard_keyboard 1")
     state("at first")
     field("gboard", *start())
     say("icons on the start screen: " + shell("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER helium314.keyboard | tail -3"))
