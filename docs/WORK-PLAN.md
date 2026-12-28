@@ -32,12 +32,12 @@ Decided by the maintainer on 2026-12-28. After this nothing new is started.
 | What | Who |
 |---|---|
 | Guppy's own bar: whole on the start screen; in other apps a small button under Android's bar, with the accessibility service the marks in the bar and our view when it is pulled down | D, done (#181) |
-| Standard list: ToonCraft, ProCraft, CapCraft and LibreTube come by themselves, Honeydew only on request (`extra`) | A and C, #192, #194 |
+| Standard list: ToonCraft, ProCraft, CapCraft and LibreTube come by themselves, Honeydew only on request (`extra`) | A and C, done (#192, #194) |
 | XAPK and the F-Droid search on the school server, the new entries, inside goldfish-os#16 (stays a draft) | E, done |
-| Home page with screenshots, set-up beginning with two ways, documentation with one page per topic, "Proof of Concept" | B, #172, #185, #188 |
+| Home page with screenshots, set-up beginning with two ways, documentation with one page per topic, "Proof of Concept" | B, done (#172, #185, #188) |
 | White blossoms as the wallpaper every tablet begins with, no date in the bar | coordinator, done (#191) |
-| The projector page led away from after a crash of Guppy | D, #193 |
-| LocalSend carries the tablet's name, and the person's after signing in, as on Goldfish OS | D |
+| The projector page led away from after a crash of Guppy | D, done (#193) |
+| LocalSend carries the tablet's name, and the person's after signing in, as on Goldfish OS | D, done (#197) |
 | Everything together: one full run, website, then closed | coordinator |
 
 Waits for the maintainer: goldfish-os#16, a day with a real tablet ([DEVICE-TEST.md](DEVICE-TEST.md)), the signing key and Google's registration,
