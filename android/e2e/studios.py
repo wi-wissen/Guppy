@@ -7,7 +7,7 @@ from tablet import check, hook, end, nodes, on_top, reset_done, said, set_up, sh
 
 APPS = {"procraft": "io.github.artcraftandroid.procraft", "capcraft": "io.github.artcraftandroid.capcraft"}
 set_up({"device.json": {"room": "Bio", "number": "07"}, "admin.json": {"password": "e2e-password"},
-        "android.json": {"remove": standard_without("painting" if os.environ["TURN"] == "1" else "painting")}}, os.environ["GUPPY_APK"], standard=True)
+        "android.json": {"remove": standard_without("painting", "video-studio")}}, os.environ["GUPPY_APK"], standard=True)
 until(reset_done, 180)
 before = state().get("reset_time")
 check("it is there", until(lambda: APPS["procraft" if os.environ["TURN"] == "1" else "capcraft"] in shell("pm list packages --user 0"), 1500), shell("logcat -d -s Guppy:* | tail -20"))
@@ -33,25 +33,39 @@ def touch(x, y, wait=2):
 
 
 package = APPS["procraft"]
+until(lambda: APPS["capcraft"] in shell("pm list packages --user 0"), 600)
+for it in APPS.values():
+    print("VERSION", it, shell(f"dumpsys package {it} | grep -m3 'versionName\\|versionCode\\|primaryCpuAbi'").split(), flush=True)
 shell(f"cmd locale set-app-locales {package} --user 0 --locales de-DE; monkey -p {package} -c android.intent.category.LAUNCHER 1")
 time.sleep(15)
 touch(2476, 65, 5)
 touch(2050, 320, 15)
-show("q1-canvas")
-shell("input swipe 900 800 1600 700 600")
+COLOUR = (2434, 43)
+shell("input swipe 50 577 50 420 800")
+time.sleep(2)
+import math
+loop = [(round(1280 + 400 * math.cos(at / 20 * math.tau)), round(800 + 240 * math.sin(at / 20 * math.tau))) for at in range(21)]
+shell("; ".join(f"input swipe {a[0]} {a[1]} {b[0]} {b[1]} 250" for a, b in zip(loop, loop[1:])))
+show("r1-loop")
+touch(*COLOUR, 3)
+show("r2-colour")
+for tab in ("Klassisch", "Classic", "Harmonie", "Wert", "Werte", "Value", "Paletten", "Palettes"):
+    it = place(tab)
+    if it:
+        touch(it.x, it.y, 3)
+        show(f"r3-{tab.lower()}")
+touch(*COLOUR, 3)
+show("r4-closed")
+shell(f"input swipe {COLOUR[0]} {COLOUR[1]} 1280 800 1500")
+time.sleep(4)
+show("r5-drop-swipe")
+shell("input tap 50 1250")
 time.sleep(3)
-show("q2-line")
-icons = sorted({(it.x, it.y) for it in nodes() if it.clickable and it.top < 150 and it.right - it.left < 400})
-print("ICONS", icons, flush=True)
-# Without names: where the app it resembles has its five tools, from the right.
-places = icons or [(x, 50) for x in (2500, 2400, 2300, 2200, 2100, 60, 160, 260, 360, 460)]
-for at, (x, y) in enumerate(places[-12:]):
-    touch(x, y, 3)
-    show(f"q3-{at:02}-{x}")
-    if not icons:
-        touch(x, y, 2)
-    else:
-        shell("input tap 1280 1500")
-        time.sleep(2)
-show("q4-end")
+shell(f"input draganddrop {COLOUR[0]} {COLOUR[1]} 1280 800 2000")
+time.sleep(4)
+show("r6-drop-hold")
+touch(1876, 44, 3)
+show("r7-brushes")
+touch(1876, 44, 3)
+show("r8-brushes-again")
 end()
