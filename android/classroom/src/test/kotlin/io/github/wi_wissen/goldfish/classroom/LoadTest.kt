@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.wi_wissen.goldfish.classroom
 
+import io.github.wi_wissen.goldfish.server.Connections
 import io.github.wi_wissen.goldfish.server.DeviceIdentity
 import io.github.wi_wissen.goldfish.server.FoundServer
 import io.github.wi_wissen.goldfish.server.Inventory
@@ -14,12 +15,15 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.Timeout
+import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.Base64
 import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
 
 /** A school with 800 tablets, simulated on one computer. Only with GUPPY_LOAD=1; prints what it measured. */
 class LoadTest {
@@ -31,7 +35,7 @@ class LoadTest {
 
     /** Answers for many devices from one socket, as many Announcers would. */
     private class Crowd(private val names: List<String>, private val port: Int) : Mdns("crowd", loopback = true) {
-        private val known = HashMap<java.net.InetAddress, HashSet<String>>()
+        private val known = HashMap<InetAddress, HashSet<String>>()
 
         override fun restarted() = Unit
         override fun received(message: DnsMessage, from: InetSocketAddress) {
@@ -57,6 +61,19 @@ class LoadTest {
                 DnsMessage.Record(instance, DnsMessage.TXT, DnsMessage.Text(mapOf("room" to name.substringBefore('-'), "seat" to name.substringAfter('-'), "boot" to "1")), 4500, true),
             ) + addresses.map { DnsMessage.Record(host, DnsMessage.A, DnsMessage.Address(it), 120, true) })
         }
+    }
+
+    /** Every tablet calls from an address of its own, as in a school: the server limits the connections per address. */
+    private class OwnAddress(number: Int) : SocketFactory() {
+        private val address = InetAddress.getByName("127.1.${number / 250}.${number % 250 + 1}")
+
+        override fun createSocket(): Socket = Socket().apply { bind(InetSocketAddress(address, 0)) }
+        override fun createSocket(host: String, port: Int) = connected(InetAddress.getByName(host), port)
+        override fun createSocket(host: String, port: Int, from: InetAddress, fromPort: Int) = connected(InetAddress.getByName(host), port)
+        override fun createSocket(host: InetAddress, port: Int) = connected(host, port)
+        override fun createSocket(host: InetAddress, port: Int, from: InetAddress, fromPort: Int) = connected(host, port)
+
+        private fun connected(host: InetAddress, port: Int) = createSocket().apply { connect(InetSocketAddress(host, port)) }
     }
 
     private fun usedMegabytes(): Long {
@@ -135,7 +152,7 @@ class LoadTest {
             val done = pool.invokeAll((1..800).map { number ->
                 Callable {
                     val name = "r%d-%02d".format(number / 32, number % 32)
-                    val sync = ServerSync(DeviceIdentity("tablet$number", name)) { listOf(FoundServer("r12-01", listOf(server.address), setOf("server"))) }
+                    val sync = ServerSync(DeviceIdentity("tablet$number", name), Connections(OwnAddress(number))) { listOf(FoundServer("r12-01", listOf(server.address), setOf("server"))) }
                     val inventory = Inventory(name.substringBefore('-'), name.substringAfter('-'))
                     val first = timed("pair, report, settings") { sync.run(ServerState.EMPTY, server.config, inventory) }
                     val state = first.state.applied(checkNotNull(first.settings))
