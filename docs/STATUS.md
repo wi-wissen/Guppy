@@ -224,3 +224,6 @@ Known problems:
 - 2026-12-28: LocalSend is named by the accessibility service ([LOCALSEND.md](LOCALSEND.md)). In the emulator its cover stands about 10 s.
 - 2026-12-28: the proof of concept is closed. Last full run 52392215084 on main: 49 of 50 jobs green. The red one, "bar" on Android 16, looked for the
   marks 1.2 s after a tap; it waits now, and was green five times each on Android 11 and 16 (#200).
+- 2026-12-31, open: Android 11 can show Android Auto instead of the start screen after a touch of "Home", once the design was switched between light and
+  dark. Guppy begins and ends Android's car mode for that (`AndroidDeviceControl.setNight`). It seems that Android's home key sometimes keeps the car mode it saw
+  in between; the log shows Android itself starting the car's home page. Seen in "two networks" on API 30: run 53050585642 and, the same page, a night run on main (52657707443).
