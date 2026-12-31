@@ -660,8 +660,8 @@
         {
           "line": 8,
           "code": "unknown_key",
-          "en": "unknown key \"colour\" (allowed: version, room, number, role, login, cache, server, updates).",
-          "de": "unbekannter Schlüssel \"colour\" (erlaubt: version, room, number, role, login, cache, server, updates)."
+          "en": "unknown key \"colour\" (allowed: version, room, number, role, login, daily_restart, keep_files, cache, server, updates).",
+          "de": "unbekannter Schlüssel \"colour\" (erlaubt: version, room, number, role, login, daily_restart, keep_files, cache, server, updates)."
         },
         {
           "line": 5,
@@ -852,8 +852,8 @@
         {
           "line": 4,
           "code": "unknown_key",
-          "en": "unknown key \"password_hash\" (allowed: version, password).",
-          "de": "unbekannter Schlüssel \"password_hash\" (erlaubt: version, password)."
+          "en": "unknown key \"password_hash\" (allowed: version, password, root_password).",
+          "de": "unbekannter Schlüssel \"password_hash\" (erlaubt: version, password, root_password)."
         }
       ],
       "goldfish": "same"
@@ -871,6 +871,12 @@
         },
         {
           "line": 4,
+          "code": "value",
+          "en": "\"root_hash\" is not a password hash.",
+          "de": "\"root_hash\" ist kein Passwort-Hash."
+        },
+        {
+          "line": 5,
           "code": "value",
           "en": "\"boot_hash\" is not a boot menu password hash.",
           "de": "\"boot_hash\" ist kein Hash eines Startmenü-Passworts."
@@ -2455,6 +2461,312 @@
         }
       ],
       "goldfish": "none"
+    },
+    {
+      "file": "valid/admin-main-only.json",
+      "as": "admin.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/admin-short.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "value",
+          "en": "\"password\" needs at least 12 characters.",
+          "de": "\"password\" braucht mindestens 12 Zeichen."
+        },
+        {
+          "line": 4,
+          "code": "value",
+          "en": "\"root_password\" needs at least 12 characters.",
+          "de": "\"root_password\" braucht mindestens 12 Zeichen."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/admin-same.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 4,
+          "code": "duplicate",
+          "en": "\"root_password\" is the same as \"password\".",
+          "de": "\"root_password\" ist dasselbe wie \"password\"."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/admin-main-example.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "example",
+          "en": "\"password\" is still the example value \"change-me\".",
+          "de": "\"password\" ist noch der Beispielwert \"change-me\"."
+        },
+        {
+          "line": 4,
+          "code": "example",
+          "en": "\"root_password\" is still the example value \"change-me\".",
+          "de": "\"root_password\" ist noch der Beispielwert \"change-me\"."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/admin-main-type.json",
+      "as": "admin.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 4,
+          "code": "type",
+          "en": "\"root_password\" must be a text in quotation marks.",
+          "de": "\"root_password\" muss ein Text in Anführungszeichen sein."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/classroom-public.json",
+      "as": "classroom.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/classroom-shared-test-only-key.json",
+      "as": "classroom.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/classroom-stored-test-only-key.json",
+      "as": "classroom.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-shared-other-key-test-only-key.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "key_format",
+          "en": "the parts belong to different keys.",
+          "de": "die Teile gehören zu verschiedenen Schlüsseln."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-shared-not-locked-test-only-key.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 4,
+          "code": "key_format",
+          "en": "\"locked_key\": the key is not encrypted.",
+          "de": "\"locked_key\": der Schlüssel ist nicht verschlüsselt."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-shared-damaged-test-only-key.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 4,
+          "code": "key_format",
+          "en": "\"locked_key\": the encrypted key is damaged.",
+          "de": "\"locked_key\": der verschlüsselte Schlüssel ist beschädigt."
+        },
+        {
+          "line": 5,
+          "code": "key_format",
+          "en": "\"private_key\": the key must start with -----BEGIN OPENSSH PRIVATE KEY----- and end with -----END OPENSSH PRIVATE KEY-----.",
+          "de": "\"private_key\": der Schlüssel muss mit -----BEGIN OPENSSH PRIVATE KEY----- beginnen und mit -----END OPENSSH PRIVATE KEY----- enden."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-shared-values.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 5,
+          "code": "unknown_key",
+          "en": "unknown key \"more\" (allowed: version, school_public_key, locked_key, private_key).",
+          "de": "unbekannter Schlüssel \"more\" (erlaubt: version, school_public_key, locked_key, private_key)."
+        },
+        {
+          "line": 3,
+          "code": "key_format",
+          "en": "\"school_public_key\": this is not a public Ed25519 key.",
+          "de": "\"school_public_key\": das ist kein öffentlicher Ed25519-Schlüssel."
+        },
+        {
+          "line": 4,
+          "code": "key_format",
+          "en": "\"locked_key\": the encrypted key is damaged.",
+          "de": "\"locked_key\": der verschlüsselte Schlüssel ist beschädigt."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-shared-types.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "type",
+          "en": "\"school_public_key\" must be a text in quotation marks.",
+          "de": "\"school_public_key\" muss ein Text in Anführungszeichen sein."
+        },
+        {
+          "line": 4,
+          "code": "empty",
+          "en": "\"locked_key\" is empty.",
+          "de": "\"locked_key\" ist leer."
+        },
+        {
+          "line": 5,
+          "code": "type",
+          "en": "\"private_key\" must be a text in quotation marks.",
+          "de": "\"private_key\" muss ein Text in Anführungszeichen sein."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/classroom-locked-alone-test-only-key.json",
+      "as": "classroom.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "unknown_key",
+          "en": "unknown key \"locked_key\" (allowed: version, private_key).",
+          "de": "unbekannter Schlüssel \"locked_key\" (erlaubt: version, private_key)."
+        },
+        {
+          "line": 1,
+          "code": "missing_key",
+          "en": "\"private_key\" is missing.",
+          "de": "\"private_key\" fehlt."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/device-goldfish.json",
+      "as": "device.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/device-goldfish.json",
+      "as": "device.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 5,
+          "code": "value",
+          "en": "\"daily_restart\" is \"school\", \"on\" or \"off\", not \"yes\".",
+          "de": "\"daily_restart\" ist \"school\", \"on\" oder \"off\", nicht \"yes\"."
+        },
+        {
+          "line": 11,
+          "code": "unknown_key",
+          "en": "unknown key \"more\" (allowed: keep, session_mb, days, disk_percent).",
+          "de": "unbekannter Schlüssel \"more\" (erlaubt: keep, session_mb, days, disk_percent)."
+        },
+        {
+          "line": 7,
+          "code": "value",
+          "en": "\"keep\" is \"school\", \"on\" or \"off\", not \"no\".",
+          "de": "\"keep\" ist \"school\", \"on\" oder \"off\", nicht \"no\"."
+        },
+        {
+          "line": 8,
+          "code": "value",
+          "en": "\"session_mb\" is a whole number from 1 to 100000.",
+          "de": "\"session_mb\" ist eine ganze Zahl von 1 bis 100000."
+        },
+        {
+          "line": 9,
+          "code": "value",
+          "en": "\"days\" is a whole number from 1 to 365.",
+          "de": "\"days\" ist eine ganze Zahl von 1 bis 365."
+        },
+        {
+          "line": 10,
+          "code": "type",
+          "en": "\"disk_percent\" must be a number.",
+          "de": "\"disk_percent\" muss eine Zahl sein."
+        }
+      ],
+      "goldfish": "same"
+    },
+    {
+      "file": "valid/desktop-goldfish.json",
+      "as": "desktop.json",
+      "ok": true,
+      "problems": [],
+      "goldfish": "same"
+    },
+    {
+      "file": "invalid/desktop-goldfish.json",
+      "as": "desktop.json",
+      "ok": false,
+      "problems": [
+        {
+          "line": 3,
+          "code": "value",
+          "en": "\"daily_restart\" is \"on\" or \"off\", not \"school\".",
+          "de": "\"daily_restart\" ist \"on\" oder \"off\", nicht \"school\"."
+        },
+        {
+          "line": 5,
+          "code": "value",
+          "en": "\"keep\" is \"on\" or \"off\", not \"school\".",
+          "de": "\"keep\" ist \"on\" oder \"off\", nicht \"school\"."
+        },
+        {
+          "line": 6,
+          "code": "value",
+          "en": "\"days\" is a whole number from 1 to 365.",
+          "de": "\"days\" ist eine ganze Zahl von 1 bis 365."
+        },
+        {
+          "line": 8,
+          "code": "value",
+          "en": "\"account_name\" is a name of 1 to 40 characters without : , & and without spaces at the start or end.",
+          "de": "\"account_name\" ist ein Name aus 1 bis 40 Zeichen ohne : , & und ohne Leerzeichen am Anfang oder Ende."
+        }
+      ],
+      "goldfish": "same"
     }
   ],
   "packages": [
@@ -2626,8 +2938,8 @@
           "file": "admin.json",
           "line": 3,
           "code": "not_allowed",
-          "en": "a tablet needs the admin password itself, not its hash. It stores only its own hash of it.",
-          "de": "ein Tablet braucht das Admin-Passwort selbst, nicht den Hash. Es speichert davon nur einen eigenen Hash."
+          "en": "a tablet needs the passwords themselves, not their hashes. It stores only its own hashes of them.",
+          "de": "ein Tablet braucht die Passwörter selbst, nicht ihre Hashes. Es speichert davon nur eigene Hashes."
         }
       ]
     },
@@ -2674,6 +2986,61 @@
       "wallpaper": null,
       "ok": true,
       "problems": []
+    },
+    {
+      "dir": "packages/admin-only",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json"
+      },
+      "wallpaper": null,
+      "ok": false,
+      "problems": [
+        {
+          "file": "admin.json",
+          "line": 1,
+          "code": "missing_key",
+          "en": "\"root_password\" is missing.",
+          "de": "\"root_password\" fehlt."
+        }
+      ]
+    },
+    {
+      "dir": "packages/main-only",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json"
+      },
+      "wallpaper": null,
+      "ok": false,
+      "problems": [
+        {
+          "file": "admin.json",
+          "line": 1,
+          "code": "missing_key",
+          "en": "\"password\" is missing.",
+          "de": "\"password\" fehlt."
+        }
+      ]
+    },
+    {
+      "dir": "packages/shared-key",
+      "files": {
+        "device.json": "device.json",
+        "admin.json": "admin.json",
+        "classroom.json": "classroom.json"
+      },
+      "wallpaper": null,
+      "ok": false,
+      "problems": [
+        {
+          "file": "classroom.json",
+          "line": 3,
+          "code": "not_allowed",
+          "en": "a setup needs \"private_key\" alone. This form comes from the school server only.",
+          "de": "eine Einrichtung braucht nur \"private_key\". Diese Form kommt nur vom Schulserver."
+        }
+      ]
     }
   ]
 }

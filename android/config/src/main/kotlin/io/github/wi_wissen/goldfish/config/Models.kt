@@ -57,13 +57,16 @@ public data class DeviceConfig(
 public sealed interface AdminConfig : ConfigModel {
     override val file: ConfigFile get() = ConfigFile.ADMIN
 
-    /** As the maintainer writes it. Hash it, store the hash, forget the password. */
-    public class PlainPassword(public val password: String) : AdminConfig {
-        override fun toString(): String = "PlainPassword($HIDDEN)"
+    /**
+     * As the maintainer writes it: the admin password for teaching and the main password for everything. At least one
+     * of them; [GoldfishConfig.parsePackage] wants both. Hash them, store the hashes, forget the passwords.
+     */
+    public class Passwords(public val password: String?, public val mainPassword: String?) : AdminConfig {
+        override fun toString(): String = "Passwords($HIDDEN)"
     }
 
-    /** As a school server hands it out: a crypt(3) hash and GRUB's hash of the boot menu. */
-    public class Hashes(public val passwordHash: String, public val bootHash: String?) : AdminConfig {
+    /** As a school server hands it out: crypt(3) hashes and GRUB's hash of the boot menu. */
+    public class Hashes(public val passwordHash: String, public val mainHash: String?, public val bootHash: String? = null) : AdminConfig {
         override fun toString(): String = "Hashes($HIDDEN)"
     }
 }
@@ -88,10 +91,29 @@ public class Wifi(
 
 // --- classroom.json
 
-public class ClassroomConfig(public val schoolKey: SchoolKey) : ConfigModel {
+/**
+ * What a device holds of the school's key. All it needs in daily use is [publicKey]. A setup brings [privateKey], a
+ * school server [lockedKey]: the private key, encrypted with the admin password of the school.
+ */
+public class ClassroomConfig(
+    public val publicKey: SchoolPublicKey,
+    public val privateKey: SchoolKey? = null,
+    public val lockedKey: LockedSchoolKey? = null,
+) : ConfigModel {
     override val file: ConfigFile get() = ConfigFile.CLASSROOM
 
-    override fun toString(): String = "ClassroomConfig($schoolKey)"
+    /** `classroom.json` as a tablet stores it. It holds a secret if there is a [privateKey]. */
+    public fun toBytes(): ByteArray {
+        fun quoted(text: String) = "\"${text.replace("\n", "\\n")}\"" // base64 and the lines around it
+        return listOfNotNull(
+            "\"version\": 1",
+            "\"school_public_key\": ${quoted(publicKey.line)}",
+            lockedKey?.let { "\"locked_key\": ${quoted(it.pem)}" },
+            privateKey?.let { "\"private_key\": ${quoted(it.privateKeyPem)}" },
+        ).joinToString(", ", "{", "}").toByteArray()
+    }
+
+    override fun toString(): String = "ClassroomConfig(${publicKey.fingerprint()}, $HIDDEN)"
 }
 
 // --- netdrives.json

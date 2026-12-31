@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "room": "r204",
+  "number": "07",
+  "daily_restart": "school",
+  "keep_files": {
+    "keep": "on",
+    "session_mb": 500,
+    "days": 14,
+    "disk_percent": 10
+  }
+}
