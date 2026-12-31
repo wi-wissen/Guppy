@@ -376,6 +376,8 @@ def monitor():
     # The reset ends the app on the monitor, often within a second. From then on there is nothing to cover.
     check("an app is on the monitor before a reset", until(apps), overlays())
     control.send(cmd="reset")
+    # The order needs a moment to arrive, and before that the app is there for good reason.
+    check("the reset with a monitor begins", until(lambda: inside("resetting"), 15), inside())
     check("during a reset no app is uncovered on the monitor", until(lambda: not apps() or there(1280, 600), 15), (apps(), overlays()))
     uncovered = []
 
