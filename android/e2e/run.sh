@@ -522,6 +522,8 @@ for _ in 1 2 3; do
 done
 
 say "Lock while a page of this app is open"
+# The app of the part before has just been left. Until Android has noticed, it would be the one that comes back (see above).
+until_ 20 on_top HomeActivity; sleep 3
 # Where lock task mode began decides who can end it, so several times.
 for _ in 1 2 3; do
     sh_ am start -n $APP/.FilesActivity >/dev/null
