@@ -220,10 +220,10 @@ if until_ 180 reset_done; then ok "the reset ran"; else bad "the reset ran" "$(s
 if until_ 40 start_screen; then ok "the name is not shown again"; else bad "the name is not shown again" "$(top)"; on_screen; fi
 
 say "The switches follow by hand"
-# With the sign-in of an admin, who finds both on the first page.
+# With the main password, which opens the settings of Android. Both are on the first page.
 admin_in() {
     sh_ am start -n $APP/.AdminActivity >/dev/null; until_ 10 keyboard; sleep 1
-    sh_ "input text e2e-password; input keyevent ENTER"
+    sh_ "input text e2e-main-password; input keyevent ENTER"
     until_ 40 shows "Allow"
 }
 if admin_in; then ok "the device setup offers them"; else bad "the device setup offers them" "$(top)"; on_screen; shot qr-3-admin; fi
