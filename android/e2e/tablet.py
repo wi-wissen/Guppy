@@ -90,11 +90,11 @@ def until(condition, seconds=20):
         time.sleep(0.5)
 
 
-def windows(kind="", said=None):
+def windows(kind=""):
     """The windows of Guppy above everything, or those of one kind (note, picture, cover, card, top, marks, tab, sheet, see
-    ClassroomOverlay and TopPanel): name, display, and left, top, right, bottom. [said]: what Android said about them earlier."""
+    ClassroomOverlay and TopPanel): name, display, and left, top, right, bottom."""
     found = []
-    for window in re.split(r"(?m)^  Window #", shell("dumpsys window windows") if said is None else said)[1:]:
+    for window in re.split(r"(?m)^  Window #", shell("dumpsys window windows"))[1:]:
         name = re.search(r" Guppy ([^}]*)\}", window.splitlines()[0])
         display = re.search(r"mDisplayId=(\d+)", window)
         frame = re.search(r"[ m][fF]rame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", window)

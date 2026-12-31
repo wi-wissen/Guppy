@@ -268,12 +268,18 @@ def monitor():
         # The recording of the screen is a display too, but no monitor.
         return set(re.findall(r'DisplayInfo\{"Overlay[^\n]*?displayId (\d+)', shell("dumpsys display")))
 
-    def overlays(said=None):
-        """(display, width, height) of every window that this app has put above the others."""
-        return [(display, right - left, bottom - top) for name, display, (left, top, right, bottom) in windows(said=said) if name.split()[0] in ("note", "picture", "cover", "card")]
+    def apps():
+        """The pages of apps on the monitor. Without one it repeats the tablet, and what covers that."""
+        return [name[1] for window in re.split(r"(?m)^  Window #", shell("dumpsys window windows"))[1:]
+                if (name := re.search(r"Window\{\w+ u\d+ ([\w.]+/[\w.$]+)", window.splitlines()[0]))
+                and re.search(rf"mDisplayId={number}\b", window) and "mHasSurface=true" in window and not name[1].startswith(APP)]
 
-    def there(width, height, said=None):
-        return [size for display, *size in overlays(said) if display == number and size[0] >= width and size[1] >= height]
+    def overlays():
+        """(display, width, height) of every window that this app has put above the others."""
+        return [(display, right - left, bottom - top) for name, display, (left, top, right, bottom) in windows() if name.split()[0] in ("note", "picture", "cover", "card")]
+
+    def there(width, height):
+        return [size for display, *size in overlays() if display == number and size[0] >= width and size[1] >= height]
 
     def pixel():
         """A point on the left of the monitor, as the accessibility service sees it; one picture a second."""
@@ -367,22 +373,22 @@ def monitor():
     control.send(cmd="show", mode="")
     check("and goes away", until(lambda: not there(1280, 600), 30), overlays())
 
-    # A reset ends the app on the monitor at once, and then the monitor repeats the tablet and needs no cover of its own.
-    # So it can be there for a second only: the tablet itself looks, again and again.
-    # Five times once it is there: at first a window has no size yet.
-    look = ("i=0; seen=0; while [ $i -lt 300 ] && [ $seen -lt 5 ]; do i=$((i+1)); all=$(dumpsys window windows); "
-            "case $all in *' Guppy cover'*) seen=$((seen+1)); echo \"$all\";; *) [ $seen = 0 ] || break;; esac; done")
-    watch = subprocess.Popen(["adb", "shell", look], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    # The reset ends the app on the monitor, often within a second. From then on there is nothing to cover.
+    check("an app is on the monitor before a reset", until(apps), overlays())
     control.send(cmd="reset")
-    try:
-        said = watch.communicate(timeout=30)[0].decode(errors="replace").replace("\r", "")
-    except subprocess.TimeoutExpired:
-        watch.kill()
-        said = ""
-    check("the cover of a reset is on the monitor", there(1280, 600, said), overlays(said))
-    check("until the reset has ended", until(lambda: not inside("resetting") and not there(1280, 600), 120), overlays())
+    check("during a reset no app is uncovered on the monitor", until(lambda: not apps() or there(1280, 600), 15), (apps(), overlays()))
+    uncovered = []
+
+    def ended():
+        if (found := apps()) and not there(1280, 600) and apps():
+            uncovered.append(found)
+        return not inside("resetting") and not there(1280, 600)
+
+    check("until the reset has ended", until(ended, 120) and not uncovered, (uncovered, overlays()))
 
     shell(f"am start --display {number} -a android.intent.action.VIEW -d http://{NOWHERE}/ -p {TEST_APP}")
+    # The lock stops an app that is just opening. This one has to be there, for the moment when the monitor is unplugged.
+    check("an app is open on it again", until(lambda: apps() and not time.sleep(2) and apps(), 30), overlays())
     control.send(cmd="lock")
     check("locked once more", until(lambda: there(1280, 600)) and until(lambda: inside("lock_task") == 1), overlays())
     unplug()
