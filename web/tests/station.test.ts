@@ -46,7 +46,7 @@ async function setUp(first: DeviceIdentity | null = at("r204", "01")) {
     },
     input: async (identity) => ({
       apk: Uint8Array.of(1), versionCode: 1, wallpaper: null,
-      files: new Map<ConfigFileName, Uint8Array>([["device.json", deviceFile(identity)], ["admin.json", bytes({ version: 1, password: "example-secret" })]]),
+      files: new Map<ConfigFileName, Uint8Array>([["device.json", deviceFile(identity)], ["admin.json", bytes({ version: 1, password: "example-secret", root_password: "example-main-secret" })]]),
     }),
     changed: (rows) => (state.rows = rows),
     done: (row) => state.done.push(deviceName(row.identity!)),

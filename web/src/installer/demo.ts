@@ -11,7 +11,7 @@ const file = (name: string, data: object): InputFile => ({
 });
 
 export const demoFiles = (): InputFile[] => [
-  file("admin.json", { version: 1, password: "demo-password" }),
+  file("admin.json", { version: 1, password: "demo-password", root_password: "demo-main-password" }),
   file("network.json", { version: 1, wifi: { ssid: "School", password: "demo-password" } }),
 ];
 

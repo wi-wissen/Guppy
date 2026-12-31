@@ -23,6 +23,8 @@ export interface QrContent {
   role: Role;
   /** The admin password as [hashPassword] makes it: the password itself is in no code. */
   admin: string;
+  /** The main password, in the same way. */
+  main: string;
   /** Without device.json and admin.json. */
   files: ReadonlyMap<ConfigFileName, Uint8Array>;
 }
@@ -31,8 +33,6 @@ export type Packer = (content: QrContent) => Promise<string>;
 
 /** Whether a code can be used without a setup code unless somebody chooses otherwise: for one tablet, for the whole school. */
 export const OPEN_BY_DEFAULT = { tablet: true, school: false };
-/** Whoever has a photo of an open code can try passwords without any limit. */
-export const MIN_OPEN_PASSWORD = 12;
 
 export interface WifiForQr {
   ssid: string;
@@ -61,9 +61,9 @@ export async function hashPassword(password: string, salt = crypto.getRandomValu
   return ["pbkdf2-sha256", ROUNDS, base64(salt), base64(new Uint8Array(hash))].join("$");
 }
 
-const pack = ({ room, number, role, admin, files }: QrContent): Promise<Uint8Array<ArrayBuffer>> =>
+const pack = ({ room, number, role, admin, main, files }: QrContent): Promise<Uint8Array<ArrayBuffer>> =>
   deflate(new TextEncoder().encode(JSON.stringify({
-    ...(room ? { room, ...(number ? { number } : {}) } : {}), role, admin,
+    ...(room ? { room, ...(number ? { number } : {}) } : {}), role, admin, main,
     files: Object.fromEntries([...files].map(([name, bytes]) => [name, new TextDecoder().decode(bytes)])),
   })));
 

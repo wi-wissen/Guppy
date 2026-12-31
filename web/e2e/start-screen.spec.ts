@@ -259,7 +259,7 @@ test("the QR code leaves a large start screen to the school server", async ({ pa
   await page.goto("install/?qr");
   await page.getByLabel("Room", { exact: true }).fill("r7");
   await page.getByTestId("files").setInputFiles([
-    json("admin.json", { version: 1, password: "example-secret" }), json("server.json", { version: 1, key: "ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=", server: "r12-01" }),
+    json("admin.json", { version: 1, password: "example-secret", root_password: "example-main-secret" }), json("server.json", { version: 1, key: "ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=", server: "r12-01" }),
     json("android.json", { version: 1, home: { pages: [grid] } }),
   ]);
   await page.getByTestId("key-none").click();

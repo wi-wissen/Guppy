@@ -220,7 +220,7 @@ describe("the QR code", () => {
       ["network.json", file({ version: 1, wifi })], ["android.json", file(android)],
       ...(server ? [["server.json", file({ version: 1, key: "ZXhhbXBsZS1wYWlyaW5nLWtleS1ub3QtYS1zZWNyZXQ=", server: "r12-01" })] as const] : []),
     ]);
-    return bestQr(apk, "ab".repeat(32), wifi, { room: "r204", role: "pupil", admin: `pbkdf2-sha256$600000$${"A".repeat(22)}$${"A".repeat(43)}`, files }, (it) => seal(it, "7K3QX-9MB2D"));
+    return bestQr(apk, "ab".repeat(32), wifi, { room: "r204", role: "pupil", admin: `pbkdf2-sha256$600000$${"A".repeat(22)}$${"A".repeat(43)}`, main: `pbkdf2-sha256$600000$${"A".repeat(22)}$${"A".repeat(43)}`, files }, (it) => seal(it, "7K3QX-9MB2D"));
   };
 
   it("says what 40 apps cost, and leaves the start screen to the server", async () => {

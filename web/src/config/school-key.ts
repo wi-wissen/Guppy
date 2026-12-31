@@ -41,8 +41,11 @@ class Reader {
   }
 }
 
-/** Throws KeyFormatError unless the text is a usable school key. */
-export function parseSchoolKey(text: string): void {
+const MAGIC = "openssh-key-v1\0";
+const hex = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+/** The 32 bytes of the public key in hex. Throws KeyFormatError unless the text is a usable school key. */
+export function parseSchoolKey(text: string): string {
   const lines = strip(text.replaceAll("\r\n", "\n")).split("\n").map(strip);
   if (lines.length < 3 || lines[0] !== BEGIN || lines.at(-1) !== END) {
     throw new KeyFormatError(`the key must start with ${BEGIN} and end with ${END}.`,
@@ -54,12 +57,11 @@ export function parseSchoolKey(text: string): void {
       "der Schlüssel enthält Zeichen, die nicht dazugehören (vollständig kopiert?).");
   }
   const data = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
-  const magic = "openssh-key-v1\0";
-  if (!isText(data.subarray(0, magic.length), magic)) {
+  if (!isText(data.subarray(0, MAGIC.length), MAGIC)) {
     throw new KeyFormatError("this is not an OpenSSH private key.", "das ist kein privater OpenSSH-Schlüssel.");
   }
   const outer = new Reader(data);
-  outer.pos = magic.length;
+  outer.pos = MAGIC.length;
   const cipher = outer.string();
   const kdf = outer.string();
   outer.string();
@@ -88,6 +90,56 @@ export function parseSchoolKey(text: string): void {
   const secret = inner.string();
   if (!isText(innerType, "ssh-ed25519") || !same(innerPoint, point) || secret.length !== 64 ||
       !same(secret.subarray(32), point)) throw damaged();
+  return hex(point);
+}
+
+const fromBase64 = (text: string): Uint8Array | null =>
+  /^[A-Za-z0-9+/]+={0,2}$/.test(text) && text.length % 4 === 0 ? Uint8Array.from(atob(text), (c) => c.charCodeAt(0)) : null;
+
+/** The point of a public key in the SSH wire format, null if it is no Ed25519 key. */
+function pointOf(blob: Uint8Array): Uint8Array | null {
+  const reader = new Reader(blob);
+  if (!isText(reader.string(), "ssh-ed25519")) return null;
+  const point = reader.string();
+  return point.length === 32 ? point : null;
+}
+
+/** "ssh-ed25519 AAAA…": what everybody may know of the school's key. */
+export function parsePublicKey(text: string): string {
+  const wrong = new KeyFormatError("this is not a public Ed25519 key.", "das ist kein öffentlicher Ed25519-Schlüssel.");
+  const [type, body] = strip(text).split(/\s+/);
+  const blob = type === "ssh-ed25519" && body ? fromBase64(body) : null;
+  try {
+    const point = blob?.length === 51 ? pointOf(blob) : null;
+    if (point) return hex(point);
+  } catch (error) {
+    if (!(error instanceof KeyFormatError)) throw error;
+  }
+  throw wrong;
+}
+
+/** The school's key encrypted with the admin password, as ssh-keygen -p writes it. Follows parse_locked_key of Goldfish OS. */
+export function parseLockedKey(text: string): string {
+  const broken = new KeyFormatError("the encrypted key is damaged.", "der verschlüsselte Schlüssel ist beschädigt.");
+  const lines = strip(text.replaceAll("\r\n", "\n")).split("\n").map(strip);
+  const data = lines.length >= 3 && lines[0] === BEGIN && lines.at(-1) === END ? fromBase64(lines.slice(1, -1).join("")) : null;
+  if (!data || !isText(data.subarray(0, MAGIC.length), MAGIC)) throw broken;
+  const outer = new Reader(data);
+  outer.pos = MAGIC.length;
+  const [cipher, kdf, options] = [outer.string(), outer.string(), outer.string()];
+  if (!isText(cipher, "aes256-ctr") || !isText(kdf, "bcrypt")) {
+    throw new KeyFormatError("the key is not encrypted.", "der Schlüssel ist nicht verschlüsselt.");
+  }
+  const salted = new Reader(options);
+  salted.string();
+  if (options.length !== salted.pos + 4) throw broken;
+  const rounds = new DataView(options.buffer, options.byteOffset).getUint32(salted.pos);
+  if (rounds < 16 || rounds > 1000 || !same(data.subarray(outer.pos, outer.pos + 4), Uint8Array.of(0, 0, 0, 1))) throw broken;
+  outer.pos += 4;
+  const point = pointOf(outer.string());
+  outer.string();
+  if (!point || outer.pos !== data.length) throw broken;
+  return hex(point);
 }
 
 // --- A new key ----------------------------------------------------------------------

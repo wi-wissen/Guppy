@@ -19,7 +19,7 @@ const docs: Docs = {
         { note: "Guppy is a proof of concept, for tests only. So far everything ran in emulators, never on a real tablet. The setup erases everything on the tablet." },
         { h: "With a QR code" },
         { steps: [
-          "On the page [With a QR code](/install/?qr), enter admin password and Wi-Fi, save the settings and create the code.",
+          "On the page [With a QR code](/install/?qr), enter the two passwords and the Wi-Fi, save the settings and create the code.",
           "Reset the tablet, or switch a new one on.",
           "Tap the same place on the first screen six times until the camera opens.",
           "Scan the code. If the tablet asks for room and number, type both.",
@@ -28,7 +28,7 @@ const docs: Docs = {
         { steps: [
           "Reset the tablet and go through the assistant **without a Google account**.",
           "Tap Settings → About tablet → Build number seven times. Then turn on Settings → System → Developer options → USB debugging.",
-          "On the page [With a USB cable](/install/?cable), enter admin password, Wi-Fi, room and number, and save the settings.",
+          "On the page [With a USB cable](/install/?cable), enter the two passwords, Wi-Fi, room and number, and save the settings.",
           "Plug in the cable, click “Connect tablet”, tap “Allow” on the tablet, then “Set up”.",
         ] },
         { h: "Afterwards" },
@@ -72,7 +72,7 @@ const docs: Docs = {
       blocks: [
         { p: "Without a cable: one [QR code for the whole school](qr), also on paper. With the cable like this:" },
         { steps: [
-          "On the page [With a USB cable](/install/?cable), enter admin password, Wi-Fi, room and the **first** number, and save the settings.",
+          "On the page [With a USB cable](/install/?cable), enter the two passwords, Wi-Fi, room and the **first** number, and save the settings.",
           "Tick “Many tablets” and click “Start”. The page shows in large letters what the next tablet will be called.",
           "Plug in a tablet and choose it with “Add tablet”. Tap “Allow” on the tablet.",
           "The page does the rest. When it says “Done, unplug it”: unplug it and stick its name on it.",
@@ -126,12 +126,12 @@ const docs: Docs = {
       title: "Settings at a glance",
       lead: "Everything has a standard. Change only what should be different.",
       blocks: [
-        { p: "All settings stand on the page [Set up a tablet](/install/). Only admin password, room and number are needed." },
+        { p: "All settings stand on the page [Set up a tablet](/install/). Only two passwords, room and number are needed." },
         { table: [
           ["Setting", "The standard"],
           ["[Room, number and role](device)", "The page asks for them."],
           ["[Wi-Fi](wifi)", "Optional"],
-          ["[Admin password](admin)", "The page asks for it."],
+          ["[Admin password and main password](admin)", "The page asks for them."],
           ["[Apps](apps)", "Fourteen free apps, from the browser to cutting videos"],
           ["[Bookmarks and appearance](bookmarks)", "No bookmarks, light style, a wallpaper of Guppy"],
           ["[Start screen](start-screen)", "The one that Guppy brings, with the most important apps"],
@@ -195,18 +195,19 @@ const docs: Docs = {
       ],
     },
     admin: {
-      title: "Admin password",
+      title: "Admin password and main password",
       file: "admin.json",
-      lead: "It opens Device setup on the tablet. Only those who look after the tablets should know it.",
+      lead: "Both open Device setup on the tablet: the one for teaching, the other for everything.",
       blocks: [
         { list: [
-          "Best the same for all tablets.",
-          "At least 12 characters, for example four words in a row.",
-          "Do not take a password that is already used for something else.",
+          "The **admin password** is for teaching: apps, “Only certain apps”, device test, restart. Teachers may know it.",
+          "The **main password** is for everything, also room, Wi-Fi, accounts, school server and protection. It belongs in the safe.",
+          "Both have at least 12 characters, for example four words in a row. They must be different.",
+          "Best the same two for all tablets, and none that is already used for something else.",
         ] },
-        { p: "What it lets you do on the tablet stands in [Device setup on the tablet](device-setup)." },
-        { note: "The tablet does not store the password in a readable form. Forgotten? It is in the file that was saved during the setup. Otherwise set up the tablet anew." },
-        { file: "admin.json", keys: [["password", "The admin password. Required."]] },
+        { p: "Which password opens what on the tablet stands in [Device setup on the tablet](device-setup)." },
+        { note: "The tablet does not store the passwords in a readable form. Forgotten? They are in the file that was saved during the setup. Otherwise set up the tablet anew." },
+        { file: "admin.json", keys: [["password", "The admin password. If it is missing, the page asks for it."], ["root_password", "The main password. If it is missing, the page asks for it."]] },
       ],
     },
     apps: {
@@ -444,21 +445,21 @@ const docs: Docs = {
     },
     "device-setup": {
       title: "Device setup on the tablet",
-      lead: "The place for the person who looks after the tablets.",
+      lead: "The place for teachers and for the person who looks after the tablets.",
       blocks: [
-        { p: "Tap “Settings” on the start screen, then “Device setup”. It opens with the admin password. As long as it is open, nobody watches from the classroom." },
+        { p: "Tap “Settings” on the start screen, then “Device setup”. It opens with the admin password or the main password ([which is which?](admin)). What only the main password may do stays visible and says so. As long as it is open, nobody watches from the classroom." },
         { picture: "app/admin-device", alt: "Device setup with the page “Device”." },
         { table: [
-          ["Page", "What for"],
-          ["Device", "Room, number, teacher device, version"],
-          ["Wi-Fi", "Change network and password"],
-          ["Apps", "State of every app, look for updates, install an app from a file, arrange the start screen"],
-          ["Only certain apps", "Restrict for good or for an hour"],
-          ["Users", "Add and remove [further accounts](users)"],
-          ["Server", "Connect to the school server"],
-          ["Protection", "What is locked, and “Allow USB debugging” until the next restart"],
-          ["Device test", "Does this model suit the school?"],
-          ["Management", "Reset, restart, open Android's settings, remove from the management"],
+          ["Page", "With the admin password", "With the main password only"],
+          ["Device", "Look", "Room, number, teacher device"],
+          ["Wi-Fi", "–", "Change network and password"],
+          ["Apps", "State of every app, look for updates, install an app from a file, arrange the start screen", "–"],
+          ["Only certain apps", "Restrict for good or for an hour", "–"],
+          ["Users", "–", "Add and remove [further accounts](users)"],
+          ["Server", "Look, fetch settings now", "Connect and disconnect"],
+          ["Protection", "Look at what is locked", "Allow missing rights, “Allow USB debugging” until the next restart"],
+          ["Device test", "Does this model suit the school?", "–"],
+          ["Management", "Reset, restart", "Open Android's settings, remove from the management"],
         ] },
         { h: "Install an app from a file" },
         { steps: [
@@ -590,7 +591,7 @@ const docs: Docs = {
         { h: "Connect" },
         { steps: [
           "**By itself:** give the [key for the school server](server-key) along with the setup. The tablets find it in the same network.",
-          "**By hand:** Device setup → Server → “Connect”. Compare the code with the one on the school server, then enter its admin password.",
+          "**By hand:** Device setup → Server → “Connect”. Compare the code with the one on the school server, then enter the main password of the school server.",
         ] },
         { picture: "app/admin-server-compare", alt: "The code to compare when connecting to the school server." },
         { h: "Set it up" },

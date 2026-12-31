@@ -9,7 +9,7 @@ import {
 } from "./json";
 import { addressKey, redactAddress, splitAddress, splitWebAddress } from "./address";
 import { checkAppSets, checkHome } from "./home";
-import { KeyFormatError, parseSchoolKey } from "./school-key";
+import { KeyFormatError, parseLockedKey, parsePublicKey, parseSchoolKey } from "./school-key";
 
 /** The files a tablet takes, in the order they are written. */
 export const CONFIG_FILES = [
@@ -25,6 +25,10 @@ const PAIRING_KEY = /^[A-Za-z0-9+/]{43}=$/;
 const SERVER_NAME = /^[a-z0-9]+-[a-z0-9]+$/;
 const PASSWORD_HASH = /^\$(y|gy|7|2b|6|5)\$[./0-9A-Za-z$=]{8,400}$/;
 const BOOT_HASH = /^grub\.pbkdf2\.sha512\.[0-9]{1,7}\.[0-9A-F]{16,256}\.[0-9A-F]{16,256}$/;
+/** Wrong entries lock nobody out for good, so the length has to do it. For both passwords. */
+export const ADMIN_PASSWORD_MIN = 12;
+const DAILY_RESTARTS = ["school", "on", "off"];
+const KEEP_LIMITS = [["session_mb", 1, 100_000], ["days", 1, 365], ["disk_percent", 1, 50]] as const;
 const DOMAIN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
 const ACCENTS = ["blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "slate"];
@@ -161,12 +165,29 @@ function repr(value: Exclude<Json, number>): string {
 
 // --- The files -----------------------------------------------------------------------
 
+/** Which files of the shared account Goldfish OS keeps after its reset. Means nothing on a tablet. */
+function checkKeepFiles(c: Checker, obj: JsonObject, choices: readonly string[]): void {
+  const keep = obj.has("keep_files") ? c.object(["keep_files"], obj.get("keep_files")) : null;
+  if (!keep) return;
+  c.keys(["keep_files"], keep, ["keep", ...KEEP_LIMITS.map(([key]) => key)], ["keep"]);
+  const names = choices.slice(0, -1).map((it) => `"${it}"`).join(", ");
+  c.choice(["keep_files"], keep, "keep", choices, `${names} or "${choices.at(-1)}"`, `${names} oder "${choices.at(-1)}"`);
+  for (const [key, low, high] of KEEP_LIMITS) {
+    const value = c.number(["keep_files"], keep, key);
+    if (value === null || (value >= low && value <= high && Number.isInteger(value))) continue;
+    c.add(["keep_files", key], "value", `"${key}" is a whole number from ${low} to ${high}.`,
+      `"${key}" ist eine ganze Zahl von ${low} bis ${high}.`);
+  }
+}
+
 function checkDevice(c: Checker, obj: JsonObject): void {
-  c.keys([], obj, ["version", "room", "number", "role", "login", "cache", "server", "updates"], ["room", "number"]);
+  c.keys([], obj, ["version", "room", "number", "role", "login", "daily_restart", "keep_files", "cache", "server", "updates"], ["room", "number"]);
   c.flag([], obj, "cache");
   c.flag([], obj, "server");
   c.choice([], obj, "role", ["teacher", "pupil"], '"teacher" or "pupil"', '"teacher" oder "pupil"');
   c.choice([], obj, "login", ["automatic", "screen"], '"automatic" or "screen"', '"automatic" oder "screen"');
+  c.choice([], obj, "daily_restart", DAILY_RESTARTS, '"school", "on" or "off"', '"school", "on" oder "off"');
+  checkKeepFiles(c, obj, DAILY_RESTARTS);
   const updates = c.text([], obj, "updates");
   if (updates !== null && !["stable", "testing"].includes(updates) && !UPDATE_VERSION.test(updates)) {
     c.add(["updates"], "value",
@@ -211,11 +232,12 @@ function checkNetwork(c: Checker, obj: JsonObject): void {
 function checkAdmin(c: Checker, obj: JsonObject): void {
   if (obj.has("password_hash") && !obj.has("password")) {
     // The form a school server hands out: hashes instead of the password.
-    c.keys([], obj, ["version", "password_hash", "boot_hash"], ["password_hash"]);
-    const hash = c.text([], obj, "password_hash");
-    if (hash !== null && !PASSWORD_HASH.test(hash)) {
-      c.add(["password_hash"], "value", '"password_hash" is not a password hash.',
-        '"password_hash" ist kein Passwort-Hash.');
+    c.keys([], obj, ["version", "password_hash", "root_hash", "boot_hash"], ["password_hash"]);
+    for (const key of ["password_hash", "root_hash"]) {
+      const hash = c.text([], obj, key);
+      if (hash !== null && !PASSWORD_HASH.test(hash)) {
+        c.add([key], "value", `"${key}" is not a password hash.`, `"${key}" ist kein Passwort-Hash.`);
+      }
     }
     const boot = c.text([], obj, "boot_hash");
     if (boot !== null && !BOOT_HASH.test(boot)) {
@@ -224,14 +246,45 @@ function checkAdmin(c: Checker, obj: JsonObject): void {
     }
     return;
   }
-  c.keys([], obj, ["version", "password"], ["password"]);
-  if (c.text([], obj, "password") === "change-me") {
-    c.add(["password"], "example", '"password" is still the example value "change-me".',
-      '"password" ist noch der Beispielwert "change-me".');
+  // A file may hold one of them only; whoever sets the tablet up types the other one.
+  const names = ["password", "root_password"];
+  c.keys([], obj, ["version", ...names]);
+  const [password, main] = names.map((key) => c.text([], obj, key));
+  if (!names.some((key) => obj.has(key))) c.add([], "missing_key", '"password" is missing.', '"password" fehlt.');
+  [password, main].forEach((value, index) => {
+    const key = names[index]!;
+    if (value === "change-me") {
+      c.add([key], "example", `"${key}" is still the example value "change-me".`, `"${key}" ist noch der Beispielwert "change-me".`);
+    } else if (typeof value === "string" && codePoints(value) < ADMIN_PASSWORD_MIN) {
+      c.add([key], "value", `"${key}" needs at least ${ADMIN_PASSWORD_MIN} characters.`, `"${key}" braucht mindestens ${ADMIN_PASSWORD_MIN} Zeichen.`);
+    }
+  });
+  if (password && password !== "change-me" && password === main) {
+    c.add(["root_password"], "duplicate", '"root_password" is the same as "password".', '"root_password" ist dasselbe wie "password".');
+  }
+}
+
+/** The form a school server hands out and a tablet stores. Not for a setup. */
+function checkSharedKey(c: Checker, obj: JsonObject): void {
+  c.keys([], obj, ["version", "school_public_key", "locked_key", "private_key"], ["school_public_key"]);
+  const found = new Set<string>();
+  for (const [name, parse] of [["school_public_key", parsePublicKey], ["locked_key", parseLockedKey], ["private_key", parseSchoolKey]] as const) {
+    const text = c.text([], obj, name);
+    if (text === null) continue;
+    try {
+      found.add(parse(text));
+    } catch (error) {
+      if (!(error instanceof KeyFormatError)) throw error;
+      c.add([name], "key_format", `"${name}": ${error.en}`, `"${name}": ${error.de}`);
+    }
+  }
+  if (found.size > 1) {
+    c.add(["school_public_key"], "key_format", "the parts belong to different keys.", "die Teile gehören zu verschiedenen Schlüsseln.");
   }
 }
 
 function checkClassroom(c: Checker, obj: JsonObject): void {
+  if (obj.has("school_public_key")) return checkSharedKey(c, obj);
   c.keys([], obj, ["version", "private_key"], ["private_key"]);
   const key = c.text([], obj, "private_key");
   if (key === null) return;
@@ -269,7 +322,7 @@ function checkServer(c: Checker, obj: JsonObject): void {
 }
 
 function checkDesktop(c: Checker, obj: JsonObject): void {
-  c.keys([], obj, ["version", "bookmarks", "wallpaper", "pointer", "layout", "appearance"]);
+  c.keys([], obj, ["version", "bookmarks", "wallpaper", "pointer", "layout", "appearance", "daily_restart", "keep_files", "account_name"]);
   const marks = obj.has("bookmarks") ? c.list(["bookmarks"], obj.get("bookmarks")) : null;
   marks?.forEach((entry, index) => {
     const path = ["bookmarks", index];
@@ -302,6 +355,15 @@ function checkDesktop(c: Checker, obj: JsonObject): void {
     }
   }
   c.choice([], obj, "layout", ["taskbar", "dock"], '"taskbar" or "dock"', '"taskbar" oder "dock"');
+  // The next three are for Goldfish OS only.
+  c.choice([], obj, "daily_restart", ["on", "off"], '"on" or "off"', '"on" oder "off"');
+  checkKeepFiles(c, obj, ["on", "off"]);
+  const account = c.text([], obj, "account_name");
+  if (account !== null && (codePoints(account) > 40 || account !== strip(account) || /[:,&\0-\x1f\x7f-\x9f]/.test(account))) {
+    c.add(["account_name"], "value",
+      '"account_name" is a name of 1 to 40 characters without : , & and without spaces at the start or end.',
+      '"account_name" ist ein Name aus 1 bis 40 Zeichen ohne : , & und ohne Leerzeichen am Anfang oder Ende.');
+  }
   const look = obj.has("appearance") ? c.object(["appearance"], obj.get("appearance")) : null;
   if (look) {
     c.keys(["appearance"], look, ["style", "accent", "wallpaper"]);
