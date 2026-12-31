@@ -222,7 +222,7 @@ if until_ 40 start_screen; then ok "the name is not shown again"; else bad "the 
 say "The switches follow by hand"
 # With the sign-in of an admin, who finds both on the first page.
 admin_in() {
-    sh_ am start -n $APP/.AdminActivity >/dev/null; sleep 3
+    sh_ am start -n $APP/.AdminActivity >/dev/null; until_ 10 keyboard; sleep 1
     sh_ "input text e2e-password; input keyevent ENTER"
     until_ 40 shows "Allow"
 }

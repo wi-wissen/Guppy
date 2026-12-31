@@ -11,7 +11,7 @@ import json
 import os
 import time
 
-from tablet import APP, adb, applied, check, end, find, give_up, hook, on_top, reset_done, said, sees, set_up, shell, shot, state, tap, until
+from tablet import APP, adb, applied, check, end, find, give_up, hook, on_top, reset_done, said, sees, set_up, shell, shot, sign_in_admin, state, tap, until
 
 PHONE = bool(os.environ.get("GUPPY_PHONE"))
 CANDIDATES = ("com.google.android.deskclock", "com.android.chrome", "com.google.android.contacts", "com.android.camera2",
@@ -63,8 +63,7 @@ def arranging():
     shell(f"am start -n {APP}/.AdminActivity")
     if not until(lambda: on_top("AdminActivity"), 20):
         give_up("the device setup opens", shell("dumpsys activity activities | grep ResumedActivity"))
-    time.sleep(2)
-    shell("input text e2e-password; input keyevent ENTER")
+    sign_in_admin()
     sees("Apps", seconds=30)
     tap("Apps")
     tap("Arrange the start screen")

@@ -285,6 +285,14 @@ def said():
     return sorted(set().union(*(node.words for node in nodes()), set()))
 
 
+def sign_in_admin(password="e2e-password"):
+    """Types the password into the device setup, as a person does, who waits for the keyboard. While it is still
+    starting, Android can lose what is typed."""
+    until(lambda: "mInputShown=true" in shell("dumpsys input_method"), 10)
+    time.sleep(1)
+    shell(f"input text {password}; input keyevent ENTER")
+
+
 def tap(text, seconds=20):
     found = []
     until(lambda: found.append(find(text)) or found[-1], seconds)

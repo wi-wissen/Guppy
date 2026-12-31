@@ -15,7 +15,7 @@ import tempfile
 import time
 import zipfile
 
-from tablet import APP, adb, build_app, check, end, find, hook, newest, on_top, reset_done, said, sees, set_up, shell, shot, state, tap, until
+from tablet import APP, adb, build_app, check, end, find, hook, newest, on_top, reset_done, said, sees, set_up, shell, shot, sign_in_admin, state, tap, until
 
 NAME = "org.example.parts"
 folder = tempfile.mkdtemp()
@@ -92,8 +92,7 @@ archive("large.xapk", base, extra=(f"Android/obb/{NAME}/main.1.{NAME}.obb", byte
 print("\n== An admin installs it", flush=True)
 shell(f"am start -n {APP}/.AdminActivity")
 until(lambda: on_top("AdminActivity"), 20)
-time.sleep(2)
-shell("input text e2e-password; input keyevent ENTER")
+sign_in_admin()
 sees("Apps", seconds=30)
 tap("Apps")
 choose("foreign.apks")
