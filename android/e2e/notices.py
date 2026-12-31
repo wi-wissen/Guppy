@@ -130,6 +130,8 @@ set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password
 check("ready", until(reset_done, 180), state())
 shell(f"cmd notification disallow_listener {LISTENER}")
 check("the access is gone for now", until(lambda: "bound=false" in there(), 20), there())
+# The rights come a moment after the setup. Until then Android drops what the app says.
+check("the allowed app has the right by now", until(lambda: API < 33 or may_notify(CHAT), 30))
 post("early")
 time.sleep(3)
 check("without the access there is nothing", there() == "card=null list=[] bound=false", there())
