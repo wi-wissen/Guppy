@@ -98,6 +98,10 @@ class TeacherTest {
         assertTrue("from now on without a question", graph.teacher.isAvailable)
         assertNotNull((graph.config.model(ConfigFile.CLASSROOM) as ClassroomConfig).lockedKey)
         page.pause().stop().destroy()
+
+        graph.config.fill(ConfigFile.DEVICE to DEVICE_JSON, ConfigFile.CLASSROOM to File("../../shared/config-fixtures/valid/classroom-shared-test-only-key.json").readText())
+        assertFalse(graph.teacher.isLocked)
+        assertEquals("a pupil tablet never opens it", AdminAuth.Result.Wrong, graph.teacher.unlock("example-admin-password"))
     }
 
     @Test

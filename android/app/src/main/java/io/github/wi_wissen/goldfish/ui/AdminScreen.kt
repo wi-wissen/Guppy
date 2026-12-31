@@ -132,7 +132,7 @@ data class AdminState(
     val classroom: ClassroomKey = ClassroomKey.READY,
     /** Why the school server signs nothing, for [ClassroomKey.WAITING]. */
     val refused: String? = null,
-    /** There is no school server: a new name needs classroom.json again. */
+    /** There is no school server, and the private key is given away: a new name or role needs classroom.json again. */
     val renamedNeedsKey: Boolean = false,
     val model: String = "",
     val version: String = "",
@@ -430,7 +430,7 @@ private fun DevicePage(state: AdminState, actions: AdminActions, messages: Snack
             OutlinedTextField(number, { number = it }, Modifier.weight(1f), enabled = state.hasMain, label = { Text(stringResource(R.string.device_number)) }, singleLine = true, keyboardOptions = ExactName)
         }
         SwitchRow(stringResource(R.string.device_teacher), stringResource(R.string.device_teacher_hint), teacher, state.hasMain) { teacher = it }
-        if (state.renamedNeedsKey && state.hasMain && !teacher && (room != state.room || number != state.number || state.teacher)) {
+        if (state.renamedNeedsKey && state.hasMain && (room != state.room || number != state.number || teacher != state.teacher)) {
             Text(
                 stringResource(R.string.classroom_rename_hint),
                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

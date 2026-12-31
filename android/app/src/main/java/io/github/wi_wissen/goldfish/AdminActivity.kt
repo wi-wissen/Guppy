@@ -380,7 +380,7 @@ class AdminActivity : ComponentActivity() {
             schoolKey = classroom?.publicKey?.fingerprint(),
             classroom = classroomState(classroom),
             refused = graph.server.state.value.certificate?.let { getString(it.text()) },
-            renamedNeedsKey = classroom != null && !graph.server.isUsed,
+            renamedNeedsKey = classroom != null && classroom.privateKey == null && !graph.server.isUsed,
             model = "${Build.MANUFACTURER} ${Build.MODEL}",
             version = BuildConfig.VERSION_NAME,
             androidVersion = Build.VERSION.RELEASE,

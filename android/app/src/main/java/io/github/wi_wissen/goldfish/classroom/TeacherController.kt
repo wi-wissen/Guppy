@@ -141,9 +141,10 @@ class TeacherController(private val context: Context, private val graph: AppGrap
 
     /** A fixed teacher tablet that has the school's key from the server only: it opens once, with the admin password. */
     val isLocked: Boolean
-        get() = graph.state.finished && graph.rights.isTeachersDevice && graph.control.isScreenLockSet && lockedKey() != null
+        get() = graph.state.finished && graph.control.isScreenLockSet && lockedKey() != null
 
-    private fun lockedKey() = (graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.takeIf { it.privateKey == null }?.lockedKey
+    /** Only a teacher tablet may hold the usable key. */
+    private fun lockedKey() = (graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.takeIf { graph.rights.isTeachersDevice && it.privateKey == null }?.lockedKey
 
     /** Slow on purpose, call it off the main thread. Wrong passwords count with those of the device setup. */
     fun unlock(password: String): AdminAuth.Result {

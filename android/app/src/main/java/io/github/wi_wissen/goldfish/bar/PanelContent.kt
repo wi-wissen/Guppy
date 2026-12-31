@@ -41,7 +41,7 @@ internal fun panelState(graph: AppGraph): StartState {
                 deviceName = graph.config.settings()?.device?.name.orEmpty(),
                 teacher = graph.config.settings()?.device?.role == DeviceRole.TEACHER,
                 files = graph.files.services.isNotEmpty() && graph.kiosk.filesAllowed,
-                classroomSignIn = rule.kiosk == null && graph.teacher.canSignIn,
+                classroomSignIn = rule.kiosk == null && graph.teacher.asksFirst,
                 date = longDate(),
             )
         }
