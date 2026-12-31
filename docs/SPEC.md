@@ -8,7 +8,7 @@ Guppy ist Goldfish für Android-Tablets. Die App macht aus Tablets gemeinsam gen
 
 Der erste Ausbau reicht für 16 Tablets, der Aufbau trägt bis 800 an einer Schule.
 
-- **Vergisst alles:** Ein gemeinsames Gastkonto, das bei jedem Start geleert wird, wie `schule` in Goldfish OS.
+- **Vergisst alles:** Ein gemeinsames Gastkonto, das bei jedem Start geleert wird, wie `guest` in Goldfish OS.
 - **Läuft allein:** Regeln, Apps und WLAN liegen auf dem Tablet. Ein Schulserver ergänzt Funktionen, vorausgesetzt wird er nie.
 - **Eine App, zwei Rollen:** Schülergerät oder Lehrertablet, festgelegt bei der Einrichtung.
 - **Ein Klassenraum:** Android und Goldfish OS nutzen dasselbe Protokoll und denselben Schulschlüssel.

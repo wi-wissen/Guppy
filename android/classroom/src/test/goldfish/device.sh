@@ -29,15 +29,15 @@ install -m 0644 "$src/classroom/system/io.github.wi_wissen.GoldfishOS.Classroom.
 # Older versions of OpenSSH have no PAMServiceName.
 sed '/^PAMServiceName/d; s/^UsePAM yes/UsePAM no/' "$src/classroom/system/sshd_config" > /run/goldfish-test-sshd_config
 # Without a home: /etc/skel of a build server is huge, and copying it took longer than the test waits.
-id schule > /dev/null 2>&1 || useradd -M schule
+id guest > /dev/null 2>&1 || useradd -M guest
 id goldfish-classroom > /dev/null 2>&1 || useradd -r -s /bin/sh -d / goldfish-classroom
 if [ -n "${GUPPY_SCREEN:-}" ]; then
     for part in capture viewer; do
         sed "1s|.*|#!$(command -v "$python") -I|" "$(dirname "$0")/screen.py" > "/usr/libexec/goldfish-classroom/goldfish-classroom-$part"
     done
     # goldfish-classroomd starts them as soon as there is a session bus; nobody talks to it.
-    session=/run/user/$(id -u schule)
-    install -d -o schule "$session" /run/goldfish-test
+    session=/run/user/$(id -u guest)
+    install -d -o guest "$session" /run/goldfish-test
     rm -f /run/goldfish-test/*
     touch "$session/bus"
 fi
