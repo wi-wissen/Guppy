@@ -43,11 +43,12 @@ class E2eServerReceiver : BroadcastReceiver() {
                 check(graph.editor.setDevice(text("room"), text("number"), teacher = intent.getStringExtra("role") == "teacher").isEmpty())
                 graph.applySettings()
             }
-            "key" -> {
-                if (graph.editor.setSchoolKey(File(text("file")).readBytes()).isNotEmpty()) return "refused"
-                graph.applySettings()
-                return "ok"
+            "key" -> { // new rules end the connection for a moment, and with it the answer: "key_said" gives it again
+                keySaid = if (graph.editor.setSchoolKey(File(text("file")).readBytes()).isEmpty()) "ok" else "refused"
+                if (keySaid == "ok") graph.applySettings()
+                return keySaid
             }
+            "key_said" -> return keySaid
         }
         val school = graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig
         val status = graph.server.state.value
@@ -66,5 +67,10 @@ class E2eServerReceiver : BroadcastReceiver() {
             .put("certificate", graph.certificate.current() != null)
             .put("refused", status.certificate)
             .toString()
+    }
+
+    private companion object {
+        @Volatile
+        var keySaid = ""
     }
 }

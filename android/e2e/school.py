@@ -369,9 +369,10 @@ def classroom():
             (work / "school.json").write_text(json.dumps({"version": 1, "private_key": key.read_text()}))
         adb("push", str(work / f"{file.name}.json"), "/data/local/tmp/classroom.json")
         adb("shell", f"cp /data/local/tmp/classroom.json /data/data/{APP}/cache/classroom.json; chmod 644 /data/data/{APP}/cache/classroom.json")
-        said = hook("E2eServerReceiver", "key", file=f"/data/data/{APP}/cache/classroom.json")
+        hook("E2eServerReceiver", "key", file=f"/data/data/{APP}/cache/classroom.json")
+        reconnected()
+        said = hook("E2eServerReceiver", "key_said")
         check(f"classroom.json with the {'old' if file == key else 'right'} key once more: {wanted}", said == wanted, said)
-    reconnected()
     answer = server("state")
     check("the tablet signs once itself and forgets the private key",
           (answer.get("certificate"), answer.get("private_key")) == (True, False) and leads("qr-06", second), answer)
