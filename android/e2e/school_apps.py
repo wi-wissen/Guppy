@@ -167,7 +167,7 @@ def tests():
     web.results({APP: ("CURRENT", 1, "a tablet without any app")}, first=True)
     answer = hook("E2eServerReceiver", "code", address=HERE_IS)
     check("shows the code of the school server", answer == ready["code"], answer)
-    hook("E2eServerReceiver", "pair", address=HERE_IS, password=ready["admin_password"])
+    hook("E2eServerReceiver", "pair", address=HERE_IS, password=ready["main_password"])
     if not web.reconnected():
         return
 

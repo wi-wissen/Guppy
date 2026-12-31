@@ -126,11 +126,14 @@ made() {
     node -e '
 const c = require("node:crypto"), z = require("node:zlib"), [school, code, more] = process.argv.slice(1);
 const text64 = (parts) => parts.map((it) => it.toString("base64url")).join(".");
-const plain = (it) => it.toString("base64").replace(/=+$/, ""), salted = c.randomBytes(16);
-const admin = ["pbkdf2-sha256", 600000, plain(salted), plain(c.pbkdf2Sync("e2e-password", salted, 600000, 32, "sha256"))].join("$");
+const plain = (it) => it.toString("base64").replace(/=+$/, "");
+const [admin, main] = ["e2e-password", "e2e-main-password"].map((it) => {
+    const salted = c.randomBytes(16);
+    return ["pbkdf2-sha256", 600000, plain(salted), plain(c.pbkdf2Sync(it, salted, 600000, 32, "sha256"))].join("$");
+});
 const files = { "android.json": JSON.stringify({ version: 1, apps: [] }),
     "classroom.json": JSON.stringify({ version: 1, private_key: require("node:fs").readFileSync(school, "utf8") }) };
-const text = z.deflateRawSync(JSON.stringify({ ...JSON.parse(more), role: "pupil", admin, files }));
+const text = z.deflateRawSync(JSON.stringify({ ...JSON.parse(more), role: "pupil", admin, main, files }));
 if (!code) { console.log("0." + text64([text])); process.exit(); }
 const salt = c.randomBytes(16), iv = c.randomBytes(12), key = c.pbkdf2Sync(code, salt, 600000, 32, "sha256");
 const cipher = c.createCipheriv("aes-256-gcm", key, iv).setAAD(Buffer.from("guppy-qr-1"));

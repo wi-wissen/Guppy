@@ -168,7 +168,7 @@ for name in re.findall(r'"(Brave\w+\.apk)"', source):
         check(f"{name} is there", False, error)
 
 say("Setup with the standard list, and Honeydew as a school asks for it")
-set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}, "android.json": {"extra": ["music-studio"]}}, os.environ["GUPPY_APK"], standard=True)
+set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"}, "android.json": {"extra": ["music-studio"]}}, os.environ["GUPPY_APK"], standard=True)
 check("the first reset is done", until(reset_done, 180), state())
 width, height = map(int, re.search(r"cur=(\d+)x(\d+)", shell("dumpsys window displays")).groups())
 before = state().get("reset_time")

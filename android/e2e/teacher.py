@@ -89,7 +89,7 @@ with open(key, encoding="utf-8") as f:
     private = f.read()
 set_up({
     "device.json": {"room": "r900", "number": "99", "role": "teacher"},
-    "admin.json": {"password": "e2e-password"},
+    "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"},
     "classroom.json": {"private_key": private},
     "netdrives.json": {"services": [{"name": "E2E", "drives": [{"name": "E2E", "url": "dav://10.0.2.2:8765/", "personal": True}]}]},
 }, os.environ["GUPPY_APK"])

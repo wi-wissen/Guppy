@@ -154,10 +154,10 @@ done
 say "Configuration"
 send() { timeout 60 adb shell "content write --uri content://$APP.setup/$1"; }
 echo '{"version": 1, "room": "e2e room"}' | send device.json
-echo '{"version": 1, "password": "e2e-password"}' | send admin.json
+echo '{"version": 1, "password": "e2e-password", "root_password": "e2e-main-password"}' | send admin.json
 answer=$(status)
 has "a wrong file is reported" "$answer" '"device.json":\{"ok":false'
-hasnot "without its content" "$answer" 'e2e room"|e2e-password'
+hasnot "without its content" "$answer" 'e2e room"|e2e-password|e2e-main-password'
 has "finish refuses it" "$(finish)" 'result=2.*invalid_file'
 echo '{"version": 1, "room": "e2e", "number": "01"}' | send device.json
 echo '{"version": 1, "wifi": {"ssid": "AndroidWifi", "password": ""}}' | send network.json

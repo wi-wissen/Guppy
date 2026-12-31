@@ -21,7 +21,7 @@ API = int(os.environ["GUPPY_API"])
 say("Setup")
 set_up({
     "device.json": {"room": "e2e", "number": "09"},
-    "admin.json": {"password": "e2e-password"},
+    "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"},
     "desktop.json": {"bookmarks": [{"title": "Schule", "url": f"{OWN}/start"}, {"title": "Online", "url": "http://example.com/"},
                                    {"title": "Im Browser", "url": f"{OWN}/browser"}]},
     "android.json": {"web_apps": [{"url": f"{OWN}/start", "hosts": ["login.localhost"]}, {"url": f"{OWN}/browser", "open": "browser"},

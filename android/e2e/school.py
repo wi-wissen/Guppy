@@ -7,16 +7,20 @@
 Prints "ok" and "FAIL" lines as run.sh does. The emulator sees this computer as 10.0.2.2. mDNS does not get through,
 so the tablet is paired by hand, as in "Geräte-Einrichtung". Needs openssl, ssh-keygen, samba, and sudo for Samba's port.
 """
+import http.client
 import json
 import os
 import pathlib
 import re
 import shlex
+import ssl
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.parse
+
+from tablet import Teacher
 
 APP = "io.github.wi_wissen.goldfish"
 HOST = "10.0.2.2"
@@ -24,8 +28,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 GOLDFISH = pathlib.Path(os.environ["GOLDFISH_OS"]).resolve()
 work = pathlib.Path(tempfile.mkdtemp(prefix="guppy-school-"))
 work.chmod(0o755)
-# yescrypt, as Goldfish OS writes it, for the password "geheim".
-YESCRYPT = "$y$j9T$F5Jx5fExrKuPp53xLKQ..1$iLMagHjBvrahXhlULvb9yW5faxBRfc3sREKM24WCe2C"
+# yescrypt, as Goldfish OS writes it, for the password "geheim-für-alle".
+YESCRYPT = "$y$j9T$F5Jx5fExrKuPp53xLKQ..1$4D7quCrPOxdI.2Bu2th4xfmTV82Me8DFa2kVxNW4Xn2"
 failed = 0
 
 
@@ -261,6 +265,124 @@ def projector_restart():
     check("after a restart nobody opens it", hook("E2eReceiver", "projector") == "READY false")
 
 
+# --- The classroom: a certificate from the school server, or one of the tablet's own
+
+LESSONS, EVERYTHING = "Ok(right=ADMIN)", "Ok(right=MAIN)"
+
+
+def public(file):
+    return " ".join(pathlib.Path(f"{file}.pub").read_text().split()[:2])
+
+
+def lets_in(name, by=None):
+    """A teacher's computer with the school's key gets in, and the tablet proves this name to it with its certificate."""
+    adb("forward", "tcp:47100", "tcp:47100")
+    computer = Teacher(str(by or key), name)
+    try:
+        until(lambda: computer.state or computer.process.poll() is not None, 20)
+        return bool(computer.state)
+    finally:
+        computer.close()
+
+
+def leads(name, by=None):
+    """The same, as soon as the tablet has begun anew."""
+    return until(lambda: lets_in(name, by), 30)
+
+
+def settle(command, **extras):
+    """What a person does in "Geräte-Einrichtung", until the school server has answered too."""
+    server(command, **extras)
+    reconnected()
+    answer = server("run")
+    reconnected()
+    return answer
+
+
+def another_device(name):
+    """Somebody else at the school server has this name."""
+    unchecked = ssl.create_default_context()
+    unchecked.check_hostname, unchecked.verify_mode = False, ssl.CERT_NONE
+
+    def ask(path, body, token=None):
+        connection = http.client.HTTPSConnection("127.0.0.1", 47110, timeout=30, context=unchecked)
+        connection.request("POST", path, json.dumps(body), {"Content-Type": "application/json", **({"Authorization": f"Bearer {token}"} if token else {})})
+        answer = connection.getresponse()
+        return answer.status, json.loads(answer.read())
+    status, answer = ask("/v1/pair", {"password": ready["main_password"], "device_id": "twin", "name": name})
+    room, number = name.split("-")
+    return status == 200 and ask("/v1/report", {"device_id": "twin", "name": name, "room": room, "number": number}, answer["token"])[0] == 200
+
+
+def new_school_key(name):
+    """A key for the school, and the classroom.json of a setup with it."""
+    file = work / name
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "test", "-f", str(file)], check=True)
+    (work / f"{name}.json").write_text(json.dumps({"version": 1, "private_key": file.read_text()}))
+    return file
+
+
+def classroom():
+    print("\n== The classroom", flush=True)
+    answer = server("state")
+    check("the school server has signed a certificate, the tablet has no private key",
+          (answer.get("certificate"), answer.get("private_key"), answer.get("refused")) == (True, False, None), answer)
+    check("a teacher's computer finds it under its name", leads("qr-03"), answer)
+    check("and not under another one", not lets_in("qr-04"))
+
+    answer = settle("rename", room="qr", number="04")
+    check("renamed: a new certificate comes by itself", answer.get("certificate") is True and leads("qr-04"), answer)
+
+    check("another device takes a name", another_device("qr-05"))
+    answer = settle("rename", room="qr", number="05")
+    check("a name that another device has is refused, and the tablet says why",
+          (answer.get("certificate"), answer.get("refused")) == (False, "NAME_TAKEN"), answer)
+    check("so no teacher sees it", not lets_in("qr-05"))
+    answer = settle("rename", room="qr", number="03")
+    check("with a name of its own it is back", (answer.get("certificate"), answer.get("refused")) == (True, None) and leads("qr-03"), answer)
+
+    # As a fixed teacher tablet: the key of the server, locked with its admin password by OpenSSH, opens on Android.
+    answer = settle("rename", room="qr", number="03", role="teacher")
+    check("a teacher tablet has the key locked only", (answer.get("locked_key"), answer.get("private_key")) == (True, False), answer)
+    began = time.monotonic()
+    said = [hook("E2eServerReceiver", "unlock", password=it) for it in (ready["main_password"], ready["admin_password"])]
+    check("the admin password opens it, no other one", said == ["Wrong", LESSONS], said)
+    print(f"note  two tries took {time.monotonic() - began:.1f} s", flush=True)
+    answer = settle("run")
+    check("and it stays open", answer.get("private_key") is True, answer)
+    answer = settle("rename", room="qr", number="03", role="pupil")
+    check("a pupil tablet gives the private key away again", (answer.get("private_key"), answer.get("certificate")) == (False, True) and leads("qr-03"), answer)
+
+    # The school makes a new key.
+    second = new_school_key("second")
+    (folder / "config/classroom.json").write_text(json.dumps({"version": 1, "school_public_key": public(second), "private_key": second.read_text()}))
+    answer = settle("run")
+    check("a new school key: a new certificate", answer.get("school_key") == public(second) and answer.get("certificate") is True and leads("qr-03", second), answer)
+    check("and the old key opens nothing", not lets_in("qr-03"))
+
+    # Without a school server.
+    server("unpair")
+    answer = settle("rename", room="qr", number="06")
+    check("without a school server a new name has no certificate", answer.get("certificate") is False and not lets_in("qr-06", second), answer)
+    for file, wanted in ((key, "refused"), (second, "ok")):
+        if file == key:
+            (work / "school.json").write_text(json.dumps({"version": 1, "private_key": key.read_text()}))
+        adb("push", str(work / f"{file.name}.json"), "/data/local/tmp/classroom.json")
+        adb("shell", f"cp /data/local/tmp/classroom.json /data/data/{APP}/cache/classroom.json; chmod 644 /data/data/{APP}/cache/classroom.json")
+        said = hook("E2eServerReceiver", "key", file=f"/data/data/{APP}/cache/classroom.json")
+        check(f"classroom.json with the {'old' if file == key else 'right'} key once more: {wanted}", said == wanted, said)
+    reconnected()
+    answer = server("state")
+    check("the tablet signs once itself and forgets the private key",
+          (answer.get("certificate"), answer.get("private_key")) == (True, False) and leads("qr-06", second), answer)
+
+    # Back to the school server for everything that follows.
+    server("pair", address=HOST, password=ready["main_password"])
+    reconnected()
+    answer = settle("rename", room="qr", number="03")
+    return check("connected again", answer.get("name") == "r12-01" and answer.get("certificate") is True, answer)
+
+
 def finish():
     school.stdin.close()
     school.wait(20)
@@ -278,26 +400,34 @@ def tests():
     check("shows the code of the server's certificate", code == ready["code"], code)
     answer = hook("E2eServerReceiver", "pair", address=HOST, password="wrong")
     check("a wrong password does not pair", answer == "problem WRONG_PASSWORD", answer)
-    answer = server("pair", address=HOST, password=ready["admin_password"])
-    if not check("pairs with the server's admin password", answer.get("name") == "r12-01" and not answer.get("problem"), answer):
+    answer = hook("E2eServerReceiver", "pair", address=HOST, password=ready["admin_password"])
+    check("the admin password of the server does not either", answer == "problem WRONG_PASSWORD", answer)
+    answer = server("pair", address=HOST, password=ready["main_password"])
+    if not check("pairs with the server's main password", answer.get("name") == "r12-01" and not answer.get("problem"), answer):
         return
     listed = (folder / "state/devices.json").read_text()
     check("is in the server's list of devices", "qr-03" in listed and "Guppy" in listed, listed)
 
     # Settings
-    before = hook("E2eServerReceiver", "admin", password="e2e-password")
-    check("the admin password of the setup counts", before == "Ok", before)
+    def opens_with(*passwords):
+        return [hook("E2eServerReceiver", "admin", password=it) for it in passwords]
+    before = opens_with("e2e-password", "e2e-main-password")
+    check("both passwords of the setup count, each with its right", before == [LESSONS, EVERYTHING], before)
     (folder / "config/desktop.json").write_text('{"version": 1, "bookmarks": [{"title": "Schülerzeitung", "url": "https://example.org/"}]}')
-    (folder / "shadow").write_text(f"admin:{YESCRYPT}:1:0:99999:7:::\n")
+    main = next(it for it in (folder / "shadow").read_text().splitlines() if it.startswith("root:"))
+    (folder / "shadow").write_text(f"admin:{YESCRYPT}:1:0:99999:7:::\n{main}\n")
     (folder / "state/settings.json").write_text('{"distribute": true, "updates": {"updates": "stable", "rooms": {"qr": "testing"}}}')
     hook("E2eServerReceiver", "run")
     if not reconnected():
         return
     answer = server("state")
-    check("takes the settings over", answer.get("bookmarks") == "Schülerzeitung" and answer.get("school_key") is True, answer)
+    check("takes the settings over", answer.get("bookmarks") == "Schülerzeitung" and answer.get("school_key") == public(key), answer)
     check("and the update channel of its room", answer.get("channel") == "testing", answer)
-    new, old = (hook("E2eServerReceiver", "admin", password=it) for it in ("geheim", "e2e-password"))
-    check("the server's admin password counts now, not the old one", (new, old) == ("Ok", "Wrong"), (new, old))
+    now = opens_with("geheim-für-alle", ready["main_password"], "e2e-password", "e2e-main-password")
+    check("the server's two passwords count now, not the old ones", now == [LESSONS, EVERYTHING, "Wrong", "Wrong"], now)
+    opens_with("geheim-für-alle")  # the wrong ones are forgotten
+    if not classroom():
+        return
 
     # Persons. The school server comes first among the services of "Meine Dateien".
     answer = hook("E2eReceiver", "sign_in", user=teacher["username"], password="wrong")

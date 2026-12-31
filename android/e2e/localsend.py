@@ -113,7 +113,7 @@ if not check("LocalSend is there", "Success" in answer, answer):
     end()
 set_up({
     "device.json": {"room": "r204", "number": "07"},
-    "admin.json": {"password": "e2e-password"},
+    "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"},
     "classroom.json": {"private_key": private},
     "netdrives.json": DRIVES,
 }, os.environ["GUPPY_APK"])

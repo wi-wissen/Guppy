@@ -178,7 +178,7 @@ twins = present(CLOCKS + CALENDARS)
 check("this Android has a clock or a calendar of its own", twins)
 set_up({
     "device.json": {"room": "e2e", "number": "01"},
-    "admin.json": {"password": "e2e-password"},
+    "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"},
     "android.json": {"remove": standard_without("documents", "calculator", "clock", "calendar")},
     "netdrives.json": {"services": [{"name": "Schule", "drives": [{"name": "Eigene Dateien", "url": "dav://10.0.2.2:8765/"}]}]},
 }, os.environ["GUPPY_APK"])

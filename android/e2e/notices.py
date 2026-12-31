@@ -126,7 +126,7 @@ API = int(shell("getprop ro.build.version.sdk"))
 for package, label in ((CHAT, "Chat"), (GAME, "Game")):
     check(f"an app that notifies: {label}", "Success" in app(package, label))
 allowed = {"apps": [{"package": CHAT, "source": "fdroid", "notifications": True}, {"package": GAME, "source": "fdroid"}]}
-set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}, "android.json": allowed}, os.environ["GUPPY_APK"])
+set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"}, "android.json": allowed}, os.environ["GUPPY_APK"])
 check("ready", until(reset_done, 180), state())
 shell(f"cmd notification disallow_listener {LISTENER}")
 check("the access is gone for now", until(lambda: "bound=false" in there(), 20), there())

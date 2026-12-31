@@ -380,7 +380,7 @@ def set_up(apps, room="apps", **more):
     shell(f"settings put global http_proxy 10.0.2.2:{PORT}")
     for name, content in {
         "device.json": {"version": 1, "room": room, "number": "01"},
-        "admin.json": {"version": 1, "password": "e2e-password"},
+        "admin.json": {"version": 1, "password": "e2e-password", "root_password": "e2e-main-password"},
         "network.json": {"version": 1, "wifi": {"ssid": "AndroidWifi", "password": ""}},
         "android.json": {"version": 1, "apps": apps, **more},
     }.items():

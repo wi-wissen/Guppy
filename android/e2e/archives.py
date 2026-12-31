@@ -83,7 +83,7 @@ with open(os.path.join(folder, "Main.java"), "w", encoding="utf-8") as source:
     source.write(SOURCE)
 base = build_app(folder, NAME, f'<application android:label="Parts">{LAUNCHER}</application>', folder)
 parts = [part("config.x86_64", "x86_64"), part("config.arm64_v8a", "arm64-v8a"), part("config.de"), part("config.fr"), part("config.xhdpi")]
-set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}}, os.environ["GUPPY_APK"])
+set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"}}, os.environ["GUPPY_APK"])
 check("the first reset is done", until(reset_done, 180), state())
 archive("parts.xapk", base, *parts)
 archive("foreign.apks", base, part("config.riscv64", "riscv64"))  # the emulator translates ARM code

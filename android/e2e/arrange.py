@@ -77,7 +77,7 @@ def in_front(name):
 
 
 print("== Setup", flush=True)
-set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password"}}, os.environ["GUPPY_APK"])
+set_up({"device.json": {"room": "e2e", "number": "01"}, "admin.json": {"password": "e2e-password", "root_password": "e2e-main-password"}}, os.environ["GUPPY_APK"])
 check("the first reset is done", until(reset_done, 120), state())
 if PHONE:
     shell("wm size 1080x1920; wm density 480")
