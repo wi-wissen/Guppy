@@ -282,7 +282,10 @@ def sees(*texts, seconds=20):
 
 
 def said():
-    return sorted(set().union(*(node.words for node in nodes()), set()))
+    """All words on the page. While something moves Android gives nothing, so it is asked again."""
+    found = []
+    until(lambda: found.append(nodes()) or found[-1], 5)
+    return sorted(set().union(*(node.words for node in found[-1]), set()))
 
 
 def sign_in_admin(password="e2e-password"):
