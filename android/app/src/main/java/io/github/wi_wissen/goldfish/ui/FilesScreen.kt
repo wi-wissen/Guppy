@@ -51,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -103,6 +104,47 @@ fun TeacherSignInScreen(user: String?, onSignIn: () -> Unit, onAdmin: () -> Unit
             )
             Button(onSignIn) { Text(stringResource(if (user == null) R.string.teacher_sign_in else R.string.files_title)) }
             TextButton(onAdmin) { Text(stringResource(R.string.admin_title)) }
+            TextButton(onClose) { Text(stringResource(R.string.close)) }
+        }
+    }
+}
+
+/** A teacher tablet that has the school's key from the school server only: the admin password opens it once. */
+@Composable
+fun UnlockKeyScreen(checking: Boolean, message: LoginMessage?, onClose: () -> Unit, onOpen: (String) -> Unit) {
+    // Not saveable on purpose, as on the sign-in of the admin.
+    var password by remember { mutableStateOf("") }
+    LaunchedEffect(message) { if (message != null) password = "" }
+    val ready = password.isNotEmpty() && !checking && message !is LoginMessage.Wait
+    val open = { if (ready) onOpen(password) }
+    Surface(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        ) {
+            Image(painterResource(R.drawable.mark), null, Modifier.size(88.dp))
+            Text(stringResource(R.string.classroom), style = MaterialTheme.typography.headlineMedium)
+            Text(
+                stringResource(R.string.unlock_key_text),
+                Modifier.widthIn(max = 420.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            PasswordField(
+                password,
+                { password = it },
+                stringResource(R.string.login_password),
+                Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+                error = when (message) {
+                    is LoginMessage.Wait -> stringResource(R.string.login_wait, message.time)
+                    LoginMessage.Wrong -> stringResource(R.string.login_wrong)
+                    null -> null
+                },
+                enabled = !checking,
+                onDone = open,
+            )
+            Button(open, enabled = ready) { Text(stringResource(if (checking) R.string.unlock_key_busy else R.string.login_open)) }
             TextButton(onClose) { Text(stringResource(R.string.close)) }
         }
     }

@@ -174,6 +174,11 @@ Nothing has been tested on a real tablet yet.
 Only a real tablet can show: factory reset protection in the recovery menu, WebUSB with real
 hardware, behaviour of the manufacturer's Android, Samsung DeX, a week of lessons.
 
+- 2026-12-31: Two passwords, as in Goldfish OS. The admin password is for teaching, the main password for everything; what is about the
+  place, the network, accounts or security needs the main password. A school server hands out no usable school key any more: a pupil tablet
+  gets a certificate for its name, a teacher tablet opens the locked key once with the admin password. The page "Verwaltung" follows the same
+  rule: reset and restart are for teaching, Android's settings are not. Nothing of it was tried on a real tablet.
+
 ## Stages
 
 Requirement by requirement: [SPEC-CHECK.md](SPEC-CHECK.md).

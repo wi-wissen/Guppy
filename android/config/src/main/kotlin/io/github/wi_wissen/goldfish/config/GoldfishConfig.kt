@@ -27,6 +27,23 @@ public object GoldfishConfig {
 
     public fun parse(file: ConfigFile, bytes: ByteArray): ConfigResult<ConfigModel> = read(file, bytes).result
 
+    /** [parse], and what only a setup asks for: both passwords themselves, and the usable school key. */
+    public fun parseForSetup(file: ConfigFile, bytes: ByteArray): ConfigResult<ConfigModel> {
+        val parsed = read(file, bytes)
+        val problems = forSetup(parsed)
+        return if (problems.isEmpty()) parsed.result else Invalid(problems)
+    }
+
+    private fun forSetup(parsed: Parsed): List<Problem> {
+        val root = parsed.root as? Node.Obj ?: return emptyList()
+        return when (val model = parsed.result.getOrNull()) {
+            is AdminConfig.Hashes -> listOf(hashedPassword(root))
+            is AdminConfig.Passwords -> missingPassword(root, model)
+            is ClassroomConfig -> if ("school_public_key" in root.entries) listOf(storedKey(root)) else emptyList()
+            else -> emptyList()
+        }
+    }
+
     /**
      * Checks all files of a tablet together: each file, the required ones, the picture desktop.json names
      * server.json for apps from the school server, both passwords and the usable school key. [admin]: the hashes of a
@@ -55,9 +72,7 @@ public object GoldfishConfig {
             if (model is DesktopConfig && model.wallpaper != null) {
                 problems += checkNamedWallpaper(root.entries.getValue("wallpaper").line, model.wallpaper, wallpaper)
             }
-            if (model is AdminConfig.Hashes) problems += hashedPassword(root)
-            if (model is AdminConfig.Passwords) problems += missingPassword(root, model)
-            if (model is ClassroomConfig && "school_public_key" in root.entries) problems += storedKey(root)
+            problems += forSetup(parsed)
             if (model is AndroidConfig && ConfigFile.SERVER !in files) problems += checkServerSources(root)
             // With a problem in desktop.json nobody knows its bookmarks, and a school server may bring them later.
             val bookmarksKnown = ConfigFile.DESKTOP in models || ConfigFile.DESKTOP !in files && ConfigFile.SERVER !in files

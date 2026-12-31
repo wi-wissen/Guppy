@@ -69,6 +69,7 @@ import io.github.wi_wissen.goldfish.classroom.Blocks
 import io.github.wi_wissen.goldfish.classroom.ClassroomNetwork
 import io.github.wi_wissen.goldfish.classroom.Overlays
 import io.github.wi_wissen.goldfish.classroom.PupilController
+import io.github.wi_wissen.goldfish.classroom.TabletCertificate
 import io.github.wi_wissen.goldfish.classroom.TeacherController
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
@@ -326,7 +327,7 @@ class AppGraph(
     val rights = Rights(
         role = { config.settings()?.device?.role },
         isScreenLockSet = { control.isScreenLockSet },
-        schoolKey = { (config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.schoolKey },
+        school = { config.model(ConfigFile.CLASSROOM) as? ClassroomConfig },
         signedIn = { school -> server.teacherPass.value?.permission(school) },
     )
 
@@ -343,7 +344,7 @@ class AppGraph(
         settingsGuard.close()
     }
 
-    /** Somebody may lay the tablet aside while the settings are open. Until then the start screen closes them. */
+    /** Only with the main password. Somebody may lay the tablet aside while the settings are open. Until then the start screen closes them. */
     @Synchronized
     fun openSettingsForAdmin() {
         if (settingsGuard.isClosed) kept.restore() // not what a pupil has left
@@ -589,6 +590,7 @@ class AppGraph(
     }
 
     val capture = ScreenCapture(context) { rights().projectMedia }
+    val certificate = TabletCertificate(config)
     val pupil = PupilController(context, this)
     val overlays = Overlays(context, this)
 
@@ -1226,7 +1228,7 @@ class AppGraph(
 
     enum class Repair { NONE, ASKED, OPEN }
 
-    /** An admin has signed in on a tablet that stays closed because its reset does not work. */
+    /** Somebody with the main password has signed in on a tablet that stays closed because its reset does not work. */
     val repair = MutableStateFlow(Repair.NONE)
 
     /**

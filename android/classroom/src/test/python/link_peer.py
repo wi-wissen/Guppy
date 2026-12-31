@@ -4,7 +4,8 @@ test instead of /run and /var/lib, and without root.
 
     link_peer.py CLASSROOM-DIR FOLDER
 
-FOLDER holds key and known_hosts, and key-cert.pub with teacher-key for a teacher permission of a school server."""
+FOLDER holds key and known_hosts: a fixed teacher PC with the school's key. With teacher-key and teacher-key-cert.pub it
+is a device on which somebody holds the teacher permission of a school server."""
 
 import os
 import runpy
@@ -24,6 +25,8 @@ def at(name):
 
 gc.KEY, gc.KNOWN_HOSTS, gc.TEACHER_MARK = at("key"), at("known_hosts"), at("teacher")
 gc.TEACHER_KEY, gc.TEACHER_CERT = at("teacher-key"), at("teacher-key-cert.pub")
+if not os.path.exists(gc.TEACHER_CERT):
+    open(gc.TEACHER_MARK, "a").close()
 gc.show_socket = lambda _runtime: at("show.sock")
 webfilter.load.__defaults__ = webfilter.save.__defaults__ = (at("webfilter.json"),)
 wol.Known.__init__.__defaults__ = (at("devices.json"),)

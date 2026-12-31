@@ -189,7 +189,7 @@ class SchoolServerTest {
             shadow(YESCRYPT, main)
             val changed = sync.run(state, null, inventory).settings!!
             assertTrue(changed.files.isEmpty())
-            assertTrue(CryptHash.verify("geheim", changed.adminPasswordHash!!))
+            assertTrue(CryptHash.verify("geheim-für-alle", changed.adminPasswordHash!!))
             assertNull(changed.mainPasswordHash)
             assertEquals("not applied: offered again", YESCRYPT, sync.run(state, null, inventory).settings?.adminPasswordHash)
 
@@ -386,7 +386,7 @@ class SchoolServerTest {
     }
 
     private companion object {
-        /** What Goldfish OS writes for the password "geheim". */
-        const val YESCRYPT = "\$y\$j9T\$F5Jx5fExrKuPp53xLKQ..1\$iLMagHjBvrahXhlULvb9yW5faxBRfc3sREKM24WCe2C"
+        /** What Goldfish OS writes for the password "geheim-für-alle". */
+        const val YESCRYPT = "\$y\$j9T\$F5Jx5fExrKuPp53xLKQ..1\$4D7quCrPOxdI.2Bu2th4xfmTV82Me8DFa2kVxNW4Xn2"
     }
 }

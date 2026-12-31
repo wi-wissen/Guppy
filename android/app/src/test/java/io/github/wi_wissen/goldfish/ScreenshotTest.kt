@@ -19,11 +19,14 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -69,6 +72,7 @@ import io.github.wi_wissen.goldfish.ui.AdminState
 import io.github.wi_wissen.goldfish.ui.AppRow
 import io.github.wi_wissen.goldfish.ui.BrokenScreen
 import io.github.wi_wissen.goldfish.ui.ChooseAccountScreen
+import io.github.wi_wissen.goldfish.ui.ClassroomKey
 import io.github.wi_wissen.goldfish.ui.CoverScreen
 import io.github.wi_wissen.goldfish.ui.PreparingScreen
 import io.github.wi_wissen.goldfish.ui.CutOffScreen
@@ -85,6 +89,7 @@ import io.github.wi_wissen.goldfish.ui.RebootNotice
 import io.github.wi_wissen.goldfish.ui.ServerView
 import io.github.wi_wissen.goldfish.ui.SetupNeededScreen
 import io.github.wi_wissen.goldfish.ui.ShownScreen
+import io.github.wi_wissen.goldfish.ui.UnlockKeyScreen
 import io.github.wi_wissen.goldfish.ui.ShownWindow
 import io.github.wi_wissen.goldfish.ui.SignMenu
 import io.github.wi_wissen.goldfish.ui.StartActions
@@ -334,12 +339,12 @@ class ScreenshotTest {
         assertEquals(listOf("Herr Weber geheim12"), sent)
     }
 
-    @Test fun login() = shot("login") { LoginScreen(false, LoginMessage.Wrong, {}, {}) }
+    @Test fun login() = shot("login") { LoginScreen(false, LoginMessage.Wrong, false, {}, {}, {}) }
 
     @Test
     fun loginSendsThePassword() {
         val sent = mutableListOf<String>()
-        compose.setContent { GuppyTheme { LoginScreen(false, null, {}, sent::add) } }
+        compose.setContent { GuppyTheme { LoginScreen(false, null, false, {}, {}, sent::add) } }
         compose.onNodeWithText("Admin-Passwort").performTextInput("secret")
         compose.onNodeWithText("Öffnen").performClick()
         assertEquals(listOf("secret"), sent)
@@ -347,7 +352,7 @@ class ScreenshotTest {
 
     @Test
     @Config(qualifiers = TABLET_DARK)
-    fun loginDark() = shot("login-wait-dark") { LoginScreen(false, LoginMessage.Wait("0:27"), {}, {}) }
+    fun loginDark() = shot("login-wait-dark") { LoginScreen(false, LoginMessage.Wait("0:27"), true, {}, {}, {}) }
 
     private fun above(content: @Composable () -> Unit): @Composable () -> Unit = {
         Box {
@@ -394,6 +399,56 @@ class ScreenshotTest {
 
     @Test fun adminServer() = page(AdminSection.SERVER)
 
+    /** With the admin password: what needs the main password is still there, says so and does not react. */
+    @Test
+    fun adminWithTheAdminPassword() {
+        val shown = mutableStateOf(AdminSection.DEVICE)
+        var asked = 0
+        val actions = object : AdminActions {
+            override fun askMain() { asked++ }
+            override suspend fun saveDevice(room: String, number: String, teacher: Boolean) = error("not allowed")
+            override fun openSettings() = error("not allowed")
+        }
+        val state = admin.copy(hasMain = false, missing = listOf(MissingRight.INPUT), classroom = ClassroomKey.NEEDS_KEY, server = ServerView("r12-01", "ABCD EFGH IJKL MNOP"))
+        compose.setContent { GuppyTheme { key(shown.value) { AdminScreen(state, actions, shown.value) } } }
+        for (section in AdminSection.entries) {
+            shown.value = section
+            compose.waitForIdle()
+            val notes = compose.onAllNodesWithText("Was ausgegraut ist, geht nur mit dem Hauptpasswort.").fetchSemanticsNodes().size
+            val free = section in setOf(AdminSection.APPS, AdminSection.KIOSK, AdminSection.TEST)
+            assertEquals(section.name, if (free) 0 else 1, notes)
+            if (!free) save("admin-lessons-${section.name.lowercase()}")
+        }
+        shown.value = AdminSection.DEVICE
+        compose.waitForIdle()
+        compose.onNodeWithText("Raum").assertIsNotEnabled()
+        compose.onNodeWithText("Datei wählen").assertIsNotEnabled()
+        compose.onNodeWithText("Eingeben").performClick()
+        assertEquals(1, asked)
+        shown.value = AdminSection.MANAGEMENT
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Neu starten").onLast().assertIsEnabled()
+        compose.onNodeWithText("Entfernen").assertIsNotEnabled()
+        compose.onNodeWithText("Öffnen").assertIsNotEnabled()
+        shown.value = AdminSection.SERVER
+        compose.waitForIdle()
+        compose.onNodeWithText("Trennen").assertIsNotEnabled()
+        compose.onNodeWithText("Einstellungen jetzt holen").assertIsEnabled()
+    }
+
+    @Test
+    fun aNewNameWithoutASchoolServerNeedsTheKeyAgain() {
+        val hint = "Nach dieser Änderung braucht der Klassenraum"
+        compose.setContent { GuppyTheme { AdminScreen(admin.copy(renamedNeedsKey = true), object : AdminActions {}, AdminSection.DEVICE) } }
+        compose.onAllNodesWithText(hint, substring = true).assertCountEquals(0)
+        compose.onNodeWithText("Nummer").performTextReplacement("08")
+        compose.onNodeWithText(hint, substring = true).assertExists()
+    }
+
+    @Test fun unlockKey() = shot("unlock-key") { UnlockKeyScreen(false, null, {}, {}) }
+
+    @Test fun loginMain() = shot("login-main") { LoginScreen(false, null, true, {}, {}, {}) }
+
     @Test fun adminMissingRights() = shot("admin-missing-rights") {
         AdminScreen(admin.copy(missing = MissingRight.entries, settingsGaps = listOf("accessibility service"), recovery = FactoryResetProtection.ACTIVE), object : AdminActions {}, AdminSection.PROTECTION)
     }
@@ -411,7 +466,7 @@ class ScreenshotTest {
         compose.onNodeWithText("Verbinden").performClick()
         compose.onNodeWithText("ABCD EFGH IJKL MNOP").assertExists()
         save("admin-server-compare")
-        compose.onNodeWithText("Admin-Passwort").performTextInput("server password")
+        compose.onNodeWithText("Hauptpasswort des Servers").performTextInput("server password")
         compose.onAllNodesWithText("Verbinden").onLast().performClick()
         compose.waitForIdle()
         assertEquals(listOf("server password"), pairs)

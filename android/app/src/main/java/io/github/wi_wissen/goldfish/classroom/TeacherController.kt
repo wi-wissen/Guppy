@@ -21,6 +21,9 @@ import androidx.core.content.edit
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
+import io.github.wi_wissen.goldfish.store.AdminAuth
+import io.github.wi_wissen.goldfish.store.AdminRight
+import java.text.Normalizer
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.Dispatchers
@@ -136,9 +139,33 @@ class TeacherController(private val context: Context, private val graph: AppGrap
     val canSignIn: Boolean
         get() = graph.state.finished && !graph.rights.isTeachersDevice && graph.config.model(ConfigFile.CLASSROOM) is ClassroomConfig && graph.server.pairing != null
 
+    /** A fixed teacher tablet that has the school's key from the server only: it opens once, with the admin password. */
+    val isLocked: Boolean
+        get() = graph.state.finished && graph.rights.isTeachersDevice && graph.control.isScreenLockSet && lockedKey() != null
+
+    private fun lockedKey() = (graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.takeIf { it.privateKey == null }?.lockedKey
+
+    /** Slow on purpose, call it off the main thread. Wrong passwords count with those of the device setup. */
+    fun unlock(password: String): AdminAuth.Result {
+        val result = graph.auth.attempt {
+            val held = graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig
+            // OpenSSH takes the bytes as they are, and a keyboard may send an umlaut in two parts.
+            val key = lockedKey()?.let { lock -> setOf(password, Normalizer.normalize(password, Normalizer.Form.NFC)).firstNotNullOfOrNull(lock::open) }
+            if (held == null || key == null) return@attempt null
+            graph.config.put(ConfigFile.CLASSROOM, ClassroomConfig(held.publicKey, key, held.lockedKey).toBytes())
+            AdminRight.ADMIN
+        }
+        if (result is AdminAuth.Result.Ok) graph.rights.refresh()
+        return result
+    }
+
+    /** "Klassenraum" leads to a page that asks for something first. */
+    val asksFirst: Boolean
+        get() = canSignIn || isLocked
+
     /** Whether "Klassenraum" is offered on this device: somebody else than a teacher finds the way to the sign-in there. */
     val isOffered: Boolean
-        get() = isAvailable || canSignIn
+        get() = isAvailable || asksFirst
 
     @Synchronized
     fun open(): Classroom? {

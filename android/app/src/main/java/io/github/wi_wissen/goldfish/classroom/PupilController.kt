@@ -15,8 +15,6 @@ import android.os.PowerManager
 import android.util.Log
 import io.github.wi_wissen.goldfish.AppGraph
 import io.github.wi_wissen.goldfish.capture.GuppyAccessibilityService
-import io.github.wi_wissen.goldfish.config.ClassroomConfig
-import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.DeviceRole
 import io.github.wi_wissen.goldfish.kiosk.ScreenRule
 import io.github.wi_wissen.goldfish.look.AppIcons
@@ -42,7 +40,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class PupilController(private val context: Context, private val graph: AppGraph) {
     private val current = MutableStateFlow<PupilService?>(null)
 
-    /** Null on a teacher tablet, without a school key and before the setup. */
+    /** Null on a teacher tablet, without a certificate of the school and before the setup. */
     val service: StateFlow<PupilService?> = current.asStateFlow()
 
     /** Seconds until an announced restart, for the notice on the screen. */
@@ -63,14 +61,15 @@ class PupilController(private val context: Context, private val graph: AppGraph)
     @Synchronized
     fun refresh() {
         val settings = graph.config.settings()
-        val key = (graph.config.model(ConfigFile.CLASSROOM) as? ClassroomConfig)?.schoolKey
-        val wanted = settings?.takeIf { graph.state.finished && it.device.role == DeviceRole.PUPIL && key != null }
-        val identity = wanted?.let { listOf(it.device, key!!.fingerprint(), it.android, it.netdrives != null) }
+        if (graph.state.finished) graph.certificate.settle()
+        val proof = graph.certificate.current()
+        val wanted = settings?.takeIf { graph.state.finished && it.device.role == DeviceRole.PUPIL && proof != null }
+        val identity = wanted?.let { listOf(it.device, proof!!.school, proof.certificate, it.android, it.netdrives != null) }
         if (identity == running && (identity == null || job?.isActive == true)) return
         val led = running != null
         stop()
         running = identity
-        if (wanted == null || key == null) {
+        if (wanted == null || proof == null) {
             if (led) letGo()
             return
         }
@@ -78,8 +77,9 @@ class PupilController(private val context: Context, private val graph: AppGraph)
             name = wanted.device.name,
             room = wanted.device.room,
             seat = wanted.device.number,
-            schoolKey = key,
+            schoolKey = proof.school,
             hostKey = graph.config.deviceKey(),
+            certificate = proof.certificate,
             boot = graph.bootCount().toString(),
             features = if (wanted.netdrives == null) Feature.ANDROID - Feature.DRIVES else Feature.ANDROID,
             kioskApps = graph.catalog.kioskApps(TeacherKiosk.packages(wanted), graph.files.services.isNotEmpty()).map { KioskApp(it.packageName, it.label) },

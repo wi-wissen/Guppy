@@ -61,6 +61,8 @@ public class SyncResult internal constructor(
     /** The update channel for the room of this tablet: "stable", "testing", or null: decide yourself. */
     public val updates: String?,
     public val settings: SettingsUpdate?,
+    /** The server knows this tablet under its name of now. */
+    public val reported: Boolean = false,
 )
 
 /** The tablet's side of pairing, report and settings: goldfish-server-client of Goldfish OS. */
@@ -164,6 +166,7 @@ public class ServerSync(
     public fun run(state: ServerState, config: ServerConfig?, inventory: Inventory): SyncResult {
         var now = state
         var updates: String? = null
+        var reported = false
         return try {
             var pairing = now.pairing ?: pairWithKey(config ?: return SyncResult(now, null, null, null))
             now = now.with(pairing)
@@ -177,6 +180,7 @@ public class ServerSync(
                 Channel(pairing.address, pairing.fingerprint, pairing.token, connections = connections).post("/v1/report", report)
             }
             check(answer)
+            reported = true
             updates = answer.json.text("updates")?.takeIf { it == "stable" || it == "testing" }
             var problem: ServerException? = null
             (answer.json["change"] as? JsonObject)?.let { change ->
@@ -187,9 +191,9 @@ public class ServerSync(
                     problem = error // stays with the old server
                 }
             }
-            SyncResult(now, problem, updates, settings(now, pairing))
+            SyncResult(now, problem, updates, settings(now, pairing), reported)
         } catch (error: ServerException) {
-            SyncResult(now, error, updates, null)
+            SyncResult(now, error, updates, null, reported)
         }
     }
 

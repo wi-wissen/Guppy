@@ -66,7 +66,7 @@ class PhoneTest(private val name: String, private val qualifiers: String) {
         "admin-device" to { AdminScreen(admin, object : AdminActions {}, AdminSection.DEVICE) },
         "users" to { AdminScreen(admin, object : AdminActions {}, AdminSection.USERS) },
         "choose" to { ChooseAccountScreen(listOf("Frau Müller", "Herr Weber"), {}, {}, {}) },
-        "login" to { LoginScreen(false, LoginMessage.Wrong, {}, {}) },
+        "login" to { LoginScreen(false, LoginMessage.Wrong, false, {}, {}, {}) },
     )
 
     @Test

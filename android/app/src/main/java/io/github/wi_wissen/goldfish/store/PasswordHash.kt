@@ -9,7 +9,7 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
 /**
- * The admin password as `pbkdf2-sha256$<iterations>$<salt>$<hash>`, or as the school server hands it out, in one
+ * The admin password or the main password as `pbkdf2-sha256$<iterations>$<salt>$<hash>`, or as the school server hands it out, in one
  * of the forms of crypt(3), which begin with a dollar sign.
  */
 object PasswordHash {

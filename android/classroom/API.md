@@ -33,7 +33,19 @@ class DeviceKey(seed: ByteArray) {            // 32 bytes
 }
 ```
 
-The school key is `SchoolKey` of `:config` (`ClassroomConfig.schoolKey`).
+```kotlin
+/** What a pupil tablet proves its name with. The school server makes it; without one the tablet signs once itself. */
+object HostCertificate {
+    fun sign(school: SchoolKey, hostKey: DeviceKey, name: String): String
+    /** For exactly this key and name, signed by the school, without an end. */
+    fun isValid(certificate: String, school: SchoolPublicKey, hostKey: DeviceKey, name: String): Boolean
+}
+
+/** The key a school server has locked with its admin password, or null: another password. Slow on purpose (bcrypt). */
+fun LockedSchoolKey.open(password: String): SchoolKey?
+```
+
+The school's key is `SchoolPublicKey`, `SchoolKey` and `LockedSchoolKey` of `:config` (`ClassroomConfig`). Only a teacher tablet needs the private one.
 
 ## Vocabulary
 
@@ -115,8 +127,9 @@ class PupilConfig(
     val name: String,                          // DeviceConfig.name
     val room: String,
     val seat: String,                          // DeviceConfig.number
-    val schoolKey: SchoolKey,
+    val schoolKey: SchoolPublicKey,
     val hostKey: DeviceKey,
+    val certificate: String,                   // HostCertificate, for hostKey and name; else IllegalArgumentException
     val boot: String,                          // changes with every start of the tablet: Settings.Global.BOOT_COUNT
     val features: Set<Feature> = Feature.ANDROID,
     val kioskApps: List<KioskApp> = emptyList(),   // what the teacher may choose for the kiosk

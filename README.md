@@ -22,7 +22,7 @@ USB cable that carries data. For the QR code: a Wi-Fi, and the code on a screen 
 
 1. Reset the tablet and finish the assistant without a Google account.
 2. Turn on USB debugging and connect the tablet.
-3. Open the [web installer](https://guppy.wi7.net/install/?cable), enter an admin password, room and number, and the Wi-Fi if you like, click "Set up".
+3. Open the [web installer](https://guppy.wi7.net/install/?cable), enter an admin password and a main password, room and number, and the Wi-Fi if you like, click "Set up".
 
 [With a QR code](https://guppy.wi7.net/docs/cable/) a tablet needs no cable and no computer beside it. The page shows what each way can do.
 

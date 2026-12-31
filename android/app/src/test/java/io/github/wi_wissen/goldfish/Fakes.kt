@@ -13,6 +13,7 @@ import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.Wifi
 import io.github.wi_wissen.goldfish.store.AesGcmBox
 import io.github.wi_wissen.goldfish.store.ConfigStore
+import io.github.wi_wissen.goldfish.store.PasswordHashes
 import io.github.wi_wissen.goldfish.store.LocalState
 import java.io.File
 import javax.crypto.spec.SecretKeySpec
@@ -224,9 +225,9 @@ fun testBox() = AesGcmBox { SecretKeySpec(ByteArray(32) { 7 }, "AES") }
 
 const val DEVICE_JSON = """{"version": 1, "room": "R204", "number": "07"}"""
 const val TEACHER_JSON = """{"version": 1, "room": "r204", "number": "00", "role": "teacher"}"""
-const val ADMIN_JSON = """{"version": 1, "password": "correct horse"}"""
+const val ADMIN_JSON = """{"version": 1, "password": "correct horse", "root_password": "battery staple"}"""
 const val NETWORK_JSON = """{"version": 1, "wifi": {"ssid": "School", "password": "wifi-secret-1"}}"""
 val SIGNER = "ab".repeat(32)
 
-fun ConfigStore.fill(vararg files: Pair<ConfigFile, String>, hash: String = "hash") =
-    replace(files.associate { it.first to it.second.toByteArray() }, null, hash)
+fun ConfigStore.fill(vararg files: Pair<ConfigFile, String>, passwords: PasswordHashes = PasswordHashes("hash", "hash")) =
+    replace(files.associate { it.first to it.second.toByteArray() }, null, passwords)

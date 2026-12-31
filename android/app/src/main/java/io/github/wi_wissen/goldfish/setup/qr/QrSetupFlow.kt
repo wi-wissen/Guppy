@@ -84,7 +84,7 @@ class QrSetupFlow(
             is QrSetup.Result.Opened -> result.setup
         }
         // Before anybody types a name for nothing.
-        val checked = GoldfishConfig.parsePackage(setup.files + (ConfigFile.DEVICE to setup.deviceFile("a", "1")), null, setup.passwordHash)
+        val checked = GoldfishConfig.parsePackage(setup.files + (ConfigFile.DEVICE to setup.deviceFile("a", "1")), null, setup.admin)
         if (checked is ConfigResult.Invalid) {
             current.value = QrState.Failed(checked.problems.map { QrProblem("${it.file}: ${it.en}", "${it.file}: ${it.de}") })
             return
@@ -151,7 +151,7 @@ class QrSetupFlow(
         current.value = QrState.Done
     }
 
-    private fun finish(): QrState = when (val outcome = finisher.finish(setup?.passwordHash)) {
+    private fun finish(): QrState = when (val outcome = finisher.finish(setup?.admin)) {
         is FinishOutcome.Refused -> QrState.Failed(outcome.problems.map { QrProblem(it.en, it.de) })
         FinishOutcome.Closed -> QrState.Done
         FinishOutcome.Accepted -> {

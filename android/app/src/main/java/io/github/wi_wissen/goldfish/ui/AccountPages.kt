@@ -102,22 +102,23 @@ private fun Person(name: String, locked: Boolean, opens: Boolean, enabled: Boole
 
 /** The page "Benutzer" of the device setup. */
 @Composable
-internal fun UsersPage(accounts: List<String>, actions: AdminActions, messages: SnackbarHostState) {
+internal fun UsersPage(accounts: List<String>, hasMain: Boolean, actions: AdminActions, messages: SnackbarHostState) {
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val run = rememberAction()
     val removed = stringResource(R.string.accounts_removed)
     Text(stringResource(R.string.accounts_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    NeedsMain(hasMain, actions)
     Group {
         ActionRow(stringResource(R.string.accounts_shared), stringResource(R.string.accounts_shared_hint)) { }
         accounts.forEach { name ->
             ActionRow(name, stringResource(R.string.accounts_own_hint)) {
-                OutlinedButton({ removing = name }, enabled = !busy) { Text(stringResource(R.string.remove)) }
+                OutlinedButton({ removing = name }, enabled = !busy && hasMain) { Text(stringResource(R.string.remove)) }
             }
         }
     }
     Text(stringResource(R.string.accounts_new), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
-    NewUser(accounts, actions, messages)
+    NewUser(accounts, hasMain, actions, messages)
     removing?.let { name ->
         AlertDialog(
             onDismissRequest = { removing = null },
@@ -146,7 +147,7 @@ internal fun UsersPage(accounts: List<String>, actions: AdminActions, messages: 
 }
 
 @Composable
-private fun NewUser(accounts: List<String>, actions: AdminActions, messages: SnackbarHostState) {
+private fun NewUser(accounts: List<String>, hasMain: Boolean, actions: AdminActions, messages: SnackbarHostState) {
     var name by rememberSaveable { mutableStateOf("") }
     // Not saveable on purpose, as on the sign-in of the admin.
     var password by remember { mutableStateOf("") }
@@ -164,20 +165,20 @@ private fun NewUser(accounts: List<String>, actions: AdminActions, messages: Sna
                 name,
                 { name = it.take(NAME_LENGTH) },
                 Modifier.fillMaxWidth(),
-                enabled = !busy,
+                enabled = !busy && hasMain,
                 label = { Text(stringResource(R.string.accounts_name)) },
                 singleLine = true,
                 isError = taken,
                 supportingText = if (taken) ({ Text(stringResource(R.string.accounts_taken)) }) else null,
             )
-            PasswordField(password, { password = it }, stringResource(R.string.accounts_password), Modifier.fillMaxWidth(), hint = stringResource(R.string.accounts_password_hint), enabled = !busy)
+            PasswordField(password, { password = it }, stringResource(R.string.accounts_password), Modifier.fillMaxWidth(), hint = stringResource(R.string.accounts_password_hint), enabled = !busy && hasMain)
             PasswordField(
                 again,
                 { again = it },
                 stringResource(R.string.accounts_again),
                 Modifier.fillMaxWidth(),
                 error = if (differs) stringResource(R.string.accounts_differ) else null,
-                enabled = !busy,
+                enabled = !busy && hasMain,
             )
             Row(Modifier.fillMaxWidth(), Arrangement.End) {
                 Button(
@@ -195,7 +196,7 @@ private fun NewUser(accounts: List<String>, actions: AdminActions, messages: Sna
                             messages.showSnackbar(problem ?: added)
                         }
                     },
-                    enabled = !busy && wanted.isNotEmpty() && !taken && password.length >= Accounts.SHORTEST && again == password,
+                    enabled = !busy && hasMain && wanted.isNotEmpty() && !taken && password.length >= Accounts.SHORTEST && again == password,
                 ) { Text(stringResource(if (busy) R.string.accounts_adding else R.string.accounts_add)) }
             }
         }
