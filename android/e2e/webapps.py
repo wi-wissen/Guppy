@@ -39,8 +39,7 @@ check("the icon of the website is fetched", arrives("/icon.png", seconds=60), as
 check("and kept", until(lambda: ".png" in shell(f"ls /data/data/{APP}/files/site-icons"), 15), shell(f"ls -la /data/data/{APP}/files/site-icons"))
 time.sleep(2)
 shot("webapps-start")
-names = said()
-check("bookmarks and the entry for tablets are on the start screen", all(it in names for it in ("Schule", "Im Browser", "Nur Tablet")), names)
+check("bookmarks and the entry for tablets are on the start screen", all(sees(it) for it in ("Schule", "Im Browser", "Nur Tablet")), said())
 
 say("A window of its own")
 main = pid()
