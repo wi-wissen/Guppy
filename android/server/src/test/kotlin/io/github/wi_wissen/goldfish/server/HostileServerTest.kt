@@ -121,7 +121,8 @@ class HostileServerTest {
         val bodies = listOf(
             "" to ServerProblem.BAD_ANSWER, "[]" to ServerProblem.BAD_ANSWER, "{\"files\":[]}" to ServerProblem.BAD_ANSWER,
             "[".repeat(100_000) to ServerProblem.BAD_ANSWER, "{\"files\":{\"network\":{\"version\":2}}}" to ServerProblem.BAD_SETTINGS,
-            "{\"files\":{\"network\":{\"version\":1},\"classroom\":{\"version\":1,\"private_key\":\"x\"}}}" to ServerProblem.BAD_SETTINGS,
+            "{\"files\":{\"network\":{\"version\":1}},\"school_key\":{\"school_public_key\":\"x\"}}" to ServerProblem.BAD_SETTINGS,
+            "{\"files\":{\"admin\":{\"version\":1,\"password_hash\":\"\$6\$saltsalt\$abcdefgh\"}},\"root_hash\":\"x:y\"}" to ServerProblem.BAD_SETTINGS,
             "{\"files\":{\"desktop\":{\"version\":1,\"wallpaper\":\"../../x\"}}}" to ServerProblem.BAD_SETTINGS,
             "{\"files\":{\"network\":{\"version\":1,\"wifi\":{\"ssid\":x}}}}" to ServerProblem.BAD_SETTINGS,
             "{\"files\":{\"network\":{\"version\":1},\"admin\":{\"version\":1,\"password_hash\":\"x:y\"}}}" to ServerProblem.BAD_SETTINGS,
@@ -134,10 +135,11 @@ class HostileServerTest {
             assertNull("a version of Goldfish OS is no channel", result.updates)
             assertNull(result.settings)
         }
-        answers(report, "settings" to "{\"files\":{\"admin\":{\"version\":1,\"password\":\"example\"},\"server\":{},\"device\":{},\"../x\":{},\"android\":{\"version\":1}}}")
+        answers(report, "settings" to "{\"files\":{\"admin\":{\"version\":1,\"password\":\"example-secret\"},\"classroom\":{},\"server\":{},\"device\":{},\"../x\":{},\"android\":{\"version\":1}}}")
         val taken = sync.run(state(), null, inventory).settings!!
         assertEquals(setOf("android.json"), taken.files.keys.map { it.fileName }.toSet())
         assertNull("a plain password is no hash", taken.adminPasswordHash)
+        assertNull(taken.mainPasswordHash)
     }
 
     @Test

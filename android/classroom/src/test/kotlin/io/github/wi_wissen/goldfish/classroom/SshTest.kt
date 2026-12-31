@@ -60,7 +60,7 @@ class SshTest(@Suppress("unused") private val with: String, private val sockets:
     }
 
     private fun server(name: String = "r204-07", key: SchoolKey = school) =
-        PupilSsh(PupilConfig(name, "r204", "07", key, DeviceKey.generate(), "1", port = 0), Echo).also { open += it; it.start() }
+        PupilSsh(pupilConfig(key, name), Echo).also { open += it; it.start() }
 
     private fun client(permission: TeacherPermission) = TeacherSsh(permission, sockets).also(open::add)
 
@@ -153,7 +153,7 @@ class SshTest(@Suppress("unused") private val with: String, private val sockets:
     fun `a certificate of the school opens the channels until it ends`() {
         val server = server()
         val (key, line) = certificate(until = Instant.now().plusSeconds(8))
-        val permission = TeacherPermission.WithCertificate(key, line, school.publicKeyLine())
+        val permission = TeacherPermission.WithCertificate(key, line, school.public.line)
         val client = client(permission)
         assertEquals("control:hello\n", talk(client, server, null))
         client.connect("r204-07", InetAddress.getByName("127.0.0.1"), server.port, null).use { connection ->
@@ -178,14 +178,14 @@ class SshTest(@Suppress("unused") private val with: String, private val sockets:
         )
         for ((what, pair) in bad) {
             assertThrows(what, IllegalArgumentException::class.java) {
-                TeacherPermission.WithCertificate(pair.first, pair.second, school.publicKeyLine())
+                TeacherPermission.WithCertificate(pair.first, pair.second, school.public.line)
             }
             assertEquals(what, false, signsIn(server, pair.first, pair.second))
         }
         val (key, good) = certificate(until = hour)
         assertEquals(true, signsIn(server, key, good))
         assertThrows(IllegalArgumentException::class.java) {
-            TeacherPermission.WithCertificate(DeviceKey.generate(), good, school.publicKeyLine())
+            TeacherPermission.WithCertificate(DeviceKey.generate(), good, school.public.line)
         }
     }
 

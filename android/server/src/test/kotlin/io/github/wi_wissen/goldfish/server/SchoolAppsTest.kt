@@ -38,7 +38,7 @@ class SchoolAppsTest {
     }
 
     private fun paired(server: SchoolServerProcess): ServerState =
-        sync.pair(ServerState.EMPTY, sync.inspect(server.address), server.adminPassword.toCharArray())
+        sync.pair(ServerState.EMPTY, sync.inspect(server.address), server.mainPassword.toCharArray())
 
     private fun put(server: SchoolServerProcess, text: String) =
         assertEquals("true", server.page(jsonOf("command" to "tablets_put", "text" to text))["ok"].toString())

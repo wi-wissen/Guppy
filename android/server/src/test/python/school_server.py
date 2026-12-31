@@ -7,7 +7,7 @@
 It serves on port 47110 of ADDRESS (127.0.0.1, 127.0.0.2, …) with its state in DIRECTORY, prints one line of JSON
 when it is ready and runs until its standard input ends. Replaced are only the paths, the commands of the system
 (firewall, Samba, Avahi, containers) and the address; protocol, accounts and certificates are the original. The
-settings are the files in DIRECTORY/config, the switches DIRECTORY/state/settings.json and change.json.
+settings are the files in DIRECTORY/config, the passwords DIRECTORY/shadow, the switches DIRECTORY/state/settings.json and change.json.
 
 GUPPY_CACHE=files or internet: it is a cache for the apps of the tablets as well (goldfish_android_cache.py), with the
 original nginx.conf in the nginx of this computer on port 47111. With "files" the internet is the directory
@@ -48,7 +48,7 @@ import goldfish_server_accounts as gsa  # noqa: E402
 import goldfish_server_classroom as gsc  # noqa: E402
 import goldfish_update as gu  # noqa: E402
 
-ADMIN_PASSWORD = "example-admin 'ä'"
+ADMIN_PASSWORD, MAIN_PASSWORD = "example-admin 'ä'", "example-main 'ü'"
 state, configuration = root / "state", root / "config"
 # Several threads of the server change the umask of the whole process for a moment, and one can put back what another has
 # set. A folder created with 0177 cannot be entered, and the cache then never starts. That is no matter for root, but it
@@ -82,11 +82,28 @@ def write(path, data):
 write(configuration / "device.json", {"version": 1, "room": room, "number": number, "server": True})
 if pairing_key:
     write(configuration / "server.json", {"version": 1, "key": pairing_key, "server": name})
+
+
+def lock(key, password):
+    """KEY encrypted with PASSWORD as goldfish_school_key does it, whose questions need the system."""
+    path = root / "run/locking"
+    path.write_text(key)
+    path.chmod(0o600)
+    subprocess.run(["ssh-keygen", "-q", "-p", "-P", "", "-N", password, "-a", "100", "-f", str(path)], check=True, stdout=subprocess.DEVNULL)
+    locked = path.read_text()
+    path.unlink()
+    return locked
+
+
 if school_key_file:
-    write(configuration / "classroom.json", {"version": 1, "private_key": pathlib.Path(school_key_file).read_text()})
-hashed = subprocess.run(["openssl", "passwd", "-6", "-stdin"], input=ADMIN_PASSWORD, capture_output=True, text=True,
-                        check=True).stdout.strip()
-(root / "shadow").write_text(f"admin:{hashed}:1:0:99999:7:::\n", encoding="utf-8")
+    # As it is stored on a school server.
+    school_key = pathlib.Path(school_key_file).read_text()
+    write(configuration / "classroom.json", {
+        "version": 1, "school_public_key": " ".join(config.school_public_key(school_key).split()[:2]), "private_key": school_key,
+        "locked_key": lock(school_key, ADMIN_PASSWORD)})
+hashed = [subprocess.run(["openssl", "passwd", "-6", "-stdin"], input=password, capture_output=True, text=True,
+                         check=True).stdout.strip() for password in (ADMIN_PASSWORD, MAIN_PASSWORD)]
+(root / "shadow").write_text(f"admin:{hashed[0]}:1:0:99999:7:::\nroot:{hashed[1]}:1:0:99999:7:::\n", encoding="utf-8")
 
 loader = importlib.machinery.SourceFileLoader("goldfish_server_service", str(goldfish / "server/goldfish-server"))
 spec = importlib.util.spec_from_loader(loader.name, loader)
@@ -227,7 +244,7 @@ with mock.patch.object(service.signal, "signal"):
 faulthandler.cancel_dump_traceback_later()
 fingerprint = (state / "fingerprint").read_text().strip()
 print(json.dumps({"fingerprint": fingerprint, "code": gs.short_code(fingerprint), "admin_password": ADMIN_PASSWORD,
-                  "people": people}), flush=True)
+                  "main_password": MAIN_PASSWORD, "people": people}), flush=True)
 page = tablets.Admin() if tablets else None
 for line in sys.stdin:
     print(json.dumps(page.answer(json.loads(line))), flush=True)

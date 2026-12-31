@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.wi_wissen.goldfish.server
 
+import io.github.wi_wissen.goldfish.config.ClassroomConfig
 import io.github.wi_wissen.goldfish.config.ConfigFile
 import io.github.wi_wissen.goldfish.config.CryptHash
 import io.github.wi_wissen.goldfish.config.GoldfishConfig
@@ -44,7 +45,7 @@ class SchoolServerTest {
     @Before
     fun original() = SchoolServerProcess.assumeAvailable()
 
-    private fun password(server: SchoolServerProcess) = server.adminPassword.toCharArray()
+    private fun password(server: SchoolServerProcess) = server.mainPassword.toCharArray()
 
     private fun paired(server: SchoolServerProcess) = sync.pair(ServerState.EMPTY, sync.inspect(server.address), password(server))
 
@@ -54,7 +55,9 @@ class SchoolServerTest {
             val peer = sync.inspect(" ${server.address} ")
             assertEquals(server.fingerprint, peer.fingerprint)
             assertEquals(server.code, peer.code)
-            assertEquals(ServerProblem.WRONG_PASSWORD, problem { sync.pair(ServerState.EMPTY, peer, "wrong".toCharArray()) })
+            for (wrong in listOf("wrong", server.adminPassword)) {
+                assertEquals(ServerProblem.WRONG_PASSWORD, problem { sync.pair(ServerState.EMPTY, peer, wrong.toCharArray()) })
+            }
             val typed = password(server)
             val state = sync.pair(ServerState.EMPTY, peer, typed)
             assertTrue(typed.all { it == '\u0000' })
@@ -133,10 +136,16 @@ class SchoolServerTest {
             assertEquals("testing", first.updates)
             val update = first.settings!!
             assertTrue(CryptHash.verify(server.adminPassword, update.adminPasswordHash!!))
-            assertFalse(update.adminPasswordHash in update.toString())
+            assertTrue(CryptHash.verify(server.mainPassword, update.mainPasswordHash!!))
+            for (secret in listOf(update.adminPasswordHash, update.mainPasswordHash)) assertFalse(secret in update.toString())
             // Not what tablets do not have.
             assertEquals(setOf(ConfigFile.NETWORK, ConfigFile.CLASSROOM), update.files.keys)
             val network = GoldfishConfig.parse(ConfigFile.NETWORK, update.files.getValue(ConfigFile.NETWORK)).getOrNull() as NetworkConfig
+            // The school's key comes locked, never usable.
+            val classroom = GoldfishConfig.parse(ConfigFile.CLASSROOM, update.files.getValue(ConfigFile.CLASSROOM)).getOrNull() as ClassroomConfig
+            assertEquals(File(temporary.root, "school.pub").readText().split(" ").take(2).joinToString(" "), classroom.publicKey.line)
+            assertNull(classroom.privateKey)
+            assertEquals(classroom.publicKey, classroom.lockedKey?.public)
             assertEquals("Schüler \"A\"" to "example WLAN 1", network.wifi?.ssid to network.wifi?.password)
 
             // Not applied: offered again. Applied: nothing more is transferred.
@@ -149,6 +158,7 @@ class SchoolServerTest {
             server.config("desktop.json", """{"version":1,"wallpaper":"own.jpg"}""")
             val second = sync.run(state, null, inventory).settings!!
             assertNull("the same password is not offered again", second.adminPasswordHash)
+            assertNull(second.mainPasswordHash)
             assertEquals(setOf(ConfigFile.DESKTOP), second.files.keys)
             assertArrayEquals(picture, second.wallpaper)
             state = state.applied(second)
@@ -167,34 +177,80 @@ class SchoolServerTest {
     }
 
     @Test
-    fun takesOverAChangedAdminPassword() {
+    fun takesOverChangedPasswordsEachForItself() {
         SchoolServerProcess().use { server ->
             server.state("settings.json", """{"distribute":true}""")
-            fun shadow(hash: String) = File(server.directory, "shadow").writeText("admin:$hash:1:0:99999:7:::\n")
+            fun shadow(admin: String, main: String) =
+                File(server.directory, "shadow").writeText("admin:$admin:1:0:99999:7:::\nroot:$main:1:0:99999:7:::\n")
+            val main = File(server.directory, "shadow").readLines().single { it.startsWith("root:") }.split(":")[1]
             val first = sync.run(paired(server), null, inventory)
             val state = first.state.applied(first.settings!!)
 
-            shadow(YESCRYPT)
+            shadow(YESCRYPT, main)
             val changed = sync.run(state, null, inventory).settings!!
             assertTrue(changed.files.isEmpty())
             assertTrue(CryptHash.verify("geheim", changed.adminPasswordHash!!))
+            assertNull(changed.mainPasswordHash)
             assertEquals("not applied: offered again", YESCRYPT, sync.run(state, null, inventory).settings?.adminPasswordHash)
 
             // A kind the tablet cannot check: it keeps the password it has, everything else goes on.
-            shadow("\$2b\$12\$" + "a".repeat(53))
+            shadow("\$2b\$12\$" + "a".repeat(53), YESCRYPT)
             server.config("network.json", """{"version":1}""")
             val unknown = sync.run(state.applied(changed), null, inventory)
             assertNull(unknown.problem)
             assertNull(unknown.settings!!.adminPasswordHash)
+            assertEquals("the other password is new all the same", YESCRYPT, unknown.settings.mainPasswordHash)
             assertEquals(setOf(ConfigFile.NETWORK), unknown.settings.files.keys)
             val kept = ServerState.parse(unknown.state.applied(unknown.settings).toBytes())
-            assertTrue(kept.keepsOldAdminPassword)
-            assertFalse(state.applied(changed).keepsOldAdminPassword)
+            assertTrue(kept.keepsOldPassword)
+            assertFalse(state.applied(changed).keepsOldPassword)
 
-            shadow(YESCRYPT)
+            shadow(YESCRYPT, YESCRYPT)
             val back = sync.run(kept, null, inventory)
             assertEquals(YESCRYPT, back.settings?.adminPasswordHash)
-            assertFalse(back.state.applied(back.settings!!).keepsOldAdminPassword)
+            assertFalse(back.state.applied(back.settings!!).keepsOldPassword)
+
+            shadow(YESCRYPT, "\$2b\$12\$" + "a".repeat(53))
+            val other = sync.run(back.state.applied(back.settings), null, inventory)
+            assertNull(other.settings!!.mainPasswordHash)
+            assertTrue(other.state.applied(other.settings).keepsOldPassword)
+        }
+    }
+
+    /** The certificate of a pupil tablet: for the name it reported, and only for one tablet at a time. */
+    @Test
+    fun signsTheKeyOfATabletForItsName() {
+        fun shown(text: String): String {
+            val file = File(temporary.root, "host-cert.pub").apply { writeText(text) }
+            return ProcessBuilder("ssh-keygen", "-L", "-f", file.path).start().inputStream.bufferedReader().readText()
+        }
+        val own = File(temporary.root, "own")
+        check(ProcessBuilder("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", own.path).start().waitFor() == 0)
+        val public = File("${own.path}.pub").readText().split(" ").take(2).joinToString(" ")
+        val school = SchoolServerProcess.schoolKey(temporary.root)
+        SchoolServerProcess(schoolKey = school).use { server ->
+            // Nothing was reported yet: the tablet does so and asks again.
+            val state = paired(server)
+            val first = shown(sync.hostCertificate(state, public, inventory))
+            assertTrue(first, "host certificate" in first && "r204-07" in first && "Valid: forever" in first)
+
+            // Renamed: only the report makes the new name known.
+            val renamed = ServerSync(DeviceIdentity("abc123", "r204-08")) { servers }
+            assertTrue("r204-07" in shown(renamed.hostCertificate(state, public, inventory)))
+            val reported = renamed.run(state, null, Inventory("r204", "08"))
+            assertNull(reported.problem)
+            assertTrue("r204-08" in shown(renamed.hostCertificate(reported.state, public, Inventory("r204", "08"))))
+
+            val second = ServerSync(DeviceIdentity("def456", "r204-08")) { servers }
+            val twin = second.pair(ServerState.EMPTY, second.inspect(server.address), password(server))
+            assertEquals(ServerProblem.NAME_TAKEN, problem { second.hostCertificate(twin, public, Inventory("r204", "08")) })
+
+            assertEquals(ServerProblem.BAD_ANSWER, problem { sync.hostCertificate(state, "ssh-ed25519 AAAA", inventory) })
+            assertEquals(ServerProblem.NOT_PAIRED, problem { sync.hostCertificate(ServerState.EMPTY, public, inventory) })
+            val stranger = ServerState(Pairing(server.address, server.fingerprint, "", "x".repeat(43)), null, emptyMap())
+            assertEquals(ServerProblem.NOT_PAIRED, problem { sync.hostCertificate(stranger, public, inventory) })
+            File(server.directory, "config/classroom.json").delete()
+            assertEquals(ServerProblem.NO_SCHOOL_KEY, problem { sync.hostCertificate(state, public, inventory) })
         }
     }
 
