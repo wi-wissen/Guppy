@@ -116,12 +116,13 @@ class PlanTest(Repository):
         self.git("tag", f"v{name}")
         return *release_version.stable(name, cwd=self.folder), {}
 
-    def test_without_the_key_all_is_as_before(self):
-        self.assertEqual(self.plan(key=False), "preview")
+    def test_without_the_key_nothing_new_is_offered(self):
+        self.assertEqual(self.plan(key=False), "none")
+        self.assertEqual(self.plan(key=False, testing=self.there("other")), "keep")
         self.assertEqual(self.plan(key=False, stable=self.release("1.0.0")), "none")
 
     def test_the_first(self):
-        self.assertEqual(self.plan(tested=False), "preview")
+        self.assertEqual(self.plan(tested=False), "none")
         self.assertEqual(self.plan(), "build")
 
     def test_only_a_new_and_tested_app_goes_out(self):
@@ -166,7 +167,7 @@ class SiteTest(Repository):
         return {"tag_name": f"v{name}", "prerelease": False, "draft": False,
                 "assets": [{"name": f"guppy-{name}.apk", "id": (name, 1)}, {"name": "SHA256SUMS", "id": (name, 2)}], **more}
 
-    def build(self, *releases, testing=None, keep=None, preview=None, load=None, url=URL):
+    def build(self, *releases, testing=None, keep=None, load=None, url=URL):
         site = self.folder / "site"
         subprocess.run(["rm", "-rf", site], check=True)
         site.mkdir()
@@ -176,7 +177,7 @@ class SiteTest(Repository):
             subprocess.run(["rm", "-rf", directory], check=True)
             directory.mkdir()
             (directory / f"guppy-{testing[0]}.apk").write_bytes(b"apk of testing")
-        result = site_releases.build("o/r", site, url, site_releases.newest(releases, self.folder), SIGNER, directory, keep, preview,
+        result = site_releases.build("o/r", site, url, site_releases.newest(releases, self.folder), SIGNER, directory, keep,
                                      "source", testing[1] if testing else 0, lambda _, asset: self.files[asset], load)
         self.assertEqual(json.loads((site / "apk/releases.json").read_text()), result)
         self.updates = {path.stem: json.loads(path.read_text()) for path in (site / "app").glob("*.json")}
@@ -229,17 +230,8 @@ class SiteTest(Repository):
             self.build(keep=there, load=online.get)
 
     def test_an_app_with_another_signature_is_not_there(self):
-        for data in (None, json.dumps({}), json.dumps({"preview": {}, "signer": "cd" * 32}), json.dumps({"testing": {"code": 1}, "signer": "cd" * 32})):
+        for data in (None, json.dumps({}), json.dumps({"stable": {}, "signer": "cd" * 32}), json.dumps({"testing": {"code": 1}, "signer": "cd" * 32})):
             self.assertIsNone(site_releases.offered(URL, SIGNER, lambda _, data=data: data))
-
-    def test_preview(self):
-        preview = self.folder / "p"
-        preview.mkdir()
-        (preview / "guppy-0.1.0-preview.7.apk").write_bytes(b"apk")
-        (preview / "signer.sha256").write_text("cd" * 32 + "\n")
-        self.assertEqual(self.build(preview=preview), {"signer": "cd" * 32, "preview": {
-            "version": "0.1.0-preview.7", "code": 7, "file": "guppy-0.1.0-preview.7.apk", "size": 3, "sha256": hashlib.sha256(b"apk").hexdigest()}})
-        self.assertEqual(self.updates, {})
 
     def test_wrong_checksum(self):
         with self.assertRaises(SystemExit):

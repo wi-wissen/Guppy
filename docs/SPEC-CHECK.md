@@ -15,9 +15,8 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 
 ## Was fehlt oder offen ist, nach Wichtigkeit
 
-1. ✗ **Signierte Version.** Der dauerhafte Schlüssel existiert, `android/signer.sha256` ist da, die Abläufe sind gebaut ([RELEASING.md](RELEASING.md)). Mit
-   dem Schlüssel gelaufen ist noch nichts. Ohne die erste signierte Version gibt es keine Abnahme von Etappe 0, keine Updates der App und
-   keinen Antrag bei Google. Den Schlüssel hinterlegt nur der Maintainer.
+1. ○ **Signierte Version.** Seit dem 1. Januar 2027 steht eine signierte Testversion auf der Website ([RELEASING.md](RELEASING.md)). Es fehlen die erste
+   stabile Version, ein Update von der echten Adresse auf einem Tablet und der Antrag bei Google.
 2. ○ **Lehrertablet auf Android.** `teacher.py` bedient die Klassenraum-Seite im Emulator mit einem Gerät von Goldfish OS: finden,
    sperren, ansehen, steuern, Bildschirm zeigen.
    Nicht auf Android geprüft sind Webfilter, Kiosk, Zurücksetzen und Zeichen von der Lehrerseite aus.
@@ -111,7 +110,7 @@ Geleert wird bei jedem Zurücksetzen. Weigert sich Android bei einem dieser Spei
 | Anforderung | | Beleg oder Grund |
 | --- | --- | --- |
 | Jeder Push wird gebaut und getestet | ✓ | `ci.yml` |
-| Signierte APK für `testing` und `stable`, Kanäle, Freigabe durch den Maintainer | ○ | Mit dem dauerhaften Schlüssel nie gelaufen; die Teile in `scripts/tests` |
+| Signierte APK für `testing` und `stable`, Kanäle, Freigabe durch den Maintainer | ○ | `testing` läuft seit dem 1. Januar 2027 mit dem dauerhaften Schlüssel; `release.yml` ist nie gelaufen. Die Teile in `scripts/tests` |
 | Update behält alles | ✓ | `run.sh` „Update without data loss“, mit Testsignatur |
 | QR-Aktivitäten enthalten | ✓ | `qr.sh` |
 | Antrag auf Googles Freigabeliste | ✗ | Entwurf in [PLAY-PROTECT.md](PLAY-PROTECT.md); braucht die erste signierte Version |

@@ -50,14 +50,4 @@ cp "$work/signed.apk" "$work/one.apk"; cp "$apk" "$work/two.apk"
 [ "$(sort -u "$work/log" | wc -l)" = 1 ]
 if grep -qF "$(cat "$GUPPY_FINGERPRINT_FILE")" "$work/log"; then echo "not a key of its own" >&2; exit 1; fi
 
-# The preview app: another key every time, and none is left.
-# "find" fails where it may not look, as in /tmp of GitHub's runners.
-keys() { find "${TMPDIR:-/tmp}" -maxdepth 2 -name '*.p12' 2>/dev/null | sort || true; }
-before=$(keys)
-for run in 1 2; do env -u GUPPY_KEYSTORE_BASE64 -u GUPPY_KEYSTORE_PASSWORD "$scripts/sign-preview.sh" "$apk" 0.1.0-preview.7 "$work/preview$run" >"$work/log"; done
-[ -s "$work/preview1/guppy-0.1.0-preview.7.apk" ]
-grep -qE '^[0-9a-f]{64}$' "$work/preview1/signer.sha256"
-if cmp -s "$work/preview1/signer.sha256" "$work/preview2/signer.sha256"; then echo "the same key twice" >&2; exit 1; fi
-[ "$before" = "$(keys)" ]
-refused "$scripts/sign-preview.sh" "$apk" "../x" "$work/preview3"
 echo "signing works"

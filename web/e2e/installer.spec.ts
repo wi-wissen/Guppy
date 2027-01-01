@@ -634,14 +634,13 @@ test.describe("QR code", () => {
   });
 
   test("leaves the wallpaper out, and says when the settings are too large", async ({ page }) => {
-    await releases(page, "preview");
+    await releases(page, "testing");
     await page.goto("install/?qr");
     await page.getByTestId("files").setInputFiles([ADMIN, file("desktop.json", { version: 1, wallpaper: "a.png" }),
       { name: "a.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) }]);
     await page.getByTestId("key-none").click();
     await page.getByTestId("make").click();
     await expect(page.getByText("Your wallpaper is too large for a QR code.")).toBeVisible();
-    await expect(page.getByText("only until this website is published anew")).toBeVisible();
     const bookmarks = Array.from({ length: 80 }, () => ({ title: crypto.randomUUID(), url: `https://example.org/${crypto.randomUUID()}` }));
     await page.getByTestId("files").setInputFiles(file("desktop.json", { version: 1, bookmarks }));
     await page.getByTestId("make").click();
@@ -698,14 +697,6 @@ test.describe("without the demo", () => {
     await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { testing, signer: "ab".repeat(32) } }));
     await page.goto("install/?cable");
     await expect(page.getByTestId("channel")).toContainText("as soon as the automatic tests have passed");
-    await expect(page.getByTestId("missing")).not.toContainText("the app");
-  });
-
-  test("offers a preview as long as the signing key is missing", async ({ page }) => {
-    const preview = { version: "0.1.0-preview.7", code: 1, file: "guppy-0.1.0-preview.7.apk", size: 5, sha256: "0".repeat(64) };
-    await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { preview, signer: "ab".repeat(32) } }));
-    await page.goto("install/?cable");
-    await expect(page.getByTestId("channel")).toHaveText("Preview, for tests only.");
     await expect(page.getByTestId("missing")).not.toContainText("the app");
   });
 
