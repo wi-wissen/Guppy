@@ -230,3 +230,7 @@ Known problems:
 - 2027-01-01, open: when a teacher tablet ends a class while it shows its screen, by a reset or the sign-out, `Classroom.end` sends the devices "off" and
   closes the connection at once, so "off" can get lost. A device then goes on showing until no teacher is connected to it any more; with one teacher
   only that is at once. Seen in "teacher" (run 53058434475), which ran across midnight, where the tablet is emptied for the new day.
+- 2027-01-01: a reset took its cover off a monitor as soon as the app there had ended, while Android still showed the last picture of that app for
+  about five seconds (run 53066796224, three of five on API 36). The cover now stays on the monitor until the reset has ended.
+- 2027-01-01, open: a kiosk with one app opened the app, and the start screen came to the front once more 50 ms later and stayed there. Seen once in
+  five in "pupil" on Android 16 (run 53066796224). The app opens with a touch.
