@@ -38,6 +38,8 @@ class ResetController(
     private val isAllowed: () -> Boolean = { true },
     /** Not while an admin repairs the tablet. */
     private val mayTryAgain: () -> Boolean = { true },
+    /** Ends this process. Android starts it again, because it is the start screen, and the reset begins anew. */
+    private val restartApp: () -> Unit = {},
 ) {
     private val progress = MutableStateFlow<ResetState>(ResetState.Idle)
     val status: StateFlow<ResetState> = progress.asStateFlow()
@@ -81,6 +83,7 @@ class ResetController(
         again?.cancel()
         var completed = false
         var filesLeft = false
+        var outOfReach = false
         scope.launch {
             val report = try {
                 val shown = launch { delay(minimumMs) } // no flicker on a fast tablet
@@ -94,6 +97,7 @@ class ResetController(
                 state.resetReport = report
                 shown.join()
                 filesLeft = report.leavesFiles
+                outOfReach = report.isOutOfReach
                 if (filesLeft) return@launch
                 state.lastResetBoot = bootCount()
                 state.resetAttempts = null
@@ -103,7 +107,7 @@ class ResetController(
             } finally {
                 when {
                     completed -> progress.value = ResetState.Idle
-                    filesLeft -> keepClosed()
+                    filesLeft -> keepClosed(outOfReach)
                     else -> stuck()
                 }
             }
@@ -117,9 +121,13 @@ class ResetController(
      * So the next one begins by itself: nobody may be there to restart the tablet. Until one works the tablet stays closed.
      */
     @Synchronized
-    private fun keepClosed() {
-        state.resetAttempts = null // the app has not died
+    private fun keepClosed(outOfReach: Boolean) {
         progress.value = ResetState.Stuck
+        if (outOfReach && attempts() < MAX_ATTEMPTS) { // counted as if the app had died, so that this has an end
+            Log.w("Guppy", "the storage is out of reach, the app starts anew")
+            return restartApp()
+        }
+        if (!outOfReach) state.resetAttempts = null // the app has not died
         val pause = AGAIN_MS.getOrNull(filesStayed++) ?: return
         again = scope.launch {
             delay(pause)

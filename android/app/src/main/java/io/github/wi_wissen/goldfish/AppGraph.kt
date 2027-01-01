@@ -18,6 +18,7 @@ import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
+import android.os.Process
 import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
@@ -450,6 +451,7 @@ class AppGraph(
         bootCount = ::bootCount,
         isAllowed = { !ownAccount.isHere },
         mayTryAgain = { repair.value == Repair.NONE },
+        restartApp = { Process.killProcess(Process.myPid()) },
         prepare = {
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome() // covers everything, then there is time for the last files
