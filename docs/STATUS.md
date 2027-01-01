@@ -256,5 +256,9 @@ Known problems:
   lay over the start screen and the music part was red (run 53125212015, Android 11). The test now ends YouTube before it goes on.
 - 2027-01-01, word of the maintainer: the permanent signing key exists. Every tested change of the app on `main` becomes a testing version, stable
   ones are released by hand as in Goldfish OS ([RELEASING.md](RELEASING.md)). The first one, 2027.01.01.1719,
-  was published on 2027-01-01 with the signature of `android/signer.sha256`. The preview is gone; tablets with one have to be reset. No update from the real
-  address has been tried on a tablet yet.
+  was published on 2027-01-01 with the signature of `android/signer.sha256`. The preview is gone; tablets with one have to be reset. The second one,
+  2027.01.01.1739, came by itself after a green CI on `main`. Emulators with Android 11 and 16 that were set up with the first updated themselves from
+  guppy.wi7.net within a minute and stayed device owner (run 53180372273). Not tried on a real tablet; `release.yml` has never run.
+- 2027-01-01: after about one start in 300 on Android 16 the tablet stayed closed ("could not be prepared") until somebody restarted it: Guppy had begun in
+  the moment in which Android made the shared storage available, and could not read it. Cured with #210: the app starts anew and empties the tablet. Shown in
+  the forced case on Android 11 and 16; by itself the fault did not come up in 260 starts with the repair. The version 2027.01.01.1719 still has it.
