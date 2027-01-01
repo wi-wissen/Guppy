@@ -220,10 +220,10 @@ export default defineComponent({
     root(): URL {
       return new URL(this.$lang === "de" ? "../../" : "../", location.href);
     },
-    /** The address of a channel stays the same. A preview is another app with every publish of this site. */
+    /** The address of a channel stays the same. */
     qrApk(): URL | null {
       const release = this.releases[this.channel];
-      return release ? new URL(`apk/${this.channel === "preview" ? release.file : `guppy-${this.channel}.apk`}`, this.root) : null;
+      return release ? new URL(`apk/guppy-${this.channel}.apk`, this.root) : null;
     },
     /** Everything is entered: now the settings have to be saved, once. */
     mustSave(): boolean {
@@ -723,8 +723,8 @@ export default defineComponent({
                 <option v-for="it in channels" :key="it" :value="it" class="bg-surface-low">{{ releases[it]!.version }} ({{ $t.install.channels[it] }})</option>
               </select>
             </label>
-            <p v-else-if="channels.length" class="flex items-start gap-2" data-testid="preview"><AppIcon name="science" class="text-primary" />{{ $t.install.onlyChannel[channel] }}</p>
-            <p v-else-if="!releaseFailed" data-testid="no-app">{{ $t.install.noRelease }}</p>
+            <p v-if="channels.length && channel !== 'stable'" class="flex items-start gap-2 not-first:mt-3" data-testid="channel"><AppIcon name="science" class="text-primary" />{{ $t.install.aboutChannel[channel] }}</p>
+            <p v-else-if="!channels.length && !releaseFailed" data-testid="no-app">{{ $t.install.noRelease }}</p>
             <p v-if="releaseFailed" class="mt-2 flex flex-wrap items-center gap-3 text-error" role="alert">
               {{ $t.install.releaseError }}<button type="button" class="btn-tonal" @click="readReleases">{{ $t.install.retry }}</button>
             </p>
@@ -797,7 +797,7 @@ export default defineComponent({
             </div>
           </div>
           <QrPanel
-            v-if="way === 'qr'" :class="{ 'mt-5': mustSave }" :files="files" :identity="identity" :apk="qrApk" :signer="signer" :preview="channel === 'preview'"
+            v-if="way === 'qr'" :class="{ 'mt-5': mustSave }" :files="files" :identity="identity" :apk="qrApk" :signer="signer"
             :ready="missing.length === 0" @next="next"
           />
           <p v-if="!locked && !connecting && !toAdd && missing.length" class="mt-3 text-sm text-on-surface-variant print:hidden" data-testid="missing">

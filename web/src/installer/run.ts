@@ -196,7 +196,7 @@ export class SetupRun {
 
   /**
    * The tablet came with a QR code, or this is a second try: Guppy manages it already and waits for the settings. It is
-   * replaced only by a newer one. Without that a preview of another build would be refused for its signature.
+   * replaced only by a newer one. A debug build of somebody's own would be refused for its signature.
    */
   async #hasApp(): Promise<boolean> {
     const { versionCode } = this.#input;

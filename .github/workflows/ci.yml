@@ -202,7 +202,7 @@ jobs:
         with:
           cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
       # For the emulators: shrunk by R8 like the release, because R8 can remove what is only missing at run time,
-      # with the test receiver and a debug signature. The second is the same app with a higher version code.
+      # with the test receiver. The second is the same app with a higher version code.
       # Making it out of the first takes seconds instead of shrinking the app again; with "often" Gradle builds both.
       - name: Build the app and its update
         working-directory: android
@@ -218,6 +218,8 @@ jobs:
           fi
           # The counterpart of the check of the release: what it looks for is really in the app for the emulators.
           ../scripts/check-test-hooks.py with "$RUNNER_TEMP/apk/guppy.apk"
+          # As a release is signed, with a throwaway key: what installs the update tests our way of signing, too.
+          ../scripts/tests/sign-for-emulator.sh "$RUNNER_TEMP"/apk/guppy*.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apk-e2e

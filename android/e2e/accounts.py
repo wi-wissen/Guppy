@@ -46,7 +46,10 @@ def users():
 
 
 def current():
-    return int(shell("am get-current-user").strip() or -1)
+    """After an update Guppy starts anew and closes USB debugging for a moment: then adb answers, not the tablet."""
+    said = []
+    until(lambda: said.append(shell("am get-current-user").strip()) or said[-1].isdigit(), 30)
+    return int(said[-1]) if said[-1].isdigit() else -1
 
 
 def in_front():
