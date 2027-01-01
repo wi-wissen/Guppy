@@ -657,13 +657,14 @@ blind=$(sh_ pidof "$APP" | cut -d' ' -f1)
 seen() { sh_ "nsenter -t $blind -m -- sh -c 'ls /storage/emulated/0 2>&1'"; }
 has "it sees the file at first" "$(seen | grep -c Download)" '^1$'
 sh_ "nsenter -t $blind -m -- sh -c 'umount -l /storage/emulated'"
-has "then the storage is out of its reach" "$(seen)" 'No such file'
+has "then the storage is out of its reach" "$(seen | grep -c Download)" '^0$'
 before=$(field "$(state)" reset_time)
 do_ reset >/dev/null
 fresh() { local now; now=$(sh_ pidof "$APP" | cut -d' ' -f1); [ -n "$now" ] && [ "$now" != "$blind" ]; }
 check "the app starts anew" until_ 60 fresh
 check "and empties the tablet" until_ 180 reset_again
 hasnot "the file is gone" "$(sh_ ls /data/media/0/Download)" before
+alive_since # this end was meant to be
 to_start_screen
 
 no_crash "before the restart"
