@@ -22,7 +22,9 @@ for (let turn = 1; turn <= 14; turn++) {
         return now.boot > before && now.usb.startsWith(`boot=${now.boot} `) && !now.resetting && now.reset_boot === now.boot;
       }, 150);
     } catch (error) {
-      console.log(`LOOP ${turn} LOST ${at(since)} ${String(error)}`, execSync("adb devices -l; timeout 20 adb shell 'getprop sys.boot_completed; uptime; pidof adbd; settings get global adb_enabled' 2>&1 || true").toString());
+      console.log(`LOOP ${turn} LOST ${at(since)} ${String(error)}`, execSync(`adb devices -l; timeout 20 adb shell 'uptime; pidof adbd; pidof io.github.wi_wissen.goldfish; settings get global boot_count; dumpsys activity exit-info io.github.wi_wissen.goldfish | head -40' 2>&1 || true
+        n=$(grep -n "I boot_progress_start\\|zygote  *: VmPrefix\\|SystemServerTiming: StartServices\\|Entered the Android system server" ../logcat.txt | tail -1 | cut -d: -f1); echo "FROM $n"
+        tail -n +\${n:-1} ../logcat.txt | grep -E " Guppy|GuppyE2e|wi_wissen|AndroidRuntime|Force stop|has died|Killing|Watchdog|ANR in|DevicePolicyManager" | grep -vE "VerityUtils|AppsFilter|ActivityThread|Enqueued|Broadcasting" | cut -c1-260 | head -330`, { maxBuffer: 1e8, shell: "/bin/bash" }).toString());
       throw error;
     }
     expect(true).toBe(true);
