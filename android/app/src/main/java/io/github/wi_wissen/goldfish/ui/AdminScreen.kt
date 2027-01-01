@@ -83,7 +83,6 @@ import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
 import io.github.wi_wissen.goldfish.admin.FactoryResetProtection
 import io.github.wi_wissen.goldfish.admin.SettingsGuard
-import io.github.wi_wissen.goldfish.config.UpdateProgress
 import io.github.wi_wissen.goldfish.config.Versions
 import io.github.wi_wissen.goldfish.projector.Projector
 import io.github.wi_wissen.goldfish.apps.AppResult
@@ -203,6 +202,9 @@ interface AdminActions {
 
     /** Of Guppy and Android. */
     fun updateNow() = Unit
+
+    /** Android's own page, where a person can search. */
+    fun openAndroidUpdates() = Unit
     fun chooseApp() = Unit
     fun installApp() = Unit
     fun dismissApp() = Unit
@@ -472,10 +474,14 @@ private fun DevicePage(state: AdminState, actions: AdminActions, messages: Snack
     Text(stringResource(R.string.versions_title), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
     Group {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { VersionLines(state.versions) }
-        ActionRow(stringResource(R.string.update_now), stringResource(R.string.update_hint)) {
-            OutlinedButton({ if (state.versions.androidProgress == UpdateProgress.WAITING) updating = true else actions.updateNow() }, enabled = !state.updating) {
-                Text(stringResource(R.string.update_now))
-            }
+        ActionRow(stringResource(R.string.apps_check), stringResource(R.string.update_hint)) {
+            OutlinedButton(actions::checkUpdates, enabled = !state.updating) { Text(stringResource(if (state.updating) R.string.apps_checking else R.string.apps_check)) }
+        }
+        if (state.versions.isWaiting) ActionRow(stringResource(R.string.update_now), stringResource(R.string.update_now_hint)) {
+            OutlinedButton({ updating = true }) { Text(stringResource(R.string.update_now)) }
+        }
+        ActionRow(stringResource(R.string.update_android), stringResource(R.string.update_android_hint)) {
+            OutlinedButton(actions::openAndroidUpdates, enabled = state.hasMain) { Text(stringResource(R.string.login_open)) }
         }
     }
     if (updating) {

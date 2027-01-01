@@ -10,11 +10,16 @@
     <string name="version_installing">An update is being installed, then the device restarts by itself</string>
     <string name="version_patch">Security patch of %1$s</string>
     <string name="version_unsupported">Android %1$s has had no security updates since %2$s (by endoflife.date).</string>
-    <string name="version_patch_old">The security patch is more than six months old.</string>
     <string name="update_now">Update now</string>
-    <string name="update_all">Update all</string>
-    <string name="update_hint">Guppy and Android. Otherwise it happens at night by itself.</string>
     <string name="ask_update">Update %1$s?</string>
     <string name="ask_update_text">If an Android update is waiting, the device restarts by itself afterwards and cannot be used for some minutes. What is not saved is lost.</string>
     <string name="update_notice">Android is being updated. Then the device restarts by itself.</string>
+    <string name="update_search_hint">Guppy checks at once. Android finds its own updates and installs them at night.</string>
+    <string name="update_not_in_lesson">Not possible during a lesson.</string>
+    <string name="update_hint">For Guppy and the apps. Android checks by itself.</string>
+    <string name="update_now_hint">Otherwise it happens at night by itself.</string>
+    <string name="update_android">Android update</string>
+    <string name="update_android_hint">Check by hand on Android’s own page.</string>
+    <string name="version_problem">Warning about the security updates</string>
+    <string name="version_patch_old">The security patch is more than 180 days old.</string>
 </resources>

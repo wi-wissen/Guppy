@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.wi_wissen.goldfish.R
+import io.github.wi_wissen.goldfish.config.Versions
 import io.github.wi_wissen.goldfish.controls.ControlsState
 
 /** The entries of "Einstellungen". [ADMIN] is no page of this one, it opens "Geräte-Einrichtung". */
@@ -85,8 +86,10 @@ data class SettingsState(
     val deviceName: String = "",
     val room: String = "",
     val model: String = "",
-    val version: String = "",
-    val androidVersion: String = "",
+    val versions: Versions = Versions.NONE,
+    val searching: Boolean = false,
+    /** A teacher leads a lesson on this tablet. */
+    val inLesson: Boolean = false,
     val controls: ControlsState = ControlsState(),
     /** See [AppearanceState.canBeDark]. */
     val canBeDark: Boolean = true,
@@ -100,6 +103,7 @@ class SettingsActions(
     val signOut: () -> Unit = {},
     val reset: () -> Unit = {},
     val admin: () -> Unit = {},
+    val search: () -> Unit = {},
     val controls: ControlsActions = ControlsActions(),
 )
 
@@ -235,7 +239,6 @@ private fun Page(section: SettingsSection, state: SettingsState, actions: Settin
         SettingsSection.ABOUT -> Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             val facts = listOf(
                 R.string.device_name to state.deviceName, R.string.device_room to state.room, R.string.device_model to state.model,
-                R.string.settings_guppy to state.version, R.string.device_android to state.androidVersion,
             ).filter { it.second.isNotEmpty() }
             facts.forEach { (label, value) ->
                 Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.small) {
@@ -243,6 +246,18 @@ private fun Page(section: SettingsSection, state: SettingsState, actions: Settin
                         Text(stringResource(label), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                         Text(value, style = MaterialTheme.typography.titleMedium)
                     }
+                }
+            }
+            Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.small) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), Arrangement.spacedBy(16.dp)) {
+                    VersionLines(state.versions)
+                    Button(actions.search, ButtonDefaults.shapes(), enabled = !state.searching && !state.inLesson) {
+                        Text(stringResource(if (state.searching) R.string.apps_checking else R.string.apps_check))
+                    }
+                    Text(
+                        stringResource(if (state.inLesson) R.string.update_not_in_lesson else R.string.update_search_hint),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
         }

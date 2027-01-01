@@ -46,6 +46,8 @@ class AndroidUpdates(
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val later: (Long, () -> Unit) -> Unit,
 ) {
+    /** When the screen went off; at first the start of this app. */
+    internal var laidAside = elapsed()
     private val mutable = MutableStateFlow(AndroidUpdate())
     val update: StateFlow<AndroidUpdate> = mutable.asStateFlow()
 
@@ -85,6 +87,11 @@ class AndroidUpdates(
         return true
     }
 
+    /** The screen went off. */
+    fun laidAside() {
+        laidAside = elapsed()
+    }
+
     /** Somebody takes the tablet: what has not begun waits again. */
     @Synchronized
     fun touched() {
@@ -114,12 +121,12 @@ class AndroidUpdates(
 
     private fun isAsked() = state.androidUpdate?.let { it.boot == bootCount() && elapsed() < it.until } == true
 
-    /** [used]: somebody has the tablet, is signed in, or leads a class. */
+    /** [used]: somebody has the tablet, is signed in, or it is part of a lesson. */
     fun catchUp(used: Boolean, battery: Int) {
         tidy()
         look()
         val since = mutable.value.waitingSince ?: return
-        if (!used && battery >= ENOUGH_BATTERY && isDue(since, now().atZone(zone()))) installNow(byPerson = false)
+        if (!used && elapsed() - laidAside >= UNUSED_MS && battery >= ENOUGH_BATTERY && isDue(since, now().atZone(zone()))) installNow(byPerson = false)
     }
 
     /** The command of a teacher, [until] in `elapsedRealtime`. A restart ends it. */
@@ -135,6 +142,7 @@ class AndroidUpdates(
         private val EVERY_MS = TimeUnit.HOURS.toMillis(3)
         private val ASKED_MS = TimeUnit.HOURS.toMillis(3)
         private val LESSONS = 7..16
+        internal val UNUSED_MS = TimeUnit.MINUTES.toMillis(30)
 
         /** Some nights have passed. Within the hours of lessons only if it waits for so long that Android will ask soon. */
         fun isDue(since: Instant, now: ZonedDateTime): Boolean {

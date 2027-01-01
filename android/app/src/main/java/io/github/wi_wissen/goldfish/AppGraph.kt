@@ -553,11 +553,6 @@ class AppGraph(
 
     /** Updates of Android itself. */
     val androidUpdates = AndroidUpdates(control, state, ::bootCount, SystemClock::elapsedRealtime, later = { ms, action -> scope.launch { delay(ms); action() } })
-    val supportDates = SupportDates(
-        { context.assets.open("android-support.json").use { it.readBytes().decodeToString() } },
-        File(context.createDeviceProtectedStorageContext().filesDir, "android-support.json"), HttpDownloads(), BuildConfig.UPDATE_BASE,
-    )
-
     /** "Android wird aktualisiert" */
     val updateNotice = MutableStateFlow(false)
 
@@ -567,7 +562,7 @@ class AppGraph(
     fun versions(): Versions = androidUpdates.update.value.let { android ->
         Versions(
             "Guppy ${BuildConfig.VERSION_NAME}", updater.own.value, Build.VERSION.RELEASE, Versions.date(Build.VERSION.SECURITY_PATCH),
-            android.progress, android.waitingSince?.atZone(ZoneId.systemDefault())?.toLocalDate(), supportDates.endOf(Build.VERSION.SDK_INT),
+            android.progress, android.waitingSince?.atZone(ZoneId.systemDefault())?.toLocalDate(), SupportDates.endOf(Build.VERSION.SDK_INT),
         )
     }
 
@@ -581,6 +576,24 @@ class AppGraph(
         }
         scope.launch { updater.run() }
     }
+
+    private var lastSearch = -SEARCH_EVERY_MS
+
+    /**
+     * "Nach Updates suchen", for everybody as on Goldfish OS. Only Guppy can search at once. What Android has found is installed
+     * at night all the same. Not in a lesson: a new version of this app would end what the teacher has set.
+     */
+    fun searchForUpdates() {
+        androidUpdates.look()
+        val now = SystemClock.elapsedRealtime()
+        if (isInLesson() || now - lastSearch < SEARCH_EVERY_MS) return
+        lastSearch = now
+        scope.launch { updater.run() }
+    }
+
+    /** A teacher is connected, or has locked this tablet or its apps. */
+    fun isInLesson(): Boolean = pupil.service.value?.state?.value?.connected == true ||
+        kiosk.screen.value.let { it.kioskUntil != null || it.screenLocked || it.showing }
 
     /** Android has news about its updates: the school server hears of it, but not from all tablets at once. */
     fun onAndroidUpdate() {
@@ -618,7 +631,6 @@ class AppGraph(
 
     /** Settings of the school server first, they may change the list of apps. False: nothing could be reached. */
     suspend fun lookForNews(): Boolean {
-        supportDates.refresh()
         androidUpdates.look()
         server.run()
         updater.run()
@@ -790,7 +802,10 @@ class AppGraph(
         context.registerReceiver(
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
-                    if (intent.action == Intent.ACTION_SCREEN_OFF) projectorPage.leave() // laid aside
+                    if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                        projectorPage.leave()
+                        androidUpdates.laidAside()
+                    }
                     if (intent.action != Intent.ACTION_SCREEN_ON) return onDayMayHaveChanged()
                     onTaken()
                     scope.launch { keepWifiOn() }
@@ -1307,6 +1322,7 @@ class AppGraph(
         private const val SERVICE_END_MS = 15_000L
         private const val SERVER_WAIT_MS = 60_000L
         private const val NOTICE_MS = 60_000L
+        private const val SEARCH_EVERY_MS = 300_000L
         private const val USB_LOCK_DELAY_MS = 3_000L
         private const val NEW_DAY_MS = 600_000L
     }

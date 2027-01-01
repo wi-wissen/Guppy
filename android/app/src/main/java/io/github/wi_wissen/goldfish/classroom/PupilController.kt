@@ -220,9 +220,6 @@ class PupilController(private val context: Context, private val graph: AppGraph)
                     combine(GuppyAccessibilityService.instance, graph.accounts.away) { service, away -> service != null || away }.collect { pupil.setAble(Feature.CONTROL, it) }
                 }
                 launch {
-                    graph.versions.collect(pupil::setVersions)
-                }
-                launch {
                     // An exam without files that Android does not keep closed: the teacher has to know.
                     graph.fileGuard.gap.collect { pupil.setGap(Gap.FILES, it) }
                 }

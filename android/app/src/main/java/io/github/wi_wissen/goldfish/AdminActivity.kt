@@ -617,6 +617,17 @@ class AdminActivity : ComponentActivity() {
             )
         }
 
+        override fun openAndroidUpdates() {
+            if (!may(AdminRight.MAIN)) return
+            graph.openSettingsForAdmin()
+            try {
+                startActivity(Intent("android.settings.SYSTEM_UPDATE_SETTINGS")) // no constant in the SDK, and not every maker has the page
+            } catch (e: RuntimeException) {
+                Log.i("Guppy", "no page for Android's updates: ${e.javaClass.simpleName}")
+                startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))
+            }
+        }
+
         override fun openSettings() {
             if (!may(AdminRight.MAIN)) return
             graph.openSettingsForAdmin()

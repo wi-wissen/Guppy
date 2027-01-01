@@ -35,6 +35,8 @@ import io.github.wi_wissen.goldfish.classroom.Block
 import io.github.wi_wissen.goldfish.config.Accent
 import io.github.wi_wissen.goldfish.config.LookColor
 import io.github.wi_wissen.goldfish.config.Style
+import io.github.wi_wissen.goldfish.config.UpdateProgress
+import io.github.wi_wissen.goldfish.config.Versions
 import io.github.wi_wissen.goldfish.controls.ControlsState
 import io.github.wi_wissen.goldfish.look.Choice
 import io.github.wi_wissen.goldfish.look.Look
@@ -52,6 +54,7 @@ import io.github.wi_wissen.goldfish.ui.SettingsState
 import io.github.wi_wissen.goldfish.ui.StartActions
 import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -66,7 +69,7 @@ private const val PORTRAIT = "de-w600dp-h960dp-port-mdpi"
 private const val PORTRAIT_DARK = "de-w600dp-h960dp-port-night-mdpi"
 
 private val SETTINGS = SettingsState(
-    files = true, user = "mia.muster", deviceName = "r204-07", room = "r204", model = "samsung SM-X210", version = "0.1.0", androidVersion = "16",
+    files = true, user = "mia.muster", deviceName = "r204-07", room = "r204", model = "samsung SM-X210", versions = Versions("Guppy 0.1.0", UpdateProgress.CURRENT, "16", LocalDate.parse("2026-11-05"), UpdateProgress.CURRENT),
     controls = ControlsState(sound = 6, brightness = 0.7f, rotates = true, wifi = ControlsState.Wifi.INTERNET, battery = 82, charging = true),
 )
 

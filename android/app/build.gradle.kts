@@ -67,7 +67,6 @@ android {
     }
 
     sourceSets {
-        getByName("main") { assets.directories += "../../shared/support" }
         getByName("e2e") {
             kotlin.directories += "src/debug/java"
             res.directories += "src/debug/res"

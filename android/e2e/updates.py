@@ -10,12 +10,13 @@ For a fresh emulator. There is no update for an emulator. So a small program doe
 tablet does: it tells Android that an update is waiting. From there on everything is Android's own. That Android then installs
 it at the right time can only be seen on a real tablet (docs/DEVICE-TEST.md).
 """
+import json
 import os
 import re
 import tempfile
 import time
 
-from tablet import APP, Teacher, adb, boot_count, build_app, check, end, reconnect, reset_done, say, school_key, set_up, shell, shot, state, until, windows
+from tablet import APP, Teacher, adb, boot_count, build_app, check, end, hook, reconnect, reset_done, say, school_key, set_up, shell, shot, state, until, windows
 
 SERVICE = "org.example.ota"
 SOURCE = """package org.example.ota;
@@ -49,7 +50,11 @@ def waits(days):
 
 
 def versions():
-    return teacher.state.get("versions") or {}
+    """What the school server is told."""
+    try:
+        return json.loads(hook("versions"))
+    except ValueError:
+        return {}
 
 
 def log():
@@ -94,14 +99,14 @@ check("where nothing is waiting \"update now\" leaves the rule as it is", rule()
 say("An update is waiting")
 told = waits(2)
 check("Android is told", told == "told", told)
-check("and the teacher sees it at once", until(lambda: versions().get("android_state") == "waiting", 20), (versions(), log()))
+check("and Guppy hears of it at once", until(lambda: versions().get("android_state") == "waiting", 20), (versions(), log()))
 check("with the day", re.fullmatch(r"\d{4}-\d\d-\d\d", versions().get("android_waiting_since", "")), versions())
 check("the rule stays", rule() == NIGHT, rule())
 
 say("Update now")
 teacher.send(cmd="update")
 check("Android may install at once", until(lambda: (rule() or ("",))[0] == AT_ONCE, 15), (rule(), log()))
-check("the teacher sees it", until(lambda: versions().get("android_state") == "installing", 10), versions())
+check("Guppy says so", until(lambda: versions().get("android_state") == "installing", 10), versions())
 check("a notice says that the tablet will restart", until(lambda: windows("note"), 10), windows())
 time.sleep(1)
 shot("updates-notice")
@@ -124,8 +129,20 @@ run = f"cmd jobscheduler run -f {APP} 3"
 shell(run)
 time.sleep(5)
 check("nothing while somebody has the tablet", rule() == NIGHT, (rule(), log()))
+teacher.process.kill()
+time.sleep(3)
 shell("input keyevent SLEEP")
 time.sleep(3)
+shell(run)
+time.sleep(5)
+check("nor when it was laid aside a moment ago", rule() == NIGHT, (rule(), log()))
+hook("unused")
+connect()
+shell(run)
+time.sleep(5)
+check("nor while a teacher is connected", rule() == NIGHT, (rule(), log()))
+teacher.process.kill()
+time.sleep(5)
 print("note ", shell(run).strip())
 check("it is installed when nobody does", until(lambda: (rule() or ("",))[0] == AT_ONCE, 20), (rule(), log()))
 shell("input keyevent WAKEUP")

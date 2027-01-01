@@ -111,7 +111,7 @@ class LookService : JobService() {
         running = graph.scope.launch {
             var again = false
             try {
-                if (params.jobId == AndroidUpdates.JOB) graph.androidUpdates.catchUp(graph.nightlyLook.isUsed(graph), graph.nightlyLook.battery())
+                if (params.jobId == AndroidUpdates.JOB) graph.androidUpdates.catchUp(graph.nightlyLook.isUsed(graph) || graph.isInLesson(), graph.nightlyLook.battery())
                 else again = graph.nightlyLook.run(params.jobId, graph)
             } finally {
                 if (isActive) jobFinished(params, again) // otherwise Android has ended it

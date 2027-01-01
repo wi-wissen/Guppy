@@ -10,11 +10,16 @@
     <string name="version_installing">Ein Update wird installiert, danach startet das Gerät von selbst neu</string>
     <string name="version_patch">Sicherheitsstand vom %1$s</string>
     <string name="version_unsupported">Android %1$s bekommt seit %2$s keine Sicherheitsupdates mehr (nach endoflife.date).</string>
-    <string name="version_patch_old">Der Sicherheitsstand ist älter als sechs Monate.</string>
     <string name="update_now">Jetzt aktualisieren</string>
-    <string name="update_all">Alle aktualisieren</string>
-    <string name="update_hint">Guppy und Android. Sonst geschieht es nachts von selbst.</string>
     <string name="ask_update">%1$s aktualisieren?</string>
     <string name="ask_update_text">Wartet ein Android-Update, startet das Gerät danach von selbst neu und ist einige Minuten nicht zu benutzen. Was nicht gespeichert ist, geht verloren.</string>
     <string name="update_notice">Android wird aktualisiert. Das Gerät startet danach von selbst neu.</string>
+    <string name="update_search_hint">Guppy sucht sofort. Updates von Android findet Android selbst und installiert sie nachts.</string>
+    <string name="update_not_in_lesson">Während des Unterrichts nicht möglich.</string>
+    <string name="update_hint">Für Guppy und die Apps. Android sucht von selbst.</string>
+    <string name="update_now_hint">Sonst geschieht es nachts von selbst.</string>
+    <string name="update_android">Android-Update</string>
+    <string name="update_android_hint">Auf Androids eigener Seite von Hand suchen.</string>
+    <string name="version_problem">Warnung zu den Sicherheitsupdates</string>
+    <string name="version_patch_old">Der Sicherheitsstand ist älter als 180 Tage.</string>
 </resources>

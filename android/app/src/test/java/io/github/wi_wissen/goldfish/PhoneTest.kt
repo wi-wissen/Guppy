@@ -47,7 +47,7 @@ class PhoneTest(private val name: String, private val qualifiers: String) {
         home = HomeLayout(listOf(ids.getValue("Brave"), ids.getValue("LocalSend")), listOf(listOf(HomeEntry.Folder("Kreativ", ids.values.drop(2)), HomeEntry.Item(samples.pages[0].id), HomeEntry.Item(samples.pages[1].id)))),
     )
     private val calculator = start.copy(kiosk = true, home = null, byTeacher = true, kioskUntil = "10:30", settings = false, bookmarks = emptyList(), apps = start.apps.take(1))
-    private val settings = SettingsState(files = true, user = "mia.muster", deviceName = "r204-07", room = "r204", model = "Google Pixel 8a", version = "0.1.0", androidVersion = "16", controls = controls)
+    private val settings = SettingsState(files = true, user = "mia.muster", deviceName = "r204-07", room = "r204", model = "Google Pixel 8a", versions = Versions("Guppy 0.1.0", UpdateProgress.CURRENT, "16", LocalDate.parse("2026-11-05"), UpdateProgress.CURRENT), controls = controls)
     private val admin = AdminState(
         name = "r204-07", room = "r204", number = "07", model = "Google Pixel 8a", version = "0.1.0", versions = Versions("Guppy 0.1.0", UpdateProgress.CURRENT, "16", LocalDate.parse("2026-11-05"), UpdateProgress.WAITING, LocalDate.parse("2026-12-30")), ssid = "Schule",
         apps = listOf(AppRow("a", "LocalSend", "1.17.0", AppResult.CURRENT), AppRow("b", "GeoGebra", "5.2", AppResult.LOADING)), selfUpdate = AppResult.CURRENT,
