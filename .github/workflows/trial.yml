@@ -19,7 +19,7 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
         persist-credentials: false
-        ref: ${{ matrix.build == 'before' && '5fb2e24d' || 'd31b565c' }}
+        ref: ${{ matrix.build == 'before' && '5fb2e24dcbc35f1c24d264515d2898a00169d0c5' || 'd31b565cdadc118403556421013716b55323bd7d' }}
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
       with:
         distribution: temurin
