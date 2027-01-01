@@ -14,7 +14,7 @@ for name, content in {"device.json": {"room": "upd", "number": "01"}, "admin.jso
                       "network.json": {"wifi": {"ssid": "AndroidWifi", "password": ""}}, "android.json": {"apps": []}}.items():
     adb("shell", f"content write --uri content://{APP}.setup/{name}", data=json.dumps({"version": 1, **content}).encode())
 # Goes on without adb, which the finish closes.
-shell(f"setsid sh -c 'for i in $(seq 60); do log -t E2EUPD \"$(dumpsys package {APP} | grep -m1 versionCode) owner=$(dumpsys device_policy | grep -c {APP}/.admin.AdminReceiver) pid=$(pidof {APP}) top=$(dumpsys activity activities | grep -m1 ResumedActivity)\"; sleep 10; done' </dev/null >/dev/null 2>&1 &")
+shell(f"setsid sh -c 'for g in /sys/fs/cgroup /acct /dev/cpuctl; do echo $$ > $g/cgroup.procs; done; for i in $(seq 110); do log -t E2EUPD \"$(dumpsys package {APP} | grep -m1 versionCode) owner=$(dumpsys device_policy | grep -c {APP}/.admin.AdminReceiver) pid=$(pidof {APP}) top=$(dumpsys activity activities | grep -m1 ResumedActivity)\"; sleep 5; done' </dev/null >/dev/null 2>&1 &")
 answer = shell(f"am broadcast -n {APP}/.setup.FinishReceiver"); check("the setup is accepted", "result=1" in answer, answer)
 text = lambda: LOG.read_text(errors="replace")
 seen = lambda: [line for line in text().splitlines() if "E2EUPD" in line]
