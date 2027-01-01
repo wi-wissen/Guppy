@@ -1,128 +1,22 @@
 name: Trial
-permissions:
-  contents: read
-defaults:
-  run:
-    shell: bash
-env:
-  GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=8 -Dorg.gradle.internal.repository.initial.backoff=1000
+on: {push: {branches: [claude/app-trial-studios]}}
+permissions: {contents: read, actions: read}
+defaults: {run: {shell: bash}}
 jobs:
-  parts:
-    name: What is needed
+  live:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      draft: ${{ steps.look.outputs.draft }}
-      app: ${{ steps.look.outputs.app }}
-      e2e: ${{ steps.look.outputs.e2e }}
-      apis: ${{ steps.look.outputs.apis }}
-      try_emulator: ${{ steps.look.outputs.try_emulator }}
-      emulator_leaves_out: ${{ steps.look.outputs.emulator_leaves_out }}
-      try_finding: ${{ steps.look.outputs.try_finding }}
-      try_school_apps: ${{ steps.look.outputs.try_school_apps }}
-      try_teacher: ${{ steps.look.outputs.try_teacher }}
-      try_websites: ${{ steps.look.outputs.try_websites }}
-      try_pupil: ${{ steps.look.outputs.try_pupil }}
-      pupil_leaves_out: ${{ steps.look.outputs.pupil_leaves_out }}
     steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      with:
-        persist-credentials: false
-        fetch-depth: 2
-    - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
-    - id: look
-      env:
-        EVENT: ${{ github.event_name }}
-        PULL: ${{ github.event.pull_request.number }}
-        GH_TOKEN: ${{ github.token }}
-        OFTEN: ${{ inputs.often }}
-        TESTS: ${{ inputs.tests }}
-        TIMES: ${{ inputs.times }}
-      run: "draft=false\nif [ -n \"$PULL\" ]; then\n  draft=$(gh api \"repos/$GITHUB_REPOSITORY/pulls/$PULL\" --jq .draft) || { draft=false; echo \"::warning::GitHub did not say whether this is a draft, so everything runs\"; }\nfi\nscripts/ci-parts.sh \"$EVENT\" \"$draft\" \"$OFTEN\" \"$TESTS\" \"$TIMES\" | tee -a \"$GITHUB_OUTPUT\"\n"
-  app:
-    name: App for the emulators
-    needs: parts
-    if: needs.parts.outputs.app == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      with:
-        persist-credentials: false
-    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
-      with:
-        distribution: temurin
-        java-version: '21'
-    - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
-      with:
-        cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
-    - name: Build the app and its update
-      working-directory: android
-      run: "mkdir -p \"$RUNNER_TEMP/apk\"\n./gradlew :app:assembleE2e -PguppyVersionCode=1 -PguppyVersionName=0.1.0-e2e.1\ncp app/build/outputs/apk/e2e/app-e2e.apk \"$RUNNER_TEMP/apk/guppy.apk\"\nif [ \"${{ inputs.often }}\" = true ]; then\n  ./gradlew :app:assembleE2e -PguppyVersionCode=2 -PguppyVersionName=0.1.0-e2e.2\n  cp app/build/outputs/apk/e2e/app-e2e.apk \"$RUNNER_TEMP/apk/guppy-next.apk\"\nelse\n  ../scripts/next-version.py \"$RUNNER_TEMP/apk/guppy.apk\" \"$RUNNER_TEMP/apk/guppy-next.apk\" 2\nfi\n# The counterpart of the check of the release: what it looks for is really in the app for the emulators.\n../scripts/check-test-hooks.py with \"$RUNNER_TEMP/apk/guppy.apk\"\n# As a release is signed, with a throwaway key: what installs the update tests our way of signing, too.\n../scripts/tests/sign-for-emulator.sh \"$RUNNER_TEMP\"/apk/guppy*.apk\n"
-    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-      with:
-        name: apk-e2e
-        path: ${{ runner.temp }}/apk
-        retention-days: 7
-  pupil:
-    name: Pupil tablet, ${{ matrix.test }} (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
-    needs:
-    - parts
-    - app
-    if: needs.parts.outputs.e2e == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        api:
-        - 36
-        test:
-        - accounts
-        try:
-        - 1
-        - 2
-        - 3
-    env:
-      GUPPY_API: ${{ matrix.api }}
-      GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
-      GUPPY_APK_NEXT: ${{ github.workspace }}/apk/guppy-next.apk
-      GUPPY_OUT: ${{ github.workspace }}/e2e-out
-    steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      with:
-        persist-credentials: false
-    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-      with:
-        name: apk-e2e
-        path: apk
-    - name: Allow KVM
-      run: "echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' |\n  sudo tee /etc/udev/rules.d/99-kvm4all.rules\nsudo udevadm control --reload-rules\nsudo udevadm trigger --name-match=kvm\n# adb forwards this port of the classroom. It lies in the range from which Linux takes ports for connections.\nsudo sysctl -q -w net.ipv4.ip_local_reserved_ports=47100\nmkdir -p \"$GUPPY_OUT\"\n"
-    - run: scripts/load-system-image.sh ${{ matrix.api }}
-    - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
-      with:
-        api-level: ${{ matrix.api }}
-        target: google_apis
-        arch: x86_64
-        profile: pixel_tablet
-        cores: 4
-        ram-size: 4096M
-        disk-size: 8G
-        force-avd-creation: true
-        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back ${{ matrix.test == 'exam' && 'emulated' || 'none' }}
-        disable-animations: true
-        script: ./android/e2e/${{ matrix.test }}.py
-    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-      if: always()
-      with:
-        name: ${{ matrix.test }}-${{ matrix.api }}-${{ matrix.try }}
-        path: e2e-out
-        if-no-files-found: ignore
-        retention-days: 14
-on:
-  push:
-    branches:
-    - claude/app-trial-studios
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false, fetch-depth: 0}
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          u=https://guppy.wi7.net
+          curl -sSI "$u/apk/releases.json" | grep -iE "^HTTP|cache|age|etag|last-mod"
+          curl -sS "$u/apk/releases.json"; for c in stable testing; do echo "== $c"; curl -sS "$u/app/$c.json"; done
+          for key in true false; do python3 -B scripts/site_releases.py plan --repo "$GITHUB_REPOSITORY" --url $u/ --key $key; done
+          mkdir -p web/dist; python3 -B scripts/site_releases.py build --repo "$GITHUB_REPOSITORY" --site web/dist --url $u/ --keep
+          curl -sS "$u/app/testing.json" | cmp - web/dist/app/testing.json && curl -sS "$u/apk/releases.json" | cmp - web/dist/apk/releases.json && echo "SAME AS ONLINE"
+          t=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -name '[0-9]*' ! -name '*-*' | sort -V | tail -1)
+          curl -sSO "$u/apk/guppy-testing.apk"; "$t/apksigner" verify --print-certs guppy-testing.apk | grep SHA-256; cat android/signer.sha256
+          "$t/aapt2" dump badging guppy-testing.apk | head -1; scripts/check-test-hooks.py without guppy-testing.apk
+          unzip -p guppy-testing.apk 'classes*.dex' | grep -ac "https://guppy.wi7.net/app"
