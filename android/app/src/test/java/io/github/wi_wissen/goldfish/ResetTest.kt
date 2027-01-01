@@ -13,6 +13,7 @@ import io.github.wi_wissen.goldfish.reset.ResetStep
 import io.github.wi_wissen.goldfish.reset.ResetStepId
 import io.github.wi_wissen.goldfish.reset.ResetSteps
 import io.github.wi_wissen.goldfish.reset.SharedStorage
+import io.github.wi_wissen.goldfish.reset.StepResult
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import kotlinx.coroutines.CompletableDeferred
@@ -281,6 +282,33 @@ class ResetTest {
     }
 
     @Test
+    fun `a process that does not get to see the storage makes room for a new one, but not for ever`() = runTest {
+        state.finished = true
+        var runs = 0
+        var ended = 0
+        val report = ResetReport(0, listOf(StepResult(ResetStepId.STORAGE, listOf("not readable"))))
+        assertTrue(report.leavesFiles && report.isOutOfReach)
+        assertFalse(ResetReport(0, listOf(StepResult(ResetStepId.STORAGE, listOf("1 left {IOException=1}")))).isOutOfReach)
+        fun process() = ResetController(
+            backgroundScope, state, ResetRunner(listOf(ResetStep(ResetStepId.STORAGE, 1_000) { runs++; listOf("not readable") })), { boot }, minimumMs = 0, restartApp = { ended++ },
+        ).apply { ensureBootReset(); runCurrent() }
+        process()
+        assertEquals(Pair(1, 1), Pair(runs, ended))
+        process()
+        val last = process()
+        assertEquals("the third one stays", Pair(3, 2), Pair(runs, ended))
+        assertEquals(ResetState.Stuck, last.status.value)
+        advanceTimeBy(3_600_000)
+        assertEquals("and goes on trying without ending itself", 2, ended)
+        assertEquals(3 + ResetController.AGAIN_MS.size, runs)
+        assertEquals(ResetState.Stuck, last.status.value)
+        // After the next start of the tablet it counts anew.
+        boot++
+        process()
+        assertEquals(3, ended)
+    }
+
+    @Test
     fun `an app that refuses at first is asked again`() = runTest {
         val config = ConfigStore(folder.root.resolve("config"), testBox())
         val asked = mutableListOf<String>()
@@ -355,7 +383,7 @@ class ResetTest {
         val root = pupilsFiles()
         val storage = SharedStorage(root, short, remove = { if (it.endsWith("a.jpg")) throw AccessDeniedException("$it") else Files.delete(it) }) { true }
         assertEquals(listOf("40 left {AccessDeniedException=20}"), storage.empty())
-        assertEquals(listOf("1 left {IOException=1}"), SharedStorage(File(root, "gone"), short) { true }.empty())
+        assertEquals(listOf("not readable"), SharedStorage(File(root, "gone"), short) { true }.empty())
         assertEquals("no access", listOf("no access"), SharedStorage(root, short, mountTimeoutMs = 10) { false }.empty())
     }
 

@@ -17,6 +17,9 @@ data class ResetReport(val time: Long, val steps: List<StepResult>) {
     /** Files or sign-ins of the person before may still be there, so the tablet must not open. */
     val leavesFiles: Boolean get() = steps.any { (it.step == ResetStepId.STORAGE || it.step == ResetStepId.WEB_APPS) && !it.ok }
 
+    /** This process does not get to see the files. */
+    val isOutOfReach: Boolean get() = steps.any { it.step == ResetStepId.STORAGE && it.failures == listOf(SharedStorage.NOT_READABLE) }
+
     fun toJson(): String = JSONObject()
         .put("time", time)
         .put(

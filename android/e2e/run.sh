@@ -650,6 +650,20 @@ check "and opens when the file is gone" until_ 180 reset_done
 hasnot "the file is gone" "$(sh_ ls /data/media/0/Download)" fixed
 to_start_screen
 
+say "A process that does not get to see the storage"
+# As when Android makes the storage available in the moment in which Guppy starts.
+sh_ "echo x > /data/media/0/Download/before.txt; chown media_rw:media_rw /data/media/0/Download/before.txt"
+blind=$(sh_ pidof "$APP" | cut -d' ' -f1)
+sh_ "nsenter -t $blind -m umount -l /storage/emulated"
+hasnot "it is out of reach" "$(sh_ "nsenter -t $blind -m ls /storage/emulated/0 2>&1")" before
+before=$(field "$(state)" reset_time)
+do_ reset >/dev/null
+fresh() { local now; now=$(sh_ pidof "$APP" | cut -d' ' -f1); [ -n "$now" ] && [ "$now" != "$blind" ]; }
+check "the app starts anew" until_ 60 fresh
+check "and empties the tablet" until_ 180 reset_again
+hasnot "the file is gone" "$(sh_ ls /data/media/0/Download)" before
+to_start_screen
+
 no_crash "before the restart"
 
 fi
