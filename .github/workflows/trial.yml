@@ -102,7 +102,6 @@ jobs:
     name: Emulator, ${{ matrix.test }} (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
     needs:
     - app
-    if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
