@@ -249,3 +249,6 @@ Known problems:
   within a few milliseconds, which is the likely cause. It now types one after the other. Not seen on a real tablet.
 - 2027-01-01: when LocalSend needs more than seven seconds to start, as once on the emulator with Android 16, the 15 seconds for its name run
   out. It then opens with the name it made up and gets the right one the next time it is opened. So decided in [LOCALSEND.md](LOCALSEND.md).
+- 2027-01-01: when Guppy updates itself on Android 16, Android can start its start screen in the moment in which it deletes the old file of the app.
+  That start fails inside Android, before any code of Guppy runs, and "the app has not crashed" in "setups" is red (run 53117358619, one of three). The
+  new version ran 0.4 seconds later, with everything in place. Nothing to change in Guppy; the test stays as strict as it is.
