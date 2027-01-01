@@ -73,8 +73,6 @@ The settings are the raw DEFLATE of a UTF-8 JSON object, at most 256 KiB unpacke
   The app keeps the hashes as they are. Over USB nothing changes: there `admin.json` holds the passwords, and a hash is refused.
   The second hash costs 80 bytes. A code with Wi-Fi, school key and pairing key has 1,520 bytes open and 1,580 sealed, 131 or 135 dots a side
   instead of 127 or 131.
-- `updates`, optional: `"testing"` if somebody has chosen the test version although there is a stable one. The tablet then stays on that
-  channel, as with `updates` in `device.json`. Anything else, or nothing: `stable`. An app from before this key ignores it.
 - `files`: never `device.json`, `admin.json` or a wallpaper.
 
 `guppy` is the text of these settings, open or sealed, each part base64url without `=`:

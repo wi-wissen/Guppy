@@ -214,8 +214,8 @@ const NAME_PART = /^[a-z0-9]+$/;
 export const isNamePart = (text: string): boolean => NAME_PART.test(strip(text).toLowerCase());
 export const isDeviceNameShort = (identity: DeviceIdentity): boolean => deviceName(identity).length <= 63;
 
-/** device.json for one tablet. Other keys of a loaded device.json stay. [testing]: it is to stay on the channel "testing". */
-export function deviceFile(identity: DeviceIdentity, loaded?: Uint8Array, testing = false): Uint8Array {
+/** device.json for one tablet. Other keys of a loaded device.json stay. */
+export function deviceFile(identity: DeviceIdentity, loaded?: Uint8Array): Uint8Array {
   const doc = loaded && tryParse("device.json", loaded);
   const base = doc && "data" in doc && doc.data instanceof Map ? Object.fromEntries(doc.data) : {};
   const data = {
@@ -224,15 +224,8 @@ export function deviceFile(identity: DeviceIdentity, loaded?: Uint8Array, testin
     room: strip(identity.room).toLowerCase(),
     number: strip(identity.number).toLowerCase(),
     role: identity.role,
-    ...(testing ? { updates: "testing" } : {}),
   };
   return new TextEncoder().encode(`${JSON.stringify(data, null, 2)}\n`);
-}
-
-/** Whether the tablet with this device.json follows the channel "testing". */
-export function isOnTesting(bytes: Uint8Array | undefined): boolean {
-  const doc = bytes && tryParse("device.json", bytes);
-  return Boolean(doc && "data" in doc && doc.data instanceof Map && doc.data.get("updates") === "testing");
 }
 
 export const deviceName = (identity: DeviceIdentity): string =>

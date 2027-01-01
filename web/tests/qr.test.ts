@@ -6,7 +6,7 @@ import { hashPassword, newSetupCode, openText, type QrContent, qrText, seal } fr
 
 const text = (value: string) => new TextEncoder().encode(value);
 const fixture = new URL("../../shared/qr-fixtures/codes.json", import.meta.url);
-interface Content { room?: string; number?: string; role: "pupil" | "teacher"; admin: string; main: string; updates?: "testing"; files: Record<string, string> }
+interface Content { room?: string; number?: string; role: "pupil" | "teacher"; admin: string; main: string; files: Record<string, string> }
 interface Fixture { password: string; mainPassword: string; codes: { name: string; code: string | null; text: string; content: Content }[] }
 
 const bytes = (part: string) => new Uint8Array(Buffer.from(part, "base64url"));
@@ -23,8 +23,8 @@ async function open(packed: string, code: string | null): Promise<unknown> {
     { name: "PBKDF2", hash: "SHA-256", salt: bytes(salt!), iterations: 600_000 }, password, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
   return inflate(await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(iv!), additionalData: text("guppy-qr-1") }, key, bytes(data!)));
 }
-const contentOf = ({ files, updates, ...rest }: Content): QrContent =>
-  ({ ...rest, testing: updates === "testing", files: new Map(Object.entries(files).map(([name, value]) => [name as ConfigFileName, text(value)])) });
+const contentOf = ({ files, ...rest }: Content): QrContent =>
+  ({ ...rest, files: new Map(Object.entries(files).map(([name, value]) => [name as ConfigFileName, text(value)])) });
 
 describe("the settings in the code", () => {
   const { password, mainPassword, codes } = JSON.parse(readFileSync(fixture, "utf8")) as Fixture;

@@ -221,7 +221,6 @@ class E2eReceiver : BroadcastReceiver() {
             .put("finished", graph.state.finished)
             .put("missing_switches", JSONArray(graph.missingSwitches().map { it.id }))
             .put("name", graph.config.settings()?.device?.name)
-            .put("updates", graph.config.settings()?.device?.updates)
             .put("boot", graph.bootCount())
             .put("reset_boot", graph.state.lastResetBoot)
             .put("resetting", graph.reset.status.value is ResetState.Running)

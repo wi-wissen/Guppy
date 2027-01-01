@@ -143,11 +143,10 @@ finished() { [ "$(field finished)" = True ]; }
 reset_done() { [ "$(field reset_boot)" = "$(field boot)" ] && [ "$(field resetting)" = False ]; }
 
 say "An open code for one tablet: nothing is typed or tapped"
-sh_ am broadcast -n $APP/.E2eQrReceiver --es sealed "$(made "" '{"room": "qr", "number": "04", "updates": "testing"}')" >/dev/null
+sh_ am broadcast -n $APP/.E2eQrReceiver --es sealed "$(made "" '{"room": "qr", "number": "04"}')" >/dev/null
 reconnect # the finish locks USB debugging at once
 if until_ 60 finished; then ok "takes the configuration over by itself"; else bad "takes the configuration over by itself" "$(top)"; on_screen; shot qr-0-open; exit 1; fi
 has "name of the tablet" "$(field name)" '^qr-04$'
-has "stays on the test version" "$(field updates)" '^testing$'
 sh_ input keyevent HOME
 reconnect opened_twice
 if until_ 120 reset_done; then ok "the home screen begins with a reset"; else bad "the home screen begins with a reset" "$(state)"; fi

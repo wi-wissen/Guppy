@@ -25,13 +25,11 @@ public class QrSetup private constructor(
     public val role: DeviceRole,
     public val admin: AdminConfig.Hashes,
     public val files: Map<ConfigFile, ByteArray>,
-    /** Somebody has chosen the test version: the tablet stays on that channel. */
-    public val testing: Boolean,
 ) {
     /** `device.json` of this tablet, with both as typed; the check of the package tells whether they are valid. */
     public fun deviceFile(room: String, number: String): ByteArray {
         fun quoted(text: String) = "\"" + text.map { if (it.isLetterOrDigit()) "$it" else "\\u%04x".format(it.code) }.joinToString("") + "\""
-        return """{"version": 1, "room": ${quoted(room)}, "number": ${quoted(number)}, "role": "${role.name.lowercase()}"${if (testing) ", \"updates\": \"testing\"" else ""}}"""
+        return """{"version": 1, "room": ${quoted(room)}, "number": ${quoted(number)}, "role": "${role.name.lowercase()}"}"""
             .toByteArray()
     }
 
@@ -142,7 +140,6 @@ public class QrSetup private constructor(
                     val file = ConfigFile.of(name)?.takeIf { it != ConfigFile.DEVICE && it != ConfigFile.ADMIN } ?: return null
                     file to ((text as? Node.Str)?.value ?: return null).toByteArray()
                 },
-                text("updates") == "testing",
             )
             val named = GoldfishConfig.parse(ConfigFile.DEVICE, setup.deviceFile(room ?: "a", number ?: "1"))
             return setup.takeIf { named is ConfigResult.Ok }

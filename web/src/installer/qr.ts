@@ -25,8 +25,6 @@ export interface QrContent {
   admin: string;
   /** The main password, in the same way. */
   main: string;
-  /** The tablet stays on the channel "testing". */
-  testing?: boolean;
   /** Without device.json and admin.json. */
   files: ReadonlyMap<ConfigFileName, Uint8Array>;
 }
@@ -63,9 +61,9 @@ export async function hashPassword(password: string, salt = crypto.getRandomValu
   return ["pbkdf2-sha256", ROUNDS, base64(salt), base64(new Uint8Array(hash))].join("$");
 }
 
-const pack = ({ room, number, role, admin, main, testing, files }: QrContent): Promise<Uint8Array<ArrayBuffer>> =>
+const pack = ({ room, number, role, admin, main, files }: QrContent): Promise<Uint8Array<ArrayBuffer>> =>
   deflate(new TextEncoder().encode(JSON.stringify({
-    ...(room ? { room, ...(number ? { number } : {}) } : {}), role, admin, main, ...(testing ? { updates: "testing" } : {}),
+    ...(room ? { room, ...(number ? { number } : {}) } : {}), role, admin, main,
     files: Object.fromEntries([...files].map(([name, bytes]) => [name, new TextDecoder().decode(bytes)])),
   })));
 

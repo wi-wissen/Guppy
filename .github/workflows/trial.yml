@@ -11,51 +11,15 @@ defaults:
 env:
   GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=8 -Dorg.gradle.internal.repository.initial.backoff=1000
 jobs:
-  parts:
-    name: What is needed
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      draft: ${{ steps.look.outputs.draft }}
-      app: ${{ steps.look.outputs.app }}
-      e2e: ${{ steps.look.outputs.e2e }}
-      apis: ${{ steps.look.outputs.apis }}
-      try_emulator: ${{ steps.look.outputs.try_emulator }}
-      emulator_leaves_out: ${{ steps.look.outputs.emulator_leaves_out }}
-      try_finding: ${{ steps.look.outputs.try_finding }}
-      try_school_apps: ${{ steps.look.outputs.try_school_apps }}
-      try_teacher: ${{ steps.look.outputs.try_teacher }}
-      try_websites: ${{ steps.look.outputs.try_websites }}
-      try_pupil: ${{ steps.look.outputs.try_pupil }}
-      pupil_leaves_out: ${{ steps.look.outputs.pupil_leaves_out }}
-    steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      with:
-        persist-credentials: false
-        fetch-depth: 2
-    - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
-    - id: look
-      env:
-        EVENT: ${{ github.event_name }}
-        PULL: ${{ github.event.pull_request.number }}
-        GH_TOKEN: ${{ github.token }}
-        OFTEN: ${{ inputs.often }}
-        TESTS: ${{ inputs.tests }}
-        TIMES: ${{ inputs.times }}
-      run: "draft=false\nif [ -n \"$PULL\" ]; then\n  draft=$(gh api \"repos/$GITHUB_REPOSITORY/pulls/$PULL\" --jq .draft) || { draft=false; echo \"::warning::GitHub did not say whether this is a draft, so everything runs\"; }\nfi\nscripts/ci-parts.sh \"$EVENT\" \"$draft\" \"$OFTEN\" \"$TESTS\" \"$TIMES\" | tee -a \"$GITHUB_OUTPUT\"\n"
   app:
     name: App for the emulators
-    needs: parts
-    if: needs.parts.outputs.app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
         persist-credentials: false
+        ref: ${{ matrix.build == 'before' && '5fb2e24d' || 'd31b565c' }}
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
       with:
         distribution: temurin
@@ -68,95 +32,70 @@ jobs:
       run: "mkdir -p \"$RUNNER_TEMP/apk\"\n./gradlew :app:assembleE2e -PguppyVersionCode=1 -PguppyVersionName=0.1.0-e2e.1\ncp app/build/outputs/apk/e2e/app-e2e.apk \"$RUNNER_TEMP/apk/guppy.apk\"\nif [ \"${{ inputs.often }}\" = true ]; then\n  ./gradlew :app:assembleE2e -PguppyVersionCode=2 -PguppyVersionName=0.1.0-e2e.2\n  cp app/build/outputs/apk/e2e/app-e2e.apk \"$RUNNER_TEMP/apk/guppy-next.apk\"\nelse\n  ../scripts/next-version.py \"$RUNNER_TEMP/apk/guppy.apk\" \"$RUNNER_TEMP/apk/guppy-next.apk\" 2\nfi\n# The counterpart of the check of the release: what it looks for is really in the app for the emulators.\n../scripts/check-test-hooks.py with \"$RUNNER_TEMP/apk/guppy.apk\"\n# As a release is signed, with a throwaway key: what installs the update tests our way of signing, too.\n../scripts/tests/sign-for-emulator.sh \"$RUNNER_TEMP\"/apk/guppy*.apk\n"
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
-        name: apk-e2e
+        name: apk-e2e-${{ matrix.build }}
         path: ${{ runner.temp }}/apk
         retention-days: 7
-  emulator:
-    name: Emulator, ${{ matrix.test }} (API ${{ matrix.api }}${{ matrix.try > 1 && format(', run {0}', matrix.try) || '' }})
+    strategy:
+      matrix:
+        build:
+        - before
+        - now
+  adb:
+    name: Loop ${{ matrix.build }} (${{ matrix.try }})
     needs:
-    - parts
     - app
-    if: needs.parts.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        api: ${{ fromJSON(needs.parts.outputs.apis) }}
-        test:
-        - setups
-        try: ${{ fromJSON(needs.parts.outputs.try_emulator) }}
+        build:
+        - before
+        - now
+        try:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
     env:
-      GUPPY_API: ${{ matrix.api }}
+      GUPPY_API: 36
       GUPPY_APK: ${{ github.workspace }}/apk/guppy.apk
-      GUPPY_APK_NEXT: ${{ github.workspace }}/apk/guppy-next.apk
-      GUPPY_OUT: ${{ github.workspace }}/e2e-out
-      GOLDFISH_OS: ${{ github.workspace }}/goldfish-os
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
         persist-credentials: false
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      with:
-        persist-credentials: false
-        repository: wi-wissen/goldfish-os
-        ref: e153ce733c2dc5b26591bafef60f88a0a6c7ca43
-        path: goldfish-os
-        sparse-checkout: 'server
-
-          classroom
-
-          system/usr/lib/goldfish
-
-          '
-    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-      with:
-        name: apk-e2e
-        path: apk
-    - name: Install Samba for the drives of the school server
-      if: matrix.test == 'setups'
-      run: 'sudo apt-get update -q
-
-        sudo apt-get install -qy samba
-
-        sudo systemctl stop smbd nmbd || true
-
-        '
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-      if: matrix.test == 'setups'
       with:
         node-version: '22'
         cache: npm
         cache-dependency-path: web/package-lock.json
     - run: npm ci
-      if: matrix.test == 'setups'
       working-directory: web
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: apk-e2e-${{ matrix.build }}
+        path: apk
     - name: Allow KVM
-      run: "echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' |\n  sudo tee /etc/udev/rules.d/99-kvm4all.rules\nsudo udevadm control --reload-rules\nsudo udevadm trigger --name-match=kvm\n# adb forwards this port of the classroom. It lies in the range from which Linux takes ports for connections.\nsudo sysctl -q -w net.ipv4.ip_local_reserved_ports=47100\nmkdir -p \"$GUPPY_OUT\"\n"
-    - run: scripts/load-system-image.sh ${{ matrix.api }}
+      run: "echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' |\n  sudo tee /etc/udev/rules.d/99-kvm4all.rules\nsudo udevadm control --reload-rules\nsudo udevadm trigger --name-match=kvm\n"
+    - run: scripts/load-system-image.sh 36
     - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
       with:
-        api-level: ${{ matrix.api }}
+        api-level: 36
         target: google_apis
         arch: x86_64
-        profile: pixel_tablet
         cores: 4
         ram-size: 4096M
         disk-size: 8G
-        force-avd-creation: true
-        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-        disable-animations: ${{ matrix.try != 3 }}
-        script: './android/e2e/part.sh ${{ matrix.test }} || touch "$GUPPY_OUT/failed"
+        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -logcat *:V -logcat-output ${{ github.workspace }}/logcat.txt
+        script: 'npm --prefix web run test:setup
 
-          test ${{ matrix.test }} != setups || npm --prefix web run test:rights || touch "$GUPPY_OUT/failed"
+          npm --prefix web run test:rights
 
-          test ! -e "$GUPPY_OUT/failed"
+          cd web && npx vitest run --config vitest.emulator.config.ts emulator/loop.test.ts'
+    - name: What Android said
+      if: failure()
+      run: 'ls -l logcat.txt; adb devices -l; n=$(grep -n "beginning of\|Boot is finished\|BOOT_COMPLETED\|sys.boot_completed" logcat.txt | tail -1 | cut -d: -f1)
 
-          '
-    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-      if: always()
-      with:
-        name: emulator-${{ matrix.test }}-${{ matrix.api }}-${{ matrix.try }}
-        path: e2e-out
-        if-no-files-found: ignore
-        retention-days: 14
+        grep -nE "adbd|GuppyE2e|Guppy +:|wi_wissen|AndroidRuntime|FATAL|AdbDebugging|AdbService|UsbDeviceManager|ANR|Watchdog|lowmemory|init +:.*adb" logcat.txt | grep -vE "VerityUtils|PackageManager.*query" | tail -400 | cut -c1-230'
+

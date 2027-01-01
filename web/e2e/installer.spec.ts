@@ -565,34 +565,6 @@ test.describe("QR code", () => {
     await expect(page.getByTestId("missing")).toHaveText("Still missing: the app");
   });
 
-  test("keeps a tablet on the test version if somebody chooses it beside a stable one", async ({ page }) => {
-    // What goes into the code, before it is packed.
-    await page.addInitScript(() => {
-      const made: string[] = ((window as unknown as { made: string[] }).made = []);
-      const Original = Blob;
-      window.Blob = class extends Original {
-        constructor(parts?: BlobPart[], options?: BlobPropertyBag) {
-          super(parts, options);
-          if (parts?.[0] instanceof Uint8Array) made.push(new TextDecoder().decode(parts[0]));
-        }
-      };
-    });
-    const last = () => page.evaluate(() => JSON.parse((window as unknown as { made: string[] }).made.filter((it) => it.includes('"role"')).at(-1)!) as { updates?: string });
-    const testing = { ...release, version: "2027.01.01.1719", code: 17190 };
-    await page.route("**/apk/releases.json", (route) => route.fulfill({ json: { stable: release, testing, signer: "ab".repeat(32) } }));
-    await page.goto("install/?qr");
-    await page.getByTestId("files").setInputFiles([ADMIN, NETWORK]);
-    await page.getByTestId("key-none").click();
-    await page.getByTestId("make").click();
-    await expect(page.getByTestId("qr")).toBeVisible();
-    expect((await last()).updates).toBeUndefined();
-    await page.getByLabel("Version").selectOption("testing");
-    await expect(page.getByTestId("qr")).toHaveCount(0); // it was for the other app
-    await page.getByTestId("make").click();
-    await expect(page.getByTestId("qr")).toBeVisible();
-    expect((await last()).updates).toBe("testing");
-  });
-
   test("for one tablet after the other: open, never on paper, away after a while", async ({ page, baseURL }) => {
     await releases(page);
     const seen = watch(page);
