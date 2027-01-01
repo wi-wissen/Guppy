@@ -65,6 +65,7 @@ import io.github.wi_wissen.goldfish.ui.StartScreen
 import io.github.wi_wissen.goldfish.ui.StartState
 import io.github.wi_wissen.goldfish.ui.StuckScreen
 import io.github.wi_wissen.goldfish.ui.NamedScreen
+import io.github.wi_wissen.goldfish.ui.NoUninvitedKeyboard
 import io.github.wi_wissen.goldfish.ui.StationScreen
 import io.github.wi_wissen.goldfish.ui.actions
 import io.github.wi_wissen.goldfish.ui.hideStatusBar
@@ -220,6 +221,8 @@ class HomeActivity : ComponentActivity() {
             val lost by graph.files.uploads.lost.collectAsStateWithLifecycle()
             val cutOff by graph.files.cutOff.collectAsStateWithLifecycle()
             val covered = reset !is ResetState.Idle || rule.held
+            val awake by graph.keyboardAwake.collectAsStateWithLifecycle()
+            if (awake) NoUninvitedKeyboard()
             val choosing by graph.accounts.choosing.collectAsStateWithLifecycle()
             val blocks by graph.blocks.active.collectAsStateWithLifecycle()
             // In a lesson with locked drives or chosen apps the person goes on, and the start screen says it.
@@ -254,7 +257,6 @@ class HomeActivity : ComponentActivity() {
                     when {
                         reset is ResetState.Running -> {
                             val running = reset as ResetState.Running
-                            val awake by graph.keyboardAwake.collectAsStateWithLifecycle()
                             if (awake) {
                                 CoverScreen(running, saving = unsaved.waiting > 0)
                             } else {

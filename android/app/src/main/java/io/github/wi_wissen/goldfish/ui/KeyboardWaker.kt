@@ -1,11 +1,13 @@
 package io.github.wi_wissen.goldfish.ui
 
 import android.text.InputType
-import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +30,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * An emptied keyboard needs some seconds for its first start (7 to 8 on an emulator with Android 11). This lets it open
  * once behind the [cover], for a field nobody sees, so that the next person does not wait. [onDone] says whether it came;
- * by then it is closed again, and a late one stays closed: it would lie over the page that follows.
+ * by then it is closed again. [NoUninvitedKeyboard] closes one that comes back after that.
  */
 @Composable
 fun KeyboardWaker(onDone: (came: Boolean) -> Unit, cover: @Composable () -> Unit) {
@@ -53,18 +55,11 @@ fun KeyboardWaker(onDone: (came: Boolean) -> Unit, cover: @Composable () -> Unit
             delay(ASK_MS) // it is drawn as well
             true
         } == true
-        fun close() {
-            // The window remembers the wish as well. On Android 11 it asked for the keyboard again, seconds after the cover had gone.
-            field.windowInsetsController?.hide(WindowInsets.Type.ime())
-            keyboard?.hideSoftInputFromWindow(field.windowToken, 0) // also takes back a request Android has not answered yet
-        }
         var asked = 0
         do {
-            close()
+            keyboard?.hideSoftInputFromWindow(field.windowToken, 0) // also takes back a request Android has not answered yet
             delay(ASK_MS)
         } while (isThere() && ++asked < GO_TIMES)
-        close() // a request that was still under way may have renewed the wish
-        android.util.Log.i("Guppy", "waker done $came there ${isThere()}")
         onDone(came)
     }
     // A window that wants no keyboard lies above it.
@@ -78,6 +73,30 @@ fun KeyboardWaker(onDone: (came: Boolean) -> Unit, cover: @Composable () -> Unit
             }
         }
         cover()
+    }
+}
+
+/**
+ * Closes a keyboard that stands on this window although nobody is in a text field. Android 11 opens it seconds after the
+ * [KeyboardWaker] has closed it: a late answer to one of its requests renews the wish that the window remembers, and the
+ * window asks again as soon as it may. The keyboard then lay over the buttons of the page until somebody closed it.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun NoUninvitedKeyboard() {
+    val view = LocalView.current
+    val isThere = WindowInsets.isImeVisible
+    LaunchedEffect(view, isThere) {
+        if (!isThere) return@LaunchedEffect
+        val keyboard = view.context.getSystemService(InputMethodManager::class.java)
+        while (true) {
+            delay(ASK_MS) // whoever has just touched a field is in it by then
+            // A dialog has a window and a keyboard of its own.
+            if (!view.hasWindowFocus() || view.rootView.findFocus()?.onCheckIsTextEditor() == true) continue
+            android.util.Log.i("Guppy", "waker uninvited")
+            view.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())
+            keyboard?.hideSoftInputFromWindow(view.windowToken, 0)
+        }
     }
 }
 
