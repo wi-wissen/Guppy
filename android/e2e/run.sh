@@ -635,6 +635,38 @@ check "a reset that works opens it" until_ 180 kiosk_off
 check "and is complete" until_ 60 reset_done
 to_start_screen
 
+say "A file that cannot be deleted for a while"
+# Not even by root. Behind the shared storage works another app of Android, and shortly after a start it sometimes refuses, too.
+FIXED=/data/media/0/Download/fixed.txt
+sh_ "mkdir -p /data/media/0/Download; echo x > $FIXED; chown media_rw:media_rw $FIXED; chattr +i $FIXED"
+do_ reset >/dev/null
+check "the tablet stays closed" until_ 120 stuck
+shot 05-stuck-file
+hasnot "and it is not done" "$(field "$(state)" reset_boot)" "^$(field "$(state)" boot)$"
+trying() { [ "$(field "$(state)" resetting)" = True ]; }
+check "it tries again by itself" until_ 30 trying
+sh_ "chattr -i $FIXED"
+check "and opens when the file is gone" until_ 180 reset_done
+hasnot "the file is gone" "$(sh_ ls /data/media/0/Download)" fixed
+to_start_screen
+
+say "A process that does not get to see the storage"
+# As when Android makes the storage available in the moment in which Guppy starts.
+sh_ "echo x > /data/media/0/Download/before.txt; chown media_rw:media_rw /data/media/0/Download/before.txt"
+blind=$(sh_ pidof "$APP" | cut -d' ' -f1)
+seen() { sh_ "nsenter -t $blind -m -- sh -c 'ls /storage/emulated/0 2>&1'"; }
+has "it sees the file at first" "$(seen | grep -c Download)" '^1$'
+sh_ "nsenter -t $blind -m -- sh -c 'umount -l /storage/emulated'"
+has "then the storage is out of its reach" "$(seen | grep -c Download)" '^0$'
+before=$(field "$(state)" reset_time)
+do_ reset >/dev/null
+fresh() { local now; now=$(sh_ pidof "$APP" | cut -d' ' -f1); [ -n "$now" ] && [ "$now" != "$blind" ]; }
+check "the app starts anew" until_ 60 fresh
+check "and empties the tablet" until_ 180 reset_again
+hasnot "the file is gone" "$(sh_ ls /data/media/0/Download)" before
+alive_since # this end was meant to be
+to_start_screen
+
 no_crash "before the restart"
 
 fi

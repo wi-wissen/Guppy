@@ -13,6 +13,7 @@ import io.github.wi_wissen.goldfish.reset.ResetStep
 import io.github.wi_wissen.goldfish.reset.ResetStepId
 import io.github.wi_wissen.goldfish.reset.ResetSteps
 import io.github.wi_wissen.goldfish.reset.SharedStorage
+import io.github.wi_wissen.goldfish.reset.StepResult
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import kotlinx.coroutines.CompletableDeferred
@@ -22,6 +23,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -232,6 +235,80 @@ class ResetTest {
     }
 
     @Test
+    fun `files that stay are tried again until they are gone, and the tablet stays closed so long`() = runTest {
+        state.finished = true
+        var left = 4
+        var runs = 0
+        var repairing = false
+        val storage = ResetStep(ResetStepId.STORAGE, 1_000) { runs++; if (left-- > 0) listOf("3 left") else emptyList() }
+        val controller = ResetController(backgroundScope, state, ResetRunner(listOf(storage)), { 7 }, minimumMs = 0, mayTryAgain = { !repairing })
+        val seen = mutableListOf<ResetState>()
+        backgroundScope.launch { controller.status.collect(seen::add) }
+        controller.ensureBootReset()
+        runCurrent()
+        assertEquals(ResetState.Stuck, controller.status.value)
+        assertTrue("the reset of this start is still due", controller.isBootResetDue())
+        advanceTimeBy(ResetController.AGAIN_MS[0] + 1)
+        assertEquals(2, runs)
+        repairing = true
+        advanceTimeBy(ResetController.AGAIN_MS[1] + 1)
+        assertEquals("not under the hands of an admin", 2, runs)
+        repairing = false
+        controller.tryAgain()
+        runCurrent()
+        assertEquals("somebody takes the tablet", 3, runs)
+        advanceTimeBy(ResetController.AGAIN_MS[2] + 1)
+        assertFalse("never open in between", ResetState.Idle in seen.drop(1))
+        advanceTimeBy(ResetController.AGAIN_MS[3] + 1)
+        assertEquals(5, runs)
+        assertEquals(ResetState.Idle, controller.status.value)
+        assertFalse(controller.isBootResetDue())
+        advanceTimeBy(3_600_000)
+        assertEquals(5, runs)
+    }
+
+    @Test
+    fun `files that stay for ever do not keep the tablet busy for ever`() = runTest {
+        state.finished = true
+        var runs = 0
+        val controller = ResetController(backgroundScope, state, ResetRunner(listOf(ResetStep(ResetStepId.STORAGE, 1_000) { runs++; listOf("1 left") })), { 7 }, minimumMs = 0)
+        controller.ensureBootReset()
+        advanceTimeBy(24 * 3_600_000L)
+        assertEquals(1 + ResetController.AGAIN_MS.size, runs)
+        assertEquals(ResetState.Stuck, controller.status.value)
+        controller.tryAgain()
+        runCurrent()
+        assertEquals("but whoever takes the tablet starts it once more", 2 + ResetController.AGAIN_MS.size, runs)
+    }
+
+    @Test
+    fun `a process that does not get to see the storage makes room for a new one, but not for ever`() = runTest {
+        state.finished = true
+        var runs = 0
+        var ended = 0
+        val report = ResetReport(0, listOf(StepResult(ResetStepId.STORAGE, listOf("not readable"))))
+        assertTrue(report.leavesFiles && report.isOutOfReach)
+        assertFalse(ResetReport(0, listOf(StepResult(ResetStepId.STORAGE, listOf("1 left {IOException=1}")))).isOutOfReach)
+        fun process() = ResetController(
+            backgroundScope, state, ResetRunner(listOf(ResetStep(ResetStepId.STORAGE, 1_000) { runs++; listOf("not readable") })), { boot }, minimumMs = 0, restartApp = { ended++ },
+        ).apply { ensureBootReset(); runCurrent() }
+        process()
+        assertEquals(Pair(1, 1), Pair(runs, ended))
+        process()
+        val last = process()
+        assertEquals("the third one stays", Pair(3, 2), Pair(runs, ended))
+        assertEquals(ResetState.Stuck, last.status.value)
+        advanceTimeBy(3_600_000)
+        assertEquals("and goes on trying without ending itself", 2, ended)
+        assertEquals(3 + ResetController.AGAIN_MS.size, runs)
+        assertEquals(ResetState.Stuck, last.status.value)
+        // After the next start of the tablet it counts anew.
+        boot++
+        process()
+        assertEquals(3, ended)
+    }
+
+    @Test
     fun `an app that refuses at first is asked again`() = runTest {
         val config = ConfigStore(folder.root.resolve("config"), testBox())
         val asked = mutableListOf<String>()
@@ -306,7 +383,7 @@ class ResetTest {
         val root = pupilsFiles()
         val storage = SharedStorage(root, short, remove = { if (it.endsWith("a.jpg")) throw AccessDeniedException("$it") else Files.delete(it) }) { true }
         assertEquals(listOf("40 left {AccessDeniedException=20}"), storage.empty())
-        assertEquals(listOf("1 left {IOException=1}"), SharedStorage(File(root, "gone"), short) { true }.empty())
+        assertEquals(listOf("not readable"), SharedStorage(File(root, "gone"), short) { true }.empty())
         assertEquals("no access", listOf("no access"), SharedStorage(root, short, mountTimeoutMs = 10) { false }.empty())
     }
 

@@ -18,6 +18,7 @@ import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
+import android.os.Process
 import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
@@ -449,6 +450,8 @@ class AppGraph(
         runner = ResetRunner(resetSteps.all()),
         bootCount = ::bootCount,
         isAllowed = { !ownAccount.isHere },
+        mayTryAgain = { repair.value == Repair.NONE },
+        restartApp = { Process.killProcess(Process.myPid()) },
         prepare = {
             // The lock page and the kiosk of a teacher stay: otherwise a reset would be the way out.
             showHome() // covers everything, then there is time for the last files
@@ -879,7 +882,7 @@ class AppGraph(
 
     /** Somebody takes the tablet, and it was not emptied at midnight. The cover comes as fast as it can. */
     private fun onTaken() {
-        if (isNewDay()) reset.start()
+        if (isNewDay()) reset.start() else reset.tryAgain()
         newDay.touched()
         androidUpdates.touched()
     }

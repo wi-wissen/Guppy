@@ -116,9 +116,11 @@ class SharedStorage(
         val before = HashMap<Path, Before>()
         var reasons = deleteAll(before)
         var left = leftOver(before)
+        var unread = 0
         for (pause in pauses) {
             if (left == 0) break
             Log.w("Guppy", "storage: $left left, $reasons")
+            if (reasons == OUT_OF_REACH && ++unread > UNREAD_TRIES) return@withContext listOf(NOT_READABLE)
             delay(pause)
             reasons = deleteAll(before)
             left = leftOver(before)
@@ -179,7 +181,7 @@ class SharedStorage(
 
     /** Files before their folders. Does not follow links. */
     private fun visit(action: (Path, IOException?) -> Unit) {
-        val top = root.listFiles() ?: return action(root.toPath(), IOException("not readable"))
+        val top = root.listFiles() ?: return action(root.toPath(), IOException(NOT_READABLE))
         val media = File(root, "Android/media").listFiles().orEmpty().flatMap { it.listFiles().orEmpty().toList() }
         val visitor = object : SimpleFileVisitor<Path>() {
             override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
@@ -201,6 +203,13 @@ class SharedStorage(
     }
 
     companion object {
+        /**
+         * The storage as a whole. Seen on Android 16 about once in 300 starts: this app began in the moment in which Android made the
+         * storage available, and then never got to see it. Only a new process does.
+         */
+        const val NOT_READABLE = "not readable"
+        private val OUT_OF_REACH = mapOf("IOException" to 1)
+        private const val UNREAD_TRIES = 3
         private const val MOUNT_TIMEOUT_MS = 90_000L
         private val PAUSES_MS = listOf(500L, 1_000L, 2_000L, 4_000L, 8_000L, 8_000L, 8_000L, 8_000L)
         /** Android makes them again by itself. */

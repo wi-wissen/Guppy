@@ -3,6 +3,7 @@ package io.github.wi_wissen.goldfish.reset
 import android.util.Log
 import io.github.wi_wissen.goldfish.store.LocalState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,9 +36,17 @@ class ResetController(
     private val minimumMs: Long = 1_500,
     /** Never in a further account of the tablet: what is in it belongs to a person. */
     private val isAllowed: () -> Boolean = { true },
+    /** Not while an admin repairs the tablet. */
+    private val mayTryAgain: () -> Boolean = { true },
+    /** Ends this process. Android starts it again, because it is the start screen, and the reset begins anew. */
+    private val restartApp: () -> Unit = {},
 ) {
     private val progress = MutableStateFlow<ResetState>(ResetState.Idle)
     val status: StateFlow<ResetState> = progress.asStateFlow()
+
+    /** Files of the person before are left: how often that was so, one after the other. */
+    private var filesStayed = 0
+    private var again: Job? = null
 
     fun isBootResetDue(): Boolean =
         state.finished && state.lastResetBoot != bootCount()
@@ -71,8 +80,10 @@ class ResetController(
         progress.value = ResetState.Running(null, 0, runner.stepIds.size)
         state.resetAttempts = ResetAttempts(bootCount(), attempts() + 1)
         state.lastResetBoot = -1 // if the app dies now, the next one to ask starts over
+        again?.cancel()
         var completed = false
         var filesLeft = false
+        var outOfReach = false
         scope.launch {
             val report = try {
                 val shown = launch { delay(minimumMs) } // no flicker on a fast tablet
@@ -86,15 +97,17 @@ class ResetController(
                 state.resetReport = report
                 shown.join()
                 filesLeft = report.leavesFiles
+                outOfReach = report.isOutOfReach
                 if (filesLeft) return@launch
                 state.lastResetBoot = bootCount()
                 state.resetAttempts = null
+                filesStayed = 0
                 completed = true
                 report
             } finally {
                 when {
                     completed -> progress.value = ResetState.Idle
-                    filesLeft -> progress.value = ResetState.Stuck // the report says why
+                    filesLeft -> keepClosed(outOfReach)
                     else -> stuck()
                 }
             }
@@ -103,9 +116,35 @@ class ResetController(
         return true
     }
 
+    /**
+     * The report says why. Behind the files works another app of Android, which can refuse for longer than one reset waits.
+     * So the next one begins by itself: nobody may be there to restart the tablet. Until one works the tablet stays closed.
+     */
+    @Synchronized
+    private fun keepClosed(outOfReach: Boolean) {
+        progress.value = ResetState.Stuck
+        if (outOfReach && attempts() < MAX_ATTEMPTS) { // counted as if the app had died, so that this has an end
+            Log.w("Guppy", "the storage is out of reach, the app starts anew")
+            return restartApp()
+        }
+        if (!outOfReach) state.resetAttempts = null // the app has not died
+        val pause = AGAIN_MS.getOrNull(filesStayed++) ?: return
+        again = scope.launch {
+            delay(pause)
+            tryAgain()
+        }
+    }
+
+    /** Somebody takes the tablet, or the pause is over. Does nothing unless files have kept it closed. */
+    @Synchronized
+    fun tryAgain() {
+        if (progress.value is ResetState.Stuck && filesStayed > 0 && mayTryAgain()) start()
+    }
+
     /** The tablet is no longer managed: nothing is closed any more. */
     @Synchronized
     fun forget() {
+        again?.cancel()
         if (progress.value is ResetState.Stuck) progress.value = ResetState.Idle
     }
 
@@ -124,5 +163,8 @@ class ResetController(
 
     companion object {
         const val MAX_ATTEMPTS = 3
+
+        /** One reset tries for 40 seconds by itself. After the last one it waits until somebody takes the tablet. */
+        internal val AGAIN_MS = listOf(5_000L, 15_000L, 30_000L, 60_000L, 120_000L, 300_000L, 600_000L, 600_000L)
     }
 }
