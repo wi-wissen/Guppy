@@ -635,6 +635,21 @@ check "a reset that works opens it" until_ 180 kiosk_off
 check "and is complete" until_ 60 reset_done
 to_start_screen
 
+say "A file that cannot be deleted for a while"
+# Not even by root. Behind the shared storage works another app of Android, and shortly after a start it sometimes refuses, too.
+FIXED=/data/media/0/Download/fixed.txt
+sh_ "mkdir -p /data/media/0/Download; echo x > $FIXED; chown media_rw:media_rw $FIXED; chattr +i $FIXED"
+do_ reset >/dev/null
+check "the tablet stays closed" until_ 120 stuck
+shot 05-stuck-file
+hasnot "and it is not done" "$(field "$(state)" reset_boot)" "^$(field "$(state)" boot)$"
+trying() { [ "$(field "$(state)" resetting)" = True ]; }
+check "it tries again by itself" until_ 30 trying
+sh_ "chattr -i $FIXED"
+check "and opens when the file is gone" until_ 180 reset_done
+hasnot "the file is gone" "$(sh_ ls /data/media/0/Download)" fixed
+to_start_screen
+
 no_crash "before the restart"
 
 fi

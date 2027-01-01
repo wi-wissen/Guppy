@@ -77,14 +77,14 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: e153ce733c2dc5b26591bafef60f88a0a6c7ca43 # main
+          ref: e99fcd212cc8b2ee3308bca89787d9fb9f074f10 # main
           path: goldfish-os-config
           sparse-checkout: system/usr/lib/goldfish
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: e153ce733c2dc5b26591bafef60f88a0a6c7ca43 # main
+          ref: e99fcd212cc8b2ee3308bca89787d9fb9f074f10 # main
           path: goldfish-os
           sparse-checkout: |
             server
@@ -305,7 +305,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: e153ce733c2dc5b26591bafef60f88a0a6c7ca43 # main
+          ref: e99fcd212cc8b2ee3308bca89787d9fb9f074f10 # main
           path: goldfish-os
           sparse-checkout: |
             server
@@ -518,7 +518,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: e153ce733c2dc5b26591bafef60f88a0a6c7ca43 # main
+          ref: e99fcd212cc8b2ee3308bca89787d9fb9f074f10 # main
           path: goldfish-os
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -778,7 +778,7 @@ jobs:
         with:
           persist-credentials: false
           repository: wi-wissen/goldfish-os
-          ref: e153ce733c2dc5b26591bafef60f88a0a6c7ca43 # main
+          ref: e99fcd212cc8b2ee3308bca89787d9fb9f074f10 # main
           path: goldfish-os
           sparse-checkout: |
             server

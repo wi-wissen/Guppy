@@ -22,6 +22,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -229,6 +231,53 @@ class ResetTest {
         advanceUntilIdle()
         assertEquals(ResetState.Idle, next.status.value)
         assertFalse("still told", state.resetReport!!.ok)
+    }
+
+    @Test
+    fun `files that stay are tried again until they are gone, and the tablet stays closed so long`() = runTest {
+        state.finished = true
+        var left = 4
+        var runs = 0
+        var repairing = false
+        val storage = ResetStep(ResetStepId.STORAGE, 1_000) { runs++; if (left-- > 0) listOf("3 left") else emptyList() }
+        val controller = ResetController(backgroundScope, state, ResetRunner(listOf(storage)), { 7 }, minimumMs = 0, mayTryAgain = { !repairing })
+        val seen = mutableListOf<ResetState>()
+        backgroundScope.launch { controller.status.collect(seen::add) }
+        controller.ensureBootReset()
+        runCurrent()
+        assertEquals(ResetState.Stuck, controller.status.value)
+        assertTrue("the reset of this start is still due", controller.isBootResetDue())
+        advanceTimeBy(ResetController.AGAIN_MS[0] + 1)
+        assertEquals(2, runs)
+        repairing = true
+        advanceTimeBy(ResetController.AGAIN_MS[1] + 1)
+        assertEquals("not under the hands of an admin", 2, runs)
+        repairing = false
+        controller.tryAgain()
+        runCurrent()
+        assertEquals("somebody takes the tablet", 3, runs)
+        advanceTimeBy(ResetController.AGAIN_MS[2] + 1)
+        assertFalse("never open in between", ResetState.Idle in seen.drop(1))
+        advanceTimeBy(ResetController.AGAIN_MS[3] + 1)
+        assertEquals(5, runs)
+        assertEquals(ResetState.Idle, controller.status.value)
+        assertFalse(controller.isBootResetDue())
+        advanceTimeBy(3_600_000)
+        assertEquals(5, runs)
+    }
+
+    @Test
+    fun `files that stay for ever do not keep the tablet busy for ever`() = runTest {
+        state.finished = true
+        var runs = 0
+        val controller = ResetController(backgroundScope, state, ResetRunner(listOf(ResetStep(ResetStepId.STORAGE, 1_000) { runs++; listOf("1 left") })), { 7 }, minimumMs = 0)
+        controller.ensureBootReset()
+        advanceTimeBy(24 * 3_600_000L)
+        assertEquals(1 + ResetController.AGAIN_MS.size, runs)
+        assertEquals(ResetState.Stuck, controller.status.value)
+        controller.tryAgain()
+        runCurrent()
+        assertEquals("but whoever takes the tablet starts it once more", 2 + ResetController.AGAIN_MS.size, runs)
     }
 
     @Test
