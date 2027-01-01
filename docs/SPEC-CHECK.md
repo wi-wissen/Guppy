@@ -15,8 +15,9 @@ Tests: `run.sh`, `classroom.py`, `files.py`, `finding.py`, `apps.py`, `teacher.p
 
 ## Was fehlt oder offen ist, nach Wichtigkeit
 
-1. ○ **Signierte Version.** Seit dem 1. Januar 2027 steht eine signierte Testversion auf der Website ([RELEASING.md](RELEASING.md)). Es fehlen die erste
-   stabile Version, ein Update von der echten Adresse auf einem Tablet und der Antrag bei Google.
+1. ○ **Signierte Version.** Seit dem 1. Januar 2027 steht eine signierte Testversion auf der Website ([RELEASING.md](RELEASING.md)). Emulatoren mit
+   Android 11 und 16 haben sich von der echten Adresse aktualisiert. Es fehlen die erste stabile Version, ein Update auf einem echten Tablet und der
+   Antrag bei Google.
 2. ○ **Lehrertablet auf Android.** `teacher.py` bedient die Klassenraum-Seite im Emulator mit einem Gerät von Goldfish OS: finden,
    sperren, ansehen, steuern, Bildschirm zeigen.
    Nicht auf Android geprüft sind Webfilter, Kiosk, Zurücksetzen und Zeichen von der Lehrerseite aus.
