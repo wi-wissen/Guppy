@@ -662,6 +662,13 @@ def recording(on):
     return until(lambda: inside("recording") == on, 30)
 
 
+def typed(text):
+    """One letter after the other, as a person does. Android's keyboard sleeps after the recording was asked for, wakes up
+    with the next letter, and letters within the same few milliseconds can overtake each other there."""
+    for letter in text:
+        shell(f"input text {letter}")
+
+
 # Somebody is typing when the teacher starts and stops to watch.
 check("nobody records any more", recording(False), control.state)
 shell(f"am start -n {APP}/.E2eFieldActivity")
@@ -669,13 +676,14 @@ if check("the test page is open again", until(lambda: on_top("E2eFieldActivity")
     time.sleep(2)
     shell(f"input tap {view.width // 2} {int(view.height * 0.18)}")
     time.sleep(2)
-    shell("input text before")
+    typed("before")
     started = recording(True) and control.becomes("picture", "ok")
     time.sleep(2)
-    shell("input text during")
+    typed("during")
     stopped = recording(False)
     time.sleep(2)
-    shell("input text after; input keyevent ENTER")
+    typed("after")
+    shell("input keyevent ENTER")
     check("typing goes on while a recording starts and ends", started and stopped and until(lambda: inside("sent") == "beforeduringafter"), (started, stopped, inside("sent")))
 shell("input keyevent HOME")
 check("recording again", recording(True) and control.becomes("picture", "ok"), control.state)

@@ -1,6 +1,7 @@
 package io.github.wi_wissen.goldfish.ui
 
 import android.text.InputType
+import android.util.Log
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -41,12 +42,13 @@ fun KeyboardWaker(onDone: (came: Boolean) -> Unit, cover: @Composable () -> Unit
         }
     }
     AndroidView({ field }, Modifier.size(1.dp).clearAndSetSemantics { })
+    androidx.compose.runtime.DisposableEffect(field) { Log.i("Guppy", "waker in"); onDispose { Log.i("Guppy", "waker out, token ${field.windowToken}") } }
     LaunchedEffect(field) {
         fun isThere() = ViewCompat.getRootWindowInsets(field)?.isVisible(WindowInsetsCompat.Type.ime()) == true
         val came = withTimeoutOrNull(COME_MS) {
             while (!isThere()) {
                 field.requestFocus()
-                keyboard?.showSoftInput(field, 0)
+                Log.i("Guppy", "waker show ${keyboard?.showSoftInput(field, 0)} active ${keyboard?.isActive(field)} focus ${field.hasWindowFocus()}")
                 delay(ASK_MS)
             }
             delay(ASK_MS) // it is drawn as well
@@ -54,9 +56,10 @@ fun KeyboardWaker(onDone: (came: Boolean) -> Unit, cover: @Composable () -> Unit
         } == true
         var asked = 0
         do {
-            keyboard?.hideSoftInputFromWindow(field.windowToken, 0) // also takes back a request Android has not answered yet
+            Log.i("Guppy", "waker came $came there ${isThere()} hide ${keyboard?.hideSoftInputFromWindow(field.windowToken, 0)}") // also takes back a request Android has not answered yet
             delay(ASK_MS)
         } while (isThere() && ++asked < GO_TIMES)
+        Log.i("Guppy", "waker done $came there ${isThere()}")
         onDone(came)
     }
     // A window that wants no keyboard lies above it.

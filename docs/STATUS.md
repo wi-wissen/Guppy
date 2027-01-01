@@ -234,3 +234,16 @@ Known problems:
   about five seconds (run 53066796224, three of five on API 36). The cover now stays on the monitor until the reset has ended.
 - 2027-01-01, open: a kiosk with one app opened the app, and the start screen came to the front once more 50 ms later and stayed there. Seen once in
   five in "pupil" on Android 16 (run 53066796224). The app opens with a touch.
+- 2027-01-01, open: after a lock Guppy opens the app that was in front before, and can take one for it that is open on a monitor. Android mostly leaves that
+  app on the monitor, but can also bring it to the tablet. Seen in "lessons" on Android 16 (run 53072332910, one of five).
+- 2027-01-01: if the Keystore of Android fails for a moment, Guppy tries again before it makes a new key for the classroom; the certificate would not fit that one.
+- 2027-01-01, open: once in 18 starts of the "Brave" test on Android 11 a tablet refused the teacher for a minute (run 53072332910). Cause not known; the
+  test now keeps the log of the tablet.
+- 2027-01-01, open, all on a slow emulator and seen once each in run 53072332910: the keyboard that a reset wakes behind its cover came late, after a
+  restart, and lay over the button "Done" of the QR setup (Android 11); the app stood still for five seconds while it waited for the
+  emulator to draw (Android 16).
+- 2027-01-01: on Android 11 two letters typed after the start of a recording arrived in the wrong order in 2 of 11 runs of "lessons". The log shows
+  that asking for the recording puts Google's keyboard to sleep and the next letter wakes it, before this work too; the test had sent six letters
+  within a few milliseconds, which is the likely cause. It now types one after the other. Not seen on a real tablet.
+- 2027-01-01: when LocalSend needs more than seven seconds to start, as once on the emulator with Android 16, the 15 seconds for its name run
+  out. It then opens with the name it made up and gets the right one the next time it is opened. So decided in [LOCALSEND.md](LOCALSEND.md).

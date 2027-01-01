@@ -251,8 +251,6 @@ if has_chrome:
     until(lambda: on_top(BRAVE), 60)
     welcome()
     teacher = connect()
-    print('tries', shell('logcat -d -v time -s Guppy:* PupilService:* | tail -20'))
-    end()
     check("every website opens in both", arrives(BLOCKED, 60) and arrives(BLOCKED, 60, CHROME), Web.asked[-4:])
     bookmarks(BRAVE)
     bookmarks(CHROME)

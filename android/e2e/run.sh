@@ -99,7 +99,15 @@ finish_logs() {
 trap finish_logs EXIT
 # A process that died and came back must not stay unnoticed. Not every death leaves a line "FATAL", so the process is
 # compared as well; Android knows why it ended.
-pid() { sh_ pidof $APP; }
+# After every start the app locks USB debugging for a moment, and then adb answers with an error instead of a number.
+pid() {
+    local answer end=$((SECONDS + 30))
+    while answer=$(sh_ pidof $APP); [[ ! $answer =~ ^[0-9\ ]*$ ]]; do
+        [ $SECONDS -lt $end ] || break
+        sleep 1
+    done
+    echo "$answer"
+}
 alive_since() { living=$(pid); }
 no_crash() {
     hasnot "$1: the app has not crashed" "$(sh_ "logcat -d -b crash -v brief" | grep -A12 wi_wissen)" 'FATAL|Fatal signal|>>> '

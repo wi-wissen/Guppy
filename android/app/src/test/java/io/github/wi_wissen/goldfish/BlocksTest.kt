@@ -16,6 +16,7 @@ import io.github.wi_wissen.goldfish.classroom.WebfilterSettings
 import io.github.wi_wissen.goldfish.config.AndroidApp
 import io.github.wi_wissen.goldfish.config.AppSource
 import io.github.wi_wissen.goldfish.config.Bookmark
+import io.github.wi_wissen.goldfish.store.AesGcmBox
 import io.github.wi_wissen.goldfish.store.ConfigStore
 import io.github.wi_wissen.goldfish.store.LocalState
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +33,10 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
 import java.net.InetAddress
+import java.security.InvalidKeyException
+import java.security.KeyStoreException
+import java.security.ProviderException
+import javax.crypto.spec.SecretKeySpec
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -330,6 +335,20 @@ class BlocksTest {
         assertTrue(InternetProbe.await(5_000) { results.removeFirst() })
         assertTrue(results.isEmpty())
         assertFalse(InternetProbe.await(300) { false })
+    }
+
+    @Test
+    fun `the tablet keeps its key when the Keystore fails for a moment`() {
+        val dir = folder.root.resolve("config")
+        val key = ConfigStore(dir, testBox()).deviceKey()
+        val failures = ArrayDeque(listOf(ProviderException(), InvalidKeyException(), KeyStoreException()))
+        val waited = mutableListOf<Long>()
+        val box = AesGcmBox(waited::add) {
+            failures.removeFirstOrNull()?.let { throw it }
+            SecretKeySpec(ByteArray(32) { 7 }, "AES")
+        }
+        assertEquals(key.publicKeyLine, ConfigStore(dir, box).deviceKey().publicKeyLine)
+        assertEquals(3, waited.size)
     }
 
     @Test
