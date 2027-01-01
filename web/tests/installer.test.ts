@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appsWithoutSigner, deviceFile, fileKind, identityFrom, openDrives, toUtf8, unpack, wallpaperName } from "../src/config/package";
+import { appsWithoutSigner, deviceFile, fileKind, identityFrom, isOnTesting, openDrives, toUtf8, unpack, wallpaperName } from "../src/config/package";
 import { addEntry, inventoryCsv, nextNumber, parseInventory } from "../src/installer/inventory";
 import { loadApk, loadReleases, looksLikeApk, ReleaseError, sha256 } from "../src/installer/release";
 import { deflateRawSync } from "node:zlib";
@@ -49,6 +49,13 @@ describe("the files of a school", () => {
     expect(JSON.parse(new TextDecoder().decode(deviceFile({ room: " R1", number: "04", role: "pupil" }, loaded))))
       .toEqual({ version: 1, room: "r1", number: "04", updates: "testing", role: "pupil" });
     expect(identityFrom(text("{"))).toEqual({});
+  });
+  it("keeps a tablet on the test version only if somebody has chosen it", () => {
+    const made = (loaded?: string, testing?: boolean) => deviceFile({ room: "r1", number: "04", role: "pupil" }, loaded ? text(loaded) : undefined, testing);
+    expect([made(), made(undefined, true), made('{"updates":"testing"}'), made('{"updates":"stable"}'), made('{"updates":"stable"}', true)].map(isOnTesting))
+      .toEqual([false, true, true, false, true]);
+    expect(new TextDecoder().decode(made())).not.toContain("updates");
+    expect(isOnTesting(undefined)).toBe(false);
   });
   it("sends plain UTF-8", () => {
     expect(toUtf8("device.json", Uint8Array.of(0xff, 0xfe, 0x7b, 0, 0x7d, 0))).toEqual(text("{}"));
