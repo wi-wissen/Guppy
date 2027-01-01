@@ -110,7 +110,7 @@ Geleert wird bei jedem Zurücksetzen. Weigert sich Android bei einem dieser Spei
 | Anforderung | | Beleg oder Grund |
 | --- | --- | --- |
 | Jeder Push wird gebaut und getestet | ✓ | `ci.yml` |
-| Tag erzeugt signierte APK mit `SHA256SUMS`, Kanäle, Freigabe durch den Maintainer | ○ | `release.yml` ist nie gelaufen; Teile davon in `scripts/tests` |
+| Signierte APK für `testing` und `stable`, Kanäle, Freigabe durch den Maintainer | ○ | Mit dem dauerhaften Schlüssel nie gelaufen; die Teile in `scripts/tests` |
 | Update behält alles | ✓ | `run.sh` „Update without data loss“, mit Testsignatur |
 | QR-Aktivitäten enthalten | ✓ | `qr.sh` |
 | Antrag auf Googles Freigabeliste | ✗ | Entwurf in [PLAY-PROTECT.md](PLAY-PROTECT.md); braucht die erste signierte Version |

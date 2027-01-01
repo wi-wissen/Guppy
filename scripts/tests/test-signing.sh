@@ -43,6 +43,13 @@ refused env GUPPY_FINGERPRINT_FILE="$work/wrong" "$scripts/sign-apk.sh" "$apk" "
 refused env GUPPY_KEYSTORE_PASSWORD=wrong "$scripts/sign-apk.sh" "$apk" "$work/wrong.apk"
 refused env -u GUPPY_KEYSTORE_BASE64 "$scripts/sign-apk.sh" "$apk" "$work/wrong.apk"
 
+# The apps for the emulators: the same signature for all files of one call, also over an older one.
+cp "$work/signed.apk" "$work/one.apk"; cp "$apk" "$work/two.apk"
+"$scripts/tests/sign-for-emulator.sh" "$work/one.apk" "$work/two.apk" >"$work/log"
+[ "$(grep -c '^signed by ' "$work/log")" = 2 ]
+[ "$(sort -u "$work/log" | wc -l)" = 1 ]
+if grep -qF "$(cat "$GUPPY_FINGERPRINT_FILE")" "$work/log"; then echo "not a key of its own" >&2; exit 1; fi
+
 # The preview app: another key every time, and none is left.
 # "find" fails where it may not look, as in /tmp of GitHub's runners.
 keys() { find "${TMPDIR:-/tmp}" -maxdepth 2 -name '*.p12' 2>/dev/null | sort || true; }

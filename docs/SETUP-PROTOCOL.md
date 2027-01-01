@@ -47,7 +47,7 @@ after six taps on its first screen, loads the app and makes it the device owner.
 | Key (`android.app.extra.PROVISIONING_…`) | Value |
 | --- | --- |
 | `DEVICE_ADMIN_COMPONENT_NAME` | `APP/.admin.AdminReceiver`, with the full class name |
-| `DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION` | `https://…/apk/guppy-<channel>.apk`, always the newest of the channel. A preview app has its version in the address |
+| `DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION` | `https://…/apk/guppy-<channel>.apk`, always the newest of the channel. A preview app, offered only while the signing key is missing, has its version in the address |
 | `DEVICE_ADMIN_SIGNATURE_CHECKSUM` | SHA-256 of the signing certificate, base64url without `=` |
 | `LEAVE_ALL_SYSTEM_APPS_ENABLED` | `true` |
 | `WIFI_SSID`, `WIFI_PASSWORD`, `WIFI_SECURITY_TYPE`, `WIFI_HIDDEN` | from `network.json`; Android needs them readable |

@@ -723,8 +723,8 @@ export default defineComponent({
                 <option v-for="it in channels" :key="it" :value="it" class="bg-surface-low">{{ releases[it]!.version }} ({{ $t.install.channels[it] }})</option>
               </select>
             </label>
-            <p v-else-if="channels.length" class="flex items-start gap-2" data-testid="preview"><AppIcon name="science" class="text-primary" />{{ $t.install.onlyChannel[channel] }}</p>
-            <p v-else-if="!releaseFailed" data-testid="no-app">{{ $t.install.noRelease }}</p>
+            <p v-if="channels.length && channel !== 'stable'" class="flex items-start gap-2 not-first:mt-3" data-testid="channel"><AppIcon name="science" class="text-primary" />{{ $t.install.aboutChannel[channel] }}</p>
+            <p v-else-if="!channels.length && !releaseFailed" data-testid="no-app">{{ $t.install.noRelease }}</p>
             <p v-if="releaseFailed" class="mt-2 flex flex-wrap items-center gap-3 text-error" role="alert">
               {{ $t.install.releaseError }}<button type="button" class="btn-tonal" @click="readReleases">{{ $t.install.retry }}</button>
             </p>

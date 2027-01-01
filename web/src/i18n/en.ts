@@ -201,7 +201,10 @@ const en = {
     nameUsed: (name: string) => `${name} was already given to another tablet.`,
     app: "Version",
     channels: { stable: "stable", testing: "testing", preview: "preview" },
-    onlyChannel: { stable: "", testing: "Test version of Guppy", preview: "Preview, for tests only." },
+    aboutChannel: {
+      testing: "Test version: it gets every change by itself as soon as the automatic tests have passed, before anybody has tried it on a real tablet.",
+      preview: "Preview, for tests only.",
+    },
     noRelease: "The app is missing on this page. Please try again later.",
     chooseApk: "Choose APK file",
     notApk: "This is not an APK file.",

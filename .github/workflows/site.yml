@@ -1,84 +1,167 @@
-# Publishes the web installer with the released apps on GitHub Pages: after a change on main and after a
-# release. As long as nothing is released it builds the app itself and offers it as a preview (docs/RELEASING.md). Needs Settings -> Pages -> Source: "GitHub Actions"; until then it only builds.
+# Publishes the web installer and the apps it offers on GitHub Pages (docs/RELEASING.md): after a change on main, when the tests
+# of main are through (testing.yml) and after a stable release (release.yml).
+# The app for testing is built from main and signed with the permanent key, only if it is new and has passed the tests; otherwise
+# the one that is on the website stays. scripts/site_releases.py decides that.
 name: Website
 
 on:
   push:
     branches: [main]
     paths: ["web/**", "docs/screenshots/**", "android/**", "!android/e2e/**", "!android/**/src/test/**", "!**.md", "scripts/site_releases.py", "scripts/sign-*.sh",
-      "scripts/release_version.py", "scripts/fdroid*", ".github/workflows/site.yml"]
+      "scripts/release_version.py", "scripts/app_source.py", "scripts/fdroid*", ".github/workflows/site.yml"]
   # New apps in the list for the search (scripts/fdroid_apps.py).
   schedule:
     - cron: "23 3 * * 6"
   workflow_dispatch:
-  workflow_call:
 
 permissions:
   contents: read
-  pages: read
+
+# One after the other: each takes over what the one before has published. Of those that wait only the newest stays.
+concurrency:
+  group: website
 
 defaults:
   run:
     shell: bash
 
+env:
+  GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=8 -Dorg.gradle.internal.repository.initial.backoff=1000
+
 jobs:
-  # Its key is made in this job and thrown away with it: every publish has another signature.
-  preview:
-    name: Preview app
+  # Only a job in the environment can see whether the key is there. It says nothing but yes or no.
+  key:
+    name: Is the signing key there?
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: testing
+    permissions: {}
+    outputs:
+      there: ${{ steps.key.outputs.there }}
+    steps:
+      - id: key
+        env:
+          THERE: ${{ secrets.GUPPY_KEYSTORE_BASE64 != '' && secrets.GUPPY_KEYSTORE_PASSWORD != '' }}
+        run: |
+          echo "there=$THERE" >> "$GITHUB_OUTPUT"
+          if [ "$THERE" != true ]; then
+            echo "::notice title=No signing key::The environment \"testing\" has no key yet. The website offers a preview with a throwaway signature, which is never updated (docs/RELEASING.md)."
+          fi
+
+  # Built without the key, so that no build plugin ever sees it.
+  app:
+    name: App for testing
+    needs: key
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read # the runs of the tests
+      pages: read
     outputs:
-      built: ${{ steps.released.outputs.released == 'false' }}
+      commit: ${{ steps.here.outputs.commit }}
+      url: ${{ steps.here.outputs.url }}
+      mode: ${{ steps.plan.outputs.mode }}
+      name: ${{ steps.plan.outputs.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: main
-      - id: released
+          fetch-depth: 0 # the version is the number of commits
+      - id: here
         env:
           GH_TOKEN: ${{ github.token }}
-        run: echo "released=$(python3 -B scripts/site_releases.py --repo "$GITHUB_REPOSITORY" --released)" >> "$GITHUB_OUTPUT"
-      - if: steps.released.outputs.released == 'false'
+        run: |
+          # The app loads its updates from here, so the address must be the real one (custom domain).
+          url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url 2>/dev/null) ||
+            url="https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/"
+          echo "url=${url/#http:/https:}" >> "$GITHUB_OUTPUT" # the app takes nothing else
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEY: ${{ needs.key.outputs.there }}
+          ADDRESS: ${{ steps.here.outputs.url }}
+        run: |
+          python3 -B scripts/site_releases.py plan --repo "$GITHUB_REPOSITORY" --url "$ADDRESS" --key "$KEY" 2> why | tee -a "$GITHUB_OUTPUT" || { cat why; exit 1; }
+          tee -a "$GITHUB_STEP_SUMMARY" < why
+      - if: steps.plan.outputs.mode == 'build' || steps.plan.outputs.mode == 'preview'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
-      - if: steps.released.outputs.released == 'false'
-        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-read-only: true
-      # Without an address for updates: no later app could replace it.
-      - if: steps.released.outputs.released == 'false'
-        name: Build and sign
+      # No cache: what is signed is built from the sources alone.
+      - if: steps.plan.outputs.mode == 'build'
+        name: Build
+        env:
+          NAME: ${{ steps.plan.outputs.name }}
+          CODE: ${{ steps.plan.outputs.code }}
+        run: |
+          (cd android && ./gradlew :app:assembleRelease "-PguppyVersionName=$NAME" "-PguppyVersionCode=$CODE")
+          mkdir app && cp android/app/build/outputs/apk/release/app-release-unsigned.apk app/
+          scripts/check-test-hooks.py without app/app-release-unsigned.apk
+      # Without an address for updates: no later app could replace it. The key is made here and thrown away.
+      - if: steps.plan.outputs.mode == 'preview'
+        name: Build the preview
         run: |
           version=0.1.0-preview.$GITHUB_RUN_NUMBER
           (cd android && ./gradlew :app:assembleRelease "-PguppyVersionName=$version" "-PguppyVersionCode=$GITHUB_RUN_NUMBER" -PguppyUpdateBase=)
           apk=android/app/build/outputs/apk/release/app-release-unsigned.apk
           scripts/check-test-hooks.py without "$apk"
-          scripts/sign-preview.sh "$apk" "$version" preview
-      - if: steps.released.outputs.released == 'false'
+          scripts/sign-preview.sh "$apk" "$version" app
+      - if: steps.plan.outputs.mode == 'build' || steps.plan.outputs.mode == 'preview'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: preview
-          path: preview
+          name: ${{ steps.plan.outputs.mode == 'build' && 'unsigned' || 'app' }}
+          path: app
+          if-no-files-found: error
+          retention-days: 3
+
+  sign:
+    name: Sign the app for testing
+    needs: app
+    if: needs.app.outputs.mode == 'build'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Holds the signing key. This job runs nothing but the signing.
+    environment: testing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.app.outputs.commit }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned
+          path: unsigned
+      - env:
+          NAME: ${{ needs.app.outputs.name }}
+          GUPPY_KEYSTORE_BASE64: ${{ secrets.GUPPY_KEYSTORE_BASE64 }}
+          GUPPY_KEYSTORE_PASSWORD: ${{ secrets.GUPPY_KEYSTORE_PASSWORD }}
+        run: mkdir app && scripts/sign-apk.sh unsigned/app-release-unsigned.apk "app/guppy-$NAME.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app
+          path: app
           if-no-files-found: error
           retention-days: 3
 
   build:
     name: Build the website
-    needs: preview
+    needs: [app, sign]
+    if: ${{ !cancelled() && needs.app.result == 'success' && (needs.sign.result == 'success' || needs.sign.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
       pages: ${{ steps.pages.outputs.pages }}
     steps:
-      # From main even after a release: the tag may be older than the last change of the site.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: main
+          ref: ${{ needs.app.outputs.commit }}
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
@@ -91,22 +174,25 @@ jobs:
       # Without the list the website says so, and everything else works. It must not hold up a release.
       - name: Make the list of F-Droid's apps
         run: timeout 300 python3 -B scripts/fdroid_apps.py web/dist/apps/fdroid.json || echo "::warning::No list of F-Droid's apps, nobody can search in it until the next build"
-      - if: needs.preview.outputs.built == 'true'
+      - if: needs.app.outputs.mode == 'build' || needs.app.outputs.mode == 'preview'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: preview
-          path: preview
-      - name: Add the released apps
+          name: app
+          path: app
+      - name: Add the apps
         env:
           GH_TOKEN: ${{ github.token }}
+          MODE: ${{ needs.app.outputs.mode }}
+          ADDRESS: ${{ needs.app.outputs.url }}
         run: |
-          # The app loads its updates from here, so the address must be the real one (custom domain).
-          url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url 2>/dev/null) ||
-            url="https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/"
-          url=${url/#http:/https:} # the app takes nothing else
-          preview=()
-          if [ -d preview ]; then preview=(--preview preview); fi
-          python3 -B scripts/site_releases.py --repo "$GITHUB_REPOSITORY" --site web/dist --url "$url" "${preview[@]}"
+          case $MODE in
+            build) app=(--testing app) ;;
+            keep) app=(--keep) ;;
+            preview) app=(--preview app) ;;
+            none) app=() ;;
+            *) echo "::error::$MODE?"; exit 1 ;;
+          esac
+          python3 -B scripts/site_releases.py build --repo "$GITHUB_REPOSITORY" --site web/dist --url "$ADDRESS" "${app[@]}"
       - id: pages
         env:
           GH_TOKEN: ${{ github.token }}
@@ -122,14 +208,12 @@ jobs:
   deploy:
     name: Publish the website
     needs: build
-    if: needs.build.outputs.pages == 'true'
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.pages == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       pages: write
       id-token: write
-    concurrency:
-      group: pages
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

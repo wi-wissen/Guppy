@@ -1,0 +1,52 @@
+# The tests of main are green: if the app has changed, the website is published with it (site.yml, docs/RELEASING.md).
+# A workflow of its own, so that a run with nothing to do cannot push aside one of the website that waits.
+name: App for testing
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  key:
+    name: Is the signing key there?
+    # A branch of a fork can be called main, too.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: testing
+    outputs:
+      there: ${{ steps.key.outputs.there }}
+    steps:
+      - id: key
+        env:
+          THERE: ${{ secrets.GUPPY_KEYSTORE_BASE64 != '' && secrets.GUPPY_KEYSTORE_PASSWORD != '' }}
+        run: echo "there=$THERE" >> "$GITHUB_OUTPUT"
+
+  start:
+    name: Publish it if it is new
+    needs: key
+    if: needs.key.outputs.there == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write # starts the other workflow
+      pages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: main
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url)
+          python3 -B scripts/site_releases.py plan --repo "$GITHUB_REPOSITORY" --url "${url/#http:/https:}" --key true | tee plan
+          if grep -qx mode=build plan; then gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref main; fi

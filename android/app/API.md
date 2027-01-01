@@ -10,10 +10,10 @@ in `device.json`. `<base>` is the Gradle property `guppyUpdateBase`
 GitHub limits requests per address and a whole school shares one.
 
 ```json
-{ "version_name": "0.1.0", "version_code": 1, "url": "https://…/guppy.apk", "sha256": "<64 hex digits>" }
+{ "version_name": "0.1.0", "version_code": 17131, "url": "https://…/guppy.apk", "sha256": "<64 hex digits>" }
 ```
 
-`scripts/site_releases.py` writes these files. The app loads the APK only if `version_code` is higher than its own, checks the hash and installs it only
+`scripts/site_releases.py` writes these files. As long as there is no stable version, `stable.json` names the testing one ([RELEASING.md](../../docs/RELEASING.md)). The app loads the APK only if `version_code` is higher than its own, checks the hash and installs it only
 if the signature is the one it already has.
 
 ## Apps by way of the school
