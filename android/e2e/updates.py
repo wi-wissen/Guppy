@@ -45,7 +45,7 @@ def rule():
 def waits(days):
     """An update is waiting for so many days; None: there is none any more."""
     path = shell(f"pm path {SERVICE}").strip().removeprefix("package:")
-    when = -1 if days is None else f"$(( ($(date +%s) - {days * 86_400}) * 1000 ))"
+    when = -1 if days is None else f"$(( $(date +%s) - {days * 86_400} ))000"  # Android's shell counts in 32 bits
     return shell(f"CLASSPATH={path} app_process / {SERVICE}.Main {when}").strip()
 
 
@@ -100,7 +100,8 @@ say("An update is waiting")
 told = waits(2)
 check("Android is told", told == "told", told)
 check("and Guppy hears of it at once", until(lambda: versions().get("android_state") == "waiting", 20), (versions(), log()))
-check("with the day", re.fullmatch(r"\d{4}-\d\d-\d\d", versions().get("android_waiting_since", "")), versions())
+day = shell(f"date -d @$(( $(date +%s) - {2 * 86_400} )) +%F").strip()
+check("with the day", versions().get("android_waiting_since") == day, (day, versions()))
 check("the rule stays", rule() == NIGHT, rule())
 
 say("Update now")
