@@ -246,6 +246,7 @@ check("Guppy is in front", until(lambda: f"u{user} {APP}/.HomeActivity" in in_fr
 say("Guppy updates itself while the account is in front")
 print("note ", install(os.environ["GUPPY_APK_NEXT"]))
 check("for both", until(lambda: facts(0, "state").get("version") == 2 and facts(user, "state").get("version") == 2, 120), (facts(0, "state").get("version"), facts(user, "state").get("version")))
+until(lambda: shell("echo here").strip() == "here", 60)  # Guppy starts anew and closes USB debugging for a moment
 check("the account goes on", current() == user and until(lambda: facts(user).get("here") and facts(user).get("name") == NAME, 60), facts(user))
 check("home still knows that somebody else is in front", facts(0).get("away") is True, facts(0))
 check("and nothing is lost", left(user) == [True, True])
