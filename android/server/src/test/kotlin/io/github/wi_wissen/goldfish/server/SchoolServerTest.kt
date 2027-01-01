@@ -9,6 +9,7 @@ import io.github.wi_wissen.goldfish.config.NetworkConfig
 import io.github.wi_wissen.goldfish.config.ServerConfig
 import io.github.wi_wissen.goldfish.config.UpdateProgress
 import io.github.wi_wissen.goldfish.config.Versions
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -80,6 +81,23 @@ class SchoolServerTest {
             for (text in listOf("r204-07", "SM-X210", "Guppy 0.1.0", "10.0.0.5")) assertTrue(text, text in listed)
             assertFalse(state.pairing!!.token in listed)
             assertFalse(state.pairing.token in state.toString() + result.state + state.pairing)
+        }
+    }
+
+    /** The server drops what does not have exactly the form it expects, so every field has to arrive as it was sent. */
+    @Test
+    fun theInventoryKeepsBothVersions() {
+        SchoolServerProcess().use { server ->
+            val state = paired(server)
+            val installing = Versions("Guppy 0.1.0", UpdateProgress.LOADING, "8.1.0", LocalDate.parse("2026-01-05"), UpdateProgress.INSTALLING,
+                LocalDate.parse("2026-12-30"), LocalDate.parse("2026-02-02"))
+            val quiet = Versions("Guppy 0.1.0", UpdateProgress.WAITING, "17", androidProgress = UpdateProgress.CURRENT, supportEnd = LocalDate.parse("2029-06-10"))
+            for (versions in listOf(inventory.versions, installing, quiet)) {
+                assertNull(sync.run(state, null, inventory.copy(versions = versions)).problem)
+                val devices = requireNotNull(parseObject(File(server.directory, "state/devices.json").readBytes()))
+                val kept = devices.values.map { (it as JsonObject)["inventory"] as JsonObject }.single { it.text("name") == "r204-07" }
+                assertEquals(versions.toMap(), kept.keys.filter { it in installing.toMap() }.associateWith { kept.text(it) })
+            }
         }
     }
 
