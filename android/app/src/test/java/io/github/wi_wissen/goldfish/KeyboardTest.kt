@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
@@ -37,7 +38,7 @@ class KeyboardTest {
     private fun show() {
         compose.setContent {
             view = LocalView.current
-            var text by mutableStateOf("")
+            var text by remember { mutableStateOf("") }
             NoUninvitedKeyboard()
             Column {
                 Text("page")
