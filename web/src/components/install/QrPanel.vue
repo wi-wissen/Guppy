@@ -1,7 +1,7 @@
 <script lang="ts">
 import { defineComponent, markRaw, type PropType } from "vue";
 import type { ConfigFileName } from "../../config/checks";
-import { type DeviceIdentity, deviceName, wifiOf } from "../../config/package";
+import { type DeviceIdentity, deviceName, isOnTesting, wifiOf } from "../../config/package";
 import { type Passwords, readDesktop, readPasswords, writeDesktop } from "../../config/topics";
 import {
   bestQr, EASY_QR_BYTES, hashPassword, MAX_QR_BYTES, newSetupCode, OPEN_BY_DEFAULT, openText, type QrContent, seal,
@@ -125,7 +125,7 @@ export default defineComponent({
       }
       const part = (text: string) => text.trim().toLowerCase() || undefined;
       const { room, number, role } = this.identity;
-      return { content: { room: part(room), number: part(number), role, admin, main, files }, pictureLeftOut: look.wallpaper !== "" };
+      return { content: { room: part(room), number: part(number), role, admin, main, testing: isOnTesting(this.files.get("device.json")), files }, pictureLeftOut: look.wallpaper !== "" };
     },
     async make(): Promise<void> {
       if (!this.ready || this.making || !this.apk) return;

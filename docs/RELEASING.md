@@ -11,7 +11,8 @@ Both are signed with the same key. The version code grows over both, so each new
 
 Tablets look for updates in `app/stable.json` and `app/testing.json` on the website. A tablet is on `stable` unless `updates` in its
 `device.json` says `testing`. **As long as there is no stable version, `stable.json` names the testing version**, so that every tablet
-gets updates. With the first stable release these tablets move to it by themselves.
+gets updates. With the first stable release these tablets move to it by themselves. Whoever chooses "testing" in the installer although there is a
+stable version gets `"updates": "testing"`, over USB and in the QR code.
 
 ## A testing version
 
